@@ -191,6 +191,8 @@ enum class GpsStatus { OFF, SEARCHING, FIX }
 data class GpsUiState(
     val status: GpsStatus = GpsStatus.OFF,
     val accuracyM: Float? = null,
+    /** Track points and finds use the detector's own GPS (the phone has no fix or a worse one). */
+    val fromDetector: Boolean = false,
 )
 
 /** [NONE]: no watch paired at all (neutral, not a problem). */

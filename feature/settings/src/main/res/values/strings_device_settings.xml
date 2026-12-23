@@ -96,4 +96,9 @@
     <string name="device_register_result">Before %1$s · wrote %2$s · reads %3$s</string>
     <string name="device_register_verified">Kept</string>
     <string name="device_register_not_kept">Not kept</string>
+    <!-- Power off / link problems -->
+    <string name="device_powered_off_title">Detector turned off</string>
+    <string name="device_powered_off_body">Turned off from FieldTick. Turn it on with its own button, then tap Connect.</string>
+    <string name="device_powered_off_action">Connect</string>
+    <string name="device_link_problem_title">Can\'t talk to this detector</string>
 </resources>

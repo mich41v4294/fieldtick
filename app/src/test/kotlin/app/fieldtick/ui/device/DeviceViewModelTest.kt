@@ -9,7 +9,11 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.Target
+import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceCommand
+import app.fieldtick.settings.DeviceCountUnitUi
+import app.fieldtick.settings.DeviceDoseUnitUi
+import app.fieldtick.settings.DeviceOrientationUi
 import app.fieldtick.settings.ScanUiState
 import app.fieldtick.settings.logic.DeviceSignal
 import com.google.common.truth.Truth.assertThat
@@ -139,17 +143,26 @@ class DeviceViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(main)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private class Env(val scope: TestScope, state: SurveyState, saved: Target? = null, writeAlarms: Boolean = true) {
+    private class Env(
+        val scope: TestScope,
+        state: SurveyState,
+        saved: Target? = null,
+        writeAlarms: Boolean = true,
+        setup: FakeSurveyCommands.() -> Unit = {},
+    ) {
         val survey = MutableStateFlow(state)
-        val commands = FakeSurveyCommands()
+        val commands = FakeSurveyCommands().apply(setup)
         val memory = FakeMemory(saved)
         val companion = FakeCompanion()
         val config = MutableStateFlow(AlarmConfig(writeDeviceAlarms = writeAlarms))
-        val vm = DeviceViewModel(survey, commands, config, memory, companion, FakeText) { commands.scanFlow }
+        val developer = MutableStateFlow(false)
+        val vm = DeviceViewModel(survey, commands, config, memory, companion, FakeText, developerMode = developer, now = { 1_798_027_200_000L }) { commands.scanFlow }
         val messages = mutableListOf<String>()
+        val exports = mutableListOf<SettingsExport>()
         init {
             scope.backgroundScope.launch { vm.state.collect { } }
             scope.backgroundScope.launch { vm.messages.collect { messages += it } }
+            scope.backgroundScope.launch { vm.exports.collect { exports += it } }
         }
     }
 
@@ -186,7 +199,9 @@ class DeviceViewModelTest {
     }
 
     @Test fun `reading settings needs the backup-alarm write to be allowed`() = runTest(main) {
-        val e = Env(this, connected, writeAlarms = false)
+        // A detector that can't report its settings: only the backup-alarm write reads its registers.
+        val legacy = device.copy(capabilities = device.capabilities!!.copy(supported = device.capabilities!!.supported - app.fieldtick.detector.Capability.SETTINGS_BACKUP))
+        val e = Env(this, connected.copy(device = legacy), writeAlarms = false)
         e.vm.readSettings()
         advanceUntilIdle()
         assertThat(e.commands.calls).doesNotContain("writeDeviceAlarms")
@@ -266,5 +281,160 @@ class DeviceViewModelTest {
         assertThat(e.commands.calls).contains("start:$ble")
         assertThat(e.vm.state.value.identity?.address).isEqualTo(ble.address)
         assertThat(e.vm.state.value.scan.connectingAddress).isNull()
+    }
+
+    // ---- detector-side settings: DeviceActions → driver commands ------------------------------------------
+
+    private val typed = app.fieldtick.detector.DetectorSettings(
+        displayBrightness = 5, displayAutoOffS = 15, displayOrientation = app.fieldtick.detector.DisplayOrientation.AUTO,
+        displayOn = true, backlightOn = true, soundOn = true, vibrationOn = true,
+        soundSources = app.fieldtick.detector.AlertSource.entries.toSet(), vibrationSources = app.fieldtick.engine.SurveyEngine.ALARMS_ONLY,
+        doseRateAlarmsMicroSvH = listOf(1.0, 10.0), doseAlarmsMicroSv = listOf(100.0, 1000.0), countRateAlarmsCps = listOf(20.0, 60.0),
+        doseUnit = app.fieldtick.detector.DoseUnit.SIEVERT, countRateUnit = app.fieldtick.detector.CountRateUnit.CPS, language = "en",
+        energyCalibration = listOf(5.58, 2.4, 0.0004), vendorValues = mapOf("reg.SOUND_VOL" to "3"),
+    )
+
+    private fun FakeSurveyCommands.answerSettingsCommands() {
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.ReadDeviceSettings.javaClass] = typed
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.SetDisplay::class.java] = Unit
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.SetAlertSources::class.java] = Unit
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.WriteDeviceAlarms::class.java] = app.fieldtick.detector.DeviceAlarmSettings()
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.SetDeviceUnits::class.java] = Unit
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.SetDeviceLanguage::class.java] = Unit
+        detectorAnswers[app.fieldtick.detector.DetectorCommand.WriteRegister::class.java] =
+            app.fieldtick.detector.RegisterWriteResult(0x0521, "SOUND_VOL", 1, before = 3, written = 5, readBack = 5, verified = true)
+    }
+
+    @Test fun `every detector setting action sends its driver command`() = runTest(main) {
+        val e = Env(this, connected, writeAlarms = false) { answerSettingsCommands() }
+        advanceUntilIdle()
+        // Read once on connect; the screen shows what the detector reported.
+        assertThat(e.commands.executed).contains(app.fieldtick.detector.DetectorCommand.ReadDeviceSettings)
+        val c = e.vm.state.value.controls
+        assertThat(c.countAlarm2Cps).isEqualTo(60.0)
+        assertThat(c.language).isEqualTo("en")
+        assertThat(c.vendorValues).containsEntry("SOUND_VOL", "3")
+        val f = e.vm.state.value.features
+        assertThat(f.backup).isTrue()
+        assertThat(f.powerOff).isTrue()
+        assertThat(f.alarmLevels.keys).containsExactly(DeviceAlarmQuantity.DOSE_RATE, DeviceAlarmQuantity.DOSE, DeviceAlarmQuantity.COUNT_RATE)
+        assertThat(f.doseRateManagedByApp).isFalse()
+
+        e.vm.setScreenOn(false); advanceUntilIdle()
+        e.vm.setBacklight(true); advanceUntilIdle()
+        e.vm.setOrientation(DeviceOrientationUi.LEFT); advanceUntilIdle()
+        e.vm.setSignals(DeviceSignal.ALARMS_ONLY, null); advanceUntilIdle()
+        e.vm.setAlarmLevel(DeviceAlarmQuantity.COUNT_RATE, 2, 80.0); advanceUntilIdle()
+        e.vm.setAlarmLevel(DeviceAlarmQuantity.DOSE_RATE, 1, 0.5); advanceUntilIdle()
+        e.vm.setDoseUnit(DeviceDoseUnitUi.ROENTGEN); advanceUntilIdle()
+        e.vm.setCountUnit(DeviceCountUnitUi.CPM); advanceUntilIdle()
+        e.vm.setLanguage("ru"); advanceUntilIdle()
+        e.vm.writeRegister(0x0521, 5); advanceUntilIdle()
+
+        val writes = e.commands.executed.filter { it != app.fieldtick.detector.DetectorCommand.ReadDeviceSettings }
+        assertThat(writes).containsExactly(
+            app.fieldtick.detector.DetectorCommand.SetDisplay(on = false),
+            app.fieldtick.detector.DetectorCommand.SetDisplay(backlightOn = true),
+            app.fieldtick.detector.DetectorCommand.SetDisplay(orientation = app.fieldtick.detector.DisplayOrientation.LEFT),
+            app.fieldtick.detector.DetectorCommand.SetAlertSources(app.fieldtick.engine.SurveyEngine.ALARMS_ONLY, null),
+            // The other level of the pair goes along unchanged, so the driver can check level 1 ≤ level 2.
+            app.fieldtick.detector.DetectorCommand.WriteDeviceAlarms(app.fieldtick.detector.DeviceAlarmSettings(countRateLevelsCps = listOf(20.0, 80.0))),
+            app.fieldtick.detector.DetectorCommand.WriteDeviceAlarms(app.fieldtick.detector.DeviceAlarmSettings(doseRateLevelsMicroSvH = listOf(0.5, 10.0))),
+            app.fieldtick.detector.DetectorCommand.SetDeviceUnits(dose = app.fieldtick.detector.DoseUnit.ROENTGEN),
+            app.fieldtick.detector.DetectorCommand.SetDeviceUnits(countRate = app.fieldtick.detector.CountRateUnit.CPM),
+            app.fieldtick.detector.DetectorCommand.SetDeviceLanguage("ru"),
+            app.fieldtick.detector.DetectorCommand.WriteRegister(0x0521, 5, confirm = true),
+        ).inOrder()
+        // Every write is followed by a fresh read; alarm-related ones also refresh the engine's copy.
+        assertThat(e.commands.executed.count { it == app.fieldtick.detector.DetectorCommand.ReadDeviceSettings }).isAtLeast(writes.size)
+        assertThat(e.commands.calls.count { it == "refreshDeviceAlarms" }).isEqualTo(3)
+        assertThat(e.vm.state.value.lastRegisterWrite!!.verified).isTrue()
+        assertThat(e.vm.state.value.lastResult).isEqualTo(fakeText(R.string.ft_dev_register_written))
+    }
+
+    @Test fun `dose-rate levels stay read-only while FieldTick writes them`() = runTest(main) {
+        val e = Env(this, connected, writeAlarms = true) { answerSettingsCommands() }
+        advanceUntilIdle()
+        assertThat(e.vm.state.value.features.doseRateManagedByApp).isTrue()
+        e.vm.setAlarmLevel(DeviceAlarmQuantity.DOSE_RATE, 1, 0.5)
+        advanceUntilIdle()
+        assertThat(e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.WriteDeviceAlarms>()).isEmpty()
+        assertThat(e.messages).contains(fakeText(R.string.ft_dev_alarm_managed))
+    }
+
+    @Test fun `power off uses the engine's expected-disconnect command and says how to get the detector back`() = runTest(main) {
+        val e = Env(this, connected)
+        e.vm.powerOff()
+        advanceUntilIdle()
+        assertThat(e.commands.calls).contains("powerOff")
+        assertThat(e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.PowerOff>()).isEmpty()
+        assertThat(e.vm.state.value.lastResult).isEqualTo(fakeText(R.string.ft_dev_powered_off))
+        // After the survey ended on purpose, the screen keeps the detector and offers Connect.
+        e.survey.value = SurveyState(detectorPoweredOff = true, target = ble, device = device)
+        advanceUntilIdle()
+        assertThat(e.vm.state.value.poweredOff).isTrue()
+        assertThat(e.vm.state.value.identity).isNotNull()
+    }
+
+    @Test fun `kc761 mtu problem is explained in words`() {
+        val s = connected.copy(link = LinkInfo(state = LinkState.RECONNECTING, problem = app.fieldtick.session.LinkProblem.MtuTooSmall("KC761", 185, 23)))
+        assertThat(map(s).linkProblem).isEqualTo(fakeText(R.string.ft_dev_mtu_too_small, "KC761", 185))
+        assertThat(map(connected).linkProblem).isNull()
+    }
+
+    @Test fun `export saves a personal backup with the serial`() = runTest(main) {
+        val e = Env(this, connected) {
+            detectorAnswers[app.fieldtick.detector.DetectorCommand.ReadSettingsSnapshot.javaClass] = app.fieldtick.detector.DeviceSettingsSnapshot(
+                app.fieldtick.detector.DetectorIdentity("radiacode", "RadiaCode", "RC-110", "RC-110-001234", emptyList(), storageKey = "RC-110-001234"),
+                1_798_027_200_000L, typed.toValues(),
+            )
+        }
+        e.vm.exportSettings()
+        advanceUntilIdle()
+        val x = e.exports.single()
+        assertThat(x.fileName).endsWith(".json")
+        assertThat(app.fieldtick.detector.DeviceSettingsSnapshot.fromJson(x.json).identity.serial).isEqualTo("RC-110-001234")
+    }
+
+    @Test fun `restore preview marks managed levels and offers calibration only for the same unit`() = runTest(main) {
+        val e = Env(this, connected, writeAlarms = true) {
+            answerSettingsCommands()
+            detectorAnswers[app.fieldtick.detector.DetectorCommand.RestoreSettings::class.java] = app.fieldtick.detector.RestoreReport(
+                listOf(app.fieldtick.detector.RestoreFieldResult("display.brightness", app.fieldtick.detector.SettingGroup.DISPLAY, "5", "3", "3", app.fieldtick.detector.RestoreStatus.WRITTEN)),
+            )
+        }
+        advanceUntilIdle()
+        val mine = app.fieldtick.detector.DetectorIdentity("radiacode", "RadiaCode", "RC-110", "RC-110-001234", emptyList(), storageKey = "RC-110-001234")
+        val file = typed.copy(displayBrightness = 3, doseRateAlarmsMicroSvH = listOf(2.0, 10.0), energyCalibration = listOf(5.0, 2.5, 0.0004))
+        e.vm.previewRestore(app.fieldtick.detector.DeviceSettingsSnapshot(mine, 1L, file.toValues()).toJson(), "backup.json")
+        advanceUntilIdle()
+        val p = e.vm.state.value.restorePreview!!
+        assertThat(p.rows.single { it.key == "display.brightness" }.action).isEqualTo(app.fieldtick.settings.RestoreRowAction.WRITE)
+        val dr = p.rows.single { it.key == "alarm.dose_rate.1" }
+        assertThat(dr.action).isEqualTo(app.fieldtick.settings.RestoreRowAction.SKIP)
+        assertThat(dr.note).isEqualTo(fakeText(R.string.ft_dev_restore_managed_note))
+        assertThat(p.calibrationOffered).isTrue()
+
+        e.vm.confirmRestore(includeCalibration = true)
+        advanceUntilIdle()
+        val cmd = e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.RestoreSettings>().single()
+        assertThat(cmd.includeCalibration).isTrue()
+        assertThat(cmd.confirmCalibration).isTrue()
+        assertThat(cmd.snapshot.values).doesNotContainKey("alarm.dose_rate.1")
+        assertThat(e.vm.state.value.restorePreview).isNull()
+        assertThat(e.vm.state.value.restoreResult!!.written).isEqualTo(1)
+
+        // Another unit's file: its calibration is never offered.
+        val other = mine.copy(serial = "RC-110-009999", storageKey = "RC-110-009999")
+        e.vm.previewRestore(app.fieldtick.detector.DeviceSettingsSnapshot(other, 1L, file.toValues()).toJson(), "other.json")
+        advanceUntilIdle()
+        assertThat(e.vm.state.value.restorePreview!!.calibrationOffered).isFalse()
+        e.vm.confirmRestore(includeCalibration = true)
+        advanceUntilIdle()
+        assertThat(e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.RestoreSettings>().last().includeCalibration).isFalse()
+
+        e.vm.previewRestore("not json", "x.txt")
+        advanceUntilIdle()
+        assertThat(e.messages).contains(fakeText(R.string.ft_dev_import_invalid))
     }
 }

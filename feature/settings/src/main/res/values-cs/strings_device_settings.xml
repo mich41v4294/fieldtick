@@ -88,4 +88,9 @@
     <string name="device_register_result">Předtím %1$s · zapsáno %2$s · čte se %3$s</string>
     <string name="device_register_verified">Uloženo</string>
     <string name="device_register_not_kept">Neuloženo</string>
+    <!-- Power off / link problems -->
+    <string name="device_powered_off_title">Detektor je vypnutý</string>
+    <string name="device_powered_off_body">Vypnut z FieldTicku. Zapni ho jeho tlačítkem a pak klepni na Připojit.</string>
+    <string name="device_powered_off_action">Připojit</string>
+    <string name="device_link_problem_title">S tímto detektorem se nedá spojit</string>
 </resources>

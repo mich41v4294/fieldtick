@@ -49,6 +49,8 @@
         <item quantity="other">GPS accuracy %d metres</item>
     </plurals>
     <string name="live_status_gps_searching">GPS searching</string>
+    <string name="live_status_gps_detector">GPS from detector, about %1$d metres</string>
+    <string name="live_status_gps_detector_short">Detector GPS</string>
     <string name="live_status_gps_off">GPS off</string>
     <string name="live_status_watch_on">Watch connected</string>
     <string name="live_status_watch_off">Watch not connected</string>

@@ -9,7 +9,34 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
 import app.fieldtick.detector.AlertSource
+import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.CountRateUnit
+import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorSettings
+import app.fieldtick.detector.DeviceAlarmSettings
+import app.fieldtick.detector.DeviceSettingsSnapshot
+import app.fieldtick.detector.DisplayOrientation
+import app.fieldtick.detector.DoseUnit
+import app.fieldtick.detector.PlannedField
+import app.fieldtick.detector.RestoreAction
+import app.fieldtick.detector.RestoreReport
+import app.fieldtick.detector.RestoreStatus
+import app.fieldtick.detector.SettingGroup
+import app.fieldtick.detector.SettingKeys
+import app.fieldtick.detector.SettingsRestore
+import app.fieldtick.session.LinkProblem
+import app.fieldtick.settings.DeviceAlarmQuantity
+import app.fieldtick.settings.DeviceAlarmRangeUi
+import app.fieldtick.settings.DeviceCountUnitUi
+import app.fieldtick.settings.DeviceDoseUnitUi
+import app.fieldtick.settings.DeviceOrientationUi
+import app.fieldtick.settings.DeviceRestorePreviewUi
+import app.fieldtick.settings.DeviceRestoreResultUi
+import app.fieldtick.settings.RegisterWriteUi
+import app.fieldtick.settings.RestoreRowAction
+import app.fieldtick.settings.RestoreRowStatus
+import app.fieldtick.settings.RestoreRowUi
 import app.fieldtick.engine.DeviceAlarmState
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.SurveyCommands
@@ -65,7 +92,20 @@ data class DeviceLocal(
     val vibrationOn: Boolean? = null,
     val overrideBase: DeviceAlarmState? = null,
     val companionAssociated: Boolean = false,
+    /** Typed settings read from the detector ([DetectorCommand.ReadDeviceSettings]), for [settingsKey]'s detector. */
+    val settings: DetectorSettings? = null,
+    val settingsKey: String? = null,
+    /** A settings file opened for restore, with its per-field preview. */
+    val restore: PendingRestore? = null,
+    val restoreResult: DeviceRestoreResultUi? = null,
+    val lastRegisterWrite: RegisterWriteUi? = null,
 )
+
+/** A parsed settings file and what restoring it would do on the connected detector. */
+data class PendingRestore(val snapshot: DeviceSettingsSnapshot, val preview: DeviceRestorePreviewUi, val skipKeys: Set<String>)
+
+/** A settings backup ready to be saved (the route opens the SAF "create document" picker). */
+data class SettingsExport(val fileName: String, val json: String)
 
 /**
  * Pure mapping of the survey snapshot to the Detector screen state.
@@ -82,6 +122,9 @@ internal fun mapDeviceUiState(
     rssi: Int?,
     companionSupported: Boolean,
     text: TextResolver,
+    /** AlarmConfig.writeDeviceAlarms: FieldTick owns the detector's dose-rate levels. */
+    writeDeviceAlarms: Boolean = false,
+    developerMode: Boolean = false,
 ): DeviceUiState {
     val running = s.isRunning
     val target = if (running) s.target else saved
@@ -111,17 +154,33 @@ internal fun mapDeviceUiState(
     val a = regs?.settings
     val overridesValid = local.overrideBase === regs
     val sameSerial = device != null && device.storageKey == local.serial
-    val features = device?.let(::featuresOf) ?: DeviceFeatures()
+    val features = device?.let { featuresOf(it, writeDeviceAlarms) } ?: DeviceFeatures()
+    // What the detector reported itself wins over remembered/override values (they exist for detectors that can't report).
+    val st = local.settings?.takeIf { device != null && local.settingsKey == device.storageKey }
     val controls = DeviceControlsUi(
-        brightness = if (sameSerial && features.brightnessLevels != null) local.brightness ?: defaultBrightness(features) else null,
-        displayOffSeconds = if (sameSerial && features.displayOffChoices.isNotEmpty()) local.autoOffS ?: defaultAutoOff(features) else null,
-        soundOn = (if (overridesValid) local.soundOn else null) ?: a?.soundOn,
-        vibrationOn = (if (overridesValid) local.vibrationOn else null) ?: a?.vibrationOn,
-        soundSignals = a?.soundSources?.let(::signalsOf),
-        vibrationSignals = a?.vibrationSources?.let(::signalsOf),
-        deviceAlarm1MicroSvH = regs?.doseRateLevel1MicroSvH,
-        deviceAlarm2MicroSvH = regs?.doseRateLevel2MicroSvH,
+        brightness = st?.displayBrightness
+            ?: if (sameSerial && features.brightnessLevels != null) local.brightness ?: defaultBrightness(features) else null,
+        displayOffSeconds = st?.displayAutoOffS
+            ?: if (sameSerial && features.displayOffChoices.isNotEmpty()) local.autoOffS ?: defaultAutoOff(features) else null,
+        soundOn = (if (overridesValid) local.soundOn else null) ?: st?.soundOn ?: a?.soundOn,
+        vibrationOn = (if (overridesValid) local.vibrationOn else null) ?: st?.vibrationOn ?: a?.vibrationOn,
+        soundSignals = (st?.soundSources ?: a?.soundSources)?.let(::signalsOf),
+        vibrationSignals = (st?.vibrationSources ?: a?.vibrationSources)?.let(::signalsOf),
+        deviceAlarm1MicroSvH = st?.doseRateAlarmsMicroSvH?.getOrNull(0) ?: regs?.doseRateLevel1MicroSvH,
+        deviceAlarm2MicroSvH = st?.doseRateAlarmsMicroSvH?.getOrNull(1) ?: regs?.doseRateLevel2MicroSvH,
+        doseAlarm1MicroSv = (st?.doseAlarmsMicroSv ?: a?.doseLevelsMicroSv)?.getOrNull(0),
+        doseAlarm2MicroSv = (st?.doseAlarmsMicroSv ?: a?.doseLevelsMicroSv)?.getOrNull(1),
+        countAlarm1Cps = (st?.countRateAlarmsCps ?: a?.countRateLevelsCps)?.getOrNull(0),
+        countAlarm2Cps = (st?.countRateAlarmsCps ?: a?.countRateLevelsCps)?.getOrNull(1),
+        displayOn = st?.displayOn,
+        backlightOn = st?.backlightOn,
+        orientation = st?.displayOrientation?.let { o -> DeviceOrientationUi.valueOf(o.name) },
+        doseUnit = st?.doseUnit?.let { u -> DeviceDoseUnitUi.valueOf(u.name) },
+        countUnit = st?.countRateUnit?.let { u -> DeviceCountUnitUi.valueOf(u.name) },
+        language = st?.language,
+        vendorValues = st?.vendorValues.orEmpty().mapKeys { (k, _) -> k.removePrefix(SettingKeys.VENDOR_PREFIX) },
     )
+    val problem = (s.link.problem as? LinkProblem.MtuTooSmall)?.let { text.get(R.string.ft_dev_mtu_too_small, it.detector, it.required) }
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
         simulated = simulated,
@@ -137,6 +196,12 @@ internal fun mapDeviceUiState(
         features = features,
         vendor = device?.vendor?.takeIf { it.isNotBlank() },
         doseRateDerived = device?.doseRateDerived == true,
+        poweredOff = s.detectorPoweredOff && !running,
+        linkProblem = problem,
+        restorePreview = local.restore?.preview,
+        restoreResult = local.restoreResult,
+        developerMode = developerMode,
+        lastRegisterWrite = local.lastRegisterWrite,
         busy = local.busy,
         lastResult = local.lastResult,
         scan = scan,
@@ -148,24 +213,111 @@ internal fun mapDeviceUiState(
 /** "RC-110-001234" → "RC-110"; anything else → "RadiaCode". */
 internal fun modelFromName(name: String): String = Regex("RC-\\d{3}G?").find(name)?.value ?: name
 
-/** Which controls the connected detector offers, from its capabilities (never from its brand). */
-internal fun featuresOf(d: DeviceInfo): DeviceFeatures {
+/**
+ * Which controls the connected detector offers, from its capabilities (never from its brand). [writeDeviceAlarms]:
+ * FieldTick writes the dose-rate levels itself, so they are shown read-only.
+ */
+internal fun featuresOf(d: DeviceInfo, writeDeviceAlarms: Boolean = false): DeviceFeatures {
     val caps = d.capabilities ?: return DeviceFeatures.NONE
     val display = caps.display.takeIf { Capability.DISPLAY_CONTROL in caps }
+    val levels = Capability.DEVICE_ALARM_LEVELS in caps
     return DeviceFeatures(
         brightnessLevels = display?.brightnessLevels,
         displayOffChoices = display?.autoOffChoicesS.orEmpty(),
+        orientation = display?.orientations?.isNotEmpty() == true,
+        screenSwitch = display?.screenSwitch == true,
+        backlightSwitch = display?.backlightSwitch == true,
         sound = Capability.SOUND_CONTROL in caps,
         vibration = Capability.VIBRATION_CONTROL in caps,
         alertSources = Capability.ALERT_SOURCES in caps,
-        deviceAlarms = Capability.DEVICE_ALARM_LEVELS in caps,
+        // Individual switches need the current sources, which only a typed settings read delivers.
+        alertSourceToggles = Capability.ALERT_SOURCES in caps && Capability.SETTINGS_BACKUP in caps,
+        deviceAlarms = levels,
+        alarmLevels = if (levels) alarmRanges(caps) else emptyMap(),
+        doseRateManagedByApp = levels && writeDeviceAlarms,
+        units = Capability.DEVICE_UNITS in caps,
+        languages = if (Capability.DEVICE_LANGUAGE in caps) caps.deviceLanguages else emptyList(),
         locator = Capability.LOCATOR_BEEP in caps,
         timeSync = Capability.TIME_SYNC in caps,
         doseReset = Capability.DOSE_RESET in caps,
         spectrumReset = Capability.SPECTRUM_RESET in caps,
         details = Capability.DIAGNOSTICS in caps,
+        backup = Capability.SETTINGS_BACKUP in caps,
+        calibrationRestore = Capability.SETTINGS_BACKUP in caps && Capability.ENERGY_CALIBRATION_WRITE in caps,
+        powerOff = Capability.POWER_OFF in caps,
+        registerWrite = Capability.REGISTER_WRITE in caps,
     )
 }
+
+/** Editable alarm quantities with their limits (only with a typed read, so the current levels are known). */
+private fun alarmRanges(caps: Capabilities): Map<DeviceAlarmQuantity, DeviceAlarmRangeUi> {
+    if (Capability.SETTINGS_BACKUP !in caps) return emptyMap()
+    val spec = caps.deviceAlarms ?: return emptyMap()
+    fun r(a: app.fieldtick.detector.AlarmRange?) = a?.let { DeviceAlarmRangeUi(it.min, it.max, it.resolution) }
+    return buildMap {
+        r(spec.doseRateMicroSvH)?.let { put(DeviceAlarmQuantity.DOSE_RATE, it) }
+        r(spec.doseMicroSv)?.let { put(DeviceAlarmQuantity.DOSE, it) }
+        r(spec.countRateCps)?.let { put(DeviceAlarmQuantity.COUNT_RATE, it) }
+    }
+}
+
+/** Snapshot keys FieldTick manages itself when it writes the backup alarms (they'd be overwritten on the next connect). */
+internal fun managedKeys(writeDeviceAlarms: Boolean, caps: Capabilities?): Set<String> =
+    if (writeDeviceAlarms && caps != null && Capability.DEVICE_ALARM_LEVELS in caps) {
+        (1..maxOf(caps.deviceAlarmLevels, 2)).mapTo(LinkedHashSet()) { SettingKeys.doseRateAlarm(it) }
+    } else {
+        emptySet()
+    }
+
+/**
+ * Per-field preview of restoring [snapshot] onto the detector whose settings are [current]: the plain groups, plus
+ * the calibration rows only when this unit's own calibration can go back (capability + same model and serial).
+ * [managed] keys are listed but skipped (FieldTick writes them from its own thresholds).
+ */
+internal fun buildRestorePreview(
+    snapshot: DeviceSettingsSnapshot,
+    current: Map<String, String>,
+    device: DeviceInfo,
+    managed: Set<String>,
+    source: String,
+    managedNote: String,
+): PendingRestore {
+    val caps = device.capabilities
+    fun row(p: PlannedField, skip: Boolean = false) = RestoreRowUi(
+        key = p.key, current = p.current, target = p.target,
+        action = if (skip) RestoreRowAction.SKIP else RestoreRowAction.valueOf(p.action.name),
+        note = if (skip) managedNote else p.note,
+    )
+    val plain = SettingsRestore.plan(current, snapshot.values, SettingGroup.RESTORABLE)
+    val rows = plain.map { p -> row(p, skip = p.key in managed && p.action == RestoreAction.WRITE) }
+    val sameUnit = snapshot.identity.serial.isNotBlank() && snapshot.identity.serial == device.serial && snapshot.identity.model == device.model
+    val calibration = SettingsRestore.plan(current, snapshot.values, setOf(SettingGroup.CALIBRATION))
+    val offered = caps != null && Capability.ENERGY_CALIBRATION_WRITE in caps && sameUnit && calibration.any { it.action == RestoreAction.WRITE }
+    val preview = DeviceRestorePreviewUi(
+        source = source, takenAtWallMs = snapshot.takenAtWallMs, rows = rows,
+        calibrationOffered = offered, calibrationRows = if (offered) calibration.map { row(it) } else emptyList(),
+    )
+    return PendingRestore(snapshot, preview, plain.filter { it.key in managed }.mapTo(HashSet()) { it.key })
+}
+
+/** A restore report as result rows (status per field, read back). */
+internal fun restoreResultOf(r: RestoreReport): DeviceRestoreResultUi = DeviceRestoreResultUi(
+    r.results.map { f ->
+        RestoreRowUi(
+            key = f.key, current = f.before, target = f.target,
+            action = when (f.status) {
+                RestoreStatus.UNCHANGED -> RestoreRowAction.UNCHANGED
+                RestoreStatus.SKIPPED -> RestoreRowAction.SKIP
+                else -> RestoreRowAction.WRITE
+            },
+            status = RestoreRowStatus.valueOf(f.status.name), note = f.message,
+        )
+    },
+)
+
+/** The UI's [DeviceSignal]s as driver alert sources (same names). */
+internal fun sourcesOf(signals: Set<DeviceSignal>): Set<AlertSource> =
+    signals.mapNotNullTo(LinkedHashSet()) { d -> AlertSource.entries.firstOrNull { it.name == d.name } }
 
 /** Driver alert sources as the UI's [DeviceSignal]s (same names). */
 internal fun signalsOf(sources: Set<AlertSource>): Set<DeviceSignal> =
@@ -193,6 +345,9 @@ class DeviceViewModel(
     private val text: TextResolver,
     /** True while a vendor-app hand-off left changes to review (Detector details). */
     handOffReview: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false),
+    /** Developer mode (raw register write). */
+    developerMode: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false),
+    private val now: () -> Long = System::currentTimeMillis,
     scanSource: () -> Flow<FoundDevice> = commands::scan,
 ) : ViewModel() {
 
@@ -204,13 +359,25 @@ class DeviceViewModel(
     /** Transient results for a snackbar. */
     val messages: Flow<String> = messageChannel.receiveAsFlow()
 
+    private val exportChannel = Channel<SettingsExport>(Channel.BUFFERED)
+
+    /** Settings backups to save (the route opens the "create document" picker). */
+    val exports: Flow<SettingsExport> = exportChannel.receiveAsFlow()
+
+    private val developer: StateFlow<Boolean> = developerMode.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val writeDeviceAlarms: StateFlow<Boolean> =
         alarmConfig.map { it.writeDeviceAlarms }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, AlarmConfig().writeDeviceAlarms)
 
-    val state: StateFlow<DeviceUiState> = combine(survey, saved, local, scan.state, handOffReview) { s, sv, l, sc, review ->
-        val address = ((if (s.isRunning) s.target else sv) as? Target.Ble)?.address
-        mapDeviceUiState(s, sv, l, sc, scan.lastRssi(address), companion.supported, text).copy(handOffReview = review)
+    val state: StateFlow<DeviceUiState> = combine(
+        combine(survey, saved, local, scan.state, handOffReview) { s, sv, l, sc, review -> Inputs(s, sv, l, sc, review) },
+        writeDeviceAlarms, developer,
+    ) { i, write, dev ->
+        val address = ((if (i.s.isRunning) i.s.target else i.saved) as? Target.Ble)?.address
+        mapDeviceUiState(i.s, i.saved, i.local, i.scan, scan.lastRssi(address), companion.supported, text, write, dev).copy(handOffReview = i.review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeviceUiState())
+
+    private data class Inputs(val s: SurveyState, val saved: Target?, val local: DeviceLocal, val scan: ScanUiState, val review: Boolean)
 
     init {
         viewModelScope.launch { saved.value = memory.savedTarget() }
@@ -221,6 +388,12 @@ class DeviceViewModel(
                 val mem = memory.display(serial)
                 local.update { it.copy(serial = serial, brightness = mem.brightness, autoOffS = mem.autoOffS, soundOn = null, vibrationOn = null) }
             }
+        }
+        // A detector that can report its settings: read them once per connection (one batch read).
+        viewModelScope.launch {
+            survey.map { s -> s.device?.storageKey?.takeIf { s.isRunning && s.link.state == LinkState.CONNECTED && s.device?.has(Capability.SETTINGS_BACKUP) == true } }
+                .distinctUntilChanged()
+                .collect { key -> if (key != null && local.value.settingsKey != key) refreshSettings() }
         }
         // Association status follows the target.
         viewModelScope.launch {
@@ -270,8 +443,14 @@ class DeviceViewModel(
 
     fun resetSpectrum() = run(DeviceCommand.RESET_SPECTRUM) { commands.resetSpectrum().map { text.get(R.string.ft_setup_dev_spectrum_reset) } }
 
-    /** There is no read-only command: the engine reads the registers as part of writing the backup alarms. */
+    /**
+     * Reads the detector's settings: a plain typed read when it can report them ([Capability.SETTINGS_BACKUP]);
+     * otherwise through the engine, which reads the registers as part of writing the backup alarms.
+     */
     fun readSettings() {
+        if (has(Capability.SETTINGS_BACKUP)) {
+            return run(DeviceCommand.READ_SETTINGS) { readTyped().map { text.get(R.string.ft_dev_settings_read) } }
+        }
         if (!writeDeviceAlarms.value) {
             val msg = text.get(R.string.ft_setup_dev_read_needs_write)
             local.update { it.copy(lastResult = msg) }
@@ -323,6 +502,162 @@ class DeviceViewModel(
             val base = survey.value.device?.alarmRegisters
             local.update { l -> l.copy(vibrationOn = on, soundOn = if (l.overrideBase === base) l.soundOn else null, overrideBase = base) }
             text.get(if (on) R.string.ft_setup_dev_vibration_on else R.string.ft_setup_dev_vibration_off)
+        }
+    }
+
+    // ---- detector-side settings (typed commands; every write is read back by the driver) -------------------------
+
+    private fun has(c: Capability): Boolean = survey.value.device?.has(c) == true
+
+    /** Typed read into [DeviceLocal.settings]. */
+    private suspend fun readTyped(): Result<DetectorSettings> {
+        val key = survey.value.device?.storageKey
+        return commands.executeDetector(DetectorCommand.ReadDeviceSettings).onSuccess { st ->
+            local.update { it.copy(settings = st, settingsKey = key) }
+        }
+    }
+
+    /** Re-reads after a write so the screen shows what the detector kept (failures keep the old values). */
+    private suspend fun refreshSettings() {
+        if (has(Capability.SETTINGS_BACKUP)) readTyped()
+    }
+
+    /** Runs a typed write, then refreshes the settings shown. */
+    private fun write(cmd: DeviceCommand = DeviceCommand.WRITE_SETTINGS, ok: () -> String, block: suspend () -> Result<*>) = run(cmd) {
+        block().map { refreshSettings(); ok() }
+    }
+
+    /** Screen on/off now (live state; the detector's auto-off still applies). */
+    fun setScreenOn(on: Boolean) = write(ok = { text.get(if (on) R.string.ft_dev_screen_on else R.string.ft_dev_screen_off) }) {
+        commands.executeDetector(DetectorCommand.SetDisplay(on = on))
+    }
+
+    fun setBacklight(on: Boolean) = write(ok = { text.get(if (on) R.string.ft_dev_backlight_on else R.string.ft_dev_backlight_off) }) {
+        commands.executeDetector(DetectorCommand.SetDisplay(backlightOn = on))
+    }
+
+    fun setOrientation(o: DeviceOrientationUi) = write(ok = { text.get(R.string.ft_dev_orientation_set) }) {
+        commands.executeDetector(DetectorCommand.SetDisplay(orientation = DisplayOrientation.valueOf(o.name)))
+    }
+
+    /** Which events beep / vibrate (null = leave unchanged). */
+    fun setSignals(sound: Set<DeviceSignal>?, vibration: Set<DeviceSignal>?) = write(ok = { text.get(R.string.ft_dev_signals_set) }) {
+        commands.executeDetector(DetectorCommand.SetAlertSources(sound?.let(::sourcesOf), vibration?.let(::sourcesOf)))
+            .also { if (it.isSuccess) commands.refreshDeviceAlarms() }
+    }
+
+    /**
+     * One detector alarm level (app units). The other level of the pair is sent unchanged, so the driver can check
+     * level 1 ≤ level 2. Dose-rate levels are refused while FieldTick writes them from its own thresholds.
+     */
+    fun setAlarmLevel(q: DeviceAlarmQuantity, level: Int, value: Double) {
+        if (q == DeviceAlarmQuantity.DOSE_RATE && writeDeviceAlarms.value) {
+            val msg = text.get(R.string.ft_dev_alarm_managed)
+            local.update { it.copy(lastResult = msg) }
+            return emit(msg)
+        }
+        val c = state.value.controls
+        val pair = listOf(c.alarm(q, 1), c.alarm(q, 2))
+        if (level !in 1..2 || pair.any { it == null }) return emit(text.get(R.string.ft_dev_alarm_unknown))
+        val levels = pair.map { it!! }.toMutableList().also { it[level - 1] = value }
+        val patch = when (q) {
+            DeviceAlarmQuantity.DOSE_RATE -> DeviceAlarmSettings(doseRateLevelsMicroSvH = levels)
+            DeviceAlarmQuantity.DOSE -> DeviceAlarmSettings(doseLevelsMicroSv = levels)
+            DeviceAlarmQuantity.COUNT_RATE -> DeviceAlarmSettings(countRateLevelsCps = levels)
+        }
+        write(ok = { text.get(R.string.ft_dev_alarm_level_set) }) {
+            commands.executeDetector(DetectorCommand.WriteDeviceAlarms(patch)).also { if (it.isSuccess) commands.refreshDeviceAlarms() }
+        }
+    }
+
+    fun setDoseUnit(u: DeviceDoseUnitUi) = write(ok = { text.get(R.string.ft_dev_units_set) }) {
+        commands.executeDetector(DetectorCommand.SetDeviceUnits(dose = DoseUnit.valueOf(u.name)))
+    }
+
+    fun setCountUnit(u: DeviceCountUnitUi) = write(ok = { text.get(R.string.ft_dev_units_set) }) {
+        commands.executeDetector(DetectorCommand.SetDeviceUnits(countRate = CountRateUnit.valueOf(u.name)))
+    }
+
+    fun setLanguage(tag: String) = write(ok = { text.get(R.string.ft_dev_language_set) }) {
+        commands.executeDetector(DetectorCommand.SetDeviceLanguage(tag))
+    }
+
+    /** The user confirmed: turn the detector off (expected disconnect armed by the engine). */
+    fun powerOff() = run(DeviceCommand.POWER_OFF) {
+        commands.powerOffDetector().map {
+            // Keep showing this detector so Connect is one tap away.
+            saved.value = survey.value.target ?: saved.value
+            text.get(R.string.ft_dev_powered_off)
+        }
+    }
+
+    /** Reads a snapshot (serial included: a personal backup) and hands it to the route to save. */
+    fun exportSettings() = run(DeviceCommand.EXPORT_SETTINGS) {
+        commands.executeDetector(DetectorCommand.ReadSettingsSnapshot).map { snap ->
+            val id = snap.identity
+            val day = java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(snap.takenAtWallMs.takeIf { it > 0 } ?: now()), java.time.ZoneId.systemDefault())
+            val name = "fieldtick-${id.model.ifBlank { id.driverId }}-${id.serial.takeLast(6)}-$day.json".replace(Regex("[^A-Za-z0-9._-]"), "_")
+            exportChannel.trySend(SettingsExport(name, snap.toJson(includeSerial = true)))
+            text.get(R.string.ft_dev_settings_read)
+        }
+    }
+
+    /** The route saved the export. */
+    fun onExportSaved(ok: Boolean, error: String? = null) =
+        emit(if (ok) text.get(R.string.ft_dev_export_saved) else failure(error?.let(::IllegalStateException)))
+
+    /** A settings file was picked: parse it, read the detector and show the per-field preview. */
+    fun previewRestore(fileText: String, source: String) {
+        val snap = DeviceSettingsSnapshot.parse(fileText)
+        if (snap == null) {
+            val msg = text.get(R.string.ft_dev_import_invalid)
+            local.update { it.copy(lastResult = msg) }
+            return emit(msg)
+        }
+        run(DeviceCommand.RESTORE_SETTINGS) {
+            readTyped().map { current ->
+                val device = survey.value.device ?: error("not connected")
+                val label = listOf(snap.identity.model, snap.identity.serial).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { source }
+                val pending = buildRestorePreview(
+                    snap, current.toValues(), device, managedKeys(writeDeviceAlarms.value, device.capabilities), label,
+                    text.get(R.string.ft_dev_restore_managed_note),
+                )
+                local.update { it.copy(restore = pending, restoreResult = null) }
+                text.get(R.string.ft_dev_settings_read)
+            }
+        }
+    }
+
+    /** Restores the previewed file ([includeCalibration] only when offered and confirmed twice in the dialog). */
+    fun confirmRestore(includeCalibration: Boolean) {
+        val pending = local.value.restore ?: return
+        val calibration = includeCalibration && pending.preview.calibrationOffered
+        local.update { it.copy(restore = null) }
+        run(DeviceCommand.RESTORE_SETTINGS) {
+            val snap = pending.snapshot.copy(values = pending.snapshot.values - pending.skipKeys)
+            commands.executeDetector(
+                DetectorCommand.RestoreSettings(snap, SettingGroup.RESTORABLE, includeCalibration = calibration, confirmCalibration = calibration),
+            ).map { r ->
+                if (r.results.any { it.status == RestoreStatus.WRITTEN && (it.group == SettingGroup.ALARMS || it.group == SettingGroup.SOUND) }) {
+                    commands.refreshDeviceAlarms()
+                }
+                refreshSettings()
+                local.update { it.copy(restoreResult = restoreResultOf(r)) }
+                if (r.ok) text.get(R.string.ft_dev_restore_done, r.written) else text.get(R.string.ft_dev_restore_problems, r.written, r.problems.size)
+            }
+        }
+    }
+
+    fun dismissRestore() = local.update { it.copy(restore = null) }
+
+    fun dismissRestoreResult() = local.update { it.copy(restoreResult = null) }
+
+    /** Developer mode: raw register write (confirmed in the dialog), read back by the driver. */
+    fun writeRegister(address: Long, value: Long) = run(DeviceCommand.WRITE_REGISTER) {
+        commands.executeDetector(DetectorCommand.WriteRegister(address, value, confirm = true)).map { w ->
+            local.update { it.copy(lastRegisterWrite = RegisterWriteUi(w.address, w.name, w.before, w.written, w.readBack, w.verified)) }
+            refreshSettings()
+            text.get(if (w.verified) R.string.ft_dev_register_written else R.string.ft_dev_register_not_kept)
         }
     }
 
@@ -435,6 +770,7 @@ class DeviceViewModel(
                     companion = AppCompanionPort(app),
                     text = TextResolver.of(app.resources),
                     handOffReview = g.handOff.state.map { it.pending || it.changes?.isNotEmpty() == true || it.firmwareChanged },
+                    developerMode = g.uiPrefs.prefs.map { it.developerMode },
                 )
             }
         }

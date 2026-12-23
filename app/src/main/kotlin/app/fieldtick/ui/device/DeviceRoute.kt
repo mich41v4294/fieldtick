@@ -1,5 +1,7 @@
 package app.fieldtick.ui.device
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -22,6 +24,15 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.session.Target
 import app.fieldtick.settings.DeviceActions
+import app.fieldtick.settings.DeviceAlarmQuantity
+import app.fieldtick.settings.DeviceCountUnitUi
+import app.fieldtick.settings.DeviceDoseUnitUi
+import app.fieldtick.settings.DeviceOrientationUi
+import app.fieldtick.settings.logic.DeviceSignal
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.fieldtick.settings.ui.DeviceScreen
 import app.fieldtick.ui.connect.BatteryExemption
 import app.fieldtick.ui.connect.GateMessage
@@ -49,6 +60,35 @@ fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetecto
     val linker = rememberCompanionLinker()
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
+
+    // Settings backup: save through the SAF picker (local, Drive, Nextcloud …); restore from a picked file.
+    var pendingExport by remember { mutableStateOf<SettingsExport?>(null) }
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val export = pendingExport
+        pendingExport = null
+        if (uri == null || export == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(export.json.toByteArray()) } ?: error("can't open the file") }
+            }
+            vm.onExportSaved(r.isSuccess, r.exceptionOrNull()?.message)
+        }
+    }
+    val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().take(MAX_SETTINGS_FILE).toByteArray().toString(Charsets.UTF_8) } }.getOrNull()
+            }
+            vm.previewRestore(text.orEmpty(), uri.lastPathSegment ?: "")
+        }
+    }
+    LaunchedEffect(vm) {
+        vm.exports.collect { e ->
+            pendingExport = e
+            saveLauncher.launch(e.fileName)
+        }
+    }
     LifecycleResumeEffect(vm) {
         vm.refreshSaved()
         vm.refreshCompanion()
@@ -89,6 +129,22 @@ fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetecto
             }
             override fun onOpenDiagnostics() = diagnostics()
             override fun onOpenDetectorDetails() = details()
+
+            override fun onDisplayPowerChange(on: Boolean) = vm.setScreenOn(on)
+            override fun onBacklightChange(on: Boolean) = vm.setBacklight(on)
+            override fun onOrientationChange(orientation: DeviceOrientationUi) = vm.setOrientation(orientation)
+            override fun onDeviceSignalsChange(sound: Set<DeviceSignal>?, vibration: Set<DeviceSignal>?) = vm.setSignals(sound, vibration)
+            override fun onDeviceAlarmLevelChange(quantity: DeviceAlarmQuantity, level: Int, value: Double) = vm.setAlarmLevel(quantity, level, value)
+            override fun onDeviceDoseUnitChange(unit: DeviceDoseUnitUi) = vm.setDoseUnit(unit)
+            override fun onDeviceCountUnitChange(unit: DeviceCountUnitUi) = vm.setCountUnit(unit)
+            override fun onDeviceLanguageChange(language: String) = vm.setLanguage(language)
+            override fun onPowerOff() = vm.powerOff()
+            override fun onExportDeviceSettings() = vm.exportSettings()
+            override fun onImportDeviceSettings() = openLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            override fun onConfirmRestore(includeCalibration: Boolean) = vm.confirmRestore(includeCalibration)
+            override fun onDismissRestore() = vm.dismissRestore()
+            override fun onDismissRestoreResult() = vm.dismissRestoreResult()
+            override fun onWriteRegister(address: Long, value: Long) = vm.writeRegister(address, value)
         }
     }
 
@@ -97,6 +153,9 @@ fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetecto
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
+
+/** Settings files are small; anything bigger isn't one. */
+private const val MAX_SETTINGS_FILE = 256 * 1024
 
 /** Snackbar for a permission-gate problem, with "Settings" when only the system settings can fix it. */
 internal suspend fun showGateMessage(snackbar: SnackbarHostState, context: android.content.Context, msg: GateMessage) {

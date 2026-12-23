@@ -116,6 +116,21 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
 
         block("hero", topPadding = false) { DeviceHeroCard(state, actions) }
 
+        if (state.poweredOff && state.link == LinkState.DISCONNECTED) {
+            block("powered_off") {
+                NoticeCard(
+                    NoticeKind.INFO,
+                    title = stringResource(R.string.device_powered_off_title),
+                    body = stringResource(R.string.device_powered_off_body),
+                    actions = { TextButton(onClick = actions::onReconnect) { Text(stringResource(R.string.device_powered_off_action)) } },
+                )
+            }
+        }
+        state.linkProblem?.let { problem ->
+            block("link_problem") {
+                NoticeCard(NoticeKind.WARNING, title = stringResource(R.string.device_link_problem_title), body = problem)
+            }
+        }
         if (state.handOffReview) {
             block("handoff") {
                 NoticeCard(

@@ -401,6 +401,10 @@ data class DeviceUiState(
     val doseRateDerived: Boolean = false,
     /** Back from the vendor app with changed settings or firmware: offer the review in Detector details. */
     val handOffReview: Boolean = false,
+    /** The detector was turned off from the app: explain how to get it back (its own button, then Connect). */
+    val poweredOff: Boolean = false,
+    /** Why connecting can't work here (resolved text, e.g. the MTU a KC761 needs); null = none. */
+    val linkProblem: String? = null,
     /** Command currently executing (shows a progress indicator on that row). */
     val busy: DeviceCommand? = null,
     /** Result line of the last command, e.g. "Time synchronised". */

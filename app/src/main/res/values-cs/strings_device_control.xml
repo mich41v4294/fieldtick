@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_dev_powered_off">Detektor je vypnutý — zapni ho a klepni na Připojit</string>
+    <string name="ft_dev_mtu_too_small">Bluetooth tohoto telefonu neumí větší pakety, které %1$s potřebuje (MTU %2$d)</string>
+    <string name="ft_dev_screen_on">Displej detektoru zapnut</string>
+    <string name="ft_dev_screen_off">Displej detektoru vypnut</string>
+    <string name="ft_dev_backlight_on">Podsvícení detektoru zapnuto</string>
+    <string name="ft_dev_backlight_off">Podsvícení detektoru vypnuto</string>
+    <string name="ft_dev_orientation_set">Orientace displeje detektoru změněna</string>
+    <string name="ft_dev_signals_set">Pípání a vibrace detektoru upraveny</string>
+    <string name="ft_dev_alarm_level_set">Úroveň alarmu detektoru uložena</string>
+    <string name="ft_dev_alarm_managed">Úrovně dávkového příkonu nastavuje FieldTick podle svých prahů. Změň je v nastavení alarmů.</string>
+    <string name="ft_dev_alarm_unknown">Nejdřív načti nastavení detektoru</string>
+    <string name="ft_dev_units_set">Jednotky detektoru změněny</string>
+    <string name="ft_dev_language_set">Jazyk detektoru změněn</string>
+    <string name="ft_dev_settings_read">Nastavení detektoru načteno</string>
+    <string name="ft_dev_export_saved">Nastavení detektoru uloženo</string>
+    <string name="ft_dev_import_invalid">Tohle není soubor s nastavením detektoru z FieldTicku</string>
+    <string name="ft_dev_restore_done">Obnoveno a ověřeno nastavení: %1$d</string>
+    <string name="ft_dev_restore_problems">Obnoveno %1$d, nepodrželo se %2$d: viz seznam</string>
+    <string name="ft_dev_restore_managed_note">Nastavuje FieldTick podle svých prahů, neobnovuje se</string>
+    <string name="ft_dev_register_written">Registr zapsán a ověřen</string>
+    <string name="ft_dev_register_not_kept">Registr zapsán, ale detektor hodnotu nepodržel</string>
+</resources>

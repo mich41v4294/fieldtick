@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detector screen: results of the detector-side settings commands -->
+    <string name="ft_dev_powered_off">Detector turned off — turn it on and tap Connect</string>
+    <string name="ft_dev_mtu_too_small">This phone\'s Bluetooth can\'t use the larger packets the %1$s needs (MTU %2$d)</string>
+    <string name="ft_dev_screen_on">Detector screen on</string>
+    <string name="ft_dev_screen_off">Detector screen off</string>
+    <string name="ft_dev_backlight_on">Detector backlight on</string>
+    <string name="ft_dev_backlight_off">Detector backlight off</string>
+    <string name="ft_dev_orientation_set">Detector screen orientation changed</string>
+    <string name="ft_dev_signals_set">Detector beeps and vibration updated</string>
+    <string name="ft_dev_alarm_level_set">Detector alarm level saved</string>
+    <string name="ft_dev_alarm_managed">FieldTick sets the dose-rate levels from its own thresholds. Change them in Alarm settings.</string>
+    <string name="ft_dev_alarm_unknown">Read the detector settings first</string>
+    <string name="ft_dev_units_set">Detector units changed</string>
+    <string name="ft_dev_language_set">Detector language changed</string>
+    <string name="ft_dev_settings_read">Detector settings read</string>
+    <string name="ft_dev_export_saved">Detector settings saved</string>
+    <string name="ft_dev_import_invalid">Not a FieldTick detector settings file</string>
+    <string name="ft_dev_restore_done">%1$d settings restored and checked</string>
+    <string name="ft_dev_restore_problems">%1$d restored, %2$d not kept: see the list</string>
+    <string name="ft_dev_restore_managed_note">Set by FieldTick\'s alarm thresholds, not restored</string>
+    <string name="ft_dev_register_written">Register written and read back</string>
+    <string name="ft_dev_register_not_kept">Register written, but the detector didn\'t keep the value</string>
+</resources>

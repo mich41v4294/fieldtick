@@ -138,7 +138,10 @@ private fun StatusIcons(state: LiveUiState) {
             }
         }
         val gps = state.gps
-        when (gps.status) {
+        if (gps.fromDetector) {
+            val m = gps.accuracyM?.roundToInt() ?: 0
+            StatusChip(Icons.Rounded.GpsFixed, stringResource(R.string.live_status_gps_detector_short), stringResource(R.string.live_status_gps_detector, m))
+        } else when (gps.status) {
             GpsStatus.FIX -> StatusChip(
                 Icons.Rounded.GpsFixed,
                 gps.accuracyM?.let { "${it.roundToInt()} m" },

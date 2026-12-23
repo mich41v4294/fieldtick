@@ -48,6 +48,8 @@
         <item quantity="other">Přesnost GPS %d metrů</item>
     </plurals>
     <string name="live_status_gps_searching">GPS hledá signál</string>
+    <string name="live_status_gps_detector">GPS z detektoru, přesnost asi %1$d metrů</string>
+    <string name="live_status_gps_detector_short">GPS detektoru</string>
     <string name="live_status_gps_off">GPS vypnuto</string>
     <string name="live_status_watch_on">Hodinky připojeny</string>
     <string name="live_status_watch_off">Hodinky nepřipojeny</string>

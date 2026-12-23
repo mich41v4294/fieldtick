@@ -147,14 +147,18 @@ object LiveMapping {
                 routeName = null,
                 announcing = false,
             ),
-            gps = GpsUiState(
-                status = when (s.gps.status) {
-                    EngineGps.OK -> GpsStatus.FIX
-                    EngineGps.WAITING_FOR_FIX -> GpsStatus.SEARCHING
-                    else -> GpsStatus.OFF
-                },
-                accuracyM = s.gps.accuracyM,
-            ),
+            gps = if (s.gps.fromDetector && running) {
+                GpsUiState(GpsStatus.FIX, s.gps.detectorFix?.accuracyM, fromDetector = true)
+            } else {
+                GpsUiState(
+                    status = when (s.gps.status) {
+                        EngineGps.OK -> GpsStatus.FIX
+                        EngineGps.WAITING_FOR_FIX -> GpsStatus.SEARCHING
+                        else -> GpsStatus.OFF
+                    },
+                    accuracyM = s.gps.accuracyM,
+                )
+            },
             watch = when {
                 s.watch.reachable -> WatchLinkUi.CONNECTED
                 // An expected watch that stopped receiving (it may have dropped off the node list) is a problem.

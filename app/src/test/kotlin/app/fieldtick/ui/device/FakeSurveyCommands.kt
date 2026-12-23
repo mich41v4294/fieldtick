@@ -72,6 +72,9 @@ class FakeSurveyCommands : SurveyCommands {
         return if (a is Throwable) Result.failure(a) else Result.success(a as R)
     }
     override suspend fun pingWatch(): Long? { calls += "ping"; return pingRtt }
+    var powerOffResult: Result<app.fieldtick.detector.PowerOffResult> = Result.success(app.fieldtick.detector.PowerOffResult(acknowledged = true))
+    override suspend fun powerOffDetector(): Result<app.fieldtick.detector.PowerOffResult> { calls += "powerOff"; gate?.await(); return powerOffResult }
+    override suspend fun refreshDeviceAlarms(): Result<DeviceAlarmState> { calls += "refreshDeviceAlarms"; return registers }
 }
 
 class FakeMemory(var target: Target? = null) : DetectorMemory {

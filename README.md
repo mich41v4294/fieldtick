@@ -107,7 +107,8 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 
 ## Not affiliated
 
-- FieldTick is an independent project. It is **not affiliated with or endorsed by RadiaCode / Scan-Electronics**. "RadiaCode" is used only to identify compatible hardware.
+- FieldTick is an independent project. It is **not affiliated with or endorsed by Radiacode Ltd** (RadiaCode detectors), **IN-NEW** (Raysid detectors) or the authors of any other supported detector. Product names and trademarks are used only to identify compatible hardware.
+- **FieldTick does not include, download or redistribute any vendor firmware.** It only *reads* firmware version information. Firmware updates are done with the manufacturers' official apps; FieldTick can hand the detector over to them. Updating firmware is at your own risk: an interrupted update can require manufacturer service, and changes may affect your warranty.
 - It is **not affiliated with Žhavá místa** (Spolek Žhavá Místa z. s.) either. Their data is shown read-only with attribution and links to the original records. It is licensed by its authors (CC BY-NC) and is not redistributed in this repository.
 
 ## Licence

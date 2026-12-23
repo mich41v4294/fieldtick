@@ -34,6 +34,18 @@ object LiveFormat {
         else -> "×" + grouped(ratio)
     }
 
+    /**
+     * Short device label for the status row when the full name doesn't fit: the model and the last
+     * (up to three) characters of the serial, "RC-110 …234". Just the model if the serial has no
+     * alphanumeric tail; null without a model.
+     */
+    fun shortDeviceName(model: String, serial: String): String? {
+        val m = model.trim()
+        if (m.isEmpty()) return null
+        val tail = serial.trim().takeLastWhile { it.isLetterOrDigit() }.takeLast(3)
+        return if (tail.isEmpty()) m else "$m\u00A0…$tail"
+    }
+
     /** Significance: "+4.2σ", "−0.8σ", "+38σ". */
     fun sigma(sigma: Double, locale: Locale = Locale.getDefault()): String {
         if (!sigma.isFinite()) return DASH

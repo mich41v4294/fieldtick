@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_sample_alarm_hotspot">Významná anomálie</string>
+    <string name="live_sample_alarm_dose_rate_warning">Vysoký dávkový příkon: vzdalte se</string>
+    <string name="live_sample_alarm_dose_rate_danger">Nebezpečný dávkový příkon: ihned odejděte</string>
+    <string name="live_sample_alarm_relative_hot">Horké místo: daleko nad pozadím</string>
+    <string name="live_sample_alarm_connection_lost">Spojení s detektorem ztraceno</string>
+    <string name="live_sample_detail_sigma">%1$s nad pozadím</string>
+    <string name="live_sample_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
+    <string name="live_sample_detail_ratio">%1$s pozadí</string>
+    <string name="live_sample_detail_no_data">Nic nepřišlo %1$d s</string>
+    <string name="live_sample_rock_rank">%1$d. z %2$d změřených kamenů</string>
+    <string name="live_sample_simulator">RC-110 (simulátor)</string>
+</resources>

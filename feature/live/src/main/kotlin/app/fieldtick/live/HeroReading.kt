@@ -1,6 +1,5 @@
 package app.fieldtick.live
 
-import androidx.compose.animation.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -10,6 +9,15 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -30,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,8 +75,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.graphics.shapes.Morph
-import androidx.graphics.shapes.RoundedPolygon
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.live.LiveVisuals.HeroMode
 import app.fieldtick.model.AlarmLevel
@@ -79,19 +83,6 @@ import app.fieldtick.model.HeroValue
 import app.fieldtick.model.Trend
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private object HeroShapes {
-    val calm: RoundedPolygon = MaterialShapes.Cookie12Sided
-    val notice: RoundedPolygon = MaterialShapes.SoftBurst
-    val hot: RoundedPolygon = MaterialShapes.Burst
-    val lost: RoundedPolygon = MaterialShapes.Square
-    val neutral: RoundedPolygon = MaterialShapes.Circle
-    val calmToNotice = Morph(calm, notice)
-    val noticeToHot = Morph(notice, hot)
-    val lostStatic = Morph(lost, lost)
-    val neutralStatic = Morph(neutral, neutral)
-}
 
 /**
  * The signature element: the live value inside a shape that morphs from a soft cookie (calm)
@@ -204,8 +195,10 @@ internal fun HeroReading(
             .drawWithCache {
                 val m = Matrix()
                 onDrawBehind {
-                    // Leave room for the halo ring (drawn at 1.07×) inside the bounds.
-                    val polygonSize = this.size.minDimension * 0.92f
+                    // Leave room for the halo ring inside the bounds; the spiky shapes reach further out
+                    // (their valleys are deep), with a tighter halo, so the content keeps its room.
+                    val valueMorph = if (mode == HeroMode.VALUE) morph else 0f
+                    val polygonSize = this.size.minDimension * HeroGeometry.polygonFraction(valueMorph)
                     val inset = (this.size.width - polygonSize) / 2f
                     path.rewind()
                     when {
@@ -220,7 +213,7 @@ internal fun HeroReading(
                     rotate(rot) {
                         val haloAlpha = maxOf(pulse(), flash.value)
                         if (haloAlpha > 0f) {
-                            scale(1.07f) { drawPath(path, haloColor.copy(alpha = haloAlpha), style = Stroke(width = 5.dp.toPx())) }
+                            scale(HeroGeometry.haloScale(valueMorph)) { drawPath(path, haloColor.copy(alpha = haloAlpha), style = Stroke(width = 5.dp.toPx())) }
                         }
                         drawPath(path, fill)
                         if (mode == HeroMode.NO_DATA) {
@@ -252,14 +245,17 @@ internal fun HeroReading(
             .then(if (mode == HeroMode.VALUE) Modifier.clickable(onClickLabel = toggleLabel, onClick = onToggle) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
+        if (mode == HeroMode.VALUE) {
+            HeroValueContent(state, reading!!, content, fill, size, morph = { morph })
+        }
         val inner = size * 0.62f
-        Column(
+        if (mode != HeroMode.VALUE) Column(
             Modifier.width(inner),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             when (mode) {
-                HeroMode.VALUE -> HeroValueContent(state, reading!!, content, size)
+                HeroMode.VALUE -> Unit
                 HeroMode.NO_DATA -> NoDataContent(state, content, size)
                 HeroMode.CONNECTING, HeroMode.WAITING -> {
                     if (tokens.reduceMotion) {
@@ -306,65 +302,185 @@ private fun levelText(level: AlarmLevel): Int = when (level) {
     AlarmLevel.CONNECTION_LOST -> R.string.live_level_lost
 }
 
+/**
+ * The live value, laid out inside the shape's inner circle: label, number and a "unit · trend ± error"
+ * line, fitted (one uniform scale, centred) to the inner circle of the outline actually drawn at
+ * [morph], so every level, locale and font scale stays inside. The anomaly badge straddles the
+ * shape's bottom edge instead of competing with the number for room.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Color, size: Dp) {
+private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Color, fill: Color, size: Dp, morph: () -> Float) {
     val cpsHero = state.display.hero == HeroValue.CPS
     val unit = state.display.doseRateUnit
     // "≈": the detector has no dose rate of its own, FieldTick estimates it from the count rate.
     val value = if (cpsHero) LiveFormat.cps(r.cps) else (if (r.doseRateEstimated) "≈" else "") + LiveFormat.doseRate(r.doseRateMicroSvH, unit)
     val err = if (cpsHero) r.cpsErrPct else r.doseRateErrPct
-    Text(
-        stringResource(if (cpsHero) R.string.live_count_rate else R.string.live_dose_rate).uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        color = content.copy(alpha = 0.85f),
-        maxLines = 1,
-    )
-    Text(
-        value,
-        style = MaterialTheme.typography.displayLargeEmphasized.copy(fontFeatureSettings = "tnum"),
-        fontSize = heroFontSize(value, size),
-        fontWeight = FontWeight.Black,
-        color = content,
-        maxLines = 1,
-        softWrap = false,
-        textAlign = TextAlign.Center,
-    )
-    Text(
-        if (cpsHero) stringResource(R.string.live_cps) else unit.label,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = content,
-        maxLines = 1,
-    )
-    Row(
-        Modifier.padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        TrendIcon(r.trend, content, Modifier.size(20.dp))
-        Text(
-            LiveFormat.relErr(err),
-            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-            color = content.copy(alpha = 0.85f),
-        )
-    }
-    if (r.hotspot) {
-        Surface(
-            shape = CircleShape,
-            color = content,
-            contentColor = if (content.luminanceIsDark()) Color.White else Color.Black,
-            // One line, even when the translation is longer than "HOTSPOT" (cs/sk "ANOMÁLIE"): the pill may
-            // overhang the hero shape rather than wrap.
-            modifier = Modifier.padding(top = 8.dp).wrapContentWidth(unbounded = true),
-        ) {
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+    val badgeText = if (r.hotspot) {
+        stringResource(R.string.live_hotspot) + (r.sigma?.let { "\u00A0" + LiveFormat.sigma(it) } ?: "")
+    } else null
+    val density = LocalDensity.current
+    val gap = with(density) { 4.dp.toPx() }
+    val unitGap = with(density) { 2.dp.toPx() }
+    // Keep the minimum label size in dp (not scaled up by fontScale) so long labels like
+    // "DÁVKOVÝ PRÍKON" auto-shrink smoothly inside the shape's top chord instead of clipping.
+    val labelMinSize = (7.5f / density.fontScale).sp
+
+    Layout(
+        modifier = Modifier.size(size),
+        content = {
             Text(
-                stringResource(R.string.live_hotspot) + (r.sigma?.let { "\u00A0" + LiveFormat.sigma(it) } ?: ""),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                stringResource(if (cpsHero) R.string.live_count_rate else R.string.live_dose_rate).uppercase(),
+                style = labelStyle,
+                color = content.copy(alpha = 0.85f),
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                autoSize = TextAutoSize.StepBased(minFontSize = labelMinSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
+                modifier = Modifier.layoutId(HeroSlot.LABEL),
+            )
+            val valueSize = heroFontSize(value, size)
+            Text(
+                value,
+                style = MaterialTheme.typography.displayLargeEmphasized.copy(
+                    fontFeatureSettings = "tnum",
+                    fontSize = valueSize,
+                    lineHeight = 1.em,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                ),
+                fontWeight = FontWeight.Black,
+                color = content,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.layoutId(HeroSlot.VALUE),
+            )
+            Row(
+                Modifier.layoutId(HeroSlot.UNIT),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (cpsHero) stringResource(R.string.live_cps) else unit.label,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = content,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                TrendIcon(r.trend, content.copy(alpha = 0.85f), Modifier.padding(start = 8.dp).size(18.dp))
+                Text(
+                    LiveFormat.relErr(err),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = content.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+            }
+            if (badgeText != null) HotspotBadge(badgeText, content, fill, size, Modifier.layoutId(HeroSlot.BADGE))
+        },
+    ) { measurables, constraints ->
+        val box = constraints.maxWidth.toFloat()
+        val m = morph()
+        val radius = HeroGeometry.safeRadius(m) * box
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val value = measurables.first { it.layoutId == HeroSlot.VALUE }.measure(loose)
+        val unitRow = measurables.first { it.layoutId == HeroSlot.UNIT }.measure(loose)
+        val badge = measurables.firstOrNull { it.layoutId == HeroSlot.BADGE }?.measure(loose)
+        val labelMeasurable = measurables.first { it.layoutId == HeroSlot.LABEL }
+        // The label sits at the top of the stack, where the circle's chord is short: it gets that
+        // chord (quantised, so a wobbling morph doesn't re-measure it every frame) and shrinks to fit.
+        val labelH = labelMeasurable.minIntrinsicHeight(constraints.maxWidth)
+        val stackH = labelH + value.height + unitGap + unitRow.height
+        val chord = 2f * HeroGeometry.chordHalf(radius, stackH / 2f)
+        val step = 4.dp.toPx()
+        val labelW = ((chord / step).toInt() * step).toInt().coerceIn(1, constraints.maxWidth)
+        val label = labelMeasurable.measure(Constraints(maxWidth = labelW))
+
+        val heights = listOf(label.height.toFloat(), value.height.toFloat(), unitGap + unitRow.height)
+        val total = heights.sum()
+        var top = -total / 2f
+        val lines = ArrayList<HeroGeometry.Line>(3)
+        listOf(label.width, value.width, unitRow.width).forEachIndexed { i, w ->
+            lines += HeroGeometry.Line(w / 2f, top, top + heights[i])
+            top += heights[i]
+        }
+        // The badge straddles the valleys of the outline at the bottom (inside the box).
+        val badgeCenter = badge?.let {
+            (HeroGeometry.edgeRadius(m) * box).coerceAtMost(box / 2f - it.height / 2f - 1f)
+        }
+        val maxBottom = if (badge != null && badgeCenter != null) badgeCenter - badge.height / 2f - gap else null
+        val fit = HeroGeometry.fit(lines, radius, maxBottom)
+        val s = fit.scale
+
+        layout(constraints.maxWidth, constraints.maxWidth) {
+            val cx = box / 2f
+            val cy = box / 2f + fit.offsetY
+            var y = -total / 2f
+            val placeables = listOf(label, value, unitRow)
+            placeables.forEachIndexed { i, p ->
+                val extraTop = if (i == 2) unitGap else 0f
+                val lineCenter = y + extraTop + p.height / 2f
+                p.placeWithLayer(
+                    x = (cx - p.width / 2f).toInt(),
+                    y = (cy + lineCenter * s - p.height / 2f).toInt(),
+                ) {
+                    scaleX = s
+                    scaleY = s
+                }
+                y += heights[i]
+            }
+            if (badge != null && badgeCenter != null) {
+                badge.place(((box - badge.width) / 2f).toInt(), (box / 2f + badgeCenter - badge.height / 2f).toInt())
+            }
+        }
+    }
+}
+
+private enum class HeroSlot { LABEL, VALUE, UNIT, BADGE }
+
+/**
+ * "ANOMALY +12σ" as a badge on the shape's edge: one line (the label and σ are joined by a no-break
+ * space, the text shrinks a little if needed); two lines only when even the smallest size can't fit
+ * the hero's width (very narrow screens, huge font scale). Ringed in the shape's fill so it reads as
+ * part of the shape where it overhangs the background.
+ */
+@Composable
+private fun HotspotBadge(text: String, content: Color, fill: Color, heroSize: Dp, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+    val minSize = 11.sp
+    val padH = 10.dp
+    val maxWidth = heroSize * 0.98f
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val singleLine = remember(text, style, maxWidth, density) {
+        val avail = with(density) { (maxWidth - padH * 2 - 4.dp).roundToPx() }
+        measurer.measure(text, style.copy(fontSize = minSize), maxLines = 1, softWrap = false).size.width <= avail
+    }
+    Surface(
+        shape = CircleShape,
+        color = content,
+        contentColor = fill,
+        border = BorderStroke(2.dp, fill),
+        modifier = modifier.widthIn(max = maxWidth),
+    ) {
+        if (singleLine) {
+            Text(
+                text,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = minSize, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                modifier = Modifier.padding(horizontal = padH, vertical = 5.dp),
+            )
+        } else {
+            Text(
+                text.replace('\u00A0', ' '),
+                style = style.copy(fontSize = minSize, lineHeight = 14.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = padH, vertical = 5.dp),
             )
         }
     }

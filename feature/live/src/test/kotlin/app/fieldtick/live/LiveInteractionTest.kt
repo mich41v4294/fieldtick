@@ -33,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -86,8 +87,10 @@ class LiveInteractionTest {
         compose.onNodeWithText("Alarm notifications are blocked").assertDoesNotExist()
     }
 
+    private fun res() = RuntimeEnvironment.getApplication().resources
+
     @Test fun heroIsAPoliteLiveRegionAndToggles() {
-        show(LiveSamples.notice())
+        show(LiveSamples.notice(res()))
         val hero = compose.onNode(hasContentDescription("microsieverts per hour", substring = true))
         hero.assert(hasContentDescription("0.49 microsieverts per hour, elevated, 4.1 times background"))
         hero.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
@@ -119,7 +122,7 @@ class LiveInteractionTest {
     /** Glove mode: every clickable target is at least 64 × 64 dp, even at 360 dp width. */
     @Test @Config(qualifiers = "w360dp-h1800dp-xxhdpi")
     fun gloveModeTargetsAreAtLeast64dp() {
-        show(LiveSamples.notice(app.fieldtick.model.DisplayConfig(gloveMode = true)))
+        show(LiveSamples.notice(res(), app.fieldtick.model.DisplayConfig(gloveMode = true)))
         val minPx = with(compose.density) { 64.dp.toPx() } - 0.5f
         val small = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
             it.touchBoundsInRoot.width < minPx || it.touchBoundsInRoot.height < minPx
@@ -155,8 +158,8 @@ class LiveInteractionTest {
     }
 
     @Test fun alarmAcknowledge() {
-        show(LiveSamples.danger())
-        compose.onNodeWithText("Dose rate above 10 µSv/h", substring = true).assert(
+        show(LiveSamples.danger(res()))
+        compose.onNodeWithText("Dose rate high: move away", substring = true).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive),
         )
         compose.onNodeWithText("Acknowledge").performClick()
@@ -164,7 +167,7 @@ class LiveInteractionTest {
     }
 
     @Test fun connectionLostShowsNoDataAndFindCard() {
-        show(LiveSamples.connectionLost())
+        show(LiveSamples.connectionLost(res()))
         compose.onNodeWithContentDescription("NO DATA, Connection lost").assertExists()
         // The stale value is never shown as the big number.
         compose.onNode(hasText("0.13")).assertDoesNotExist()
@@ -200,7 +203,7 @@ class LiveInteractionTest {
     }
 
     @Test fun rockResultSaveAndDiscard() {
-        show(LiveSamples.rockResult())
+        show(LiveSamples.rockResult(res()))
         compose.onNodeWithText("Save as find").performClick()
         compose.onNodeWithText("Discard").performClick()
         assertThat(calls).containsExactly("save", "discard").inOrder()
@@ -227,7 +230,7 @@ class LiveInteractionTest {
 
     /** With full motion (breathing, halo pulse, wavy indicators) the screen still composes and settles a frame. */
     @Test fun fullMotionDoesNotHang() {
-        show(LiveSamples.danger().copy(reduceMotion = false), autoAdvance = false)
+        show(LiveSamples.danger(res()).copy(reduceMotion = false), autoAdvance = false)
         compose.mainClock.advanceTimeBy(5_000)
         compose.onNodeWithText("15.2", useUnmergedTree = true).assertExists()
     }

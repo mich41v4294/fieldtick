@@ -6,6 +6,7 @@ import app.fieldtick.engine.GpsStatus as EngineGps
 import app.fieldtick.engine.HistoryPoint as EngineHistoryPoint
 import app.fieldtick.engine.RockInfo
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.AlarmUi
 import app.fieldtick.live.AlarmsUiState
 import app.fieldtick.live.AudioRoute
@@ -113,6 +114,7 @@ object LiveMapping {
             link = LinkUiState(
                 state = linkState,
                 deviceName = deviceName(s, strings),
+                deviceShortName = s.device?.takeIf { it.serial.isNotBlank() }?.let { LiveFormat.shortDeviceName(it.model, it.serial) },
                 simulator = s.target?.isSimulated == true,
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,

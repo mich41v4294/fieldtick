@@ -1,0 +1,148 @@
+package app.fieldtick.data
+
+import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.db.Session
+import app.fieldtick.model.AlarmLevel
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SessionRecorderTest {
+    private var g = TestGraph(recorderConfig = RecorderConfig(flushIntervalMs = 60_000, flushBatchSize = 50))
+
+    @After fun tearDown() = g.close()
+
+    private suspend fun start() = g.sessions.startSession("RC-110-123", "RC-110", "4.15")
+
+    @Test fun flushesByBatchSize() = runBlocking<Unit> {
+        val rec = start()
+        repeat(49) { rec.append(sample(it * 0.5), null) }
+        Thread.sleep(200)
+        assertThat(g.db.sampleDao().count(rec.sessionId)).isEqualTo(0) // interval is 60 s, batch not reached
+        rec.append(sample(24.5), null)
+        eventually { g.db.sampleDao().count(rec.sessionId) == 50 }
+        assertThat(g.db.sessionDao().get(rec.sessionId)!!.sampleCount).isEqualTo(50)
+        rec.finish()
+    }
+
+    @Test fun flushesByTimer() = runBlocking<Unit> {
+        g.close()
+        g = TestGraph(recorderConfig = RecorderConfig(flushIntervalMs = 100, flushBatchSize = 1_000))
+        val rec = start()
+        repeat(3) { rec.append(sample(it.toDouble()), null) }
+        rec.event(EventKinds.ALARM, AlarmLevel.WARNING, """{"x":1}""")
+        eventually { g.db.sampleDao().count(rec.sessionId) == 3 && g.db.eventDao().all(rec.sessionId).size == 1 }
+        rec.finish()
+    }
+
+    @Test fun appendNeverBlocksAndFinishDrainsEverything() = runBlocking<Unit> {
+        val rec = start()
+        val t = System.nanoTime()
+        repeat(10_000) { rec.append(sample(it * 0.5), fix(it * 0.5)) }
+        val ms = (System.nanoTime() - t) / 1e6
+        assertThat(ms).isLessThan(2_000.0)
+        rec.finish()
+        assertThat(rec.isClosed).isTrue()
+        assertThat(g.db.sampleDao().count(rec.sessionId)).isEqualTo(10_000)
+        val s = g.db.sessionDao().get(rec.sessionId)!!
+        assertThat(s.endWallMs).isEqualTo(sample(9_999 * 0.5).wallMs)
+        assertThat(s.sampleCount).isEqualTo(10_000)
+        assertThat(g.sessions.activeRecorder.value).isNull()
+        // after finish: rejected, finish idempotent
+        assertThat(rec.append(sample(1e6), null)).isFalse()
+        rec.finish()
+    }
+
+    @Test fun statsIntegrateDoseSkippingGapsAndTrackDistance() = runBlocking<Unit> {
+        val rec = start()
+        // 1 h at 1 µSv/h sampled every 2 s → 1 µSv; then a 60 s gap (not integrated); 0.5 h at 2 µSv/h → +1 µSv
+        var t = 0.0
+        while (t <= 3600.0) { rec.append(sample(t, cps = 77.0, dose = 1.0), fix(t, northM = t * 0.1)); t += 2.0 }
+        t = 3660.0
+        val end = 3660.0 + 1800.0
+        while (t <= end) { rec.append(sample(t, cps = 154.0, dose = 2.0), fix(t, northM = 3600 * 0.1)); t += 2.0 }
+        rec.finish()
+        val s = g.db.sessionDao().get(rec.sessionId)!!
+        assertThat(s.sessionDoseMicroSv).isWithin(0.01).of(2.0)
+        assertThat(s.maxDoseRate).isEqualTo(2.0)
+        assertThat(s.maxCps).isEqualTo(154.0)
+        assertThat(s.distanceM).isWithin(10.0).of(360.0)
+        assertThat(rec.stats.value.sessionDoseMicroSv).isWithin(1e-9).of(s.sessionDoseMicroSv)
+    }
+
+    @Test fun staleFixIsNotAttached() = runBlocking<Unit> {
+        val rec = start()
+        rec.append(sample(0.0), fix(0.0))
+        rec.append(sample(30.0), fix(0.0)) // fix 30 s old
+        rec.finish()
+        val rows = g.db.sampleDao().all(rec.sessionId)
+        assertThat(rows[0].lat).isNotNull()
+        assertThat(rows[1].lat).isNull()
+        assertThat(rows[0].altitudeM).isEqualTo(300.0)
+    }
+
+    @Test fun backgroundIsWritten() = runBlocking<Unit> {
+        val rec = start()
+        rec.setBackground(21.0, 0.27, T0)
+        rec.flush()
+        val s = g.db.sessionDao().get(rec.sessionId)!!
+        assertThat(s.backgroundCps).isEqualTo(21.0)
+        assertThat(s.backgroundMicroSvH).isEqualTo(0.27)
+        rec.finish()
+    }
+
+    @Test fun startingAnotherSessionFinishesTheActiveOne() = runBlocking<Unit> {
+        val a = start()
+        a.append(sample(0.0), null)
+        val b = start()
+        assertThat(a.isClosed).isTrue()
+        assertThat(g.db.sessionDao().get(a.sessionId)!!.endWallMs).isNotNull()
+        assertThat(g.sessions.activeRecorder.value).isSameInstanceAs(b)
+        b.finish()
+    }
+
+    @Test fun recoverClosesCrashedSessionsWithRecomputedStats() = runBlocking<Unit> {
+        // Simulate a crash: session row + samples written, stats stale, no end.
+        val sid = g.db.sessionDao().insert(Session(startWallMs = T0, deviceSerial = "x"))
+        g.db.sampleDao().insertAll((0..100).map { i ->
+            val s = sample(i * 1.0, cps = 50.0 + i, dose = 1.0)
+            val f = fix(i * 1.0, northM = i * 1.0)
+            app.fieldtick.data.db.SamplePoint(
+                sessionId = sid, wallMs = s.wallMs, elapsedMs = s.elapsedMs, cps = s.cps, cpsErrPct = 1.0,
+                doseRateMicroSvH = s.doseRateMicroSvH, lat = f.lat, lon = f.lon, accuracyM = 4f,
+            )
+        })
+        val empty = g.db.sessionDao().insert(Session(startWallMs = T0 + 5, deviceSerial = "y"))
+        val active = start()
+
+        val recovered = g.sessions.recoverUnfinished()
+        assertThat(recovered).containsExactly(sid, empty)
+        val s = g.db.sessionDao().get(sid)!!
+        assertThat(s.endWallMs).isEqualTo(sample(100.0).wallMs)
+        assertThat(s.sampleCount).isEqualTo(101)
+        assertThat(s.maxCps).isEqualTo(150.0)
+        assertThat(s.sessionDoseMicroSv).isWithin(1e-6).of(100.0 / 3600.0)
+        assertThat(s.distanceM).isWithin(6.0).of(100.0)
+        assertThat(g.db.sessionDao().get(empty)!!.endWallMs).isEqualTo(T0 + 5)
+        assertThat(g.db.eventDao().all(sid).single().kind).isEqualTo(EventKinds.RECOVERED)
+        assertThat(g.db.sessionDao().get(active.sessionId)!!.endWallMs).isNull() // active untouched
+        assertThat(g.sessions.recoverUnfinished()).isEmpty()
+        active.finish()
+    }
+
+    @Test fun chartAndSummaryFlows() = runBlocking<Unit> {
+        val rec = start()
+        repeat(1200) { rec.append(sample(it * 0.5, cps = if (it == 600) 999.0 else 20.0), null) }
+        rec.finish()
+        val chart = g.sessions.chart(rec.sessionId, T0, T0 + 600_000, maxPoints = 100)
+        assertThat(chart.size).isAtMost(100)
+        assertThat(chart.maxOf { it.cpsMax }).isEqualTo(999.0)
+        assertThat(g.sessions.observeChart(rec.sessionId, T0, T0 + 600_000, 100).first()).isEqualTo(chart)
+        assertThat(g.sessions.observeSessions().first().single().session.sampleCount).isEqualTo(1200)
+    }
+}

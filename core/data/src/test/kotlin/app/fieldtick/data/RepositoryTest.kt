@@ -1,0 +1,132 @@
+package app.fieldtick.data
+
+import app.fieldtick.data.db.DaoTest
+import app.fieldtick.data.db.Find
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class RepositoryTest {
+    private val g = TestGraph()
+
+    @After fun tearDown() = g.close()
+
+    @Test fun findPhotosAddRemoveAndDeleteCleanup() = runBlocking<Unit> {
+        val p1 = g.photo()
+        val p2 = g.photo()
+        val id = g.finds.create(Find(wallMs = T0, name = "Uraninite?", peakDoseRate = 3.2))
+        assertThat(g.finds.addPhoto(id, p1)).isTrue()
+        assertThat(g.finds.addPhoto(id, p2)).isTrue()
+        assertThat(g.finds.addPhoto(id, p2)).isTrue() // idempotent
+        val f = g.finds.get(id)!!
+        assertThat(f.photoPaths).containsExactly(p1.name, p2.name).inOrder()
+        assertThat(g.finds.photoFiles(f)).containsExactly(p1, p2)
+
+        g.finds.removePhoto(id, p1.name)
+        assertThat(p1.exists()).isFalse()
+        assertThat(g.finds.get(id)!!.photoPaths).containsExactly(p2.name)
+
+        assertThat(g.finds.delete(id)).isTrue()
+        assertThat(p2.exists()).isFalse()
+        assertThat(g.finds.get(id)).isNull()
+        assertThat(g.finds.delete(id)).isFalse()
+    }
+
+    @Test fun addPhotoRejectsForeignFiles() = runBlocking<Unit> {
+        val id = g.finds.create(Find(wallMs = T0))
+        val outside = java.io.File(g.context.cacheDir, "x.jpg").apply { writeText("x") }
+        val r = runCatching { g.finds.addPhoto(id, outside) }
+        assertThat(r.exceptionOrNull()).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test fun deletingFindDeletesLinkedRockAndSpectrum() = runBlocking<Unit> {
+        val fid = g.finds.create(Find(wallMs = T0))
+        val rid = g.rocks.save(DaoTest.rock(findId = fid, score = 9.0))
+        val sid = g.spectra.save(DaoTest.spectrum(LongArray(16) { 1 }).copy(findId = fid))
+        val f = g.finds.get(fid)!!
+        assertThat(f.rockMeasurementId).isEqualTo(rid)
+        assertThat(f.spectrumId).isEqualTo(sid)
+        assertThat(g.finds.observeFind(fid).first()!!.rock!!.id).isEqualTo(rid)
+        g.finds.delete(fid)
+        assertThat(g.rocks.get(rid)).isNull()
+        assertThat(g.spectra.get(sid)).isNull()
+    }
+
+    @Test fun deletingRockOrSpectrumUnlinksFind() = runBlocking<Unit> {
+        val fid = g.finds.create(Find(wallMs = T0))
+        val rid = g.rocks.save(DaoTest.rock(findId = fid, score = 9.0))
+        val sid = g.spectra.save(DaoTest.spectrum(LongArray(16)).copy(findId = fid))
+        assertThat(g.rocks.delete(rid)).isTrue()
+        assertThat(g.spectra.delete(sid)).isTrue()
+        val f = g.finds.get(fid)!!
+        assertThat(f.rockMeasurementId).isNull()
+        assertThat(f.spectrumId).isNull()
+    }
+
+    @Test fun attachRockToFind() = runBlocking<Unit> {
+        val fid = g.finds.create(Find(wallMs = T0))
+        val rid = g.rocks.save(DaoTest.rock(score = 1.0))
+        g.rocks.attachToFind(rid, fid)
+        assertThat(g.finds.get(fid)!!.rockMeasurementId).isEqualTo(rid)
+        assertThat(g.rocks.observeForFind(fid).first().single().id).isEqualTo(rid)
+        assertThat(g.finds.observeFinds(FindSort.SCORE).first().single().rock!!.id).isEqualTo(rid)
+    }
+
+    @Test fun deleteSessionKeepsOrDeletesFinds() = runBlocking<Unit> {
+        val rec = g.sessions.startSession("s", "RC-110", "4.15")
+        rec.append(sample(0.0), null)
+        rec.finish()
+        val photo = g.photo()
+        val keep = g.finds.create(Find(sessionId = rec.sessionId, wallMs = T0, photoPaths = listOf(photo.name)))
+        assertThat(g.sessions.delete(rec.sessionId, deleteFinds = false)).isTrue()
+        assertThat(g.finds.get(keep)!!.sessionId).isNull()
+        assertThat(photo.exists()).isTrue()
+
+        val rec2 = g.sessions.startSession("s", "RC-110", "4.15")
+        rec2.finish()
+        val photo2 = g.photo()
+        val gone = g.finds.create(Find(sessionId = rec2.sessionId, wallMs = T0, photoPaths = listOf(photo2.name)))
+        g.sessions.delete(rec2.sessionId, deleteFinds = true)
+        assertThat(g.finds.get(gone)).isNull()
+        assertThat(photo2.exists()).isFalse()
+        assertThat(g.sessions.getSession(rec2.sessionId)).isNull()
+    }
+
+    @Test fun activeSessionCannotBeDeleted() = runBlocking<Unit> {
+        val rec = g.sessions.startSession("s", "RC-110", "4.15")
+        assertThat(g.sessions.delete(rec.sessionId)).isFalse()
+        rec.finish()
+        assertThat(g.sessions.delete(rec.sessionId)).isTrue()
+    }
+
+    @Test fun findMutators() = runBlocking<Unit> {
+        val id = g.finds.create(Find(wallMs = T0))
+        g.finds.rename(id, "Pitchblende", "dump 3")
+        g.finds.setPrivate(id, false)
+        g.now = T0 + 42
+        g.finds.markShared(id)
+        val f = g.finds.get(id)!!
+        assertThat(f.name).isEqualTo("Pitchblende")
+        assertThat(f.note).isEqualTo("dump 3")
+        assertThat(f.isPrivate).isFalse()
+        assertThat(f.sharedAt).isEqualTo(T0 + 42)
+    }
+
+    @Test fun orphanPhotoCleanup() = runBlocking<Unit> {
+        val kept = g.photo()
+        val orphan = g.photo()
+        g.finds.create(Find(wallMs = T0, photoPaths = listOf(kept.name)))
+        orphan.setLastModified(System.currentTimeMillis() - 2 * 3_600_000)
+        kept.setLastModified(System.currentTimeMillis() - 2 * 3_600_000)
+        val fresh = g.photo() // too new to be considered orphaned
+        assertThat(g.finds.cleanupOrphanPhotos()).isEqualTo(1)
+        assertThat(orphan.exists()).isFalse()
+        assertThat(kept.exists()).isTrue()
+        assertThat(fresh.exists()).isTrue()
+    }
+}

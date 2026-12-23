@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  :core:location declares no permissions on purpose; the app owns its permission set.
+  The app must declare (and request at runtime) ACCESS_FINE_LOCATION (+ ACCESS_COARSE_LOCATION, which
+  Android requires alongside it) and, for a location-typed foreground service,
+  FOREGROUND_SERVICE_LOCATION with android:foregroundServiceType="location|connectedDevice".
+-->
+<manifest />

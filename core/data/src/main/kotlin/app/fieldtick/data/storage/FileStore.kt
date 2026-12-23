@@ -1,0 +1,122 @@
+package app.fieldtick.data.storage
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+
+/** FileProvider subclass so the merged manifest has a uniquely named provider class. */
+class FieldTickFileProvider : FileProvider()
+
+/**
+ * App-private file locations and FileProvider URIs.
+ *
+ * | dir | location | purpose |
+ * |---|---|---|
+ * | [photosDir] | `filesDir/photos` | find photos (persisted, backed up) |
+ * | [exportsDir] | `cacheDir/exports` | transient export files for sharing (cleaned up) |
+ * | [backupsDir] | `cacheDir/backups` | backup zips before upload/share |
+ * | [capturesDir] | `getExternalFilesDir()/captures` | raw BLE captures (debug) |
+ *
+ * Photos are referenced from the DB by **file name** only; resolve with [photoFile].
+ */
+class FileStore(
+    context: Context,
+    filesDir: File = context.filesDir,
+    cacheDir: File = context.cacheDir,
+    externalFilesDir: File? = context.getExternalFilesDir(null),
+) {
+    private val appContext = context.applicationContext
+
+    /** FileProvider authority: `<applicationId>.fileprovider` (declared in this library's manifest). */
+    val authority: String = "${appContext.packageName}.fileprovider"
+
+    val photosDir: File = File(filesDir, PHOTOS)
+    val exportsDir: File = File(cacheDir, EXPORTS)
+    val backupsDir: File = File(cacheDir, BACKUPS)
+    val capturesDir: File? = externalFilesDir?.let { File(it, CAPTURES) }
+
+    /**
+     * Allocates a new, not-yet-existing photo file (e.g. for `ActivityResultContracts.TakePicture`
+     * via [uriFor]). Store [File.getName] in [app.fieldtick.data.db.Find.photoPaths].
+     */
+    fun newPhotoFile(prefix: String = "find", extension: String = "jpg", nowMs: Long = System.currentTimeMillis()): File {
+        ensureDir(photosDir)
+        val safePrefix = prefix.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "photo" }.take(32)
+        val stamp = stampFormat().format(Date(nowMs))
+        val ext = extension.filter { it.isLetterOrDigit() }.ifEmpty { "jpg" }.take(8)
+        return File(photosDir, "${safePrefix}_${stamp}_${UUID.randomUUID().toString().take(8)}.$ext")
+    }
+
+    /** Resolves a stored photo name. Rejects names that would escape [photosDir]. */
+    fun photoFile(name: String): File {
+        require(isSafeName(name)) { "Illegal photo name: $name" }
+        return File(photosDir, name)
+    }
+
+    /** Deletes the given photo names; returns how many files were removed. Missing files are ignored. */
+    fun deletePhotos(names: Collection<String>): Int =
+        names.count { name -> isSafeName(name) && File(photosDir, name).let { it.exists() && it.delete() } }
+
+    /** Deletes photo files not in [referenced] and older than [minAgeMs] (protects in-flight captures). */
+    fun deleteOrphanPhotos(referenced: Set<String>, minAgeMs: Long = 60 * 60_000L, nowMs: Long = System.currentTimeMillis()): Int {
+        val files = photosDir.listFiles() ?: return 0
+        return files.count { f ->
+            f.isFile && f.name !in referenced && nowMs - f.lastModified() >= minAgeMs && f.delete()
+        }
+    }
+
+    /** A fresh file in [exportsDir] with a sanitised [fileName] (an existing file of that name is replaced). */
+    fun newExportFile(fileName: String): File {
+        ensureDir(exportsDir)
+        return File(exportsDir, sanitizeFileName(fileName)).also { if (it.exists()) it.delete() }
+    }
+
+    /** A fresh file in [backupsDir]. */
+    fun newBackupFile(fileName: String): File {
+        ensureDir(backupsDir)
+        return File(backupsDir, sanitizeFileName(fileName)).also { if (it.exists()) it.delete() }
+    }
+
+    /** Removes export/backup files older than [maxAgeMs]. Call on app start. Returns files deleted. */
+    fun cleanupTransient(maxAgeMs: Long = 24 * 60 * 60_000L, nowMs: Long = System.currentTimeMillis()): Int =
+        listOf(exportsDir, backupsDir).sumOf { dir ->
+            (dir.listFiles() ?: emptyArray()).count { f -> nowMs - f.lastModified() > maxAgeMs && f.deleteRecursively() }
+        }
+
+    /** content:// URI for sharing [file] (must live under one of this store's directories). */
+    fun uriFor(file: File): Uri = FileProvider.getUriForFile(appContext, authority, file)
+
+    companion object {
+        const val PHOTOS = "photos"
+        const val EXPORTS = "exports"
+        const val BACKUPS = "backups"
+        const val CAPTURES = "captures"
+
+        /** True for a plain file name (no separators, no `..`, no control chars). */
+        fun isSafeName(name: String): Boolean =
+            name.isNotEmpty() && name.length <= 255 && name != "." && name != ".." &&
+                name.none { it == '/' || it == '\\' || it == '\u0000' || it.isISOControl() }
+
+        /** Makes a user/derived string safe as a single file name (keeps unicode letters, e.g. Czech). */
+        fun sanitizeFileName(name: String): String {
+            val cleaned = name.map { c -> if (c.isLetterOrDigit() || c in "._-() ") c else '_' }
+                .joinToString("").trim().trimStart('.')
+            return cleaned.ifEmpty { "file" }.take(120)
+        }
+
+        private fun stampFormat() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+
+        internal fun ensureDir(dir: File) {
+            if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("Cannot create $dir")
+        }
+    }
+}

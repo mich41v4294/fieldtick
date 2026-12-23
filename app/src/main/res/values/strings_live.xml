@@ -21,7 +21,7 @@
     <!-- Alarm details: %1$d seconds; %1$s value, %2$s limit, %3$s unit -->
     <string name="ft_alarm_detail_no_data">Nothing received for %1$d s</string>
     <string name="ft_alarm_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
-    <string name="ft_alarm_detail_ratio">%1$s × background</string>
+    <string name="ft_alarm_detail_ratio">%1$s background</string>
     <string name="ft_alarm_detail_sigma">%1$s above background</string>
     <string name="ft_alarm_detail_session_dose">%1$s µSv this session</string>
     <string name="ft_alarm_detail_battery">%1$d %% left</string>

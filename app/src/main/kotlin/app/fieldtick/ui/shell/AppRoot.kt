@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,7 +136,11 @@ internal fun AppShell(
             }
         }
     }
+    // Bar on phones in portrait; rail whenever the window is wide (landscape phone, foldable, tablet),
+    // so a short landscape window keeps its height for the reading.
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     NavigationSuiteScaffold(
+        layoutType = if (wide) NavigationSuiteType.NavigationRail else NavigationSuiteType.ShortNavigationBarCompact,
         navigationSuiteItems = {
             Tab.entries.forEach { tab ->
                 val selected = navigator.tab == tab

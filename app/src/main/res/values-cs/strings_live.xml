@@ -18,7 +18,7 @@
     <string name="ft_alarm_device_battery">Alarm baterie detektoru</string>
     <string name="ft_alarm_detail_no_data">Nic nepřišlo %1$d s</string>
     <string name="ft_alarm_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
-    <string name="ft_alarm_detail_ratio">%1$s × pozadí</string>
+    <string name="ft_alarm_detail_ratio">%1$s pozadí</string>
     <string name="ft_alarm_detail_sigma">%1$s nad pozadím</string>
     <string name="ft_alarm_detail_session_dose">%1$s µSv za průzkum</string>
     <string name="ft_alarm_detail_battery">zbývá %1$d %%</string>

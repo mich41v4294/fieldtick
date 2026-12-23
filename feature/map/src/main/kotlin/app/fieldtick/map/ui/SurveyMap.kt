@@ -101,6 +101,8 @@ fun SurveyMap(
     initialCenter: LatLon? = null,
     initialZoom: Double = 16.0,
     showControls: Boolean = true,
+    /** Off when the host lays out the attribution itself (with [AttributionBar]) around its own overlays. */
+    showAttribution: Boolean = true,
     plugins: List<MapOverlayPlugin> = emptyList(),
     onMapClick: (LatLon) -> Unit = {},
     extraAttributions: List<Attribution> = emptyList(),
@@ -120,6 +122,7 @@ fun SurveyMap(
                 plugins, onMapClick, nightMode,
             )
         }
+        val band = attributionBand(gloveMode)
         if (showControls) {
             MapControls(
                 controller = controller,
@@ -129,10 +132,17 @@ fun SurveyMap(
                 orientation = orientation,
                 onOrientationChange = onOrientationChange,
                 gloveMode = gloveMode,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = if (showAttribution) band + 8.dp else 16.dp),
             )
         }
-        AttributionBar(baseMap, Modifier.align(Alignment.BottomStart).padding(8.dp), extra = extraAttributions)
+        if (showAttribution) {
+            AttributionBar(
+                baseMap,
+                Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                extra = extraAttributions,
+                gloveMode = gloveMode,
+            )
+        }
     }
 }
 

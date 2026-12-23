@@ -146,9 +146,12 @@ fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> 
     }
 }
 
-/** Status chips under the Map tab's top bar: one per enabled source, routes in view, near me. */
+/**
+ * Status chips under the Map tab's top bar: one per enabled source, routes in view, and (unless the
+ * host shows its own "Near me" button, [showNearMe] = false) a near-me chip.
+ */
 @Composable
-fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs: Long, modifier: Modifier = Modifier) {
+fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs: Long, modifier: Modifier = Modifier, showNearMe: Boolean = true) {
     val sunlight = LocalSunlightMode.current
     val chipHeight = if (LocalGloveMode.current) 56.dp else 40.dp
     val multi = state.enabledLayers.size > 1
@@ -218,6 +221,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
                 }
             }
         }
+        if (!showNearMe) return@Row
         val nearOn = state.panel == Panel.NEAR_ME
         Surface(
             shape = CircleShape,

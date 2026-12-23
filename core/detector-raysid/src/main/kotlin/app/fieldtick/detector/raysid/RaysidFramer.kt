@@ -5,56 +5,53 @@ import app.fieldtick.detector.framing.StreamFramer
 import app.fieldtick.detector.raysid.RaysidProtocol.u8
 
 /**
- * Reassembles Raysid frames from the notification byte stream. There is no sync word, so a frame
- * start is recognised as `[plausible length][known type]` (plus a plausible header for spectra),
- * and frames with a checksum (CPS, spectrum) must pass it. On failure one byte is dropped and the
- * scan restarts, so a false start inside data or garbage costs latency, never a wedge. An
- * incomplete frame is abandoned as soon as a complete checksummed frame is found after it, so a
- * truncated 257-byte spectrum fragment can't hold back the CPS frames behind it. Consecutive
- * dropped bytes are reported as one [FramerOutput.Discarded].
+ * Reassembles Raysid frames from the notification byte stream. There is no sync word, but every
+ * frame ends with a 24-bit checksum ([RaysidProtocol.checksumOk]), so a frame is accepted only when
+ * `[size][type≠0] … [checksum]` adds up; on failure one byte is dropped and the scan restarts.
+ * Frames may span notifications or share them.
  *
- * Status, meta and the unknown 0x03/0x06 frames carry no documented checksum. They are accepted
- * only when the two bytes after them look like the start of another frame (so they wait for the
- * next notification), which keeps a false start in noise from swallowing the real frames behind
- * it; the parsers range-check them as well.
+ * Some firmware sends one extra byte between frames, and its value differs between firmware and
+ * even power cycles (0x10, 0x55, 0x72 and 0x84 have been reported), so instead of learning it the
+ * first byte dropped right after a frame is counted as that delimiter ([delimiterBytes],
+ * [lastDelimiter]) and not reported as discarded. Everything else dropped is reported as one
+ * [FramerOutput.Discarded] per run.
+ *
+ * An incomplete frame is abandoned as soon as a complete valid frame is found after it, so a false
+ * start (a delimiter read as a length, garbage) or a truncated 256-byte spectrum fragment can't
+ * hold back the frames queued behind it.
  */
 class RaysidFramer : StreamFramer {
-    private class Rule(val lengths: IntRange, val zeroMeans256: Boolean = false, val check: ((ByteArray) -> Boolean)? = null, val header: (ByteArray) -> Boolean = { true })
-
-    private val rules: Map<Int, Rule> = buildMap {
-        put(RaysidProtocol.T_CPS, Rule(12..80, check = RaysidProtocol::cpsChecksumOk))
-        val spectrum = Rule(10..255, zeroMeans256 = true, check = RaysidProtocol::spectrumChecksumOk,
-            header = { b -> b.size < 4 || RaysidProtocol.u16(b, 2) <= RaysidProtocol.MAX_START_CHANNEL })
-        RaysidProtocol.SPECTRUM_TYPES.forEach { put(it, spectrum) }
-        put(RaysidProtocol.T_STATUS, Rule(5..40))
-        put(RaysidProtocol.T_META, Rule(16..64))
-        put(RaysidProtocol.T_UNKNOWN_03, Rule(2..64))
-        put(RaysidProtocol.T_UNKNOWN_06, Rule(2..64))
-    }
-
     private var buf = ByteArray(0)
     private val dropped = java.io.ByteArrayOutputStream()
+    private var afterFrame = false
 
     /** Bytes waiting for the rest of a frame. */
     val pending: Int get() = buf.size
+    /** Inter-frame delimiter bytes skipped so far. */
+    var delimiterBytes = 0L
+        private set
+    /** The last delimiter value seen, for diagnostics. */
+    var lastDelimiter: Int? = null
+        private set
 
-    override fun reset() { buf = ByteArray(0); dropped.reset() }
+    override fun reset() { buf = ByteArray(0); dropped.reset(); afterFrame = false }
 
-    private fun startsFrame(at: Int): Boolean {
+    /** Declared size of a frame starting at [at], or null if it can't be a frame start. */
+    private fun sizeAt(at: Int): Int? {
         val l = u8(buf, at)
-        val rule = rules[u8(buf, at + 1)] ?: return false
-        return l in rule.lengths || (l == 0 && rule.zeroMeans256)
+        val type = u8(buf, at + 1)
+        if (type == 0) return null
+        val spectrum = type in RaysidProtocol.SPECTRUM_TYPES
+        if (l == 0 && !spectrum) return null
+        val size = RaysidProtocol.frameSize(l)
+        if (size < RaysidProtocol.MIN_FRAME) return null
+        if (spectrum && (size < 7 + RaysidProtocol.CHECKSUM_BYTES || (buf.size - at >= 4 && RaysidProtocol.u16(buf, at + 2) > RaysidProtocol.MAX_START_CHANNEL))) return null
+        return size
     }
 
-    private fun completeCheckedFrameAt(at: Int): Boolean {
-        val l = u8(buf, at)
-        val rule = rules[u8(buf, at + 1)] ?: return false
-        val check = rule.check ?: return false
-        if (!(l in rule.lengths || (l == 0 && rule.zeroMeans256))) return false
-        val size = RaysidProtocol.frameSize(l)
-        if (buf.size - at < size) return false
-        val frame = buf.copyOfRange(at, at + size)
-        return rule.header(frame) && runCatching { check(frame) }.getOrDefault(false)
+    private fun completeAt(at: Int): Boolean {
+        val size = sizeAt(at) ?: return false
+        return buf.size - at >= size && RaysidProtocol.checksumOk(buf, at, size)
     }
 
     override fun feed(bytes: ByteArray): List<FramerOutput> {
@@ -65,34 +62,31 @@ class RaysidFramer : StreamFramer {
             if (dropped.size() > 0) { out += FramerOutput.Discarded(dropped.toByteArray(), reason); dropped.reset() }
         }
         fun drop(why: String) {
-            if (dropped.size() == 0) reason = why
-            dropped.write(buf[0].toInt())
+            val b = u8(buf, 0)
+            if (afterFrame) {
+                delimiterBytes++
+                lastDelimiter = b
+            } else {
+                if (dropped.size() == 0) reason = why
+                dropped.write(b)
+            }
+            afterFrame = false
             buf = buf.copyOfRange(1, buf.size)
         }
         while (buf.size >= 2) {
-            val l = u8(buf, 0)
-            val rule = rules[u8(buf, 1)]
-            val plausible = rule != null && (l in rule.lengths || (l == 0 && rule.zeroMeans256))
-            if (!plausible || !rule!!.header(buf)) { drop("no frame start"); continue }
-            val size = RaysidProtocol.frameSize(l)
+            val size = sizeAt(0)
+            if (size == null) { drop("no frame start"); continue }
             if (buf.size < size) {
-                // A long frame that never completes (truncated fragment, false start in noise) must
-                // not hold back the frames queued behind it: if a complete checksummed frame starts
-                // later in the buffer, the incomplete one is given up.
-                val later = (1..buf.size - 2).firstOrNull(::completeCheckedFrameAt) ?: break
+                // A long frame that never completes must not hold back the frames queued behind it.
+                val later = (1..buf.size - 2).firstOrNull(::completeAt) ?: break
                 repeat(later) { drop("incomplete frame superseded") }
                 continue
             }
-            val frame = buf.copyOf(size)
-            if (rule.check != null) {
-                if (!runCatching { rule.check.invoke(frame) }.getOrDefault(false)) { drop("checksum"); continue }
-            } else {
-                if (buf.size < size + 2) break // need the next frame's start as confirmation
-                if (!startsFrame(size)) { drop("unconfirmed frame"); continue }
-            }
+            if (!RaysidProtocol.checksumOk(buf, 0, size)) { drop("checksum"); continue }
             flushDropped()
-            out += FramerOutput.Frame(frame)
+            out += FramerOutput.Frame(buf.copyOf(size))
             buf = buf.copyOfRange(size, buf.size)
+            afterFrame = true
         }
         flushDropped()
         return out

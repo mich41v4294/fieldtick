@@ -37,16 +37,27 @@ Raysid driver (core/detector-raysid):
 - EBELU/LuRaCs, RaysidClient — https://github.com/EBELU/LuRaCs/tree/main/luracs/clients/RaysidClient
   Copyright (c) 2026, EBELU. BSD 3-Clause License (that subfolder only; full text in
   third_party_licenses/LuRaCs-RaysidClient-BSD-3-Clause.txt).
-  Ported: status 0x02 and spectrum-meta 0x01 layouts, CPS field loop and checksum comparison,
-  spectrum delta decoder loop, 0x3E spectrum request and 0x10 reset encoders
-  (core/detector-raysid RaysidProtocol.kt, which carries the notice). The rest of LuRaCs is
-  GPL-3.0 and was not used.
+  Ported: the spectrum delta decoder loop, the 0x3E spectrum request and 0x10 restart encoders,
+  status/meta field loops (core/detector-raysid RaysidProtocol.kt, which carries the notice).
+  The rest of LuRaCs is GPL-3.0 and was not used.
+
+- nullt3r/raysid-client — https://github.com/nullt3r/raysid-client
+  Apache License 2.0 (LICENSE file; pyproject.toml says MIT). Facts only, reimplemented: the
+  per-range energy-calibration anchor tables (RaysidCalibration.kt) and command/packet numbers
+  used for cross-checking. Attribution: third_party_licenses/nullt3r-raysid-client-Apache-2.0.txt.
+
+- Manufacturer protocol reference, raysid.com/api/API.md (IN-NEW, 2026-11-09). No licence
+  stated, so facts only: frame model, checksum, packet layouts, command codes. No code copied.
+
+- Vit882/Raysid-for-Garmin- docs/RAYSID-PROTOCOL.md — https://github.com/Vit882/Raysid-for-Garmin-
+  GPL-3.0, so facts only: a captured 0x17 frame used as a test vector, sniffed command codes, the
+  settings-packet byte positions and timing measured on a real device. No code copied.
 
 - p01t3rge1st/raysid-app — https://github.com/p01t3rge1st/raysid-app
   README states MIT, but the repository has no LICENSE file, so only facts were taken from its
-  technical documentation (DOKUMENTACJA_TECHNICZNA.md): characteristic UUIDs, the HELLO packet,
-  the outbound wrapping (CRC1/CRC2/size), the CPS value scaling, the battery packet, spectrum
-  reassembly and the 0.446 keV/channel calibration. No code copied.
+  technical documentation (DOKUMENTACJA_TECHNICZNA.md): characteristic UUIDs, the HELLO packet
+  (kept as a test vector), the outbound wrapping (CRC1/CRC2/size), the CPS value scaling and the
+  Cs-137 peak position. No code copied.
 
 No code was taken from unlicensed RadiaCode Android/Wear projects, nor from GPL/AGPL projects
 (SCIEN-00/RadiacodeCompanion, ngxyzaudax/radiacode-lib).

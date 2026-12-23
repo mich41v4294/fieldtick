@@ -1,202 +1,190 @@
 # Raysid driver (`:core:detector-raysid`)
 
-Raysid is a wireless CsI(Tl) gamma spectrometer made by IN-NEW (official Android app `pl.in_new.raysid`). FieldTick's driver is built from two open sources. It has **not been checked against a real device or a capture yet**, so everything below marked *verify on hardware* is an assumption.
+Raysid is a wireless CsI(Tl) gamma spectrometer made by IN-NEW (official Android app `pl.in_new.raysid`). FieldTick's driver is built from five public sources, cross-checked feature by feature (evidence matrix below). It has **not been run against a real device by us**, but its frame model and scaling are now tested against bytes captured from a real Raysid.
 
 | | |
 |---|---|
 | Driver id | `raysid` (storage key `raysid:<serial>`) |
 | Module | `core/detector-raysid`, package `app.fieldtick.detector.raysid` |
-| Files | `RaysidProtocol.kt` (pure protocol), `RaysidFramer.kt`, `RaysidDriver.kt` (GATT profile, matcher, capabilities, profile), `RaysidConnection.kt`, `FakeRaysid.kt` (byte-level simulator) |
-| Tests | `RaysidProtocolTest` (golden vectors, codec, framer, matcher), `RaysidConnectionTest`, the conformance kit at MTU 23, at MTU 185 and without Device Information |
+| Files | `RaysidProtocol.kt` (pure protocol), `RaysidCalibration.kt` (energy axis per input range), `RaysidFramer.kt`, `RaysidDriver.kt` (GATT profile, matcher, capabilities, profile), `RaysidConnection.kt`, `FakeRaysid.kt` (byte-level simulator) |
+| Tests | `RaysidProtocolTest` (golden vectors with provenance, codec, calibration, framer, matcher), `RaysidConnectionTest`, the conformance kit at MTU 23 (delimiter 0x10), MTU 185 (no delimiter), without Device Information, and with experimental features on (delimiter 0x84, 3500 keV range) |
 
 ## Sources
 
-| Source | Licence | How it was used |
+| # | Source | Licence | How it was used | Independent? |
+|---|---|---|---|---|
+| **M** | [raysid.com/api/API.md](https://raysid.com/api/) (IN-NEW, 2026-11-09, "verified on a live Raysid-29A9, firmware v1.4 build 9645"), plus its example scripts | none stated | Facts only | Manufacturer |
+| **N** | [nullt3r/raysid-client](https://github.com/nullt3r/raysid-client) (Python; constants recovered from the official app v1.3.1e) | Apache-2.0 (LICENSE; pyproject says MIT) | Facts, reimplemented: calibration anchors, command numbers. Attribution in `NOTICE` and `third_party_licenses/nullt3r-raysid-client-Apache-2.0.txt` | Yes (decompiled app) |
+| **V** | [Vit882/Raysid-for-Garmin- `docs/RAYSID-PROTOCOL.md`](https://github.com/Vit882/Raysid-for-Garmin-/blob/main/docs/RAYSID-PROTOCOL.md) and `settings-sniffing.md` | GPL-3.0 | Facts only: **a captured 0x17 frame**, sniffed command codes (btsnoop of the official app, 14 Oct 2026), settings byte positions, measured timing | Yes (sniffed real device) |
+| **L** | [LuRaCs `RaysidClient`](https://github.com/EBELU/LuRaCs/tree/main/luracs/clients/RaysidClient) | BSD-3-Clause (that subfolder) | Ported with the notice kept: spectrum decoder loop, `0x3E` and `0x10` encoders | Yes |
+| **R** | [p01t3rge1st/raysid-app `DOKUMENTACJA_TECHNICZNA.md`](https://github.com/p01t3rge1st/raysid-app/blob/master/DOKUMENTACJA_TECHNICZNA.md) | no LICENSE file | Facts only: HELLO bytes, CPS scaling, Cs-137 peak channel | Yes |
+| | [raysid.com manual](https://raysid.com/manual.html), [changelog](https://raysid.com/changelog.txt) | | Feature list (alarms, clicks, accumulated dose, spectrum restart, "1k/2k/3k" ranges, 24-bit channel counts) | Manufacturer |
+
+Looked at and **not** counted as independent: [ATonda/CurieFinder_app](https://github.com/ATonda/CurieFinder_app) `RaysidBleManager.kt` (GPL-3.0) and [massmy/raysid-webapp](https://github.com/massmy/raysid-webapp) (MIT) both reuse raysid-app's HELLO, byte-5 charging and overload rules. [p01t3rge1st/GarminRaysid](https://github.com/p01t3rge1st/GarminRaysid) holds copies of the manufacturer's example scripts. No Home Assistant/ESPHome/Theengs decoder, Web Bluetooth demo or public btsnoop file for Raysid was found.
+
+## Evidence matrix
+
+Rule: implement when ≥ 2 independent sources agree, or one source has bytes captured from a real device; *experimental* (opt-in, badge) when only one unconfirmed source exists and the feature is read-only; never write something that can change calibration or range without ≥ 2 sources.
+
+| Feature | Sources | Verdict |
 |---|---|---|
-| [raysid-app `DOKUMENTACJA_TECHNICZNA.md`](https://github.com/p01t3rge1st/raysid-app/blob/master/DOKUMENTACJA_TECHNICZNA.md) and `src/raysid/ble_worker.py` (Polish desktop client) | README says MIT, but there is **no LICENSE file** | Facts only, reimplemented: UUIDs, HELLO, outbound wrapping, CPS scaling, battery packet, spectrum reassembly, calibration. No code copied. |
-| [LuRaCs `RaysidClient`](https://github.com/EBELU/LuRaCs/tree/main/luracs/clients/RaysidClient) (Python) | BSD-3-Clause, Copyright (c) 2026, EBELU (this subfolder only; the rest of LuRaCs is GPL-3.0 and was not used) | Ported with the notice kept: status and meta layouts, CPS field loop, checksum comparisons, spectrum decoder loop, `0x3E` and `0x10` encoders. Licence: `third_party_licenses/LuRaCs-RaysidClient-BSD-3-Clause.txt`; `NOTICE` entry; header in `RaysidProtocol.kt`. |
-| [raysid.com](https://raysid.com/), [manual](https://raysid.com/manual.html) | Manufacturer pages | Detector physics (`DetectorProfile`) |
-| [Google Play listing](https://play.google.com/store/apps/details?id=pl.in_new.raysid) | | Official app package id `pl.in_new.raysid` |
+| Frame `[size][type][payload][csum3]`, size = whole frame | M §2, N, **V capture** (`0C 17 … 2D 15`, 12 bytes) | **Implemented.** Resolves the old `(L)+1`/trailer model: the "trailer" was the inter-frame delimiter. |
+| Checksum: XOR of 3-byte groups, first byte MSB, stored LSB first, for **every** frame type | M (live-device note), N, **V capture** | **Implemented** for all types; the old CPS two-lane check (L, R) is a subset of it. |
+| Delimiter byte between frames | M (0x55; live device 0x10), N (0x72), V (0x84, 0x10 after a restart), L ("separator") | **Implemented** value-agnostic: the first byte dropped after a frame is counted as delimiter, not as discard. |
+| HELLO needed? | M: ping + `1B 01` is the minimal sequence; N, L only ping | **Resolved: no.** HELLO is a ping with a fixed 2023 time; the driver now pings with the real time. |
+| Ping interval | M, V: device disconnects after ~10 s without a ping | **Fixed:** 4 s (V's value on real hardware). The old 10 s was a disconnect risk. |
+| CPS period | M §11 (4 Hz on tab 0), **V measured ~240 ms** | **Resolved:** `NOMINAL_INTERVAL_MS = 250`. |
+| 0x17 scaling: cps = u/600, µSv/h = u/60000 | M, N, V (checked against the display), R, L | Implemented (unchanged), capture-tested. |
+| 0x17 layout: blocks, then a flags byte when `(size−5) mod 3 = 1` | M §11, V capture, R (byte 14 of an 18-byte frame) | **Implemented.** Overload = flag **bit 0** (M, V: `01` when the red LED blinks); R's "> 1" rule is replaced. Bits 1–3 (signal fault, temperature, battery) shown in diagnostics. Blocks 2–34 are isotope-window bars (M), ignored except in diagnostics. |
+| 0x02 battery = u16 LE at 4, percent | V (verified on device), N, R | **Implemented.** M §4.2 says ÷10; values > 100 are read as ÷10 to cover that firmware. |
+| **Charging = byte 6** | M (0/1), N (> 0), L (bit 0) | **Implemented → `CHARGING_STATE`.** R's byte 5 is the battery's high byte (always 0). |
+| 0x02 byte 11 flags (temp OK, spectrum full, spectrum stopped) | M, L, N | Diagnostics. |
+| 0x02 bytes 7–8 = channel of the 239 keV line (700 + s16) | L ("CH239"), N (`channelTh`) | Implemented; drives the calibration. Average at 9–10: N reads s16/100 + 700, L reads 700 + u16 → the driver uses the average only if plausible (600–1100), else the instant value, else 847. |
+| 0x01 meta: counts, live time u32/12 s, dose u32, counts above range | M, N, L | Implemented. Duration = live time. Field 3 = average dose rate (÷600 = µR/h, M). |
+| Spectrum values are counts | M (value ÷ div per channel), changelog (per-channel limit raised to ~16·10⁶), N (sums to total counts), L, R | **Resolved: counts.** |
+| Spectrum codec | M §4.4 (+ code), N, L, R | Implemented; start channel X is used as-is (M), control bytes only before `size − 4` (M, N). M's text says "count 0 = 64", every code (M, N, L, R) treats it as 0 → code behaviour kept; the encoder never emits it. |
+| Spectrum trigger | M scripts: ping tab 1 alone streams; L, N also send `3E` | Kept: ping tab 1 + `3E 0000 0708`. |
+| Settings read `1B 01` → 0x0A (32 bytes) | M §9–10, **V sniffed**, N (sends `1B`, 32-byte 0x0A) | **Implemented** (asked twice: M says the first reply may be lost). |
+| 0x0A bytes 4 (divider), 6 (click buzzer), 10 (alarm bits 0 and 4) | M, **V sniffed** | Implemented. |
+| 0x0A byte 18 = input range 8/4/2, byte 23 = averaging 1/4/16/64 | M, N (same offsets) | Implemented (range for calibration and reset, averaging in diagnostics). |
+| 0x0A bytes 19–22 alarm levels, other bits of byte 10 | M only (live device) | Read-only, implemented (read-back after writes cross-checks M against our own writes). |
+| **Energy calibration per range** | N (anchor tables per range code), R (Cs-137 ≈ ch 1485 in the default range; anchor 1500), L/M/changelog (ranges end at 1000/2000/3500 keV), M (calibration is app-side) | **Implemented.** Spectra carry the app's piecewise axis (`energyTableKeV`) plus a least-squares polynomial (degree 4/3/4) within 6 % of every reference line ≥ 60 keV. The 0.446 keV/ch linear axis is gone: it was right only near 662 keV in the 1000 keV range. |
+| **Spectrum reset** | `10 range` = restart + set range: M §12, L, N. Range readable at 0x0A byte 18: M, N | **Implemented → `SPECTRUM_RESET`** as *read range → send the same range → read back*. If the range can't be read (no reply, or a code other than 2/4/8) nothing is sent. |
+| **Dose reset `41`** | M §15, N | **Implemented → `DOSE_RESET`.** |
+| **Alarm levels** `13 MSB LSB` (cps), `14 MSB LSB` (µR/h), 0 = Dynamic | M §7.1 (with examples), N | **Implemented → `DEVICE_ALARM_LEVELS`** (one level per quantity). |
+| **Alarm on/off** `17`/`18` | M, N, **V sniffed** | Implemented (`countRateAlarmOn` / `doseRateAlarmOn`, new optional fields). |
+| **Sound** `03` clicks, `06`/`09` alarm sound | M, N; `03` also **V sniffed** | **Implemented → `SOUND_CONTROL`** (all three). |
+| **Vibration** `07`/`0A` alarm vibration | M, N | **Implemented → `VIBRATION_CONTROL`.** Per-click vibration `04` (M only) is left alone. |
+| **Device alarm event** 0x22 (1 start, 4 keep-alive, 2 end, 3 saved) | M §8, **V captured** the same sequence | **Implemented → `DEVICE_ALARM_EVENTS`** on state 1. The frame names no alarm, so the kind comes from the last 0x17 against the known levels (M's advice). |
+| **Accumulated dose** 0x06 | Layout (packed sum at 2, u64 seconds at 4, 15-byte frame): M, N. **Scale disagrees:** M µR = sum/3600 (verified on device), N µSv = sum/60000 (6× more) | **Experimental → `ACCUMULATED_DOSE`** with M's scale; both values in experimental diagnostics. |
+| Version 0x11 (reply to `1F 00`) | Contents (version, device id): M. Offsets (major, minor, build BE16, id 4 bytes): N only; format matches the changelog's "1.4.9643" | **Experimental**: application firmware and `device_id` only with the opt-in. The storage key does not change. |
+| 0x03 Dynamic thresholds, CPS bars, raw settings | M only | **Experimental** raw reads (`EXPERIMENTAL_READS`). |
 
-## Protocol summary
+## What changed for the app
 
-### GATT: Microchip Transparent UART, not Nordic UART
+**`:core:detector` (backward compatible):**
+- `DriverEnvironment.experimentalFeatures` (default false): the developer-settings opt-in.
+- `Capabilities.experimental`: the subset to badge as "experimental" (`isExperimental(capability|command)`); must be ⊆ `supported`. The conformance suite gained `experimentalFeatures` and checks that nothing experimental is offered without the opt-in.
+- `DeviceAlarmSettings.countRateAlarmOn` / `doseRateAlarmOn`, and `DEVICE_CHOSEN_LEVEL = 0.0` (Raysid "Dynamic").
+- `DetectorSpectrum.energyTableKeV`: optional per-channel energies; `energyKeV()` interpolates it.
 
-The raysid-app document calls the link "Nordic UART Service", but the UUIDs are Microchip's (ISSC) **Transparent UART** service, which BM70/RN487x modules use:
-
-| Role | UUID | Properties |
-|---|---|---|
-| Service | `49535343-fe7d-4ae5-8fa9-9fafd205e455` (LuRaCs) | |
-| Host → device | `49535343-8841-43f4-a8d4-ecbe34729bb3` | Write. LuRaCs writes with response, so the driver uses `WITH_RESPONSE`. *Verify on hardware.* |
-| Device → host | `49535343-1e4d-4bd9-ba61-23c647249616` | Notify |
-
-- **MTU:** 23. Neither client requests a larger MTU, and raysid-app's log shows 20-byte notifications.
-- **Bonding:** none. The manual says not to pair through Android settings.
-- **Identity reads:** the profile adds Device Information (0x180A) and GAP Device Name (0x2A00) as optional reads (see Identity).
-- **Matcher:** the Transparent UART service is shared by many unrelated Microchip-module products, so it is only a `genericServiceUuids` entry. A device matches only if its advertised name starts with `Raysid`. A bare `49535343-…` or NUS advertisement claims nothing (tested).
-
-### Connect sequence
-
-1. Subscribe to RX.
-2. Write `HELLO` = `FF EE EE 17 64 8F 32 12 00 64 17 20 8F 0E` twice, 200 ms apart (raysid-app). It is a wrapped ping with tab 0 and the fixed time `0x6417208F`.
-3. Wait up to 5 s for the first valid frame. If none arrives, the handshake fails with `DetectorTimeoutException`, so a non-Raysid can't pose as one.
-4. While `events()` is collected, ping every 10 s (both clients).
-
-Writes are serialised and spaced at least 200 ms apart. LuRaCs uses 500 ms.
-
-### Outbound wrapping (documented, golden-tested)
-
-```
-FF | CRC2 | EE | CRC1 (BE32) | payload | size
-```
-
-- **CRC1:** the sum of the payload's 4-byte little-endian words, mod 2³². The last word is partial and not padded.
-- **CRC2:** the XOR of `EE … payload`.
-- **size:** the total packet length, including the size byte.
-
-| Command | Payload | Source |
-|---|---|---|
-| Ping | `12 tab t₃ t₂ t₁ t₀`: tab 0 = CPS, 1 = spectrum; Unix seconds, big-endian | both |
-| Spectrum request | `3E start(BE16) end+1(BE16)`. Channels 0–1799 → `FF 9E EE 07 00 00 46 3E 00 00 07 08 0D` | LuRaCs, raysid-app |
-| Reset | `10 range`: LOW = 8, MID = 4, HIGH = 2 | LuRaCs only. Encoder present and tested, **not advertised** (see Capabilities). |
-
-### Inbound frames
-
-Frame model, all in one place (`RaysidProtocol.frameSize`, `TRAILER_BYTES`, `CHECKSUM_FROM_END`):
-
-```
-[L][type][body …][c0 c1 c2][trailer]      size = (L == 0 ? 256 : L) + 1
-```
-
-Why this model:
-- LuRaCs consumes `L + 1` bytes from a contiguous buffer and retries the spectrum checksum after dropping the last byte.
-- raysid-app reads `L` bytes of a spectrum and ignores the rest of the notification.
-- The document says the CPS frame "ends with the length".
-
-All three agree only if one unvalidated trailer byte follows the 3 checksum bytes. *Verify on hardware: this is the most important open question.* If a capture shows otherwise, change it in `frameSize`.
-
-| Type | Content | Check |
-|---|---|---|
-| `0x17` CPS | Fields `(code, u16 LE)` from byte 2: 2 fields if the frame is ≤ 20 bytes, else 12. Code 0 = CPS, code 1 = dose rate. A value `v` unpacks to `(v mod 6000)·10^(v div 6000)`. **cps = u / 600**, **µSv/h = u / 60000**. Overload: L = 18 and byte 14 > 1 (raysid-app), values dropped. | XOR of big-endian 3-byte groups over `[1, n−3)`. Byte `n−4` = middle and `n−3` = high byte of the result (both clients). |
-| `0x02` status | Temperature `u16 LE /10 − 100` °C (bytes 2–3), battery % (byte 4). LuRaCs adds: byte 6 bit 0 charging; CH239 / AVG_CH239 = 700 + u16 (7–8, 9–10); state flags (11: bit 0 TEMP_OK, bit 1 CHANNEL_FULL); UART errors u16 (12–13). | None documented. Range check: battery ≤ 100, −40…80 °C. |
-| `0x01` meta | LuRaCs: total counts u32 (2), accumulation time u32/12 (6, presumably s), "energy" u32 (10), counts above range u24 (14). All little-endian. | None documented |
-| `0x30` / `0x31` / `0x32` | Compressed spectrum at ÷1 / ÷3 / ÷9 (see below) | XOR over `[0, n−4)` = the 3 bytes at `n−4`, little-endian |
-| `0x03`, `0x06` | Seen by LuRaCs, meaning unknown. Counted in diagnostics. | None |
-
-**Framer** (`RaysidFramer`). There is no sync word, so the framer handles noise as follows:
-- A frame start is a plausible length for a known type. Spectra also need a start channel ≤ 1799.
-- Checksummed types must pass their check.
-- Unchecked types (0x01, 0x02, 0x03, 0x06) are emitted only once the next two bytes look like another frame start. This holds them until the next notification, and stops a false start in noise from swallowing real frames.
-- On any failure the framer drops one byte and rescans. Frames may span notifications or share them.
-- An incomplete frame is abandoned once a complete checksummed frame is found after it. A truncated 257-byte spectrum fragment, or a false `L = 0` start, therefore can't hold back the CPS frames behind it (tested).
-
-### Compressed spectrum
-
-Frame layout:
-
-```
-L | type | start channel (u16 LE, full-resolution units) | first value (u24 LE) | blocks … | checksum | trailer
-```
-
-- **First value:** both clients store it as the first bin. raysid-app's prose says big-endian, but both codes read little-endian, so the driver uses little-endian.
-- **Blocks:** a control byte, then data. A control byte of `0` means one 24-bit delta. Otherwise bits 7–6 give the type and bits 5–0 the count.
-
-  | Type | Encoding |
-  |---|---|
-  | 0 | Two signed nibbles per byte, high nibble first. An odd count leaves the last low nibble unused. |
-  | 1 | int8 |
-  | 2 | Two int12 per 3 bytes: `(b0<<4)\|(b1>>4)` and `((b1&15)<<8)\|b2`. An odd count uses 2 bytes for the last value. |
-  | 3 | int16 LE |
-  | 4 | Exactly one int24 LE. Both clients ignore the count. |
-
-- **Decoding:** deltas accumulate. Each running value ÷ divisor is one compressed channel. That channel fills `divisor` full-resolution channels starting at `channel × divisor`, so 1800 channels in total.
-
-**Reading a spectrum** (`ReadSpectrum`):
-1. Ping with tab 1.
-2. Request channels 0–1799.
-3. Merge fragments, with finer resolution winning. Stop when any of these happens:
-   - all 1800 channels are covered at ÷1;
-   - all channels are covered at a coarser resolution and nothing has arrived for 2 s (the user's 200/600-channel setting);
-   - 15 s have passed.
-
-   Then return what arrived. Nothing at all is a timeout.
-4. Ping with tab 0.
-
-The result:
-- **Duration:** the last meta packet's accumulation time.
-- **Calibration:** linear `E = 0.446 keV × ch` (raysid-app: the Cs-137 peak near channel 1485).
+**Not wired yet (Phase 2):** the Raysid driver is not registered in the app, so the developer toggle (`UiPrefs` → `DriverEnvironment(experimentalFeatures = …)`) and the badge (`capabilities.isExperimental(...)`) still have to be added where the session creates connections and where the detector screens list features.
 
 ## Capabilities
 
 | Advertised | Notes |
 |---|---|
-| `LIVE_COUNT_RATE`, `DOSE_RATE` | From `0x17`. `deviceFiltered = true`: the value is fractional (u/600), so it looks averaged. The manual describes a user-set "Sensitivity/Accuracy" averaging. *Verify on hardware.* |
-| `BATTERY`, `TEMPERATURE` | From `0x02`; both sources agree. |
-| `SPECTRUM` | 1800 channels, calibration degree 1 |
+| `LIVE_COUNT_RATE`, `DOSE_RATE` | 0x17 at 4 Hz, `deviceFiltered = true` (the device averages per the Sensitivity/Accuracy setting, 0x0A byte 23). |
+| `BATTERY`, `CHARGING_STATE`, `TEMPERATURE` | 0x02 |
+| `SPECTRUM` | 1800 channels, calibration degree ≤ 4 plus the energy table |
+| `SPECTRUM_RESET` | Read range, `10 <same range>`, read back |
+| `DOSE_RESET` | `41` |
+| `DEVICE_ALARM_LEVELS` | 1 level per quantity; writes return the settings as read back |
+| `DEVICE_ALARM_EVENTS` | 0x22 state 1 |
+| `SOUND_CONTROL`, `VIBRATION_CONTROL` | see matrix |
 | `DIAGNOSTICS`, `FIRMWARE_INFO`, `RSSI` | |
+| *Experimental:* `ACCUMULATED_DOSE`, `EXPERIMENTAL_READS` | Only with `experimentalFeatures` |
 
-**Not advertised, on purpose:**
-- `CHARGING_STATE`: the sources disagree. raysid-app reads byte 5 ≠ 0, LuRaCs reads byte 6 bit 0. Both raw bytes are shown in diagnostics.
-- `SPECTRUM_RESET`: the only known command, LuRaCs `0x10 + range`, also sets the energy range, which can't be read back. It could silently change the user's range.
-- `ACCUMULATED_DOSE`, `DEVICE_ALARM_EVENTS`, alarm levels, sound and vibration, `TIME_SYNC`, `LOCATOR_BEEP`: not in either source. Pings carry the time, but what the device does with it is undocumented.
+**Still not advertised, and why:**
+- `LOCATOR_BEEP`: the only candidates are M's `51`/`52` "test trigger Alarm1/Alarm2" (one source). A test alarm also starts a device event recording (0x22) and its duration is undocumented, so it is not "harmless" enough for experimental.
+- `TIME_SYNC`: every ping already carries the Unix time (all sources); there is no separate command, and what the device does with it (event-log timestamps) is undocumented.
+- `ALERT_SOURCES`: Raysid's count-rate alarm has no `AlertSource` value; adding one would change the RadiaCode bit mask (it uses `ordinal`).
+- `DISPLAY_CONTROL` / power off: no display, no documented power-off command.
+- Input range, averaging, click divider, LED, BLE mode, button functions: commands are known (M, mostly N too) but `:core:detector` has no command type for them; they are read into diagnostics and the settings snapshot.
+
+## Protocol summary
+
+### GATT
+
+| Role | UUID | Properties |
+|---|---|---|
+| Service | `49535343-fe7d-4ae5-8fa9-9fafd205e455` (Microchip/ISSC Transparent UART, not Nordic UART) | |
+| Host → device | `49535343-8841-43f4-a8d4-ecbe34729bb3` | Write. The driver writes with response (L, V on hardware); M's scripts write without, which also works. |
+| Device → host | `49535343-1e4d-4bd9-ba61-23c647249616` | Notify |
+
+MTU 23 (nobody requests more). No bonding (manual: don't pair in Android settings). One central at a time (M, V). Matcher: the name must start with `Raysid`; the UART service alone claims nothing.
+
+### Connect sequence
+
+1. Subscribe; read Device Information and the GAP name (optional).
+2. Ping tab 0 with the current Unix time, then `1B 01` (and `1F 00` with the experimental opt-in).
+3. Wait up to 5 s for the first valid frame, else `DetectorTimeoutException`.
+4. While `events()` is collected, ping every 4 s.
+
+Writes are serialised and spaced ≥ 200 ms.
+
+### Outbound wrapping and commands
+
+`FF | CRC2 | EE | CRC1 (BE32) | payload | size` — CRC1 = sum of the payload's little-endian 32-bit words, CRC2 = XOR of `EE … payload`, size = whole packet. Golden: `1B 01` → `FF EE EE 00 00 01 1B 1B 01 0A` (V).
+
+| Command | Payload | Used for |
+|---|---|---|
+| Ping | `12 tab t₃ t₂ t₁ t₀` | keep-alive, tab switch (0 main, 1 spectrum) |
+| Settings | `1B 01` → 0x0A | alarms, range, diagnostics |
+| Version | `1F 00` → 0x11 | experimental |
+| Spectrum | `3E 00 00 07 08` | spectrum read |
+| Restart spectrum | `10 range` (8/4/2) | `ResetSpectrum` with the current range |
+| Dose reset | `41` | `ResetDose` |
+| Alarm levels | `13 MSB LSB` cps, `14 MSB LSB` µR/h | `WriteDeviceAlarms` |
+| Switches | `03` clicks sound, `06`/`09` alarm sound, `07`/`0A` alarm vibration, `17`/`18` alarm on | sound/vibration/alarms |
+
+### Inbound frames
+
+| Type | Size | Content |
+|---|---|---|
+| `0x01` | 20 | counts u32, live time u32/12 s, avg dose u32 (÷600 µR/h), above-range counts u24 |
+| `0x02` | 27 | temp u16/10−100 °C, battery u16 %, charging (6), 239 keV channel s16+700 (7), average (9), flags (11), UART errors (12) |
+| `0x03` | 9 | Dynamic thresholds (packed), diagnostics |
+| `0x06` | 15 | dose: packed sum (2), seconds u64 (4) — experimental |
+| `0x0A` | 32 | settings, see M §9 |
+| `0x11` | 20 | version: major, minor, build BE16, device id — experimental |
+| `0x17` | 12… | blocks `(code, packed u16)`, flags byte, see matrix |
+| `0x18` | | spectrum paused/resumed (M) or button event (V): counted only |
+| `0x22` | 7 | alarm event `state param` |
+| `0x30`–`0x32` | ≤ 256 | compressed spectrum ÷1/÷3/÷9 |
 
 ## Detector profile
 
 | Field | Value | Source |
 |---|---|---|
-| Sensitivity | **200 cps per µSv/h (Cs-137)** | raysid.com / manual (manufacturer). Not verified with a check source. |
+| Sensitivity | 200 cps per µSv/h (Cs-137) | Manufacturer. At background the device's own dose rate implies ~300 (V's capture: 38.5 cps ↔ 0.128 µSv/h); that is energy compensation, and FieldTick displays the device's dose rate. Measure with Cs-137 to settle. |
 | Sensor | CsI(Tl), 5 cm³ | Manufacturer |
-| Energy range | 25 keV – 3 MeV | Manufacturer |
-| Channels | 1800 (device modes 200/600/1800) | Manufacturer, both clients |
-| Resolution at 662 keV | null (not published) | |
+| Energy range | 25 keV – 3 MeV (input ranges ~1000/2000/3500 keV) | Manufacturer, M, L, N |
+| Channels | 1800 (200/600 via ÷9/÷3 frames) | all |
 
 ## Identity and firmware
 
-The UART protocol has **no documented message for the serial number or firmware version**. The vendor app's About screen shows a serial, so one probably exists, but it is undocumented.
+Serial: DIS Serial Number, else the GAP name without `Raysid`, else `unknown`. Application firmware: the 0x11 version (experimental), else the DIS firmware revision if DIS names Raysid/IN-NEW, else `unknown`; a stock Microchip DIS revision is kept as `ble_module`. Firmware updates: vendor app only.
 
-**Identity.** The handshake tries:
-1. **Serial:** Device Information Serial Number (0x2A25). If that is missing, it uses the GAP Device Name minus the `Raysid` prefix. Otherwise the serial is `"unknown"`.
-2. **Firmware:** on a stock Microchip module, the Device Information Firmware Revision (0x2A26) is the **Bluetooth module's** firmware. So it counts as the detector's `application` firmware only when the DIS manufacturer or model names Raysid or IN-NEW.
-   - Otherwise `application` is `"unknown"`, and the DIS value is kept as component `ble_module`, shown under `fw.bluetooth`.
-   - The DIS serial has the same ambiguity: it may be the module's serial.
+## Still open (verify on hardware)
 
-Effects for the app:
-- If neither read works, every such Raysid shares the storage key `raysid:unknown`. Fixing this needs the BLE address or advertised name passed into the driver, which is a small `:core:detector` API addition for the Phase 2 wiring.
-- The share image should hide a firmware version of `"unknown"`.
+1. Accumulated dose scale (M's sum/3600 µR vs N's sum/60000 µSv) — compare with the official app's dose screen.
+2. 0x11 offsets (N) — compare with the version in the official app's About screen.
+3. The 239 keV average encoding (N ÷100 signed vs L unsigned).
+4. Battery ÷10 firmware (M §4.2) — compare with the app's battery percentage.
+5. Calibration for the 2000/3500 keV ranges (one detailed source): check K-40 (1461 keV) and Cs-137 peaks; also whether user calibration (0x0A bytes 12–14) shifts the axis.
+6. Count-0 control bytes in spectra (M's text says 64).
+7. Whether `3E` is needed at all (M's scripts only ping tab 1).
+8. Larger MTU; write without response.
+9. Whether the device accepts a second central (assumed not).
 
-**Firmware updates.**
-- `FirmwareUpdatePath.VendorApp("pl.in_new.raysid", bluetoothPossible = null)`.
-- The manual mentions a "firmware is being updated" LED state but not the method.
-- No in-app update: the protocol is undocumented.
+## Hardware test procedure
 
-## Uncertainties: verify on hardware
+**A. Capture a btsnoop log of the official app** (settles 1–4, 6, 7):
+1. Android: Developer options → *Enable Bluetooth HCI snoop log* (GrapheneOS: same switch). Turn Bluetooth off and on once to start a clean log; **don't toggle Bluetooth again** until done (each toggle rotates the log).
+2. Close FieldTick so the official app gets the device (one central only).
+3. In the official app, write down the time and: SETS → About (firmware version, serial, accumulated dose and its time), battery %, temperature. Then: open the SPEC tab and let a spectrum sync; switch the energy range once (note old/new); press *Restart*; change one alarm level; toggle *Sound clicks*; reset the accumulated dose (only if you don't need it). One change per step, note the time of each.
+4. `adb bugreport raysid.zip`, then `unzip -j raysid.zip 'FS/data/misc/bluetooth/logs/btsnoop_hci.log*'`.
+5. Wireshark: filter `btatt && (btatt.handle == <RX>  || btatt.handle == <TX>)`; export the RX notification values as hex, one per line with timestamps. Don't commit raw logs (they contain addresses); commit only trimmed hex fixtures under `core/detector-raysid/src/test/resources/`.
+6. Feed the RX stream through `RaysidFramer`: expect **zero** `Discarded` bytes, `delimiterBytes ≈ frames`. Compare 0x06 against the noted dose, 0x11 against the noted version, 0x02 against battery/temperature, 0x0A byte 18 against the range switch.
 
-1. **Frame size:** is it `L + 1` with a trailer, or `L`? What is the trailer byte (the length again?)
-2. The CPS checksum lanes for frames whose size is not ≡ 1 (mod 3), such as a 12-field frame.
-3. Which fields the 12-field CPS frame carries (codes 2–11), and whether it is pushed at all.
-4. The CPS push period. 1 s is assumed (`NOMINAL_INTERVAL_MS`).
-5. Whether the device needs the HELLO, the ping, or neither to start streaming. raysid-app sends HELLO; LuRaCs only pings.
-6. Write type (with or without response) and whether larger MTUs work.
-7. Status: which byte is "charging"; what CH239, the state flags and UART errors mean.
-8. Meta: the units of "uptime" and "energy". The driver takes the spectrum duration from uptime/12 in seconds.
-9. Spectrum:
-   - which fragments the device sends after `0x3E`, and at which resolution;
-   - whether ÷3/÷9 frames vary in length;
-   - whether start channels are always multiples of the divisor.
-10. Whether spectrum values are counts or rates. Both clients store them as given; the driver treats them as counts.
-11. **Calibration:** 0.446 keV/ch puts 1800 channels at about 800 keV, but the manufacturer states a 3 MeV range. The scale probably depends on the energy-range setting (LuRaCs LOW/MID/HIGH = 8/4/2). Check with K-40 (1461 keV) and Cs-137.
-12. Sensitivity: 200 cps per µSv/h is the manufacturer figure. An informal user comparison of background count rates suggests a lower practical ratio. Measure with a Cs-137 source.
-13. Whether Device Information or the GAP name gives a usable serial and version.
-14. Whether the device accepts a second central while the vendor app is connected. The default `HandOffPolicy` assumes an exclusive link.
-
-## Hardware checklist
-
-- [ ] nRF Connect: confirm the service and characteristic UUIDs and properties, whether DIS is present (record every string), and the GAP name format. Look at the advertisement: name, service UUIDs, manufacturer data.
-- [ ] Log raw notifications (hex with timestamps) for 2 minutes in the CPS tab and during a spectrum request. Save them as fixtures under `core/detector-raysid/src/test/resources/`.
-- [ ] Confirm the frame size model and the trailer byte against those fixtures. Run them through `RaysidFramer`: there should be zero `Discarded` bytes.
-- [ ] Compare cps and µSv/h with the device display and the vendor app, at background and with a check source.
-- [ ] Compare battery and temperature with the vendor app. Plug in a charger and watch bytes 5 and 6.
-- [ ] Read a spectrum at each channel setting (200/600/1800). Check coverage, the total against meta counts, and the K-40 and Cs-137 peak channels.
-- [ ] Try writes without response, and MTU 185.
-- [ ] Measure the push period.
-- [ ] Then advertise `CHARGING_STATE`, and possibly `SPECTRUM_RESET`, if verified.
+**B. With FieldTick (debug build, experimental features on):**
+- [ ] Diagnostics: "Inter-frame bytes" value and count, "Discarded bytes" = 0 over 5 minutes.
+- [ ] Readings arrive at ~4 Hz; the link stays up for 30 minutes (4 s pings).
+- [ ] cps and µSv/h match the device LED/official app at background and with a check source.
+- [ ] Plug the charger: *Charging* turns true.
+- [ ] Read a spectrum in each input range (switch it in the official app): K-40 at 1461 keV and Cs-137 at 662 keV within ±3 % on FieldTick's axis; totals match the meta counts.
+- [ ] *Reset spectrum*: the official app shows the same range afterwards and an empty spectrum.
+- [ ] Alarm write/read: values in FieldTick match the official app's settings screen.
+- [ ] Trigger an alarm with a source: one `DeviceAlarm` of the right kind.
+- [ ] Accumulated dose (experimental) vs the official app's dose screen: decides the scale; then promote `ACCUMULATED_DOSE` out of experimental.

@@ -82,6 +82,9 @@ abstract class DetectorConformanceSuite {
     /** Allowed relative deviation of the median cps from [SimulatedDetector.trueCps]. */
     open val cpsTolerance: Double = 0.4
 
+    /** Runs the suite with the user's opt-in to experimental driver features. */
+    open val experimentalFeatures: Boolean = false
+
     // ---- harness -------------------------------------------------------------------------------
 
     protected class Rig(val device: SimulatedDetector, val connection: DetectorConnection, val log: MutableList<String>)
@@ -94,7 +97,7 @@ abstract class DetectorConformanceSuite {
     protected fun TestScope.rig(): Rig {
         val log = mutableListOf<String>()
         val device = newDetector(clock(), backgroundScope)
-        val conn = driver.create(device.transport, DriverEnvironment(clock()) { log += it })
+        val conn = driver.create(device.transport, DriverEnvironment(clock(), experimentalFeatures) { log += it })
         return Rig(device, conn, log)
     }
 
@@ -168,6 +171,11 @@ abstract class DetectorConformanceSuite {
             assertThat(simulated).isEqualTo(driver.isSimulator || simulated)
         }
         assertThat(h.capabilities.supported).isNotEmpty()
+        assertThat(h.capabilities.supported).containsAtLeastElementsIn(h.capabilities.experimental)
+        if (!experimentalFeatures) {
+            assertWithMessage("experimental capabilities offered without the user's opt-in")
+                .that(h.capabilities.experimental).isEmpty()
+        }
         assertThat(h.profile.cpsPerMicroSvH).isGreaterThan(0.0)
         if (Capability.SPECTRUM in h.capabilities) {
             assertThat(h.capabilities.spectrum!!.channels).isGreaterThan(0)

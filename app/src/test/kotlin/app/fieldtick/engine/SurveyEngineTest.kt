@@ -261,6 +261,8 @@ class SurveyEngineTest {
         act(WatchAction.TOGGLE_RECORDING)
         assertThat(h.state.recording.active).isTrue()
         assertThat(h.store.recorders).hasSize(2)
+        // Every start offers the data layer the interrupted-session window (30 min by default).
+        assertThat(h.store.resumeWindows).containsExactly(30 * 60_000L, 30 * 60_000L)
 
         act(WatchAction.START_ROCK_MEASUREMENT)
         assertThat(h.state.rock.running).isTrue()

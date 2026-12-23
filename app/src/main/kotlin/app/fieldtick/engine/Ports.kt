@@ -140,6 +140,8 @@ interface SurveyStore {
         backgroundCps: Double?,
         backgroundMicroSvH: Double?,
         backgroundCapturedAt: Long?,
+        /** Continue this detector's interrupted session if its recording was cut off at most this long ago (0 = always new). */
+        resumeWithinMs: Long,
     ): RecorderPort
     suspend fun createFind(find: Find): Long
     suspend fun saveRock(rock: RockMeasurement): Long
@@ -157,6 +159,10 @@ interface SurveyStore {
 /** One recording session. Production: `core:data` SessionRecorder. Non-suspending methods never block. */
 interface RecorderPort {
     val sessionId: Long
+    /** Continues an interrupted session rather than a new one. */
+    val resumed: Boolean get() = false
+    /** When the session started (earlier than now for a resumed one); null = unknown. */
+    val startWallMs: Long? get() = null
     val stats: StateFlow<SessionStats>
     fun append(sample: Sample, fix: GeoFix?): Boolean
     fun event(kind: String, level: AlarmLevel = AlarmLevel.NONE, payload: String = "", wallMs: Long): Boolean

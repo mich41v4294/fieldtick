@@ -75,6 +75,10 @@ class SessionRecorder internal constructor(
     private val io: CoroutineDispatcher,
     private val config: RecorderConfig,
     private val nowWallMs: () -> Long,
+    /** Stats of the stored part of a resumed session (all zero for a new one): the recorder continues from them. */
+    initial: SessionStats = SessionStats(),
+    /** This recorder continues an interrupted session (see [SessionRepository.startSession]). */
+    val resumed: Boolean = false,
     private val onClosed: (SessionRecorder) -> Unit,
 ) {
     private sealed interface Cmd {
@@ -87,7 +91,7 @@ class SessionRecorder internal constructor(
     }
 
     private val channel = Channel<Cmd>(Channel.UNLIMITED)
-    private val _stats = MutableStateFlow(SessionStats())
+    private val _stats = MutableStateFlow(initial)
 
     /** Running stats (updated as rows are consumed, not only on flush). */
     val stats: StateFlow<SessionStats> = _stats.asStateFlow()
@@ -99,8 +103,10 @@ class SessionRecorder internal constructor(
     private val samples = ArrayList<SamplePoint>(config.flushBatchSize * 2)
     private val events = ArrayList<SessionEvent>()
     private val track = TrackBuilder(config.track)
+    /** Track length already stored (a resumed session); the new track is added to it. */
+    private val baseDistanceM = initial.distanceM
     private var prev: Sample? = null
-    private var s = SessionStats()
+    private var s = initial
     private var retryAtNanos = 0L
 
     private val ticker: Job = scope.launch(io) {
@@ -203,7 +209,7 @@ class SessionRecorder internal constructor(
             maxDoseRate = maxOf(s.maxDoseRate, sample.doseRateMicroSvH),
             maxCps = maxOf(s.maxCps, sample.cps),
             sessionDoseMicroSv = dose,
-            distanceM = track.distanceM,
+            distanceM = baseDistanceM + track.distanceM,
             lastSampleWallMs = sample.wallMs,
         )
         _stats.value = s

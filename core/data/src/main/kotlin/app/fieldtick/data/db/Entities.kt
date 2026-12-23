@@ -99,6 +99,8 @@ object EventKinds {
     const val FIND = "find"
     const val NOTE = "note"
     const val RECOVERED = "recovered"
+    /** A crash-recovered session was reopened and continues recording (see `SessionRepository.startSession`). */
+    const val RESUMED = "resumed"
 }
 
 /**

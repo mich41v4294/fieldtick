@@ -72,7 +72,15 @@ class DetectorLinkLostException(message: String, cause: Throwable? = null) : Det
 class DetectorTimeoutException(message: String, cause: Throwable? = null) : DetectorException(message, cause)
 
 /** The device answered "no" (bad retcode, unsupported on this firmware). */
-class DetectorRejectedException(message: String, cause: Throwable? = null) : DetectorException(message, cause)
+open class DetectorRejectedException(message: String, cause: Throwable? = null) : DetectorException(message, cause)
+
+/**
+ * The negotiated ATT MTU is below what the device needs ([GattProfile.minimumMtu]); the device
+ * would stay silent, so the connection fails at once with this instead of timing out. Not worth
+ * retrying on the same phone: the UI should say the phone's Bluetooth stack can't do it.
+ */
+class MtuTooSmallException(val profileName: String, val required: Int, val actual: Int) :
+    DetectorRejectedException("$profileName needs an MTU of at least $required, the link negotiated $actual")
 
 /** Malformed/unexpected data. Resynchronise; reconnect if it repeats. */
 class DetectorProtocolException(message: String, cause: Throwable? = null) : DetectorException(message, cause)

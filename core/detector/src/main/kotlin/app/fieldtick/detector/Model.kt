@@ -109,6 +109,10 @@ enum class Capability {
     /** Undocumented raw reads, only on explicit user request. */
     EXPERIMENTAL_READS,
     RSSI,
+
+    // --- added later (appended to keep existing ordinals stable)
+    /** The detector reports its own GPS position ([DetectorEvent.Reading.position]). */
+    DEVICE_POSITION,
 }
 
 data class SpectrumInfo(

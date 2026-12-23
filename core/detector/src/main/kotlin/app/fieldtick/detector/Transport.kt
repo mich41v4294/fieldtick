@@ -47,6 +47,15 @@ interface DetectorTransport {
 
     /** Current link RSSI, dBm, if the platform can tell. */
     suspend fun readRssi(): Int? = null
+
+    /**
+     * The peer's Bluetooth address, if the transport knows it. Drivers of devices that report no
+     * serial over GATT (Atom family, MultiGeiger) derive a stable identity from it.
+     */
+    val peerAddress: String? get() = null
+
+    /** The advertised/GAP name the transport connected to, if known (model hints for some drivers). */
+    val peerName: String? get() = null
 }
 
 /** Splits [data] per [chunking] at [mtu]. */
@@ -85,6 +94,8 @@ class LoopbackGattTransport(
     /** Skip the notification size check (for legacy simulators that pre-chunk at 20 bytes anyway). */
     private val enforceNotificationSize: Boolean = true,
     private val rssi: Int? = -58,
+    override val peerAddress: String? = null,
+    override val peerName: String? = null,
 ) : DetectorTransport {
     private var inbound: (InboundPacket) -> Unit = {}
     private var linkListener: (TransportEvent) -> Unit = {}

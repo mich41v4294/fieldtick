@@ -23,4 +23,5 @@
     <string name="eng_rock_not_saved">Neuložené: %1$s</string>
     <string name="ft_live_simulator_name">RC-110 (simulátor)</string>
     <string name="rec_spectrum_name_pattern">d. M. HH:mm</string>
+    <string name="eng_audio_off_notice">Zvuk vypnutý – otvorte FieldTick</string>
 </resources>

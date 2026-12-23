@@ -19,6 +19,7 @@ import app.fieldtick.MainActivity
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.engine.WatchProblem
 import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
@@ -185,6 +186,13 @@ class RadiacodeService : LifecycleService() {
         val sub = buildList {
             add(s.device?.serial ?: "FieldTick")
             if (s.alarms.level != AlarmLevel.NONE) s.alarms.top?.let { add(it.text) }
+            // Silent failures of the outputs the user relies on with the phone in the pocket (see HealthInfo).
+            if (s.health.audio != null) add(getString(R.string.ft_notif_audio_off))
+            when (s.health.watch) {
+                WatchProblem.NOT_CONNECTED -> add(getString(R.string.ft_notif_watch_lost))
+                WatchProblem.GUARD_NOT_ARMED -> add(getString(R.string.ft_notif_watch_guard_off))
+                null -> Unit
+            }
             if (s.recording.active) add(getString(R.string.ft_notif_recording))
         }.joinToString(" · ")
         val stop = PendingIntent.getService(

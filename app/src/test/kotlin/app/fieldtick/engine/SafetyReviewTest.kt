@@ -52,7 +52,7 @@ class SafetyReviewTest {
         )
         val store = FakeStore(settings)
         val audio = FakeAudio()
-        val watch = FakeWatch()
+        val watch = FakeWatch { clock.elapsedMs() }
         val notifier = FakeNotifier()
         val dispatcher = StandardTestDispatcher(ts.testScheduler)
         val engine = SurveyEngine(
@@ -186,5 +186,130 @@ class SafetyReviewTest {
         assertThat(h.state.alarms.of(AlarmKind.CONNECTION)?.level).isAtLeast(AlarmLevel.WARNING)
         h.transport.replyDelayMs = 0
         read.cancel()
+    }
+
+    // ---- #3 audio silently off -------------------------------------------------------------------------
+
+    private fun H.audioNotices() = watch.alarms.filter { it.level == AlarmLevel.NOTICE && it.text == EnglishEngineTexts.audioOffNotice() }
+
+    /** Unattended (background) start: audio can't start, so the watch is told once, and the notification lists it. */
+    @Test
+    fun backgroundStartWithoutAudioBuzzesTheWatchOnce() = runTest {
+        val h = H(this)
+        h.start(userVisible = false)
+        h.advance(5_000)
+        assertThat(h.audioNotices()).isEmpty() // grace: not before 8 s
+        h.advance(5_000)
+        assertThat(h.audioNotices()).hasSize(1)
+        assertThat(h.state.health.audio).isEqualTo(AudioProblem.BLOCKED_IN_BACKGROUND)
+        h.advance(60_000)
+        assertThat(h.audioNotices()).hasSize(1) // once per episode
+        h.engine.enableAudio()
+        h.advance(2_000)
+        assertThat(h.state.health.audio).isNull()
+    }
+
+    /** The audio output died (render thread gave up) or TTS failed while the survey runs. */
+    @Test
+    fun deadAudioOutputOrFailedSpeechIsReported() = runTest {
+        val h = H(this)
+        h.start()
+        h.advance(10_000)
+        assertThat(h.state.health.audio).isNull()
+        assertThat(h.audioNotices()).isEmpty()
+
+        h.audio.status.value = h.audio.status.value.copy(running = false)
+        h.advance(10_000)
+        assertThat(h.state.health.audio).isEqualTo(AudioProblem.OUTPUT_DEAD)
+        assertThat(h.audioNotices()).hasSize(1)
+
+        // Recovered, then a new episode (speech engine failed): told again.
+        h.audio.status.value = h.audio.status.value.copy(running = true)
+        h.advance(2_000)
+        assertThat(h.state.health.audio).isNull()
+        h.audio.status.value = h.audio.status.value.copy(ttsFailed = true)
+        h.advance(10_000)
+        assertThat(h.state.health.audio).isEqualTo(AudioProblem.SPEECH_FAILED)
+        assertThat(h.audioNotices()).hasSize(2)
+    }
+
+    /** A NOTICE message would replace a WARNING slot on the watch: the audio notice waits until it's over. */
+    @Test
+    fun audioNoticeWaitsWhileAWarningIsActive() = runTest {
+        val h = H(this)
+        h.field.cps = 1_500.0
+        h.start()
+        h.advance(15_000)
+        assertThat(h.state.alarms.level).isAtLeast(AlarmLevel.WARNING)
+        h.audio.status.value = h.audio.status.value.copy(running = false)
+        h.advance(30_000)
+        assertThat(h.state.health.audio).isEqualTo(AudioProblem.OUTPUT_DEAD)
+        assertThat(h.audioNotices()).isEmpty()
+
+        h.field.cps = 20.0
+        h.advance(120_000)
+        assertThat(h.state.alarms.level).isLessThan(AlarmLevel.WARNING)
+        assertThat(h.audioNotices()).hasSize(1)
+        // It went out after the watch was told the WARNING ended (in order, through the same queue).
+        val last = h.watch.alarms.indexOfLast { it.level == AlarmLevel.NONE || it.level >= AlarmLevel.WARNING }
+        assertThat(h.watch.alarms.indexOf(h.audioNotices().single())).isGreaterThan(last)
+    }
+
+    // ---- #4 watch not connected / guard not armed ----------------------------------------------------------
+
+    private fun H.watchAlerts() = audio.alerts.map { it.kind }.filter { it.name.startsWith("WATCH_") }
+
+    @Test
+    fun expectedWatchThatStopsReceivingIsAnnouncedOnceAndWhenBack() = runTest {
+        val h = H(this)
+        h.watch.watchExpected = true
+        h.watch.openResult = true
+        h.start()
+        h.advance(40_000)
+        assertThat(h.watchAlerts()).isEmpty()
+        assertThat(h.state.health.watch).isNull()
+
+        h.watch.reachable = false
+        h.advance(25_000)
+        assertThat(h.watchAlerts()).isEmpty() // within 30 s
+        h.advance(7_000)
+        assertThat(h.watchAlerts()).containsExactly(AlertKind.WATCH_LOST)
+        assertThat(h.state.health.watch).isEqualTo(WatchProblem.NOT_CONNECTED)
+        h.advance(120_000)
+        assertThat(h.watchAlerts()).containsExactly(AlertKind.WATCH_LOST) // once
+
+        h.watch.reachable = true
+        h.advance(2_000)
+        assertThat(h.watchAlerts()).containsExactly(AlertKind.WATCH_LOST, AlertKind.WATCH_RESTORED).inOrder()
+        assertThat(h.state.health.watch).isNull()
+    }
+
+    @Test
+    fun watchGuardThatDidNotArmIsAnnounced() = runTest {
+        val h = H(this)
+        h.watch.watchExpected = true
+        h.watch.openResult = false
+        h.watch.guard = false
+        h.start()
+        h.advance(32_000)
+        assertThat(h.watch.openCalls).isEqualTo(1)
+        assertThat(h.watchAlerts()).containsExactly(AlertKind.WATCH_GUARD_OFF)
+        assertThat(h.state.health.watch).isEqualTo(WatchProblem.GUARD_NOT_ARMED)
+        // The wearer opened the app on the watch: the guard reports RUNNING.
+        h.watch.guard = true
+        h.advance(2_000)
+        assertThat(h.watchAlerts()).containsExactly(AlertKind.WATCH_GUARD_OFF, AlertKind.WATCH_RESTORED).inOrder()
+        assertThat(h.state.health.watch).isNull()
+    }
+
+    /** Someone who never used a watch with FieldTick isn't nagged. */
+    @Test
+    fun noWatchExpectedNoAnnouncement() = runTest {
+        val h = H(this)
+        h.watch.reachable = false
+        h.start()
+        h.advance(120_000)
+        assertThat(h.watchAlerts()).isEmpty()
+        assertThat(h.state.health.watch).isNull()
     }
 }

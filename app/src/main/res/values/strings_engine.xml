@@ -26,4 +26,5 @@
     <string name="ft_live_simulator_name">RC-110 (simulator)</string>
     <!-- Default spectrum snapshot name: date pattern (java.time) after "Spectrum". -->
     <string name="rec_spectrum_name_pattern">d MMM HH:mm</string>
+    <string name="eng_audio_off_notice">Audio off – open FieldTick</string>
 </resources>

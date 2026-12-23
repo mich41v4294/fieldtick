@@ -50,17 +50,33 @@ class FakeAudio : AudioPort {
     override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) { rockSettled++ }
 }
 
-class FakeWatch : WatchPort {
+/** [clock]: when given, [deliveredRecently] honours its window (elapsed time of the last successful send). */
+class FakeWatch(private val clock: (() -> Long)? = null) : WatchPort {
     override val status = MutableStateFlow(WatchInfo())
     override var onAction: ((WatchAction) -> Unit)? = null
     var reachable = true
     val frames = mutableListOf<LiveFrame>()
     val alarms = mutableListOf<AlarmMessage>()
+    override var watchExpected = false
+    var guard: Boolean? = null
+    var openResult = false
+    var openCalls = 0
+    private var lastOkAt: Long? = null
     /** Session-ended frames (link DISCONNECTED). */
     val finals get() = frames.filter { it.link == app.fieldtick.model.LinkState.DISCONNECTED }
-    override fun deliveredRecently(withinMs: Long) = reachable && frames.isNotEmpty()
-    override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return reachable }
-    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return reachable }
+    override fun deliveredRecently(withinMs: Long): Boolean {
+        val c = clock ?: return reachable && frames.isNotEmpty()
+        val at = lastOkAt ?: return false
+        return c() - at <= withinMs
+    }
+    private fun delivered(): Boolean {
+        if (reachable) clock?.let { lastOkAt = it() }
+        return reachable
+    }
+    override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return delivered() }
+    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return delivered() }
+    override fun guardArmed(): Boolean? = guard
+    override suspend fun openWatchApp(): Boolean { openCalls++; return openResult }
     override suspend fun ping(): Long? = if (reachable) 42 else null
     val tests = mutableListOf<AlarmMessage>()
     override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean { tests += alarm; return reachable }

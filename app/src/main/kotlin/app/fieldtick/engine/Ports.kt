@@ -84,6 +84,15 @@ interface WatchPort {
     suspend fun openWatchApp(): Boolean = false
 
     /**
+     * A watch running FieldTick has been seen (now or in an earlier session; persisted). Only then does a missing
+     * watch count as a problem worth announcing ([SurveyState.health]).
+     */
+    val watchExpected: Boolean get() = false
+
+    /** The watch guard's last reported state: true = running, false = not running, null = never reported. */
+    fun guardArmed(): Boolean? = null
+
+    /**
      * Settings "test alarm": the watch plays the haptic pattern of [alarm]'s level and shows a short-lived
      * notification, without touching its alarm state machine ([app.fieldtick.wearbridge.WearPaths.ALARM_TEST]).
      * True when a watch received it.
@@ -172,6 +181,8 @@ interface EngineTexts {
     fun rockNoData(): String
     fun rockStoppedInWarmup(): String
     fun rockNotSaved(reason: String): String
+    /** Watch heads-up (NOTICE) when the phone's audio is off and alarms can't be heard: "Audio off – open FieldTick". */
+    fun audioOffNotice(): String
 }
 
 /** English [EngineTexts] (tests, fallback). */
@@ -187,6 +198,7 @@ object EnglishEngineTexts : EngineTexts {
     override fun rockNoData() = "No detector data yet"
     override fun rockStoppedInWarmup() = "Stopped during warm-up: nothing measured"
     override fun rockNotSaved(reason: String) = "Not saved: $reason"
+    override fun audioOffNotice() = "Audio off – open FieldTick"
 
     /** The English rock find note (finds saved by older builds carry it). */
     const val ROCK_FIND_NOTE = "Rock measurement"

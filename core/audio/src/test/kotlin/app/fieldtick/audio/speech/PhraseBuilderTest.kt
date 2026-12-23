@@ -155,6 +155,8 @@ class PhraseBuilderTest {
             .isEqualTo("Session dose ten micro sieverts reached")
         assertThat(sk.alert(AudioAlert(AlertKind.BACK_TO_NORMAL, AlarmLevel.NONE)))
             .isEqualTo("Späť v norme")
+        assertThat(en.alert(AudioAlert(AlertKind.WATCH_LOST, AlarmLevel.NOTICE))).isEqualTo("Watch not connected")
+        assertThat(cs.alert(AudioAlert(AlertKind.WATCH_RESTORED, AlarmLevel.NONE))).isEqualTo("Hodinky připojeny")
         // Every kind and level produces a non-blank phrase in every language.
         for (lang in SpeechLanguage.entries) {
             val pb = PhraseBuilder(lang)

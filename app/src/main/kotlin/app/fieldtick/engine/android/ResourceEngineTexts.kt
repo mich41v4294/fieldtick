@@ -91,6 +91,7 @@ class ResourceEngineTexts(private val context: Context) : EngineTexts {
     override fun rockNoData(): String = res.getString(R.string.eng_rock_no_data)
     override fun rockStoppedInWarmup(): String = res.getString(R.string.eng_rock_warmup)
     override fun rockNotSaved(reason: String): String = res.getString(R.string.eng_rock_not_saved, reason)
+    override fun audioOffNotice(): String = res.getString(R.string.eng_audio_off_notice)
 
     companion object {
         /** [EnglishAlarmFormatter.number] (2 significant digits below 10) with [locale]'s decimal separator. */

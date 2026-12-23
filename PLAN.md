@@ -284,9 +284,7 @@ The official knowledge base, Home Assistant integration and community apps all a
 ## 7. Wear OS companion
 
 **Transport (phone → watch)**
-- `MessageClient` for live values, sent only while the watch app, tile or ongoing surface is visible:
-  - 2 Hz when the app is in the foreground;
-  - 0.2 Hz otherwise.
+- `MessageClient` for live values: one compact `LiveFrame` (44 bytes) **at 1 Hz for the whole survey**, whether or not the watch app is visible. The watch-side guard needs the steady stream to notice a silent phone, so there is no rate switching.
 - `DataClient` for state and settings: thresholds, background, connection state.
 - **Alarms** go as a priority message to the `WearableListenerService`. The watch vibrates and shows a full-screen alarm.
   - The bridged phone notification is a second, independent path.
@@ -612,7 +610,11 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - **N42:** the minimal valid skeleton is recorded in the research notes.
 
 ### 15.3 Plan adjustments
-- **Watch scope:** Phase 3 drops the Tile and the complication and instead adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. **Unverified:** starting the guard from the Data Layer listener may be blocked by Android's background-start rules. Until the watch logs are checked for `guard start refused`, open the watch app once per session to arm it.
+- **Watch scope:** Phase 3 drops the Tile and the complication and instead adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. Arming is automated at survey start (`WearBridge.openWatchApp`):
+  1. `RemoteActivityHelper` opens the watch app (`fieldtick://watch/open`), and the app starts the guard from the foreground;
+  2. if the guard hasn't reported RUNNING shortly after, the phone sends `/fieldtick/open`, and the watch retries the start from its Data Layer listener;
+  3. if Android refuses that background start, the watch posts an "Open FieldTick to arm the guard" notification (full-screen where allowed), and one tap arms it.
+  **Still to verify on the Galaxy Watch:** which step succeeds in practice. Check the watch log for `guard start refused`.
 - **Update (2026-12-23): tile and complications are back in**, at your request. Complications: "Dose rate" (µSv/h or cps, following the watch app's unit; short/long text and a log-scale gauge) and "Cumulative dose" (session dose; the long form adds the detector's own total). Tile: dose rate with a log gauge in the level colour, cps ± error, session and detector dose, Mark find, Announce and Open. The phone sends the detector total and the session-dose threshold in LiveFrame revision 4. A value older than 15 s is never shown as current: it changes to "–" plus its age.
 - **Phase 4:** adds `.rctrk` and spectrum-XML export, a **rock measurement leaderboard**, a shareable **find card** (photo plus value overlay) and the Žhavá místa export flow.
 - **Phase 4/6:** Drive backup moves to Phase 6, since it needs your OAuth client.
@@ -653,3 +655,58 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - Measure the record mix and rates.
 - Run the watch ping/pong.
 - Run a 30-minute screen-off soak.
+
+---
+
+## 17. Implementation status (2026-12-23)
+
+**Modules** (all build; `./gradlew build` runs unit, Robolectric and screenshot tests plus lint):
+
+| Module | What it does |
+|---|---|
+| `:core:protocol` | Framing, schema-driven DATA_BUF decoder, spectrum decoder, VSFR access and a byte-level RC-110 simulator |
+| `:core:signal` | Background (automatic and captured), σ/hotspot, rock measurement and score, isotope hints |
+| `:core:alarms` | Alarm ladder with hysteresis, re-alerts and acknowledgement; mirroring of the detector's own alarms |
+| `:core:audio` | Ticks and the pitch accent, earcons, TTS phrases (en/cs/sk), earbud buttons |
+| `:core:data` | Room v2 (`rock_measurements.backgroundKnown`), DataStore settings (backgrounds store σ and capture length), backup and restore |
+| `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
+| `:core:drive` | Google Drive backup (AppAuth, `drive.file`) |
+| `:core:location`, `:core:designsystem`, `:core:model`, `:core:wearbridge` | GNSS, the shared theme (including sunlight mode), models, and the pinned phone↔watch wire contract |
+| `:feature:*` | live, map, sessions (rock ranking), spectrum (live and snapshot modes), settings |
+| `:app` | Engine (`SurveyEngine`), foreground service, BLE, CompanionDeviceManager presence, and the routes. User-visible engine texts follow the app locale (`ResourceEngineTexts`). |
+| `:wear` | Live screen, alarm haptics and screen, guard service with an Ongoing Activity, watch actions, test alarm |
+
+**Behaviour settled in code**
+- Detector dose-rate alarms (DR_LEV1/2) are mirrored only while the app's own data is stale (no samples for `noDataWarnMs`, or the link is degraded). They are mirrored at the level the register values map to, which avoids double alarms on a healthy link.
+- The registers are read on connect even when backup-alarm writing is off.
+- Background-spectrum edits made anywhere apply to isotope hints at once.
+- Settings › Alarms › Test also vibrates the watch, over `/fieldtick/alarm_test`, without touching its alarm state.
+- The Live screen warns, with a deep link to fix it, when alarm notifications are blocked.
+- **A failure never looks like "all clear"** (safety review, 2026-12-23):
+  - only accepted samples (finite count rate) count as fresh data, in the engine and in `DeviceSession`;
+  - an unknown dose rate is carried as unknown ("–"), never 0, and freezes the dose-rate rules;
+  - a reading older than the no-data warning is not shown as live (notification, watch frame link → NO_DATA; the
+    watch also ages the reading by when `timestampMs` last changed);
+  - bulk commands hold off the watchdogs for at most 10 s;
+  - audio blocked/dead or TTS failed for 8 s → one "Audio off – open FieldTick" NOTICE on the watch per episode;
+    an expected watch that stops receiving (30 s) or whose guard didn't arm is announced in the earbuds; both are
+    listed in the ongoing notification;
+  - the watch's "phone silent" alarm snoozes for 2 min when acknowledged; the guard auto-stops only after 2 h of
+    silence, with a distinct final buzz and a notification;
+  - the audio render loop restarts after a crash (bounded); the session wake lock is renewed hourly.
+
+**Needs on-device verification** (phone, RC-110 and watch)
+- **Protocol and units:** µSv/h matches the detector screen. Measure the DATA_BUF record mix and rate, and collect captures as fixtures.
+- **Register writes** (SOUND_CTRL, VIBRO_CTRL, DR_LEV, display, dose reset, locator beep) were made from cdump semantics; the register read format is unverified. Check the logged read-back before and after a write.
+- **Device alarm events:** check the event payload units, and that DOSE_RATE_ALARM1/2 arrive when the DR_LEV thresholds are crossed.
+- **Isotope classifier:** check its thresholds against real RC-110 spectra (log `reducedChiSquare`).
+- **CompanionDeviceManager** presence wake-ups on GrapheneOS.
+- **Background audio start rules on Android 17:** a background start must wait for "Enable audio".
+- **Earbud gestures** on Bluetooth earbuds (single, double and triple tap).
+- **Data Layer** on a de-Googled Android build with a Wear OS watch:
+  - ping/pong;
+  - the guard-arming chain above;
+  - alarm haptics with the screen off;
+  - the bridged-notification fallback.
+- **Drive backup:** needs your OAuth client (see §15.2).
+- **Soak:** a 30-minute screen-off run, then a 4-hour field session (battery, reconnects, recording flushes).

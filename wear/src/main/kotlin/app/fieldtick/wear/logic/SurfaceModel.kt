@@ -33,7 +33,18 @@ data class FrameSnapshot(
     val receivedElapsedMs: Long,
     /** Settings.Global.BOOT_COUNT when received (null = unknown): tells whether the elapsed clock is comparable. */
     val bootCount: Int? = null,
+    /**
+     * How long the frame's reading had already been unchanged when it arrived (frames keep coming while the
+     * phone repeats a frozen reading): see [FreshnessRules.readingSince]. 0 = a new reading.
+     */
+    val readingAgeAtReceiptMs: Long = 0,
 ) {
+    /** Age of the reading itself: the frame's age plus how old its reading already was on arrival. */
+    fun readingAgeMs(nowWallMs: Long, nowElapsedMs: Long, nowBootCount: Int? = null): Long {
+        val age = ageMs(nowWallMs, nowElapsedMs, nowBootCount)
+        return if (age > Long.MAX_VALUE - readingAgeAtReceiptMs) Long.MAX_VALUE else age + readingAgeAtReceiptMs
+    }
+
     /**
      * Age of the frame, erring towards "old" (a stale value must never look current):
      * - same boot (boot count matches, elapsed clock not reset): the larger of the elapsed and wall deltas;
@@ -51,22 +62,24 @@ data class FrameSnapshot(
         }
     }
 
-    /** Single-line text for SharedPreferences: `v2;wall;elapsed;boot;base64(frame)` (boot may be empty). */
+    /** Single-line text for SharedPreferences: `v3;wall;elapsed;boot;readingAge;base64(frame)` (boot may be empty). */
     fun encode(): String =
-        "$CODEC_VERSION;$receivedWallMs;$receivedElapsedMs;${bootCount ?: ""};" + Base64.getEncoder().encodeToString(frame.encode())
+        "$CODEC_VERSION;$receivedWallMs;$receivedElapsedMs;${bootCount ?: ""};$readingAgeAtReceiptMs;" +
+            Base64.getEncoder().encodeToString(frame.encode())
 
     companion object {
-        private const val CODEC_VERSION = "v2"
+        private const val CODEC_VERSION = "v3"
 
         fun decode(s: String?): FrameSnapshot? {
             val parts = s?.split(';') ?: return null
-            if (parts.size != 5 || parts[0] != CODEC_VERSION) return null
+            if (parts.size != 6 || parts[0] != CODEC_VERSION) return null
             val wall = parts[1].toLongOrNull() ?: return null
             val elapsed = parts[2].toLongOrNull() ?: return null
             val boot = parts[3].takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return null }
-            val bytes = runCatching { Base64.getDecoder().decode(parts[4]) }.getOrNull() ?: return null
+            val readingAge = parts[4].toLongOrNull()?.takeIf { it >= 0 } ?: return null
+            val bytes = runCatching { Base64.getDecoder().decode(parts[5]) }.getOrNull() ?: return null
             val frame = LiveFrame.decode(bytes) ?: return null
-            return FrameSnapshot(frame, wall, elapsed, boot)
+            return FrameSnapshot(frame, wall, elapsed, boot, readingAge)
         }
     }
 }
@@ -93,6 +106,7 @@ data class SurfaceModel(
     val receivedWallMs: Long? = null,
     /** Wall-clock time at which a LIVE/LAGGING model stops being current (null = already not live). */
     val staleAtWallMs: Long? = null,
+    /** Age of what is shown: the older of the frame and its reading. */
     val ageMs: Long = Long.MAX_VALUE,
 ) {
     /** The current dose rate / cps may be shown as the present reading. */
@@ -146,7 +160,9 @@ object SurfaceRules {
         if (snapshot == null) return SurfaceModel(SurfaceStatus.NO_DATA, AlarmLevel.NONE, heroCps)
         val f = snapshot.frame
         val age = snapshot.ageMs(nowWallMs, nowElapsedMs, nowBootCount)
-        val freshness = FreshnessRules.classify(f.link, age, phoneReachable = phoneReachable)
+        // A frozen reading (frames still arriving, reading unchanged) must not look live either.
+        val readingAge = snapshot.readingAgeMs(nowWallMs, nowElapsedMs, nowBootCount)
+        val freshness = FreshnessRules.classify(f.link, age, phoneReachable = phoneReachable, readingAgeMs = readingAge)
         val status = when (freshness) {
             Freshness.NO_DATA_YET -> SurfaceStatus.NO_DATA
             Freshness.LIVE -> SurfaceStatus.LIVE
@@ -173,11 +189,14 @@ object SurfaceRules {
             // older than SILENT_MS (measured from now, so the remaining time shrinks with the age).
             staleAtWallMs = if (stillTalking) {
                 val limit = if (phoneReachable == false) FreshnessRules.LAG_MS else FreshnessRules.SILENT_MS
-                nowWallMs + (limit - age).coerceAtLeast(0)
+                val frameLeft = (limit - age).coerceAtLeast(0)
+                // A live rate also stops being current once the reading itself is SILENT_MS old.
+                val readingLeft = if (live) (FreshnessRules.SILENT_MS - readingAge).coerceAtLeast(0) else Long.MAX_VALUE
+                nowWallMs + minOf(frameLeft, readingLeft)
             } else {
                 null
             },
-            ageMs = age,
+            ageMs = maxOf(age, readingAge),
         )
     }
 

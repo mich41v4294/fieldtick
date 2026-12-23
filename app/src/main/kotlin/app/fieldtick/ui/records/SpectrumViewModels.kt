@@ -19,6 +19,7 @@ import app.fieldtick.spectrum.SpectrumAnalysisResult
 import app.fieldtick.spectrum.SpectrumExportFormat
 import app.fieldtick.spectrum.SpectrumListActions
 import app.fieldtick.spectrum.SpectrumListUiState
+import app.fieldtick.spectrum.SpectrumMode
 import app.fieldtick.spectrum.SpectrumSeries
 import app.fieldtick.spectrum.SpectrumSource
 import app.fieldtick.spectrum.SpectrumUiState
@@ -56,9 +57,11 @@ fun interface SpectrumAnalyzer {
 data class SpectrumLabels(
     val current: String = "This spectrum",
     val background: String = "Background",
-    /** Prefix of default snapshot names ("Spectrum 23 Dec 14:05"). */
+    /** Prefix of default snapshot names ("Spectrum 23 Dec 14:05" / "Spektrum 23. 12. 14:05"). */
     val snapshotPrefix: String = "Spectrum",
     val locale: Locale = Locale.getDefault(),
+    /** `java.time` pattern of the date in default snapshot names (per locale, from resources). */
+    val datePattern: String = "d MMM HH:mm",
 )
 
 internal object SpectrumSeriesFactory {
@@ -75,8 +78,11 @@ internal object SpectrumSeriesFactory {
         return listOfNotNull(m, serial?.ifBlank { null }).distinct().joinToString(" · ").ifBlank { null }
     }
 
-    fun defaultName(labels: SpectrumLabels, wallMs: Long, zone: ZoneId): String =
-        labels.snapshotPrefix + " " + DateTimeFormatter.ofPattern("d MMM HH:mm", labels.locale).format(Instant.ofEpochMilli(wallMs).atZone(zone))
+    fun defaultName(labels: SpectrumLabels, wallMs: Long, zone: ZoneId): String {
+        val formatter = runCatching { DateTimeFormatter.ofPattern(labels.datePattern, labels.locale) }
+            .getOrElse { DateTimeFormatter.ofPattern("d MMM HH:mm", labels.locale) } // a broken translation
+        return labels.snapshotPrefix + " " + formatter.format(Instant.ofEpochMilli(wallMs).atZone(zone))
+    }
 }
 
 // =================================================================================================
@@ -153,13 +159,13 @@ class SpectrumViewModel(
         c?.let { SpectrumSeriesFactory.series("cmp", it, it.name.ifBlank { labels.snapshotPrefix }) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private data class Chrome(val live: Boolean, val deviceLabel: String?, val highContrast: Boolean)
+    private data class Chrome(val live: Boolean, val deviceLabel: String?, val highContrast: Boolean, val snapshotWallMs: Long? = null)
 
     private val chrome: Flow<Chrome> = combine(device.state, snapshot, store.settings) { st, snap, settings ->
         if (snapshotId == null) {
             Chrome(isConnected(st), st.device?.let { SpectrumSeriesFactory.deviceLabel(it.model, it.serial) }, settings.display.sunlightMode)
         } else {
-            Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode)
+            Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode, snap?.endWallMs)
         }
     }
 
@@ -191,8 +197,16 @@ class SpectrumViewModel(
             highContrast = c.highContrast,
             busy = b,
             defaultSnapshotName = SpectrumSeriesFactory.defaultName(labels, clock(), zone),
+            mode = if (snapshotId == null) SpectrumMode.LIVE else SpectrumMode.SNAPSHOT,
+            snapshotWallMs = c.snapshotWallMs,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SpectrumUiState(source = prefs.spectrum.value.source, view = prefs.spectrum.value.view))
+    }.stateIn(
+        viewModelScope, SharingStarted.Eagerly,
+        SpectrumUiState(
+            source = prefs.spectrum.value.source, view = prefs.spectrum.value.view,
+            mode = if (snapshotId == null) SpectrumMode.LIVE else SpectrumMode.SNAPSHOT,
+        ),
+    )
 
     init {
         if (snapshotId != null) {
@@ -302,22 +316,13 @@ class SpectrumViewModel(
 
     override fun onSaveSnapshot(name: String, markAsBackground: Boolean) {
         if (snapshotId != null) return message(R.string.rec_spectrum_live_only)
-        // The engine command saves the since-reset spectrum; with "accumulated" selected only a shown read can be saved.
-        if (prefs.spectrum.value.source == SpectrumSource.ACCUMULATED && live.value?.accumulated != true) {
-            return message(R.string.rec_spectrum_nothing)
-        }
         if (!busy.compareAndSet(false, true)) return
         val finalName = name.trim().ifEmpty { state.value.defaultSnapshotName }
+        // The engine reads a fresh spectrum of the selected source (since reset / accumulated) and stores it.
+        val accumulated = prefs.spectrum.value.source == SpectrumSource.ACCUMULATED
         launchApp(R.string.rec_spectrum_save_failed) {
             try {
-                val r = live.value
-                val st = device.state.value
-                val id = if (r != null && r.accumulated && st.device != null) {
-                    // The engine's snapshot command reads the since-reset spectrum: save exactly what is shown.
-                    store.saveSpectrum(liveSnapshot(r, st, finalName, markAsBackground))
-                } else {
-                    device.saveSnapshot(finalName, markAsBackground).getOrThrow()
-                }
+                val id = device.saveSnapshot(finalName, markAsBackground, accumulated).getOrThrow()
                 check(id > 0) { "not saved" }
                 message(if (markAsBackground) R.string.rec_spectrum_saved_background else R.string.rec_spectrum_saved, finalName)
             } finally {

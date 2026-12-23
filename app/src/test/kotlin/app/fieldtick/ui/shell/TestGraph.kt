@@ -49,7 +49,7 @@ class FakeCommands(private val state: MutableStateFlow<SurveyState>? = null) : S
     override fun cancelRockMeasurement() = c("cancelRock")
     override suspend fun readSpectrum(accumulated: Boolean): Result<Spectrum> { c("readSpectrum"); return Result.failure(IllegalStateException("fake")) }
     override suspend fun resetSpectrum(): Result<Unit> { c("resetSpectrum"); return Result.success(Unit) }
-    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean): Result<Long> { c("saveSpectrum"); return Result.success(1) }
+    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long> { c("saveSpectrum"); return Result.success(1) }
     override fun locatorBeep() = c("locator")
     override suspend fun syncDeviceTime(): Result<Unit> { c("syncTime"); return Result.success(Unit) }
     override suspend fun resetDeviceDose(): Result<Unit> { c("resetDose"); return Result.success(Unit) }

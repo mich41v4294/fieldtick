@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -61,6 +62,7 @@ class SettingsViewModelTest {
         R.string.ft_settings_google_account -> "Google account"
         R.string.ft_settings_detector_simulator -> "Simulator"
         R.string.ft_settings_tts_failed -> "TTS failed"
+        R.string.ft_settings_test_alarm_watch -> "Test alarm"
         else -> "?"
     }
 
@@ -78,6 +80,7 @@ class SettingsViewModelTest {
         missing: Int = 0,
         saved: Target? = null,
         stopSurvey: () -> Unit = {},
+        watchTest: (suspend (app.fieldtick.wearbridge.AlarmMessage) -> Boolean)? = null,
     ): SettingsViewModel {
         val vm = SettingsViewModel(
             destination,
@@ -92,6 +95,7 @@ class SettingsViewModelTest {
                 pingWatch = ping,
                 watchProbe = probe,
                 audition = audition,
+                testWatchAlarm = watchTest,
                 localBackup = localBackup,
                 stopSurvey = stopSurvey,
                 missingPermissions = { missing },
@@ -363,6 +367,22 @@ class SettingsViewModelTest {
         vm.testAlarm(AlarmLevel.CONNECTION_LOST, alarm)
         assertThat(audition.alerts.map { it.doseRateMicroSvH }).containsExactly(0.5, 50.0, null).inOrder()
         assertThat(audition.alerts.last().kind).isEqualTo(AlertKind.CONNECTION_LOST)
+    }
+
+    @Test fun testAlarmAlsoVibratesTheWatchButNotDuringASurvey() = runTest(dispatcher) {
+        val sent = mutableListOf<app.fieldtick.wearbridge.AlarmMessage>()
+        val audition = FakeAudition()
+        val vm = vm(destination = SettingsDestination.ALARMS, audition = audition, watchTest = { sent += it; true })
+        vm.testAlarm(AlarmLevel.WARNING, AppSettings().alarm)
+        advanceUntilIdle()
+        assertThat(sent).containsExactly(app.fieldtick.wearbridge.AlarmMessage(AlarmLevel.WARNING, "Test alarm"))
+        assertThat(audition.alerts).hasSize(1)
+
+        survey.value = SurveyState(phase = SurveyPhase.RUNNING)
+        vm.testAlarm(AlarmLevel.DANGER, AppSettings().alarm)
+        advanceUntilIdle()
+        assertThat(sent).hasSize(1)
+        assertThat(audition.alerts).hasSize(1)
     }
 
     @Test fun ttsListsAppearOnceTheEngineBinds() = runTest(dispatcher) {

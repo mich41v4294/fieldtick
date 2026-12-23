@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
@@ -72,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,6 +98,8 @@ import java.util.Locale
  * Spectrum screen: plot with isotope markers / peaks / ROIs, view toggles, isotope-hint card, statistics and
  * controls. Stateless: everything comes from [state]; user intents go to [actions]. Only ephemeral UI state
  * (zoom, crosshair, open dialogs) lives here — hoist [plotState] to keep zoom across recreation of the screen.
+ *
+ * @param onBack shows a navigation (back) icon when not null (e.g. a saved snapshot opened from the list).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +108,7 @@ fun SpectrumScreen(
     actions: SpectrumActions,
     modifier: Modifier = Modifier,
     plotState: SpectrumPlotState = rememberSpectrumPlotState(),
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = rememberSpectrumColors(state.highContrast)
     var showReset by rememberSaveable { mutableStateOf(false) }
@@ -113,6 +118,11 @@ fun SpectrumScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
+                    }
+                },
                 title = {
                     Column {
                         Text(stringResource(R.string.sp_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -166,8 +176,8 @@ fun SpectrumScreen(
         }
     }
     }
-    if (showReset) ResetDialog(onDismiss = { showReset = false }, onConfirm = { showReset = false; actions.onResetSpectrum() })
-    if (showSave) SaveSnapshotDialog(
+    if (showReset && !state.isSnapshot) ResetDialog(onDismiss = { showReset = false }, onConfirm = { showReset = false; actions.onResetSpectrum() })
+    if (showSave && !state.isSnapshot) SaveSnapshotDialog(
         defaultName = state.defaultSnapshotName,
         onDismiss = { showSave = false },
         onSave = { name, bg -> showSave = false; actions.onSaveSnapshot(name, bg) },
@@ -178,11 +188,15 @@ fun SpectrumScreen(
 private fun subtitle(s: SpectrumUiState): String {
     val dev = s.deviceLabel ?: stringResource(R.string.sp_device_fallback)
     val status = when {
+        s.isSnapshot -> s.snapshotWallMs?.let {
+            stringResource(R.string.sp_status_saved, Fmt.date(it, stringResource(R.string.sp_date_pattern), LocalConfiguration.current.locales[0]))
+        } ?: stringResource(R.string.sp_status_snapshot)
         !s.live -> stringResource(R.string.sp_status_not_connected)
         s.autoRefreshS <= 0 -> stringResource(R.string.sp_status_paused)
         else -> stringResource(R.string.sp_status_live, s.autoRefreshS)
     }
-    return "$dev · $status"
+    // A snapshot's date matters more than the device label: lead with it so it survives the ellipsis.
+    return if (s.isSnapshot) "$status · $dev" else "$dev · $status"
 }
 
 @Composable
@@ -295,12 +309,16 @@ private fun plotDescription(s: SpectrumUiState): String {
     val hint = s.analysis?.hint?.let {
         stringResource(R.string.sp_plot_cd_hint, stringResource(hintTitleRes(it.hint)), stringResource(confidenceRes(it.confidence)))
     } ?: ""
-    return stringResource(R.string.sp_plot_cd, PlotFmt.counts(sp.data.totalCounts), Fmt.duration(sp.data.liveTimeS), hint)
+    return stringResource(R.string.sp_plot_cd, countsText(sp.data.totalCounts), Fmt.duration(sp.data.liveTimeS), hint)
 }
 
-private object PlotFmt {
-    fun counts(v: Double) = app.fieldtick.spectrum.plot.PlotMath.countsLabel(v)
-}
+/** The UI locale, for decimal separators ([Fmt.decimal]). */
+@Composable
+internal fun uiLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
+
+/** Count total for text labels ("12,3 k" in cs/sk). */
+@Composable
+internal fun countsText(v: Double): String = Fmt.decimal(app.fieldtick.spectrum.plot.PlotMath.countsLabel(v), uiLocale())
 
 @Composable
 private fun Legend(state: SpectrumUiState, subtracted: Boolean, plotState: SpectrumPlotState, colors: SpectrumColors, actions: SpectrumActions, modifier: Modifier) {
@@ -344,7 +362,7 @@ private fun ZoomChip(plotState: SpectrumPlotState) {
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(Icons.Outlined.ZoomOutMap, contentDescription = null, modifier = Modifier.size(14.dp))
-            Text(String.format(Locale.ROOT, "%.1f×", plotState.zoomFactor), style = MaterialTheme.typography.labelMedium)
+            Text(Fmt.decimal(String.format(Locale.ROOT, "%.1f×", plotState.zoomFactor), uiLocale()), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -465,8 +483,8 @@ private fun StatsRow(sp: SpectrumSeries) {
         ) {
             StatTile(stringResource(R.string.sp_stat_time), Fmt.clock(real), Modifier.weight(1f))
             StatTile(stringResource(R.string.sp_stat_live), Fmt.clock(d.liveTimeS), Modifier.weight(1f))
-            StatTile(stringResource(R.string.sp_stat_counts), app.fieldtick.spectrum.plot.PlotMath.countsLabel(d.totalCounts), Modifier.weight(1f))
-            StatTile("cps", Fmt.rate(cps), Modifier.weight(1f))
+            StatTile(stringResource(R.string.sp_stat_counts), countsText(d.totalCounts), Modifier.weight(1f))
+            StatTile("cps", Fmt.decimal(Fmt.rate(cps), uiLocale()), Modifier.weight(1f))
         }
     }
 }
@@ -495,6 +513,11 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
     val scheme = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, border = cardBorder()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (state.isSnapshot) {
+                // A saved snapshot: nothing to refresh, reset or save from the detector — export / share only.
+                ExportButton(enabled = !state.busy, onExport = actions::onExport, modifier = Modifier.fillMaxWidth())
+                return@Column
+            }
             SectionLabel(stringResource(R.string.sp_source))
             ConnectedToggleRow(
                 options = listOf(stringResource(R.string.sp_source_accumulated), stringResource(R.string.sp_source_since_reset)),
@@ -653,7 +676,13 @@ private fun EmptySpectrum(state: SpectrumUiState, actions: SpectrumActions, modi
         Text(stringResource(R.string.sp_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            stringResource(if (state.live) R.string.sp_empty_reading else R.string.sp_empty_body),
+            stringResource(
+                when {
+                    state.isSnapshot -> R.string.sp_empty_snapshot
+                    state.live -> R.string.sp_empty_reading
+                    else -> R.string.sp_empty_body
+                },
+            ),
             style = MaterialTheme.typography.bodyLarge,
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

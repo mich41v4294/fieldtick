@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import app.fieldtick.wearbridge.AlarmMessage
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -262,11 +263,20 @@ class SettingsViewModel(
         a.speakSample()
     }
 
+    /** Sounds the alarm on the phone/earbuds and vibrates the watch (test path: no alarm state anywhere). */
     fun testAlarm(level: AlarmLevel, alarm: AlarmConfig) {
-        val a = deps.audition ?: return
+        val a = deps.audition
+        val watch = deps.testWatchAlarm
+        if (a == null && watch == null) return
         if (refuseDuringSurvey()) return
-        auditionStarted = true
-        a.playAlert(testAlertFor(level, alarm))
+        if (a != null) {
+            auditionStarted = true
+            a.playAlert(testAlertFor(level, alarm))
+        }
+        if (watch != null) {
+            val msg = AlarmMessage(level, deps.strings(R.string.ft_settings_test_alarm_watch))
+            viewModelScope.launch { runCatching { watch(msg) } }
+        }
     }
 
     private fun refuseDuringSurvey(): Boolean {
@@ -503,6 +513,7 @@ class SettingsViewModel(
                 pingWatch = { g.commands.pingWatch() },
                 watchProbe = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.WATCH) DataLayerWatchProbe(app) else null,
                 audition = if (destination == SettingsDestination.SOUND || destination == SettingsDestination.ALARMS) AudioAuditions(g.audio) else null,
+                testWatchAlarm = if (destination == SettingsDestination.ALARMS) ({ m -> g.wear.sendTestAlarm(m) }) else null,
                 localBackup = if (destination == SettingsDestination.BACKUP) SafLocalBackup(app) { g.dataAsync() } else null,
                 stopSurvey = { g.commands.stop() },
                 missingPermissions = { missingRequiredPermissions(app) },

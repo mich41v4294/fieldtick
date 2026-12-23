@@ -47,7 +47,7 @@ import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
-import app.fieldtick.sessions.ui.theme.LocalSunlightMode
+import app.fieldtick.designsystem.LocalSunlightMode
 import kotlin.math.log10
 import kotlin.math.max
 

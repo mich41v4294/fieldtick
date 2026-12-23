@@ -25,7 +25,7 @@ class AlarmMachineTest {
     private fun frames(level: AlarmLevel, acked: Boolean?, seconds: Int) = repeat(seconds) { advance(1_000); frame(level, acked) }
     private fun lost() = apply(AlarmMachine.onPhoneLost(s, "No data from phone", t, t))
     private fun back() = apply(AlarmMachine.onPhoneBack(s, "Phone back", t))
-    private fun ack() = apply(AlarmMachine.onAck(s))
+    private fun ack() = apply(AlarmMachine.onAck(s, t))
     private fun advance(ms: Long) { t += ms }
 
     private fun buzzes() = fx.filterIsInstance<AlarmEffect.Buzz>().map { it.level }
@@ -152,6 +152,38 @@ class AlarmMachineTest {
         // Next episode alarms again.
         advance(60_000); lost()
         assertThat(s.needsAttention).isTrue()
+    }
+
+    /** Regression (safety review #5): one accidental tap must not silence the watch's only independent alarm. */
+    @Test fun ackedPhoneSilentAlarmIsASnoozeNotAnOffSwitch() {
+        lost(); ack()
+        assertThat(s.needsAttention).isFalse()
+        advance(AlarmMachine.LOCAL_SNOOZE_MS - 1_000); lost()
+        assertThat(fx).isEmpty()
+        advance(1_000); lost()
+        assertThat(buzzes()).containsExactly(CONNECTION_LOST)
+        assertThat(shows().single().local).isTrue()
+        assertThat(s.needsAttention).isTrue()
+        assertThat(s.local!!.acked).isFalse()
+        // Still silent, not acknowledged again: no extra alarm here (the guard repeats unacked ones every 30 s).
+        advance(1_000); lost()
+        assertThat(fx).isEmpty()
+        // A second acknowledgement snoozes again.
+        ack(); advance(AlarmMachine.LOCAL_SNOOZE_MS); lost()
+        assertThat(buzzes()).containsExactly(CONNECTION_LOST)
+    }
+
+    @Test fun repeatedAckDoesNotExtendTheSnooze() {
+        lost(); ack()
+        advance(90_000); ack()
+        advance(AlarmMachine.LOCAL_SNOOZE_MS - 90_000); lost()
+        assertThat(buzzes()).containsExactly(CONNECTION_LOST)
+    }
+
+    @Test fun guardAutoStopsOnlyAfterALongSilence() {
+        assertThat(AlarmMachine.shouldAutoStop(30 * 60_000L)).isFalse()
+        assertThat(AlarmMachine.shouldAutoStop(AlarmMachine.AUTO_STOP_SILENT_MS)).isFalse()
+        assertThat(AlarmMachine.shouldAutoStop(AlarmMachine.AUTO_STOP_SILENT_MS + 1)).isTrue()
     }
 
     @Test fun phoneAlarmDuringLocalDoesNotStealScreen() {

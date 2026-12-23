@@ -187,7 +187,7 @@ private fun SnapshotCard(
                     maxLines = 1,
                 )
                 Text(
-                    stringResource(R.string.sp_list_meta, Fmt.duration(item.durationS), app.fieldtick.spectrum.plot.PlotMath.countsLabel(item.totalCounts)) +
+                    stringResource(R.string.sp_list_meta, Fmt.duration(item.durationS), countsText(item.totalCounts)) +
                         (item.device?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant,

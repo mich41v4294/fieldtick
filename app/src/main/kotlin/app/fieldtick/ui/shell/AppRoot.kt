@@ -251,6 +251,7 @@ private fun appEntryProvider(
                     onNavigate = { nav.navigate(it.toRoute()) },
                     onBack = back,
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
+                    onOpenSessions = { nav.navigate(Route.Sessions) },
                 )
             }
 

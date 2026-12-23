@@ -217,6 +217,7 @@ class FakeSpectrumDevice : SpectrumDevice {
     var reads = 0
     var resets = 0
     var saved = mutableListOf<Pair<String, Boolean>>()
+    val savedAccumulated = mutableListOf<Boolean>()
     var next: (accumulated: Boolean, n: Int) -> Result<Spectrum> = { _, n -> Result.success(spectrum(durationS = 10L * n, scale = n.toLong())) }
 
     fun connect(serial: String = "RC-110-000123") {
@@ -233,7 +234,11 @@ class FakeSpectrumDevice : SpectrumDevice {
 
     override suspend fun read(accumulated: Boolean): Result<Spectrum> { reads++; return next(accumulated, reads) }
     override suspend fun reset(): Result<Unit> { resets++; return Result.success(Unit) }
-    override suspend fun saveSnapshot(name: String, isBackground: Boolean): Result<Long> { saved += name to isBackground; return Result.success(999) }
+    override suspend fun saveSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long> {
+        saved += name to isBackground
+        savedAccumulated += accumulated
+        return Result.success(999)
+    }
 
     companion object {
         fun counts(scale: Long = 1, channels: Int = 1024): LongArray = LongArray(channels) { ch ->

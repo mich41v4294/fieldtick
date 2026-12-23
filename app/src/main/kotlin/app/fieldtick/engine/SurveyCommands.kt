@@ -49,8 +49,12 @@ interface EngineCommands {
     /** Reads the current (or accumulated) spectrum into [SurveyState.spectrum], with an isotope hint. */
     suspend fun readSpectrum(accumulated: Boolean = false): Result<Spectrum>
     suspend fun resetSpectrum(): Result<Unit>
-    /** Reads the current spectrum and stores it. @return the stored spectrum id. */
-    suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean = false): Result<Long>
+    /**
+     * Reads a spectrum from the detector and stores it: the since-reset spectrum, or the accumulated one when
+     * [accumulated]. With [isBackground] it becomes the detector's background (used for isotope hints at once).
+     * @return the stored spectrum id.
+     */
+    suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean = false, accumulated: Boolean = false): Result<Long>
 
     // ---- detector controls -------------------------------------------------------------------
     /** Makes the detector beep (to find it in tall grass). */

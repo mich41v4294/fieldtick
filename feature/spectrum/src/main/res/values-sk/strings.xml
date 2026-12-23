@@ -19,6 +19,8 @@
     <string name="sp_status_not_connected">nepripojené</string>
     <string name="sp_status_paused">pozastavené</string>
     <string name="sp_status_live">naživo · každých %1$d s</string>
+    <string name="sp_status_saved">uložené %1$s</string>
+    <string name="sp_status_snapshot">uložená snímka</string>
 
     <!-- Plot card -->
     <string name="sp_low_counts_hint">Zatiaľ málo impulzov: vyhladenie sprehľadní tvar spektra.</string>
@@ -70,6 +72,7 @@
     <!-- Empty spectrum -->
     <string name="sp_empty_title">Zatiaľ žiadne spektrum</string>
     <string name="sp_empty_reading">Načítava sa spektrum z RadiaCode…</string>
+    <string name="sp_empty_snapshot">Toto uložené spektrum neobsahuje žiadne impulzy.</string>
     <string name="sp_empty_body">Pripojte RadiaCode a spektrum sa tu bude postupne skladať. Pre odhad izotopov ho podržte niekoľko minút pri vzorke.</string>
     <string name="sp_open_saved">Otvoriť uložené spektrá</string>
 

@@ -45,6 +45,9 @@ interface LiveStrings {
     fun alarmDetail(item: AlarmItem, state: SurveyState, settings: AppSettings): String?
 
     fun rockRank(rank: Int, total: Int): String
+
+    /** Device label while the built-in simulator is the target. */
+    fun simulatorName(): String = "RC-110 (simulator)"
 }
 
 /** Inputs of the Live screen besides [SurveyState] that the ViewModel keeps. */
@@ -62,6 +65,8 @@ data class LiveExtras(
     val dismissedRockStartWallMs: Long? = null,
     /** "2nd of 14" once the saved rock is ranked. */
     val rockRank: Pair<Int, Int>? = null,
+    /** Alarm notifications are blocked (permission, app switch or channel). */
+    val alarmNotificationsBlocked: Boolean = false,
 )
 
 /**
@@ -103,7 +108,7 @@ object LiveMapping {
             nowWallMs = x.nowWallMs,
             link = LinkUiState(
                 state = linkState,
-                deviceName = deviceName(s),
+                deviceName = deviceName(s, strings),
                 simulator = s.target == Target.Simulator,
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,
@@ -173,15 +178,16 @@ object LiveMapping {
             display = settings.display,
             reduceMotion = x.reduceMotion,
             staleAfterMs = staleAfter,
+            alarmNotificationsBlocked = x.alarmNotificationsBlocked,
         )
     }
 
-    private fun deviceName(s: SurveyState): String? {
+    private fun deviceName(s: SurveyState, strings: LiveStrings): String? {
         val d = s.device
         return when {
             d != null && d.serial.isNotBlank() -> if (d.serial.startsWith(d.model)) d.serial else "${d.model} · ${d.serial}"
             s.target is Target.Ble -> (s.target as Target.Ble).name
-            s.target == Target.Simulator -> "RC-110 (simulator)"
+            s.target == Target.Simulator -> strings.simulatorName()
             else -> null
         }
     }

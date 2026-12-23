@@ -48,6 +48,11 @@ data class LiveUiState(
      * claims CONNECTED. Keep [nowWallMs] ticking (≈1 Hz) while the screen is visible.
      */
     val staleAfterMs: Long = LiveVisuals.DEFAULT_STALE_MS,
+    /**
+     * Alarm notifications can't be shown (notification permission denied, app notifications off or the alarm
+     * channel blocked): a persistent warning with a "Fix" button ([LiveActions.onFixAlarmNotifications]).
+     */
+    val alarmNotificationsBlocked: Boolean = false,
 )
 
 @Immutable

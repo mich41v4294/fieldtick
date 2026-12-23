@@ -4,6 +4,7 @@ import app.fieldtick.R
 import app.fieldtick.export.SpectrumXmlReader
 import app.fieldtick.spectrum.SpectrumAnalysis
 import app.fieldtick.spectrum.SpectrumExportFormat
+import app.fieldtick.spectrum.SpectrumMode
 import app.fieldtick.spectrum.SpectrumSource
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +42,8 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         assertThat(device.reads).isEqualTo(1)
         var s = vm.state.value
         assertThat(s.live).isTrue()
+        assertThat(s.mode).isEqualTo(SpectrumMode.LIVE)
+        assertThat(s.snapshotWallMs).isNull()
         assertThat(s.deviceLabel).isEqualTo("RC-110 · RC-110-000123")
         assertThat(s.spectrum!!.version).isEqualTo(1)
         assertThat(s.analysis!!.basedOnVersion).isEqualTo(1)
@@ -128,20 +131,23 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         val vm = vm()
         vm.setVisible(true)
         settle()
-        // Accumulated view: what is shown is saved (the engine command would read the since-reset spectrum).
+        // Accumulated view: the engine command reads and stores the accumulated spectrum (default name when blank).
         vm.onSaveSnapshot("  ", markAsBackground = false)
         settle()
-        val saved = store.spectra.value.values.single()
-        assertThat(saved.counts).isEqualTo(FakeSpectrumDevice.counts(1))
-        assertThat(saved.deviceSerial).isEqualTo("RC-110-000123")
-        assertThat(saved.name).startsWith("Spectrum ")
+        assertThat(device.saved.single().first).startsWith("Spectrum ")
+        assertThat(device.saved.single().second).isFalse()
+        assertThat(device.savedAccumulated).containsExactly(true)
+        assertThat(store.spectra.value).isEmpty() // nothing written past the engine
         assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_saved)
+        device.saved.clear()
+        device.savedAccumulated.clear()
 
         vm.onSourceChange(SpectrumSource.SINCE_RESET)
         settle()
         vm.onSaveSnapshot("Garden bg", markAsBackground = true)
         settle()
         assertThat(device.saved).containsExactly("Garden bg" to true)
+        assertThat(device.savedAccumulated).containsExactly(false)
         assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_saved_background)
 
         vm.onResetSpectrum()
@@ -159,6 +165,8 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         settle()
         val s = vmRock.state.value
         assertThat(s.live).isFalse()
+        assertThat(s.mode).isEqualTo(SpectrumMode.SNAPSHOT)
+        assertThat(s.snapshotWallMs).isEqualTo(T0 + 600_000)
         assertThat(s.spectrum!!.label).isEqualTo("Monazite")
         assertThat(s.background!!.id).isEqualTo("bg-$bg")
         assertThat(s.analysis).isNotNull()

@@ -7,6 +7,7 @@ import app.fieldtick.alarms.DeviceAlarmKind
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.protocol.ChannelId
+import app.fieldtick.model.AlarmConfig
 import app.fieldtick.protocol.DataRecord
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -73,11 +74,33 @@ class AlarmRoutingTest {
     }
 
     @Test
-    fun deviceDoseRateLevelsAreNotMirrored() {
-        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM1)).isFalse()
-        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM2)).isFalse()
-        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_OFFSCALE)).isTrue()
-        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.BATTERY_EMPTY_ALARM)).isTrue()
+    fun deviceDoseRateLevelsAreMirroredOnlyWhenAppDataIsDegraded() {
+        // Fresh app data: the app's own ladder covers DR_LEV1/2 (no double alarm).
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM1, appDataDegraded = false)).isFalse()
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM2, appDataDegraded = false)).isFalse()
+        // Stale data / link degraded: the detector's event is the only dose-rate signal left.
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM1, appDataDegraded = true)).isTrue()
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM2, appDataDegraded = true)).isTrue()
+        // No app-side equivalent: always.
+        for (degraded in listOf(false, true)) {
+            assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_OFFSCALE, degraded)).isTrue()
+            assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.BATTERY_EMPTY_ALARM, degraded)).isTrue()
+            assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.COUNT_RATE_ALARM1, degraded)).isTrue()
+        }
+    }
+
+    @Test
+    fun deviceAlarmLevelsFollowTheRegisterValues() {
+        val cfg = AlarmConfig() // 1 / 10 / 100 µSv/h
+        // What the app writes: DR_LEV1 = 100 µR/h (1 µSv/h), DR_LEV2 = 1000 µR/h (10 µSv/h).
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmRegisters(doseRateLevel1MicroRH = 100, doseRateLevel2MicroRH = 1_000), cfg))
+            .containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.NOTICE, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.WARNING)
+        // Registers set by the user to 10 / 100 µSv/h in the official app.
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmRegisters(doseRateLevel1MicroRH = 1_000, doseRateLevel2MicroRH = 10_000), cfg))
+            .containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.WARNING, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.DANGER)
+        // Unknown registers: the alarm engine's default mapping.
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(null, cfg)).isNull()
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmRegisters(), cfg)).isNull()
     }
 
     @Test

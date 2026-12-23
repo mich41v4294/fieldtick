@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.data.RockSort
+import app.fieldtick.engine.EnglishEngineTexts
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.live.ChartRange
@@ -49,8 +50,9 @@ interface LiveRecords {
     suspend fun rockRank(rockId: Long): Pair<Int, Int>?
 
     /**
-     * Deletes a rock measurement the user discarded, its spectrum, and its find if that find was created
-     * for this measurement (a find the user had marked before is kept).
+     * Deletes a rock measurement the user discarded, its spectrum, and [findId] — passed only when the engine
+     * created that find for this measurement — unless the user has edited it since (a find the user had
+     * marked before is never passed).
      */
     suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long)
 
@@ -74,6 +76,8 @@ class LiveViewModel(
     ticks: Flow<Long> = wallClockTicks(),
     private val elapsedNow: () -> Long = SystemClock::elapsedRealtime,
     private val reduceMotion: () -> Boolean = { false },
+    /** Alarm notifications blocked (re-checked on resume: the user may come back from the settings). */
+    private val alarmNotificationsBlocked: () -> Boolean = { false },
 ) : ViewModel() {
 
     private data class Local(
@@ -83,9 +87,10 @@ class LiveViewModel(
         val rank: Pair<Int, Int>? = null,
         val rankedRockId: Long? = null,
         val reduceMotion: Boolean = false,
+        val notificationsBlocked: Boolean = false,
     )
 
-    private val local = MutableStateFlow(Local(reduceMotion = reduceMotion()))
+    private val local = MutableStateFlow(Local(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()))
     private val historyCache = HistoryCache()
     private val _messages = Channel<LiveMessage>(Channel.BUFFERED)
     val messages: Flow<LiveMessage> = _messages.receiveAsFlow()
@@ -111,6 +116,7 @@ class LiveViewModel(
                 lastGoodFix = l.lastGoodFix,
                 dismissedRockStartWallMs = l.dismissedRock,
                 rockRank = l.rank.takeIf { l.rankedRockId != null && l.rankedRockId == s.rock.savedRockId },
+                alarmNotificationsBlocked = l.notificationsBlocked,
             ),
             strings,
             historyCache,
@@ -139,15 +145,16 @@ class LiveViewModel(
         }
     }
 
-    /** Re-reads the system animation scale (call on resume). */
-    fun refreshReduceMotion() {
-        local.update { it.copy(reduceMotion = reduceMotion()) }
+    /** Re-reads the system animation scale and the notification access (call on resume). */
+    fun refreshSystemState() {
+        local.update { it.copy(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()) }
     }
 
     fun actions(
         onConnect: () -> Unit,
         onOpenDevice: () -> Unit,
         onNavigateToDetector: (GeoFix?) -> Unit,
+        onFixAlarmNotifications: () -> Unit = {},
     ): LiveActions = LiveActions(
         onToggleHero = {
             viewModelScope.launch {
@@ -193,7 +200,9 @@ class LiveViewModel(
             dismissRock()
             if (result != null) {
                 viewModelScope.launch {
-                    runCatching { records.discardRock(rock.savedRockId, rock.savedFindId, rock.savedSpectrumId, result.startedAtWallMs) }
+                    // Only a find the engine created for this measurement may go with it (not one marked before).
+                    val createdFind = rock.savedFindId.takeIf { rock.savedFindCreated }
+                    runCatching { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }
                         .onSuccess { _messages.trySend(LiveMessage.RockDiscarded) }
                         .onFailure { _messages.trySend(LiveMessage.Error(it.message ?: "")) }
                 }
@@ -205,6 +214,7 @@ class LiveViewModel(
         onChartRangeChange = { r -> viewModelScope.launch { runCatching { updatePrefs { it.copy(chartRange = r.name) } } } },
         onChartLogScaleChange = { log -> viewModelScope.launch { runCatching { updatePrefs { it.copy(chartLog = log) } } } },
         onOpenStatus = onOpenDevice,
+        onFixAlarmNotifications = onFixAlarmNotifications,
     )
 
     private fun dismissRock() {
@@ -235,6 +245,7 @@ class LiveViewModel(
                     records = GraphLiveRecords(app),
                     strings = ResourceLiveStrings(app),
                     reduceMotion = { systemReducedMotion(app) },
+                    alarmNotificationsBlocked = { AlarmNotificationAccess.isBlocked(app) },
                 )
             }
         }
@@ -255,8 +266,10 @@ private class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
         spectrumId?.let { data.spectra.delete(it) }
         if (findId != null) {
             val f = data.finds.get(findId)
-            // Only a find the engine created for this rock: after the measurement started, untouched by the user.
-            if (f != null && f.wallMs >= startedAtWallMs && f.photoPaths.isEmpty() && f.name.isBlank() && f.note == ROCK_FIND_NOTE) {
+            // The engine created it for this rock (the caller checked); delete it only while untouched by the user.
+            // Its note is in the locale of the moment it was saved, so accept the English and the current one.
+            val engineNotes = setOf(EnglishEngineTexts.ROCK_FIND_NOTE, app.graph.engineTexts.rockFindNote())
+            if (f != null && f.wallMs >= startedAtWallMs && f.photoPaths.isEmpty() && f.name.isBlank() && f.note in engineNotes) {
                 data.finds.delete(findId)
             }
         }
@@ -264,9 +277,4 @@ private class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
 
     // The after-session Drive backup is triggered app-wide when any recording ends (FieldTickApp).
     override fun onRecordingStopped() = Unit
-
-    private companion object {
-        /** The note the engine gives a find it creates for a rock measurement. */
-        const val ROCK_FIND_NOTE = "Rock measurement"
-    }
 }

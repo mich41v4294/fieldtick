@@ -142,4 +142,7 @@
     <string name="live_rock_discard">Discard</string>
     <string name="live_rock_at_contact">at contact</string>
     <string name="live_rock_duration">Counted for %1$s</string>
+    <!-- Alarm notifications blocked -->
+    <string name="live_notif_blocked">Alarm notifications are blocked</string>
+    <string name="live_notif_blocked_fix">Fix</string>
 </resources>

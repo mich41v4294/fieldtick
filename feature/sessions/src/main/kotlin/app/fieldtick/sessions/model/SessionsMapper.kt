@@ -75,7 +75,7 @@ object SessionsMapper {
      * :core:signal: the device's energy-compensated dose rate minus background), so the UI, the SQL
      * ordering and the live rock screen agree. Its σ scales the stored net-cps σ by the same factor.
      * Only when the score is unusable does it fall back to `netCps / cpsPerMicroSvH` (Cs-137 equivalent).
-     * `backgroundCps > 0` stands in for "background known", like `RockRanking.rank`.
+     * "Background known" is the stored [RockMeasurement.backgroundKnown] (schema v2; migrated rows derive it).
      */
     fun rock(r: RockMeasurement, findName: String? = null, findPhoto: PhotoRef? = null): RockUi {
         val k = r.cpsPerMicroSvH.takeIf { it.isFinite() && it > 0 } ?: DEFAULT_CPS_PER_USVH
@@ -86,7 +86,8 @@ object SessionsMapper {
         } else {
             r.netCpsSigma / k
         }
-        val ratioSigma = if (r.backgroundCps > 0 && r.ratio.isFinite() && r.netCpsSigma.isFinite()) {
+        val bgKnown = r.backgroundKnown && r.backgroundCps > 0
+        val ratioSigma = if (bgKnown && r.ratio.isFinite() && r.netCpsSigma.isFinite()) {
             // σ(ratio) = ratio·√((σg/g)² + (σb/b)²) ≤ ratio·σnet/b (σnet² = σg² + σb², g ≥ b): conservative,
             // because only σnet is stored.
             r.ratio * (r.netCpsSigma / r.backgroundCps)
@@ -104,7 +105,7 @@ object SessionsMapper {
             netCps = r.netCps,
             netCpsSigma = r.netCpsSigma,
             backgroundCps = r.backgroundCps,
-            ratio = r.ratio.takeIf { r.backgroundCps > 0 && it.isFinite() && it > 0 },
+            ratio = r.ratio.takeIf { bgKnown && it.isFinite() && it > 0 },
             ratioSigma = ratioSigma,
             contactMicroSvH = r.contactMicroSvH,
             deviceModel = SessionFormat.shortModel(r.deviceModel, r.deviceSerial).orEmpty(),
@@ -114,6 +115,7 @@ object SessionsMapper {
             score = r.score,
             findName = findName,
             findPhoto = findPhoto,
+            backgroundKnown = r.backgroundKnown,
         )
     }
 

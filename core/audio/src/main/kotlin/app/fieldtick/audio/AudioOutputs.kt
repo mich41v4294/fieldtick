@@ -265,7 +265,7 @@ class AudioOutputs(
          * at level ≥ NOTICE plus link problems; not the "all clear" kinds.
          */
         fun isSafety(a: AudioAlert): Boolean = when (a.kind) {
-            AlertKind.BACK_TO_NORMAL, AlertKind.CONNECTION_RESTORED -> false
+            AlertKind.BACK_TO_NORMAL, AlertKind.CONNECTION_RESTORED, AlertKind.WATCH_RESTORED -> false
             AlertKind.NO_DATA, AlertKind.CONNECTION_LOST -> true
             else -> a.level >= AlarmLevel.NOTICE
         }

@@ -48,8 +48,54 @@ class SignalChainTest {
         assertThat(p.onSample(Sample(1000, 0, 99.0, 5.0, 0.26, 5.0))).isSameInstanceAs(a)
         assertThat(p.onSample(Sample(900, 0, 99.0, 5.0, 0.26, 5.0))).isSameInstanceAs(a)
         assertThat(p.onSample(Sample(1500, 0, -1.0, 5.0, 0.26, 5.0))).isSameInstanceAs(a)
+        // A valid count rate with an unknown dose rate is accepted, but the dose stays unknown (never 0).
         val b = p.onSample(Sample(1500, 0, 21.0, 5.0, Double.NaN, 5.0))!!
-        assertThat(b.doseRateMicroSvH).isEqualTo(0.0)
+        assertThat(b.elapsedMs).isEqualTo(1500)
+        assertThat(b.doseRateMicroSvH.isNaN()).isTrue()
+    }
+
+    /** Regression (safety review #2): a NaN dose rate used to become 0 µSv/h — "all clear" — and clear dose alarms. */
+    @Test
+    fun unknownDoseRateIsCarriedAsUnknownNotZero() {
+        val p = SignalProcessor(rc110)
+        var snap = p.onSample(Sample(1_000, 1_000, 500.0, 5.0, 6.5, 5.0))!!
+        assertThat(snap.doseRateMicroSvH).isEqualTo(6.5)
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, -1.0)) {
+            val at = snap.elapsedMs + 500
+            snap = p.onSample(Sample(at, at, 500.0, 5.0, bad, 5.0))!!
+            assertThat(snap.elapsedMs).isEqualTo(at) // accepted: the count rate is valid
+            assertThat(snap.doseRateMicroSvH.isNaN()).isTrue()
+            assertThat(snap.smoothedDoseRateMicroSvH.isNaN()).isTrue()
+            assertThat(snap.cps).isEqualTo(500.0)
+        }
+    }
+
+    @Test
+    fun unknownDoseBurstDoesNotPoisonTheAccumulators() {
+        val (p, _) = withBackground()
+        p.startRockMeasurement()
+        var t = p.snapshot!!.elapsedMs
+        repeat(20) {
+            t += 500
+            p.onSample(Sample(t, t, 20.0, 5.0, Double.NaN, 5.0))
+        }
+        // Valid dose again: displayed and smoothed values are finite (the EMA was not poisoned) …
+        var last: SignalSnapshot? = null
+        repeat(10) {
+            t += 500
+            last = p.onSample(Sample(t, t, 20.0, 5.0, 0.26, 5.0))
+        }
+        assertThat(last!!.doseRateMicroSvH).isEqualTo(0.26)
+        assertThat(last!!.smoothedDoseRateMicroSvH.isFinite()).isTrue()
+        assertThat(last!!.smoothedDoseRateMicroSvH).isWithin(0.1).of(0.26)
+        // … and neither are the background or the rock measurement.
+        assertThat(p.currentBackground.doseRateMicroSvH.isFinite()).isTrue()
+        repeat(200) { t += 500; p.onSample(Sample(t, t, 20.0, 5.0, 0.26, 5.0)) }
+        val rock = p.finishRockMeasurement()
+        if (rock != null) {
+            assertThat(rock.grossMicroSvH.isFinite()).isTrue()
+            assertThat(rock.peakMicroSvH.isFinite()).isTrue()
+        }
     }
 
     @Test

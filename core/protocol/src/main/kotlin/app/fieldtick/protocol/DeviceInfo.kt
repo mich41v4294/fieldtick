@@ -13,6 +13,9 @@ object Units {
 
     /** µSv/h → µR/h, the unit of the device's DR_LEV registers. */
     fun microSvHToMicroRH(uSvH: Double): Double = uSvH * 100.0
+
+    /** µR/h (DR_LEV registers) → µSv/h; inverse of [microSvHToMicroRH]. */
+    fun microRHToMicroSvH(uRH: Double): Double = uRH / 100.0
 }
 
 data class FirmwareVersion(

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.data.settings.DeviceBackground
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
@@ -45,7 +46,7 @@ class SurveyEngineTest {
         override fun invoke(t: Double) = cps
     }
 
-    private inner class Harness(val ts: TestScope, settings: AppSettings = AppSettings()) {
+    private inner class Harness(val ts: TestScope, settings: AppSettings = AppSettings(), texts: EngineTexts = EnglishEngineTexts) {
         val clock = object : SurveyClock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
             override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
@@ -65,7 +66,7 @@ class SurveyEngineTest {
         val dispatcher = StandardTestDispatcher(ts.testScheduler)
         val engine = SurveyEngine(
             session, store, audio, watch, notifier, location, FakeBattery(), clock, ts.backgroundScope,
-            dispatcher = dispatcher, computeDispatcher = dispatcher,
+            dispatcher = dispatcher, computeDispatcher = dispatcher, texts = texts,
         )
         val state get() = engine.state.value
 
@@ -300,6 +301,10 @@ class SurveyEngineTest {
         assertThat(rock.deviceSerial).isEqualTo("RC-110-000001")
         assertThat(rock.sessionId).isEqualTo(h.store.recorders.single().sessionId)
         assertThat(h.store.finds.single().note).isEqualTo("Rock measurement")
+        // The background was captured: stored explicitly (not derived from ratio/backgroundCps by core:data).
+        assertThat(rock.backgroundKnown).isTrue()
+        assertThat(rock.score).isGreaterThan(0.0)
+        assertThat(h.state.rock.savedFindCreated).isTrue()
         assertThat(h.audio.rockSettled).isEqualTo(1)
         val sp = h.store.spectra.single()
         assertThat(sp.findId).isEqualTo(rock.findId)
@@ -326,6 +331,8 @@ class SurveyEngineTest {
         val rock = h.store.rocks.single()
         assertThat(rock.findId).isEqualTo(findId)
         assertThat(h.store.finds).hasSize(1)
+        // The user's find: a discarded measurement must not delete it.
+        assertThat(h.state.rock.savedFindCreated).isFalse()
     }
 
     @Test
@@ -518,5 +525,183 @@ class SurveyEngineTest {
         assertThat(h.store.recorders).hasSize(2)
         assertThat(h.store.recorders[0].finished).isTrue()
         assertThat(h.store.recorders[1].finished).isFalse()
+    }
+
+    // ---- follow-ups: persisted background σ, device alarm levels, background spectrum cache, texts ------------
+
+    @Test
+    fun capturedBackgroundPersistsSigmaAndCaptureLength() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        val saved = h.store.backgrounds.getValue("RC-110-000001")
+        assertThat(saved.captureDurationS!!).isWithin(1.5).of(60.0)
+        // core:signal's σ of the captured mean (not assumed from a 60 s Poisson capture).
+        assertThat(saved.cpsSigma!!).isGreaterThan(0.0)
+        assertThat(saved.cpsSigma!!).isLessThan(saved.cps)
+
+        // A capture finished early keeps its real (shorter) length.
+        h.engine.captureBackground()
+        h.advance(20_000)
+        h.engine.finishBackgroundCaptureNow()
+        h.advance(500)
+        val short = h.store.backgrounds.getValue("RC-110-000001")
+        assertThat(short.captureDurationS!!).isWithin(2.0).of(20.0)
+        assertThat(short.cpsSigma!!).isGreaterThan(saved.cpsSigma!!)
+    }
+
+    @Test
+    fun restoredBackgroundUsesStoredSigmaThenStoredLengthThenTheLegacyDefault() {
+        val legacy = SurveyEngine.restoredBackground("S", "RC-110", DeviceBackground(20.0, 0.26, 5), legacyCaptureMs = 60_000)
+        assertThat(legacy.durationMs).isEqualTo(60_000)
+        assertThat(legacy.cpsSigma).isWithin(1e-9).of(kotlin.math.sqrt(20.0 / 60.0))
+        assertThat(legacy.doseRateSigma).isWithin(1e-9).of(0.26 * legacy.cpsSigma / 20.0)
+
+        val withLength = SurveyEngine.restoredBackground("S", "RC-110", DeviceBackground(20.0, 0.26, 5, captureDurationS = 12.0), 60_000)
+        assertThat(withLength.durationMs).isEqualTo(12_000)
+        assertThat(withLength.cpsSigma).isWithin(1e-9).of(kotlin.math.sqrt(20.0 / 12.0))
+
+        val full = SurveyEngine.restoredBackground("S", "RC-110", DeviceBackground(20.0, 0.26, 5, cpsSigma = 0.11, captureDurationS = 600.0), 60_000)
+        assertThat(full.cpsSigma).isEqualTo(0.11)
+        assertThat(full.durationMs).isEqualTo(600_000)
+        assertThat(full.capturedWallMs).isEqualTo(5)
+
+        // Garbage (NaN σ, zero length) falls back instead of poisoning the background.
+        val bad = SurveyEngine.restoredBackground("S", "RC-110", DeviceBackground(20.0, 0.26, 5, cpsSigma = Double.NaN, captureDurationS = 0.0), 60_000)
+        assertThat(bad.durationMs).isEqualTo(60_000)
+        assertThat(bad.cpsSigma).isWithin(1e-9).of(kotlin.math.sqrt(20.0 / 60.0))
+
+        // Round trip of what the engine persists.
+        val st = full.copy(cpsSigma = 0.2, durationMs = 45_000)
+        val p = SurveyEngine.persistedBackground(st)
+        assertThat(p.cpsSigma).isEqualTo(0.2)
+        assertThat(p.captureDurationS).isEqualTo(45.0)
+        val back = SurveyEngine.restoredBackground("S", "RC-110", p, 60_000)
+        assertThat(back.cpsSigma).isEqualTo(0.2)
+        assertThat(back.durationMs).isEqualTo(45_000)
+        assertThat(back.cps).isEqualTo(st.cps)
+    }
+
+    @Test
+    fun restoredShortCaptureIsNotRejected() = runTest {
+        val h = Harness(this)
+        h.store.backgrounds["RC-110-000001"] = DeviceBackground(18.0, 0.23, 123L, cpsSigma = 1.2, captureDurationS = 12.0)
+        h.start()
+        h.advance(3_000)
+        assertThat(h.state.background.source).isEqualTo(BackgroundSource.CAPTURED)
+        assertThat(h.state.background.cps).isEqualTo(18.0)
+    }
+
+    @Test
+    fun alarmRegistersAreOnlyReadWhenWritingIsOff() = runTest {
+        val h = Harness(this, AppSettings(alarm = AppSettings().alarm.copy(writeDeviceAlarms = false)))
+        h.sim.registers[Vsfr.DR_LEV1_uR_h] = 1_000
+        h.sim.registers[Vsfr.DR_LEV2_uR_h] = 10_000
+        h.start()
+        h.advance(5_000)
+        val regs = h.state.device?.alarmRegisters!!
+        assertThat(regs.doseRateLevel1MicroRH).isEqualTo(1_000)
+        assertThat(regs.doseRateLevel2MicroRH).isEqualTo(10_000)
+        assertThat(regs.backupAlarmsWritten).isFalse()
+        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(1_000) // untouched
+        assertThat(h.sim.registers.containsKey(Vsfr.SOUND_CTRL)).isFalse()
+    }
+
+    /** A DOSE_RATE_ALARM1 event as the session delivers it (bypassing the simulator's own alarm logic). */
+    private fun Harness.injectDeviceDoseRateAlarm(code: Int = 9) {
+        val e = app.fieldtick.protocol.DataRecord.Event(1, 0, code, 0, 0, mapOf(app.fieldtick.protocol.ChannelId.DOSE_RATE to 2.0e-4))
+        session.sink?.invoke(app.fieldtick.session.DeviceUpdate.Events(listOf(e), clock.wallMs()))
+        ts.runCurrent()
+    }
+
+    @Test
+    fun deviceDoseRateAlarmIsMirroredWhenAppDataIsStaleAtTheRegisterLevel() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(5_000)
+        // Fresh data: an ALARM1 event is not mirrored (the app's ladder covers it).
+        h.injectDeviceDoseRateAlarm()
+        h.advance(1_000)
+        assertThat(h.state.alarms.of(AlarmKind.DEVICE_DOSE_RATE)).isNull()
+
+        // Stale data (≥ 5 s without samples): the same event is mirrored, at the level DR_LEV1 maps to (NOTICE).
+        h.transport.unplugged = true
+        h.advance(7_000)
+        h.injectDeviceDoseRateAlarm()
+        h.advance(1_000)
+        val mirrored = h.state.alarms.of(AlarmKind.DEVICE_DOSE_RATE)
+        assertThat(mirrored).isNotNull()
+        assertThat(mirrored!!.level).isEqualTo(AlarmLevel.NOTICE)
+        // ALARM2 (DR_LEV2 = the app's 10 µSv/h WARNING threshold) → WARNING, not DANGER.
+        h.injectDeviceDoseRateAlarm(code = 10)
+        h.advance(1_000)
+        assertThat(h.state.alarms.of(AlarmKind.DEVICE_DOSE_RATE)!!.level).isEqualTo(AlarmLevel.WARNING)
+    }
+
+    @Test
+    fun backgroundSpectrumChangesOutsideTheEngineApplyImmediately() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(30_000)
+        assertThat(h.engine.readSpectrum().isSuccess).isTrue()
+        assertThat(h.state.spectrum.backgroundSubtracted).isFalse() // no background yet (cached as "none")
+        val sp = h.state.spectrum.latest!!
+        // The spectrum list flags a background directly in the database (not through the engine).
+        h.store.spectra += app.fieldtick.data.db.SpectrumSnapshot(
+            id = 77, startWallMs = 0, endWallMs = 1, realTimeS = sp.durationS.toDouble(), a0 = sp.a0, a1 = sp.a1, a2 = sp.a2,
+            counts = sp.counts, deviceSerial = "RC-110-000001", deviceModel = "RC-110", name = "garden", isBackground = true,
+        )
+        h.store.backgroundChanges.emit(Unit)
+        h.advance(100)
+        assertThat(h.engine.readSpectrum().isSuccess).isTrue()
+        assertThat(h.state.spectrum.backgroundSubtracted).isTrue()
+
+        // …and deleting it takes effect too.
+        h.store.spectra.clear()
+        h.store.backgroundChanges.emit(Unit)
+        h.advance(100)
+        assertThat(h.engine.readSpectrum().isSuccess).isTrue()
+        assertThat(h.state.spectrum.backgroundSubtracted).isFalse()
+    }
+
+    @Test
+    fun snapshotSavesTheRequestedSpectrum() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(30_000)
+        h.engine.resetSpectrum()
+        h.advance(5_000)
+        val sinceReset = h.engine.saveSpectrumSnapshot("since reset").getOrThrow()
+        val accumulated = h.engine.saveSpectrumSnapshot("accumulated", accumulated = true).getOrThrow()
+        val a = h.store.spectra.single { it.id == sinceReset }
+        val b = h.store.spectra.single { it.id == accumulated }
+        assertThat(b.counts.sum()).isAtLeast(a.counts.sum())
+        assertThat(h.state.log.any { "accumulated" in it && "spectrum saved" in it }).isTrue()
+    }
+
+    private object TestTexts : EngineTexts by EnglishEngineTexts {
+        override fun alarmTitle(level: AlarmLevel) = "T:$level"
+        override fun alarmText(alarm: app.fieldtick.alarms.ActiveAlarm) = "X:${alarm.kind}"
+        override fun backToNormal() = "NORMAL"
+        override fun findNoteFromWatch() = "z hodinek"
+    }
+
+    @Test
+    fun userVisibleEngineTextsComeFromTheInjectedTexts() = runTest {
+        val h = Harness(this, texts = TestTexts)
+        h.start()
+        h.advance(5_000)
+        h.transport.unplugged = true
+        h.advance(17_000)
+        assertThat(h.notifier.current?.title).isEqualTo("T:CONNECTION_LOST")
+        assertThat(h.notifier.current?.text).isEqualTo("X:CONNECTION")
+        assertThat(h.watch.alarms.last().text).isEqualTo("X:CONNECTION")
+        assertThat(h.state.alarms.active.first().text).isEqualTo("X:CONNECTION")
+        h.transport.unplugged = false
+        h.advance(45_000)
+        assertThat(h.watch.alarms.last().text).isEqualTo("NORMAL")
+
+        h.watch.onAction?.invoke(WatchAction.MARK_FIND)
+        h.advance(500)
+        assertThat(h.store.finds.last().note).isEqualTo("z hodinek")
     }
 }

@@ -25,6 +25,8 @@ object WatchNotifications {
     const val ID_ALARM = 11
     const val ID_ARM_GUARD = 12
     const val ID_NOTICE = 13
+    const val ID_TEST = 14
+    const val ID_GUARD_STOPPED = 21
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -137,6 +139,51 @@ object WatchNotifications {
             .build()
         runCatching { nm.notify(ID_NOTICE, n) }.onFailure { Log.w(TAG, "cannot post notice", it) }
     }
+
+    /**
+     * The guard gave up after a very long phone silence ([app.fieldtick.wear.logic.AlarmMachine.AUTO_STOP_SILENT_MS]):
+     * a heads-up that stays until dismissed, so the wearer knows phone-silent alarms are off.
+     */
+    fun postGuardStopped(context: Context) {
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val title = context.getString(R.string.guard_auto_stopped_title)
+        val n = NotificationCompat.Builder(context, CHANNEL_ALARM)
+            .setSmallIcon(R.drawable.ic_stat_radiation)
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.guard_auto_stopped_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.guard_auto_stopped_text)))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(levelArgb(AlarmLevel.CONNECTION_LOST))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(ID_GUARD_STOPPED, n) }.onFailure { Log.w(TAG, "cannot post guard stopped", it) }
+    }
+
+    /** Settings test alarm: heads-up only, its own id, gone after a few seconds; no actions, no alarm screen. */
+    fun postTest(context: Context, level: AlarmLevel, text: String) {
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val title = context.getString(R.string.test_alarm_title, alarmTitle(context, level))
+        val n = NotificationCompat.Builder(context, CHANNEL_ALARM)
+            .setSmallIcon(R.drawable.ic_stat_radiation)
+            .setContentTitle(title)
+            .setContentText(text.ifEmpty { title })
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setColor(levelArgb(level))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(TEST_TIMEOUT_MS)
+            .setContentIntent(openAppIntent(context))
+            .build()
+        runCatching { nm.notify(ID_TEST, n) }.onFailure { Log.w(TAG, "cannot post test alarm", it) }
+    }
+
+    private const val TEST_TIMEOUT_MS = 8_000L
 
     fun cancelNotice(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(ID_NOTICE)

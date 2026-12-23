@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eng_alarm_dose_rate_limit">Dávkový příkon %1$s µSv/h (limit %2$s)</string>
+    <string name="eng_alarm_dose_rate">Dávkový příkon %1$s µSv/h</string>
+    <string name="eng_alarm_relative_interesting">Zajímavé: ×%1$s pozadí</string>
+    <string name="eng_alarm_relative_hot">Horké: ×%1$s pozadí</string>
+    <string name="eng_alarm_hotspot">Anomálie %1$s σ</string>
+    <string name="eng_alarm_session_dose">Dávka za relaci %1$s µSv</string>
+    <string name="eng_alarm_detector_battery">Baterie detektoru %1$d %%</string>
+    <string name="eng_alarm_phone_battery">Baterie telefonu %1$d %%</string>
+    <string name="eng_alarm_device_level">%1$s, úroveň %2$d</string>
+    <string name="eng_alarm_device_offscale">%1$s, mimo rozsah</string>
+    <string name="eng_alarm_device_too_cold">Detektor je příliš studený</string>
+    <string name="eng_alarm_device_too_hot">Detektor je příliš horký</string>
+    <string name="eng_back_to_normal">Opět v normálu</string>
+    <string name="eng_find_from_earbuds">Označeno ze sluchátek</string>
+    <string name="eng_find_from_watch">Označeno z hodinek</string>
+    <string name="eng_rock_find_note">Měření kamene</string>
+    <string name="eng_rock_spectrum">Měření kamene</string>
+    <string name="eng_rock_spectrum_whole">Měření kamene (celé spektrum od posledního vynulování)</string>
+    <string name="eng_rock_no_data">Zatím žádná data z detektoru</string>
+    <string name="eng_rock_warmup">Zastaveno během zahřívání: nic nezměřeno</string>
+    <string name="eng_rock_not_saved">Neuloženo: %1$s</string>
+    <string name="ft_live_simulator_name">RC-110 (simulátor)</string>
+    <string name="rec_spectrum_name_pattern">d. M. HH:mm</string>
+    <string name="eng_audio_off_notice">Zvuk vypnutý – otevřete FieldTick</string>
+</resources>

@@ -262,6 +262,7 @@ private fun spectrumLabels() = SpectrumLabels(
     background = stringResource(R.string.rec_spectrum_background),
     snapshotPrefix = stringResource(R.string.rec_spectrum_prefix),
     locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT,
+    datePattern = stringResource(R.string.rec_spectrum_name_pattern),
 )
 
 /** [snapshotId] null = the connected detector's live spectrum; otherwise a saved snapshot. */
@@ -285,9 +286,8 @@ fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () 
         vm.setVisible(true)
         onStopOrDispose { vm.setVisible(false) }
     }
-    // SpectrumScreen has no navigation icon: system back still works.
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
-    RecordsHost(deps, snackbar) { SpectrumScreen(state, actions) }
+    RecordsHost(deps, snackbar) { SpectrumScreen(state, actions, onBack = onBack) }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = { onBack?.invoke() })
 }
 

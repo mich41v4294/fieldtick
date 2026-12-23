@@ -10,8 +10,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** A frame plus the monotonic time it was received on the watch. */
-data class Received(val frame: LiveFrame, val atElapsed: Long)
+/**
+ * A frame plus the monotonic time it was received on the watch, and since when (watch clock) the frames carry
+ * this same reading ([FreshnessRules.readingSince]).
+ */
+data class Received(val frame: LiveFrame, val atElapsed: Long, val readingSinceElapsed: Long = atElapsed)
 
 /** State of the watch-side guard service, shown on the STATUS page. */
 enum class GuardState {
@@ -67,12 +70,16 @@ object LiveStore {
      * non-DISCONNECTED frame after none/DISCONNECTED); the sparkline is reset then.
      */
     fun update(f: LiveFrame, nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean {
-        val prev = _latest.value?.frame
+        val prevRx = _latest.value
+        val prev = prevRx?.frame
         val sessionStarted = f.link != LinkState.DISCONNECTED && (prev == null || prev.link == LinkState.DISCONNECTED)
         if (sessionStarted) synchronized(spark) { spark.clear() }
         userDisarmed = false
         disarmReason = null
-        _latest.value = Received(f, nowElapsed)
+        _latest.value = Received(
+            f, nowElapsed,
+            FreshnessRules.readingSince(prev?.timestampMs, prevRx?.readingSinceElapsed, f.timestampMs, nowElapsed),
+        )
         if (f.link == LinkState.CONNECTED) {
             synchronized(spark) { spark.add(nowElapsed, f.doseRateMicroSvH, f.cps) }
             _sparkVersion.value = nowElapsed
@@ -85,6 +92,10 @@ object LiveStore {
 
     fun ageMs(nowElapsed: Long = SystemClock.elapsedRealtime()): Long =
         _latest.value?.let { nowElapsed - it.atElapsed } ?: Long.MAX_VALUE
+
+    /** Time since the frames' reading last changed (see [FreshnessRules.classify]); null before the first frame. */
+    fun readingAgeMs(nowElapsed: Long = SystemClock.elapsedRealtime()): Long? =
+        _latest.value?.let { nowElapsed - it.readingSinceElapsed }
 
     fun phoneLost(nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean =
         FreshnessRules.phoneLost(armed, ageMs(nowElapsed), phoneReachable.value)

@@ -1,0 +1,123 @@
+# FieldTick
+
+FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** gamma spectrometers (RC-101, 102, 103, 103G and 110). It is built for radiation prospecting: you carry the detector on a stick, the phone stays in your pocket, ticks and speech go to your earbuds, and the watch shows the reading and vibrates on alarms.
+
+> [!WARNING]
+> **Pre-release.** FieldTick has only been tested against its built-in detector simulator and on emulators. It has not yet been validated on real hardware. Don't rely on it for your safety. Read the [safety notice](#safety-notice) before using it.
+
+## Features
+
+- **Connection** to the detector over Bluetooth LE, with automatic reconnect. If data stops, a watchdog alarms after 5 s (warning) and 15 s (connection lost), so a silent link never looks like "all clear". A foreground service keeps it running with the screen off.
+- **Live screen** in Material 3 Expressive style:
+  - dose rate (µSv/h) or count rate (cps);
+  - × background and σ above background;
+  - trend and history chart;
+  - sunlight mode and glove mode.
+- **Prospecting tools:**
+  - background capture;
+  - significance-based hotspot detection;
+  - rock measurement that counts until the result is statistically settled;
+  - a leaderboard to compare finds fairly between detectors.
+- **Audio:**
+  - Geiger-style ticks and a hotter/colder pitch accent;
+  - spoken readings and alarms in English, Czech or Slovak;
+  - an earbud tap announces the current reading.
+- **Alarms:**
+  - absolute dose-rate ladder;
+  - relative-to-background and hotspot alarms;
+  - session dose, battery and connection alarms;
+  - mirrors the detector's own alarms.
+  - Hysteresis stops alarms flapping near thresholds. DANGER and CONNECTION LOST always come back after you acknowledge them.
+- **Wear OS app:**
+  - live value and gauge;
+  - a distinct vibration pattern per alarm;
+  - a guard that alarms when the phone goes silent;
+  - watch actions: announce, mute, mark find, set background, find my detector.
+- **Map:**
+  - GPS track and heat grid;
+  - finds with photos;
+  - offline map regions;
+  - navigate back to a find;
+  - a read-only viewer of the community map [Žhavá místa](https://www.zhavamista.cz).
+- **Spectrum:**
+  - live and saved spectra;
+  - isotope markers;
+  - an *indicative* K / U / Th hint.
+- **Export and sharing:**
+  - RadiaCode `.rctrk` track and spectrum XML, N42, CSV, GPX, KML, GeoJSON;
+  - shareable "find cards";
+  - coordinate blurring for public sharing.
+- **Backup:** to your own Google Drive (needs your own OAuth client, see below) or a local ZIP.
+
+## Safety notice
+
+**FieldTick is not a certified dosimeter or a safety device.** It is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)).
+
+- **Readings can be wrong.** Readings, dose estimates, alarms and isotope hints come from a consumer detector and from software that may contain bugs. Don't make safety decisions on them alone.
+- **Alarms can fail.** Flat batteries, Bluetooth drop-outs, Android killing the app, muted audio, a disconnected watch, or blocked notifications can all stop an alarm. Keep the detector's own alarm enabled; FieldTick can configure it as a backup.
+- **Thresholds are user-defined.** The defaults are not regulatory limits.
+- **Handle minerals properly.** Uranium and thorium minerals bring a hazard from radioactive dust and radon as well as from external radiation:
+  - use appropriate PPE;
+  - don't eat, drink or smoke while handling samples;
+  - keep samples in sealed bags or containers, stored away from living spaces;
+  - wash your hands afterwards.
+- **Respect the law and the land.** Don't enter closed or private areas, protected areas, or open mine workings.
+- **Share responsibly.** Don't publish small uranium or thorium occurrences. The [Žhavá místa rules](https://www.zhavamista.cz/ochrana-zhavych-mist) explain why. FieldTick keeps records private by default and blurs coordinates when sharing.
+
+## Building
+
+Requirements:
+- JDK 21
+- Android SDK with platform `android-37.2` and build tools 37
+
+Steps:
+1. Put your SDK path in `local.properties`, which is not committed:
+   ```properties
+   sdk.dir=/path/to/android/sdk
+   ```
+2. Build:
+   ```sh
+   ./gradlew build                 # everything: unit, Robolectric and screenshot tests, lint
+   ./gradlew :app:assembleDebug    # phone app
+   ./gradlew :wear:assembleDebug   # watch app (same applicationId, same signing key as the phone)
+   ```
+
+The app includes a **detector simulator**: during onboarding choose "Try with simulator", or enable it in Settings › Diagnostics. It works without hardware.
+
+### Optional: Google Drive backup
+
+Create an OAuth client of type *Android* in your own Google Cloud project. Then add its client ID to `local.properties`:
+```properties
+fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
+```
+[`core/drive/src/main/res/raw/drive_setup_guide.md`](core/drive/src/main/res/raw/drive_setup_guide.md) has the step-by-step guide. Without a client ID the app builds normally and Drive backup shows as not configured.
+
+## Project layout
+
+| Module | Purpose |
+|---|---|
+| `core/protocol` | RadiaCode BLE protocol, data decoding, simulator |
+| `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints) and the alarm engine |
+| `core/audio`, `core/data`, `core/location`, `core/export`, `core/drive` | Audio and speech, database and settings, GNSS, file formats, Drive backup |
+| `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
+| `feature/*` | Live, map, Žhavá místa viewer, sessions and finds, spectrum, settings |
+| `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |
+
+[PLAN.md](PLAN.md) has the full design notes and implementation status.
+
+## Not affiliated
+
+- FieldTick is an independent project. It is **not affiliated with or endorsed by Radiacode Ltd** (RadiaCode detectors), **IN-NEW** (Raysid detectors) or the authors of any other supported detector. Product names and trademarks are used only to identify compatible hardware.
+- **FieldTick does not include, download or redistribute any vendor firmware.** It only *reads* firmware version information. Firmware updates are done with the manufacturers' official apps; FieldTick can hand the detector over to them. Updating firmware is at your own risk: an interrupted update can require manufacturer service, and changes may affect your warranty.
+- It is **not affiliated with Žhavá místa** (Spolek Žhavá Místa z. s.) either. Their data is shown read-only with attribution and links to the original records. It is licensed by its authors (CC BY-NC) and is not redistributed in this repository.
+
+## Licence
+
+FieldTick is licensed under the [Apache License 2.0](LICENSE).
+
+The protocol implementation builds on [cdump/radiacode](https://github.com/cdump/radiacode) and [303Bryan/ha-radiacode](https://github.com/303Bryan/ha-radiacode), both MIT. [NOTICE](NOTICE) has the attributions.
+
+Map data and tiles are credited in the app:
+- © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;
+- ČÚZK and GKÚ orthophotos (CC BY 4.0);
+- AWS Terrain Tiles.

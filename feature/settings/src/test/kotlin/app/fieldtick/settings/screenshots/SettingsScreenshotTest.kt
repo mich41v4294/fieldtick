@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val TALL = "w400dp-h2000dp-xhdpi"
 private const val VERY_TALL = "w400dp-h3000dp-xhdpi"
-private const val ROOT = "w400dp-h1200dp-xhdpi"
+private const val ROOT = "w400dp-h1300dp-xhdpi"
 private const val PHONE = "w412dp-h915dp-xhdpi"
 
 /**
@@ -55,20 +55,20 @@ class SettingsScreenshotTest {
 
     // --- Root -------------------------------------------------------------------------------
     @Config(qualifiers = ROOT)
-    @Test fun root_en() = rule.shoot("settings_root_en", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions) }
+    @Test fun root_en() = rule.shoot("settings_root_en", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
 
     @Config(qualifiers = "cs-$ROOT")
-    @Test fun root_cs() = rule.shoot("settings_root_cs", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions) }
+    @Test fun root_cs() = rule.shoot("settings_root_cs", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
 
     @Config(qualifiers = "sk-$TALL")
-    @Test fun root_sk() = rule.shoot("settings_root_sk") { SettingsScreen(Samples.settings, NoSettingsActions) }
+    @Test fun root_sk() = rule.shoot("settings_root_sk") { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
 
     @Config(qualifiers = "w360dp-h1500dp-xhdpi")
-    @Test fun root_dark_narrow() = rule.shoot("settings_root_dark_360", dark = true) { SettingsScreen(Samples.settings, NoSettingsActions) }
+    @Test fun root_dark_narrow() = rule.shoot("settings_root_dark_360", dark = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
 
-    @Config(qualifiers = "w400dp-h1450dp-xhdpi")
+    @Config(qualifiers = "w400dp-h1600dp-xhdpi")
     @Test fun root_sunlight_glove_largefont() = rule.shoot("settings_root_sunlight_glove_font130", curated = true, sunlight = true, glove = true, fontScale = 1.3f) {
-        SettingsScreen(Samples.settings.copy(settings = AppSettings(display = DisplayConfig(gloveMode = true, sunlightMode = true))), NoSettingsActions)
+        SettingsScreen(Samples.settings.copy(settings = AppSettings(display = DisplayConfig(gloveMode = true, sunlightMode = true))), NoSettingsActions, onOpenSessions = {})
     }
 
     // --- Alarms -----------------------------------------------------------------------------

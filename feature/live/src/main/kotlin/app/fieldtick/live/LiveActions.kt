@@ -38,4 +38,6 @@ data class LiveActions(
     val onChartLogScaleChange: (Boolean) -> Unit = {},
     /** Tap on the status row (open device / audio / settings details). */
     val onOpenStatus: () -> Unit = {},
+    /** "Fix" on the blocked-alarm-notifications warning: open the system notification settings. */
+    val onFixAlarmNotifications: () -> Unit = {},
 )

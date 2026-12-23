@@ -106,8 +106,12 @@ data class RockUi(
     /** Linked find name (for the ranking screen), if any. */
     val findName: String? = null,
     val findPhoto: PhotoRef? = null,
+    /**
+     * A background was known when the rock was measured (stored `RockMeasurement.backgroundKnown`), so the net
+     * values and [ratio] are background-subtracted. Defaults to `backgroundCps > 0` for hand-built values.
+     */
+    val backgroundKnown: Boolean = backgroundCps > 0,
 ) {
-    val backgroundKnown: Boolean get() = backgroundCps > 0
     val significance: Double get() = if (netCpsSigma > 0) netCps / netCpsSigma else 0.0
     val comparable: ComparableScore get() = ComparableScore(netMicroSvH, netMicroSvHSigma, ratio, ratioSigma)
 }

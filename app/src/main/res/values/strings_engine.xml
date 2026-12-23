@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alarm notification body / watch alarm card (engine). Values are µSv/h, × background, σ, µSv, %. -->
+    <string name="eng_alarm_dose_rate_limit">Dose rate %1$s µSv/h (limit %2$s)</string>
+    <string name="eng_alarm_dose_rate">Dose rate %1$s µSv/h</string>
+    <string name="eng_alarm_relative_interesting">Interesting: ×%1$s background</string>
+    <string name="eng_alarm_relative_hot">Hot: ×%1$s background</string>
+    <string name="eng_alarm_hotspot">Hotspot %1$s σ</string>
+    <string name="eng_alarm_session_dose">Session dose %1$s µSv</string>
+    <string name="eng_alarm_detector_battery">Detector battery %1$d %%</string>
+    <string name="eng_alarm_phone_battery">Phone battery %1$d %%</string>
+    <string name="eng_alarm_device_level">%1$s, level %2$d</string>
+    <string name="eng_alarm_device_offscale">%1$s, off scale</string>
+    <string name="eng_alarm_device_too_cold">Detector too cold</string>
+    <string name="eng_alarm_device_too_hot">Detector too hot</string>
+    <string name="eng_back_to_normal">Back to normal</string>
+    <!-- Notes / names the engine stores with finds and spectra. -->
+    <string name="eng_find_from_earbuds">Marked from earbuds</string>
+    <string name="eng_find_from_watch">Marked from watch</string>
+    <string name="eng_rock_find_note">Rock measurement</string>
+    <string name="eng_rock_spectrum">Rock measurement</string>
+    <string name="eng_rock_spectrum_whole">Rock measurement (whole spectrum since last reset)</string>
+    <string name="eng_rock_no_data">No detector data yet</string>
+    <string name="eng_rock_warmup">Stopped during warm-up: nothing measured</string>
+    <string name="eng_rock_not_saved">Not saved: %1$s</string>
+    <string name="ft_live_simulator_name">RC-110 (simulator)</string>
+    <!-- Default spectrum snapshot name: date pattern (java.time) after "Spectrum". -->
+    <string name="rec_spectrum_name_pattern">d MMM HH:mm</string>
+    <string name="eng_audio_off_notice">Audio off – open FieldTick</string>
+</resources>

@@ -28,6 +28,7 @@ class WatchMessageService : WearableListenerService() {
             WearPaths.LIVE -> LiveFrame.decode(event.data)?.let { onFrame(this, it) }
                 ?: Log.w(TAG, "undecodable live frame (${event.data.size} B, v=${event.data.firstOrNull()})")
             WearPaths.ALARM -> AlarmMessage.decode(event.data)?.let { AlarmCenter.onPhoneAlarm(this, it) }
+            WearPaths.ALARM_TEST -> AlarmMessage.decode(event.data)?.let { onTestAlarm(this, it) }
             WearPaths.PING -> Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, WearPaths.PONG, ByteArray(0))
             WearPaths.OPEN -> onOpenRequest(this)
         }
@@ -57,6 +58,18 @@ class WatchMessageService : WearableListenerService() {
                 return
             }
             WatchGuardService.tryStart(context, fromForeground = false, force = true)
+        }
+
+        /**
+         * Settings "test alarm" on the phone: the level's haptic pattern plus a short-lived notification. Never
+         * touches [AlarmCenter] (no alarm screen, no acknowledgement, no guard), and stays out of the way of a
+         * real alarm that is already vibrating.
+         */
+        fun onTestAlarm(context: Context, m: AlarmMessage) {
+            Log.i(TAG, "test alarm ${m.level}")
+            if (AlarmCenter.active.value != null) return // a real alarm owns the vibrator and the screen
+            Haptics.play(context, m.level)
+            WatchNotifications.postTest(context, m.level, m.text)
         }
 
         fun onFrame(context: Context, f: LiveFrame) {

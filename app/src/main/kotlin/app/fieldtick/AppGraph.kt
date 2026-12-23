@@ -1,6 +1,7 @@
 package app.fieldtick
 
 import app.fieldtick.data.FieldTickData
+import app.fieldtick.engine.EngineTexts
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyEngine
 import app.fieldtick.engine.SurveyState
@@ -10,6 +11,7 @@ import app.fieldtick.engine.android.AndroidAudioPort
 import app.fieldtick.engine.android.AndroidLocationPort
 import app.fieldtick.engine.android.FieldTickStore
 import app.fieldtick.engine.android.PhoneBatteryMonitor
+import app.fieldtick.engine.android.ResourceEngineTexts
 import app.fieldtick.location.LocationTracker
 import app.fieldtick.prefs.UiPrefsStore
 import app.fieldtick.drive.DriveBackup
@@ -78,6 +80,9 @@ open class AppGraph(private val app: FieldTickApp) {
     /** Ticks, speech and earbud buttons (also used by Settings to audition sounds and list TTS voices). */
     val audio: AndroidAudioPort by lazy { AndroidAudioPort(app, appScope) }
 
+    /** User-visible engine texts (alarm notification / watch card …) in the app locale. */
+    val engineTexts: EngineTexts by lazy { ResourceEngineTexts(app) }
+
     val engine: SurveyEngine by lazy {
         SurveyEngine(
             device = session,
@@ -89,6 +94,7 @@ open class AppGraph(private val app: FieldTickApp) {
             phoneBattery = PhoneBatteryMonitor(app),
             clock = SystemSurveyClock,
             parentScope = appScope,
+            texts = engineTexts,
         )
     }
 

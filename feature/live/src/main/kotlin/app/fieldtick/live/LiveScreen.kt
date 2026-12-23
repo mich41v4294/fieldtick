@@ -204,6 +204,7 @@ private fun ColumnScope.Banner(state: LiveUiState, actions: LiveActions) {
     ) {
         AlarmBanner(state.alarms, actions.onAcknowledgeAlarms)
     }
+    if (state.alarmNotificationsBlocked) NotificationsBlockedCard(actions.onFixAlarmNotifications)
 }
 
 /** Situational cards: find-my-detector, background capture or the "no background" hint. */

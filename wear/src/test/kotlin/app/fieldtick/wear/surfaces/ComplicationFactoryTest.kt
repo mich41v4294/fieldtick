@@ -207,6 +207,21 @@ class ComplicationFactoryTest {
         assertThat(rate.onComplicationRequest(ComplicationRequest(7, ComplicationType.SMALL_IMAGE, false))).isNull()
     }
 
+    /** Frames keep coming but repeat one reading (same timestamp): the surfaces stop calling it live. */
+    @Test fun frozenReadingFromThePhoneIsNotLive() {
+        val f = frame.copy(timestampMs = 1_234_567L)
+        Surfaces.onFrame(context, f)
+        assertThat(Surfaces.model(context).status).isEqualTo(SurfaceStatus.LIVE)
+        repeat(16) {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+            Surfaces.onFrame(context, f)
+        }
+        assertThat(Surfaces.model(context).status).isEqualTo(SurfaceStatus.DETECTOR_OFFLINE)
+        // A new reading is live again at once.
+        Surfaces.onFrame(context, f.copy(timestampMs = 1_235_567L))
+        assertThat(Surfaces.model(context).status).isEqualTo(SurfaceStatus.LIVE)
+    }
+
     @Test fun stateLabelsCoverEveryStatus() {
         // Guard against a new SurfaceStatus without texts.
         assertThat(states.values.map { it.status }.toSet()).containsExactlyElementsIn(SurfaceStatus.entries)

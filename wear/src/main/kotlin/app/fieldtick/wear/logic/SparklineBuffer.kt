@@ -99,6 +99,22 @@ enum class SparkWindow(val ms: Long) {
 }
 
 /** Splits samples into continuous runs, breaking where consecutive samples are > [gapMs] apart. */
+/** Splits a segment at points whose [value] is unknown (NaN dose): they break the line instead of drawing nowhere. */
+fun List<SparkPoint>.finiteRuns(value: (SparkPoint) -> Float): List<List<SparkPoint>> {
+    val out = ArrayList<List<SparkPoint>>()
+    var cur = ArrayList<SparkPoint>()
+    for (p in this) {
+        if (value(p).isFinite()) {
+            cur += p
+        } else if (cur.isNotEmpty()) {
+            out += cur
+            cur = ArrayList()
+        }
+    }
+    if (cur.isNotEmpty()) out += cur
+    return out
+}
+
 fun List<SparkPoint>.segments(gapMs: Long): List<List<SparkPoint>> {
     if (isEmpty()) return emptyList()
     val out = ArrayList<List<SparkPoint>>()

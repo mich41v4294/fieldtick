@@ -93,6 +93,7 @@ class LiveScreenshotTest {
     @Test fun simulator() = shoot("live_simulator", LiveSamples.simulator())
     @Test fun backgroundCapture() = shoot("live_background_capture", LiveSamples.backgroundCapture())
     @Test fun noBackground() = shoot("live_no_background", LiveSamples.noBackground())
+    @Test fun notificationsBlocked() = shoot("live_notifications_blocked", LiveSamples.calm().copy(alarmNotificationsBlocked = true))
     @Test fun rockMeasuring() = shoot("live_rock_measuring", LiveSamples.rockMeasuring(), screen = true)
     @Test fun rockResult() = shoot("live_rock_result", LiveSamples.rockResult(), screen = true)
     @Test fun sunlight() = shoot("live_sunlight", LiveSamples.notice(DisplayConfig(sunlightMode = true)))

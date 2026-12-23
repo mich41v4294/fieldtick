@@ -82,13 +82,24 @@ object AlarmRouting {
     }
 
     /**
-     * Device alarms the engine mirrors. DOSE_RATE_ALARM1/2 fire at the levels the app wrote (its own NOTICE /
-     * WARNING thresholds) and only arrive over a live link, where the app's DOSE_RATE ladder already covers
-     * them — mirroring them would raise a duplicate alarm one level too high (core:alarms maps them to
-     * WARNING / DANGER). Off-scale, dose, count-rate, temperature and battery alarms are mirrored.
+     * Whether a detector alarm event is mirrored into the app's alarm engine.
+     *
+     * DOSE_RATE_ALARM1/2 fire when the detector's own reading crosses its DR_LEV1/DR_LEV2 registers. With the
+     * backup alarms written those hold the app's NOTICE / WARNING thresholds, so while the app's readings are
+     * fresh its DOSE_RATE ladder already raises the same alarm from the same data — mirroring would show two
+     * alarms (and buzz twice) for one event. They are therefore mirrored only when [appDataDegraded]: the link
+     * is not CONNECTED or no sample arrived for `noDataWarnMs`, so the alarm engine has frozen its
+     * detector-derived rules and the detector's event is the only dose-rate signal left. The level they map to
+     * comes from the actual register values (`DeviceAlarmLevels.forDoseRateRegisters`, passed per tick by the
+     * engine), so a mirrored ALARM1 is a NOTICE when DR_LEV1 holds the app's notice threshold.
+     *
+     * Off-scale, dose, count-rate, temperature and battery alarms have no app-side equivalent and are always
+     * mirrored.
      */
-    fun shouldMirror(kind: DeviceAlarmKind): Boolean =
-        kind != DeviceAlarmKind.DOSE_RATE_ALARM1 && kind != DeviceAlarmKind.DOSE_RATE_ALARM2
+    fun shouldMirror(kind: DeviceAlarmKind, appDataDegraded: Boolean): Boolean = when (kind) {
+        DeviceAlarmKind.DOSE_RATE_ALARM1, DeviceAlarmKind.DOSE_RATE_ALARM2 -> appDataDegraded
+        else -> true
+    }
 
     /** Session event payload (small JSON) for the recorder. */
     fun eventPayload(e: AlarmEvent): String = buildString {

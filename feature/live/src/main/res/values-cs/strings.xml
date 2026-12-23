@@ -137,4 +137,7 @@
     <string name="live_rock_discard">Zahodit</string>
     <string name="live_rock_at_contact">při kontaktu</string>
     <string name="live_rock_duration">Doba měření %1$s</string>
+    <!-- Alarm notifications blocked -->
+    <string name="live_notif_blocked">Oznámení alarmů jsou zablokovaná</string>
+    <string name="live_notif_blocked_fix">Opravit</string>
 </resources>

@@ -72,6 +72,30 @@ data class IsotopeHint(
  * 911/969) are thus unmixed by their different neighbours rather than by guesswork.
  *
  * No detector-specific stripping ratios are used: the continuum is removed locally instead.
+ *
+ * ## Uncertainty model and confidence
+ * Each window's variance = Poisson (gross + side bands) + `(continuumSystematic · continuum)²` for the error of
+ * a straight-line continuum under a curved one + `(modelSystematic · predicted line signal)²` for template
+ * error (efficiency curve, intensities, resolution). The continuum term is large (20 %) in the 195–410 keV group,
+ * where backscatter bumps (~180–250 keV) and Compton edges make the scattered continuum strongly curved, and
+ * 6 % around 583/609/662 keV (Compton edges of 609/662 near the 510–535 keV band); 3 % elsewhere. Shares are
+ * fractions of the fitted line signal *inside the analysis windows*. If the fit is still worse than these
+ * errors (χ²/dof > 1), the amplitude covariance is scaled by χ²/dof (Birge, at most ×4 in variance), so
+ * significances and share σ include the misfit; beyond that a poor fit caps the confidence
+ * (χ²/dof > 4 → at most MEDIUM, > 10 → LOW): a spectrum the K/U/Th/Cs model can't describe (e.g. an unmodelled
+ * Co-60 source) never gets HIGH.
+ *
+ * On realistic synthetic RC-110 spectra (test `ClassifierCalibrationTest`): uraninite 10 min (~900 k counts)
+ * χ²/dof ≈ 0.6–1.2 → URANIUM HIGH; monazite → THORIUM HIGH; Cs-137 check source χ²/dof ≈ 2–3 → HIGH; K-feldspar
+ * 30 min at ~18 cps net → POTASSIUM, mostly LOW (a single high-energy line leaves U/Th, whose line signal is
+ * mostly at low energy, poorly bounded *as a share*; that is real, not a χ² artefact).
+ *
+ * **To verify on real RC-110 spectra** (log `IsotopeHint.reducedChiSquare` and per-window pulls
+ * `(y − model)/σ`): for clean K-salt, thorium (mantle/monazite), uranium (uraninite/glass) and Cs-137 sources
+ * measured ≥ 10 min with a background subtracted, χ²/dof should sit around 0.5–2. If the 195–410 keV windows
+ * show systematic pulls beyond ±2 the continuum term there needs re-tuning; if 583–690 keV pulls are large the
+ * resolution model (`EnergyResolution`, 8.4 % at 662 keV) or the efficiency exponent (−1.3) should be fitted to
+ * the device first. The U-235 weight assumes natural uranium (activity ratio 0.046).
  */
 object IsotopeClassifier {
 
@@ -80,8 +104,8 @@ object IsotopeClassifier {
     private class Group(val leftBand: ClosedFloatingPointRange<Double>, val rightBand: ClosedFloatingPointRange<Double>, val bins: List<ClosedFloatingPointRange<Double>>, val systematic: Double)
 
     private val groups = listOf(
-        Group(195.0..212.0, 385.0..410.0, listOf(220.0..262.0, 275.0..318.0, 325.0..375.0), 0.05),
-        Group(510.0..535.0, 700.0..730.0, listOf(555.0..595.0, 596.0..640.0, 645.0..690.0), 0.03),
+        Group(195.0..212.0, 385.0..410.0, listOf(220.0..262.0, 275.0..318.0, 325.0..375.0), 0.20),
+        Group(510.0..535.0, 700.0..730.0, listOf(555.0..595.0, 596.0..640.0, 645.0..690.0), 0.06),
         Group(830.0..860.0, 1010.0..1060.0, listOf(880.0..940.0, 941.0..1000.0), 0.03),
         Group(1040.0..1065.0, 1170.0..1200.0, listOf(1085.0..1160.0), 0.03),
         Group(1300.0..1360.0, 1580.0..1640.0, listOf(1370.0..1570.0), 0.03),
@@ -92,14 +116,17 @@ object IsotopeClassifier {
     /** Relative full-energy-peak efficiency model (flat below 100 keV). */
     fun efficiency(energyKeV: Double, exponent: Double): Double = (max(energyKeV, 100.0) / 662.0).pow(exponent)
 
-    /** Noise-free line template of [series] for [spectrum]'s calibration. */
+    /**
+     * Noise-free line template of [series] for [spectrum]'s calibration. The U-238 template includes U-235 at
+     * natural abundance ([U235_ACTIVITY_RATIO]).
+     */
     fun template(series: Series, spectrum: SpectrumData, resolution: EnergyResolution, efficiencyExponent: Double): DoubleArray {
         val out = DoubleArray(spectrum.channels)
         val cal = spectrum.calibration
-        for (line in IsotopeLibrary.linesOf(series)) {
+        for ((line, weight) in templateLines(series)) {
             val mu = line.energyKeV
             val s = resolution.sigmaKeV(mu)
-            val amp = line.intensity * efficiency(mu, efficiencyExponent)
+            val amp = weight * line.intensity * efficiency(mu, efficiencyExponent)
             val c0 = cal.channel(mu) ?: continue
             val kpc = cal.keVPerChannel(c0)
             if (kpc <= 0) continue
@@ -114,9 +141,21 @@ object IsotopeClassifier {
         return out
     }
 
-    /** Total relative full-energy-peak emission of [series] (template normalisation). */
-    private fun totalLineSignal(series: Series, exponent: Double): Double =
-        IsotopeLibrary.linesOf(series).sumOf { it.intensity * efficiency(it.energyKeV, exponent) }
+    /**
+     * Lines (with a relative weight) a component's template is built from. Natural uranium always carries
+     * U-235 at an activity ratio of [U235_ACTIVITY_RATIO]; its 185.7 keV line overlaps Ra-226 186 keV and leaks
+     * into the 195–212 keV side band, so it belongs to the U template.
+     */
+    private fun templateLines(series: Series): List<Pair<GammaLine, Double>> {
+        val own = IsotopeLibrary.linesOf(series).map { it to 1.0 }
+        return if (series == Series.U238) own + IsotopeLibrary.linesOf(Series.U235).map { it to U235_ACTIVITY_RATIO } else own
+    }
+
+    /** Largest Birge variance factor; worse fits are handled by the χ² confidence cap instead. */
+    private const val MAX_BIRGE = 4.0
+
+    /** U-235 / U-238 activity ratio of natural uranium. */
+    const val U235_ACTIVITY_RATIO = 0.046
 
     /** The standard K/U/Th windows with this classifier's side bands. */
     fun standardWindows(spectrum: SpectrumData): StandardWindows {
@@ -134,6 +173,7 @@ object IsotopeClassifier {
         val y = ArrayList<Double>()
         val v = ArrayList<Double>()
         val m = ArrayList<DoubleArray>()
+        val usedBins = ArrayList<IntRange>()
         for (g in groups) {
             for (b in g.bins) {
                 val spec = RoiSpec(b.start, b.endInclusive, g.leftBand, g.rightBand)
@@ -143,6 +183,7 @@ object IsotopeClassifier {
                 val left = spectrum.channelRange(g.leftBand.start, g.leftBand.endInclusive)
                 val right = spectrum.channelRange(g.rightBand.start, g.rightBand.endInclusive)
                 val op = RoiAnalysis.Operator(bin, left, right)
+                usedBins += bin
                 y += r.net
                 v += max(r.netSigma * r.netSigma, 1.0)
                 m += DoubleArray(components.size) { op.net(templates[it]) }
@@ -161,7 +202,17 @@ object IsotopeClassifier {
             v[r] + (modelSystematic * pred).let { it * it }
         }
         val fit = nnls(m, y, v2, k)
-        val totals = components.map { totalLineSignal(it, efficiencyExponent) }
+        // Share normalisation: each source's line signal *inside the analysis windows* (what the fit actually
+        // sees), not its total emission — lines outside every window (Th-234 63/93 keV …) would otherwise weigh
+        // with an extrapolated low-energy efficiency the data never test.
+        val totals = templates.map { t -> usedBins.sumOf { b -> b.sumOf { t[it] } } }
+        val dof = max(y.size - fit.active, 1)
+        val redChi2 = fit.chi2 / dof
+        // Birge scaling: when the (systematics-inflated) fit is still worse than its errors say, scale the
+        // amplitude covariance by χ²/dof, so significances and share uncertainties carry the misfit honestly
+        // instead of a hard χ² cut throwing away high-statistics spectra.
+        val birge = redChi2.coerceIn(1.0, MAX_BIRGE)
+        for (row in fit.cov) for (j in row.indices) row[j] *= birge
         val contrib = DoubleArray(k) { fit.a[it] * totals[it] }
         val sum = contrib.sum()
         val shares = DoubleArray(k) { if (sum > 0) contrib[it] / sum else 0.0 }
@@ -177,8 +228,6 @@ object IsotopeClassifier {
             sqrt(max(varS, 0.0))
         }
         val shareList = components.mapIndexed { i, s -> ComponentShare(s, shares[i], shareSigma[i], fit.a[i], sqrt(max(fit.cov[i][i], 0.0))) }
-        val dof = max(y.size - fit.active, 1)
-        val redChi2 = fit.chi2 / dof
         val (hint, confidence) = decide(shareList, redChi2)
         return IsotopeHint(hint, confidence, shareList, windows, redChi2, y.size)
     }

@@ -1,5 +1,9 @@
 package app.fieldtick.signal.spectrum
 
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+
 /** Decay series / source a gamma line belongs to. */
 enum class Series(val label: String) {
     K40("K-40"),
@@ -73,10 +77,92 @@ object IsotopeLibrary {
     fun linesOf(series: Series): List<GammaLine> = lines.filter { it.series == series }
 
     /**
-     * Library lines within [toleranceKeV] of [energyKeV], nearest first; primary lines win ties within
-     * half the tolerance.
+     * Library lines within [toleranceKeV] of [energyKeV], most plausible first.
+     *
+     * Ranking: `closeness × intensity × abundance × context`, where closeness is a Gaussian in the distance with
+     * width [sigmaKeV] (default `toleranceKeV / 1.1774`, i.e. the detector σ when the tolerance is FWHM/2 as in
+     * [PeakSearch]); intensity is the line's photons per parent decay; abundance folds in the natural U-235/U-238
+     * activity ratio for U-235 lines; and [context] down-weights series that other, unambiguous peaks do not
+     * support (see [SeriesContext]). At CsI resolution neighbouring lines (Ac-228 911 / Bi-214 934, Tl-208 583
+     * / Bi-214 609, Ac-228 338 / Pb-214 352) can't be separated by position alone: without context the stronger
+     * line wins when both are about equally close; with context the series the rest of the spectrum supports
+     * wins. All candidates within the tolerance are returned, so callers can still pick by series.
      */
-    fun match(energyKeV: Double, toleranceKeV: Double): List<GammaLine> = lines
-        .filter { kotlin.math.abs(it.energyKeV - energyKeV) <= toleranceKeV }
-        .sortedWith(compareBy({ kotlin.math.abs(it.energyKeV - energyKeV) > toleranceKeV / 2 || !it.primary }, { kotlin.math.abs(it.energyKeV - energyKeV) }))
+    fun match(
+        energyKeV: Double,
+        toleranceKeV: Double,
+        context: SeriesContext = SeriesContext.NONE,
+        sigmaKeV: Double = toleranceKeV / 1.1774,
+    ): List<GammaLine> {
+        val s = if (sigmaKeV > 0 && sigmaKeV.isFinite()) sigmaKeV else max(toleranceKeV, 1e-6)
+        return lines
+            .filter { abs(it.energyKeV - energyKeV) <= toleranceKeV }
+            .map { line ->
+                val z = (line.energyKeV - energyKeV) / s
+                line to exp(-0.5 * z * z) * plausibility(line) * context.weight(line.series)
+            }
+            .sortedWith(compareByDescending<Pair<GammaLine, Double>> { it.second }.thenBy { abs(it.first.energyKeV - energyKeV) })
+            .map { it.first }
+    }
+
+    /** Context-free plausibility of a line: intensity, with U-235 scaled to its natural abundance. */
+    fun plausibility(line: GammaLine): Double =
+        line.intensity * if (line.series == Series.U235) IsotopeClassifier.U235_ACTIVITY_RATIO else 1.0
+}
+
+/**
+ * Which series the rest of a spectrum supports, for [IsotopeLibrary.match].
+ *
+ * [support] is accumulated evidence per series family (U-235 counts as U-238: same ore), e.g. the summed
+ * significance of peaks that match only that family. [weight] is 1 for the best-supported family, falls
+ * linearly towards a floor for families with less support, and is 1 for everything when there is no evidence
+ * at all ([NONE]). The floor is high for K-40 (present in every natural environment and in every raw
+ * spectrum's background), low (5 %) for U, Th and Cs-137 (fallout is common in CZ/SK soils), and 1 % for
+ * Am-241 (a man-made check source). An unsupported series still wins a peak that has no plausible alternative.
+ */
+data class SeriesContext(val support: Map<Series, Double>) {
+    private val max = support.values.maxOrNull()?.takeIf { it > 0 }
+
+    fun weight(series: Series): Double {
+        val m = max ?: return 1.0
+        val f = family(series)
+        val floor = when (f) {
+            Series.K40 -> K40_FLOOR
+            Series.AM241 -> MAN_MADE_FLOOR
+            else -> FLOOR
+        }
+        return floor + (1 - floor) * ((support[f] ?: 0.0) / m).coerceIn(0.0, 1.0)
+    }
+
+    companion object {
+        private const val FLOOR = 0.05
+        private const val K40_FLOOR = 0.5
+        /** Am-241 does not occur in nature in measurable amounts: a check source must show itself. */
+        private const val MAN_MADE_FLOOR = 0.01
+
+        val NONE = SeriesContext(emptyMap())
+
+        fun family(series: Series): Series = if (series == Series.U235) Series.U238 else series
+
+        /** Context from explicit per-series support (merged into families; non-positive values ignored). */
+        fun of(support: Map<Series, Double>): SeriesContext {
+            val out = HashMap<Series, Double>()
+            for ((s, v) in support) if (v > 0 && v.isFinite()) out.merge(family(s), v, Double::plus)
+            return if (out.isEmpty()) NONE else SeriesContext(out)
+        }
+
+        /**
+         * Context from peaks given as (library candidates, significance): only peaks whose candidates all belong
+         * to one family count — an ambiguous peak (911/934, 583/609) is what the context has to decide.
+         */
+        fun fromMatches(peaks: List<Pair<List<GammaLine>, Double>>): SeriesContext {
+            val out = HashMap<Series, Double>()
+            for ((matches, sig) in peaks) {
+                if (matches.isEmpty() || !(sig > 0)) continue
+                val fams = matches.map { family(it.series) }.toSet()
+                if (fams.size == 1) out.merge(fams.first(), sig, Double::plus)
+            }
+            return of(out)
+        }
+    }
 }

@@ -1,0 +1,334 @@
+package app.fieldtick.ui.records
+
+import android.graphics.Bitmap
+import androidx.lifecycle.viewModelScope
+import app.fieldtick.R
+import app.fieldtick.data.FindSort
+import app.fieldtick.data.RockSort
+import app.fieldtick.data.db.Session
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.storage.FileStore
+import app.fieldtick.map.MapFind
+import app.fieldtick.sessions.card.FindCardRequest
+import app.fieldtick.sessions.card.FindCardSharing
+import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.FindDetailUiState
+import app.fieldtick.sessions.model.FindExportFormat
+import app.fieldtick.sessions.model.FindOrder
+import app.fieldtick.sessions.model.FindsUiState
+import app.fieldtick.sessions.model.PhotoRef
+import app.fieldtick.sessions.model.RockOrder
+import app.fieldtick.sessions.model.RockRankingUiState
+import app.fieldtick.sessions.model.SessionsMapper
+import app.fieldtick.sessions.model.SpectrumHint
+import app.fieldtick.sessions.ui.FindDetailActions
+import app.fieldtick.sessions.ui.FindsActions
+import app.fieldtick.sessions.ui.RockRankingActions
+import app.fieldtick.signal.spectrum.IsotopeClassifier
+import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.SpectrumData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+import java.time.ZoneId
+
+private fun FindOrder.toSort() = when (this) {
+    FindOrder.NEWEST -> FindSort.NEWEST
+    FindOrder.PEAK_DOSE -> FindSort.PEAK_DOSE
+    FindOrder.RATIO -> FindSort.RATIO
+    FindOrder.SCORE -> FindSort.SCORE
+}
+
+private fun RockOrder.toSort() = when (this) {
+    RockOrder.SCORE -> RockSort.SCORE
+    RockOrder.CONTACT_DOSE -> RockSort.CONTACT_DOSE
+    RockOrder.RATIO -> RockSort.RATIO
+    RockOrder.NEWEST -> RockSort.NEWEST
+}
+
+// =================================================================================================
+// Finds leaderboard
+// =================================================================================================
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FindsViewModel(
+    private val store: RecordsStore,
+    private val files: FileStore,
+    private val prefs: RecordsPrefs,
+    appScope: CoroutineScope,
+    dispatchers: RecordsDispatchers = RecordsDispatchers(),
+) : RecordsViewModel(appScope, dispatchers), FindsActions {
+
+    val state: StateFlow<FindsUiState> = combine(
+        prefs.findOrder.flatMapLatest { order -> store.observeFinds(order.toSort()).map { order to it } },
+        store.observeSessions().map { list -> list.associate { it.session.id to it.session } },
+        store.settings,
+    ) { (order, finds), sessions, settings ->
+        FindsUiState(
+            finds = finds.map { f ->
+                SessionsMapper.find(RecordsViewModel.withRockScore(f), { n -> photoPath(files, n) }, f.find.sessionId?.let(sessions::get), settings.alarm)
+            },
+            order = order,
+            loading = false,
+            display = display(settings),
+        )
+    }.flowOn(dispatchers.compute)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FindsUiState(order = prefs.findOrder.value, loading = true))
+
+    override fun onOrderChange(order: FindOrder) = prefs.setFindOrder(order)
+}
+
+// =================================================================================================
+// Rock ranking
+// =================================================================================================
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RockRankingViewModel(
+    private val store: RecordsStore,
+    private val files: FileStore,
+    private val prefs: RecordsPrefs,
+    appScope: CoroutineScope,
+    dispatchers: RecordsDispatchers = RecordsDispatchers(),
+) : RecordsViewModel(appScope, dispatchers), RockRankingActions {
+
+    val state: StateFlow<RockRankingUiState> = combine(
+        prefs.rockOrder.flatMapLatest { (order, settled) -> store.observeRocks(order.toSort(), settled).map { Triple(order, settled, it) } },
+        store.observeFinds(FindSort.NEWEST).map { list -> list.associate { it.find.id to it.find } },
+        store.settings,
+    ) { (order, settled, rocks), finds, settings ->
+        RockRankingUiState(
+            rocks = rocks.map { r ->
+                val f = r.findId?.let(finds::get)
+                SessionsMapper.rock(
+                    RecordsViewModel.rockScore(r),
+                    findName = f?.name,
+                    findPhoto = f?.photoPaths?.firstOrNull { FileStore.isSafeName(it) }?.let { PhotoRef(files.photoFile(it).absolutePath) },
+                )
+            },
+            order = order,
+            onlySettled = settled,
+            loading = false,
+            display = display(settings),
+        )
+    }.flowOn(dispatchers.compute)
+        .stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000),
+            RockRankingUiState(order = prefs.rockOrder.value.first, onlySettled = prefs.rockOrder.value.second, loading = true),
+        )
+
+    override fun onOrderChange(order: RockOrder) = prefs.setRockOrder(order, prefs.rockOrder.value.second)
+    override fun onOnlySettledChange(onlySettled: Boolean) = prefs.setRockOrder(prefs.rockOrder.value.first, onlySettled)
+}
+
+// =================================================================================================
+// Find detail
+// =================================================================================================
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FindDetailViewModel(
+    private val findId: Long,
+    private val store: RecordsStore,
+    private val files: FileStore,
+    appScope: CoroutineScope,
+    dispatchers: RecordsDispatchers = RecordsDispatchers(),
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Renders a share card (decodes the photo): `FindCardSharing.render(request, contentResolver)` in production. */
+    private val renderCard: (FindCardRequest) -> Bitmap,
+    /** Human-readable isotope hint ("Uranium series · medium confidence"). */
+    private val hintText: (IsotopeHint) -> String? = { "${it.hint} (${it.confidence})" },
+) : RecordsViewModel(appScope, dispatchers), FindDetailActions {
+    private val blurOverride = MutableStateFlow<Int?>(null)
+    private val findFlow = store.observeFind(findId)
+
+    private val sessionFlow = findFlow.map { it?.find?.sessionId }.distinctUntilChanged()
+        .flatMapLatest { sid -> if (sid == null) flowOf<Session?>(null) else store.observeSession(sid) }
+
+    private val spectrumHint = findFlow.map { it?.find?.spectrumId }.distinctUntilChanged()
+        .mapLatest { sid -> sid?.let { loadHint(it) } }
+        .onStart { emit(null) }
+
+    private data class Inputs(
+        val find: app.fieldtick.data.db.FindWithRock?,
+        val session: Session?,
+        val rocks: List<app.fieldtick.data.db.RockMeasurement>,
+        val settings: app.fieldtick.model.AppSettings,
+    )
+
+
+    val state: StateFlow<FindDetailUiState> = combine(
+        combine(findFlow, sessionFlow, store.observeRocksForFind(findId), store.settings, ::Inputs),
+        spectrumHint,
+        blurOverride,
+    ) { i, hint, blur ->
+        val f = i.find
+        val display = display(i.settings).let { d -> blur?.let { d.copy(defaultBlurMeters = it) } ?: d }
+        val item = f?.let { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> photoPath(files, n) }, i.session, i.settings.alarm) }
+        FindDetailUiState(
+            find = item,
+            otherRocks = i.rocks.filter { it.id != f?.find?.rockMeasurementId }.map { SessionsMapper.rock(RecordsViewModel.rockScore(it), f?.find?.name) },
+            spectrum = hint,
+            blurMeters = display.defaultBlurMeters,
+            placeName = null,
+            loading = f == null,
+            display = display,
+        )
+    }.flowOn(dispatchers.compute)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FindDetailUiState(loading = true))
+
+    /** Map preview content: the find itself. */
+    val mapFind: StateFlow<MapFind?> = state.map { s -> s.find?.takeIf { it.hasLocation }?.let(SessionDetailViewModel::mapFind) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private suspend fun loadHint(spectrumId: Long): SpectrumHint? = withContext(dispatchers.compute) {
+        val sp = store.spectrum(spectrumId) ?: return@withContext null
+        val bg = if (sp.isBackground) null else sp.deviceSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
+        SpectrumHint(spectrumId, classify(sp, bg)?.let(hintText), sp.realTimeS)
+    }
+
+    // ---- photos ---------------------------------------------------------------------------------
+
+    /** A camera capture finished into [file] (from `FileStore.newPhotoFile`). */
+    fun onPhotoCaptured(file: File, success: Boolean) {
+        launchApp(R.string.rec_error_photo) {
+            if (!success || !file.exists() || file.length() == 0L) {
+                withContext(dispatchers.io) { file.delete() }
+                return@launchApp
+            }
+            if (!store.addPhoto(findId, file)) {
+                withContext(dispatchers.io) { file.delete() }
+                message(R.string.rec_error_photo, "find not found")
+            }
+        }
+    }
+
+    /** A picked image: copied into the photo directory (the picker grant is temporary), then attached. */
+    fun onPhotoPicked(mime: String?, open: () -> InputStream?) {
+        launchApp(R.string.rec_error_photo) {
+            val file = withContext(dispatchers.io) {
+                val ext = when (mime?.lowercase()) {
+                    "image/png" -> "png"
+                    "image/webp" -> "webp"
+                    "image/heic", "image/heif" -> "heic"
+                    else -> "jpg"
+                }
+                val f = files.newPhotoFile("find", ext)
+                val input = open() ?: error("cannot open the picked image")
+                try {
+                    input.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                } catch (e: Throwable) {
+                    f.delete(); throw e
+                }
+                if (f.length() == 0L) { f.delete(); error("empty image") }
+                f
+            }
+            if (!store.addPhoto(findId, file)) {
+                withContext(dispatchers.io) { file.delete() }
+                message(R.string.rec_error_photo, "find not found")
+            }
+        }
+    }
+
+    override fun onRemovePhoto(photo: PhotoRef) {
+        launchApp(R.string.rec_error_photo) { store.removePhoto(findId, photo.name) }
+    }
+
+    // ---- edits ----------------------------------------------------------------------------------
+
+    override fun onRename(name: String, note: String) { launchApp { store.renameFind(findId, name.trim(), note.trim()) } }
+    override fun onSetPrivate(isPrivate: Boolean) { launchApp { store.setFindPrivate(findId, isPrivate) } }
+
+    override fun onBlurChange(meters: Int) {
+        val m = meters.coerceAtLeast(0)
+        blurOverride.value = m
+        launchApp { store.updateSettings { it.copy(sharing = it.sharing.copy(blurMeters = m)) } }
+    }
+
+    override fun onDelete() {
+        launchApp(R.string.rec_error_delete) {
+            // No "deleted" snackbar: this screen (and its snackbar host) is popped right away.
+            store.deleteFind(findId)
+            emit(RecordsEffect.Back)
+        }
+    }
+
+    // ---- sharing --------------------------------------------------------------------------------
+
+    private val sharing = MutableStateFlow(false)
+
+    /** Renders the card off the main thread, writes a PNG to the exports dir, shares it and marks the find shared. */
+    override fun onShareCard(request: FindCardRequest) {
+        if (!sharing.compareAndSet(false, true)) return
+        launchApp(R.string.rec_error_share) {
+            try {
+                val file = withContext(dispatchers.compute) {
+                    val bmp = renderCard(request)
+                    try {
+                        val title = state.value.find?.name?.ifBlank { null } ?: "find"
+                        val name = FindCardSharing.fileName(title).removeSuffix(".png") + "-$findId-${System.currentTimeMillis()}.png"
+                        FindCardSharing.writePng(bmp, files.newExportFile(name))
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+                emit(RecordsEffect.ShareFile(file, "image/png", subject = state.value.find?.name))
+                store.markFindShared(findId)
+            } finally {
+                sharing.value = false
+            }
+        }
+    }
+
+    override fun onOpenUrl(url: String) {
+        emit(RecordsEffect.OpenUrl(url))
+        launchApp { store.markFindShared(findId) }
+    }
+
+    /** GPX/KML of this find, coordinates blurred by [blurMeters] (`SharePrivacy.blurFind`). */
+    override fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int) {
+        val find = state.value.find ?: return
+        if (!exportingFind.compareAndSet(false, true)) return
+        launchApp(R.string.rec_error_export) {
+          try {
+            val file = withContext(dispatchers.io) { RecordsExports.writeFind(files, format, find, blurMeters, zone) }
+            when (target) {
+                ExportTarget.SHARE -> {
+                    emit(RecordsEffect.ShareFile(file, format.mime, subject = find.name))
+                    store.markFindShared(findId)
+                }
+                ExportTarget.SAVE -> emit(RecordsEffect.SaveFile(file, format.mime))
+            }
+          } finally {
+            exportingFind.value = false
+          }
+        }
+    }
+
+    private val exportingFind = MutableStateFlow(false)
+
+    internal companion object {
+        /** Indicative isotope hint of a stored spectrum (background-subtracted when possible). */
+        fun classify(sp: SpectrumSnapshot, bg: SpectrumSnapshot?): IsotopeHint? = runCatching {
+            val live = SpectrumSeriesFactory.liveTime(sp)
+            if (live <= 0 || sp.counts.isEmpty()) return null
+            val data = SpectrumData.fromCounts(sp.counts, live, sp.a0, sp.a1, sp.a2)
+            val bgData = bg?.takeIf { it.counts.size == sp.counts.size && SpectrumSeriesFactory.liveTime(it) > 0 }
+                ?.let { SpectrumData.fromCounts(it.counts, SpectrumSeriesFactory.liveTime(it), it.a0, it.a1, it.a2) }
+            IsotopeClassifier.classify(bgData?.let { data.subtractBackground(it) } ?: data)
+        }.getOrNull()
+    }
+}

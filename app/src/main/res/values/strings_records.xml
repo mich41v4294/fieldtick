@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Records area (sessions, finds, rocks, spectra): snackbars and labels owned by app.fieldtick.ui.records. -->
+<resources>
+    <string name="rec_saved">Saved</string>
+    <string name="rec_copied">Copied to clipboard</string>
+    <string name="rec_error_generic">Something went wrong: %1$s</string>
+    <string name="rec_error_load">Could not load: %1$s</string>
+    <string name="rec_error_delete">Could not delete: %1$s</string>
+    <string name="rec_error_export">Export failed: %1$s</string>
+    <string name="rec_error_save">Could not save the file</string>
+    <string name="rec_error_share">Sharing failed: %1$s</string>
+    <string name="rec_error_photo">Photo not added: %1$s</string>
+    <string name="rec_error_no_app">No app can handle this</string>
+    <string name="rec_error_no_browser">No browser installed</string>
+    <string name="rec_error_no_camera">No camera or photo picker app available</string>
+    <string name="rec_export_no_gps">This walk has no GPS positions; only CSV can be exported</string>
+
+    <string name="rec_session_recording_cant_delete">Stop recording before deleting this walk</string>
+
+    <string name="rec_map_session_cd">Map of the walk with the dose-rate track and finds</string>
+    <string name="rec_map_find_cd">Map with the location of the find</string>
+
+    <string name="rec_spectrum_current">This spectrum</string>
+    <string name="rec_spectrum_background">Background</string>
+    <string name="rec_spectrum_prefix">Spectrum</string>
+    <string name="rec_spectrum_saved">Saved “%1$s”</string>
+    <string name="rec_spectrum_saved_background">Saved “%1$s” as the background</string>
+    <string name="rec_spectrum_save_failed">Spectrum not saved: %1$s</string>
+    <string name="rec_spectrum_reset_done">Spectrum reset on the detector</string>
+    <string name="rec_spectrum_reset_failed">Reset failed: %1$s</string>
+    <string name="rec_spectrum_read_failed">Could not read the spectrum: %1$s</string>
+    <string name="rec_spectrum_live_only">Only available for the live detector spectrum</string>
+    <string name="rec_spectrum_nothing">No spectrum yet</string>
+    <string name="rec_spectrum_not_found">This spectrum no longer exists</string>
+    <string name="rec_spectrum_deleted">Spectrum deleted</string>
+    <string name="rec_spectrum_background_set">Set as the background for this detector</string>
+
+    <string name="rec_hint_format">%1$s · %2$s</string>
+    <string name="rec_hint_none">No characteristic lines found</string>
+    <string name="rec_hint_insufficient">Too few counts for an isotope hint</string>
+    <string name="rec_hint_potassium">Potassium (K-40)</string>
+    <string name="rec_hint_uranium">Uranium series</string>
+    <string name="rec_hint_thorium">Thorium series</string>
+    <string name="rec_hint_uranium_thorium">Uranium + thorium</string>
+    <string name="rec_hint_cesium">Caesium-137</string>
+    <string name="rec_conf_low">low confidence</string>
+    <string name="rec_conf_medium">medium confidence</string>
+    <string name="rec_conf_high">high confidence</string>
+</resources>

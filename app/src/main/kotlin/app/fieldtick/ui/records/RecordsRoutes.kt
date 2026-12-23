@@ -1,26 +1,146 @@
 package app.fieldtick.ui.records
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
+import android.content.ActivityNotFoundException
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.fieldtick.R
+import app.fieldtick.model.AppSettings
+import app.fieldtick.sessions.card.FindCardSharing
+import app.fieldtick.sessions.ui.ExportSheet
+import app.fieldtick.sessions.ui.FindDetailActions
+import app.fieldtick.sessions.ui.FindDetailScreen
+import app.fieldtick.sessions.ui.FindsActions
+import app.fieldtick.sessions.ui.FindsScreen
+import app.fieldtick.sessions.ui.RockRankingActions
+import app.fieldtick.sessions.ui.RockRankingScreen
+import app.fieldtick.sessions.ui.SessionDetailActions
+import app.fieldtick.sessions.ui.SessionDetailScreen
+import app.fieldtick.sessions.ui.SessionsActions
+import app.fieldtick.sessions.ui.SessionsScreen
+import app.fieldtick.signal.spectrum.HintConfidence
+import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.SourceHint
+import app.fieldtick.spectrum.SpectrumActions
+import app.fieldtick.spectrum.SpectrumListActions
+import app.fieldtick.spectrum.SpectrumListScreen
+import app.fieldtick.spectrum.SpectrumScreen
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Locale
 
 /*
- * TEMPORARY STUBS. The records agent replaces this file wholesale with the real routes over
- * :feature:sessions and :feature:spectrum. Signatures are the contract with the navigation graph.
+ * Routes of the records area (sessions, finds, rock ranking, spectra). The navigation shell calls these;
+ * each one owns its ViewModel (keyed by id), executes effects (share / save / browser) with the Activity,
+ * and overlays a snackbar host. Signatures are a contract with the shell — do not change them.
  */
 
-@Composable
-fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpenRocks: () -> Unit, onBack: (() -> Unit)?) =
-    Stub("Sessions")
+// =================================================================================================
+// Sessions
+// =================================================================================================
 
 @Composable
-fun SessionDetailRoute(sessionId: Long, onBack: () -> Unit, onOpenFind: (Long) -> Unit) = Stub("Session $sessionId")
+fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpenRocks: () -> Unit, onBack: (() -> Unit)?) {
+    val deps = rememberRecordsDeps()
+    val vm = viewModel(key = "records-sessions") { SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val exportFor by vm.exportFor.collectAsStateWithLifecycle()
+    val exporting by vm.exporting.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val open by rememberUpdatedState(onOpenSession)
+    val finds by rememberUpdatedState(onOpenFinds)
+    val rocks by rememberUpdatedState(onOpenRocks)
+    val actions = remember(vm) {
+        object : SessionsActions by vm {
+            override fun onOpen(id: Long) = open(id)
+            override fun onOpenFinds() = finds()
+            override fun onOpenRocks() = rocks()
+        }
+    }
+    RecordsHost(deps, snackbar) {
+        SessionsScreen(state, actions, onBack = onBack)
+    }
+    if (exportFor != null) {
+        ExportSheet(hasTrack = true, exporting = exporting, onExport = vm::export, onDismiss = vm::dismissExport)
+    }
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = { onBack?.invoke() })
+}
 
 @Composable
-fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit) = Stub("Finds")
+fun SessionDetailRoute(sessionId: Long, onBack: () -> Unit, onOpenFind: (Long) -> Unit) {
+    val deps = rememberRecordsDeps()
+    val vm = viewModel(key = "records-session-$sessionId") {
+        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers)
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val map by vm.map.collectAsStateWithLifecycle()
+    val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
+    val snackbar = remember { SnackbarHostState() }
+    val back by rememberUpdatedState(onBack)
+    val openFind by rememberUpdatedState(onOpenFind)
+    val actions = remember(vm) {
+        object : SessionDetailActions by vm {
+            override fun onBack() = back()
+            override fun onOpenFind(id: Long) = openFind(id)
+        }
+    }
+    val mapDescription = stringResource(R.string.rec_map_session_cd)
+    RecordsHost(deps, snackbar) {
+        SessionDetailScreen(
+            state = state,
+            actions = actions,
+            mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
+                { m -> RecordsMapPreview(settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, m) }
+            } else {
+                null
+            },
+        )
+    }
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = onBack)
+}
+
+// =================================================================================================
+// Finds
+// =================================================================================================
+
+/** The finds leaderboard is a top-level destination (no back arrow); sessions are reached from the shell's navigation. */
+@Composable
+fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit) {
+    val deps = rememberRecordsDeps()
+    val vm = viewModel(key = "records-finds") { FindsViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val open by rememberUpdatedState(onOpenFind)
+    val rocks by rememberUpdatedState(onOpenRocks)
+    val actions = remember(vm) {
+        object : FindsActions by vm {
+            override fun onOpen(id: Long) = open(id)
+            override fun onOpenRocks() = rocks()
+        }
+    }
+    RecordsHost(deps, snackbar) {
+        FindsScreen(state, actions, showBack = false)
+    }
+    // FindsScreen has no "sessions" action; onOpenSessions is reached through the shell's navigation.
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
+}
 
 @Composable
 fun FindDetailRoute(
@@ -29,18 +149,186 @@ fun FindDetailRoute(
     onOpenSession: (Long) -> Unit,
     onOpenSpectrum: (Long) -> Unit,
     onNavigateTo: (lat: Double, lon: Double, name: String) -> Unit,
-) = Stub("Find $findId")
+) {
+    val deps = rememberRecordsDeps()
+    val appContext = LocalContext.current.applicationContext
+    val vm = viewModel(key = "records-find-$findId") {
+        FindDetailViewModel(
+            findId, deps.store, deps.files, deps.appScope, deps.dispatchers,
+            renderCard = { FindCardSharing.render(it, deps.contentResolver) },
+            hintText = { hintText(appContext, it) },
+        )
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val mapFind by vm.mapFind.collectAsStateWithLifecycle()
+    val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // The camera app may kill our process: keep the target file across recreation.
+    var pendingPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        pendingPhoto?.let { vm.onPhotoCaptured(File(it), ok) }
+        pendingPhoto = null
+    }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            val resolver = context.contentResolver
+            vm.onPhotoPicked(runCatching { resolver.getType(uri) }.getOrNull()) { resolver.openInputStream(uri) }
+        }
+    }
+
+    val back by rememberUpdatedState(onBack)
+    val openSession by rememberUpdatedState(onOpenSession)
+    val openSpectrum by rememberUpdatedState(onOpenSpectrum)
+    val navigateTo by rememberUpdatedState(onNavigateTo)
+    val currentState by rememberUpdatedState(state)
+    val noCamera = stringResource(R.string.rec_error_no_camera)
+    val actions = remember(vm) {
+        object : FindDetailActions by vm {
+            override fun onBack() = back()
+            override fun onOpenSession(sessionId: Long) = openSession(sessionId)
+            override fun onOpenSpectrum(spectrumId: Long) = openSpectrum(spectrumId)
+            override fun onNavigate() {
+                val f = currentState.find ?: return
+                if (f.hasLocation) navigateTo(f.lat!!, f.lon!!, f.name)
+            }
+
+            override fun onTakePhoto() {
+                val file = runCatching { deps.files.newPhotoFile("find") }.getOrNull() ?: return
+                pendingPhoto = file.absolutePath
+                try {
+                    takePicture.launch(deps.files.uriFor(file))
+                } catch (e: ActivityNotFoundException) {
+                    file.delete()
+                    pendingPhoto = null
+                    scope.launch { snackbar.showSnackbar(noCamera) }
+                }
+            }
+
+            override fun onPickPhoto() {
+                try {
+                    pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } catch (e: ActivityNotFoundException) {
+                    scope.launch { snackbar.showSnackbar(noCamera) }
+                }
+            }
+        }
+    }
+    val mapDescription = stringResource(R.string.rec_map_find_cd)
+    RecordsHost(deps, snackbar) {
+        FindDetailScreen(
+            state = state,
+            actions = actions,
+            mapSlot = mapFind?.let { f ->
+                { m ->
+                    RecordsMapPreview(
+                        settings.map.style, emptyList(), emptyList(), listOf(f),
+                        app.fieldtick.map.DoseColorScale(alarm = settings.alarm), mapDescription, m,
+                    )
+                }
+            },
+        )
+    }
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = onBack)
+}
 
 @Composable
-fun RockRankingRoute(onBack: () -> Unit, onOpenFind: (Long) -> Unit) = Stub("Rock ranking")
+fun RockRankingRoute(onBack: () -> Unit, onOpenFind: (Long) -> Unit) {
+    val deps = rememberRecordsDeps()
+    val vm = viewModel(key = "records-rocks") { RockRankingViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val back by rememberUpdatedState(onBack)
+    val open by rememberUpdatedState(onOpenFind)
+    val actions = remember(vm) {
+        object : RockRankingActions by vm {
+            override fun onBack() = back()
+            override fun onOpenFind(findId: Long) = open(findId)
+        }
+    }
+    RecordsHost(deps, snackbar) { RockRankingScreen(state, actions) }
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = onBack)
+}
+
+// =================================================================================================
+// Spectrum
+// =================================================================================================
 
 @Composable
-fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () -> Unit) = Stub("Spectrum ${snapshotId ?: "live"}")
+private fun spectrumLabels() = SpectrumLabels(
+    current = stringResource(R.string.rec_spectrum_current),
+    background = stringResource(R.string.rec_spectrum_background),
+    snapshotPrefix = stringResource(R.string.rec_spectrum_prefix),
+    locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT,
+)
+
+/** [snapshotId] null = the connected detector's live spectrum; otherwise a saved snapshot. */
+@Composable
+fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () -> Unit) {
+    val deps = rememberRecordsDeps()
+    val labels = spectrumLabels()
+    val vm = viewModel(key = "records-spectrum-${snapshotId ?: "live"}") {
+        SpectrumViewModel(snapshotId, deps.store, deps.device, deps.prefs, deps.files, deps.appScope, deps.dispatchers, labels = labels)
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val openSnapshots by rememberUpdatedState(onOpenSnapshots)
+    val actions = remember(vm) {
+        object : SpectrumActions by vm {
+            override fun onOpenSnapshots() = openSnapshots()
+        }
+    }
+    // Poll the detector only while the screen is visible.
+    LifecycleStartEffect(vm) {
+        vm.setVisible(true)
+        onStopOrDispose { vm.setVisible(false) }
+    }
+    // SpectrumScreen has no navigation icon: system back still works.
+    BackHandler(enabled = onBack != null) { onBack?.invoke() }
+    RecordsHost(deps, snackbar) { SpectrumScreen(state, actions) }
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = { onBack?.invoke() })
+}
 
 @Composable
-fun SpectrumListRoute(onBack: () -> Unit, onOpenSnapshot: (Long) -> Unit) = Stub("Spectrum snapshots")
+fun SpectrumListRoute(onBack: () -> Unit, onOpenSnapshot: (Long) -> Unit) {
+    val deps = rememberRecordsDeps()
+    val labels = spectrumLabels()
+    val vm = viewModel(key = "records-spectrum-list") {
+        SpectrumListViewModel(deps.store, deps.prefs, deps.files, deps.appScope, deps.dispatchers, labels)
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val back by rememberUpdatedState(onBack)
+    val open by rememberUpdatedState(onOpenSnapshot)
+    val actions = remember(vm) {
+        object : SpectrumListActions by vm {
+            override fun onBack() = back()
+            override fun onOpen(id: String) { id.toLongOrNull()?.let(open) }
+        }
+    }
+    RecordsHost(deps, snackbar) { SpectrumListScreen(state, actions) }
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = onBack)
+}
 
-@Composable
-private fun Stub(title: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(title) }
+// =================================================================================================
+
+/** "Uranium series · medium confidence" in the app language. */
+internal fun hintText(context: Context, h: IsotopeHint): String? {
+    val name = when (h.hint) {
+        SourceHint.NONE -> return context.getString(R.string.rec_hint_none)
+        SourceHint.POTASSIUM -> R.string.rec_hint_potassium
+        SourceHint.URANIUM -> R.string.rec_hint_uranium
+        SourceHint.THORIUM -> R.string.rec_hint_thorium
+        SourceHint.URANIUM_THORIUM -> R.string.rec_hint_uranium_thorium
+        SourceHint.CESIUM_137 -> R.string.rec_hint_cesium
+    }
+    val conf = when (h.confidence) {
+        HintConfidence.INSUFFICIENT -> return context.getString(R.string.rec_hint_insufficient)
+        HintConfidence.LOW -> R.string.rec_conf_low
+        HintConfidence.MEDIUM -> R.string.rec_conf_medium
+        HintConfidence.HIGH -> R.string.rec_conf_high
+    }
+    return context.getString(R.string.rec_hint_format, context.getString(name), context.getString(conf))
 }

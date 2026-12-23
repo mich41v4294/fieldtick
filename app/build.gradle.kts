@@ -63,6 +63,12 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:sessions"))
     implementation(project(":feature:spectrum"))
+    // ---- records (sessions / finds / rocks / spectrum routes in app.fieldtick.ui.records) ----
+    implementation(project(":core:export"))
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+    // ---- end records ----
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

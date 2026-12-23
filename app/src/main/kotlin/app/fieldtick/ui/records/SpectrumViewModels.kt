@@ -1,0 +1,490 @@
+package app.fieldtick.ui.records
+
+import androidx.lifecycle.viewModelScope
+import app.fieldtick.R
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.db.SpectrumSummary
+import app.fieldtick.data.storage.FileStore
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.export.ExportSpectrum
+import app.fieldtick.model.LinkState
+import app.fieldtick.protocol.Spectrum
+import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.SpectrumData
+import app.fieldtick.spectrum.SnapshotItem
+import app.fieldtick.spectrum.SpectrumActions
+import app.fieldtick.spectrum.SpectrumAnalysis
+import app.fieldtick.spectrum.SpectrumAnalysisResult
+import app.fieldtick.spectrum.SpectrumExportFormat
+import app.fieldtick.spectrum.SpectrumListActions
+import app.fieldtick.spectrum.SpectrumListUiState
+import app.fieldtick.spectrum.SpectrumSeries
+import app.fieldtick.spectrum.SpectrumSource
+import app.fieldtick.spectrum.SpectrumUiState
+import app.fieldtick.spectrum.SpectrumViewOptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Runs the CPU-heavy analysis; injectable so tests can count calls. */
+fun interface SpectrumAnalyzer {
+    fun analyze(spectrum: SpectrumSeries, background: SpectrumSeries?, subtractForPeaks: Boolean): SpectrumAnalysisResult
+
+    companion object {
+        val Default = SpectrumAnalyzer { s, b, sub -> SpectrumAnalysis.analyze(s, b, sub) }
+    }
+}
+
+/** Localised labels the ViewModels put into plotted series / default names. */
+data class SpectrumLabels(
+    val current: String = "This spectrum",
+    val background: String = "Background",
+    /** Prefix of default snapshot names ("Spectrum 23 Dec 14:05"). */
+    val snapshotPrefix: String = "Spectrum",
+    val locale: Locale = Locale.getDefault(),
+)
+
+internal object SpectrumSeriesFactory {
+    fun liveTime(s: SpectrumSnapshot): Double = s.liveTimeS?.takeIf { it > 0 } ?: s.realTimeS
+
+    fun data(s: SpectrumSnapshot): SpectrumData? =
+        if (s.counts.isEmpty() || liveTime(s) <= 0) null else SpectrumData.fromCounts(s.counts, liveTime(s), s.a0, s.a1, s.a2)
+
+    fun series(prefix: String, s: SpectrumSnapshot, label: String): SpectrumSeries? =
+        data(s)?.let { SpectrumSeries("$prefix-${s.id}", 1, it, label, s.realTimeS) }
+
+    fun deviceLabel(model: String?, serial: String?): String? {
+        val m = SessionFormat.shortModel(model, serial)
+        return listOfNotNull(m, serial?.ifBlank { null }).distinct().joinToString(" · ").ifBlank { null }
+    }
+
+    fun defaultName(labels: SpectrumLabels, wallMs: Long, zone: ZoneId): String =
+        labels.snapshotPrefix + " " + DateTimeFormatter.ofPattern("d MMM HH:mm", labels.locale).format(Instant.ofEpochMilli(wallMs).atZone(zone))
+}
+
+// =================================================================================================
+// Spectrum (live device spectrum or a stored snapshot)
+// =================================================================================================
+
+/**
+ * @param snapshotId null = the connected detector's spectrum (refreshed every `autoRefreshS` while the
+ *   screen is visible — see [setVisible] — and the detector is connected); otherwise a stored snapshot.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpectrumViewModel(
+    private val snapshotId: Long?,
+    private val store: RecordsStore,
+    private val device: SpectrumDevice,
+    private val prefs: RecordsPrefs,
+    private val files: FileStore,
+    appScope: CoroutineScope,
+    dispatchers: RecordsDispatchers = RecordsDispatchers(),
+    private val analyzer: SpectrumAnalyzer = SpectrumAnalyzer.Default,
+    private val labels: SpectrumLabels = SpectrumLabels(),
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    private val clock: () -> Long = System::currentTimeMillis,
+) : RecordsViewModel(appScope, dispatchers), SpectrumActions {
+
+    private class LiveRead(val spectrum: Spectrum, val accumulated: Boolean, val readAtWallMs: Long, val version: Long)
+
+    private val visible = MutableStateFlow(false)
+    private val refreshTrigger = MutableStateFlow(0)
+    private val live = MutableStateFlow<LiveRead?>(null)
+    private val snapshot = MutableStateFlow<SpectrumSnapshot?>(null)
+    private val background = MutableStateFlow<SpectrumSnapshot?>(null)
+    private val compare = MutableStateFlow<SpectrumSnapshot?>(null)
+    private val analysis = MutableStateFlow<SpectrumAnalysisResult?>(null)
+    private val analyzing = MutableStateFlow(false)
+    private val busy = MutableStateFlow(false)
+    private var version = 0L
+    private var failureReported = false
+
+    /** Number of analyses started (diagnostics / tests). */
+    @Volatile var analysisRuns: Int = 0
+        private set
+
+    val isLive: Boolean get() = snapshotId == null
+
+    private val connected: Flow<Boolean> = device.state.map { isConnected(it) }.distinctUntilChanged()
+
+    private val serial: Flow<String?> = if (snapshotId == null) {
+        device.state.map { it.device?.serial?.ifBlank { null } }.distinctUntilChanged()
+    } else {
+        snapshot.map { it?.deviceSerial?.ifBlank { null } }.distinctUntilChanged()
+    }
+
+    private val currentSeries: StateFlow<SpectrumSeries?> = combine(live, snapshot) { l, s ->
+        if (snapshotId == null) {
+            l?.let { r ->
+                val sp = r.spectrum
+                SpectrumSeries(
+                    "live", r.version,
+                    SpectrumData.fromCounts(sp.counts, sp.durationS.toDouble(), sp.a0, sp.a1, sp.a2),
+                    labels.current, sp.durationS.toDouble(),
+                )
+            }
+        } else {
+            s?.let { SpectrumSeriesFactory.series("snap", it, it.name.ifBlank { labels.current }) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val backgroundSeries: StateFlow<SpectrumSeries?> = background.map { b ->
+        b?.let { SpectrumSeriesFactory.series("bg", it, labels.background + (it.name.ifBlank { null }?.let { n -> " · $n" } ?: "")) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val compareSeries: StateFlow<SpectrumSeries?> = compare.map { c ->
+        c?.let { SpectrumSeriesFactory.series("cmp", it, it.name.ifBlank { labels.snapshotPrefix }) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private data class Chrome(val live: Boolean, val deviceLabel: String?, val highContrast: Boolean)
+
+    private val chrome: Flow<Chrome> = combine(device.state, snapshot, store.settings) { st, snap, settings ->
+        if (snapshotId == null) {
+            Chrome(isConnected(st), st.device?.let { SpectrumSeriesFactory.deviceLabel(it.model, it.serial) }, settings.display.sunlightMode)
+        } else {
+            Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode)
+        }
+    }
+
+    private data class Plot(
+        val spectrum: SpectrumSeries?,
+        val background: SpectrumSeries?,
+        val compare: SpectrumSeries?,
+        val analysis: SpectrumAnalysisResult?,
+        val analyzing: Boolean,
+    )
+
+    val state: StateFlow<SpectrumUiState> = combine(
+        combine(currentSeries, backgroundSeries, compareSeries, analysis, analyzing, ::Plot),
+        prefs.spectrum,
+        chrome,
+        busy,
+    ) { p, pr, c, b ->
+        SpectrumUiState(
+            spectrum = p.spectrum,
+            background = p.background,
+            compare = p.compare,
+            source = pr.source,
+            view = pr.view,
+            analysis = p.analysis?.takeIf { p.spectrum != null && it.basedOnVersion == p.spectrum.version },
+            analyzing = p.analyzing,
+            autoRefreshS = pr.autoRefreshS,
+            live = c.live,
+            deviceLabel = c.deviceLabel,
+            highContrast = c.highContrast,
+            busy = b,
+            defaultSnapshotName = SpectrumSeriesFactory.defaultName(labels, clock(), zone),
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SpectrumUiState(source = prefs.spectrum.value.source, view = prefs.spectrum.value.view))
+
+    init {
+        if (snapshotId != null) {
+            launchUi(R.string.rec_error_load) {
+                val s = store.spectrum(snapshotId)
+                if (s == null) message(R.string.rec_spectrum_not_found) else snapshot.value = s
+            }
+        } else {
+            viewModelScope.launch { refreshLoop() }
+        }
+        // Background: the latest background spectrum of this detector (none when viewing the background itself).
+        viewModelScope.launch {
+            combine(serial, store.observeSpectra(), snapshot) { ser, list, snap ->
+                if (snap?.isBackground == true) null else latestBackgroundId(list, ser)
+            }.distinctUntilChanged().collectLatest { id ->
+                background.value = id?.let { store.spectrum(it) }?.takeIf { it.id != snapshotId }
+            }
+        }
+        // Compare overlay (selected in the snapshot list).
+        viewModelScope.launch {
+            combine(prefs.spectrum.map { it.compareId }.distinctUntilChanged(), store.observeSpectra().map { l -> l.mapTo(HashSet()) { it.id } }) { id, ids ->
+                id?.takeIf { it in ids && it != snapshotId }
+            }.distinctUntilChanged().collectLatest { id -> compare.value = id?.let { store.spectrum(it) } }
+        }
+        // Analysis: once per (spectrum version, background, subtraction) on the compute dispatcher.
+        viewModelScope.launch {
+            combine(currentSeries, backgroundSeries, prefs.spectrum.map { it.view.subtractBackground }.distinctUntilChanged()) { s, b, sub ->
+                Triple(s, b, sub)
+            }.distinctUntilChanged().collectLatest { (s, b, sub) ->
+                if (s == null) {
+                    analysis.value = null
+                    analyzing.value = false
+                    return@collectLatest
+                }
+                analyzing.value = true
+                try {
+                    analysisRuns++
+                    val r = withContext(dispatchers.compute) { runCatching { analyzer.analyze(s, b, sub) }.getOrNull() }
+                    analysis.value = r
+                } finally {
+                    analyzing.value = false
+                }
+            }
+        }
+    }
+
+    /** Called by the route on lifecycle start/stop: the detector is only polled while the screen is visible. */
+    fun setVisible(visible: Boolean) { this.visible.value = visible }
+
+    private suspend fun refreshLoop() {
+        combine(
+            visible, connected,
+            prefs.spectrum.map { it.source to it.autoRefreshS }.distinctUntilChanged(),
+            refreshTrigger,
+        ) { v, c, sa, _ -> Triple(v, c, sa) }
+            .collectLatest { (v, c, sa) ->
+                val (source, autoS) = sa
+                if (!v || !c) return@collectLatest
+                while (true) {
+                    refreshOnce(source)
+                    if (autoS <= 0) break
+                    delay(autoS * 1000L)
+                }
+            }
+    }
+
+    private suspend fun refreshOnce(source: SpectrumSource) {
+        val accumulated = source == SpectrumSource.ACCUMULATED
+        device.read(accumulated)
+            .onSuccess { sp ->
+                failureReported = false
+                when {
+                    sp.truncated || sp.counts.isEmpty() -> Unit // keep the last good spectrum
+                    sp.durationS <= 0 -> live.value = null // just reset: nothing accumulated yet
+                    else -> live.value = LiveRead(sp, accumulated, clock(), ++version)
+                }
+            }
+            .onFailure { e ->
+                if (!failureReported) {
+                    failureReported = true
+                    message(R.string.rec_spectrum_read_failed, e.message ?: "")
+                }
+            }
+    }
+
+    // ---- actions --------------------------------------------------------------------------------
+
+    override fun onSourceChange(source: SpectrumSource) {
+        if (source == prefs.spectrum.value.source) return
+        live.value = null
+        prefs.updateSpectrum { it.copy(source = source) }
+    }
+
+    override fun onViewChange(view: SpectrumViewOptions) = prefs.updateSpectrum { it.copy(view = view) }
+    override fun onAutoRefreshChange(seconds: Int) = prefs.updateSpectrum { it.copy(autoRefreshS = seconds.coerceAtLeast(0)) }
+    override fun onClearCompare() = prefs.updateSpectrum { it.copy(compareId = null) }
+
+    override fun onResetSpectrum() {
+        if (snapshotId != null) return message(R.string.rec_spectrum_live_only)
+        launchUi(R.string.rec_spectrum_reset_failed) {
+            device.reset().getOrThrow()
+            live.value = null
+            message(R.string.rec_spectrum_reset_done)
+            refreshTrigger.update { it + 1 }
+        }
+    }
+
+    override fun onSaveSnapshot(name: String, markAsBackground: Boolean) {
+        if (snapshotId != null) return message(R.string.rec_spectrum_live_only)
+        // The engine command saves the since-reset spectrum; with "accumulated" selected only a shown read can be saved.
+        if (prefs.spectrum.value.source == SpectrumSource.ACCUMULATED && live.value?.accumulated != true) {
+            return message(R.string.rec_spectrum_nothing)
+        }
+        if (!busy.compareAndSet(false, true)) return
+        val finalName = name.trim().ifEmpty { state.value.defaultSnapshotName }
+        launchApp(R.string.rec_spectrum_save_failed) {
+            try {
+                val r = live.value
+                val st = device.state.value
+                val id = if (r != null && r.accumulated && st.device != null) {
+                    // The engine's snapshot command reads the since-reset spectrum: save exactly what is shown.
+                    store.saveSpectrum(liveSnapshot(r, st, finalName, markAsBackground))
+                } else {
+                    device.saveSnapshot(finalName, markAsBackground).getOrThrow()
+                }
+                check(id > 0) { "not saved" }
+                message(if (markAsBackground) R.string.rec_spectrum_saved_background else R.string.rec_spectrum_saved, finalName)
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    private fun liveSnapshot(r: LiveRead, st: SurveyState, name: String, isBackground: Boolean): SpectrumSnapshot {
+        val sp = r.spectrum
+        return SpectrumSnapshot(
+            sessionId = st.recording.sessionId,
+            startWallMs = r.readAtWallMs - sp.durationS * 1000,
+            endWallMs = r.readAtWallMs,
+            realTimeS = sp.durationS.toDouble(),
+            a0 = sp.a0, a1 = sp.a1, a2 = sp.a2,
+            counts = sp.counts,
+            deviceSerial = st.device?.serial.orEmpty(),
+            deviceModel = st.device?.model.orEmpty(),
+            name = name,
+            isBackground = isBackground,
+        )
+    }
+
+    /** The shown spectrum as an export model (with its background for viewers that subtract). */
+    private fun currentExport(): ExportSpectrum? {
+        val bg = background.value
+        if (snapshotId != null) return snapshot.value?.let { RecordsExports.exportSpectrum(it, bg) }
+        val r = live.value ?: return null
+        val st = device.state.value
+        return RecordsExports.exportSpectrum(liveSnapshot(r, st, state.value.defaultSnapshotName, false), bg)
+    }
+
+    override fun onExport(format: SpectrumExportFormat) = export(format, share = false)
+    override fun onShare() = export(SpectrumExportFormat.RADIACODE_XML, share = true)
+
+    private fun export(format: SpectrumExportFormat, share: Boolean) {
+        val sp = currentExport() ?: return message(R.string.rec_spectrum_nothing)
+        if (!busy.compareAndSet(false, true)) return
+        launchApp(R.string.rec_error_export) {
+            try {
+                val file = withContext(dispatchers.io) { RecordsExports.writeSpectrum(files, format, sp, zone) }
+                val mime = RecordsExports.spectrumMime(format)
+                emit(if (share) RecordsEffect.ShareFile(file, mime, subject = sp.name) else RecordsEffect.SaveFile(file, mime))
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    internal companion object {
+        fun isConnected(s: SurveyState): Boolean = s.isRunning && s.link.state == LinkState.CONNECTED && s.device != null
+
+        /** Latest background of detector [serial]; none when the detector is unknown (another unit's calibration differs). */
+        fun latestBackgroundId(list: List<SpectrumSummary>, serial: String?): Long? =
+            if (serial.isNullOrBlank()) null
+            else list.filter { it.isBackground && it.deviceSerial == serial }.maxByOrNull { it.endWallMs }?.id
+    }
+}
+
+// =================================================================================================
+// Snapshot list
+// =================================================================================================
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpectrumListViewModel(
+    private val store: RecordsStore,
+    private val prefs: RecordsPrefs,
+    private val files: FileStore,
+    appScope: CoroutineScope,
+    dispatchers: RecordsDispatchers = RecordsDispatchers(),
+    private val labels: SpectrumLabels = SpectrumLabels(),
+    private val zone: ZoneId = ZoneId.systemDefault(),
+) : RecordsViewModel(appScope, dispatchers), SpectrumListActions {
+    /**
+     * Isotope hints, keyed by (snapshot id, background id it was computed against), computed lazily off the
+     * main thread. A new/changed background of a detector re-keys (and so recomputes) its snapshots' hints.
+     */
+    private val hints = MutableStateFlow<Map<Pair<Long, Long?>, IsotopeHint?>>(emptyMap())
+
+    private fun hintKey(s: SpectrumSummary, list: List<SpectrumSummary>): Pair<Long, Long?> =
+        s.id to (if (s.isBackground) null else SpectrumViewModel.latestBackgroundId(list, s.deviceSerial))
+
+    val state: StateFlow<SpectrumListUiState> = combine(
+        store.observeSpectra(), prefs.spectrum.map { it.compareId }.distinctUntilChanged(), hints,
+    ) { list, cmp, h ->
+        val multiDevice = list.map { it.deviceSerial }.filter { it.isNotBlank() }.distinct().size > 1
+        SpectrumListUiState(
+            items = list.map { s ->
+                SnapshotItem(
+                    id = s.id.toString(),
+                    name = s.name.ifBlank { SpectrumSeriesFactory.defaultName(labels, s.endWallMs, zone) },
+                    wallMs = s.endWallMs,
+                    durationS = s.realTimeS,
+                    totalCounts = s.totalCounts.toDouble(),
+                    hint = h[hintKey(s, list)]?.hint,
+                    confidence = h[hintKey(s, list)]?.confidence,
+                    isBackground = s.isBackground,
+                    isCompared = s.id == cmp,
+                    device = if (multiDevice) SpectrumSeriesFactory.deviceLabel(s.deviceModel, s.deviceSerial) else null,
+                )
+            },
+            loading = false,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpectrumListUiState(loading = true))
+
+    init {
+        viewModelScope.launch {
+            store.observeSpectra().collectLatest { list ->
+                for (s in list) {
+                    val key = hintKey(s, list)
+                    if (key in hints.value) continue
+                    val hint = withContext(dispatchers.compute) {
+                        runCatching {
+                            val sp = store.spectrum(s.id) ?: return@runCatching null
+                            FindDetailViewModel.classify(sp, key.second?.let { store.spectrum(it) })
+                        }.getOrNull()
+                    }
+                    hints.update { it + (key to hint) }
+                }
+            }
+        }
+    }
+
+    private fun idOf(id: String): Long? = id.toLongOrNull()
+
+    override fun onToggleCompare(id: String) {
+        val n = idOf(id) ?: return
+        prefs.updateSpectrum { it.copy(compareId = if (it.compareId == n) null else n) }
+    }
+
+    override fun onSetBackground(id: String) {
+        val n = idOf(id) ?: return
+        launchApp {
+            if (store.setBackgroundSpectrum(n)) message(R.string.rec_spectrum_background_set)
+        }
+    }
+
+    override fun onRename(id: String, newName: String) {
+        val n = idOf(id) ?: return
+        launchApp {
+            val note = store.spectrum(n)?.note.orEmpty()
+            store.renameSpectrum(n, newName.trim(), note)
+        }
+    }
+
+    override fun onDelete(id: String) {
+        val n = idOf(id) ?: return
+        launchApp(R.string.rec_error_delete) {
+            if (store.deleteSpectrum(n)) {
+                if (prefs.spectrum.value.compareId == n) prefs.updateSpectrum { it.copy(compareId = null) }
+                message(R.string.rec_spectrum_deleted)
+            }
+        }
+    }
+
+    override fun onExport(id: String, format: SpectrumExportFormat) {
+        val n = idOf(id) ?: return
+        launchApp(R.string.rec_error_export) {
+            val sp = store.spectrum(n) ?: return@launchApp message(R.string.rec_spectrum_not_found)
+            val bg = if (sp.isBackground) null else sp.deviceSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
+            val export = RecordsExports.exportSpectrum(
+                if (sp.name.isBlank()) sp.copy(name = SpectrumSeriesFactory.defaultName(labels, sp.endWallMs, zone)) else sp,
+                bg,
+            )
+            val file = withContext(dispatchers.io) { RecordsExports.writeSpectrum(files, format, export, zone) }
+            emit(RecordsEffect.SaveFile(file, RecordsExports.spectrumMime(format)))
+        }
+    }
+}

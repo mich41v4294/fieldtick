@@ -160,9 +160,19 @@ class RaysidConnection(
         return HandshakeResult(identity, RaysidDriver.CAPABILITIES, RaysidDriver.DETECTOR_PROFILE)
     }
 
-    /** DIS firmware revision if exposed (may describe the BLE module, see RAYSID.md), else "unknown". */
+    /** Device Information names the detector maker/model (not only the Bluetooth module vendor). */
+    private val disIsDetectorOwn: Boolean
+        get() = listOfNotNull(dis[DIS_MANUFACTURER], dis[DIS_MODEL]).any { v -> DETECTOR_DIS_MARKERS.any { v.contains(it, ignoreCase = true) } }
+
+    /**
+     * The DIS firmware revision counts as the detector's application firmware only when DIS itself
+     * names Raysid/IN-NEW; on a stock Microchip module it is the module's BLE firmware, kept as
+     * [FW_BLE_MODULE]. Otherwise the application version is "unknown" (the UART protocol has none).
+     */
     private fun firmwareComponents(): List<FirmwareComponent> = buildList {
-        add(FirmwareComponent(DetectorIdentity.FW_APPLICATION, dis[DIS_FIRMWARE] ?: RaysidDriver.UNKNOWN))
+        val fw = dis[DIS_FIRMWARE]
+        add(FirmwareComponent(DetectorIdentity.FW_APPLICATION, fw?.takeIf { disIsDetectorOwn } ?: RaysidDriver.UNKNOWN))
+        if (fw != null && !disIsDetectorOwn) add(FirmwareComponent(FW_BLE_MODULE, fw))
         dis[DIS_SOFTWARE]?.let { add(FirmwareComponent("software", it)) }
     }
 
@@ -245,8 +255,9 @@ class RaysidConnection(
 
     /**
      * Switches the device to its spectrum tab, requests channels 0–1799 and merges the fragments
-     * until every channel is covered at full resolution, or [SPECTRUM_TIMEOUT_MS] passes (then what
-     * arrived is returned; nothing at all is a timeout). Switches back to the CPS tab afterwards.
+     * until every channel is covered at full resolution, or every channel is covered at a coarser
+     * resolution and nothing arrived for [SPECTRUM_IDLE_MS], or [SPECTRUM_TIMEOUT_MS] passes (then
+     * what arrived is returned; nothing at all is a timeout). Switches back to the CPS tab afterwards.
      */
     private suspend fun readSpectrum(): DetectorSpectrum = spectrumLock.withLock {
         while (spectrumFrames.tryReceive().isSuccess) Unit // stale fragments
@@ -255,11 +266,16 @@ class RaysidConnection(
         try {
             ping(RaysidProtocol.TAB_SPECTRUM)
             send(RaysidProtocol.spectrumRequest())
-            withTimeoutOrNull(SPECTRUM_TIMEOUT_MS) {
-                while (!asm.complete) {
-                    val f = try { spectrumFrames.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
-                    RaysidProtocol.parseSpectrum(f)?.let(asm::apply)
-                }
+            val deadline = env.clock.elapsedMs() + SPECTRUM_TIMEOUT_MS
+            while (!asm.complete) {
+                val remaining = deadline - env.clock.elapsedMs()
+                if (remaining <= 0) break
+                // Every channel covered at a coarser setting (200/600 channels): stop once fragments stop coming.
+                val wait = if (asm.coveredChannels == asm.channels) minOf(remaining, SPECTRUM_IDLE_MS) else remaining
+                val f = withTimeoutOrNull(wait) {
+                    try { spectrumFrames.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
+                } ?: break
+                RaysidProtocol.parseSpectrum(f)?.let(asm::apply)
             }
         } finally {
             activeTab = RaysidProtocol.TAB_CPS
@@ -280,7 +296,11 @@ class RaysidConnection(
         details = listOf(
             DiagnosticEntry(
                 "fw.source", "Version source",
-                if (dis[DIS_FIRMWARE] != null) "Device Information Service" else "not reported over Bluetooth",
+                when {
+                    dis[DIS_FIRMWARE] != null && disIsDetectorOwn -> "Device Information Service"
+                    dis[DIS_FIRMWARE] != null -> "not reported (Device Information describes the Bluetooth module)"
+                    else -> "not reported over Bluetooth"
+                },
                 note = "The Raysid UART protocol has no documented version message. A Device Information firmware revision may describe the Bluetooth module.",
                 noteKey = NoteKeys.MEANING_UNVERIFIED,
             ),
@@ -314,6 +334,9 @@ class RaysidConnection(
                 )),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, buildList {
                     add(DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: RaysidDriver.UNKNOWN))
+                    id.firmware.firstOrNull { it.id == FW_BLE_MODULE }?.let {
+                        add(DiagnosticEntry(DiagnosticKeys.FW_BLUETOOTH, "Bluetooth module firmware", it.version))
+                    }
                     dis[DIS_SOFTWARE]?.let { add(DiagnosticEntry("fw.software", "Software revision", it)) }
                 }),
                 DiagnosticSection(DiagnosticSectionId.HARDWARE, buildList {
@@ -370,6 +393,10 @@ class RaysidConnection(
     companion object {
         const val HANDSHAKE_TIMEOUT_MS = 5_000L
         const val SPECTRUM_TIMEOUT_MS = 15_000L
+        const val SPECTRUM_IDLE_MS = 2_000L
+
+        const val FW_BLE_MODULE = "ble_module"
+        private val DETECTOR_DIS_MARKERS = listOf("raysid", "in-new", "in_new", "innew")
 
         val DIS_MODEL: UUID = GattProfile.uuid16(0x2A24)
         val DIS_SERIAL: UUID = GattProfile.uuid16(0x2A25)

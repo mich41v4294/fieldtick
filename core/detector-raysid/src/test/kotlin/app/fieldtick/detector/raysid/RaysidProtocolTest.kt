@@ -256,6 +256,19 @@ class RaysidProtocolTest {
     }
 
     @Test
+    fun truncatedLongFrameDoesNotHoldBackLaterFrames() {
+        val fragment = RaysidProtocol.encodeSpectrum(LongArray(1800) { 50L + it % 7 }, 1).first()
+        assertThat(fragment.size).isEqualTo(257)
+        val cps = (1..10).map { RaysidProtocol.encodeCps(10.0 + it, 0.05) }
+        val bytes = fragment.copyOf(60) + cps.reduce { a, b -> a + b }
+        assertThat(bytes.size).isLessThan(257)
+        val framer = RaysidFramer()
+        val out = bytes.toList().chunked(20).flatMap { framer.feed(it.toByteArray()) }
+        assertThat(framesOf(out)).containsExactlyElementsIn(cps.map { it.toHex() }).inOrder()
+        assertThat(out.filterIsInstance<FramerOutput.Discarded>().sumOf { it.bytes.size }).isEqualTo(60)
+    }
+
+    @Test
     fun framerKeepsUnknownTypesAligned() {
         val unknown = hex("05 03 01 02 03 05")
         val framer = RaysidFramer()

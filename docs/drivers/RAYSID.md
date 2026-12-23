@@ -88,6 +88,7 @@ All three agree only if one unvalidated trailer byte follows the 3 checksum byte
 - Checksummed types must pass their check.
 - Unchecked types (0x01, 0x02, 0x03, 0x06) are emitted only once the next two bytes look like another frame start. This holds them until the next notification, and stops a false start in noise from swallowing real frames.
 - On any failure the framer drops one byte and rescans. Frames may span notifications or share them.
+- An incomplete frame is abandoned once a complete checksummed frame is found after it. A truncated 257-byte spectrum fragment, or a false `L = 0` start, therefore can't hold back the CPS frames behind it (tested).
 
 ### Compressed spectrum
 
@@ -113,7 +114,12 @@ L | type | start channel (u16 LE, full-resolution units) | first value (u24 LE) 
 **Reading a spectrum** (`ReadSpectrum`):
 1. Ping with tab 1.
 2. Request channels 0–1799.
-3. Merge fragments, with finer resolution winning, until all 1800 channels are covered at ÷1, or for at most 15 s. Then return what arrived. Nothing at all is a timeout.
+3. Merge fragments, with finer resolution winning. Stop when any of these happens:
+   - all 1800 channels are covered at ÷1;
+   - all channels are covered at a coarser resolution and nothing has arrived for 2 s (the user's 200/600-channel setting);
+   - 15 s have passed.
+
+   Then return what arrived. Nothing at all is a timeout.
 4. Ping with tab 0.
 
 The result:
@@ -150,7 +156,9 @@ The UART protocol has **no documented message for the serial number or firmware 
 
 **Identity.** The handshake tries:
 1. **Serial:** Device Information Serial Number (0x2A25). If that is missing, it uses the GAP Device Name minus the `Raysid` prefix. Otherwise the serial is `"unknown"`.
-2. **Firmware:** Device Information Firmware Revision (0x2A26) as `application`. Otherwise the firmware is `"unknown"`. A DIS firmware string on a Microchip module may describe the **Bluetooth module**, not the detector.
+2. **Firmware:** on a stock Microchip module, the Device Information Firmware Revision (0x2A26) is the **Bluetooth module's** firmware. So it counts as the detector's `application` firmware only when the DIS manufacturer or model names Raysid or IN-NEW.
+   - Otherwise `application` is `"unknown"`, and the DIS value is kept as component `ble_module`, shown under `fw.bluetooth`.
+   - The DIS serial has the same ambiguity: it may be the module's serial.
 
 Effects for the app:
 - If neither read works, every such Raysid shares the storage key `raysid:unknown`. Fixing this needs the BLE address or advertised name passed into the driver, which is a small `:core:detector` API addition for the Phase 2 wiring.
@@ -175,10 +183,11 @@ Effects for the app:
    - which fragments the device sends after `0x3E`, and at which resolution;
    - whether ÷3/÷9 frames vary in length;
    - whether start channels are always multiples of the divisor.
-10. **Calibration:** 0.446 keV/ch puts 1800 channels at about 800 keV, but the manufacturer states a 3 MeV range. The scale probably depends on the energy-range setting (LuRaCs LOW/MID/HIGH = 8/4/2). Check with K-40 (1461 keV) and Cs-137.
-11. Sensitivity: 200 cps per µSv/h is the manufacturer figure. An informal user comparison of background count rates suggests a lower practical ratio. Measure with a Cs-137 source.
-12. Whether Device Information or the GAP name gives a usable serial and version.
-13. Whether the device accepts a second central while the vendor app is connected. The default `HandOffPolicy` assumes an exclusive link.
+10. Whether spectrum values are counts or rates. Both clients store them as given; the driver treats them as counts.
+11. **Calibration:** 0.446 keV/ch puts 1800 channels at about 800 keV, but the manufacturer states a 3 MeV range. The scale probably depends on the energy-range setting (LuRaCs LOW/MID/HIGH = 8/4/2). Check with K-40 (1461 keV) and Cs-137.
+12. Sensitivity: 200 cps per µSv/h is the manufacturer figure. An informal user comparison of background count rates suggests a lower practical ratio. Measure with a Cs-137 source.
+13. Whether Device Information or the GAP name gives a usable serial and version.
+14. Whether the device accepts a second central while the vendor app is connected. The default `HandOffPolicy` assumes an exclusive link.
 
 ## Hardware checklist
 

@@ -66,6 +66,25 @@ class RaysidConnectionTest {
     }
 
     @Test
+    fun moduleDeviceInformationIsNotTheDetectorFirmware() = runTest {
+        val dis = mapOf(
+            RaysidConnection.DIS_MANUFACTURER to "Microchip",
+            RaysidConnection.DIS_MODEL to "BM70",
+            RaysidConnection.DIS_FIRMWARE to "1.0.6",
+        )
+        val d = RaysidSimulatedDetector(backgroundScope, deviceInformation = dis)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        val h = c.handshake()
+        assertThat(h.identity.applicationFirmware!!.version).isEqualTo(RaysidDriver.UNKNOWN)
+        assertThat(h.identity.model).isEqualTo(RaysidDriver.MODEL)
+        assertThat(h.identity.firmware.map { it.id to it.version }).contains(RaysidConnection.FW_BLE_MODULE to "1.0.6")
+        val diag = c.execute(DetectorCommand.ReadDiagnostics())
+        val fw = diag.section(app.fieldtick.detector.DiagnosticSectionId.FIRMWARE)!!.entries
+        assertThat(fw.first { it.key == app.fieldtick.detector.DiagnosticKeys.FW_BLUETOOTH }.value).isEqualTo("1.0.6")
+        assertThat(fw.first { it.key == app.fieldtick.detector.DiagnosticKeys.FW_APPLICATION }.value).isEqualTo(RaysidDriver.UNKNOWN)
+    }
+
+    @Test
     fun silentDeviceTimesOut() = runTest {
         val silent = object : SimulatedPeripheral {
             override fun attach(link: PeripheralLink) {}
@@ -129,7 +148,9 @@ class RaysidConnectionTest {
         c.handshake()
         val t0 = testScheduler.currentTime
         val s = c.execute(DetectorCommand.ReadSpectrum())
-        assertThat(testScheduler.currentTime - t0).isAtLeast(RaysidConnection.SPECTRUM_TIMEOUT_MS)
+        // every channel is covered at ÷3: the read ends once fragments stop, not at the 15 s limit
+        assertThat(testScheduler.currentTime - t0).isAtLeast(RaysidConnection.SPECTRUM_IDLE_MS)
+        assertThat(testScheduler.currentTime - t0).isLessThan(RaysidConnection.SPECTRUM_TIMEOUT_MS)
         assertThat(s.channels).isEqualTo(1800)
         // ÷3 values are spread evenly: the total is kept to within rounding
         assertThat(s.totalCounts.toDouble()).isWithin(1800.0).of(d.fake.spectrum.sum().toDouble())

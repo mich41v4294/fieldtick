@@ -8,7 +8,9 @@ import app.fieldtick.detector.raysid.RaysidProtocol.u8
  * Reassembles Raysid frames from the notification byte stream. There is no sync word, so a frame
  * start is recognised as `[plausible length][known type]` (plus a plausible header for spectra),
  * and frames with a checksum (CPS, spectrum) must pass it. On failure one byte is dropped and the
- * scan restarts, so a false start inside data or garbage costs latency, never a wedge. Consecutive
+ * scan restarts, so a false start inside data or garbage costs latency, never a wedge. An
+ * incomplete frame is abandoned as soon as a complete checksummed frame is found after it, so a
+ * truncated 257-byte spectrum fragment can't hold back the CPS frames behind it. Consecutive
  * dropped bytes are reported as one [FramerOutput.Discarded].
  *
  * Status, meta and the unknown 0x03/0x06 frames carry no documented checksum. They are accepted
@@ -44,6 +46,17 @@ class RaysidFramer : StreamFramer {
         return l in rule.lengths || (l == 0 && rule.zeroMeans256)
     }
 
+    private fun completeCheckedFrameAt(at: Int): Boolean {
+        val l = u8(buf, at)
+        val rule = rules[u8(buf, at + 1)] ?: return false
+        val check = rule.check ?: return false
+        if (!(l in rule.lengths || (l == 0 && rule.zeroMeans256))) return false
+        val size = RaysidProtocol.frameSize(l)
+        if (buf.size - at < size) return false
+        val frame = buf.copyOfRange(at, at + size)
+        return rule.header(frame) && runCatching { check(frame) }.getOrDefault(false)
+    }
+
     override fun feed(bytes: ByteArray): List<FramerOutput> {
         buf += bytes
         val out = ArrayList<FramerOutput>()
@@ -62,7 +75,14 @@ class RaysidFramer : StreamFramer {
             val plausible = rule != null && (l in rule.lengths || (l == 0 && rule.zeroMeans256))
             if (!plausible || !rule!!.header(buf)) { drop("no frame start"); continue }
             val size = RaysidProtocol.frameSize(l)
-            if (buf.size < size) break
+            if (buf.size < size) {
+                // A long frame that never completes (truncated fragment, false start in noise) must
+                // not hold back the frames queued behind it: if a complete checksummed frame starts
+                // later in the buffer, the incomplete one is given up.
+                val later = (1..buf.size - 2).firstOrNull(::completeCheckedFrameAt) ?: break
+                repeat(later) { drop("incomplete frame superseded") }
+                continue
+            }
             val frame = buf.copyOf(size)
             if (rule.check != null) {
                 if (!runCatching { rule.check.invoke(frame) }.getOrDefault(false)) { drop("checksum"); continue }

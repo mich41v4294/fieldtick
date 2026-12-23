@@ -12,6 +12,9 @@ import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.signal.HotspotPeak
 import app.fieldtick.signal.RockPhase
 import app.fieldtick.signal.RockResult
+import app.fieldtick.signal.RockAssessment
+import app.fieldtick.signal.RockProtocol
+import app.fieldtick.signal.RockProtocolSetup
 import app.fieldtick.signal.spectrum.IsotopeHint
 
 /**
@@ -213,6 +216,14 @@ data class RockInfo(
     /** [savedFindId] was created by the engine for this measurement (not a find the user had marked before). */
     val savedFindCreated: Boolean = false,
     val error: String? = null,
+    /** Standard-protocol setup when this is a standard measurement ([RockProtocol]); null = quick measurement. */
+    val protocol: RockProtocolSetup? = null,
+    /** Compliance of the finished standard measurement (updated once its spectrum is saved). */
+    val assessment: RockAssessment? = null,
+    /** Indicative K/U/Th hint of the rock-only spectrum (standard measurements on spectrum-capable detectors). */
+    val hint: IsotopeHint? = null,
+    /** The rock spectrum is still being read/saved after the result. */
+    val spectrumPending: Boolean = false,
 )
 
 data class SpectrumInfo(

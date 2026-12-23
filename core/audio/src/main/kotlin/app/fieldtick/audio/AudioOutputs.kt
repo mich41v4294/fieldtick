@@ -240,6 +240,12 @@ class AudioOutputs(
         }
     }
 
+    /** A step prompt of the standard rock measurement (wizard / hands-free). */
+    fun onRockPrompt(prompt: app.fieldtick.audio.speech.RockPrompt): Unit = synchronized(lock) {
+        scheduler.markOtherSpeech(clock())
+        announcer.speak(SpeechPriority.REQUESTED) { lang -> app.fieldtick.audio.speech.RockPrompts.text(prompt, lang) }
+    }
+
     /** Mutes/unmutes ticks and tones (alarms always sound), with a confirming earcon. */
     fun setMuted(muted: Boolean): Unit = synchronized(lock) {
         if (muted == engine.isMuted) return

@@ -5,6 +5,7 @@ import app.fieldtick.alarms.EnglishAlarmFormatter
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.RockMeasurement
@@ -48,6 +49,8 @@ interface AudioPort {
     fun onFindMarked(number: Int?)
     fun onRockProgress(elapsedS: Int, relErrPct: Double?)
     fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?)
+    /** Speaks a step prompt of the standard rock measurement. */
+    fun onRockPrompt(prompt: RockPrompt) {}
 }
 
 /** Observable audio facts (see [AudioInfo]). */
@@ -128,6 +131,8 @@ interface SurveyStore {
     ): RecorderPort
     suspend fun createFind(find: Find): Long
     suspend fun saveRock(rock: RockMeasurement): Long
+    /** Updates a saved rock measurement (protocol metadata once its spectrum is stored). */
+    suspend fun updateRock(rock: RockMeasurement) {}
     suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long
     suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot?
 

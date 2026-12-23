@@ -133,4 +133,8 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
     override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) {
         outputs?.onRockSettled(doseRateMicroSvH, backgroundRatio, relErrPct)
     }
+
+    override fun onRockPrompt(prompt: app.fieldtick.audio.speech.RockPrompt) {
+        outputs?.onRockPrompt(prompt)
+    }
 }

@@ -1,8 +1,11 @@
 package app.fieldtick.engine
 
+import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.ble.FoundDevice
 import app.fieldtick.protocol.Spectrum
 import app.fieldtick.session.Target
+import app.fieldtick.signal.RockProtocol
+import app.fieldtick.signal.RockProtocolSetup
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -44,6 +47,21 @@ interface EngineCommands {
     /** Stops the measurement now and saves the result (if past warm-up). */
     fun finishRockMeasurement()
     fun cancelRockMeasurement()
+
+    /**
+     * Starts a standard measurement ("FieldTick Rock Protocol v1", [RockProtocol]): protocol counting rule
+     * (≥ 180 s counted, then until 3 %), and protocol metadata + compliance flags saved with the result.
+     */
+    fun startStandardRockMeasurement(setup: RockProtocolSetup) = startRockMeasurement()
+
+    /**
+     * While the standard-measurement wizard is open, [setup] is armed: the watch's rock button then starts a
+     * *standard* measurement. Null disarms (wizard closed).
+     */
+    fun armRockProtocol(setup: RockProtocolSetup?) {}
+
+    /** Speaks a step prompt of the standard measurement (earbuds / speaker), if speech is available. */
+    fun speakRockPrompt(prompt: RockPrompt) {}
 
     // ---- spectrum ----------------------------------------------------------------------------
     /** Reads the current (or accumulated) spectrum into [SurveyState.spectrum], with an isotope hint. */

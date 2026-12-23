@@ -37,6 +37,12 @@ import app.fieldtick.session.Target
 import app.fieldtick.signal.BackgroundState
 import app.fieldtick.signal.RockPhase
 import app.fieldtick.signal.RockResult
+import app.fieldtick.signal.BackgroundSource
+import app.fieldtick.signal.RockAssessment
+import app.fieldtick.signal.RockProtocol
+import app.fieldtick.signal.RockProtocolSetup
+import app.fieldtick.signal.spectrum.Series
+import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.signal.SignalConfig
 import app.fieldtick.signal.SignalProcessor
 import app.fieldtick.signal.SignalSnapshot
@@ -190,6 +196,12 @@ class SurveyEngine(
     /** Identifies the current rock measurement (a late baseline read must not leak into the next one). */
     private var rockToken = 0
     private var rockLastSpokenMs = 0L
+    /** Standard-protocol setup of the running/saving rock measurement (null = quick measurement). */
+    private var rockProtocol: RockProtocolSetup? = null
+    /** Capture time of the background frozen at the start of a standard measurement (null = automatic/unknown). */
+    private var rockBackgroundCapturedAt: Long? = null
+    /** Armed by the open wizard: the watch's rock button then starts a standard measurement. */
+    private var armedRockProtocol: RockProtocolSetup? = null
     private var backgroundSpectrum: Pair<String, SpectrumSnapshot?>? = null
     /** Bumped by [invalidateBackgroundSpectrum]; a lookup that raced an invalidation doesn't cache its result. */
     private var backgroundSpectrumGen = 0
@@ -1138,19 +1150,44 @@ class SurveyEngine(
     // =============================================================================================
 
     override fun startRockMeasurement() {
-        post {
+        post { startRockInternal(null) }
+    }
+
+    override fun startStandardRockMeasurement(setup: RockProtocolSetup) {
+        post { startRockInternal(setup) }
+    }
+
+    override fun armRockProtocol(setup: RockProtocolSetup?) {
+        post { armedRockProtocol = setup }
+    }
+
+    override fun speakRockPrompt(prompt: RockPrompt) {
+        post { runCatching { audio.onRockPrompt(prompt) } }
+    }
+
+    /** Engine thread. [protocol] non-null = standard measurement (protocol counting rule and metadata). */
+    private fun startRockInternal(protocol: RockProtocolSetup?) {
+        run {
             val p = processor
-            if (p == null || currentSnap == null || !p.startRockMeasurement()) {
+            val started = p != null && currentSnap != null &&
+                if (protocol != null) p.startRockMeasurement(RockProtocol.config(base = p.config.rock)) else p.startRockMeasurement()
+            if (!started) {
                 _state.update { it.copy(rock = RockInfo(error = texts.rockNoData())) }
-                return@post log("rock measurement: no data yet")
+                return log("rock measurement: no data yet")
             }
             rockActive = true
             rockSaving = false
             rockBaseline = null
+            rockProtocol = protocol
+            rockBackgroundCapturedAt = _state.value.background.capturedAtWallMs
+                ?.takeIf { _state.value.background.source == BackgroundSource.CAPTURED }
             val token = ++rockToken
             rockLastSpokenMs = clock.elapsedMs()
-            _state.update { it.copy(rock = RockInfo(running = true, phase = RockPhase.WARMUP, progress = 0f)) }
-            log("rock measurement started")
+            _state.update { it.copy(rock = RockInfo(running = true, phase = RockPhase.WARMUP, progress = 0f, protocol = protocol)) }
+            log(if (protocol != null) "standard rock measurement started (${RockProtocol.NAME})" else "rock measurement started")
+            if (protocol != null) runCatching { audio.onRockPrompt(RockPrompt.COUNTING) }
+            // A detector without spectra (driver capability SPECTRUM) has no baseline to read.
+            if (protocol?.supportsSpectrum == false) return
             // Spectrum at the start, so the saved spectrum covers the rock only (difference end − start).
             surveyJobs += scope.launch {
                 val sp = runSafe { device.call("rock baseline spectrum", bulk = true) { it.readSpectrum() } }.getOrNull()
@@ -1180,6 +1217,7 @@ class SurveyEngine(
             processor?.cancelRockMeasurement()
             rockActive = false
             rockSaving = false
+            rockProtocol = null
             _state.update { it.copy(rock = RockInfo()) }
             log("rock measurement cancelled")
         }
@@ -1205,7 +1243,18 @@ class SurveyEngine(
         rockActive = false
         processor?.cancelRockMeasurement()
         val final = result
-        _state.update { it.copy(rock = it.rock.copy(running = false, phase = RockPhase.SETTLED, progress = 1f, result = final)) }
+        val protocol = rockProtocol
+        val bgCapturedAt = rockBackgroundCapturedAt
+        // Spectrum not known yet: no SPECTRUM_MISSING until the read has been tried.
+        val firstAssessment = protocol?.let { RockProtocol.assess(it, final, bgCapturedAt, spectrumSaved = null) }
+        _state.update {
+            it.copy(
+                rock = it.rock.copy(
+                    running = false, phase = RockPhase.SETTLED, progress = 1f, result = final, assessment = firstAssessment,
+                    spectrumPending = protocol?.supportsSpectrum != false,
+                ),
+            )
+        }
         val rel = final.grossRelativeUncertainty.takeIf { it.isFinite() }?.let { it * 100 }
         runCatching { audio.onRockSettled(final.grossMicroSvH, final.ratio, rel) }
         log("rock settled: ${fmt(final.grossMicroSvH)} µSv/h gross, net ${fmt(final.netMicroSvH)} ± ${fmt(final.netMicroSvHSigma)}")
@@ -1232,21 +1281,76 @@ class SurveyEngine(
                     // measurement (contactMicroSvH keeps the value).
                     score = if (final.backgroundKnown) finite(final.score.netMicroSvH) else 0.0,
                     backgroundKnown = final.backgroundKnown,
-                )
+                ).withProtocol(protocol, firstAssessment, final, bgCapturedAt)
                 val rockId = store.saveRock(m)
                 recorder?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.wallMs())
                 _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId, savedFindCreated = findCreated)) }
                 log("rock measurement saved (id $rockId, find $findId)")
-                val spectrumId = saveRockSpectrum(final, findId)
+                val rockSpectrum = if (protocol?.supportsSpectrum == false) null else saveRockSpectrum(final, findId)
+                val spectrumId = rockSpectrum?.id
                 _state.update { it.copy(rock = it.rock.copy(savedSpectrumId = spectrumId)) }
+                if (protocol != null) {
+                    // Only a rock-only (baseline-subtracted) spectrum describes this rock.
+                    val rockOnly = rockSpectrum?.takeIf { it.rockOnly && it.id != null }
+                    val hint = rockOnly?.let { classify(it.spectrum).first }
+                    val assessment = RockProtocol.assess(protocol, final, bgCapturedAt, spectrumSaved = rockOnly != null)
+                    runSafe { store.updateRock(m.copy(id = rockId).withProtocol(protocol, assessment, final, bgCapturedAt).withHint(hint, rockOnly?.spectrum, spectrumId)) }
+                        .onFailure { log("updating rock protocol data failed: ${it.message}") }
+                    _state.update { it.copy(rock = it.rock.copy(assessment = assessment, hint = hint, spectrumPending = false)) }
+                    log("standard rock measurement: compliant=${assessment.compliant} flags=${assessment.flags}")
+                    runCatching { audio.onRockPrompt(RockPrompt.DONE) }
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 log("saving rock measurement failed: ${e.message}")
                 _state.update { it.copy(rock = it.rock.copy(error = texts.rockNotSaved(e.message ?: e.javaClass.simpleName))) }
             } finally {
                 rockSaving = false
+                rockProtocol = null
+                _state.update { if (it.rock.spectrumPending) it.copy(rock = it.rock.copy(spectrumPending = false)) else it }
             }
         }
+    }
+
+    private fun RockMeasurement.withProtocol(
+        protocol: RockProtocolSetup?,
+        assessment: RockAssessment?,
+        r: RockResult,
+        bgCapturedAt: Long?,
+    ): RockMeasurement {
+        if (protocol == null || assessment == null) return this
+        return copy(
+            protocolVersion = RockProtocol.VERSION,
+            compliant = assessment.compliant,
+            protocolFlags = assessment.mask,
+            geometry = protocol.geometry.name,
+            caseOn = protocol.caseOn,
+            bagged = protocol.bagged,
+            targetDurationS = RockProtocol.DEFAULT_LIMITS.minAccumulatedMs / 1000.0,
+            accumulatedS = r.accumulatedMs / 1000.0,
+            backgroundSource = r.backgroundSource.name,
+            backgroundAgeS = bgCapturedAt?.let { ((r.startedAtWallMs - it) / 1000.0).coerceAtLeast(0.0) },
+            searchPeakCps = protocol.searchPeakCps?.let(::finite),
+            stabilityMaxDeviation = r.stability?.maxRelativeDeviation?.let(::finite),
+            repeatOfRockId = protocol.repeatOfRockId,
+        )
+    }
+
+    private fun RockMeasurement.withHint(hint: IsotopeHint?, sp: Spectrum?, spectrumId: Long?): RockMeasurement {
+        val live = sp?.durationS?.toDouble() ?: 0.0
+        fun share(series: Series) = hint?.component(series)?.share?.takeIf { it.isFinite() }
+        fun window(w: app.fieldtick.signal.spectrum.RoiResult?) = w?.takeIf { it.available && live > 0 }?.netCps(live)?.takeIf { it.isFinite() }
+        return copy(
+            spectrumId = spectrumId,
+            isotopeHint = hint?.hint?.name,
+            hintConfidence = hint?.confidence?.name,
+            kWindowCps = window(hint?.windows?.potassium),
+            uWindowCps = window(hint?.windows?.uranium),
+            thWindowCps = window(hint?.windows?.thorium),
+            kShare = share(Series.K40),
+            uShare = share(Series.U238),
+            thShare = share(Series.TH232),
+        )
     }
 
     /** The latest find if recent and close (created = false), else a new find for this rock (created = true). */
@@ -1278,7 +1382,10 @@ class SurveyEngine(
         return id to true
     }
 
-    private suspend fun saveRockSpectrum(r: RockResult, findId: Long?): Long? {
+    /** A rock spectrum as stored ([id] null when saving failed); [rockOnly] = baseline-subtracted. */
+    private class RockSpectrum(val id: Long?, val spectrum: Spectrum, val rockOnly: Boolean)
+
+    private suspend fun saveRockSpectrum(r: RockResult, findId: Long?): RockSpectrum? {
         val end = runSafe { device.call("rock spectrum", bulk = true) { it.readSpectrum() } }
             .onFailure { log("rock spectrum not read: ${it.message}") }.getOrNull() ?: return null
         val base = rockBaseline
@@ -1289,7 +1396,7 @@ class SurveyEngine(
         val rockOnly = sp !== end
         val id = identity
         val now = clock.wallMs()
-        return runSafe {
+        val savedId = runSafe {
             store.saveSpectrum(
                 SpectrumSnapshot(
                     sessionId = recorder?.sessionId, findId = findId,
@@ -1300,6 +1407,7 @@ class SurveyEngine(
                 ),
             )
         }.onFailure { log("saving rock spectrum failed: ${it.message}") }.getOrNull()
+        return RockSpectrum(savedId, sp, rockOnly)
     }
 
     // =============================================================================================
@@ -1452,7 +1560,12 @@ class SurveyEngine(
                 WatchAction.LOCATOR_BEEP -> locatorBeep()
                 WatchAction.TOGGLE_RECORDING -> if (recorder != null || wantRecording) stopRecording() else startRecording()
                 // The watch has one button: start, or finish a running measurement.
-                WatchAction.START_ROCK_MEASUREMENT -> if (rockActive) finishRockMeasurement() else startRockMeasurement()
+                // While the standard-measurement wizard is open it starts a standard measurement.
+                WatchAction.START_ROCK_MEASUREMENT -> when {
+                    rockActive -> finishRockMeasurement()
+                    armedRockProtocol != null -> startRockInternal(armedRockProtocol)
+                    else -> startRockMeasurement()
+                }
             }
         }
     }

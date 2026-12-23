@@ -53,6 +53,8 @@ class FakeAudio : AudioPort {
     override fun onFindMarked(number: Int?) { finds += number }
     override fun onRockProgress(elapsedS: Int, relErrPct: Double?) = Unit
     override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) { rockSettled++ }
+    val rockPrompts = mutableListOf<app.fieldtick.audio.speech.RockPrompt>()
+    override fun onRockPrompt(prompt: app.fieldtick.audio.speech.RockPrompt) { rockPrompts += prompt }
 }
 
 /** [clock]: when given, [deliveredRecently] honours its window (elapsed time of the last successful send). */
@@ -133,6 +135,7 @@ class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
     ): RecorderPort = FakeRecorder(recorders.size + 1L).also { recorders += it }
     override suspend fun createFind(find: Find): Long { finds += find.copy(id = finds.size + 1L); return finds.size.toLong() }
     override suspend fun saveRock(rock: RockMeasurement): Long { rocks += rock.copy(id = rocks.size + 1L); return rocks.size.toLong() }
+    override suspend fun updateRock(rock: RockMeasurement) { rocks[rocks.indexOfFirst { it.id == rock.id }] = rock }
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long { spectra += spectrum.copy(id = spectra.size + 1L); return spectra.size.toLong() }
     override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = spectra.lastOrNull { it.isBackground && it.deviceSerial == serial }
     val backgroundChanges = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)

@@ -395,6 +395,8 @@ fun SliderRow(
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     error: String? = null,
+    /** Limits the thumb while dragging (e.g. keep above a paired threshold), so what you see is what is committed. */
+    coerce: (Float) -> Float = { it },
     below: (@Composable ColumnScope.(current: Float) -> Unit)? = null,
 ) {
     var current by remember(value) { mutableFloatStateOf(value) }
@@ -424,7 +426,7 @@ fun SliderRow(
                 }
                 Slider(
                     value = current,
-                    onValueChange = { current = snapTo(it, valueRange, steps) },
+                    onValueChange = { current = coerce(snapTo(it, valueRange, steps)) },
                     onValueChangeFinished = { onValueChangeFinished(current) },
                     valueRange = valueRange,
                     steps = if (steps > MAX_VISIBLE_STEPS) 0 else steps,

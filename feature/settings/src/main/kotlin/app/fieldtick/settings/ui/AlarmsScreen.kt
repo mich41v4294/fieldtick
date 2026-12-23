@@ -158,7 +158,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     value = a.relativeInteresting.toFloat(), valueRange = 1.5f..10f, steps = 16,
                     onValueChangeFinished = { v ->
                         val x = Fmt.roundTo(v.toDouble(), 0.5)
-                        set(a.copy(relativeInteresting = x, relativeHot = maxOf(a.relativeHot, x + 1.0)))
+                        set(a.copy(relativeInteresting = x, relativeHot = maxOf(a.relativeHot, kotlin.math.ceil(x + 1.0))))
                     },
                     valueLabel = { v -> Fmt.times(v.toDouble(), locale) },
                     summary = stringResource(R.string.alarms_relative_interesting_summary),
@@ -175,6 +175,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         else set(a.copy(relativeHot = a.relativeInteresting + 1.0))
                     },
                     valueLabel = { v -> Fmt.times(v.roundToInt().toDouble(), locale) },
+                    coerce = { v -> maxOf(v, kotlin.math.floor(a.relativeInteresting).toFloat() + 1f) },
                     summary = stringResource(R.string.alarms_relative_hot_summary),
                     enabled = a.relativeEnabled,
                     error = issues.firstOrNull { i -> i.field == AlarmField.RELATIVE_HOT }?.let { i -> issueText(i) },
@@ -244,6 +245,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(a.copy(noDataAlarmMs = alarm))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
+                    coerce = { v -> maxOf(v, a.noDataWarnMs / 1000f + 1f) },
                     leading = { RowIcon(Icons.Outlined.WarningAmber) },
                     error = issues.firstOrNull { i -> i.field == AlarmField.NO_DATA_ALARM }?.let { i -> issueText(i) },
                 )
@@ -321,12 +323,13 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             AlarmField.DOSE_WARNING -> a.doseRateDanger
             else -> null
         }
+        fun plain(v: Double) = Fmt.significant(unit.fromMicroSvH(v), locale, digits = 4, grouping = false) + " " + unit.label
         val rangeHint = when {
             isSession -> null
             lower != null && upper != null ->
-                stringResource(R.string.alarms_edit_between, Fmt.doseRate(lower, unit, locale), Fmt.doseRate(upper, unit, locale))
-            lower != null -> stringResource(R.string.alarms_edit_above, Fmt.doseRate(lower, unit, locale))
-            upper != null -> stringResource(R.string.alarms_edit_below, Fmt.doseRate(upper, unit, locale))
+                stringResource(R.string.alarms_edit_between, plain(lower), plain(upper))
+            lower != null -> stringResource(R.string.alarms_edit_above, plain(lower))
+            upper != null -> stringResource(R.string.alarms_edit_below, plain(upper))
             else -> null
         }
         NumberInputDialog(
@@ -334,7 +337,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             supporting = rangeHint,
             initial = if (isSession) Fmt.editable(current, locale) else Fmt.doseRateValue(current, unit, locale),
             unit = if (isSession) "µSv" else unit.label,
-            parse = Fmt::parseDecimal,
+            parse = { t -> Fmt.parseDecimal(t, locale) },
             validate = { v ->
                 val uSv = if (isSession) v else unit.toMicroSvH(v)
                 when (val r = AlarmValidation.withDoseThreshold(a, field, uSv)) {
@@ -410,8 +413,9 @@ private fun DoseThresholdRow(
 ) {
     val locale = currentLocale()
     val steps = LogSteps.doseRateMicroSvH
-    val minIndex = lowerExclusive?.let { lo -> steps.indexOfFirst { it > lo }.takeIf { it >= 0 } } ?: 0
-    val maxIndex = upperExclusive?.let { hi -> steps.indexOfLast { it < hi }.takeIf { it >= 0 } } ?: steps.lastIndex
+    val allowed = LogSteps.allowedRange(steps, lowerExclusive, upperExclusive)
+    val minIndex = allowed.first
+    val maxIndex = allowed.last
     var index by remember(microSvH) { mutableFloatStateOf(LogSteps.nearestIndex(steps, microSvH).toFloat()) }
     var dragging by remember { mutableStateOf(false) }
     val shown = if (dragging) steps[index.roundToInt()] else microSvH
@@ -430,7 +434,7 @@ private fun DoseThresholdRow(
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, modifier = Modifier.weight(1f))
-                    val editLabel = stringResource(R.string.alarms_edit_value, title)
+                    val editLabel = stringResource(R.string.alarms_edit_value, title) + ", " + Fmt.doseRate(shown, unit, locale)
                     TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) {
                         Text(Fmt.doseRate(shown, unit, locale), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.size(6.dp))

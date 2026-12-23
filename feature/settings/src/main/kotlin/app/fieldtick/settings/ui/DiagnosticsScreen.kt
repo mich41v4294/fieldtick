@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.FileDownload
@@ -52,6 +53,7 @@ import app.fieldtick.settings.DiagnosticsUiState
 import app.fieldtick.settings.LogLevel
 import app.fieldtick.settings.LogLine
 import app.fieldtick.settings.R
+import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SectionHeader
@@ -69,6 +71,8 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
     var query by rememberSaveable { mutableStateOf("") }
     var minLevel by rememberSaveable { mutableStateOf(LogLevel.DEBUG) }
     val filtered = remember(state.log, query, minLevel) { LogFilter.apply(state.log, query, minLevel) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
 
     SettingsScaffold(title = stringResource(R.string.diag_title), onBack = actions::onBack, modifier = modifier) {
         block("bundle", topPadding = false) {
@@ -132,9 +136,17 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                                 IconButton(onClick = { actions.onExportCapture(f.name) }) {
                                     Icon(Icons.Outlined.FileDownload, contentDescription = stringResource(R.string.diag_export_capture, f.name))
                                 }
+                                IconButton(onClick = { confirmDelete = f.name }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.diag_delete_capture, f.name))
+                                }
                             }
                         },
-                    ) { Text(f.name, fontFamily = FontFamily.Monospace, fontSize = 14.sp) }
+                    ) {
+                        Text(
+                            f.name, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis,
+                        )
+                    }
                 }
             }
         }
@@ -146,7 +158,8 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                     summary = stringResource(R.string.diag_developer_summary), leading = { RowIcon(Icons.Outlined.Code) },
                 )
             }
-            if (state.developerMode) {
+            // Keep the switch visible while the simulator runs, so fake readings can always be stopped.
+            if (state.developerMode || state.simulatorEnabled) {
                 row {
                     SwitchRow(
                         it, stringResource(R.string.diag_simulator), state.simulatorEnabled, actions::onSimulatorChange,
@@ -191,7 +204,7 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.action_copy))
                     }
-                    TextButton(onClick = actions::onClearLog, enabled = state.log.isNotEmpty()) {
+                    TextButton(onClick = { confirmClear = true }, enabled = state.log.isNotEmpty()) {
                         Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.diag_log_clear))
@@ -214,6 +227,25 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                 LogRow(filtered[i], first = i == 0, last = i == filtered.lastIndex)
             }
         }
+    }
+
+    if (confirmClear) {
+        ConfirmDialog(
+            title = stringResource(R.string.diag_clear_q),
+            text = stringResource(R.string.diag_clear_text),
+            confirmLabel = stringResource(R.string.diag_log_clear),
+            onConfirm = actions::onClearLog,
+            onDismiss = { confirmClear = false },
+        )
+    }
+    confirmDelete?.let { name ->
+        ConfirmDialog(
+            title = stringResource(R.string.diag_delete_q),
+            text = name,
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = { actions.onDeleteCapture(name) },
+            onDismiss = { confirmDelete = null },
+        )
     }
 }
 

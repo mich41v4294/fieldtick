@@ -101,6 +101,16 @@ object LogSteps {
         1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 30.0, 50.0, 100.0, 200.0, 500.0, 1000.0,
     )
 
+    /**
+     * Indices of [steps] strictly between the neighbouring thresholds (null = unbounded).
+     * Empty when no step fits, in which case the slider must be hidden (typed values only).
+     */
+    fun allowedRange(steps: List<Double>, lowerExclusive: Double?, upperExclusive: Double?): IntRange {
+        val min = if (lowerExclusive == null) 0 else steps.indexOfFirst { it > lowerExclusive }.let { if (it < 0) steps.size else it }
+        val max = if (upperExclusive == null) steps.lastIndex else steps.indexOfLast { it < upperExclusive }
+        return min..max
+    }
+
     /** Index of the step closest to [value] on a log scale. */
     fun nearestIndex(steps: List<Double>, value: Double): Int {
         if (!(value > 0)) return 0

@@ -28,4 +28,8 @@
     <string name="diag_level_info">Info+</string>
     <string name="diag_level_warn">Varování+</string>
     <string name="diag_level_error">Chyby</string>
+    <string name="diag_delete_capture">Smazat %1$s</string>
+    <string name="diag_clear_q">Vymazat log?</string>
+    <string name="diag_clear_text">Log spojení v tomto telefonu se smaže. Pokud chceš nahlásit problém, nejdřív exportuj ladicí balíček.</string>
+    <string name="diag_delete_q">Smazat tato zachycená data?</string>
 </resources>

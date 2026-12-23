@@ -69,6 +69,17 @@ class FormattingTest {
         assertThat(Fmt.parseDecimal("-1")).isEqualTo(-1.0)
     }
 
+    @Test fun localeAwareParseRejectsAmbiguousGrouping() {
+        assertThat(Fmt.parseDecimal("1,000", en)).isNull()
+        assertThat(Fmt.parseDecimal("10,000", en)).isNull()
+        assertThat(Fmt.parseDecimal("2,5", en)).isEqualTo(2.5)
+        assertThat(Fmt.parseDecimal("1000", en)).isEqualTo(1000.0)
+        assertThat(Fmt.parseDecimal("1.5", en)).isEqualTo(1.5)
+        // Czech decimal comma: unambiguous.
+        assertThat(Fmt.parseDecimal("1,000", cs)).isEqualTo(1.0)
+        assertThat(Fmt.parseDecimal("0,25", sk)).isEqualTo(0.25)
+    }
+
     @Test fun parseRejectsGarbage() {
         assertThat(Fmt.parseDecimal("")).isNull()
         assertThat(Fmt.parseDecimal("abc")).isNull()

@@ -83,6 +83,22 @@ class AlarmValidationTest {
         AlarmValidation.withDoseThreshold(AlarmConfig(), AlarmField.HOTSPOT_SIGMA, 1.0)
     }
 
+    @Test fun allowedRangeKeepsLadderOrder() {
+        val steps = LogSteps.doseRateMicroSvH
+        val notice = LogSteps.allowedRange(steps, null, 10.0)
+        assertThat(steps[notice.first]).isEqualTo(0.1)
+        assertThat(steps[notice.last]).isEqualTo(5.0)
+        val warning = LogSteps.allowedRange(steps, 1.0, 100.0)
+        assertThat(steps[warning.first]).isEqualTo(2.0)
+        assertThat(steps[warning.last]).isEqualTo(50.0)
+        // No step below 0.1: notice slider must be hidden, never span the whole scale.
+        assertThat(LogSteps.allowedRange(steps, null, 0.1).isEmpty()).isTrue()
+        // No step above 1000: danger slider hidden.
+        assertThat(LogSteps.allowedRange(steps, 1000.0, null).isEmpty()).isTrue()
+        // Neighbours too close together.
+        assertThat(LogSteps.allowedRange(steps, 1.0, 2.0).isEmpty()).isTrue()
+    }
+
     @Test fun logStepsNearest() {
         val steps = LogSteps.doseRateMicroSvH
         assertThat(steps[LogSteps.nearestIndex(steps, 1.0)]).isEqualTo(1.0)

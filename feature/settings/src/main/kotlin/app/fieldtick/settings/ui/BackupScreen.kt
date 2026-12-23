@@ -201,7 +201,8 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
     confirmRestoreId?.let { id ->
         val entry = b.backups.firstOrNull { it.id == id }
         if (entry == null) {
-            confirmRestoreId = null
+            // The backup vanished from the list (refresh); drop the confirmation outside composition.
+            androidx.compose.runtime.LaunchedEffect(id) { confirmRestoreId = null }
         } else {
             ConfirmDialog(
                 title = stringResource(R.string.backup_restore_title),

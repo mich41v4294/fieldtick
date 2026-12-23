@@ -322,6 +322,13 @@ fun OnboardingFlow(
     safetyAlreadyAccepted: Boolean = false,
 ) {
     var step by rememberSaveable { mutableStateOf(initialStep) }
+    // System back goes one step back inside the flow instead of leaving onboarding.
+    androidx.activity.compose.BackHandler(enabled = step != OnboardingStep.WELCOME) {
+        step = when (step) {
+            OnboardingStep.SETUP -> if (safetyAlreadyAccepted) OnboardingStep.WELCOME else OnboardingStep.SAFETY
+            else -> OnboardingStep.WELCOME
+        }
+    }
     AnimatedContent(
         targetState = step,
         transitionSpec = {

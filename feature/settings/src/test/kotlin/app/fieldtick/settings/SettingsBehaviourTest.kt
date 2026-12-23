@@ -145,7 +145,7 @@ class AlarmDialogBehaviourTest {
         val nsv = Samples.settings.copy(settings = AppSettings(display = AppSettings().display.copy(doseRateUnit = DoseRateUnit.NANO_SV_H)))
         rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(nsv, r) } }
         fun settle() = rule.waitForIdle()
-        rule.onNode(hasContentDescription("Edit Notice")).performClick()
+        rule.onNode(hasContentDescription("Edit Notice", substring = true)).performClick()
         settle()
         val field = rule.onNode(androidx.compose.ui.test.hasSetTextAction())
         field.assert(hasText("1000"))

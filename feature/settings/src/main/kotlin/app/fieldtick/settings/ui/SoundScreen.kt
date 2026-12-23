@@ -109,7 +109,6 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     onValueChangeFinished = { v -> set(au.copy(volume = (v / 100f).coerceIn(0f, 1f))) },
                     valueLabel = { v -> Fmt.percent(v.roundToInt()) },
                     leading = { RowIcon(Icons.AutoMirrored.Outlined.VolumeUp) },
-                    enabled = au.soundMode != SoundMode.OFF,
                     summary = stringResource(R.string.sound_volume_summary),
                 )
             }
@@ -212,7 +211,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     summary = when {
                         tag == null -> stringResource(R.string.tts_language_default)
                         selectedLang != null && !selectedLang.available ->
-                            stringResource(R.string.tts_language_unavailable_fallback, selectedLang.displayName, tts.effectiveLanguage ?: "English")
+                            stringResource(R.string.tts_language_unavailable_fallback, selectedLang.displayName, tts.effectiveLanguage ?: displayNameOf("en", locale))
                         selectedLang != null -> selectedLang.displayName
                         else -> displayNameOf(tag, locale)
                     },

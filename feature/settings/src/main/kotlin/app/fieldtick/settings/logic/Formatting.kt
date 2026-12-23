@@ -106,6 +106,17 @@ object Fmt {
         return cleaned.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
 
+    /**
+     * Locale-aware variant: where the locale's decimal separator is '.', a comma followed by
+     * exactly three digits ("1,000") is ambiguous (thousands grouping vs decimal comma) and is
+     * rejected rather than silently read as 1.0, which could set a threshold 1000× too low.
+     */
+    fun parseDecimal(input: String, locale: Locale): Double? {
+        val sep = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        if (sep == '.' && Regex(",\\d{3}(\\D|$)").containsMatchIn(input.trim())) return null
+        return parseDecimal(input)
+    }
+
     /** Rounds to a "nice" display step to avoid float noise like 0.30000000000000004. */
     fun roundTo(value: Double, step: Double): Double = (value / step).roundToLong() * step
 }

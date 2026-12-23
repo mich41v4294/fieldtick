@@ -92,7 +92,8 @@ private enum class DeviceConfirm { RESET_DOSE, RESET_SPECTRUM, FORGET, RELEASE }
 @Composable
 fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifier = Modifier) {
     val locale = currentLocale()
-    val connected = state.link == LinkState.CONNECTED || state.link == LinkState.NO_DATA
+    val connected = state.link == LinkState.CONNECTED
+    val idle = connected && state.busy == null
     var confirm by rememberSaveable { mutableStateOf<DeviceConfirm?>(null) }
     val id = state.identity
 
@@ -175,7 +176,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     valueRange = DisplayBrightness.MIN.toFloat()..DisplayBrightness.MAX.toFloat(), steps = DisplayBrightness.MAX - DisplayBrightness.MIN - 1,
                     onValueChangeFinished = { v -> actions.onBrightnessChange(v.roundToInt()) },
                     valueLabel = { v -> if (c.brightness == null) "—" else "${v.roundToInt()} / ${DisplayBrightness.MAX}" },
-                    enabled = connected && c.brightness != null,
+                    enabled = idle && c.brightness != null,
                     leading = { RowIcon(Icons.Outlined.BrightnessMedium) },
                 )
             }
@@ -186,7 +187,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     selected = c.displayOffSeconds ?: -1,
                     onSelect = actions::onDisplayOffChange,
                     label = { s -> stringResource(R.string.unit_seconds_short, s) },
-                    enabled = connected && c.displayOffSeconds != null,
+                    enabled = idle && c.displayOffSeconds != null,
                     leading = { RowIcon(Icons.Outlined.TimerOff) },
                 )
             }
@@ -198,14 +199,14 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 SwitchRow(
                     it, stringResource(R.string.device_sound), c.soundOn == true, actions::onDeviceSoundChange,
                     summary = if (c.soundOn == null) stringResource(R.string.device_not_read) else null,
-                    enabled = connected && c.soundOn != null, leading = { RowIcon(Icons.Outlined.MusicNote) },
+                    enabled = idle && c.soundOn != null, leading = { RowIcon(Icons.Outlined.MusicNote) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.device_vibration), c.vibrationOn == true, actions::onDeviceVibrationChange,
                     summary = if (c.vibrationOn == null) stringResource(R.string.device_not_read) else null,
-                    enabled = connected && c.vibrationOn != null, leading = { RowIcon(Icons.Outlined.Vibration) },
+                    enabled = idle && c.vibrationOn != null, leading = { RowIcon(Icons.Outlined.Vibration) },
                 )
             }
             row {

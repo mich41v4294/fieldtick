@@ -21,6 +21,7 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -143,7 +144,7 @@ class WearBridge(context: Context) : WatchPort {
     }
 
     /** The watch guard's state as last reported by the watch (null = never reported, e.g. an older watch build). */
-    val guard: StateFlow<GuardStatus?> get() = guardFlow.asStateFlow()
+    val guard: StateFlow<GuardReport?> get() = guardFlow.asStateFlow()
 
     /**
      * Makes sure the watch-side guard is armed at session start. The watch tries to start its guard itself when
@@ -170,8 +171,8 @@ class WearBridge(context: Context) : WatchPort {
         }
         // 2. Give the watch a moment to report its guard state (an old watch build never reports).
         val reported = withTimeoutOrNull(GUARD_REPORT_WAIT_MS) {
-            guardFlow.first { s -> s != null && s != GuardStatus.IDLE && guardReportedElapsed >= since }
-        }
+            guardFlow.first { r -> r != null && r.status != GuardStatus.IDLE && r.atElapsed >= since }
+        }?.status
         if (reported == GuardStatus.RUNNING) return true
         Log.i(TAG, "open watch app: guard is ${reported ?: "unreported"}")
         // 3. Open the app on the watch(es).
@@ -183,7 +184,7 @@ class WearBridge(context: Context) : WatchPort {
     }
 
     private suspend fun awaitGuardRunning(since: Long, timeoutMs: Long): Boolean =
-        withTimeoutOrNull(timeoutMs) { guardFlow.first { it == GuardStatus.RUNNING && guardReportedElapsed >= since } } != null
+        withTimeoutOrNull(timeoutMs) { guardFlow.first { it != null && it.status == GuardStatus.RUNNING && it.atElapsed >= since } } != null
 
     /** RemoteActivityHelper on every target node. True if at least one companion accepted the intent. */
     private suspend fun startRemoteApp(): Boolean {
@@ -224,17 +225,23 @@ class WearBridge(context: Context) : WatchPort {
         const val REACHABLE_MS = 5_000L
         @Volatile internal var pongWaiter: CompletableDeferred<Unit>? = null
 
-        /** Written by [PhoneMessageService] (watch → phone [WearPaths.GUARD]). */
-        internal val guardFlow = MutableStateFlow<GuardStatus?>(null)
-        @Volatile internal var guardReportedElapsed = 0L
+        /**
+         * Written by [PhoneMessageService] (watch → phone [WearPaths.GUARD]). Each report is a distinct value
+         * (it carries its receive time), so a repeated status — e.g. RUNNING confirmed again at the next survey
+         * start — still wakes up a waiting `first {}`; a StateFlow would swallow an equal value.
+         */
+        internal val guardFlow = MutableStateFlow<GuardReport?>(null)
+        private val guardSeq = AtomicLong()
 
         internal fun onGuardStatus(s: WatchStatus) {
-            guardReportedElapsed = SystemClock.elapsedRealtime()
-            guardFlow.value = s.guard
+            guardFlow.value = GuardReport(s.guard, SystemClock.elapsedRealtime(), guardSeq.incrementAndGet())
             Log.i(TAG, "watch guard: ${s.guard}")
         }
     }
 }
+
+/** A guard status from the watch, with when it arrived ([seq] keeps equal reports distinct). */
+data class GuardReport(val status: GuardStatus, val atElapsed: Long, val seq: Long)
 
 /** Suspends until the future completes (result ignored); failures are rethrown, cancellation cancels it. */
 private suspend fun ListenableFuture<*>.awaitDone() {

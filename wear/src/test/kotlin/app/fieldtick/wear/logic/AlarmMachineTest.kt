@@ -331,4 +331,19 @@ class AlarmMachineTest {
         assertThat(s.needsAttention).isTrue()
         assertThat(buzzes()).isEmpty()
     }
+
+    @Test fun staleAckedFrameAfterTheGraceSelfHealsWithinASecond() {
+        // No episode id on the wire: a stale acked frame delayed beyond the grace (Bluetooth stall) can silence a
+        // re-alert, but the next fresh frame (acked = false) is a true → false edge and alerts again.
+        msg(WARNING); frames(WARNING, true, 4)
+        advance(30_000); msg(WARNING, "Again")
+        assertThat(buzzes()).containsExactly(WARNING)
+        advance(4_000); frame(WARNING, true) // stale, after MESSAGE_GRACE_MS
+        assertThat(s.needsAttention).isFalse()
+        advance(1_000); frame(WARNING, false)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(buzzes()).containsExactly(WARNING)
+        frames(WARNING, false, 3)
+        assertThat(fx).isEmpty()
+    }
 }

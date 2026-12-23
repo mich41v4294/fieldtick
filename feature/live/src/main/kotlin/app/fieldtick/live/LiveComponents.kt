@@ -1,0 +1,451 @@
+package app.fieldtick.live
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Battery1Bar
+import androidx.compose.material.icons.rounded.Battery3Bar
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.automirrored.rounded.BatteryUnknown
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.GpsNotFixed
+import androidx.compose.material.icons.rounded.GpsOff
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.SensorsOff
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.rounded.WatchOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.HeroValue
+import app.fieldtick.model.LinkState
+import kotlin.math.roundToInt
+
+/** Card used throughout the Live screen: tonal in normal mode, outlined ink-on-paper in sunlight. */
+@Composable
+internal fun LiveCard(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val tokens = LocalLiveTokens.current
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = if (tokens.sunlight) MaterialTheme.colorScheme.surface else color,
+        border = if (tokens.sunlight) BorderStroke(tokens.outline, MaterialTheme.colorScheme.onSurface) else null,
+    ) {
+        Column(content = content)
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Status row
+// ------------------------------------------------------------------------------------------
+
+/** Compact, glanceable status: link pill, detector battery/temp, GPS, watch, audio. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StatusRow(state: LiveUiState, modifier: Modifier = Modifier) {
+    // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
+    if (LocalDensity.current.fontScale <= 1.3f) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { LinkPill(state.link) }
+            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state) }
+        }
+    } else {
+        FlowRow(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            LinkPill(state.link)
+            StatusIcons(state)
+        }
+    }
+}
+
+@Composable
+private fun StatusIcons(state: LiveUiState) {
+        val d = state.detector
+        if (state.link.state == LinkState.CONNECTED || d.batteryPct != null) {
+            val batteryIcon = when {
+                d.charging -> Icons.Rounded.BatteryChargingFull
+                d.batteryPct == null -> Icons.AutoMirrored.Rounded.BatteryUnknown
+                d.batteryLow -> Icons.Rounded.BatteryAlert
+                d.batteryPct >= 90 -> Icons.Rounded.BatteryFull
+                d.batteryPct >= 50 -> Icons.Rounded.Battery5Bar
+                d.batteryPct >= 25 -> Icons.Rounded.Battery3Bar
+                else -> Icons.Rounded.Battery1Bar
+            }
+            StatusChip(
+                icon = batteryIcon,
+                text = d.batteryPct?.let { "$it%" },
+                description = d.batteryPct?.let { stringResource(R.string.live_status_battery, it) }
+                    ?: stringResource(R.string.live_status_battery_unknown),
+                tint = if (d.batteryLow) MaterialTheme.colorScheme.error else null,
+            )
+            d.temperatureC?.let {
+                val t = it.roundToInt().toString()
+                StatusChip(Icons.Rounded.Thermostat, "$t°", stringResource(R.string.live_status_temp, t))
+            }
+        }
+        val gps = state.gps
+        when (gps.status) {
+            GpsStatus.FIX -> StatusChip(
+                Icons.Rounded.GpsFixed,
+                gps.accuracyM?.let { "${it.roundToInt()} m" },
+                (gps.accuracyM?.roundToInt() ?: 0).let { pluralStringResource(R.plurals.live_status_gps_fix, it, it) },
+            )
+            GpsStatus.SEARCHING -> StatusChip(Icons.Rounded.GpsNotFixed, null, stringResource(R.string.live_status_gps_searching))
+            GpsStatus.OFF -> StatusChip(Icons.Rounded.GpsOff, null, stringResource(R.string.live_status_gps_off), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when (state.watch) {
+            WatchLinkUi.CONNECTED -> StatusChip(Icons.Rounded.Watch, null, stringResource(R.string.live_status_watch_on))
+            WatchLinkUi.NOT_CONNECTED -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_off), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            WatchLinkUi.PROBLEM -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error)
+        }
+        val a = state.audio
+        val (audioIcon, audioDesc) = when {
+            a.muted -> Icons.AutoMirrored.Rounded.VolumeOff to stringResource(R.string.live_status_audio_muted)
+            a.route == AudioRoute.BLUETOOTH -> Icons.Rounded.Headphones to stringResource(R.string.live_status_audio_bt, a.routeName ?: stringResource(R.string.live_bluetooth))
+            a.route == AudioRoute.WIRED -> Icons.Rounded.Headset to stringResource(R.string.live_status_audio_wired)
+            a.route == AudioRoute.PHONE_SPEAKER -> Icons.AutoMirrored.Rounded.VolumeUp to stringResource(R.string.live_status_audio_speaker)
+            else -> Icons.AutoMirrored.Rounded.VolumeOff to stringResource(R.string.live_status_audio_none)
+        }
+        StatusChip(
+            audioIcon, null, audioDesc,
+            tint = if (a.muted) MaterialTheme.colorScheme.error else null,
+        )
+}
+
+@Composable
+private fun LinkPill(link: LinkUiState) {
+    val (icon, label, tone) = when (link.state) {
+        LinkState.CONNECTED -> Triple(Icons.Rounded.Sensors, link.deviceName ?: stringResource(R.string.live_status_connected), AlarmLevel.NONE)
+        LinkState.SCANNING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_scanning), null)
+        LinkState.CONNECTING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_connecting), null)
+        LinkState.RECONNECTING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_reconnecting), AlarmLevel.CONNECTION_LOST)
+        LinkState.NO_DATA -> Triple(Icons.Rounded.SensorsOff, stringResource(R.string.live_link_no_data), AlarmLevel.CONNECTION_LOST)
+        LinkState.DISCONNECTED -> Triple(Icons.Rounded.SensorsOff, stringResource(R.string.live_link_disconnected), null)
+    }
+    val palette = tone?.let { levelPalette(it) }
+    val loud = tone == AlarmLevel.CONNECTION_LOST
+    val desc = stringResource(R.string.live_status_link, label)
+    Surface(
+        shape = CircleShape,
+        color = when {
+            palette == null -> MaterialTheme.colorScheme.surfaceContainerHighest
+            loud -> palette.strong
+            else -> palette.soft
+        },
+        contentColor = when {
+            palette == null -> MaterialTheme.colorScheme.onSurface
+            loud -> palette.onStrong
+            else -> palette.onSoft
+        },
+        border = if (LocalLiveTokens.current.sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface) else null,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = desc },
+    ) {
+        Row(
+            Modifier.padding(start = 10.dp, end = 14.dp).heightIn(min = 36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(icon, null, Modifier.size(18.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(
+    icon: ImageVector,
+    text: String?,
+    description: String,
+    tint: Color? = null,
+) {
+    val color = tint ?: MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clearAndSetSemantics { contentDescription = description }
+            .padding(horizontal = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = color)
+        if (text != null) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = color,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Metric tiles (× background, σ, other unit, session dose)
+// ------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MetricTiles(state: LiveUiState, modifier: Modifier = Modifier) {
+    // Only a fresh reading fills the tiles; stale or lost data shows dashes.
+    val live = state.reading?.takeIf { LiveVisuals.heroMode(state) == LiveVisuals.HeroMode.VALUE }
+    val dash = "–"
+    val cpsHero = state.display.hero == HeroValue.CPS
+    val bgSet = state.background.phase == BackgroundPhase.SET
+    // × background and σ only mean something against a captured background.
+    val ratio = live?.ratio?.takeIf { bgSet }
+    val sigma = live?.sigma?.takeIf { bgSet }
+    val tiles = listOf(
+        Tile(
+            value = ratio?.let { LiveFormat.ratio(it) } ?: dash,
+            label = stringResource(if (bgSet) R.string.live_tile_background else R.string.live_tile_no_bg),
+            level = ratio?.let { ratioLevel(it, state.chart.ratioThresholds) },
+        ),
+        Tile(
+            value = sigma?.let { LiveFormat.sigma(it) } ?: dash,
+            label = stringResource(R.string.live_tile_sigma),
+            level = if (live?.hotspot == true) AlarmLevel.NOTICE else null,
+        ),
+        Tile(
+            value = live?.let { if (cpsHero) LiveFormat.doseRate(it.doseRateMicroSvH, state.display.doseRateUnit) else LiveFormat.cps(it.cps) } ?: dash,
+            label = if (cpsHero) state.display.doseRateUnit.label else stringResource(R.string.live_cps),
+            level = null,
+        ),
+        Tile(
+            value = state.sessionDoseMicroSv?.let { LiveFormat.dose(it) } ?: dash,
+            label = stringResource(R.string.live_tile_session_dose),
+            level = null,
+        ),
+    )
+    // 4 across on normal widths; 2 × 2 when the text would get cramped (narrow or large font).
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val perRow = if (maxWidth / fontScale < 330.dp || (LocalLiveTokens.current.sunlight && maxWidth < 400.dp)) 2 else 4
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = perRow,
+        ) {
+            tiles.forEach { MetricTile(it, Modifier.weight(1f)) }
+        }
+    }
+}
+
+private fun ratioLevel(ratio: Double, ladder: List<Threshold>): AlarmLevel? =
+    LiveVisuals.levelFor(ratio, ladder).takeIf { it != AlarmLevel.NONE }
+
+private data class Tile(val value: String, val label: String, val level: AlarmLevel?)
+
+@Composable
+private fun MetricTile(tile: Tile, modifier: Modifier) {
+    val tokens = LocalLiveTokens.current
+    val palette = tile.level?.let { levelPalette(it) }
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        shape = MaterialTheme.shapes.large,
+        color = when {
+            tokens.sunlight -> MaterialTheme.colorScheme.surface
+            palette != null -> palette.soft
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = if (tokens.sunlight) BorderStroke(tokens.outline, palette?.strong ?: MaterialTheme.colorScheme.onSurface) else null,
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            // Long values step down a type size instead of being cut ("12 345" must never read "12 34").
+            val style = when {
+                tile.value.length <= 5 -> MaterialTheme.typography.titleLarge
+                tile.value.length == 6 -> MaterialTheme.typography.titleMedium
+                else -> MaterialTheme.typography.titleSmall
+            }
+            Text(
+                tile.value,
+                style = style.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = palette?.onSoft ?: MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                tile.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Alarm banner
+// ------------------------------------------------------------------------------------------
+
+/**
+ * Loud, saturated banner for the most urgent active alarm with an Acknowledge button. Once
+ * acknowledged it shrinks to a quiet one-liner that stays until the condition clears.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun AlarmBanner(alarms: AlarmsUiState, onAcknowledge: () -> Unit, modifier: Modifier = Modifier) {
+    val top = alarms.active.firstOrNull() ?: return
+    val tokens = LocalLiveTokens.current
+    val palette = levelPalette(top.level)
+    val icon = when (top.level) {
+        AlarmLevel.CONNECTION_LOST -> Icons.Rounded.SensorsOff
+        AlarmLevel.DANGER, AlarmLevel.WARNING -> Icons.Rounded.Error
+        else -> Icons.Rounded.Warning
+    }
+    val more = alarms.active.size - 1
+    if (alarms.acknowledged) {
+        Surface(
+            modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            shape = CircleShape,
+            color = palette.soft,
+            contentColor = palette.onSoft,
+            border = if (tokens.sunlight) BorderStroke(2.dp, palette.strong) else null,
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(icon, null, Modifier.size(18.dp))
+                Text(
+                    top.title + if (more > 0) "  " + stringResource(R.string.live_more_alarms, more) else "",
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(stringResource(R.string.live_acknowledged), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        return
+    }
+    val fontScale = LocalDensity.current.fontScale
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = palette.strong,
+        contentColor = palette.onStrong,
+    ) {
+        BoxWithConstraints {
+            // Side-by-side on roomy widths; the button drops below the text when space is tight.
+            val stacked = maxWidth / fontScale < 380.dp
+            val texts: @Composable (Modifier) -> Unit = { m ->
+                // Assertive: an alarm interrupts. Alarm titles must be stable per alarm id
+                // (no ticking counters), or the screen reader would re-announce every change.
+                Column(
+                    m.semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Assertive
+                        heading()
+                    },
+                ) {
+                    Text(top.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    top.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    if (more > 0) {
+                        Text(
+                            stringResource(R.string.live_more_alarms, more),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+            }
+            val ack: @Composable (Modifier) -> Unit = { m ->
+                Button(
+                    onClick = onAcknowledge,
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.onStrong, contentColor = palette.strong),
+                    contentPadding = ButtonDefaults.contentPaddingFor(40.dp),
+                    modifier = m.heightIn(min = tokens.touch),
+                ) {
+                    Text(stringResource(R.string.live_acknowledge), fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            if (stacked) {
+                Column(Modifier.padding(tokens.pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(icon, null, Modifier.size(28.dp))
+                        texts(Modifier.weight(1f))
+                    }
+                    ack(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(icon, null, Modifier.size(32.dp))
+                    texts(Modifier.weight(1f))
+                    ack(Modifier)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun findsText(count: Int) = pluralStringResource(R.plurals.live_finds, count, count)

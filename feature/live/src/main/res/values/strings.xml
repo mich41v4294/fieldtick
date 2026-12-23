@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Hero -->
+    <string name="live_dose_rate">Dose rate</string>
+    <string name="live_count_rate">Count rate</string>
+    <string name="live_cps">cps</string>
+    <string name="live_no_data">NO DATA</string>
+    <string name="live_connection_lost">Connection lost</string>
+    <string name="live_last_value">Last %1$s %2$s · %3$s ago</string>
+    <string name="live_connecting">Connecting</string>
+    <string name="live_waiting">Waiting for data</string>
+    <string name="live_reconnecting">Reconnecting</string>
+    <string name="live_attempt">Attempt %1$d</string>
+    <string name="live_attempt_next">Attempt %1$d · next in %2$d s</string>
+    <string name="live_not_connected">Not connected</string>
+    <string name="live_connect">Connect detector</string>
+    <string name="live_simulator">SIMULATOR</string>
+    <string name="live_hotspot">HOTSPOT</string>
+    <string name="live_trend_rising">rising</string>
+    <string name="live_trend_falling">falling</string>
+    <string name="live_trend_steady">steady</string>
+    <string name="live_hero_toggle_to_cps">Show count rate</string>
+    <string name="live_hero_toggle_to_dose">Show dose rate</string>
+    <string name="live_hero_desc">%1$s %2$s, %3$s</string>
+    <string name="live_hero_desc_ratio">%1$s times background</string>
+    <string name="live_level_none">normal</string>
+    <string name="live_level_notice">elevated</string>
+    <string name="live_level_warning">high</string>
+    <string name="live_level_danger">danger</string>
+    <string name="live_level_lost">no data</string>
+    <string name="live_unit_spoken_usvh">microsieverts per hour</string>
+    <string name="live_unit_spoken_nsvh">nanosieverts per hour</string>
+    <string name="live_unit_spoken_urh">microroentgen per hour</string>
+    <string name="live_unit_spoken_cps">counts per second</string>
+
+    <!-- Metric tiles -->
+    <string name="live_tile_background">bg ratio</string>
+    <string name="live_tile_sigma">signif.</string>
+    <string name="live_tile_session_dose">dose µSv</string>
+    <string name="live_tile_no_bg">set bg</string>
+    <string name="live_usv">µSv</string>
+
+    <!-- Status row -->
+    <string name="live_status_battery" tools:ignore="PluralsCandidate">Detector battery %1$d percent</string>
+    <string name="live_status_battery_unknown">Detector battery unknown</string>
+    <string name="live_status_temp">Detector temperature %1$s degrees</string>
+    <plurals name="live_status_gps_fix">
+        <item quantity="one">GPS accuracy %d metre</item>
+        <item quantity="other">GPS accuracy %d metres</item>
+    </plurals>
+    <string name="live_status_gps_searching">GPS searching</string>
+    <string name="live_status_gps_off">GPS off</string>
+    <string name="live_status_watch_on">Watch connected</string>
+    <string name="live_status_watch_off">Watch not connected</string>
+    <string name="live_status_watch_problem">Watch link problem</string>
+    <string name="live_status_audio_muted">Audio muted</string>
+    <string name="live_status_audio_bt">Audio on %1$s</string>
+    <string name="live_status_audio_speaker">Audio on phone speaker</string>
+    <string name="live_status_audio_wired">Audio on wired headset</string>
+    <string name="live_status_audio_none">No audio output</string>
+    <string name="live_status_link">Detector %1$s</string>
+    <string name="live_status_connected">connected</string>
+    <string name="live_link_scanning">Scanning</string>
+    <string name="live_link_connecting">Connecting</string>
+    <string name="live_link_reconnecting">Reconnecting</string>
+    <string name="live_link_no_data">No data</string>
+    <string name="live_link_disconnected">Disconnected</string>
+    <string name="live_bluetooth">Bluetooth</string>
+
+    <!-- Alarm banner -->
+    <string name="live_acknowledge">Acknowledge</string>
+    <string name="live_more_alarms" tools:ignore="PluralsCandidate">+%1$d more</string>
+    <string name="live_acknowledged">Acknowledged</string>
+
+    <!-- Toolbar -->
+    <string name="live_mute">Mute</string>
+    <string name="live_announce">Announce reading</string>
+    <string name="live_mark_find">Mark find</string>
+    <string name="live_set_background">Set background</string>
+
+    <!-- Session card -->
+    <string name="live_session">Session</string>
+    <string name="live_record">Record</string>
+    <string name="live_stop">Stop</string>
+    <string name="live_record_options">Recording options</string>
+    <string name="live_start_session">Start session</string>
+    <string name="live_stop_session">Stop session</string>
+    <string name="live_measure_rock">Measure a rock</string>
+    <string name="live_not_recording">Not recording</string>
+    <string name="live_session_hint">Track, dose and finds are saved</string>
+    <string name="live_recording">Recording</string>
+    <plurals name="live_finds">
+        <item quantity="one">%d find</item>
+        <item quantity="other">%d finds</item>
+    </plurals>
+
+    <!-- Background capture -->
+    <string name="live_bg_capturing">Capturing background</string>
+    <string name="live_bg_capturing_hint">Keep the detector at sweep height, away from rocks.</string>
+    <string name="live_bg_avg">Average so far %1$s cps</string>
+    <string name="live_bg_remaining">%1$d s</string>
+    <string name="live_cancel">Cancel</string>
+    <string name="live_bg_missing_title">No background yet</string>
+    <string name="live_bg_missing_hint">Capture 60 s on plain ground to see × background and σ.</string>
+    <string name="live_bg_set">Background %1$s cps · %2$s ago</string>
+
+    <!-- Find my detector -->
+    <string name="live_find_title">Find your detector</string>
+    <string name="live_find_last">Last data %1$s ago</string>
+    <string name="live_find_distance">%1$s from you</string>
+    <string name="live_find_no_position">No GPS position was recorded</string>
+    <string name="live_locator_beep">Locator beep</string>
+    <string name="live_navigate">Navigate</string>
+    <string name="live_locator_unavailable">Out of range. Walk toward the last position.</string>
+
+    <!-- Chart -->
+    <string name="live_chart_title_cps">Count rate</string>
+    <string name="live_chart_title_dose">Dose rate</string>
+    <string name="live_range_1m">1 min</string>
+    <string name="live_range_5m">5 min</string>
+    <string name="live_range_30m">30 min</string>
+    <string name="live_range_session">All</string>
+    <string name="live_log">Log</string>
+    <string name="live_chart_bg">bg</string>
+    <string name="live_chart_empty">No readings in this range yet</string>
+    <string name="live_chart_desc">Chart of %1$s over %2$s. Latest %3$s, peak %4$s.</string>
+    <string name="live_chart_now">now</string>
+    <string name="live_chart_ago">−%1$s</string>
+    <string name="live_ago">%1$s ago</string>
+
+    <!-- Rock measurement -->
+    <string name="live_rock_title">Rock measurement</string>
+    <string name="live_rock_measuring">Counting…</string>
+    <string name="live_rock_settled">Settled</string>
+    <string name="live_rock_result">Result</string>
+    <string name="live_rock_net">net cps</string>
+    <string name="live_rock_background">background</string>
+    <string name="live_rock_target">target ±%1$d%%</string>
+    <string name="live_rock_hint">Hold the rock against the detector and keep it still.</string>
+    <string name="live_rock_settled_hint">Precise enough. Keep counting to improve it, or stop.</string>
+    <string name="live_rock_save">Save as find</string>
+    <string name="live_rock_discard">Discard</string>
+    <string name="live_rock_at_contact">at contact</string>
+    <string name="live_rock_duration">Counted for %1$s</string>
+</resources>

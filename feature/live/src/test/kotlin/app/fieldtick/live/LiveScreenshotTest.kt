@@ -1,0 +1,113 @@
+package app.fieldtick.live
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.expressiveLightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import app.fieldtick.model.DisplayConfig
+import app.fieldtick.model.HeroValue
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Screenshot catalogue of the Live screen. Record with
+ * `./gradlew :feature:live:testDebugUnitTest -Proborazzi.test.record=true`; images land in
+ * `feature/live/build/outputs/roborazzi/`. A curated subset is committed under `feature/live/screenshots/`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w400dp-h880dp-xxhdpi")
+class LiveScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    private fun shoot(
+        name: String,
+        state: LiveUiState,
+        dark: Boolean = false,
+        fontScale: Float? = null,
+        qualifiers: String? = null,
+        screen: Boolean = false,
+        settleMs: Long = 2_500,
+        beforeCapture: () -> Unit = {},
+    ) {
+        qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
+        if (dark) RuntimeEnvironment.setQualifiers("+night")
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MaterialExpressiveTheme(
+                colorScheme = if (dark) darkColorScheme() else expressiveLightColorScheme(),
+                motionScheme = MotionScheme.expressive(),
+            ) {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale ?: d.fontScale)) {
+                    Surface(Modifier.fillMaxSize()) {
+                        LiveScreen(state, LiveActions())
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(settleMs)
+        beforeCapture()
+        compose.mainClock.advanceTimeBy(500)
+        @OptIn(ExperimentalRoborazziApi::class)
+        if (screen) captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+        else compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun calm() = shoot("live_calm", LiveSamples.calm())
+    @Test fun calmDark() = shoot("live_calm_dark", LiveSamples.calm(), dark = true)
+    @Test fun cpsHero() = shoot("live_cps_hero", LiveSamples.calm(DisplayConfig(hero = HeroValue.CPS)))
+    @Test fun notice() = shoot("live_notice_hotspot", LiveSamples.notice())
+    @Test fun noticeDark() = shoot("live_notice_dark", LiveSamples.notice(), dark = true)
+    @Test fun warning() = shoot("live_warning", LiveSamples.danger().copy(reduceMotion = false))
+    @Test fun danger() = shoot("live_danger_100", LiveSamples.extreme())
+    @Test fun dangerAcknowledged() = shoot(
+        "live_warning_acknowledged",
+        LiveSamples.danger().let { it.copy(alarms = it.alarms.copy(acknowledged = true)) },
+    )
+    @Test fun connectionLost() = shoot("live_connection_lost", LiveSamples.connectionLost())
+    @Test fun connectionLostDark() = shoot("live_connection_lost_dark", LiveSamples.connectionLost(), dark = true)
+    @Test fun reconnecting() = shoot("live_reconnecting", LiveSamples.reconnecting().copy(reduceMotion = false))
+    @Test fun connecting() = shoot("live_connecting", LiveSamples.connecting().copy(reduceMotion = false))
+    @Test fun disconnected() = shoot("live_disconnected", LiveSamples.disconnected())
+    @Test fun simulator() = shoot("live_simulator", LiveSamples.simulator())
+    @Test fun backgroundCapture() = shoot("live_background_capture", LiveSamples.backgroundCapture())
+    @Test fun noBackground() = shoot("live_no_background", LiveSamples.noBackground())
+    @Test fun rockMeasuring() = shoot("live_rock_measuring", LiveSamples.rockMeasuring(), screen = true)
+    @Test fun rockResult() = shoot("live_rock_result", LiveSamples.rockResult(), screen = true)
+    @Test fun sunlight() = shoot("live_sunlight", LiveSamples.notice(DisplayConfig(sunlightMode = true)))
+    @Test fun sunlightDark() = shoot("live_sunlight_dark", LiveSamples.calm(DisplayConfig(sunlightMode = true)), dark = true)
+    @Test fun glove() = shoot("live_glove", LiveSamples.notice(DisplayConfig(gloveMode = true)))
+    @Test fun landscape() = shoot("live_landscape", LiveSamples.notice(), qualifiers = "w880dp-h400dp-land-xxhdpi")
+    @Test fun landscapeLost() = shoot("live_landscape_lost", LiveSamples.connectionLost(), qualifiers = "w880dp-h400dp-land-xxhdpi", dark = true)
+    @Test fun tablet() = shoot("live_tablet", LiveSamples.danger(), qualifiers = "w840dp-h900dp-xhdpi")
+    @Test fun fontScale150() = shoot("live_font_150", LiveSamples.notice(), fontScale = 1.5f, qualifiers = "w360dp-h780dp-xxhdpi")
+    @Test fun smallWidth() = shoot("live_small_360", LiveSamples.danger(), qualifiers = "w360dp-h740dp-xxhdpi")
+
+    @Test fun chartScrub() = shoot("live_chart_scrub", LiveSamples.notice(), qualifiers = "w400dp-h1400dp-xxhdpi") {
+        compose.onNode(hasContentDescription("Chart of", substring = true)).performTouchInput {
+            down(center.copy(x = width * 0.6f))
+            moveBy(androidx.compose.ui.geometry.Offset(width * 0.2f, 0f))
+        }
+    }
+}

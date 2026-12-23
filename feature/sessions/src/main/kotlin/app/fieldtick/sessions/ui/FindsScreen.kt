@@ -336,13 +336,13 @@ fun FindCardRow(
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        if (find.hasReading) SessionFormat.doseRate(find.peakDoseRate, locale, display.doseUnit) else "—",
+                        if (find.hasReading) SessionFormat.doseRate(find.headlineDoseRate, locale, display.doseUnit) else "—",
                         style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(find.level),
                     )
                     Spacer(Modifier.size(4.dp))
                     Text(display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
-                    find.ratio?.let {
+                    find.headlineRatio?.let {
                         Spacer(Modifier.size(10.dp))
                         Text(SessionFormat.ratio(it, locale), style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 3.dp))
                     }

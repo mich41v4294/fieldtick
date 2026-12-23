@@ -156,6 +156,15 @@ data class FindItem(
      * never reads 0 cps): screens show "—" instead of 0 µSv/h.
      */
     val hasReading: Boolean get() = peakDoseRate > 0.0 || peakCps > 0.0 || rock != null
+
+    /**
+     * The headline dose rate: with a rock measurement linked, its result (net at contact, or the contact reading
+     * when no background was known) rather than the peak seen while it was measured; else the peak.
+     */
+    val headlineDoseRate: Double get() = rock?.let { if (it.backgroundKnown) it.netMicroSvH else it.contactMicroSvH } ?: peakDoseRate
+
+    /** × background matching [headlineDoseRate] (the rock's ratio when a rock is linked). */
+    val headlineRatio: Double? get() = if (rock != null) rock.ratio else ratio
 }
 
 /** Leaderboard orderings (mirrors `FindSort` in :core:data). */

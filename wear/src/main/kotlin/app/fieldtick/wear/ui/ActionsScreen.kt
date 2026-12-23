@@ -244,6 +244,7 @@ fun ActionsScreen(prefs: WatchPrefs) {
                     label = { Text(stringResource(R.string.action_haptic_geiger)) },
                 )
             }
+            item { WatchSpeakerButton(this, spec, prefs) }
         }
     }
 

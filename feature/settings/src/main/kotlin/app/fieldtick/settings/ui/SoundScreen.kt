@@ -185,6 +185,13 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     leading = { RowIcon(Icons.Outlined.PhoneAndroid) },
                 )
             }
+            row {
+                WatchSpeakerRow(it, settings.watch.speaker) { v ->
+                    actions.onSettingsChange(
+                        settings.copy(watch = settings.watch.copy(speaker = v, speakerChangedAtMs = System.currentTimeMillis())),
+                    )
+                }
+            }
         }
 
         if (tts.error != null) {

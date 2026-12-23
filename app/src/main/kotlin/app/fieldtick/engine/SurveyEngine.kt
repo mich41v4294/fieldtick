@@ -11,6 +11,7 @@ import app.fieldtick.alarms.DeviceAlarmKind
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
+import app.fieldtick.audio.WatchCoverage
 import app.fieldtick.audio.media.HeadsetGesture
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.EventKinds
@@ -329,6 +330,7 @@ class SurveyEngine(
                 if (!ok) log("watch guard not confirmed running")
             }
         }
+        surveyJobs += scope.launch { guarded("watch settings") { sendWatchSettings() } }
         surveyJobs += scope.launch {
             try {
                 location.fixes().collect { /* LocationPort.lastFix carries the latest */ }
@@ -649,12 +651,13 @@ class SurveyEngine(
             // acknowledged WARNING, a partial clear) is heard in the earbuds only and must not undo the ack.
             val raise = e.type == AlarmEventType.RAISED || e.type == AlarmEventType.ESCALATED || e.type == AlarmEventType.REALERT
             if (raise && e.level == st.level) alerting = true
-            AlarmRouting.audioAlert(e, ctx)?.let { a ->
-                try {
-                    audio.onAlert(a)
-                } catch (ex: Exception) {
-                    log("audio alert failed: ${ex.message}")
-                }
+        }
+        // One batch: de-duplicated clears, most severe raise first (AlarmRouting.audioAlerts).
+        for (a in AlarmRouting.audioAlerts(upd.events, ctx)) {
+            try {
+                audio.onAlert(a)
+            } catch (ex: Exception) {
+                log("audio alert failed: ${ex.message}")
             }
         }
         val changed = st.level != prevLevel
@@ -741,13 +744,13 @@ class SurveyEngine(
             guarded("watch relay") {
                 val frame = buildFrame(_state.value)
                 withTimeoutOrNull(WATCH_SEND_TIMEOUT_MS) { watch.sendLive(frame) }
+                audio.setWatchCoverage(watchCoverage())
             }
             delay(tuning.watchRelayMs)
         }
     }
 
-    // =============================================================================================
-    // Output health: the user can't see the phone, so a dead output must be reported through another one.
+    // ======================================================================================    // Output health: the user can't see the phone, so a dead output must be reported through another one.
     // =============================================================================================
 
     /**
@@ -822,6 +825,21 @@ class SurveyEngine(
     private fun readingStale(now: Long, r: LiveReading?): Boolean {
         if (!running || r == null) return false
         return now - r.elapsedMs - device.pausedMsSince(r.elapsedMs, now) >= settings.alarm.noDataWarnMs
+=======
+    /**
+     * What the watch speaker plays (as it last reported), but only while the watch is demonstrably reachable:
+     * a watch that went away must not keep the phone quiet.
+     */
+    private fun watchCoverage(): WatchCoverage {
+        val w = watch.watchAudio.value ?: return WatchCoverage.NONE
+        if (!watch.deliveredRecently(tuning.watchFreshMs)) return WatchCoverage.NONE
+        return WatchCoverage(ticks = w.ticks, readings = w.readings)
+    }
+
+    /** Pushes the watch-speaker settings (mode + what to announce) to the watch. */
+    private suspend fun sendWatchSettings() {
+        val m = watchSettingsMessage(settings)
+        withTimeoutOrNull(WATCH_SEND_TIMEOUT_MS) { watch.sendWatchSettings(m) }
     }
 
     private fun buildFrame(s: SurveyState): LiveFrame {
@@ -848,6 +866,8 @@ class SurveyEngine(
             // r4: the detector's own dose counter and the session-dose threshold (watch tile / complications).
             deviceDoseMicroSv = s.device?.deviceDoseMicroSv?.toFloat() ?: Float.NaN,
             sessionDoseAlarmMicroSv = settings.alarm.takeIf { it.sessionDoseEnabled }?.sessionDoseMicroSv?.toFloat() ?: Float.NaN,
+            // The watch speaker stays at alarms only while the user hears this phone in earbuds.
+            phoneAudioOnHeadset = s.audio.running && !s.audio.ticksSuspended && isHeadsetRoute(s.audio.outputRoute),
         )
     }
 
@@ -936,6 +956,7 @@ class SurveyEngine(
             log("audio config failed: ${e.message}")
         }
         publishAudio()
+        if (running && watchSettingsMessage(old) != watchSettingsMessage(s)) post { guarded("watch settings") { sendWatchSettings() } }
         val thresholdsChanged = old.alarm.doseRateNotice != s.alarm.doseRateNotice ||
             old.alarm.doseRateWarning != s.alarm.doseRateWarning ||
             (!old.alarm.writeDeviceAlarms && s.alarm.writeDeviceAlarms)

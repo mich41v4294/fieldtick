@@ -61,6 +61,23 @@ object AlarmRouting {
         }
     }
 
+    /**
+     * The audio alerts for one alarm-engine update, in speaking order.
+     *
+     * - At most one "back to normal" and one "connection restored" per update: two rules clearing on the same tick
+     *   (e.g. DOSE_RATE and RELATIVE) used to yield two "back to normal" phrases.
+     * - Raises are ordered most severe first ([app.fieldtick.audio.AudioOutputs.severityOf]), so the DANGER phrase
+     *   is heard first and the lower ones queue behind it instead of preempting it.
+     */
+    fun audioAlerts(events: List<AlarmEvent>, ctx: Context): List<AudioAlert> {
+        val alerts = events.mapNotNull { audioAlert(it, ctx) }
+        val clears = alerts.filter { it.kind == AlertKind.BACK_TO_NORMAL || it.kind == AlertKind.CONNECTION_RESTORED }
+            .distinctBy { it.kind }
+        val raises = alerts.filter { it.kind != AlertKind.BACK_TO_NORMAL && it.kind != AlertKind.CONNECTION_RESTORED }
+            .sortedByDescending { app.fieldtick.audio.AudioOutputs.severityOf(it) } // stable: ties keep engine order
+        return raises + clears
+    }
+
     /** Text for the watch alarm card / notification: the most urgent active alarm. */
     fun displayText(state: AlarmState): String =
         state.active.firstOrNull()?.let { EnglishAlarmFormatter.display(it) } ?: "Back to normal"

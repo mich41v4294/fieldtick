@@ -53,6 +53,8 @@ class FakeAudio : AudioPort {
     override fun onFindMarked(number: Int?) { finds += number }
     override fun onRockProgress(elapsedS: Int, relErrPct: Double?) = Unit
     override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) { rockSettled++ }
+    var coverage: app.fieldtick.audio.WatchCoverage? = null
+    override fun setWatchCoverage(coverage: app.fieldtick.audio.WatchCoverage) { this.coverage = coverage }
 }
 
 /** [clock]: when given, [deliveredRecently] honours its window (elapsed time of the last successful send). */
@@ -85,6 +87,10 @@ class FakeWatch(private val clock: (() -> Long)? = null) : WatchPort {
     override suspend fun ping(): Long? = if (reachable) 42 else null
     val tests = mutableListOf<AlarmMessage>()
     override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean { tests += alarm; return reachable }
+    val settings = mutableListOf<app.fieldtick.wearbridge.WatchSettingsMessage>()
+    override suspend fun sendWatchSettings(settings: app.fieldtick.wearbridge.WatchSettingsMessage): Boolean { this.settings += settings; return reachable }
+    val audioReport = MutableStateFlow<app.fieldtick.wearbridge.WatchAudioStatus?>(null)
+    override val watchAudio: StateFlow<app.fieldtick.wearbridge.WatchAudioStatus?> get() = audioReport
 }
 
 class FakeNotifier : AlarmNotifier {

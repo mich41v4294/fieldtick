@@ -348,7 +348,7 @@ private fun MapLibreSurface(
 
 /** Forwards lifecycle events to the MapView exactly once each; destroys it on dispose. */
 @Composable
-private fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: Context) {
+internal fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: Context) {
     DisposableEffect(mapView, lifecycle) {
         var started = false
         var resumed = false

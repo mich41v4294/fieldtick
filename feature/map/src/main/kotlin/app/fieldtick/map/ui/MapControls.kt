@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.map.Attribution
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.MapOrientation
 
@@ -121,8 +122,9 @@ internal fun CompassNeedle(bearingDeg: Double, modifier: Modifier = Modifier) {
  * orthophotos). Tap for the full list with links.
  */
 @Composable
-fun AttributionBar(baseMap: BaseMap, modifier: Modifier = Modifier) {
+fun AttributionBar(baseMap: BaseMap, modifier: Modifier = Modifier, extra: List<Attribution> = emptyList()) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val all = extra + baseMap.attributions
     Surface(
         modifier = modifier
             .widthIn(max = 320.dp)
@@ -132,7 +134,7 @@ fun AttributionBar(baseMap: BaseMap, modifier: Modifier = Modifier) {
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Text(
-            baseMap.attributions.joinToString("  ") { it.text },
+            all.joinToString("  ") { it.text },
             style = MaterialTheme.typography.labelSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -148,7 +150,7 @@ fun AttributionBar(baseMap: BaseMap, modifier: Modifier = Modifier) {
             text = {
                 Column {
                     Text(baseMap.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
-                    for (a in baseMap.attributions) {
+                    for (a in all) {
                         TextButton(
                             onClick = { runCatching { uri.openUri(a.url) } },
                             modifier = Modifier.fillMaxWidth(),

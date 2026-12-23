@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
@@ -32,7 +33,7 @@ fun DetectorInfoRoute(onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
-    val noApp = context.getString(R.string.ft_setup_no_app)
+    val noApp = stringResource(R.string.ft_setup_no_app)
 
     LaunchedEffect(vm) {
         vm.effect.collect { e ->

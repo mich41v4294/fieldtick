@@ -22,6 +22,7 @@ class FakeSurveyCommands : SurveyCommands {
     )
     /** Answers of [executeDetector] by command class; missing = failure. */
     val detectorAnswers = mutableMapOf<Class<*>, Any>()
+    val executed = mutableListOf<app.fieldtick.detector.DetectorCommand<*>>()
     var gate: CompletableDeferred<Unit>? = null
     var pingRtt: Long? = 42
     var saved: Target? = null
@@ -66,6 +67,7 @@ class FakeSurveyCommands : SurveyCommands {
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> executeDetector(command: app.fieldtick.detector.DetectorCommand<R>): Result<R> {
         calls += "execute ${command.name}"
+        executed += command
         val a = detectorAnswers[command.javaClass] ?: return Result.failure(IllegalStateException("${command.name}: no answer"))
         return if (a is Throwable) Result.failure(a) else Result.success(a as R)
     }

@@ -1,0 +1,64 @@
+package app.fieldtick.ble
+
+import app.fieldtick.AppGraph
+import app.fieldtick.detector.Advertisement
+import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.MatchConfidence
+import app.fieldtick.detector.NordicUart
+import app.fieldtick.protocol.RadiacodeGatt
+import app.fieldtick.ui.connect.ScanController
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+
+/** Scan results are attributed to drivers by the registry's matchers; experimental drivers only in developer mode. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DriverSelectionTest {
+    private val all = DriverRegistry(AppGraph.DRIVERS())
+    private val user = all.withoutExperimental()
+
+    @Test fun radiacodeByServiceOrName() {
+        val bySvc = user.found(Advertisement("AA", "whatever", listOf(RadiacodeGatt.SERVICE), rssi = -60))!!
+        assertThat(bySvc.driverId).isEqualTo("radiacode")
+        assertThat(bySvc.vendorLabel).isEqualTo("RadiaCode")
+        assertThat(user.found(Advertisement("AB", "RC-110-001234", rssi = -70))!!.confidence).isEqualTo(MatchConfidence.NAME)
+        assertThat(user.found(Advertisement("AC", "RC-110-001234", listOf(RadiacodeGatt.SERVICE)))!!.confidence)
+            .isEqualTo(MatchConfidence.NAME_AND_SERVICE)
+    }
+
+    @Test fun strangersAndBareNordicUartAreDropped() {
+        assertThat(all.found(Advertisement("B1", "Headphones"))).isNull()
+        // Nordic UART alone (countless hobby devices) never claims a device for any driver.
+        assertThat(all.found(Advertisement("B2", "ESP32", listOf(NordicUart.SERVICE)))).isNull()
+    }
+
+    @Test fun experimentalDriversOnlyInDeveloperMode() {
+        val sc = Advertisement("C1", "ScintiCore One", listOf(NordicUart.SERVICE))
+        assertThat(user.found(sc)).isNull()
+        val dev = all.found(sc)!!
+        assertThat(dev.driverId).isEqualTo("scinticore")
+        assertThat(dev.vendorLabel).isEqualTo("ScintiCore")
+        // Simulators are never scan results.
+        assertThat(all.scannable.map { it.id }).containsNoneOf("simulator", "scinticore-sim")
+        assertThat(all.simulators.map { it.id }).containsExactly("simulator", "scinticore-sim")
+    }
+
+    @Test fun scanListCarriesTheDriverAndSortsByConfidenceThenSignal() = runTest {
+        val found = listOf(
+            all.found(Advertisement("N1", "RC-103-000001", rssi = -40))!!, // name only
+            all.found(Advertisement("S1", "RC-110-000002", listOf(RadiacodeGatt.SERVICE), rssi = -80))!!,
+            all.found(Advertisement("S2", "RC-110-000003", listOf(RadiacodeGatt.SERVICE), rssi = -50))!!,
+            all.found(Advertisement("P1", "ScintiCore A", listOf(NordicUart.SERVICE), rssi = -30))!!,
+        )
+        val c = ScanController({ flowOf(*found.toTypedArray()) }, backgroundScope)
+        c.start()
+        runCurrent()
+        val list = c.state.value.devices
+        assertThat(list.map { it.address }).containsExactly("P1", "S2", "S1", "N1").inOrder()
+        assertThat(c.driverOf("P1")).isEqualTo("scinticore")
+        assertThat(list[1].vendorLabel).isEqualTo("RadiaCode")
+    }
+}

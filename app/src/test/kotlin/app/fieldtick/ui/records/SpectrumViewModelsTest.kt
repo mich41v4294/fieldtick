@@ -131,20 +131,23 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         val vm = vm()
         vm.setVisible(true)
         settle()
-        // Accumulated view: what is shown is saved (the engine command would read the since-reset spectrum).
+        // Accumulated view: the engine command reads and stores the accumulated spectrum (default name when blank).
         vm.onSaveSnapshot("  ", markAsBackground = false)
         settle()
-        val saved = store.spectra.value.values.single()
-        assertThat(saved.counts).isEqualTo(FakeSpectrumDevice.counts(1))
-        assertThat(saved.deviceSerial).isEqualTo("RC-110-000123")
-        assertThat(saved.name).startsWith("Spectrum ")
+        assertThat(device.saved.single().first).startsWith("Spectrum ")
+        assertThat(device.saved.single().second).isFalse()
+        assertThat(device.savedAccumulated).containsExactly(true)
+        assertThat(store.spectra.value).isEmpty() // nothing written past the engine
         assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_saved)
+        device.saved.clear()
+        device.savedAccumulated.clear()
 
         vm.onSourceChange(SpectrumSource.SINCE_RESET)
         settle()
         vm.onSaveSnapshot("Garden bg", markAsBackground = true)
         settle()
         assertThat(device.saved).containsExactly("Garden bg" to true)
+        assertThat(device.savedAccumulated).containsExactly(false)
         assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_saved_background)
 
         vm.onResetSpectrum()

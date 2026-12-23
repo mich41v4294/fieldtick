@@ -66,4 +66,6 @@ class ResourceLiveStrings(private val context: Context) : LiveStrings {
     }
 
     override fun rockRank(rank: Int, total: Int): String = res.getString(R.string.ft_rock_rank, rank, total)
+
+    override fun simulatorName(): String = res.getString(R.string.ft_live_simulator_name)
 }

@@ -28,9 +28,9 @@ object DeviceControls {
 
     /**
      * Clicks off, alarm sound + vibration on, dose-rate levels = the app's NOTICE / WARNING thresholds, so a
-     * detector whose phone link died still beeps at the first safety level. (The engine does not mirror the
-     * resulting DOSE_RATE_ALARM1/2 events: its own ladder covers the same thresholds, and `core:alarms` would
-     * map them one level too high.)
+     * detector whose phone link died still beeps at the first safety level. The engine mirrors the resulting
+     * DOSE_RATE_ALARM1/2 events only while its own data is stale (see `AlarmRouting.shouldMirror`), at the app
+     * level the register values correspond to (`DeviceAlarmLevels.forDoseRateRegisters`).
      */
     fun backupTarget(config: AlarmConfig): BackupAlarmTarget = BackupAlarmTarget(
         soundCtrl = CtrlBits.ALARMS_ONLY.toLong(),

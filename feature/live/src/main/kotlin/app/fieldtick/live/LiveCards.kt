@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.Button
@@ -129,6 +130,41 @@ internal fun NoBackgroundCard(onSet: () -> Unit, modifier: Modifier = Modifier) 
             }
             FilledTonalButton(onClick = onSet, modifier = Modifier.heightIn(min = tokens.touch)) {
                 Text(stringResource(R.string.live_set_background))
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Alarm notifications blocked
+// ------------------------------------------------------------------------------------------
+
+/** Persistent warning: alarms can't reach the notification shade (or the watch through bridging). */
+@Composable
+internal fun NotificationsBlockedCard(onFix: () -> Unit, modifier: Modifier = Modifier) {
+    val tokens = LocalLiveTokens.current
+    val palette = levelPalette(AlarmLevel.WARNING)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = palette.soft,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(if (tokens.sunlight) tokens.outline else 1.dp, palette.strong),
+    ) {
+        Row(
+            Modifier.padding(horizontal = tokens.pad, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Rounded.NotificationsOff, null, Modifier.size(24.dp), tint = palette.strong)
+            Text(
+                stringResource(R.string.live_notif_blocked),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            FilledTonalButton(onClick = onFix, modifier = Modifier.heightIn(min = tokens.touch)) {
+                Text(stringResource(R.string.live_notif_blocked_fix))
             }
         }
     }

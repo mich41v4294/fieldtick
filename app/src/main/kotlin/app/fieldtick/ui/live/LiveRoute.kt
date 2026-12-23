@@ -38,7 +38,8 @@ fun LiveRoute(
     onNavigateTo: (MapFocus) -> Unit,
     onOpenFind: (Long) -> Unit,
 ) {
-    val app = LocalContext.current.app
+    val context = LocalContext.current
+    val app = context.app
     val vm: LiveViewModel = viewModel(factory = LiveViewModel.factory(app))
     val state by vm.state.collectAsStateWithLifecycle()
     val connect by rememberUpdatedState(onConnect)
@@ -50,10 +51,11 @@ fun LiveRoute(
             onConnect = { connect() },
             onOpenDevice = { device() },
             onNavigateToDetector = { fix -> fix?.let { navigate(MapFocus.Target(it.lat, it.lon, detectorLabel, isDetector = true)) } },
+            onFixAlarmNotifications = { AlarmNotificationAccess.openSettings(context) },
         )
     }
     LifecycleResumeEffect(vm) {
-        vm.refreshReduceMotion()
+        vm.refreshSystemState()
         onPauseOrDispose { }
     }
     val snackbar = remember { SnackbarHostState() }

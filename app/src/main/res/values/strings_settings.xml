@@ -39,4 +39,5 @@
     <string name="ft_settings_watch_install_title">Install FieldTick on the watch</string>
     <string name="ft_settings_watch_install_body">FieldTick is not on Google Play, so the watch app is installed from a computer:\n\n1. On the watch, turn on Developer options → ADB debugging and Wireless debugging.\n2. Wireless debugging → Pair new device, then on the computer: adb pair &lt;IP&gt;:&lt;pairing port&gt; &lt;code&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (the port shown on the Wireless debugging screen)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nThe phone and watch apps must be signed with the same key, otherwise they cannot talk to each other.</string>
     <string name="ft_settings_ok">OK</string>
+    <string name="ft_settings_test_alarm_watch">Test alarm from FieldTick</string>
 </resources>

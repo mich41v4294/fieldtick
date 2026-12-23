@@ -1,5 +1,7 @@
 package app.fieldtick.engine
 
+import app.fieldtick.alarms.ActiveAlarm
+import app.fieldtick.alarms.EnglishAlarmFormatter
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.media.HeadsetGesture
@@ -19,6 +21,7 @@ import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /*
  * The engine's outputs and inputs, as small interfaces so [SurveyEngine] is testable without
@@ -79,6 +82,13 @@ interface WatchPort {
 
     /** Session start: open the watch app if its guard didn't arm by itself (see WearBridge). True = guard runs. */
     suspend fun openWatchApp(): Boolean = false
+
+    /**
+     * Settings "test alarm": the watch plays the haptic pattern of [alarm]'s level and shows a short-lived
+     * notification, without touching its alarm state machine ([app.fieldtick.wearbridge.WearPaths.ALARM_TEST]).
+     * True when a watch received it.
+     */
+    suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean = false
 }
 
 /** High-importance alarm notification (also the redundant path to the watch via notification bridging). */
@@ -111,6 +121,13 @@ interface SurveyStore {
     suspend fun saveRock(rock: RockMeasurement): Long
     suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long
     suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot?
+
+    /**
+     * Emits whenever the set of background spectra may have changed (saved, flagged, unflagged, deleted,
+     * restored) — from any writer, not only the engine. The engine drops its cached background spectrum on
+     * every emission. Cold; the default never emits.
+     */
+    val backgroundSpectraChanges: Flow<Any?> get() = emptyFlow()
 }
 
 /** One recording session. Production: `core:data` SessionRecorder. Non-suspending methods never block. */
@@ -131,6 +148,48 @@ interface LocationPort {
 
     /** Cold flow of fixes; registers updates while collected and waits (does not fail) without permission. */
     fun fixes(): Flow<GeoFix>
+}
+
+/**
+ * User-visible texts the engine produces (alarm notification title/body, the watch alarm card, find notes,
+ * spectrum names, rock errors). Production: `ResourceEngineTexts` (app resources, follows the app locale);
+ * [EnglishEngineTexts] is the default for tests and the fallback. Spoken alarms are not here: core:audio
+ * phrases them in the TTS language.
+ */
+interface EngineTexts {
+    /** Notification headline for the overall [level]. */
+    fun alarmTitle(level: AlarmLevel): String
+    /** One-line text for an active alarm (notification body, watch alarm card, alarm list). */
+    fun alarmText(alarm: ActiveAlarm): String
+    /** Watch/notification text when every alarm cleared. */
+    fun backToNormal(): String
+    fun findNoteFromEarbuds(): String
+    fun findNoteFromWatch(): String
+    /** Note of the find the engine creates for a rock measurement. */
+    fun rockFindNote(): String
+    /** Name of the spectrum saved with a rock measurement ([rockOnly] = baseline subtracted). */
+    fun rockSpectrumName(rockOnly: Boolean): String
+    fun rockNoData(): String
+    fun rockStoppedInWarmup(): String
+    fun rockNotSaved(reason: String): String
+}
+
+/** English [EngineTexts] (tests, fallback). */
+object EnglishEngineTexts : EngineTexts {
+    override fun alarmTitle(level: AlarmLevel) = AlarmRouting.title(level)
+    override fun alarmText(alarm: ActiveAlarm) = EnglishAlarmFormatter.display(alarm)
+    override fun backToNormal() = "Back to normal"
+    override fun findNoteFromEarbuds() = "Marked from earbuds"
+    override fun findNoteFromWatch() = "Marked from watch"
+    override fun rockFindNote() = ROCK_FIND_NOTE
+    override fun rockSpectrumName(rockOnly: Boolean) =
+        if (rockOnly) "Rock measurement" else "Rock measurement (whole spectrum since last reset)"
+    override fun rockNoData() = "No detector data yet"
+    override fun rockStoppedInWarmup() = "Stopped during warm-up: nothing measured"
+    override fun rockNotSaved(reason: String) = "Not saved: $reason"
+
+    /** The English rock find note (finds saved by older builds carry it). */
+    const val ROCK_FIND_NOTE = "Rock measurement"
 }
 
 data class PhoneBattery(val pct: Int, val charging: Boolean)

@@ -33,4 +33,5 @@
     <string name="ft_settings_watch_install_title">Inštalácia FieldTicku do hodiniek</string>
     <string name="ft_settings_watch_install_body">FieldTick nie je na Google Play, takže sa aplikácia pre hodinky inštaluje z počítača:\n\n1. V hodinkách zapnite Možnosti pre vývojárov → Ladenie ADB a Bezdrôtové ladenie.\n2. Bezdrôtové ladenie → Spárovať nové zariadenie, potom v počítači: adb pair &lt;IP&gt;:&lt;port na párovanie&gt; &lt;kód&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (port uvedený na obrazovke Bezdrôtové ladenie)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nAplikácie v telefóne a v hodinkách musia byť podpísané rovnakým kľúčom, inak spolu nemôžu komunikovať.</string>
     <string name="ft_settings_ok">OK</string>
+    <string name="ft_settings_test_alarm_watch">Skúšobný alarm z FieldTicku</string>
 </resources>

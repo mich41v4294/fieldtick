@@ -15,7 +15,9 @@ import app.fieldtick.model.GeoFix
 import app.fieldtick.model.Sample
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 
 /**
@@ -56,6 +58,11 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
     override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data().spectra.save(spectrum)
     override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = data().spectra.latestBackground(serial)
+
+    // Room re-queries on every spectra write; only a change of the background set (id, detector, end time) emits.
+    override val backgroundSpectraChanges: Flow<Any?> = flow { emitAll(data().spectra.observeList()) }
+        .map { list -> list.filter { it.isBackground }.map { Triple(it.id, it.deviceSerial, it.endWallMs) }.toSet() }
+        .distinctUntilChanged()
 
     private class Recorder(private val r: SessionRecorder) : RecorderPort {
         override val sessionId: Long get() = r.sessionId

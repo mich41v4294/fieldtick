@@ -51,7 +51,7 @@ class FakeSurveyCommands : SurveyCommands {
     override fun cancelRockMeasurement() { calls += "cancelRock" }
     override suspend fun readSpectrum(accumulated: Boolean): Result<Spectrum> { calls += "readSpectrum"; return Result.failure(IllegalStateException("no")) }
     override suspend fun resetSpectrum(): Result<Unit> = answer("resetSpectrum")
-    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean): Result<Long> = Result.failure(IllegalStateException("no"))
+    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long> = Result.failure(IllegalStateException("no"))
     override fun locatorBeep() { calls += "locator" }
     override suspend fun syncDeviceTime(): Result<Unit> = answer("syncTime")
     override suspend fun resetDeviceDose(): Result<Unit> = answer("resetDose")

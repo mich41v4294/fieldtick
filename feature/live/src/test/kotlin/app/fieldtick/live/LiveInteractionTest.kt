@@ -61,6 +61,7 @@ class LiveInteractionTest {
         onSaveRockAsFind = { calls += "save" },
         onDiscardRockResult = { calls += "discard" },
         onStopRockMeasurement = { calls += "rockStop" },
+        onFixAlarmNotifications = { calls += "fixNotifications" },
     )
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -71,6 +72,18 @@ class LiveInteractionTest {
                 Surface(Modifier.fillMaxSize()) { LiveScreen(state, actions) }
             }
         }
+    }
+
+    @Test fun blockedAlarmNotificationsWarnAndOfferAFix() {
+        show(LiveSamples.calm().copy(alarmNotificationsBlocked = true))
+        compose.onNodeWithText("Alarm notifications are blocked").assertExists()
+        compose.onNodeWithText("Fix").performClick()
+        assertThat(calls).containsExactly("fixNotifications")
+    }
+
+    @Test fun noNotificationWarningByDefault() {
+        show(LiveSamples.calm())
+        compose.onNodeWithText("Alarm notifications are blocked").assertDoesNotExist()
     }
 
     @Test fun heroIsAPoliteLiveRegionAndToggles() {

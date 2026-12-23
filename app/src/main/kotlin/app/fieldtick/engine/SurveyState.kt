@@ -172,6 +172,8 @@ data class RockInfo(
     val savedRockId: Long? = null,
     val savedFindId: Long? = null,
     val savedSpectrumId: Long? = null,
+    /** [savedFindId] was created by the engine for this measurement (not a find the user had marked before). */
+    val savedFindCreated: Boolean = false,
     val error: String? = null,
 )
 

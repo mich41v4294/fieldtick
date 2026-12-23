@@ -262,6 +262,7 @@ private fun spectrumLabels() = SpectrumLabels(
     background = stringResource(R.string.rec_spectrum_background),
     snapshotPrefix = stringResource(R.string.rec_spectrum_prefix),
     locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT,
+    datePattern = stringResource(R.string.rec_spectrum_name_pattern),
 )
 
 /** [snapshotId] null = the connected detector's live spectrum; otherwise a saved snapshot. */

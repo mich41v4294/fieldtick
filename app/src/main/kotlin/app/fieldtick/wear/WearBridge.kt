@@ -128,6 +128,8 @@ class WearBridge(context: Context) : WatchPort {
 
     override suspend fun sendAlarm(alarm: AlarmMessage): Boolean = sendAll(WearPaths.ALARM, alarm.encode())
 
+    override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean = sendAll(WearPaths.ALARM_TEST, alarm.encode())
+
     /** Round-trip test: phone → watch "/ping", watch answers "/pong". */
     override suspend fun ping(): Long? {
         invalidateNodes()

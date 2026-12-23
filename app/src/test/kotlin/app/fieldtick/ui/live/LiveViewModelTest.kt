@@ -49,10 +49,15 @@ class LiveViewModelTest {
     private var elapsed = NOW_ELAPSED
     private val commands = FakeCommands()
     private val discarded = mutableListOf<Long?>()
+    private val discardedFinds = mutableListOf<Long?>()
+    private var notificationsBlocked = false
 
     private val records = object : LiveRecords {
         override suspend fun rockRank(rockId: Long) = 2 to 14
-        override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) { discarded += rockId }
+        override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) {
+            discarded += rockId
+            discardedFinds += findId
+        }
         override fun onRecordingStopped() = Unit
     }
 
@@ -70,6 +75,7 @@ class LiveViewModelTest {
         strings = LiveFixtures.Strings,
         ticks = ticks,
         elapsedNow = { elapsed },
+        alarmNotificationsBlocked = { notificationsBlocked },
     )
 
     /** Collects the state for the duration of [block] (stateIn is WhileSubscribed). */
@@ -237,7 +243,55 @@ class LiveViewModelTest {
             advanceUntilIdle()
             assertThat(current(vm).rock).isNull()
             assertThat(discarded).containsExactly(6L)
+            // The find (9) belonged to an earlier measurement / was not created for this one: never passed on.
+            assertThat(discardedFinds).containsExactly(null)
         }
+    }
+
+    @Test
+    fun `discarding passes the find only when the engine created it for the measurement`() = runTest(dispatcher) {
+        val result = rockResult()
+        survey.update {
+            it.copy(rock = RockInfo(phase = SignalRockPhase.SETTLED, progress = 1f, result = result, savedRockId = 7, savedFindId = 11, savedFindCreated = true))
+        }
+        val vm = vm()
+        val a = vm.actions({}, {}, {})
+        observe(vm) {
+            a.onDiscardRockResult()
+            advanceUntilIdle()
+            assertThat(discarded).containsExactly(7L)
+            assertThat(discardedFinds).containsExactly(11L)
+        }
+    }
+
+    @Test
+    fun `blocked alarm notifications show a warning that clears on resume`() = runTest(dispatcher) {
+        notificationsBlocked = true
+        var fixes = 0
+        val vm = vm()
+        val a = vm.actions({}, {}, {}, onFixAlarmNotifications = { fixes++ })
+        observe(vm) {
+            assertThat(current(vm).alarmNotificationsBlocked).isTrue()
+            a.onFixAlarmNotifications()
+            assertThat(fixes).isEqualTo(1)
+            notificationsBlocked = false // fixed in the system settings
+            vm.refreshSystemState()
+            advanceUntilIdle()
+            assertThat(current(vm).alarmNotificationsBlocked).isFalse()
+        }
+    }
+
+    @Test
+    fun `simulator label comes from the strings`() = runTest(dispatcher) {
+        survey.update { it.copy(device = null, target = app.fieldtick.session.Target.Simulator) }
+        val vm = LiveViewModel(
+            survey, commands, settings, { t -> settings.update(t) }, prefs, { t -> prefs.update(t) }, records,
+            object : LiveStrings by LiveFixtures.Strings {
+                override fun simulatorName() = "RC-110 (simulátor)"
+            },
+            ticks, { elapsed },
+        )
+        observe(vm) { assertThat(current(vm).link.deviceName).isEqualTo("RC-110 (simulátor)") }
     }
 
     private fun rockResult() = RockResult(

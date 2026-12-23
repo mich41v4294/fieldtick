@@ -23,7 +23,8 @@ interface SpectrumDevice {
     val state: StateFlow<SurveyState>
     suspend fun read(accumulated: Boolean): Result<Spectrum>
     suspend fun reset(): Result<Unit>
-    suspend fun saveSnapshot(name: String, isBackground: Boolean): Result<Long>
+    /** Reads the since-reset (or [accumulated]) spectrum from the detector and stores it (engine command). */
+    suspend fun saveSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long>
 }
 
 /** [SpectrumDevice] over the survey engine. */
@@ -33,7 +34,8 @@ class EngineSpectrumDevice(
 ) : SpectrumDevice {
     override suspend fun read(accumulated: Boolean) = commands.readSpectrum(accumulated)
     override suspend fun reset() = commands.resetSpectrum()
-    override suspend fun saveSnapshot(name: String, isBackground: Boolean) = commands.saveSpectrumSnapshot(name, isBackground)
+    override suspend fun saveSnapshot(name: String, isBackground: Boolean, accumulated: Boolean) =
+        commands.saveSpectrumSnapshot(name, isBackground, accumulated)
 }
 
 /** One-shot things a records ViewModel asks its route to do (needs an Activity / UI). */

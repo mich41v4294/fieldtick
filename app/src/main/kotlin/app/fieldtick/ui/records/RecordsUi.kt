@@ -81,7 +81,8 @@ object RecordsServices {
                     override val state get() = g.state
                     override suspend fun read(accumulated: Boolean) = g.commands.readSpectrum(accumulated)
                     override suspend fun reset() = g.commands.resetSpectrum()
-                    override suspend fun saveSnapshot(name: String, isBackground: Boolean) = g.commands.saveSpectrumSnapshot(name, isBackground)
+                    override suspend fun saveSnapshot(name: String, isBackground: Boolean, accumulated: Boolean) =
+                        g.commands.saveSpectrumSnapshot(name, isBackground, accumulated)
                 },
                 prefs = SharedRecordsPrefs(app),
                 photoLoader = DecodingPhotoLoader(app.contentResolver),

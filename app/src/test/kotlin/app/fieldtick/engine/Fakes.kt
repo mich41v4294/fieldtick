@@ -62,6 +62,8 @@ class FakeWatch : WatchPort {
     override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return reachable }
     override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return reachable }
     override suspend fun ping(): Long? = if (reachable) 42 else null
+    val tests = mutableListOf<AlarmMessage>()
+    override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean { tests += alarm; return reachable }
 }
 
 class FakeNotifier : AlarmNotifier {
@@ -112,6 +114,8 @@ class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
     override suspend fun saveRock(rock: RockMeasurement): Long { rocks += rock.copy(id = rocks.size + 1L); return rocks.size.toLong() }
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long { spectra += spectrum.copy(id = spectra.size + 1L); return spectra.size.toLong() }
     override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = spectra.lastOrNull { it.isBackground && it.deviceSerial == serial }
+    val backgroundChanges = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    override val backgroundSpectraChanges: Flow<Any?> get() = backgroundChanges
 }
 
 class FakeLocation : LocationPort {

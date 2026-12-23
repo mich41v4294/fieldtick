@@ -6,7 +6,8 @@ import app.fieldtick.alarms.AlarmInputs
 import app.fieldtick.alarms.AlarmState
 import app.fieldtick.alarms.AlarmUpdate
 import app.fieldtick.alarms.DeviceAlarmEvent
-import app.fieldtick.alarms.EnglishAlarmFormatter
+import app.fieldtick.alarms.DeviceAlarmLevels
+import app.fieldtick.alarms.DeviceAlarmKind
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.media.HeadsetGesture
 import app.fieldtick.data.SessionStats
@@ -16,6 +17,7 @@ import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.settings.DeviceBackground
 import app.fieldtick.location.Geo
+import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.DetectorProfile
@@ -25,6 +27,7 @@ import app.fieldtick.model.Sample
 import app.fieldtick.protocol.DeviceIdentity
 import app.fieldtick.protocol.ProtocolException
 import app.fieldtick.protocol.Spectrum
+import app.fieldtick.protocol.Units
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.DeviceUpdate
 import app.fieldtick.session.SessionState
@@ -95,7 +98,10 @@ data class EngineTuning(
     val rockProgressSpeakMs: Long = 20_000,
     /** The Data Layer counts as working if it delivered within this window. */
     val watchFreshMs: Long = 5_000,
-    /** A persisted background is assumed to come from a capture this long (its σ is not stored). */
+    /**
+     * Legacy persisted backgrounds (saved before σ and the capture length were stored) are assumed to come
+     * from a capture this long.
+     */
     val restoredBackgroundCaptureMs: Long = 60_000,
     /** Session-dose integration skips gaps longer than this. */
     val maxDoseGapMs: Long = 10_000,
@@ -129,6 +135,8 @@ class SurveyEngine(
     /** For CPU work off the engine thread (isotope classification). */
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val tuning: EngineTuning = EngineTuning(),
+    /** User-visible texts (alarm notification / watch card, find notes …), in the app locale. */
+    private val texts: EngineTexts = EnglishEngineTexts,
 ) : EngineCommands {
 
     private val scope = CoroutineScope(
@@ -177,6 +185,8 @@ class SurveyEngine(
     private var rockToken = 0
     private var rockLastSpokenMs = 0L
     private var backgroundSpectrum: Pair<String, SpectrumSnapshot?>? = null
+    /** Bumped by [invalidateBackgroundSpectrum]; a lookup that raced an invalidation doesn't cache its result. */
+    private var backgroundSpectrumGen = 0
     private var alarmRegisters: DeviceAlarmRegisters? = null
     private var phoneBatteryNow: PhoneBattery? = null
     private val updates = Channel<DeviceUpdate>(Channel.UNLIMITED)
@@ -190,7 +200,7 @@ class SurveyEngine(
         audio.onHeadsetGesture = { g ->
             when (g) {
                 HeadsetGesture.SINGLE -> Unit // the audio layer announces itself
-                HeadsetGesture.DOUBLE -> post { markFindInternal("Marked from earbuds") }
+                HeadsetGesture.DOUBLE -> post { markFindInternal(texts.findNoteFromEarbuds()) }
                 HeadsetGesture.TRIPLE -> acknowledgeAlarms()
             }
         }
@@ -208,6 +218,15 @@ class SurveyEngine(
             }
         }
         scope.launch { phoneBattery.battery.collect { phoneBatteryNow = it } }
+        // Background spectra change outside the engine too (spectrum list, find detail, restore).
+        scope.launch {
+            try {
+                store.backgroundSpectraChanges.collect { invalidateBackgroundSpectrumInternal() }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                log("background spectrum observer failed: ${e.message}")
+            }
+        }
     }
 
     private fun log(msg: String) = device.log(msg)
@@ -419,15 +438,14 @@ class SurveyEngine(
         publishBackground()
         publishDevice(device.state.value)
         maybeStartRecording()
-        if (settings.alarm.writeDeviceAlarms && !reconnect) post { writeDeviceAlarmsInternal() }
+        if (!reconnect) {
+            // The registers tell which app level the detector's own dose-rate alarms correspond to.
+            if (settings.alarm.writeDeviceAlarms) post { writeDeviceAlarmsInternal() } else post { readDeviceAlarmsInternal() }
+        }
     }
 
-    private fun restoredState(id: DeviceIdentity, b: DeviceBackground): BackgroundState {
-        val durationS = tuning.restoredBackgroundCaptureMs / 1000.0
-        val cpsSigma = sqrt(b.cps.coerceAtLeast(0.0) / durationS)
-        val doseSigma = if (b.cps > 0) b.microSvH * cpsSigma / b.cps else 0.0
-        return BackgroundState(id.serial, id.model, b.cps, cpsSigma, b.microSvH, doseSigma, tuning.restoredBackgroundCaptureMs, b.capturedAt)
-    }
+    private fun restoredState(id: DeviceIdentity, b: DeviceBackground): BackgroundState =
+        restoredBackground(id.serial, id.model, b, tuning.restoredBackgroundCaptureMs)
 
     private fun onSamples(samples: List<Sample>) {
         val p = processor ?: return
@@ -487,8 +505,9 @@ class SurveyEngine(
     }
 
     private fun onDeviceEvents(u: DeviceUpdate.Events) {
+        val degraded = appDataDegraded(clock.elapsedMs())
         for (e in u.events) {
-            AlarmRouting.deviceAlarm(e)?.takeIf { AlarmRouting.shouldMirror(it.kind) }?.let { pendingDeviceAlarms += it }
+            AlarmRouting.deviceAlarm(e)?.takeIf { AlarmRouting.shouldMirror(it.kind, degraded) }?.let { pendingDeviceAlarms += it }
             recorder?.event("device_event", AlarmLevel.NONE, "{\"code\":${e.code},\"name\":\"${e.kind?.name ?: "?"}\"}", u.wallMs)
         }
         if (pendingDeviceAlarms.isNotEmpty()) runAlarms(clock.elapsedMs())
@@ -498,7 +517,7 @@ class SurveyEngine(
         log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h")
         val serial = b.detectorSerial
         post {
-            runSafe { store.saveBackground(serial, DeviceBackground(b.cps, b.doseRateMicroSvH, b.capturedWallMs)) }
+            runSafe { store.saveBackground(serial, persistedBackground(b)) }
                 .onFailure { log("saving background failed: ${it.message}") }
         }
         recorder?.setBackground(b.cps, b.doseRateMicroSvH, b.capturedWallMs)
@@ -508,6 +527,18 @@ class SurveyEngine(
     // =============================================================================================
     // Alarms
     // =============================================================================================
+
+    /**
+     * The app's own readings can't be trusted to raise the dose-rate ladder right now: the link is not
+     * CONNECTED or no sample arrived for `noDataWarnMs` (the alarm engine then freezes its detector-derived
+     * rules). Device dose-rate alarms are mirrored only then (see [AlarmRouting.shouldMirror]).
+     */
+    private fun appDataDegraded(now: Long): Boolean {
+        if (device.state.value.link != LinkState.CONNECTED) return true
+        val age = dataAgeMs(now) ?: return true
+        return lastDataElapsed == 0L || age >= settings.alarm.noDataWarnMs
+    }
+
 
     /** Time without data for the watchdog; null when no survey runs. Bulk transfers don't count. */
     private fun dataAgeMs(now: Long): Long? {
@@ -535,6 +566,7 @@ class SurveyEngine(
             phoneCharging = pb?.charging ?: false,
             msSinceLastData = dataAgeMs(now),
             deviceEvents = pendingDeviceAlarms.toList(),
+            deviceAlarmLevels = deviceAlarmLevelsFor(alarmRegisters, settings.alarm),
         )
         pendingDeviceAlarms.clear()
         val prev = alarms.state.level
@@ -580,19 +612,26 @@ class SurveyEngine(
         if (announced || changed) {
             if (st.level == AlarmLevel.NONE) {
                 notifier.cancel()
-                if (prevLevel != AlarmLevel.NONE) sendWatchAlarm(AlarmMessage(AlarmLevel.NONE, "Back to normal"))
+                if (prevLevel != AlarmLevel.NONE) sendWatchAlarm(AlarmMessage(AlarmLevel.NONE, texts.backToNormal()))
             } else {
-                val text = AlarmRouting.displayText(st)
+                val text = alarmText(st)
                 val local = watch.deliveredRecently(tuning.watchFreshMs)
                 // Hotspot/× background notices sound in the ears and buzz the watch; the phone only alerts for
                 // WARNING+ — or for anything when the watch can't be reached over the Data Layer (bridged backup).
                 val alert = alerting && (st.level >= AlarmLevel.WARNING || !local)
-                notifier.show(st.level, AlarmRouting.title(st.level), text, alert = alert, localOnly = local)
+                notifier.show(st.level, texts.alarmTitle(st.level), text, alert = alert, localOnly = local)
                 if (alerting || changed) sendWatchAlarm(AlarmMessage(st.level, text))
             }
         }
         publishAlarms(st)
     }
+
+    /** Text for the watch alarm card / notification: the most urgent active alarm. */
+    private fun alarmText(st: AlarmState): String = st.active.firstOrNull()?.let { safeText(it) } ?: texts.backToNormal()
+
+    /** A broken translation must not cost an alarm: fall back to English. */
+    private fun safeText(a: app.fieldtick.alarms.ActiveAlarm): String =
+        runCatching { texts.alarmText(a) }.getOrElse { AlarmRouting.displayText(AlarmState(a.level, listOf(a))) }
 
     /** Alarm messages go out in order through one queue (a raise and its clear must not swap). */
     private fun sendWatchAlarm(m: AlarmMessage) {
@@ -610,7 +649,7 @@ class SurveyEngine(
                 alarms = AlarmInfo(
                     st.level,
                     st.active.map { a ->
-                        AlarmItem(a.kind, a.level, EnglishAlarmFormatter.display(a), a.acknowledged, a.levelSinceMs)
+                        AlarmItem(a.kind, a.level, safeText(a), a.acknowledged, a.levelSinceMs)
                     },
                 ),
             )
@@ -625,7 +664,7 @@ class SurveyEngine(
             log("alarms acknowledged")
             if (st.level != AlarmLevel.NONE) {
                 val local = watch.deliveredRecently(tuning.watchFreshMs)
-                notifier.show(st.level, AlarmRouting.title(st.level), AlarmRouting.displayText(st), alert = false, localOnly = local)
+                notifier.show(st.level, texts.alarmTitle(st.level), alarmText(st), alert = false, localOnly = local)
             }
         }
     }
@@ -968,7 +1007,7 @@ class SurveyEngine(
         post {
             val p = processor
             if (p == null || currentSnap == null || !p.startRockMeasurement()) {
-                _state.update { it.copy(rock = RockInfo(error = "No detector data yet")) }
+                _state.update { it.copy(rock = RockInfo(error = texts.rockNoData())) }
                 return@post log("rock measurement: no data yet")
             }
             rockActive = true
@@ -994,7 +1033,7 @@ class SurveyEngine(
             if (r == null) {
                 p.cancelRockMeasurement()
                 rockActive = false
-                _state.update { it.copy(rock = RockInfo(error = "Stopped during warm-up: nothing measured")) }
+                _state.update { it.copy(rock = RockInfo(error = texts.rockStoppedInWarmup())) }
                 log("rock measurement stopped during warm-up")
                 return@post
             }
@@ -1038,7 +1077,7 @@ class SurveyEngine(
         log("rock settled: ${fmt(final.grossMicroSvH)} µSv/h gross, net ${fmt(final.netMicroSvH)} ± ${fmt(final.netMicroSvHSigma)}")
         scope.launch {
             try {
-                val findId = rockFind(final)
+                val (findId, findCreated) = rockFind(final)
                 val m = RockMeasurement(
                     findId = findId,
                     sessionId = recorder?.sessionId,
@@ -1056,40 +1095,41 @@ class SurveyEngine(
                     cpsPerMicroSvH = finite(final.cpsPerMicroSvH),
                     settled = final.settled,
                     // Without a known background "net" is really gross: score 0 ranks it after every subtracted
-                    // measurement (core:data has no backgroundKnown column; contactMicroSvH keeps the value).
+                    // measurement (contactMicroSvH keeps the value).
                     score = if (final.backgroundKnown) finite(final.score.netMicroSvH) else 0.0,
+                    backgroundKnown = final.backgroundKnown,
                 )
                 val rockId = store.saveRock(m)
                 recorder?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.wallMs())
-                _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId)) }
+                _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId, savedFindCreated = findCreated)) }
                 log("rock measurement saved (id $rockId, find $findId)")
                 val spectrumId = saveRockSpectrum(final, findId)
                 _state.update { it.copy(rock = it.rock.copy(savedSpectrumId = spectrumId)) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 log("saving rock measurement failed: ${e.message}")
-                _state.update { it.copy(rock = it.rock.copy(error = "Not saved: ${e.message}")) }
+                _state.update { it.copy(rock = it.rock.copy(error = texts.rockNotSaved(e.message ?: e.javaClass.simpleName))) }
             } finally {
                 rockSaving = false
             }
         }
     }
 
-    /** The latest find if recent and close, else a new find for this rock. */
-    private suspend fun rockFind(r: RockResult): Long? {
+    /** The latest find if recent and close (created = false), else a new find for this rock (created = true). */
+    private suspend fun rockFind(r: RockResult): Pair<Long, Boolean> {
         val now = clock.elapsedMs()
         val fix = location.lastFix.value?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
         val lf = lastFind
         if (lf != null && now - lf.elapsedMs <= tuning.rockFindLinkMs) {
             val a = lf.fix
             val near = a == null || fix == null || Geo.distanceM(a, fix) <= tuning.rockFindLinkM
-            if (near) return lf.id
+            if (near) return lf.id to false
         }
         val find = Find(
             sessionId = recorder?.sessionId,
             wallMs = clock.wallMs(),
             lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
-            note = "Rock measurement",
+            note = texts.rockFindNote(),
             peakDoseRate = finite(r.peakMicroSvH),
             peakCps = finite(r.peakCps),
             ratio = r.ratio?.takeIf { it.isFinite() },
@@ -1101,7 +1141,7 @@ class SurveyEngine(
         _state.update {
             it.copy(finds = FindsInfo(findsCount, FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note)))
         }
-        return id
+        return id to true
     }
 
     private suspend fun saveRockSpectrum(r: RockResult, findId: Long?): Long? {
@@ -1122,7 +1162,7 @@ class SurveyEngine(
                     startWallMs = now - sp.durationS * 1000, endWallMs = now, realTimeS = sp.durationS.toDouble(),
                     a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
                     deviceSerial = id?.serial ?: r.detectorSerial, deviceModel = id?.model ?: r.detectorModel,
-                    name = if (rockOnly) "Rock measurement" else "Rock measurement (whole spectrum since last reset)",
+                    name = texts.rockSpectrumName(rockOnly),
                 ),
             )
         }.onFailure { log("saving rock spectrum failed: ${it.message}") }.getOrNull()
@@ -1151,9 +1191,11 @@ class SurveyEngine(
             .onSuccess { _state.update { it.copy(spectrum = SpectrumInfo()) } }
     }
 
-    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean): Result<Long> = onEngine {
+    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long> = onEngine {
         runSafe {
-            val sp = device.call("spectrum snapshot", bulk = true) { it.readSpectrum() }
+            val sp = device.call(if (accumulated) "accumulated spectrum snapshot" else "spectrum snapshot", bulk = true) {
+                it.readSpectrum(accumulated)
+            }
             val id = identity ?: throw ProtocolException("not connected")
             val now = clock.wallMs()
             val snap = SpectrumSnapshot(
@@ -1162,16 +1204,33 @@ class SurveyEngine(
                 deviceSerial = id.serial, deviceModel = id.model, name = name, isBackground = isBackground,
             )
             val sid = store.saveSpectrum(snap)
-            if (isBackground) backgroundSpectrum = id.serial to snap.copy(id = sid)
-            log("spectrum saved (id $sid${if (isBackground) ", background" else ""})")
+            if (isBackground) {
+                backgroundSpectrumGen++
+                backgroundSpectrum = id.serial to snap.copy(id = sid)
+            }
+            log("spectrum saved (id $sid${if (accumulated) ", accumulated" else ""}${if (isBackground) ", background" else ""})")
             sid
         }.onFailure { log("saving spectrum failed: ${it.message}") }
     }
 
+    /**
+     * Forgets the cached background spectrum: the next classification reloads the detector's latest one.
+     * Called on every [SurveyStore.backgroundSpectraChanges] emission (any thread).
+     */
+    fun invalidateBackgroundSpectrum(): Job = post { invalidateBackgroundSpectrumInternal() }
+
+    private fun invalidateBackgroundSpectrumInternal() {
+        backgroundSpectrumGen++
+        backgroundSpectrum = null
+    }
+
     private suspend fun backgroundSpectrumFor(serial: String): SpectrumSnapshot? {
         backgroundSpectrum?.let { (s, sp) -> if (s == serial) return sp }
-        val sp = runSafe { store.latestBackgroundSpectrum(serial) }.getOrNull()
-        backgroundSpectrum = serial to sp
+        val gen = backgroundSpectrumGen
+        val r = runSafe { store.latestBackgroundSpectrum(serial) }
+        val sp = r.getOrNull()
+        // A failed read or one that raced an invalidation is used once but not cached.
+        if (r.isSuccess && gen == backgroundSpectrumGen) backgroundSpectrum = serial to sp
         return sp
     }
 
@@ -1220,6 +1279,14 @@ class SurveyEngine(
 
     override suspend fun writeDeviceAlarms(): Result<DeviceAlarmRegisters> = onEngine { writeDeviceAlarmsInternal() }
 
+    /** Reads (never writes) the backup-alarm registers, so mirrored device alarms map to the right level. */
+    private suspend fun readDeviceAlarmsInternal() {
+        runSafe { device.call("device alarm registers") { DeviceControls.readAlarmRegisters(it, ::log) } }
+            .onSuccess { alarmRegisters = it }
+            .onFailure { e -> log("device alarm registers not read: ${e.message}") }
+        publishDevice(device.state.value)
+    }
+
     private suspend fun writeDeviceAlarmsInternal(): Result<DeviceAlarmRegisters> {
         val cfg = settings.alarm
         val r = runSafe { device.call("device backup alarms") { DeviceControls.writeBackupAlarms(it, cfg, ::log) } }
@@ -1245,7 +1312,7 @@ class SurveyEngine(
                     audio.setMuted(!audio.isMuted)
                     _state.update { it.copy(audio = it.audio.copy(muted = audio.isMuted)) }
                 }
-                WatchAction.MARK_FIND -> markFindInternal("Marked from watch")
+                WatchAction.MARK_FIND -> markFindInternal(texts.findNoteFromWatch())
                 WatchAction.ACK_ALARM -> acknowledgeAlarms()
                 WatchAction.SET_BACKGROUND -> captureBackground()
                 WatchAction.LOCATOR_BEEP -> locatorBeep()
@@ -1285,6 +1352,35 @@ class SurveyEngine(
         const val FINAL_FRAME_RETRY_MS = 1_500L
 
         internal fun finite(v: Double): Double = if (v.isFinite()) v else 0.0
+
+        /**
+         * App levels of the detector's DR_LEV1/2 alarms from the register values read back / written (µR/h);
+         * null (= the alarm engine's default mapping) when neither register is known.
+         */
+        internal fun deviceAlarmLevelsFor(r: DeviceAlarmRegisters?, config: AlarmConfig): Map<DeviceAlarmKind, AlarmLevel>? {
+            val l1 = r?.doseRateLevel1MicroRH?.let { Units.microRHToMicroSvH(it.toDouble()) }
+            val l2 = r?.doseRateLevel2MicroRH?.let { Units.microRHToMicroSvH(it.toDouble()) }
+            if (l1 == null && l2 == null) return null
+            return DeviceAlarmLevels.forDoseRateRegisters(l1, l2, config)
+        }
+
+        /** What is persisted for a captured background (σ and capture length too, so a restore keeps its precision). */
+        internal fun persistedBackground(b: BackgroundState) = DeviceBackground(
+            cps = b.cps, microSvH = b.doseRateMicroSvH, capturedAt = b.capturedWallMs,
+            cpsSigma = b.cpsSigma.takeIf { it.isFinite() && it >= 0 },
+            captureDurationS = (b.durationMs / 1000.0).takeIf { it > 0 },
+        )
+
+        /**
+         * A persisted background as a [BackgroundState]: its stored σ, else √(cps / t) from its stored capture
+         * length, else (legacy entries) from [legacyCaptureMs].
+         */
+        internal fun restoredBackground(serial: String, model: String, b: DeviceBackground, legacyCaptureMs: Long): BackgroundState {
+            val durationS = b.captureDurationS?.takeIf { it.isFinite() && it > 0 } ?: (legacyCaptureMs / 1000.0)
+            val cpsSigma = b.cpsSigma?.takeIf { it.isFinite() && it >= 0 } ?: sqrt(b.cps.coerceAtLeast(0.0) / durationS)
+            val doseSigma = if (b.cps > 0) b.microSvH * cpsSigma / b.cps else 0.0
+            return BackgroundState(serial, model, b.cps, cpsSigma, b.microSvH, doseSigma, (durationS * 1000).toLong(), b.capturedAt)
+        }
         private fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", v) else "–"
         private fun jsonString(key: String, value: String) =
             "{\"$key\":\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}"

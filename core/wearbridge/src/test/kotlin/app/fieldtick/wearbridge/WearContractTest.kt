@@ -31,6 +31,7 @@ class WearContractTest {
     @Test fun pathsArePinned() {
         assertThat(WearPaths.LIVE).isEqualTo("/fieldtick/live")
         assertThat(WearPaths.ALARM).isEqualTo("/fieldtick/alarm")
+        assertThat(WearPaths.ALARM_TEST).isEqualTo("/fieldtick/alarm_test")
         assertThat(WearPaths.PING).isEqualTo("/fieldtick/ping")
         assertThat(WearPaths.PONG).isEqualTo("/fieldtick/pong")
         assertThat(WearPaths.ACTION).isEqualTo("/fieldtick/action")
@@ -43,7 +44,7 @@ class WearContractTest {
 
     @Test fun everyMessagePathIsUnderTheWatchManifestPrefix() {
         // The watch's WearableListenerService filters on pathPrefix="/fieldtick".
-        listOf(WearPaths.LIVE, WearPaths.ALARM, WearPaths.PING, WearPaths.OPEN).forEach {
+        listOf(WearPaths.LIVE, WearPaths.ALARM, WearPaths.ALARM_TEST, WearPaths.PING, WearPaths.OPEN).forEach {
             assertThat(it).startsWith(WearPaths.PREFIX + "/")
         }
     }
@@ -166,6 +167,14 @@ class WearContractTest {
         assertThat(AlarmMessage.decode(byteArrayOf(2))).isEqualTo(AlarmMessage(AlarmLevel.WARNING, ""))
         assertThat(AlarmMessage.decode(byteArrayOf(9, 0x41))).isNull()
         assertThat(AlarmMessage.decode(ByteArray(0))).isNull()
+    }
+
+    @Test fun alarmTestUsesTheAlarmMessageLayoutOnItsOwnPath() {
+        // Same bytes as an alarm, distinguished only by the path (so the watch never enters its alarm state).
+        assertThat(WearPaths.ALARM_TEST).isNotEqualTo(WearPaths.ALARM)
+        assertThat(WearPaths.ALARM_TEST).doesNotContain(WearPaths.ALARM + "/") // not a sub-path of ALARM
+        val m = AlarmMessage(AlarmLevel.WARNING, "Test alarm")
+        assertThat(AlarmMessage.decode(m.encode())).isEqualTo(m)
     }
 
     // ---- WatchStatus ---------------------------------------------------------------------------------------

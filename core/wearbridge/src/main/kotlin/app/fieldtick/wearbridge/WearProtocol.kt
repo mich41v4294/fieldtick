@@ -11,6 +11,13 @@ object WearPaths {
     const val PREFIX = "/fieldtick"
     const val LIVE = "$PREFIX/live"
     const val ALARM = "$PREFIX/alarm"
+    /**
+     * Phone → watch "test alarm" (Settings › Alarms › Test): payload = [AlarmMessage] bytes. The watch plays the
+     * level's haptic pattern and shows a short-lived notification **without** touching its alarm state
+     * (no alarm screen, nothing to acknowledge, no guard). A separate path rather than a flag because
+     * [AlarmMessage] can't be extended; watch builds that predate it ignore unknown paths (no vibration, no harm).
+     */
+    const val ALARM_TEST = "$PREFIX/alarm_test"
     const val PING = "$PREFIX/ping"
     const val PONG = "$PREFIX/pong"
     /** Watch → phone actions, payload = [WatchAction] ordinal. */

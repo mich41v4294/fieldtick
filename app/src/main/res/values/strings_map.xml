@@ -10,8 +10,4 @@
     <string name="ft_map_find_not_saved">The find could not be saved</string>
     <string name="ft_map_offline_unavailable">Offline maps are not available on this device</string>
     <string name="ft_action_back">Back</string>
-    <string name="ft_map_layers">Map layers</string>
-    <string name="ft_map_layer_track">My track</string>
-    <string name="ft_map_layer_heat">Heat grid</string>
-    <string name="ft_map_layer_finds">My finds</string>
 </resources>

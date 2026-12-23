@@ -80,7 +80,7 @@ class FindsViewModel(
     ) { (order, finds), sessions, settings ->
         FindsUiState(
             finds = finds.map { f ->
-                SessionsMapper.find(f, { n -> photoPath(files, n) }, f.find.sessionId?.let(sessions::get), settings.alarm)
+                SessionsMapper.find(RecordsViewModel.withRockScore(f), { n -> photoPath(files, n) }, f.find.sessionId?.let(sessions::get), settings.alarm)
             },
             order = order,
             loading = false,
@@ -114,7 +114,7 @@ class RockRankingViewModel(
             rocks = rocks.map { r ->
                 val f = r.findId?.let(finds::get)
                 SessionsMapper.rock(
-                    r,
+                    RecordsViewModel.rockScore(r),
                     findName = f?.name,
                     findPhoto = f?.photoPaths?.firstOrNull { FileStore.isSafeName(it) }?.let { PhotoRef(files.photoFile(it).absolutePath) },
                 )
@@ -176,10 +176,10 @@ class FindDetailViewModel(
     ) { i, hint, blur ->
         val f = i.find
         val display = display(i.settings).let { d -> blur?.let { d.copy(defaultBlurMeters = it) } ?: d }
-        val item = f?.let { SessionsMapper.find(it, { n -> photoPath(files, n) }, i.session, i.settings.alarm) }
+        val item = f?.let { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> photoPath(files, n) }, i.session, i.settings.alarm) }
         FindDetailUiState(
             find = item,
-            otherRocks = i.rocks.filter { it.id != f?.find?.rockMeasurementId }.map { SessionsMapper.rock(it, f?.find?.name) },
+            otherRocks = i.rocks.filter { it.id != f?.find?.rockMeasurementId }.map { SessionsMapper.rock(RecordsViewModel.rockScore(it), f?.find?.name) },
             spectrum = hint,
             blurMeters = display.defaultBlurMeters,
             placeName = null,

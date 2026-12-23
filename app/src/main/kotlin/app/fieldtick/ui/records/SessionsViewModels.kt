@@ -118,14 +118,14 @@ internal class SessionExportJob(
     private val zone: ZoneId,
     private val clock: () -> Long,
 ) {
-    suspend fun export(id: Long, format: SessionExportFormat, target: ExportTarget, blurMeters: Int): RecordsEffect {
+    suspend fun export(id: Long, format: SessionExportFormat, target: ExportTarget, blurMeters: Int, publish: Boolean = false): RecordsEffect {
         val session = store.observeSession(id).first() ?: error("Session $id not found")
         val settings = store.settings.first()
-        val finds = store.observeSessionFinds(id).first().map { SessionsMapper.find(it, { n -> RecordsViewModel.photoPath(files, n) }, session, settings.alarm) }
+        val finds = store.observeSessionFinds(id).first().map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> RecordsViewModel.photoPath(files, n) }, session, settings.alarm) }
         val file = withContext(dispatchers.io) {
             val samples = store.samples(id)
             if (format != SessionExportFormat.CSV && RecordsExports.trackPoints(samples).isEmpty()) return@withContext null
-            RecordsExports.writeSession(files, format, session, title(session, zone), samples, finds, blurMeters, zone)
+            RecordsExports.writeSession(files, format, session, title(session, zone), samples, finds, blurMeters, zone, publish)
         } ?: return RecordsEffect.Message(R.string.rec_export_no_gps)
         return when (target) {
             ExportTarget.SHARE -> RecordsEffect.ShareFile(file, format.mime, subject = title(session, zone))
@@ -199,7 +199,7 @@ class SessionDetailViewModel(
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val findItems = combine(store.observeSessionFinds(sessionId), sessionFlow, store.settings) { finds, s, settings ->
-        finds.map { SessionsMapper.find(it, { n -> photoPath(files, n) }, s, settings.alarm) }
+        finds.map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> photoPath(files, n) }, s, settings.alarm) }
     }
 
     private val detail = combine(sessionFlow, store.settings, findItems, store.observeEvents(sessionId), blurOverride) { s, settings, finds, events, blur ->
@@ -263,17 +263,17 @@ class SessionDetailViewModel(
         }
     }
 
-    override fun onExport(format: SessionExportFormat, target: ExportTarget) = runExport(format, target, blurMeters = 0)
+    override fun onExport(format: SessionExportFormat, target: ExportTarget) = runExport(format, target, blurMeters = 0, publish = false)
 
     /** Žhavá místa: always blurred by [blurMeters] (SharePrivacy.blurTrack inside [RecordsExports.writeSession]). */
     override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int) =
-        runExport(format, ExportTarget.SHARE, blurMeters = blurMeters.coerceAtLeast(0))
+        runExport(format, ExportTarget.SHARE, blurMeters = blurMeters.coerceAtLeast(0), publish = true)
 
-    private fun runExport(format: SessionExportFormat, target: ExportTarget, blurMeters: Int) {
+    private fun runExport(format: SessionExportFormat, target: ExportTarget, blurMeters: Int, publish: Boolean) {
         if (!exporting.compareAndSet(null, format)) return
         launchApp(R.string.rec_error_export) {
             try {
-                emit(SessionExportJob(store, files, dispatchers, zone, clock).export(sessionId, format, target, blurMeters))
+                emit(SessionExportJob(store, files, dispatchers, zone, clock).export(sessionId, format, target, blurMeters, publish))
             } finally {
                 exporting.value = null
             }

@@ -68,6 +68,17 @@ abstract class RecordsViewModel(
         fun photoPath(files: app.fieldtick.data.storage.FileStore, name: String): String =
             if (app.fieldtick.data.storage.FileStore.isSafeName(name)) files.photoFile(name).absolutePath else ""
 
+        /**
+         * Contract gap: without a known background the engine stores `score = 0` (and `backgroundCps = 0`), so
+         * `SessionsMapper.rock` would show "0 µSv/h net". The screens label such rocks "no background" and
+         * expect the gross value there: use the stored contact dose rate.
+         */
+        fun rockScore(r: app.fieldtick.data.db.RockMeasurement): app.fieldtick.data.db.RockMeasurement =
+            if (r.backgroundCps <= 0 && r.score == 0.0 && r.contactMicroSvH.isFinite()) r.copy(score = r.contactMicroSvH) else r
+
+        fun withRockScore(f: app.fieldtick.data.db.FindWithRock): app.fieldtick.data.db.FindWithRock =
+            f.rock?.let { f.copy(rock = rockScore(it)) } ?: f
+
         fun display(s: AppSettings): SessionsDisplay = SessionsDisplay(
             doseUnit = s.display.doseRateUnit,
             hero = s.display.hero,

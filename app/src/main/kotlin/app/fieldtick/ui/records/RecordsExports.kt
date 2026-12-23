@@ -25,6 +25,7 @@ import app.fieldtick.sessions.model.SessionExportFormat
 import app.fieldtick.sessions.model.SessionsMapper
 import app.fieldtick.spectrum.SpectrumExportFormat
 import java.io.File
+import kotlin.math.max
 import java.io.Writer
 import java.time.ZoneId
 
@@ -52,13 +53,13 @@ object RecordsExports {
         )
     }
 
-    fun track(session: Session, title: String, samples: List<SamplePoint>, blurMeters: Int): ExportTrack = ExportTrack(
+    fun track(session: Session, title: String, samples: List<SamplePoint>, blurMeters: Int, publish: Boolean = blurMeters > 0): ExportTrack = ExportTrack(
         name = title,
         deviceSerial = session.deviceSerial.ifBlank { null },
         deviceModel = session.deviceModel.ifBlank { null },
         points = SharePrivacy.blurTrack(trackPoints(samples), blurMeters),
-        // The note is the user's own text; keep it out of published (blurred) files.
-        comment = if (blurMeters > 0) "" else session.note,
+        // The note is the user's own text; keep it out of published files (blurred or not).
+        comment = if (publish) "" else session.note,
     )
 
     fun csvSamples(session: Session, samples: List<SamplePoint>, blurMeters: Int): List<ExportSample> {
@@ -99,20 +100,22 @@ object RecordsExports {
         finds: List<FindItem>,
         blurMeters: Int,
         zone: ZoneId = ZoneId.systemDefault(),
+        /** For others (Žhavá místa): no notes, no private finds — independent of the blur, which may be 0. */
+        publish: Boolean = blurMeters > 0,
     ): File {
         val blur = blurMeters.coerceAtLeast(0)
-        val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, blur, zone))
+        val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, if (publish) max(blur, 1) else 0, zone))
         // Published (blurred) files carry only the user's public finds, without private details.
-        val exportFinds = finds.filter { blur <= 0 || !it.isPrivate }
-            .map { exportFind(it, blur) }
+        val exportFinds = finds.filter { !publish || !it.isPrivate }
+            .map { exportFind(it, blur, publish) }
             .filter { validPosition(it.lat, it.lon) }
         file.outputStream().buffered().use { out ->
             when (format) {
-                SessionExportFormat.RCTRK -> RcTrackWriter.write(track(session, title, samples, blur), out)
+                SessionExportFormat.RCTRK -> RcTrackWriter.write(track(session, title, samples, blur, publish), out)
                 SessionExportFormat.CSV -> CsvWriter.write(csvSamples(session, samples, blur), out)
-                SessionExportFormat.GPX -> GpxWriter.write(track(session, title, samples, blur), exportFinds, out, CREATOR)
-                SessionExportFormat.KML -> KmlWriter.write(track(session, title, samples, blur), exportFinds, out, zone = zone)
-                SessionExportFormat.GEOJSON -> GeoJsonWriter.write(track(session, title, samples, blur), exportFinds, out)
+                SessionExportFormat.GPX -> GpxWriter.write(track(session, title, samples, blur, publish), exportFinds, out, CREATOR)
+                SessionExportFormat.KML -> KmlWriter.write(track(session, title, samples, blur, publish), exportFinds, out, zone = zone)
+                SessionExportFormat.GEOJSON -> GeoJsonWriter.write(track(session, title, samples, blur, publish), exportFinds, out)
             }
         }
         return file
@@ -126,10 +129,10 @@ object RecordsExports {
      * The find as exported. With [blurMeters] > 0 (a share for others) the position is snapped and the
      * free-text note, photo file name and detector serial are dropped: a note may well describe the spot.
      */
-    fun exportFind(find: FindItem, blurMeters: Int): ExportFind {
+    fun exportFind(find: FindItem, blurMeters: Int, publish: Boolean = blurMeters > 0): ExportFind {
         val b = blurMeters.coerceAtLeast(0)
         val f = SharePrivacy.blurFind(SessionsMapper.exportFind(find), b)
-        return if (b > 0) f.copy(note = "", photoFileName = null, device = find.deviceModel.ifBlank { null }) else f
+        return if (publish) f.copy(note = "", photoFileName = null, device = find.deviceModel.ifBlank { null }) else f
     }
 
     fun writeFind(files: FileStore, format: FindExportFormat, find: FindItem, blurMeters: Int, zone: ZoneId = ZoneId.systemDefault()): File {

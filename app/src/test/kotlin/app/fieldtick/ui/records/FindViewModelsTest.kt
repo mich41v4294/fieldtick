@@ -192,6 +192,17 @@ class FindViewModelsTest : RecordsTestBase() {
         assertThat(vm.state.value.order).isEqualTo(FindOrder.PEAK_DOSE)
     }
 
+    @Test fun rockWithoutBackgroundShowsGrossNotZero() = test {
+        val f = store.addFind(find(null))
+        // What the engine stores when no background is known.
+        store.addRock(rock(f, 0.0).copy(backgroundCps = 0.0, ratio = 0.0, netCps = 310.0, grossCps = 310.0, contactMicroSvH = 4.2))
+        val vm = track(detail(f)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val r = vm.state.value.find!!.rock!!
+        assertThat(r.backgroundKnown).isFalse()
+        assertThat(r.netMicroSvH).isEqualTo(4.2)
+    }
+
     @Test fun rockRankingMapsFindsAndFiltersSettled() = test {
         val f1 = store.addFind(find(null, "Pitchblende").copy(photoPaths = listOf("p1.jpg")))
         store.addRock(rock(f1, 4.0))

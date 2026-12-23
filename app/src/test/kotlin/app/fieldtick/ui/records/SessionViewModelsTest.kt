@@ -190,6 +190,28 @@ class SessionViewModelsTest : RecordsTestBase() {
         assertThat(gpx.getElementsByTagNameNS("*", "ele").length).isEqualTo(0)
     }
 
+    @Test fun publishingWithoutBlurStillDropsNotesAndPrivateFinds() = test {
+        val sid = seed()
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        vm.onExportForSharing(SessionExportFormat.RCTRK, 0)
+        advanceUntilIdle()
+        val rctrk = lastEffect<RecordsEffect.ShareFile>().file
+        assertThat(rctrk.name).contains("-shared")
+        assertThat(rctrk.readText()).doesNotContain("private note")
+        // Exact coordinates at blur 0 (the user chose that), but nothing private.
+        assertThat(RcTrackReader.read(rctrk.readText()).track.points[0].lat).isWithin(1e-7).of(lat0)
+        vm.onExportForSharing(SessionExportFormat.KML, 0)
+        advanceUntilIdle()
+        val kml = lastEffect<RecordsEffect.ShareFile>().file.readText()
+        assertThat(kml).doesNotContain("Uraninite?")
+        assertThat(kml).doesNotContain("on the dump")
+        // The user's own export keeps everything.
+        vm.onExport(SessionExportFormat.KML, ExportTarget.SHARE)
+        advanceUntilIdle()
+        assertThat(lastEffect<RecordsEffect.ShareFile>().file.readText()).contains("Uraninite?")
+    }
+
     @Test fun walkWithoutGpsOnlyExportsCsv() = test {
         val sid = seed(withGps = false)
         val vm = track(detail(sid)).also { track(it, it.state) }

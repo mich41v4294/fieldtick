@@ -5,6 +5,7 @@ import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.RockSort
 import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.FindWithRock
 import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.SamplePoint
@@ -104,17 +105,21 @@ class FieldTickRecordsStore(private val data: FieldTickData) : RecordsStore {
 
     // SpectrumRepository has no API for this. One UPDATE flips only the flag column (a full-row @Update would
     // rewrite every counts BLOB); Room's invalidation triggers still refresh the observing flows.
-    override suspend fun setBackgroundSpectrum(id: Long): Boolean = withContext(Dispatchers.IO) {
-        val db = data.database
-        db.withTransaction {
-            val target = db.spectrumDao().get(id) ?: return@withTransaction false
-            db.openHelper.writableDatabase.execSQL(
-                "UPDATE spectra SET isBackground = CASE WHEN id = ? THEN 1 ELSE 0 END " +
-                    "WHERE deviceSerial = ? AND (isBackground = 1 OR id = ?)",
-                arrayOf<Any>(id, target.deviceSerial, id),
-            )
-            db.invalidationTracker.refreshAsync()
-            true
-        }
+    override suspend fun setBackgroundSpectrum(id: Long): Boolean = setBackgroundFlag(data.database, id)
+}
+
+/**
+ * Makes spectrum [id] the only background of its detector. One UPDATE flips just the flag column (a full-row
+ * `@Update` would rewrite every counts BLOB); Room's invalidation triggers refresh the observing flows.
+ */
+internal suspend fun setBackgroundFlag(db: FieldTickDatabase, id: Long): Boolean = withContext(Dispatchers.IO) {
+    db.withTransaction {
+        val target = db.spectrumDao().get(id) ?: return@withTransaction false
+        db.openHelper.writableDatabase.execSQL(
+            "UPDATE spectra SET isBackground = CASE WHEN id = ? THEN 1 ELSE 0 END " +
+                "WHERE deviceSerial = ? AND (isBackground = 1 OR id = ?)",
+            arrayOf<Any>(id, target.deviceSerial, id),
+        )
+        true
     }
 }

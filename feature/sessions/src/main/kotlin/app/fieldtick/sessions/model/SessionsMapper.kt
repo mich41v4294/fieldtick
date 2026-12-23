@@ -116,6 +116,9 @@ object SessionsMapper {
             findName = findName,
             findPhoto = findPhoto,
             backgroundKnown = r.backgroundKnown,
+            protocolVersion = r.protocolVersion,
+            compliant = r.compliant && r.protocolVersion != null,
+            geometry = r.geometry,
         )
     }
 

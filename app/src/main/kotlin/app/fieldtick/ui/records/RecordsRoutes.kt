@@ -134,17 +134,19 @@ fun SessionDetailRoute(
 
 /** The finds leaderboard is a top-level destination (no back arrow); sessions are reached from the shell's navigation. */
 @Composable
-fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit) {
+fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit, onOpenRockHelp: () -> Unit = {}) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-finds") { FindsViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)
     val rocks by rememberUpdatedState(onOpenRocks)
+    val rockHelp by rememberUpdatedState(onOpenRockHelp)
     val actions = remember(vm) {
         object : FindsActions by vm {
             override fun onOpen(id: Long) = open(id)
             override fun onOpenRocks() = rocks()
+            override fun onOpenRockHelp() = rockHelp()
         }
     }
     RecordsHost(deps, snackbar) {

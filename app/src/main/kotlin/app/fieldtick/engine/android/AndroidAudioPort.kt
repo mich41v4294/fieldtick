@@ -134,4 +134,8 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
         outputs?.onRockSettled(doseRateMicroSvH, backgroundRatio, relErrPct)
     }
     override fun setWatchCoverage(coverage: app.fieldtick.audio.WatchCoverage) { outputs?.setWatchCoverage(coverage) }
+
+    override fun onRockPrompt(prompt: app.fieldtick.audio.speech.RockPrompt) {
+        outputs?.onRockPrompt(prompt)
+    }
 }

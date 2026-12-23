@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Standard rock measurement (FieldTick Rock Protocol) on the leaderboards. -->
+    <string name="st_rock_standard">Standardní</string>
+    <string name="st_rocks_only_standard">Jen standardní</string>
+    <string name="st_rocks_hidden_non_standard">Skrytá nestandardní měření: %1$d</string>
+    <string name="st_rocks_show_all">Zobrazit vše</string>
+    <string name="st_rock_help">Jak měřit kámen</string>
+    <string name="st_rocks_no_standard_title">Zatím žádná standardní měření</string>
+    <string name="st_rock_geometry_specimens">Vzorky do ruky</string>
+    <string name="st_rock_geometry_outcrops">Výchozy</string>
+    <string name="st_rock_geometry_specimen">vzorek</string>
+    <string name="st_rock_geometry_outcrop">výchoz</string>
+</resources>

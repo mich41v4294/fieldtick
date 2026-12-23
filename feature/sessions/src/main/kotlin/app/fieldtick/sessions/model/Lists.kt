@@ -103,8 +103,8 @@ object Lists {
      * Rock ranking order (`RockDao` tie-breaks). SCORE ranks measurements with a known background first,
      * like `RockRanking.rank` (the SQL ordering does not).
      */
-    fun sortRocks(rocks: List<RockUi>, order: RockOrder, onlySettled: Boolean): List<RockUi> {
-        val r = if (onlySettled) rocks.filter { it.settled } else rocks
+    fun sortRocks(rocks: List<RockUi>, order: RockOrder, onlySettled: Boolean, onlyStandard: Boolean = false): List<RockUi> {
+        val r = rocks.filter { (!onlySettled || it.settled) && (!onlyStandard || it.compliant) }
         return when (order) {
             RockOrder.SCORE -> r.sortedWith(
                 compareByDescending<RockUi> { it.backgroundKnown }.thenByDescending { it.netMicroSvH }.thenByDescending { it.wallMs },
@@ -115,10 +115,28 @@ object Lists {
         }
     }
 
+    /**
+     * Leaderboard sections: standard measurements are ranked per protocol geometry (hand specimens and outcrops are
+     * never compared); otherwise one section ([RockSection.geometry] null).
+     */
+    fun rockSections(rocks: List<RockUi>, order: RockOrder, onlySettled: Boolean, onlyStandard: Boolean): List<RockSection> {
+        val sorted = sortRocks(rocks, order, onlySettled, onlyStandard)
+        if (!onlyStandard) return if (sorted.isEmpty()) emptyList() else listOf(RockSection(null, sorted))
+        val byGeometry = sorted.groupBy { it.geometry ?: GEOMETRY_SPECIMEN }
+        return listOf(GEOMETRY_SPECIMEN, GEOMETRY_OUTCROP).mapNotNull { g -> byGeometry[g]?.let { RockSection(g, it) } } +
+            byGeometry.filterKeys { it != GEOMETRY_SPECIMEN && it != GEOMETRY_OUTCROP }.map { (g, l) -> RockSection(g, l) }
+    }
+
+    const val GEOMETRY_SPECIMEN = "SPECIMEN"
+    const val GEOMETRY_OUTCROP = "OUTCROP"
+
     /** Value used for the leaderboard's score bars (0..1 of the best in the list). */
     fun barFraction(value: Double, best: Double): Float =
         if (!value.isFinite() || !best.isFinite() || best <= 0 || value <= 0) 0f else (value / best).coerceIn(0.0, 1.0).toFloat()
 }
+
+/** One ranked group of the rock leaderboard; [geometry] null = all measurements together. */
+data class RockSection(val geometry: String?, val rocks: List<RockUi>)
 
 /** What two finds were compared on. */
 enum class ComparisonBasis {

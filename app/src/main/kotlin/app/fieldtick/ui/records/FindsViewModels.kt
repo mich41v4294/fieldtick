@@ -105,11 +105,15 @@ class RockRankingViewModel(
     dispatchers: RecordsDispatchers = RecordsDispatchers(),
 ) : RecordsViewModel(appScope, dispatchers), RockRankingActions {
 
+    /** Rank only standard-protocol measurements (fair comparison); default on, not persisted. */
+    private val onlyStandard = kotlinx.coroutines.flow.MutableStateFlow(true)
+
     val state: StateFlow<RockRankingUiState> = combine(
         prefs.rockOrder.flatMapLatest { (order, settled) -> store.observeRocks(order.toSort(), settled).map { Triple(order, settled, it) } },
         store.observeFinds(FindSort.NEWEST).map { list -> list.associate { it.find.id to it.find } },
         store.settings,
-    ) { (order, settled, rocks), finds, settings ->
+        onlyStandard,
+    ) { (order, settled, rocks), finds, settings, standard ->
         RockRankingUiState(
             rocks = rocks.map { r ->
                 val f = r.findId?.let(finds::get)
@@ -121,6 +125,7 @@ class RockRankingViewModel(
             },
             order = order,
             onlySettled = settled,
+            onlyStandard = standard,
             loading = false,
             display = display(settings),
         )
@@ -132,6 +137,7 @@ class RockRankingViewModel(
 
     override fun onOrderChange(order: RockOrder) = prefs.setRockOrder(order, prefs.rockOrder.value.second)
     override fun onOnlySettledChange(onlySettled: Boolean) = prefs.setRockOrder(prefs.rockOrder.value.first, onlySettled)
+    override fun onOnlyStandardChange(onlyStandard: Boolean) { this.onlyStandard.value = onlyStandard }
 }
 
 // =================================================================================================

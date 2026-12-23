@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rw_title">Standardní měření kamene</string>
+    <string name="rw_protocol">FieldTick Rock Protocol v1</string>
+    <string name="rw_help">Jak měřit</string>
+    <string name="rw_back">Zpět</string>
+    <string name="rw_step_of">Krok %1$d z %2$d</string>
+    <string name="rw_step_prepare">Příprava</string>
+    <string name="rw_step_background">Pozadí</string>
+    <string name="rw_step_search">Nejaktivnější místo</string>
+    <string name="rw_step_measure">Měření</string>
+    <string name="rw_step_result">Výsledek</string>
+    <string name="rw_next">Další</string>
+    <string name="rw_not_connected">Žádná data z detektoru. Pro měření připojte detektor.</string>
+
+    <string name="rw_prepare_title">Pro všechny stejně</string>
+    <string name="rw_prepare_body">Výsledky jdou porovnat, jen když všichni měří stejně.</string>
+    <string name="rw_geometry_specimen">Vzorek do ruky</string>
+    <string name="rw_geometry_outcrop">Výchoz / balvan</string>
+    <string name="rw_geometry_specimen_hint">Volný kámen, který udržíte v ruce. Značku senzoru na jeho nejaktivnější místo.</string>
+    <string name="rw_geometry_outcrop_hint">Skalní plocha alespoň 50 cm. Položte na ni detektor naplocho.</string>
+    <string name="rw_check_case">Detektor je vyndaný z ochranného pouzdra</string>
+    <string name="rw_check_case_hint">Pouzdro přidá pár mm vzdálenosti a to při kontaktu výrazně mění údaj.</string>
+    <string name="rw_check_bag">Kámen je v tenkém igelitovém sáčku</string>
+    <string name="rw_check_bag_hint">Chrání detektor před prachem. Údaj nemění.</string>
+    <string name="rw_check_mark">Vím, kde je značka senzoru</string>
+    <string name="rw_check_mark_hint">Krystal je pod označeným místem na krabičce. Tímto místem se dotýkejte kamene.</string>
+    <string name="rw_case_on_warning">S pouzdrem se výsledek uloží, ale nebude v žebříčku.</string>
+
+    <string name="rw_bg_title">Pozadí</string>
+    <string name="rw_bg_body">Držte detektor tam, kde budete měřit, a stejně jako při měření. Všechny kameny alespoň 5 m daleko.</string>
+    <string name="rw_bg_ok">Pozadí změřeno před %1$s</string>
+    <string name="rw_bg_missing">Pozadí zatím není změřené</string>
+    <string name="rw_bg_auto">Jen automatický odhad — pro standardní měření nestačí</string>
+    <string name="rw_bg_stale">Pozadí je staré %1$s — změřte ho tady znovu</string>
+    <string name="rw_bg_measure">Změřit pozadí (%1$d s)</string>
+    <string name="rw_bg_again">Změřit znovu</string>
+    <string name="rw_bg_use">Použít</string>
+    <string name="rw_bg_skip">Přeskočit (nestandardní)</string>
+    <string name="rw_bg_capturing">Měřím pozadí…</string>
+    <string name="rw_cancel">Zrušit</string>
+
+    <string name="rw_search_title">Najděte nejaktivnější místo</string>
+    <string name="rw_search_body">Pomalu přejíždějte nad kamenem v sáčku značkou senzoru ke kameni. Řiďte se cvakáním a pruhem.</string>
+    <string name="rw_search_outcrop_body">Přejíždějte detektorem po skále a vyberte nejaktivnější rovné místo.</string>
+    <string name="rw_search_peak">Maximum %1$s cps</string>
+    <string name="rw_search_reset_peak">Vynulovat maximum</string>
+    <string name="rw_search_place">Přitiskněte značku senzoru na nejaktivnější místo a s ničím nehýbejte.</string>
+    <string name="rw_start_counting">Začít měřit</string>
+
+    <string name="rw_measure_warmup">Ustaluji…</string>
+    <string name="rw_measure_left">zbývá</string>
+    <string name="rw_measure_extending">Slabý kámen: měřím déle kvůli ±%1$d %%</string>
+    <string name="rw_measure_keep_still">Kámen ani detektor nehýbejte.</string>
+    <string name="rw_measure_counted">Změřeno %1$s z %2$s</string>
+    <string name="rw_stop_early">Ukončit dříve</string>
+    <string name="rw_stop_early_hint">Ukončení před 3 min = nestandardní měření.</string>
+    <string name="rw_repeat_badge">Opakované přiložení</string>
+
+    <string name="rw_result_net">čistá hodnota při kontaktu</string>
+    <string name="rw_result_standard">Standardní</string>
+    <string name="rw_result_non_standard">Nestandardní — mimo žebříček</string>
+    <string name="rw_result_checking">Kontroluji…</string>
+    <string name="rw_result_ratio">%1$s pozadí</string>
+    <string name="rw_result_netcps">%1$s ± %2$s cps čistých</string>
+    <string name="rw_result_counted">Měřeno %1$s · %2$s</string>
+    <string name="rw_result_spectrum">Spektrum</string>
+    <string name="rw_result_spectrum_pending">Čtu spektrum…</string>
+    <string name="rw_result_spectrum_none">Bez spektra (detektor neumí spektrometrii)</string>
+    <string name="rw_result_spectrum_disclaimer">Jen orientačně — není to laboratorní rozbor.</string>
+    <string name="rw_result_repeat_ok">Opakování souhlasí: %1$s</string>
+    <string name="rw_result_repeat_bad">Opakování se liší o %1$s — přiložení není opakovatelné</string>
+    <string name="rw_repeat">Přiložit znovu</string>
+    <string name="rw_open_find">Foto a poznámka</string>
+    <string name="rw_done">Hotovo</string>
+    <string name="rw_discard">Zahodit</string>
+    <string name="rw_notes">Poznámky</string>
+
+    <string name="rw_hint_none">Žádný zřetelný podpis K, U ani Th</string>
+    <string name="rw_hint_potassium">Převážně draslík (K-40)</string>
+    <string name="rw_hint_uranium">Uranová řada (Bi-214)</string>
+    <string name="rw_hint_thorium">Thoriová řada (Tl-208)</string>
+    <string name="rw_hint_uranium_thorium">Uran + thorium</string>
+    <string name="rw_hint_cesium">Cs-137 (umělý)</string>
+    <string name="rw_conf_insufficient">málo impulzů</string>
+    <string name="rw_conf_low">nízká jistota</string>
+    <string name="rw_conf_medium">střední jistota</string>
+    <string name="rw_conf_high">vysoká jistota</string>
+    <string name="rw_share">U %1$s · Th %2$s · K %3$s</string>
+
+    <string name="rw_flag_case_on">S pouzdrem</string>
+    <string name="rw_flag_background_unknown">Bez pozadí</string>
+    <string name="rw_flag_background_not_captured">Pozadí nezměřeno</string>
+    <string name="rw_flag_background_stale">Pozadí je staré</string>
+    <string name="rw_flag_too_short">Měřeno kratší dobu než 3 min</string>
+    <string name="rw_flag_moved">Pohyb během měření</string>
+    <string name="rw_flag_interrupted">Výpadky dat</string>
+    <string name="rw_flag_precision">Cílová přesnost nedosažena</string>
+    <string name="rw_flag_not_significant">Nad pozadím neprokazatelně</string>
+    <string name="rw_flag_high_rate">Velmi vysoká četnost (mrtvá doba)</string>
+    <string name="rw_flag_not_bagged">Bez sáčku</string>
+    <string name="rw_flag_spectrum_missing">Bez spektra</string>
+    <string name="rw_flag_off_hot_spot">Možná ne na nejaktivnějším místě</string>
+
+    <string name="rh_title">Jak měřit kámen</string>
+    <string name="rh_intro">Údaje při kontaktu silně závisí na tom, jak se detektor kamene dotýká. Postupujte podle těchto kroků, aby šla čísla všech porovnat.</string>
+    <string name="rh_s1_title">1 · Příprava</string>
+    <string name="rh_s1_body">Vyndejte detektor z pouzdra. Dejte kámen do tenkého igelitového sáčku. U drobivých a prašných minerálů použijte rukavice.</string>
+    <string name="rh_s2_title">2 · Pozadí, 1 min</string>
+    <string name="rh_s2_body">Na místě měření, kameny ≥ 5 m daleko, držte detektor stejně jako při měření. Opakujte každých 30 min nebo když se přesunete jinam.</string>
+    <string name="rh_s3_title">3 · Najděte nejaktivnější místo</string>
+    <string name="rh_s3_body">Pomalu přejíždějte nad kamenem značkou senzoru ke kameni. Vede vás cvakání a násobek pozadí.</string>
+    <string name="rh_s4_title">4 · Přiložte</string>
+    <string name="rh_s4_body">Přitiskněte značku senzoru naplocho na nejaktivnější místo. Na velké skále (≥ 50 cm) detektor položte naplocho — zvolte „Výchoz“.</string>
+    <string name="rh_s5_title">5 · Měřte 3 minuty</string>
+    <string name="rh_s5_body">Nehýbejte se. Aplikace měří alespoň 3 min, u slabých kamenů déle (max. 10 min), a uloží spektrum.</string>
+    <string name="rh_s6_title">6 · Opakujte (doporučeno)</string>
+    <string name="rh_s6_body">Zvedněte detektor, přiložte ho znovu na stejné místo a změřte znovu. Obě hodnoty by se měly lišit nejvýš asi o 20 %.</string>
+    <string name="rh_s7_title">7 · Uložte a porovnejte</string>
+    <string name="rh_s7_body">Přidejte fotku a poznámku. Žebříček používá čistý příkon v µSv/h při kontaktu ze standardních měření. Různé modely detektorů se shodují zhruba na 15 %. Vzorky a výchozy se spolu neporovnávají.</string>
+    <string name="rh_limits_title">Co kapesní detektor neumí</string>
+    <string name="rh_limits_body">Neurčí ppm uranu ani thoria — to vyžaduje kalibrační bloky a velký výchoz. Odhad izotopů je orientační. Malý vzorek vždy ukáže méně než velký kámen stejné kvality.</string>
+    <string name="rh_safety_title">Bezpečnost</string>
+    <string name="rh_safety_body">Při manipulaci nejezte a nekuřte. Umyjte si ruce. Vzorky skladujte v sáčcích, mimo ložnice a na větraném místě (radon). Aktivní vzorky nenoste v kapsách.</string>
+    <string name="rh_fig_specimen">Značka senzoru na nejaktivnějším místě vzorku v sáčku</string>
+    <string name="rh_fig_outcrop">Detektor naplocho na velké skále</string>
+    <string name="rh_start">Spustit standardní měření</string>
+    <string name="rw_stop">Ukončit</string>
+</resources>

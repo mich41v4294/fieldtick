@@ -75,6 +75,8 @@ import app.fieldtick.ui.onboarding.SafetyRoute
 import app.fieldtick.ui.records.FindDetailRoute
 import app.fieldtick.ui.records.FindsRoute
 import app.fieldtick.ui.records.RockRankingRoute
+import app.fieldtick.ui.rock.RockHelpRoute
+import app.fieldtick.ui.rock.RockWizardRoute
 import app.fieldtick.ui.records.SessionDetailRoute
 import app.fieldtick.ui.records.SessionsRoute
 import app.fieldtick.ui.records.SpectrumListRoute
@@ -227,6 +229,7 @@ private fun appEntryProvider(
                     onOpenDevice = { nav.navigateIn(Tab.SETTINGS, Route.Device) },
                     onNavigateTo = { f -> onMapFocus(f); nav.navigateIn(Tab.MAP, Route.Map) },
                     onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
+                    onOpenRockWizard = { nav.navigate(Route.RockWizard) },
                 )
             }
             entry<Route.Map> {
@@ -240,6 +243,7 @@ private fun appEntryProvider(
                     onOpenFind = { nav.navigate(Route.FindDetail(it)) },
                     onOpenRocks = { nav.navigate(Route.RockRanking) },
                     onOpenSessions = { nav.navigate(Route.Sessions) },
+                    onOpenRockHelp = { nav.navigate(Route.RockHelp()) },
                 )
             }
             entry<Route.Spectrum> {
@@ -285,6 +289,16 @@ private fun appEntryProvider(
             }
             entry<Route.RockRanking> {
                 RockRankingRoute(onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) })
+            }
+            entry<Route.RockWizard> {
+                RockWizardRoute(
+                    onClose = back,
+                    onOpenHelp = { nav.navigate(Route.RockHelp(canStart = false)) },
+                    onOpenFind = { nav.navigateIn(Tab.FINDS, Route.FindDetail(it)) },
+                )
+            }
+            entry<Route.RockHelp> { key ->
+                RockHelpRoute(onBack = back, onStart = if (key.canStart) ({ nav.navigate(Route.RockWizard) }) else null)
             }
             entry<Route.SpectrumSnapshot> { key ->
                 SpectrumRoute(snapshotId = key.snapshotId, onBack = back, onOpenSnapshots = { nav.navigate(Route.SpectrumList) })

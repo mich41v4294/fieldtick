@@ -27,6 +27,11 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import app.fieldtick.audio.speech.RockPrompt
+import app.fieldtick.signal.RockFlag
+import app.fieldtick.signal.RockGeometry
+import app.fieldtick.signal.RockProtocol
+import app.fieldtick.signal.RockProtocolSetup
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -312,6 +317,107 @@ class SurveyEngineTest {
         assertThat(h.state.rock.savedRockId).isEqualTo(1L)
         assertThat(h.state.rock.savedSpectrumId).isEqualTo(1L)
         if (System.getenv("FT_DEBUG") != null) println(h.state.log.joinToString("\n"))
+    }
+
+    @Test
+    fun standardRockMeasurementFollowsProtocolAndStoresMetadata() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.startStandardRockMeasurement(RockProtocolSetup(searchPeakCps = 320.0))
+        h.advance(500)
+        assertThat(h.state.rock.running).isTrue()
+        assertThat(h.state.rock.protocol).isNotNull()
+        assertThat(h.audio.rockPrompts).contains(RockPrompt.COUNTING)
+        h.field.cps = 300.0
+        // A quick measurement would settle in ~10 s; the protocol counts ≥ 180 s after warm-up.
+        h.advance(120_000)
+        assertThat(h.state.rock.running).isTrue()
+        repeat(120) { if (h.state.rock.running) h.advance(1_000) }
+        h.advance(5_000)
+        assertThat(h.state.rock.running).isFalse()
+        val rock = h.store.rocks.single()
+        assertThat(rock.protocolVersion).isEqualTo(RockProtocol.VERSION)
+        assertThat(rock.accumulatedS!!).isAtLeast(180.0)
+        assertThat(rock.geometry).isEqualTo("SPECIMEN")
+        assertThat(rock.caseOn).isFalse()
+        assertThat(rock.backgroundSource).isEqualTo("CAPTURED")
+        assertThat(rock.backgroundAgeS!!).isAtLeast(0.0)
+        assertThat(rock.searchPeakCps).isEqualTo(320.0)
+        assertThat(rock.spectrumId).isEqualTo(h.store.spectra.single().id)
+        assertThat(rock.compliant).isTrue()
+        assertThat(RockFlag.fromMask(rock.protocolFlags).filter { it.blocking }).isEmpty()
+        assertThat(h.state.rock.assessment!!.compliant).isTrue()
+        assertThat(h.state.rock.spectrumPending).isFalse()
+        assertThat(h.audio.rockPrompts).contains(RockPrompt.DONE)
+    }
+
+    @Test
+    fun standardMeasurementStoppedEarlyIsNotCompliantAndQuickOneHasNoProtocol() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.startStandardRockMeasurement(RockProtocolSetup(caseOn = true, supportsSpectrum = false))
+        h.field.cps = 300.0
+        h.advance(40_000)
+        h.engine.finishRockMeasurement()
+        h.advance(5_000)
+        val rock = h.store.rocks.single()
+        assertThat(rock.compliant).isFalse()
+        assertThat(RockFlag.fromMask(rock.protocolFlags)).containsAtLeast(RockFlag.TOO_SHORT, RockFlag.CASE_ON)
+        // No spectrum capability: no spectrum read, no SPECTRUM_MISSING.
+        assertThat(h.store.spectra).isEmpty()
+        assertThat(RockFlag.fromMask(rock.protocolFlags)).doesNotContain(RockFlag.SPECTRUM_MISSING)
+
+        h.engine.startRockMeasurement()
+        h.advance(30_000)
+        val quick = h.store.rocks.last()
+        assertThat(h.store.rocks).hasSize(2)
+        assertThat(quick.protocolVersion).isNull()
+        assertThat(quick.compliant).isFalse()
+    }
+
+    @Test
+    fun repeatStartedWhileThePreviousIsStillSavingKeepsItsProtocol() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.startStandardRockMeasurement(RockProtocolSetup())
+        h.field.cps = 300.0
+        h.advance(40_000)
+        // Stop, and start the repeat at once: the first save (find, rock, spectrum read) is still in flight.
+        h.engine.finishRockMeasurement()
+        h.engine.startStandardRockMeasurement(RockProtocolSetup(repeatOfRockId = 1))
+        h.advance(500)
+        assertThat(h.state.rock.running).isTrue()
+        assertThat(h.state.rock.protocol?.repeatOfRockId).isEqualTo(1L)
+        h.advance(5_000)
+        // The first save finishing must not clear the running repeat's protocol.
+        assertThat(h.state.rock.protocol?.repeatOfRockId).isEqualTo(1L)
+        h.advance(30_000)
+        h.engine.finishRockMeasurement()
+        h.advance(5_000)
+        assertThat(h.store.rocks).hasSize(2)
+        assertThat(h.store.rocks.map { it.protocolVersion }).containsExactly(1, 1)
+        assertThat(h.store.rocks[1].repeatOfRockId).isEqualTo(1L)
+        // Each has its own rock-only spectrum.
+        assertThat(h.store.spectra).hasSize(2)
+        assertThat(h.store.rocks.map { it.spectrumId }).containsExactly(1L, 2L)
+    }
+
+    @Test
+    fun watchRockButtonStartsStandardMeasurementWhileWizardIsArmed() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.armRockProtocol(RockProtocolSetup(geometry = RockGeometry.OUTCROP))
+        h.advance(500)
+        h.watch.onAction!!.invoke(WatchAction.START_ROCK_MEASUREMENT)
+        h.advance(500)
+        assertThat(h.state.rock.running).isTrue()
+        assertThat(h.state.rock.protocol?.geometry).isEqualTo(RockGeometry.OUTCROP)
+        h.engine.cancelRockMeasurement()
+        h.engine.armRockProtocol(null)
+        h.advance(500)
+        h.watch.onAction!!.invoke(WatchAction.START_ROCK_MEASUREMENT)
+        h.advance(500)
+        assertThat(h.state.rock.protocol).isNull()
     }
 
     @Test

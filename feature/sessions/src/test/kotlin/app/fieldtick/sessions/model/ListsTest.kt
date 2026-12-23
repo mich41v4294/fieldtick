@@ -66,6 +66,23 @@ class ListsTest {
         assertThat(Lists.sortRocks(FakeData.rocks, RockOrder.NEWEST, false).first().id).isEqualTo(13L)
     }
 
+    @Test fun rockStandardFilterKeepsOnlyCompliantProtocolMeasurements() {
+        val ids = Lists.sortRocks(FakeData.rocks, RockOrder.SCORE, onlySettled = false, onlyStandard = true).map { it.id }
+        assertThat(ids).containsExactly(11L, 13L).inOrder()
+        assertThat(Lists.sortRocks(FakeData.rocks, RockOrder.SCORE, onlySettled = false, onlyStandard = false)).hasSize(5)
+    }
+
+    @Test fun standardRocksAreRankedPerGeometry() {
+        val outcrop = FakeData.rockVojna.copy(protocolVersion = 1, compliant = true, geometry = "OUTCROP")
+        val sections = Lists.rockSections(FakeData.rocks + outcrop.copy(id = 99), RockOrder.SCORE, onlySettled = false, onlyStandard = true)
+        assertThat(sections.map { it.geometry }).containsExactly("SPECIMEN", "OUTCROP").inOrder()
+        assertThat(sections[0].rocks.map { it.id }).containsExactly(11L, 13L).inOrder()
+        assertThat(sections[1].rocks.map { it.id }).containsExactly(99L)
+        val all = Lists.rockSections(FakeData.rocks, RockOrder.SCORE, onlySettled = false, onlyStandard = false)
+        assertThat(all.single().geometry).isNull()
+        assertThat(all.single().rocks).hasSize(5)
+    }
+
     @Test fun barFraction() {
         assertThat(Lists.barFraction(1.0, 2.0)).isEqualTo(0.5f)
         assertThat(Lists.barFraction(-1.0, 2.0)).isEqualTo(0f)

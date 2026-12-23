@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Standard rock measurement: rank among standard (protocol-compliant) measurements. -->
+    <string name="ft_rock_standard_rank">#%1$d of %2$d standard measurements</string>
+</resources>

@@ -65,7 +65,17 @@ class FindDetailShotTest {
 
     @Config(qualifiers = "w412dp-h1000dp-xhdpi")
     @Test fun rock_ranking_dark_settled() = rule.snap("rock_ranking_dark_settled", dark = true) {
-        RockRankingScreen(RockRankingUiState(FakeData.rocks, RockOrder.RATIO, onlySettled = true), object : RockRankingActions {})
+        RockRankingScreen(RockRankingUiState(FakeData.rocks, RockOrder.RATIO, onlySettled = true, onlyStandard = false), object : RockRankingActions {})
+    }
+
+    @Config(qualifiers = "w412dp-h900dp-xhdpi")
+    @Test fun rock_ranking_all_measurements() = rule.snap("rock_ranking_all", dark = true) {
+        RockRankingScreen(RockRankingUiState(FakeData.rocks, RockOrder.SCORE, onlyStandard = false), object : RockRankingActions {})
+    }
+
+    @Config(qualifiers = "w412dp-h900dp-xhdpi")
+    @Test fun rock_ranking_only_non_standard_hidden() = rule.snap("rock_ranking_hidden") {
+        RockRankingScreen(RockRankingUiState(FakeData.rocks.filter { !it.compliant }, RockOrder.SCORE), object : RockRankingActions {})
     }
 
     @Config(qualifiers = "w412dp-h900dp-xhdpi")

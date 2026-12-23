@@ -155,7 +155,9 @@ class LiveViewModel(
         onOpenDevice: () -> Unit,
         onNavigateToDetector: (GeoFix?) -> Unit,
         onFixAlarmNotifications: () -> Unit = {},
+        onOpenRockWizard: () -> Unit = {},
     ): LiveActions = LiveActions(
+        onStartStandardRockMeasurement = onOpenRockWizard,
         onToggleHero = {
             viewModelScope.launch {
                 runCatching { updateSettings { s ->
@@ -253,7 +255,7 @@ class LiveViewModel(
 }
 
 /** [LiveRecords] over the data layer (off the main thread). */
-private class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
+internal class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
     override suspend fun rockRank(rockId: Long): Pair<Int, Int>? {
         val rocks = app.graph.dataAsync().rocks.observeRanking(RockSort.SCORE).first()
         val i = rocks.indexOfFirst { it.id == rockId }

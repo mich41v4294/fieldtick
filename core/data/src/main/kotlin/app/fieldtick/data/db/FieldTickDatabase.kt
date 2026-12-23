@@ -26,12 +26,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * ## History
  * - v1: initial schema.
  * - v2: `rock_measurements.backgroundKnown` (auto-migration; old rows derived in [Migration1To2]).
+ * - v3: standard rock protocol metadata on `rock_measurements` (protocolVersion, compliant, protocolFlags, geometry,
+ *   case/bag, durations, background source/age, spectrum id, isotope-window rates …). Purely additive
+ *   auto-migration: old rows read as quick, non-standard measurements (protocolVersion NULL, compliant 0).
  */
 @Database(
     entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class],
     version = FieldTickDatabase.VERSION,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = FieldTickDatabase.Migration1To2::class)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = FieldTickDatabase.Migration1To2::class),
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class FieldTickDatabase : RoomDatabase() {
@@ -53,10 +59,10 @@ abstract class FieldTickDatabase : RoomDatabase() {
     }
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val NAME = "fieldtick.db"
 
-        /** Manual migrations, in order (v1 → v2 is an [AutoMigration], so none yet). */
+        /** Manual migrations, in order (v1 → v2 → v3 are [AutoMigration]s, so none yet). */
         val MIGRATIONS: Array<Migration> = emptyArray()
 
         /** Builds the on-disk database (WAL). Call once per process; see [app.fieldtick.data.FieldTickData]. */

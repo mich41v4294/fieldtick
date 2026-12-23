@@ -40,6 +40,20 @@ class RockRepository internal constructor(
 
     suspend fun get(id: Long): RockMeasurement? = withContext(io) { dao.get(id) }
 
+    /** Updates a stored measurement (e.g. protocol metadata once its spectrum is saved). Keeps the find link. */
+    suspend fun update(m: RockMeasurement) = withContext(io) { dao.update(m) }
+
+    /**
+     * 1-based rank of [id] by score (known background first, like the leaderboard) and the number ranked, among
+     * all measurements or — [onlyCompliant] — standard-protocol ones of the same [geometry] (specimens and outcrops
+     * are never ranked together); null when [id] is not among them.
+     */
+    suspend fun rank(id: Long, onlyCompliant: Boolean, geometry: String? = null): Pair<Int, Int>? = withContext(io) {
+        val all = dao.rankingSnapshot(onlyCompliant, geometry)
+        val i = all.indexOfFirst { it.id == id }
+        if (i < 0) null else (i + 1) to all.size
+    }
+
     fun observeRanking(sort: RockSort = RockSort.SCORE, onlySettled: Boolean = false): Flow<List<RockMeasurement>> = when (sort) {
         RockSort.SCORE -> dao.observeByScore(onlySettled)
         RockSort.CONTACT_DOSE -> dao.observeByContactDose(onlySettled)

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
@@ -49,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +73,7 @@ interface RockRankingActions {
     fun onBack() {}
     fun onOrderChange(order: RockOrder) {}
     fun onOnlySettledChange(onlySettled: Boolean) {}
+    fun onOnlyStandardChange(onlyStandard: Boolean) {}
 
     /** Tapped a measurement linked to a find. */
     fun onOpenFind(findId: Long) {}
@@ -83,7 +86,11 @@ interface RockRankingActions {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, modifier: Modifier = Modifier) {
-    val rocks = remember(state.rocks, state.order, state.onlySettled) { Lists.sortRocks(state.rocks, state.order, state.onlySettled) }
+    val sections = remember(state.rocks, state.order, state.onlySettled, state.onlyStandard) {
+        Lists.rockSections(state.rocks, state.order, state.onlySettled, state.onlyStandard)
+    }
+    val rocks = sections.flatMap { it.rocks }
+    val hidden = if (state.onlyStandard) Lists.sortRocks(state.rocks, state.order, state.onlySettled).size - rocks.size else 0
     // Bars scale to the best *comparable* result: no-background rocks ("net" is really gross) don't set the scale.
     val scaleSet = if (state.order == RockOrder.SCORE || state.order == RockOrder.NEWEST) rocks.filter { it.backgroundKnown }.ifEmpty { rocks } else rocks
     val best = scaleSet.maxOfOrNull { barValue(it, state.order) } ?: 0.0
@@ -110,20 +117,41 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
                 state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                 }
+                rocks.isEmpty() && hidden > 0 -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(
+                        Icons.Rounded.Verified,
+                        stringResource(R.string.st_rocks_no_standard_title),
+                        stringResource(R.string.st_rocks_hidden_non_standard, hidden),
+                        action = { TextButton(onClick = { actions.onOnlyStandardChange(false) }) { Text(stringResource(R.string.st_rocks_show_all)) } },
+                    )
+                }
                 rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(Icons.Rounded.Diamond, stringResource(R.string.st_rocks_empty_title), stringResource(R.string.st_rocks_empty_body))
                 }
             }
-            items(rocks.withIndex().toList(), key = { it.value.id }) { (i, r) ->
-                RockRow(
-                    rock = r,
-                    rank = i + 1,
-                    order = state.order,
-                    fraction = Lists.barFraction(barValue(r, state.order), best),
-                    best = best,
-                    onClick = r.findId?.let { id -> { actions.onOpenFind(id) } },
-                    modifier = Modifier.animateItem(),
-                )
+            for (section in sections) {
+                section.geometry?.let { g ->
+                    item(key = "section-$g", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            stringResource(if (g == Lists.GEOMETRY_OUTCROP) R.string.st_rock_geometry_outcrops else R.string.st_rock_geometry_specimens),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp).semantics { heading() },
+                        )
+                    }
+                }
+                // Ranks restart per section: specimens and outcrops are separate leaderboards.
+                items(section.rocks.withIndex().toList(), key = { it.value.id }) { (i, r) ->
+                    RockRow(
+                        rock = r,
+                        rank = i + 1,
+                        order = state.order,
+                        fraction = Lists.barFraction(barValue(r, state.order), best),
+                        best = best,
+                        onClick = r.findId?.let { id -> { actions.onOpenFind(id) } },
+                        modifier = Modifier.animateItem(),
+                    )
+                }
             }
         }
     }
@@ -160,10 +188,18 @@ private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
         item { VerticalDivider(Modifier.height(32.dp).padding(horizontal = 4.dp)) }
         item {
             FilterChip(
+                selected = state.onlyStandard,
+                onClick = { actions.onOnlyStandardChange(!state.onlyStandard) },
+                label = { Text(stringResource(R.string.st_rocks_only_standard)) },
+                leadingIcon = { Icon(Icons.Rounded.Verified, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
+        item {
+            FilterChip(
                 selected = state.onlySettled,
                 onClick = { actions.onOnlySettledChange(!state.onlySettled) },
                 label = { Text(stringResource(R.string.st_rocks_only_settled)) },
-                leadingIcon = { Icon(Icons.Rounded.Verified, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                leadingIcon = { Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) },
             )
         }
     }
@@ -243,9 +279,10 @@ private fun RockRow(
                     listOf(
                         rock.deviceModel.ifBlank { "?" },
                         SessionFormat.sigma(rock.significance, locale),
+                        rock.geometry?.let { stringResource(if (it == Lists.GEOMETRY_OUTCROP) R.string.st_rock_geometry_outcrop else R.string.st_rock_geometry_specimen) },
                         SessionFormat.duration((rock.durationS * 1000).toLong()),
                         SessionFormat.date(rock.wallMs, locale, zone),
-                    ).joinToString(" · "),
+                    ).filterNotNull().joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

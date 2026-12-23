@@ -124,17 +124,18 @@ object FakeData {
     private fun rock(
         id: Long, findId: Long?, wallMs: Long, net: Double, sigma: Double, ratio: Double?, k: Double,
         model: String, serial: String, settled: Boolean = true, bgCps: Double = 0.14 * k, durationS: Double = 94.0,
-        findName: String? = null, photo: PhotoRef? = null,
+        findName: String? = null, photo: PhotoRef? = null, standard: Boolean = false,
     ) = RockUi(
         id = id, findId = findId, wallMs = wallMs, durationS = durationS, netMicroSvH = net, netMicroSvHSigma = sigma,
         grossCps = net * k + bgCps, netCps = net * k, netCpsSigma = sigma * k, backgroundCps = bgCps,
         ratio = ratio, ratioSigma = ratio?.let { it * 0.04 }, contactMicroSvH = net + 0.14, deviceModel = model,
         deviceSerial = serial, cpsPerMicroSvH = k, settled = settled, score = net, findName = findName, findPhoto = photo,
+        protocolVersion = if (standard) 1 else null, compliant = standard, geometry = if (standard) "SPECIMEN" else null,
     )
 
-    val rockJachymov = rock(11, 101, at(2026, 12, 19, 11, 59), 1.84, 0.06, 14.1, 77.0, "RC-110", "RC-110-000001", findName = "Smolinec s autunitem", photo = photoJachymov)
+    val rockJachymov = rock(11, 101, at(2026, 12, 19, 11, 59), 1.84, 0.06, 14.1, 77.0, "RC-110", "RC-110-000001", findName = "Smolinec s autunitem", photo = photoJachymov, standard = true)
     val rockVojna = rock(12, 102, at(2026, 12, 13, 11, 2), 0.62, 0.04, 6.6, 77.0, "RC-110", "RC-110-000001", findName = "Uranová ruda – Vojna", photo = photoVojna)
-    val rockPetr = rock(13, 103, at(2026, 12, 19, 12, 40), 1.79, 0.09, 13.8, 30.0, "RC-103", "RC-103-011208", durationS = 180.0, findName = "Petrův vzorek – Krásno", photo = photoPetr)
+    val rockPetr = rock(13, 103, at(2026, 12, 19, 12, 40), 1.79, 0.09, 13.8, 30.0, "RC-103", "RC-103-011208", durationS = 180.0, findName = "Petrův vzorek – Krásno", photo = photoPetr, standard = true)
     val rockShort = rock(14, null, at(2026, 11, 7, 14, 30), 0.95, 0.21, 7.1, 77.0, "RC-110", "RC-110-000001", settled = false, durationS = 22.0)
     val rockNoBg = rock(15, null, at(2026, 11, 7, 15, 10), 0.40, 0.05, null, 77.0, "RC-110", "RC-110-000001", bgCps = 0.0)
 

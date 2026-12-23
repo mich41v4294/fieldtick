@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Standard rock measurement (FieldTick Rock Protocol) on the leaderboards. -->
+    <string name="st_rock_standard">Standard</string>
+    <string name="st_rocks_only_standard">Standard only</string>
+    <string name="st_rocks_hidden_non_standard">%1$d non-standard measurement(s) hidden</string>
+    <string name="st_rocks_show_all">Show all</string>
+    <string name="st_rock_help">How to measure a rock</string>
+    <string name="st_rocks_no_standard_title">No standard measurements yet</string>
+    <string name="st_rock_geometry_specimens">Hand specimens</string>
+    <string name="st_rock_geometry_outcrops">Outcrops</string>
+    <string name="st_rock_geometry_specimen">specimen</string>
+    <string name="st_rock_geometry_outcrop">outcrop</string>
+</resources>

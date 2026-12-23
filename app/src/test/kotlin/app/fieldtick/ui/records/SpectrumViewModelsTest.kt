@@ -1,0 +1,255 @@
+package app.fieldtick.ui.records
+
+import app.fieldtick.R
+import app.fieldtick.export.SpectrumXmlReader
+import app.fieldtick.spectrum.SpectrumAnalysis
+import app.fieldtick.spectrum.SpectrumExportFormat
+import app.fieldtick.spectrum.SpectrumSource
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpectrumViewModelsTest : RecordsTestBase() {
+    private val device = FakeSpectrumDevice()
+    private var analyses = 0
+    private val analyzer = SpectrumAnalyzer { s, b, sub -> analyses++; SpectrumAnalysis.analyze(s, b, sub) }
+
+    private fun TestScope.vm(
+        snapshotId: Long? = null,
+        prefs: RecordsPrefs = MemoryRecordsPrefs(SpectrumPrefs(autoRefreshS = 10)),
+    ) = SpectrumViewModel(snapshotId, store, device, prefs, files, app, dispatchers, analyzer, SpectrumLabels(), clock = { T0 })
+        .also { track(it, it.state) }
+
+    /** Lets already-due work run (never `advanceUntilIdle`: the refresh loop never idles). */
+    private fun TestScope.settle() { runCurrent() }
+
+    @Test fun liveRefreshBumpsVersionAndAnalysesOncePerVersion() = test {
+        device.connect()
+        store.addSpectrum(snapshot(name = "Garden", isBackground = true, endWallMs = T0 - 1))
+        val vm = vm()
+        settle()
+        // Not visible yet: the detector is not polled.
+        assertThat(device.reads).isEqualTo(0)
+        assertThat(vm.state.value.background).isNotNull()
+
+        vm.setVisible(true)
+        settle()
+        assertThat(device.reads).isEqualTo(1)
+        var s = vm.state.value
+        assertThat(s.live).isTrue()
+        assertThat(s.deviceLabel).isEqualTo("RC-110 · RC-110-000123")
+        assertThat(s.spectrum!!.version).isEqualTo(1)
+        assertThat(s.analysis!!.basedOnVersion).isEqualTo(1)
+        assertThat(s.analysis!!.hintBackgroundSubtracted).isTrue()
+        assertThat(analyses).isEqualTo(1)
+        assertThat(vm.analysisRuns).isEqualTo(1)
+
+        advanceTimeBy(10_001)
+        settle()
+        s = vm.state.value
+        assertThat(device.reads).isEqualTo(2)
+        assertThat(s.spectrum!!.version).isEqualTo(2)
+        assertThat(s.analysis!!.basedOnVersion).isEqualTo(2)
+        assertThat(analyses).isEqualTo(2)
+
+        // View changes that don't affect the analysis don't re-run it; subtraction does (once).
+        vm.onViewChange(s.view.copy(smooth = true, showPeaks = false))
+        settle()
+        assertThat(analyses).isEqualTo(2)
+        vm.onViewChange(vm.state.value.view.copy(subtractBackground = true))
+        settle()
+        assertThat(analyses).isEqualTo(3)
+        assertThat(vm.state.value.analysis!!.peaksBackgroundSubtracted).isTrue()
+
+        // Hidden: polling stops.
+        vm.setVisible(false)
+        advanceTimeBy(60_000)
+        settle()
+        assertThat(device.reads).isEqualTo(2)
+
+        // Visible but disconnected: not live, no polling.
+        device.disconnect()
+        vm.setVisible(true)
+        advanceTimeBy(30_000)
+        settle()
+        assertThat(device.reads).isEqualTo(2)
+        assertThat(vm.state.value.live).isFalse()
+        vm.setVisible(false)
+    }
+
+    @Test fun truncatedAndEmptyReadsAreHandled() = test {
+        device.connect()
+        val vm = vm()
+        vm.setVisible(true)
+        settle()
+        assertThat(vm.state.value.spectrum!!.version).isEqualTo(1)
+        device.next = { _, _ -> Result.success(FakeSpectrumDevice.spectrum(truncated = true)) }
+        advanceTimeBy(10_001); settle()
+        assertThat(vm.state.value.spectrum!!.version).isEqualTo(1) // kept the last good one
+        device.next = { _, _ -> Result.success(FakeSpectrumDevice.spectrum(durationS = 0)) }
+        advanceTimeBy(10_001); settle()
+        assertThat(vm.state.value.spectrum).isNull() // right after a reset
+        assertThat(vm.state.value.analysis).isNull()
+        device.next = { _, _ -> Result.failure(IllegalStateException("link busy")) }
+        advanceTimeBy(10_001); settle()
+        advanceTimeBy(10_001); settle()
+        // One snackbar for a run of failures, not one per poll.
+        assertThat(effects.filterIsInstance<RecordsEffect.Message>().count { it.res == R.string.rec_spectrum_read_failed }).isEqualTo(1)
+        vm.setVisible(false)
+    }
+
+    @Test fun sourceAndRefreshPrefsDriveTheLoop() = test {
+        device.connect()
+        val accumulatedFlags = mutableListOf<Boolean>()
+        device.next = { acc, n -> accumulatedFlags += acc; Result.success(FakeSpectrumDevice.spectrum(durationS = 10L * n)) }
+        val prefs = MemoryRecordsPrefs(SpectrumPrefs(autoRefreshS = 0))
+        val vm = vm(prefs = prefs)
+        vm.setVisible(true)
+        settle()
+        advanceTimeBy(60_000); settle()
+        assertThat(device.reads).isEqualTo(1) // paused: one read on entry only
+        vm.onSourceChange(SpectrumSource.SINCE_RESET)
+        settle()
+        assertThat(accumulatedFlags).containsExactly(true, false).inOrder()
+        assertThat(vm.state.value.source).isEqualTo(SpectrumSource.SINCE_RESET)
+        vm.onAutoRefreshChange(5)
+        settle()
+        advanceTimeBy(5_001); settle()
+        assertThat(device.reads).isEqualTo(4)
+        vm.setVisible(false)
+    }
+
+    @Test fun resetAndSaveSnapshot() = test {
+        device.connect()
+        val vm = vm()
+        vm.setVisible(true)
+        settle()
+        // Accumulated view: what is shown is saved (the engine command would read the since-reset spectrum).
+        vm.onSaveSnapshot("  ", markAsBackground = false)
+        settle()
+        val saved = store.spectra.value.values.single()
+        assertThat(saved.counts).isEqualTo(FakeSpectrumDevice.counts(1))
+        assertThat(saved.deviceSerial).isEqualTo("RC-110-000123")
+        assertThat(saved.name).startsWith("Spectrum ")
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_saved)
+
+        vm.onSourceChange(SpectrumSource.SINCE_RESET)
+        settle()
+        vm.onSaveSnapshot("Garden bg", markAsBackground = true)
+        settle()
+        assertThat(device.saved).containsExactly("Garden bg" to true)
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_saved_background)
+
+        vm.onResetSpectrum()
+        settle()
+        assertThat(device.resets).isEqualTo(1)
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_reset_done)
+        assertThat(vm.state.value.busy).isFalse()
+        vm.setVisible(false)
+    }
+
+    @Test fun snapshotViewUsesBackgroundExceptForTheBackgroundItself() = test {
+        val bg = store.addSpectrum(snapshot(name = "Garden", isBackground = true, endWallMs = T0))
+        val rock = store.addSpectrum(snapshot(name = "Monazite", scale = 4, endWallMs = T0 + 600_000))
+        val vmRock = vm(snapshotId = rock)
+        settle()
+        val s = vmRock.state.value
+        assertThat(s.live).isFalse()
+        assertThat(s.spectrum!!.label).isEqualTo("Monazite")
+        assertThat(s.background!!.id).isEqualTo("bg-$bg")
+        assertThat(s.analysis).isNotNull()
+        assertThat(device.reads).isEqualTo(0)
+        vmRock.onResetSpectrum()
+        vmRock.onSaveSnapshot("x", false)
+        settle()
+        assertThat(device.resets).isEqualTo(0)
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_spectrum_live_only)
+
+        val vmBg = vm(snapshotId = bg)
+        settle()
+        assertThat(vmBg.state.value.spectrum).isNotNull()
+        assertThat(vmBg.state.value.background).isNull()
+    }
+
+    @Test fun exportsParseBack() = test {
+        store.addSpectrum(snapshot(name = "Garden", isBackground = true, endWallMs = T0))
+        val rock = store.addSpectrum(snapshot(name = "Monazite", scale = 4, endWallMs = T0 + 600_000))
+        val vm = vm(snapshotId = rock)
+        settle()
+
+        vm.onExport(SpectrumExportFormat.RADIACODE_XML)
+        settle()
+        val xmlFile = lastEffect<RecordsEffect.SaveFile>().file
+        val parsed = SpectrumXmlReader.read(xmlFile.inputStream())
+        assertThat(parsed.counts).isEqualTo(FakeSpectrumDevice.counts(4))
+        assertThat(parsed.serial).isEqualTo("RC-110-000123")
+        assertThat(parsed.background).isNotNull()
+
+        vm.onExport(SpectrumExportFormat.N42)
+        settle()
+        val n42 = xml(lastEffect<RecordsEffect.SaveFile>().file)
+        assertThat(n42.documentElement.localName).isEqualTo("RadInstrumentData")
+        assertThat(n42.getElementsByTagNameNS("*", "ChannelData").length).isAtLeast(1)
+
+        vm.onExport(SpectrumExportFormat.CSV)
+        settle()
+        val rows = lastEffect<RecordsEffect.SaveFile>().file.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+        assertThat(rows.first()).isEqualTo("channel,energy_kev,counts,background_counts")
+        assertThat(rows).hasSize(1025)
+        assertThat(rows[241].split(',')[2].toLong()).isEqualTo(FakeSpectrumDevice.counts(4)[240])
+
+        vm.onShare()
+        settle()
+        assertThat(lastEffect<RecordsEffect.ShareFile>().mime).isEqualTo("text/xml")
+        assertThat(vm.state.value.busy).isFalse()
+    }
+
+    @Test fun listCompareBackgroundRenameDelete() = test {
+        val a = store.addSpectrum(snapshot(name = "Garden", isBackground = true, endWallMs = T0))
+        val b = store.addSpectrum(snapshot(name = "", endWallMs = T0 + 1_000))
+        val prefs = MemoryRecordsPrefs()
+        val list = SpectrumListViewModel(store, prefs, files, app, dispatchers, SpectrumLabels(), java.time.ZoneOffset.UTC)
+            .also { track(it, it.state) }
+        settle()
+        var items = list.state.value.items
+        assertThat(items.map { it.id }).containsExactly(b.toString(), a.toString()).inOrder()
+        assertThat(items.first().name).startsWith("Spectrum ")
+        assertThat(items.first { it.id == a.toString() }.isBackground).isTrue()
+        assertThat(items.first().hint).isNotNull()
+
+        list.onToggleCompare(b.toString())
+        settle()
+        assertThat(prefs.spectrum.value.compareId).isEqualTo(b)
+        assertThat(list.state.value.items.first { it.id == b.toString() }.isCompared).isTrue()
+
+        // The live/snapshot screen shows the compare overlay picked in the list.
+        val live = vm(prefs = prefs)
+        settle()
+        assertThat(live.state.value.compare!!.id).isEqualTo("cmp-$b")
+        live.onClearCompare()
+        settle()
+        assertThat(prefs.spectrum.value.compareId).isNull()
+        list.onToggleCompare(b.toString())
+
+        list.onSetBackground(b.toString())
+        list.onRename(a.toString(), " Old garden ")
+        settle()
+        items = list.state.value.items
+        assertThat(items.first { it.id == b.toString() }.isBackground).isTrue()
+        assertThat(items.first { it.id == a.toString() }.isBackground).isFalse()
+        assertThat(items.first { it.id == a.toString() }.name).isEqualTo("Old garden")
+
+        list.onExport(a.toString(), SpectrumExportFormat.N42)
+        settle()
+        assertThat(lastEffect<RecordsEffect.SaveFile>().file.name).endsWith(".n42")
+
+        list.onDelete(b.toString())
+        settle()
+        assertThat(store.spectra.value).doesNotContainKey(b)
+        assertThat(prefs.spectrum.value.compareId).isNull()
+    }
+}

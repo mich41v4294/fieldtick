@@ -1,0 +1,213 @@
+package app.fieldtick.ui.records
+
+import android.graphics.Bitmap
+import app.fieldtick.R
+import app.fieldtick.data.db.RockMeasurement
+import app.fieldtick.export.CoordinateBlur
+import app.fieldtick.export.FindCard
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.sessions.card.FindCardFormat
+import app.fieldtick.sessions.card.FindCardRequest
+import app.fieldtick.sessions.card.FindCardStyle
+import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.FindExportFormat
+import app.fieldtick.sessions.model.FindOrder
+import app.fieldtick.sessions.model.PhotoRef
+import app.fieldtick.sessions.model.RockOrder
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import org.junit.Test
+import org.w3c.dom.Element
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FindViewModelsTest : RecordsTestBase() {
+    private var renders = 0
+
+    private fun TestScope.detail(id: Long) = FindDetailViewModel(
+        id, store, files, app, dispatchers, ZoneOffset.UTC,
+        renderCard = { renders++; Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888) },
+        hintText = { "hint:${it.hint}" },
+    )
+
+    private fun rock(findId: Long?, score: Double, settled: Boolean = true, wallMs: Long = T0) = RockMeasurement(
+        findId = findId, wallMs = wallMs, durationS = 120.0, netCps = score * 77, netCpsSigma = 3.0, grossCps = score * 77 + 15,
+        backgroundCps = 15.0, ratio = (score * 77 + 15) / 15, contactMicroSvH = score + 0.13, peakCps = score * 90,
+        deviceSerial = "RC-103-000555", deviceModel = "RadiaCode-103", cpsPerMicroSvH = 30.0, settled = settled, score = score,
+    )
+
+    @Test fun detailMapsFindRockSpectrumAndSession() = test {
+        val sid = store.addSession(session(), walk())
+        val fid = store.addFind(find(sid))
+        val primary = store.addRock(rock(fid, 2.5, wallMs = T0 + 2))
+        store.addRock(rock(fid, 1.0, wallMs = T0 + 1).copy(id = 0)).also { store.finds.value[fid]!!.let { f -> store.finds.value = store.finds.value + (fid to f.copy(rockMeasurementId = primary)) } }
+        store.addSpectrum(snapshot(name = "bg", isBackground = true, endWallMs = T0))
+        val spId = store.addSpectrum(snapshot(name = "rock", scale = 3, endWallMs = T0 + 30_000).copy(findId = fid))
+        store.finds.value = store.finds.value + (fid to store.finds.value[fid]!!.copy(spectrumId = spId))
+
+        val vm = track(detail(fid)).also { track(it, it.state, it.mapFind) }
+        advanceUntilIdle()
+        val s = vm.state.value
+        val f = s.find!!
+        assertThat(f.name).isEqualTo("Uraninite?")
+        assertThat(f.sessionName).isEqualTo("Svornost dump")
+        assertThat(f.rock!!.id).isEqualTo(primary)
+        // Contract: RockMeasurement.score is the net µSv/h (what the engine stores) and the UI shows it as such.
+        assertThat(f.rock!!.netMicroSvH).isEqualTo(2.5)
+        assertThat(f.deviceModel).isEqualTo("RC-103")
+        assertThat(s.otherRocks.map { it.netMicroSvH }).containsExactly(1.0)
+        assertThat(s.spectrum!!.spectrumId).isEqualTo(spId)
+        assertThat(s.spectrum!!.hint).startsWith("hint:")
+        assertThat(vm.mapFind.value!!.id).isEqualTo(fid.toString())
+        assertThat(s.loading).isFalse()
+    }
+
+    @Test fun pickedAndCapturedPhotosAreStoredAndRemoved() = test {
+        val fid = store.addFind(find(null))
+        val vm = track(detail(fid)).also { track(it, it.state) }
+        advanceUntilIdle()
+
+        val bytes = ByteArray(2048) { it.toByte() }
+        vm.onPhotoPicked("image/png") { ByteArrayInputStream(bytes) }
+        advanceUntilIdle()
+        val name = store.finds.value[fid]!!.photoPaths.single()
+        assertThat(name).endsWith(".png")
+        val file = files.photoFile(name)
+        assertThat(file.readBytes()).isEqualTo(bytes)
+        assertThat(vm.state.value.find!!.photos.single().path).isEqualTo(file.absolutePath)
+
+        // Camera: success attaches, cancel deletes the reserved file.
+        val shot = files.newPhotoFile("find").apply { writeBytes(bytes) }
+        vm.onPhotoCaptured(shot, success = true)
+        val cancelled = files.newPhotoFile("find").apply { writeBytes(ByteArray(0)) }
+        vm.onPhotoCaptured(cancelled, success = false)
+        advanceUntilIdle()
+        assertThat(store.finds.value[fid]!!.photoPaths).containsExactly(name, shot.name).inOrder()
+        assertThat(cancelled.exists()).isFalse()
+
+        vm.onRemovePhoto(PhotoRef(file.absolutePath))
+        advanceUntilIdle()
+        assertThat(file.exists()).isFalse()
+        assertThat(store.finds.value[fid]!!.photoPaths).containsExactly(shot.name)
+
+        // An unreadable pick reports an error and leaves no stray file.
+        val before = files.photosDir.listFiles()!!.size
+        vm.onPhotoPicked("image/jpeg") { null }
+        advanceUntilIdle()
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(R.string.rec_error_photo)
+        assertThat(files.photosDir.listFiles()!!.size).isEqualTo(before)
+    }
+
+    @Test fun exportsAreBlurredAndValid() = test {
+        val fid = store.addFind(find(null))
+        val vm = track(detail(fid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val f = store.finds.value[fid]!!
+        val b = CoordinateBlur.blur(f.lat!!, f.lon!!, 1000)
+
+        vm.onExport(FindExportFormat.GPX, ExportTarget.SHARE, blurMeters = 1000)
+        advanceUntilIdle()
+        val gpx = lastEffect<RecordsEffect.ShareFile>()
+        assertThat(gpx.mime).isEqualTo(FindExportFormat.GPX.mime)
+        val wpt = xml(gpx.file).getElementsByTagNameNS("*", "wpt").item(0) as Element
+        assertThat(wpt.getAttribute("lat").toDouble()).isWithin(1e-7).of(b.lat)
+        assertThat(wpt.getAttribute("lon").toDouble()).isWithin(1e-7).of(b.lon)
+        assertThat(gpx.file.readText()).doesNotContain(String.format(java.util.Locale.ROOT, "%.5f", f.lat!!))
+        assertThat(store.finds.value[fid]!!.sharedAt).isNotNull()
+
+        vm.onExport(FindExportFormat.KML, ExportTarget.SAVE, blurMeters = 1000)
+        advanceUntilIdle()
+        val kml = lastEffect<RecordsEffect.SaveFile>()
+        val coords = xml(kml.file).getElementsByTagNameNS("*", "coordinates").item(0).textContent.trim().split(',')
+        assertThat(coords[0].toDouble()).isWithin(1e-7).of(b.lon)
+        assertThat(coords[1].toDouble()).isWithin(1e-7).of(b.lat)
+
+        // Exact export for the user's own use.
+        vm.onExport(FindExportFormat.GPX, ExportTarget.SAVE, blurMeters = 0)
+        advanceUntilIdle()
+        val exact = xml(lastEffect<RecordsEffect.SaveFile>().file).getElementsByTagNameNS("*", "wpt").item(0) as Element
+        assertThat(exact.getAttribute("lat").toDouble()).isWithin(1e-7).of(f.lat!!)
+    }
+
+    @Test fun shareCardRendersOffMainWritesPngAndMarksShared() = test {
+        val fid = store.addFind(find(null))
+        val vm = track(detail(fid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val card = FindCard("Uraninite?", "11.7", "µSv/h", "×90", null, "RC-110", "2025-12-22", null, AlarmLevel.WARNING, "FieldTick")
+        vm.onShareCard(FindCardRequest(fid, null, FindCardFormat.entries.first(), card, FindCardStyle(), includesPlace = false))
+        advanceUntilIdle()
+        val share = lastEffect<RecordsEffect.ShareFile>()
+        assertThat(renders).isEqualTo(1)
+        assertThat(share.mime).isEqualTo("image/png")
+        assertThat(share.file.name).endsWith(".png")
+        assertThat(share.file.length()).isGreaterThan(0L)
+        assertThat(store.finds.value[fid]!!.sharedAt).isNotNull()
+    }
+
+    @Test fun editsPrivacyBlurAndDelete() = test {
+        val fid = store.addFind(find(null).copy(photoPaths = listOf(files.newPhotoFile().apply { writeText("x") }.name)))
+        val photo = files.photoFile(store.finds.value[fid]!!.photoPaths.single())
+        val vm = track(detail(fid)).also { track(it, it.state) }
+        vm.onRename(" Torbernite ", " crust ")
+        vm.onSetPrivate(false)
+        vm.onBlurChange(100)
+        advanceUntilIdle()
+        val s = vm.state.value
+        assertThat(s.find!!.name).isEqualTo("Torbernite")
+        assertThat(s.find!!.note).isEqualTo("crust")
+        assertThat(s.find!!.isPrivate).isFalse()
+        assertThat(s.blurMeters).isEqualTo(100)
+        assertThat(store.settingsFlow.value.sharing.blurMeters).isEqualTo(100)
+
+        vm.onOpenUrl("https://mapa.zhavamista.cz/")
+        advanceUntilIdle()
+        assertThat(lastEffect<RecordsEffect.OpenUrl>().url).isEqualTo("https://mapa.zhavamista.cz/")
+
+        vm.onDelete()
+        advanceUntilIdle()
+        assertThat(effects.last()).isEqualTo(RecordsEffect.Back)
+        assertThat(store.finds.value).isEmpty()
+        assertThat(photo.exists()).isFalse()
+    }
+
+    @Test fun leaderboardMapsAndPersistsOrder() = test {
+        val sid = store.addSession(session())
+        val a = store.addFind(find(sid, "A").copy(peakDoseRate = 1.0, wallMs = T0 + 1))
+        val b = store.addFind(find(null, "B").copy(peakDoseRate = 5.0, wallMs = T0 + 2, ratio = null))
+        store.addRock(rock(b, 3.0))
+        val prefs = MemoryRecordsPrefs()
+        val vm = track(FindsViewModel(store, files, prefs, app, dispatchers)).also { track(it, it.state) }
+        advanceUntilIdle()
+        assertThat(vm.state.value.finds.map { it.name }).containsExactly("B", "A").inOrder()
+        assertThat(vm.state.value.finds.first { it.id == a }.deviceModel).isEqualTo("RC-110") // from the session
+        assertThat(vm.state.value.finds.first { it.id == b }.rock!!.netMicroSvH).isEqualTo(3.0)
+        vm.onOrderChange(FindOrder.PEAK_DOSE)
+        advanceUntilIdle()
+        assertThat(prefs.findOrder.value).isEqualTo(FindOrder.PEAK_DOSE)
+        assertThat(vm.state.value.order).isEqualTo(FindOrder.PEAK_DOSE)
+    }
+
+    @Test fun rockRankingMapsFindsAndFiltersSettled() = test {
+        val f1 = store.addFind(find(null, "Pitchblende").copy(photoPaths = listOf("p1.jpg")))
+        store.addRock(rock(f1, 4.0))
+        store.addRock(rock(null, 1.0, settled = false))
+        val prefs = MemoryRecordsPrefs()
+        val vm = track(RockRankingViewModel(store, files, prefs, app, dispatchers)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val s = vm.state.value
+        assertThat(s.rocks).hasSize(2)
+        val top = s.rocks.first()
+        assertThat(top.findName).isEqualTo("Pitchblende")
+        assertThat(top.findPhoto!!.path).isEqualTo(File(files.photosDir, "p1.jpg").absolutePath)
+        assertThat(top.netMicroSvH).isEqualTo(4.0)
+        vm.onOnlySettledChange(true)
+        vm.onOrderChange(RockOrder.NEWEST)
+        advanceUntilIdle()
+        assertThat(vm.state.value.rocks).hasSize(1)
+        assertThat(prefs.rockOrder.value).isEqualTo(RockOrder.NEWEST to true)
+    }
+}

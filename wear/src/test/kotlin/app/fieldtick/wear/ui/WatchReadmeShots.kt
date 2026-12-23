@@ -5,7 +5,9 @@ import android.app.Activity
 import android.graphics.Rect
 import android.os.Handler
 import android.view.PixelCopy
+import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.graphics.Color
 import android.os.Looper
 import android.os.SystemClock
@@ -170,6 +172,8 @@ class WatchReadmeShots {
             shadowOf(Looper.getMainLooper()).idle()
             future.get(5, TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
+            pinClockText(parent)
+            shadowOf(Looper.getMainLooper()).idle()
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             var result = -1
             PixelCopy.request(activity.window, Rect(0, 0, px, px), bmp, { result = it }, Handler(Looper.getMainLooper()))
@@ -180,6 +184,15 @@ class WatchReadmeShots {
             // Don't leak the hardware renderer into other test classes.
             System.clearProperty("robolectric.pixelCopyRenderMode")
         }
+    }
+
+    /**
+     * Newer tiles show a clock that the renderer evaluates from the real platform time (java.time, which
+     * Robolectric cannot pin). Replace the rendered time text with [TIME] so the image is reproducible.
+     */
+    private fun pinClockText(v: View) {
+        if (v is TextView && CLOCK.matches(v.text)) v.text = TIME
+        if (v is ViewGroup) for (i in 0 until v.childCount) pinClockText(v.getChildAt(i))
     }
 
     /**
@@ -199,5 +212,6 @@ class WatchReadmeShots {
 
     private companion object {
         const val TIME = "15:00"
+        val CLOCK = Regex("""\d{1,2}:\d{2}""")
     }
 }

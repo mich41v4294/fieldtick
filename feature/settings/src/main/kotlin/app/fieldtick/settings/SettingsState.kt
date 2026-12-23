@@ -218,6 +218,118 @@ data class DeviceControlsUi(
     /** Dose-rate alarm thresholds stored on the detector, µSv/h. */
     val deviceAlarm1MicroSvH: Double? = null,
     val deviceAlarm2MicroSvH: Double? = null,
+    /** Accumulated-dose alarm thresholds stored on the detector, µSv. */
+    val doseAlarm1MicroSv: Double? = null,
+    val doseAlarm2MicroSv: Double? = null,
+    /** Count-rate alarm thresholds stored on the detector, cps. */
+    val countAlarm1Cps: Double? = null,
+    val countAlarm2Cps: Double? = null,
+    /** Screen / backlight on right now (live state). */
+    val displayOn: Boolean? = null,
+    val backlightOn: Boolean? = null,
+    val orientation: DeviceOrientationUi? = null,
+    /** Units the detector shows on its own screen. */
+    val doseUnit: DeviceDoseUnitUi? = null,
+    val countUnit: DeviceCountUnitUi? = null,
+    /** BCP-47 tag of the detector's menu language. */
+    val language: String? = null,
+    /** Read-only values whose encoding isn't documented (register name → value as read). */
+    val vendorValues: Map<String, String> = emptyMap(),
+) {
+    fun alarm(q: DeviceAlarmQuantity, level: Int): Double? = when (q) {
+        DeviceAlarmQuantity.DOSE_RATE -> if (level == 1) deviceAlarm1MicroSvH else deviceAlarm2MicroSvH
+        DeviceAlarmQuantity.DOSE -> if (level == 1) doseAlarm1MicroSv else doseAlarm2MicroSv
+        DeviceAlarmQuantity.COUNT_RATE -> if (level == 1) countAlarm1Cps else countAlarm2Cps
+    }
+}
+
+enum class DeviceOrientationUi { AUTO, RIGHT, LEFT }
+enum class DeviceDoseUnitUi { SIEVERT, ROENTGEN }
+enum class DeviceCountUnitUi { CPS, CPM }
+enum class DeviceAlarmQuantity { DOSE_RATE, DOSE, COUNT_RATE }
+
+/** Allowed alarm levels in app units (µSv/h, µSv, cps); [resolution] is the device's step. */
+@Immutable
+data class DeviceAlarmRangeUi(val min: Double, val max: Double, val resolution: Double)
+
+/**
+ * What the connected detector lets FieldTick change (the host maps it from the driver's
+ * capabilities). The defaults are the controls shown before capability gating existed, so a host
+ * that doesn't set this keeps today's screen.
+ */
+@Immutable
+data class DeviceFeaturesUi(
+    val brightness: IntRange? = 0..9,
+    val autoOffChoicesS: List<Int> = listOf(5, 10, 15, 30),
+    val orientation: Boolean = false,
+    val screenSwitch: Boolean = false,
+    val backlightSwitch: Boolean = false,
+    val sound: Boolean = true,
+    val vibration: Boolean = true,
+    val alertSources: Boolean = true,
+    /** Quantities whose detector alarm levels can be edited. */
+    val alarmLevels: Map<DeviceAlarmQuantity, DeviceAlarmRangeUi> = emptyMap(),
+    /**
+     * FieldTick writes the dose-rate levels from its own thresholds on every connect
+     * (AlarmConfig.writeDeviceAlarms): show them read-only, or manual edits would be overwritten.
+     */
+    val doseRateManagedByApp: Boolean = false,
+    val units: Boolean = false,
+    /** Detector menu languages (BCP-47); empty = not switchable. */
+    val languages: List<String> = emptyList(),
+    val backup: Boolean = false,
+    /** The energy calibration can be restored (still needs the user's explicit opt-in per restore). */
+    val calibrationRestore: Boolean = false,
+    val powerOff: Boolean = false,
+    /** Developer register write (shown only in developer mode). */
+    val registerWrite: Boolean = false,
+)
+
+enum class RestoreRowAction { WRITE, UNCHANGED, SKIP }
+enum class RestoreRowStatus { UNCHANGED, WRITTEN, MISMATCH, FAILED, SKIPPED }
+
+/** One field of a restore preview or result. [key] is the stable snapshot key (e.g. "display.brightness"). */
+@Immutable
+data class RestoreRowUi(
+    val key: String,
+    val current: String?,
+    val target: String,
+    val action: RestoreRowAction,
+    /** After the restore; null in the preview. */
+    val status: RestoreRowStatus? = null,
+    val note: String? = null,
+)
+
+/** A settings file opened for restore, compared with the connected detector. */
+@Immutable
+data class DeviceRestorePreviewUi(
+    /** Model and serial (or file name) of where the settings came from. */
+    val source: String,
+    val takenAtWallMs: Long,
+    val rows: List<RestoreRowUi>,
+    /** The file holds the calibration of *this* unit and the detector can take it back. */
+    val calibrationOffered: Boolean = false,
+    val calibrationRows: List<RestoreRowUi> = emptyList(),
+) {
+    val changes: Int get() = rows.count { it.action == RestoreRowAction.WRITE }
+}
+
+@Immutable
+data class DeviceRestoreResultUi(val rows: List<RestoreRowUi>) {
+    val written: Int get() = rows.count { it.status == RestoreRowStatus.WRITTEN }
+    val problems: List<RestoreRowUi> get() = rows.filter { it.status == RestoreRowStatus.MISMATCH || it.status == RestoreRowStatus.FAILED }
+    val skipped: Int get() = rows.count { it.status == RestoreRowStatus.SKIPPED }
+}
+
+/** Result of a developer register write. Values are raw u32. */
+@Immutable
+data class RegisterWriteUi(
+    val address: Long,
+    val name: String,
+    val before: Long?,
+    val written: Long,
+    val readBack: Long?,
+    val verified: Boolean,
 )
 
 @Immutable
@@ -232,7 +344,10 @@ data class ScanUiState(
     val error: String? = null,
 )
 
-enum class DeviceCommand { LOCATOR, SYNC_TIME, RESET_DOSE, RESET_SPECTRUM, WRITE_SETTINGS, READ_SETTINGS }
+enum class DeviceCommand {
+    LOCATOR, SYNC_TIME, RESET_DOSE, RESET_SPECTRUM, WRITE_SETTINGS, READ_SETTINGS,
+    POWER_OFF, EXPORT_SETTINGS, RESTORE_SETTINGS, WRITE_REGISTER,
+}
 
 @Immutable
 data class DeviceUiState(
@@ -258,6 +373,15 @@ data class DeviceUiState(
     val companionAssociated: Boolean = false,
     /** Whether the device supports CDM association at all. */
     val companionSupported: Boolean = true,
+    /** What this detector lets FieldTick change (from its capabilities). */
+    val features: DeviceFeaturesUi = DeviceFeaturesUi(),
+    /** A settings file waiting for the user's go-ahead (per-field preview). */
+    val restorePreview: DeviceRestorePreviewUi? = null,
+    /** Outcome of the last restore, until dismissed. */
+    val restoreResult: DeviceRestoreResultUi? = null,
+    /** Shows the developer section (register write). */
+    val developerMode: Boolean = false,
+    val lastRegisterWrite: RegisterWriteUi? = null,
 )
 
 // ---------------------------------------------------------------------------------------------

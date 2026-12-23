@@ -156,6 +156,8 @@ data class BackgroundInfo(
     val captureProgress: Float? = null,
     /** Mean of the running capture so far. */
     val captureMeanCps: Double? = null,
+    /** The captured background in force was taken over unsteady readings (e.g. a hotspot in the window). */
+    val unsteady: Boolean = false,
 ) {
     val known: Boolean get() = source != BackgroundSource.UNKNOWN && (cps ?: 0.0) > 0.0
 }

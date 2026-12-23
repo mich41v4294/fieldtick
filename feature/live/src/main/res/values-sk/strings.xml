@@ -101,6 +101,10 @@
     <string name="live_cancel">Zrušiť</string>
     <string name="live_bg_missing_title">Zatiaľ bez pozadia</string>
     <string name="live_bg_missing_hint">Zmerajte 60 s na bežnom teréne a uvidíte × pozadie a σ.</string>
+    <string name="live_bg_unsteady_title">Pozadie kolísalo – zmerať znova?</string>
+    <string name="live_bg_unsteady_hint">Počas merania sa hodnoty menili viac, než zodpovedá šumu (hotspot alebo meniaci sa terén). Odľahlé hodnoty boli vynechané, spoľahlivejšie je však nové meranie na bežnom teréne.</string>
+    <string name="live_bg_unsteady_recapture">Zmerať znova</string>
+    <string name="live_bg_unsteady_keep">Ponechať</string>
     <string name="live_bg_set">Pozadie %1$s cps · pred %2$s</string>
 
     <!-- Find my detector -->

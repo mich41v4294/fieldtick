@@ -18,6 +18,8 @@ data class LiveActions(
     /** Start the 60 s background capture. */
     val onSetBackground: () -> Unit = {},
     val onCancelBackground: () -> Unit = {},
+    /** "Keep" on the unsteady-background prompt: hide it for this capture. */
+    val onDismissBackgroundWarning: () -> Unit = {},
     val onAcknowledgeAlarms: () -> Unit = {},
     val onStartRecording: () -> Unit = {},
     val onStopRecording: () -> Unit = {},

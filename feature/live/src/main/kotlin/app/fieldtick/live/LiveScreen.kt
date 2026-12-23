@@ -218,7 +218,9 @@ private fun ContextCards(state: LiveUiState, actions: LiveActions) {
         BackgroundPhase.NOT_SET -> if (state.link.state == LinkState.CONNECTED && state.reading != null) {
             NoBackgroundCard(actions.onSetBackground)
         }
-        BackgroundPhase.SET -> Unit
+        BackgroundPhase.SET -> if (state.background.unsteady) {
+            BackgroundUnsteadyCard(actions.onSetBackground, actions.onDismissBackgroundWarning)
+        }
     }
 }
 

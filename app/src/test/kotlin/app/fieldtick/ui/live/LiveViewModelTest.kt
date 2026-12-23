@@ -18,6 +18,7 @@ import app.fieldtick.model.AppSettings
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import app.fieldtick.prefs.UiPrefs
+import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.signal.RockPhase as SignalRockPhase
 import app.fieldtick.signal.RockResult
 import app.fieldtick.ui.live.LiveFixtures.NOW
@@ -198,6 +199,22 @@ class LiveViewModelTest {
             assertThat(b.phase).isEqualTo(BackgroundPhase.CAPTURING)
             assertThat(b.progress).isWithin(1e-6f).of(0.4f)
             assertThat(b.cps).isEqualTo(19.0)
+        }
+    }
+
+    @Test
+    fun `unsteady background offers a recapture until kept`() = runTest(dispatcher) {
+        val bg = BackgroundInfo(source = BackgroundSource.CAPTURED, cps = 20.0, doseRateMicroSvH = 0.26, capturedAtWallMs = NOW - 5_000, unsteady = true)
+        survey.update { it.copy(background = bg) }
+        val vm = vm()
+        observe(vm) {
+            assertThat(current(vm).background.phase).isEqualTo(BackgroundPhase.SET)
+            assertThat(current(vm).background.unsteady).isTrue()
+            vm.actions({}, {}, {}).onDismissBackgroundWarning()
+            assertThat(current(vm).background.unsteady).isFalse()
+            // A new (again unsteady) capture asks again.
+            survey.update { it.copy(background = bg.copy(capturedAtWallMs = NOW)) }
+            assertThat(current(vm).background.unsteady).isTrue()
         }
     }
 

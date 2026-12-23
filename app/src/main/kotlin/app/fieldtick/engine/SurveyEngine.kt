@@ -564,7 +564,7 @@ class SurveyEngine(
     }
 
     private fun onBackgroundCaptured(b: BackgroundState) {
-        log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h")
+        log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h, χ²/dof ${fmt(b.chi2PerDof)}${if (b.unsteady) " (unsteady)" else ""}")
         val serial = b.detectorSerial
         post {
             runSafe { store.saveBackground(serial, persistedBackground(b)) }
@@ -917,6 +917,7 @@ class SurveyEngine(
                     capturedAtWallMs = cap?.capturedWallMs,
                     captureProgress = prog?.progress,
                     captureMeanCps = prog?.meanCps,
+                    unsteady = cap?.unsteady == true,
                 ),
             )
         }

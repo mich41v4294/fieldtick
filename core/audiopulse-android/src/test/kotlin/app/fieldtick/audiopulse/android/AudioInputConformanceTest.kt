@@ -87,7 +87,11 @@ class AudioSimulatedDetector(scope: CoroutineScope, mode: InputMode, cps: Double
     val source = FakePcmSource(scope, signal)
     override val transport = AudioInputTransport(
         source,
-        AudioInputSettings(AudioPulseConfig.defaults(mode).copy(calibration = TubePresets.SBM_20.calibration), TubePresets.SBM_20),
+        AudioInputSettings(
+            AudioPulseConfig.defaults(mode).copy(calibration = TubePresets.SBM_20.calibration), TubePresets.SBM_20,
+            // A 1.5" NaI-class sensitivity, for the test only.
+            scintillatorSensitivity = if (mode == InputMode.PULSE_HEIGHT_SPECTRUM) 200.0 else null,
+        ),
     )
     override val advertisement: Advertisement? = null
     override val trueCps = cps

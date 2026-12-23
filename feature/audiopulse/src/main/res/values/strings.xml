@@ -85,6 +85,11 @@
     <string name="ap_tube_custom">Custom factor</string>
     <string name="ap_tube_factor">%1$s CPM per µSv/h</string>
 
+    <string name="ap_sensitivity">Sensitivity (Cs-137)</string>
+    <string name="ap_sensitivity_value">%1$s cps per µSv/h</string>
+    <string name="ap_sensitivity_unset">not set</string>
+    <string name="ap_sensitivity_summary">From the detector\'s datasheet, or by comparing with a calibrated meter. It converts counts into the estimated dose rate; there is no safe default.</string>
+    <string name="ap_sensitivity_required">Required: a spectrum session cannot start without it.</string>
     <string name="ap_pha_header">Spectrum and energy calibration</string>
     <string name="ap_pha_empty">The spectrum fills while you listen.</string>
     <string name="ap_pha_cd">Pulse-height spectrum</string>

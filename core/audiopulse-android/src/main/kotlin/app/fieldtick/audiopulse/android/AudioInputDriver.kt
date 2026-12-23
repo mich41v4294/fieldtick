@@ -83,7 +83,7 @@ class AudioInputDriver : DetectorDriver {
 
         /** Serial = input kind + mode + tube/label: stable, non-personal, distinct per counter. */
         fun serialOf(inputKey: String, settings: AudioInputSettings): String {
-            val who = settings.label.ifBlank { settings.tube?.id ?: "custom" }
+            val who = settings.label.ifBlank { if (settings.spectrumMode) "scintillator" else settings.tube?.id ?: "custom" }
             return listOf(inputKey, settings.processing.mode.name.lowercase(Locale.ROOT), who)
                 .joinToString(":") { it.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9._-]+"), "-").trim('-') }
         }
@@ -110,7 +110,8 @@ class AudioInputConnection(
     private val storageKey: (String) -> String,
 ) : BaseDetectorConnection(AudioInputDriver.ID, env) {
     private val settings = transport.settings
-    private val config: AudioPulseConfig = settings.processing
+    /** In spectrum mode the scintillator sensitivity replaces any tube factor (no tube dead time either). */
+    private val config: AudioPulseConfig = settings.effectiveCalibration?.let { settings.processing.copy(calibration = it) } ?: settings.processing
     private val source = transport.source
     private val data = Channel<DetectorEvent>(256, BufferOverflow.DROP_OLDEST)
     private val stamper = ReadingStamper(config.intervalMs)
@@ -129,6 +130,9 @@ class AudioInputConnection(
     }
 
     override suspend fun doHandshake(): HandshakeResult {
+        if (settings.effectiveCalibration == null) {
+            throw app.fieldtick.detector.DetectorRejectedException("set the scintillator's sensitivity (cps per µSv/h) in the audio input setup first")
+        }
         val rate = source.sampleRate
         val p = AudioPulseProcessor(rate, config, ::onInterval)
         processor = p
@@ -152,13 +156,13 @@ class AudioInputConnection(
         val calibration = config.calibration
         val profile = DetectorProfile(
             cpsPerMicroSvH = calibration.cpsPerMicroSvH,
-            sensor = settings.tube?.name ?: if (pha) "scintillator (sound-card MCA)" else null,
+            sensor = if (pha) settings.label.ifBlank { "scintillator (sound-card MCA)" } else settings.tube?.name,
             channels = if (pha) config.pha.channels else null,
             source = "audio input; ${calibration.source}",
         )
         val result = HandshakeResult(
             identity,
-            Capabilities(caps, nominalReadingIntervalMs = config.intervalMs, spectrum = if (pha) SpectrumInfo(config.pha.channels, calibrationDegree = 2) else null),
+            Capabilities(caps, nominalReadingIntervalMs = config.intervalMs, spectrum = if (pha) SpectrumInfo(config.pha.channels, calibrationDegree = ((config.pha.calibration?.coefficients?.size ?: 2) - 1).coerceAtLeast(1)) else null),
             profile,
         )
         transport.injectSink = ::onBlock
@@ -195,6 +199,7 @@ class AudioInputConnection(
 
     private fun onInterval(r: IntervalResult) {
         last = r
+        if (config.mode == InputMode.ACOUSTIC) watchShapeRejects(r)
         if (r.feedbackSuspected != feedbackReported) {
             feedbackReported = r.feedbackSuspected
             diag(LinkDiagnosticKind.INFO, if (r.feedbackSuspected) "own tick sounds detected in the input (route latency %.0f ms); echoes are being rejected".format(Locale.ROOT, r.feedbackLagMs) else "own tick echoes gone")
@@ -236,6 +241,25 @@ class AudioInputConnection(
         }
     }
 
+    // Microphone mode: if the counter's clicks don't ring like a speaker (broadband transients), the
+    // tonality check rejects them all and the input would read a steady, wrong 0 cps. Say so.
+    private val recentCounts = ArrayDeque<Long>()
+    private val recentNotClick = ArrayDeque<Int>()
+    private var shapeWarned = false
+
+    private fun watchShapeRejects(r: IntervalResult) {
+        recentCounts.addLast(r.counts)
+        recentNotClick.addLast(r.rejects[app.fieldtick.audiopulse.RejectReason.NOT_A_CLICK] ?: 0)
+        while (recentCounts.size > 10) { recentCounts.removeFirst(); recentNotClick.removeFirst() }
+        val rejected = recentNotClick.sum()
+        val counted = recentCounts.sum()
+        val suspicious = rejected >= 5 && rejected > 2 * counted
+        if (suspicious && !shapeWarned) {
+            diag(LinkDiagnosticKind.INFO, "many clicks rejected as not speaker-like ($rejected vs $counted counted): the counter's clicks may be broadband; lower 'tonality' or use a cable")
+        }
+        shapeWarned = suspicious
+    }
+
     override fun onAbort(reason: String) {
         data.close(DetectorLinkLostException(reason))
         if (started) runCatching { source.stop() }
@@ -267,8 +291,9 @@ class AudioInputConnection(
 
     private fun readSpectrum(): DetectorSpectrum {
         val s: PhaSpectrum = processor?.spectrum() ?: throw app.fieldtick.detector.DetectorStateException("no spectrum in this mode")
-        // Uncalibrated: energy axis = channel number until the user calibrates with two peaks.
-        val cal = s.calibration?.coefficients ?: listOf(0.0, 1.0)
+        // Uncalibrated: [0, 1] = "energy is the channel number" (DetectorSpectrum has no flag for it).
+        // The app must treat exactly this as uncalibrated: no keV axis, no isotope hints.
+        val cal = s.calibration?.coefficients ?: UNCALIBRATED
         return DetectorSpectrum(s.counts.copyOf(), s.realTimeS.toLong(), cal, accumulated = false)
     }
 
@@ -287,7 +312,7 @@ class AudioInputConnection(
         put("high_pass_hz", "%.0f".format(Locale.ROOT, config.highPassHz))
         put("cpm_per_usv_h", "%.1f".format(Locale.ROOT, config.calibration.cpmPerMicroSvH))
         put("calibration_source", config.calibration.source)
-        settings.tube?.let { put("tube", it.id) }
+        if (!settings.spectrumMode) settings.tube?.let { put("tube", it.id) }
         if (config.mode == InputMode.PULSE_HEIGHT_SPECTRUM) {
             put("pha_channels", "${config.pha.channels}")
             put("pha_estimator", config.pha.estimator.name)
@@ -309,7 +334,7 @@ class AudioInputConnection(
             )),
             DiagnosticSection(DiagnosticSectionId.HARDWARE, listOfNotNull(
                 e(DiagnosticKeys.HW_PRODUCT_NAME, "Input", source.inputName),
-                settings.tube?.let { e(DiagnosticKeys.HW_SENSOR, "Tube", it.name) },
+                settings.tube?.takeUnless { settings.spectrumMode }?.let { e(DiagnosticKeys.HW_SENSOR, "Tube", it.name) },
                 e(DiagnosticKeys.HW_SENSITIVITY, "Sensitivity", "%.2f".format(Locale.ROOT, config.calibration.cpsPerMicroSvH), "cps per µSv/h"),
             )),
             DiagnosticSection(DiagnosticSectionId.LIVE, listOfNotNull(
@@ -334,6 +359,11 @@ class AudioInputConnection(
     }
 
     // ---- extras for the setup screen and the app (outside the command API) ---------------------
+
+    companion object {
+        /** Calibration returned with a spectrum before the user's two-peak calibration: channel numbers. */
+        val UNCALIBRATED: List<Double> = listOf(0.0, 1.0)
+    }
 
     /** Waveform + threshold for the setup screen; null before the handshake. */
     fun scope(): ScopeSnapshot? = processor?.scope()

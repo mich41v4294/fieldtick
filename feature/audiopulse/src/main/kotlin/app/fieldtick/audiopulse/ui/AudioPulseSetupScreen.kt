@@ -89,6 +89,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetupActions) {
     var editFactor by rememberSaveable { mutableStateOf(false) }
+    var editSensitivity by rememberSaveable { mutableStateOf(false) }
     var editPeakEnergy by rememberSaveable { mutableIntStateOf(0) }
     var activePeak by rememberSaveable { mutableIntStateOf(1) }
 
@@ -200,6 +201,17 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
                 }
             }
         } else {
+            group("sensitivity", header = { stringResource(R.string.ap_conversion_header) }) {
+                row { s ->
+                    val v = state.scintillatorSensitivity
+                    ValueRow(
+                        s, stringResource(R.string.ap_sensitivity),
+                        v?.let { stringResource(R.string.ap_sensitivity_value, fmt1(it)) } ?: stringResource(R.string.ap_sensitivity_unset),
+                        onClick = { editSensitivity = true }, summary = stringResource(R.string.ap_sensitivity_summary),
+                        error = if (v == null) stringResource(R.string.ap_sensitivity_required) else null,
+                    )
+                }
+            }
             block("pha") { PhaCard(state.pha, activePeak, onActivePeak = { activePeak = it }, actions, onEditEnergy = { editPeakEnergy = it }) }
         }
 
@@ -215,6 +227,12 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
         title = stringResource(R.string.ap_tube_custom), initial = fmt0(state.customCpmPerMicroSvH), unit = "CPM / µSv/h",
         parse = { it.replace(',', '.').toDoubleOrNull() }, validate = { if (it in 1.0..100_000.0) null else "1–100000" },
         onConfirm = actions::setCustomFactor, onDismiss = { editFactor = false },
+    )
+    if (editSensitivity) NumberInputDialog(
+        title = stringResource(R.string.ap_sensitivity), initial = state.scintillatorSensitivity?.let { fmt1(it) } ?: "", unit = "cps / µSv/h",
+        parse = { it.replace(',', '.').toDoubleOrNull() }, validate = { if (it > 0 && it <= 1_000_000) null else "> 0" },
+        onConfirm = actions::setScintillatorSensitivity, onDismiss = { editSensitivity = false },
+        supporting = stringResource(R.string.ap_sensitivity_summary),
     )
     if (editPeakEnergy != 0) {
         val peak = if (editPeakEnergy == 1) state.pha.peak1 else state.pha.peak2

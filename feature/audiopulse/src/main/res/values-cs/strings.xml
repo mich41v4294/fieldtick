@@ -85,6 +85,11 @@
     <string name="ap_tube_custom">Vlastní faktor</string>
     <string name="ap_tube_factor">%1$s CPM na µSv/h</string>
 
+    <string name="ap_sensitivity">Citlivost (Cs-137)</string>
+    <string name="ap_sensitivity_value">%1$s cps na µSv/h</string>
+    <string name="ap_sensitivity_unset">nenastaveno</string>
+    <string name="ap_sensitivity_summary">Z katalogového listu detektoru nebo porovnáním s kalibrovaným přístrojem. Převádí počty na odhad dávkového příkonu; bezpečná výchozí hodnota neexistuje.</string>
+    <string name="ap_sensitivity_required">Povinné: bez ní nelze měření spektra spustit.</string>
     <string name="ap_pha_header">Spektrum a energetická kalibrace</string>
     <string name="ap_pha_empty">Spektrum se plní během poslechu.</string>
     <string name="ap_pha_cd">Spektrum výšek pulzů</string>

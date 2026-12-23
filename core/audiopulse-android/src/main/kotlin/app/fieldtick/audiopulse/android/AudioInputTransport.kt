@@ -1,6 +1,7 @@
 package app.fieldtick.audiopulse.android
 
 import app.fieldtick.audiopulse.AudioPulseConfig
+import app.fieldtick.audiopulse.CountCalibration
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.Pcm16Decoder
 import app.fieldtick.audiopulse.PcmBlock
@@ -23,15 +24,29 @@ import java.util.UUID
  * What the user set up for one audio-input session (the setup screen's result).
  *
  * @property processing the DSP configuration (mode, polarity, threshold, dead time, calibration …).
- * @property tube the picked tube preset, if any (null = custom factor in [processing]).
+ * @property tube the picked tube preset, if any (null = custom factor in [processing]). Counting modes only.
  * @property label user-visible name of the counter ("MightyOhm kit", "GMC-320 speaker"); also part of
  *   the storage key, so backgrounds of two counters on the same adapter don't mix.
+ * @property scintillatorSensitivity spectrum mode: the scintillator's Cs-137 sensitivity, cps per
+ *   µSv/h, entered by the user (datasheet, or a comparison with a calibrated meter). There is no safe
+ *   default: a Geiger factor would turn a scintillator's background into false alarms, a guess the
+ *   other way would under-report. Without it a spectrum session refuses to start.
  */
 data class AudioInputSettings(
     val processing: AudioPulseConfig = AudioPulseConfig.defaults(InputMode.WIRED_PULSES),
     val tube: TubePreset? = TubePresets.DEFAULT,
     val label: String = "",
-)
+    val scintillatorSensitivity: Double? = null,
+) {
+    init { require(scintillatorSensitivity == null || (scintillatorSensitivity.isFinite() && scintillatorSensitivity > 0)) { "sensitivity must be > 0" } }
+
+    val spectrumMode: Boolean get() = processing.mode == InputMode.PULSE_HEIGHT_SPECTRUM
+
+    /** The conversion actually used: the tube/custom factor, or the scintillator sensitivity in spectrum mode. */
+    val effectiveCalibration: CountCalibration?
+        get() = if (spectrumMode) scintillatorSensitivity?.let { CountCalibration(it, source = "user: scintillator sensitivity (Cs-137)") }
+        else processing.calibration
+}
 
 /**
  * **Adapter** that lets the audio input pass through today's GATT-shaped [DetectorTransport] API.

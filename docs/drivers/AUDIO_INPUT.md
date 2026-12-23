@@ -171,6 +171,17 @@ FWHM comes from `PeakFinder` (truncation-corrected moments) on 30–60 s spectra
 
 The driver passes the `DetectorConformanceSuite` for all three modes (see "Conformance").
 
+## Limits
+
+- **Microphone mode above its range shows "no data", not a high value.**
+  - When clicks merge, almost every instant is within τ of a click, so the live time drops below 10 % of the interval. Such an interval gives no reading, only the diagnostic "too little live time", so the app's no-data warning and then its alarm fire.
+  - The useful range ends at about 15–40 cps true rate (τ = 12 ms). Use a cable for anything stronger.
+  - Wired mode instead emits a lower-bound reading with 100 % error at its dead-time limit (≈ 3,000 cps with τ = 250 µs).
+- **Geiger tubes themselves paralyse** at very high fields: counts can *fall* as the field rises. No audio processing can see that. This is one more reason this is not a dosimeter.
+- **Microphone mode depends on the click sound.** A counter whose click reaches the microphone as a broadband transient rather than a ringing tone fails the tonality check. The connection then emits a diagnostic ("many clicks rejected as not speaker-like") when such rejects outnumber counts over 10 s. The check can be lowered or switched off (`minTonality`); real counters need to be checked on device.
+- **Clicks during speech** are counted only in the quiet gaps. The rate stays unbiased (masked time is out of the live time) but needs longer to settle. More than 50 % masked gives a diagnostic.
+- **Hum at the threshold** leaks false counts with the adaptive threshold; "calibrate threshold" fixes it (see the tests).
+
 ## Hardware
 
 - **Phones without a jack** (Pixel) need a USB-C audio adapter **with a microphone input**: a 4-pole TRRS (CTIA) socket with a DAC/ADC inside. Passive and cheap adapters may have no mic.
@@ -220,7 +231,12 @@ The driver passes the `DetectorConformanceSuite` for all three modes (see "Confo
 - Capabilities:
   - `LIVE_COUNT_RATE`, `INTERVAL_COUNTS`, `PULSE_EVENTS`, `DEVICE_UNCERTAINTY` (the Poisson error with dead-time amplification), `DIAGNOSTICS`, `FIRMWARE_INFO` (component "dsp", not updatable);
   - plus `SPECTRUM` and `SPECTRUM_RESET` in spectrum mode.
-- **No `DOSE_RATE`**: the app derives µSv/h from `DetectorProfile.cpsPerMicroSvH` (the tube factor) and labels it estimated. That is how "derived dose rate" maps onto the API.
+- **No `DOSE_RATE`**: the app derives µSv/h from `DetectorProfile.cpsPerMicroSvH` and labels it estimated. That is how "derived dose rate" maps onto the API.
+  - Counting modes use the tube preset or custom factor.
+  - **Spectrum mode never uses a tube factor.** It takes the user's scintillator sensitivity (`AudioInputSettings.scintillatorSensitivity`, cps per µSv/h for Cs-137). There is no safe default: a Geiger factor would turn a scintillator's background into constant false alarms, and a guess the other way would under-report. Without the sensitivity, a spectrum session refuses to start (`DetectorRejectedException` at the handshake), and the setup screen marks the row as required.
+- **Uncalibrated spectra:**
+  - Before the two-peak calibration, `ReadSpectrum` returns `calibration = [0, 1]`, which means "energy = channel number" (`AudioInputConnection.UNCALIBRATED`). `DetectorSpectrum` has no flag for this, so the app must treat exactly this value as uncalibrated: no keV axis and no isotope hints.
+  - `SpectrumInfo.calibrationDegree` is 1 for the linear two-peak fit, and 2 only with a three-peak quadratic.
 - Identity: `serial = "<input kind>:<mode>:<tube or label>"`, for example `usb-headset:wired_pulses:sbm20`. Backgrounds of two counters on the same adapter therefore don't mix.
 
 ## What WP-0 should generalise
@@ -259,7 +275,9 @@ WP-0 should:
    - `WARN` → a hint.
    - Feed every rendered tick's presentation time to `AudioInputConnection.onOwnTick(nanos)`.
 6. **Diagnostics:** the detector-details screen already renders `ReadDiagnostics`. The audio keys (`audio.*`) need labels in its string table.
-7. **Live screen:** the spectrum tab appears automatically with `SPECTRUM`. Two-peak calibration writes `PhaSettings.calibration` and restarts the connection.
+7. **Live screen:** the spectrum tab appears automatically with `SPECTRUM`.
+   - Two-peak calibration writes `PhaSettings.calibration`. Today that takes a connection restart, which **clears the histogram and the learned pulse shape**. WP-0 or the app should let calibration be applied to a running analyser instead; `PulseHeightAnalyzer` only uses it when snapshotting, so this is a small API addition.
+   - Until then, hide the keV axis and isotope hints for `calibration == [0, 1]`.
 
 ## Needs on-device verification
 
@@ -273,7 +291,10 @@ WP-0 should:
 - Overrun detection via `getTimestamp` with the screen off; check that the FGS keeps capture running on GrapheneOS.
 - `isClientSilenced` and the zeros when toggling the mic in quick settings: no readings, and the no-data warning appears.
 - Unplugging the adapter mid-session gives `Lost`, not a silent fallback to the built-in mic.
-- Acoustic mode next to a real counter (MightyOhm or GMC) in a quiet room and an office: false CPM with speech, and the count against the counter's display.
+- Acoustic mode next to real counters (MightyOhm piezo, GMC speaker, others) in a quiet room and an office:
+  - the **tonality** of each counter's click (NOT_A_CLICK rejects in diagnostics);
+  - false CPM with speech;
+  - the count against the counter's display.
 - The feedback guard with ticks on the phone speaker (route latency differs per device); TRRS crosstalk with wired earphones on the same adapter.
 - PHA with a GS-PRO or another sound-card front end on a USB audio interface at 96/192 kHz: Cs-137 + K-40 positions and FWHM.
 

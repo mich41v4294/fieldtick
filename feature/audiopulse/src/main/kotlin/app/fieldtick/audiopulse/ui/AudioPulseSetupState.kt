@@ -67,6 +67,8 @@ data class AudioPulseSetupUiState(
     /** Picked tube preset; null = custom factor. */
     val tubeId: String? = TubePresets.DEFAULT.id,
     val customCpmPerMicroSvH: Double = 175.0,
+    /** Spectrum mode: the scintillator's Cs-137 sensitivity, cps per µSv/h; null = not set (required). */
+    val scintillatorSensitivity: Double? = null,
     val monitoring: Boolean = false,
     val live: LiveUi = LiveUi(),
     val calibrationProgress: Double? = null,
@@ -92,6 +94,7 @@ interface AudioPulseSetupActions {
     fun applyCalibratedThreshold() {}
     fun selectTube(id: String?) {}
     fun setCustomFactor(cpmPerMicroSvH: Double) {}
+    fun setScintillatorSensitivity(cpsPerMicroSvH: Double) {}
     fun markPeak(index: Int, channel: Double) {}
     fun setPeakEnergy(index: Int, energyKeV: Double) {}
     fun resetSpectrum() {}

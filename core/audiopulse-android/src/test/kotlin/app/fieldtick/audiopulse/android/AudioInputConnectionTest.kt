@@ -93,6 +93,21 @@ class AudioInputConnectionTest {
         assertThat(c).isEqualTo("usb-headset:wired_pulses:my-kit-2-desk")
     }
 
+    @Test
+    fun spectrumModeNeedsAScintillatorSensitivityAndNeverUsesATubeFactor() = runTest {
+        val src = FakePcmSource(backgroundScope, SyntheticSignal(48_000, 1, Codec()))
+        val noSens = AudioInputTransport(src, AudioInputSettings(AudioPulseConfig.defaults(InputMode.PULSE_HEIGHT_SPECTRUM), TubePresets.SBM_20))
+        val e = runCatching { AudioInputDriver().create(noSens, DriverEnvironment(clock())).handshake() }.exceptionOrNull()
+        assertThat(e).isInstanceOf(app.fieldtick.detector.DetectorRejectedException::class.java)
+        val ok = AudioInputTransport(src, AudioInputSettings(AudioPulseConfig.defaults(InputMode.PULSE_HEIGHT_SPECTRUM), TubePresets.SBM_20, scintillatorSensitivity = 150.0))
+        val h = AudioInputDriver().create(ok, DriverEnvironment(clock())).handshake()
+        assertThat(h.profile.cpsPerMicroSvH).isEqualTo(150.0)
+        assertThat(h.profile.sensor).doesNotContain("SBM")
+        assertThat(h.identity.serial).isEqualTo("synthetic:pulse_height_spectrum:scintillator")
+        assertThat(h.capabilities.spectrum!!.calibrationDegree).isEqualTo(1)
+        src.stop()
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun refusesOtherTransports() {
         AudioInputDriver().create(app.fieldtick.detector.LoopbackGattTransport(AudioInputTransport.PLACEHOLDER_PROFILE, object : app.fieldtick.detector.SimulatedPeripheral {

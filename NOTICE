@@ -25,5 +25,21 @@ core/detector-radiacode (RadiacodeModels.latestKnown). The official app's connec
 sequence (which reads are safe to send) was taken as fact from the HCI trace published in
 r00tat/ffn-hydrantenmap docs/plans/2026-04-21-radiacode-protocol-findings.md.
 
+Raysid driver (core/detector-raysid):
+
+- EBELU/LuRaCs, RaysidClient — https://github.com/EBELU/LuRaCs/tree/main/luracs/clients/RaysidClient
+  Copyright (c) 2026, EBELU. BSD 3-Clause License (that subfolder only; full text in
+  third_party_licenses/LuRaCs-RaysidClient-BSD-3-Clause.txt).
+  Ported: status 0x02 and spectrum-meta 0x01 layouts, CPS field loop and checksum comparison,
+  spectrum delta decoder loop, 0x3E spectrum request and 0x10 reset encoders
+  (core/detector-raysid RaysidProtocol.kt, which carries the notice). The rest of LuRaCs is
+  GPL-3.0 and was not used.
+
+- p01t3rge1st/raysid-app — https://github.com/p01t3rge1st/raysid-app
+  README states MIT, but the repository has no LICENSE file, so only facts were taken from its
+  technical documentation (DOKUMENTACJA_TECHNICZNA.md): characteristic UUIDs, the HELLO packet,
+  the outbound wrapping (CRC1/CRC2/size), the CPS value scaling, the battery packet, spectrum
+  reassembly and the 0.446 keV/channel calibration. No code copied.
+
 No code was taken from unlicensed RadiaCode Android/Wear projects, nor from GPL/AGPL projects
 (SCIEN-00/RadiacodeCompanion, ngxyzaudax/radiacode-lib).

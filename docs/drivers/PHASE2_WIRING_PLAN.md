@@ -187,7 +187,7 @@ Files: `engine/SurveyEngine.kt`, `engine/SurveyState.kt`, `engine/SurveyCommands
 ## 8. Test plan
 
 1. **Unit / JVM**
-   - The conformance kit runs for RadiaCode, Simulator and ScintiCore; add Raysid next.
+   - The conformance kit runs for RadiaCode, Simulator, ScintiCore and Raysid (`:core:detector-raysid`, at MTU 23, MTU 185 and without Device Information).
    - Port the `DeviceControlsTest` cases into `RadiacodeDriverTest`.
    - `DeviceSessionTest`, new and Robolectric-free, using `LoopbackGattTransport` through an injected `transportFactory`: reconnect backoff, watchdog with push vs poll intervals, bulk pause accounting with `cmd.bulk`, hand-off release and resume, no reconnect on `UnsupportedCapabilityException`.
    - `SurveyEngineTest`: run the existing suite with the simulator driver (it must stay green unchanged except for imports). Add a ScintiCore-fake run: no dose rate means derived dose with the flag set, and no spectrum UI paths.

@@ -15,6 +15,15 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    testImplementation(project(":core:signal"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        showStandardStreams = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }

@@ -119,6 +119,26 @@ class SettingsCodecTest {
         assertThat(SettingsCodec.readSettings(p)).isEqualTo(AppSettings())
     }
 
+    @Test fun deviceDriverIdRoundTrip() {
+        // Stored before the driver layer: no key → null (reads as "radiacode").
+        val legacy = mutablePreferencesOf()
+        SettingsCodec.writeDevice(legacy, DeviceMemory(lastDeviceAddress = "AA:BB:CC:DD:EE:FF", lastDeviceName = "RC-110-1"))
+        val read = SettingsCodec.readDevice(legacy)
+        assertThat(read.lastDeviceDriverId).isNull()
+        assertThat(read.lastDeviceDriverIdOrDefault).isEqualTo("radiacode")
+        assertThat(legacy.asMap().keys.map { it.name }).doesNotContain("device.lastDriverId")
+
+        val d = DeviceMemory(lastDeviceAddress = "11:22:33:44:55:66", lastDeviceName = "SC-1", lastDeviceDriverId = "scinticore")
+        val p = mutablePreferencesOf()
+        SettingsCodec.writeDevice(p, d)
+        assertThat(SettingsCodec.readDevice(p)).isEqualTo(d)
+        assertThat(SettingsCodec.readDevice(p).lastDeviceDriverIdOrDefault).isEqualTo("scinticore")
+
+        // Forgetting the address forgets the driver too.
+        SettingsCodec.writeDevice(p, d.copy(lastDeviceAddress = null, lastDeviceName = null))
+        assertThat(SettingsCodec.readDevice(p)).isEqualTo(DeviceMemory())
+    }
+
     @Test fun garbledBackgroundIgnored() {
         assertThat(SettingsCodec.decodeBackground("1,5;2;3")).isNull()
         assertThat(SettingsCodec.decodeBackground("NaN;2;3")).isNull()

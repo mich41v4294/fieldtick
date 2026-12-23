@@ -2,6 +2,7 @@ package app.fieldtick.data
 
 import androidx.room.withTransaction
 import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.HeatCell
@@ -47,6 +48,11 @@ class SessionRepository internal constructor(
     /**
      * Creates a session row and returns its recorder. If another session is recording it is finished
      * first (only one recording at a time).
+     *
+     * @param deviceSerial vendor serial (display/export).
+     * @param deviceDriver detector driver id (`"radiacode"`, `"simulator"`, `"scinticore"`, …).
+     * @param deviceKey the driver's storage key for per-device lookups; blank = [deviceSerial] (RadiaCode/simulator).
+     * @param firmwareBuild detector firmware build identifier, alongside the application version in [firmware].
      */
     suspend fun startSession(
         deviceSerial: String,
@@ -57,14 +63,19 @@ class SessionRepository internal constructor(
         backgroundCps: Double? = null,
         backgroundMicroSvH: Double? = null,
         backgroundCapturedAt: Long? = null,
+        deviceDriver: String = DEFAULT_DRIVER,
+        deviceKey: String = "",
+        firmwareBuild: String? = null,
     ): SessionRecorder = startMutex.withLock {
         _active.value?.finish()
         val id = withContext(io) {
+            // SessionDao.insert fills a blank deviceKey with the serial.
             sessions.insert(
                 Session(
                     startWallMs = nowWallMs(), deviceSerial = deviceSerial, deviceModel = deviceModel, firmware = firmware,
                     name = name, isPrivate = isPrivate, backgroundCps = backgroundCps,
                     backgroundMicroSvH = backgroundMicroSvH, backgroundCapturedAt = backgroundCapturedAt,
+                    deviceDriver = deviceDriver, deviceKey = deviceKey, firmwareBuild = firmwareBuild,
                 ),
             )
         }

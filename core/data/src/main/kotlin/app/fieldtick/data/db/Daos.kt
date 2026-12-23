@@ -9,8 +9,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SessionDao {
-    @Insert suspend fun insert(session: Session): Long
-    @Update suspend fun update(session: Session)
+    /** Raw insert; prefer [insert], which guarantees a non-blank `deviceKey`. */
+    @Insert suspend fun insertRow(session: Session): Long
+
+    /** Raw update; prefer [update], which guarantees a non-blank `deviceKey`. */
+    @Update suspend fun updateRow(session: Session)
+
+    /** Inserts [session]; a blank [Session.deviceKey] is stored as its `deviceSerial` (see [withDeviceKey]). */
+    suspend fun insert(session: Session): Long = insertRow(session.withDeviceKey())
+
+    /** Updates [session]; a blank [Session.deviceKey] is stored as its `deviceSerial`. */
+    suspend fun update(session: Session) = updateRow(session.withDeviceKey())
 
     @Query("SELECT * FROM sessions WHERE id = :id") suspend fun get(id: Long): Session?
     @Query("SELECT * FROM sessions WHERE id = :id") fun observe(id: Long): Flow<Session?>
@@ -192,8 +201,20 @@ interface FindDao {
 
 @Dao
 interface RockDao {
-    @Insert suspend fun insert(m: RockMeasurement): Long
-    @Update suspend fun update(m: RockMeasurement)
+    /** Raw insert; prefer [insert], which guarantees a non-blank `deviceKey`. */
+    @Insert suspend fun insertRow(m: RockMeasurement): Long
+
+    /** Raw update; prefer [update], which guarantees a non-blank `deviceKey`. */
+    @Update suspend fun updateRow(m: RockMeasurement)
+
+    /** Inserts [m]; a blank [RockMeasurement.deviceKey] is stored as its `deviceSerial` (see [withDeviceKey]). */
+    suspend fun insert(m: RockMeasurement): Long = insertRow(m.withDeviceKey())
+
+    /**
+     * Updates [m]; a blank [RockMeasurement.deviceKey] is stored as its `deviceSerial` (a caller holding the object
+     * it passed to insert — key still blank — never wipes the stored key).
+     */
+    suspend fun update(m: RockMeasurement) = updateRow(m.withDeviceKey())
     @Query("SELECT * FROM rock_measurements WHERE id = :id") suspend fun get(id: Long): RockMeasurement?
     @Query("DELETE FROM rock_measurements WHERE id = :id") suspend fun delete(id: Long): Int
     @Query("DELETE FROM rock_measurements WHERE findId = :findId") suspend fun deleteForFind(findId: Long): Int
@@ -228,8 +249,17 @@ interface RockDao {
 
 @Dao
 interface SpectrumDao {
-    @Insert suspend fun insert(s: SpectrumSnapshot): Long
-    @Update suspend fun update(s: SpectrumSnapshot)
+    /** Raw insert; prefer [insert], which guarantees a non-blank `deviceKey`. */
+    @Insert suspend fun insertRow(s: SpectrumSnapshot): Long
+
+    /** Raw update; prefer [update], which guarantees a non-blank `deviceKey`. */
+    @Update suspend fun updateRow(s: SpectrumSnapshot)
+
+    /** Inserts [s]; a blank [SpectrumSnapshot.deviceKey] is stored as its `deviceSerial` (see [withDeviceKey]). */
+    suspend fun insert(s: SpectrumSnapshot): Long = insertRow(s.withDeviceKey())
+
+    /** Updates [s]; a blank [SpectrumSnapshot.deviceKey] is stored as its `deviceSerial`. */
+    suspend fun update(s: SpectrumSnapshot) = updateRow(s.withDeviceKey())
     @Query("SELECT * FROM spectra WHERE id = :id") suspend fun get(id: Long): SpectrumSnapshot?
     @Query("DELETE FROM spectra WHERE id = :id") suspend fun delete(id: Long): Int
     @Query("SELECT id FROM spectra WHERE findId = :findId") suspend fun idsForFind(findId: Long): List<Long>
@@ -239,21 +269,37 @@ interface SpectrumDao {
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
-             deviceSerial, deviceModel, name, note, isBackground FROM spectra ORDER BY startWallMs DESC""",
+             deviceSerial, deviceModel, name, note, isBackground, deviceDriver, deviceKey
+           FROM spectra ORDER BY startWallMs DESC""",
     )
     fun observeSummaries(): Flow<List<SpectrumSummary>>
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
-             deviceSerial, deviceModel, name, note, isBackground FROM spectra WHERE findId = :findId ORDER BY startWallMs DESC""",
+             deviceSerial, deviceModel, name, note, isBackground, deviceDriver, deviceKey
+           FROM spectra WHERE findId = :findId ORDER BY startWallMs DESC""",
     )
     fun observeSummariesForFind(findId: Long): Flow<List<SpectrumSummary>>
 
+    /**
+     * Most recent background spectrum of the detector with storage key [deviceKey] (null = any detector). Matches
+     * `deviceKey`, not `deviceSerial`: two drivers may report the same serial.
+     */
     @Query(
-        """SELECT * FROM spectra WHERE isBackground = 1 AND (:deviceSerial IS NULL OR deviceSerial = :deviceSerial)
+        """SELECT * FROM spectra WHERE isBackground = 1 AND (:deviceKey IS NULL OR deviceKey = :deviceKey)
            ORDER BY endWallMs DESC LIMIT 1""",
     )
-    suspend fun latestBackground(deviceSerial: String?): SpectrumSnapshot?
+    suspend fun latestBackground(deviceKey: String?): SpectrumSnapshot?
+
+    /**
+     * Makes spectrum [id] the only background of its detector (same `deviceKey`): flips just the flag column (a
+     * full-row update would rewrite every counts BLOB). Returns the rows changed (0 if [id] does not exist).
+     */
+    @Query(
+        """UPDATE spectra SET isBackground = CASE WHEN id = :id THEN 1 ELSE 0 END
+           WHERE deviceKey = (SELECT deviceKey FROM spectra WHERE id = :id) AND (isBackground = 1 OR id = :id)""",
+    )
+    suspend fun setOnlyBackground(id: Long): Int
 
     @Query("UPDATE spectra SET name = :name, note = :note WHERE id = :id")
     suspend fun rename(id: Long, name: String, note: String)

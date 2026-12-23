@@ -38,7 +38,7 @@ class FieldTickData internal constructor(
     val files: FileStore = FileStore(appContext)
 
     /** True if this process start applied a restored backup. */
-    val restoredOnStart: Boolean = database == null && PendingRestore.applyIfPresent(appContext, photosDir = files.photosDir)
+    val restoredOnStart: Boolean = database == null && PendingRestore.applyIfPresent(appContext, photosDir = files.photosDir, snapshotsDir = files.deviceSnapshotsDir)
 
     /**
      * A staged restore was **not** applied at this start because data newer than its staging was recorded

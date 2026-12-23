@@ -48,6 +48,18 @@ data class Session(
     val distanceM: Double = 0.0,
     val sampleCount: Int = 0,
     val isPrivate: Boolean = true,
+    /** Detector driver id ("radiacode", "simulator", "scinticore", …). Schema v4; older rows are RadiaCode. */
+    @ColumnInfo(defaultValue = DEFAULT_DRIVER)
+    val deviceDriver: String = DEFAULT_DRIVER,
+    /**
+     * Per-device lookup key (the driver's storage key: the bare serial for RadiaCode and the simulator,
+     * `"$driverId:$serial"` for other drivers). Schema v4; migrated rows get [deviceSerial]. Blank on insert means
+     * "use [deviceSerial]" (the DAOs fill it, see [withDeviceKey]). [deviceSerial] stays the display/export value.
+     */
+    @ColumnInfo(defaultValue = "")
+    val deviceKey: String = "",
+    /** Detector firmware build identifier (alongside the application version in [firmware]); null when unknown. Schema v4. */
+    val firmwareBuild: String? = null,
 ) {
     val isActive: Boolean get() = endWallMs == null
 }
@@ -220,6 +232,14 @@ data class RockMeasurement(
     val kShare: Double? = null,
     val uShare: Double? = null,
     val thShare: Double? = null,
+
+    // ---- Detector identity (schema v4) ---------------------------------------------------------------------------
+    /** Detector driver id; older rows are RadiaCode. */
+    @ColumnInfo(defaultValue = DEFAULT_DRIVER)
+    val deviceDriver: String = DEFAULT_DRIVER,
+    /** Per-device lookup key (see [Session.deviceKey]); blank on insert means [deviceSerial]. */
+    @ColumnInfo(defaultValue = "")
+    val deviceKey: String = "",
 )
 
 /**
@@ -231,7 +251,8 @@ data class RockMeasurement(
     foreignKeys = [ForeignKey(Session::class, ["id"], ["sessionId"], onDelete = ForeignKey.SET_NULL)],
     indices = [
         Index("sessionId"), Index("findId"), Index("startWallMs"),
-        Index(value = ["deviceSerial", "isBackground"]), Index(value = ["uuid"], unique = true),
+        Index(value = ["deviceSerial", "isBackground"]), Index(value = ["deviceKey", "isBackground"]),
+        Index(value = ["uuid"], unique = true),
     ],
 )
 class SpectrumSnapshot(
@@ -255,6 +276,15 @@ class SpectrumSnapshot(
     val name: String = "",
     val note: String = "",
     val isBackground: Boolean = false,
+    /** Detector driver id (schema v4); older rows are RadiaCode. */
+    @ColumnInfo(defaultValue = DEFAULT_DRIVER)
+    val deviceDriver: String = DEFAULT_DRIVER,
+    /**
+     * Per-device lookup key (see [Session.deviceKey]); background lookups match on it, never on [deviceSerial].
+     * Blank on insert means [deviceSerial].
+     */
+    @ColumnInfo(defaultValue = "")
+    val deviceKey: String = "",
 ) {
     /** Energy (keV) at a (fractional) channel. */
     fun energyKeV(channel: Double): Double = a0 + a1 * channel + a2 * channel * channel
@@ -265,9 +295,10 @@ class SpectrumSnapshot(
         liveTimeS: Double? = this.liveTimeS, a0: Double = this.a0, a1: Double = this.a1, a2: Double = this.a2,
         counts: LongArray = this.counts, deviceSerial: String = this.deviceSerial, deviceModel: String = this.deviceModel,
         name: String = this.name, note: String = this.note, isBackground: Boolean = this.isBackground,
+        deviceDriver: String = this.deviceDriver, deviceKey: String = this.deviceKey,
     ) = SpectrumSnapshot(
         id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, a0, a1, a2, counts,
-        counts.size, counts.sum(), deviceSerial, deviceModel, name, note, isBackground,
+        counts.size, counts.sum(), deviceSerial, deviceModel, name, note, isBackground, deviceDriver, deviceKey,
     )
 
     override fun equals(other: Any?): Boolean = other is SpectrumSnapshot &&
@@ -275,7 +306,8 @@ class SpectrumSnapshot(
         startWallMs == other.startWallMs && endWallMs == other.endWallMs && realTimeS == other.realTimeS &&
         liveTimeS == other.liveTimeS && a0 == other.a0 && a1 == other.a1 && a2 == other.a2 &&
         counts.contentEquals(other.counts) && deviceSerial == other.deviceSerial && deviceModel == other.deviceModel &&
-        name == other.name && note == other.note && isBackground == other.isBackground
+        name == other.name && note == other.note && isBackground == other.isBackground &&
+        deviceDriver == other.deviceDriver && deviceKey == other.deviceKey
 
     override fun hashCode(): Int = 31 * uuid.hashCode() + counts.contentHashCode()
 
@@ -284,3 +316,21 @@ class SpectrumSnapshot(
 }
 
 internal fun newUuid(): String = UUID.randomUUID().toString()
+
+/** Driver id of rows written before schema v4 (and the default for callers that don't pass one). */
+const val DEFAULT_DRIVER = "radiacode"
+
+/*
+ * Insert/update safety net: a row must never be stored with a blank `deviceKey` (per-device lookups match on it).
+ * When the caller left it blank, the key is the serial — exactly the RadiaCode/simulator storage key. Applied by
+ * the DAOs' `insert`/`update`, so every write path (repositories, recorder, tests, app code using a DAO) is covered.
+ */
+
+/** This session with a non-blank [Session.deviceKey] (blank → [Session.deviceSerial]). */
+fun Session.withDeviceKey(): Session = if (deviceKey.isBlank()) copy(deviceKey = deviceSerial) else this
+
+/** This measurement with a non-blank [RockMeasurement.deviceKey] (blank → [RockMeasurement.deviceSerial]). */
+fun RockMeasurement.withDeviceKey(): RockMeasurement = if (deviceKey.isBlank()) copy(deviceKey = deviceSerial) else this
+
+/** This spectrum with a non-blank [SpectrumSnapshot.deviceKey] (blank → [SpectrumSnapshot.deviceSerial]). */
+fun SpectrumSnapshot.withDeviceKey(): SpectrumSnapshot = if (deviceKey.isBlank()) copy(deviceKey = deviceSerial) else this

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AppSettings
@@ -42,9 +43,20 @@ data class DeviceMemory(
     val lastDeviceName: String? = null,
     /** Reconnect automatically to [lastDeviceAddress] on app/service start. */
     val autoResume: Boolean = true,
-    /** Serial → background (backgrounds differ ≈2.5× between RC-110 and RC-103, so they are per device). */
+    /**
+     * Storage key → background (backgrounds differ ≈2.5× between RC-110 and RC-103, so they are per device). The
+     * storage key is the bare serial for RadiaCode/simulator, `"$driverId:$serial"` for other drivers.
+     */
     val backgrounds: Map<String, DeviceBackground> = emptyMap(),
-)
+    /**
+     * Driver id of [lastDeviceAddress] (`"radiacode"`, `"scinticore"`, …); null = `"radiacode"` (values stored before
+     * the driver layer). Only meaningful together with [lastDeviceAddress]: writing a blank address removes it.
+     */
+    val lastDeviceDriverId: String? = null,
+) {
+    /** [lastDeviceDriverId] with the pre-driver-layer default applied. */
+    val lastDeviceDriverIdOrDefault: String get() = lastDeviceDriverId ?: DEFAULT_DRIVER
+}
 
 /**
  * Maps [AppSettings] ↔ DataStore [Preferences] with one key per field (`section.field`).
@@ -109,6 +121,7 @@ object SettingsCodec {
     private val devAddress = stringPreferencesKey("device.lastAddress")
     private val devName = stringPreferencesKey("device.lastName")
     private val devAutoResume = booleanPreferencesKey("device.autoResume")
+    private val devDriver = stringPreferencesKey("device.lastDriverId")
     private const val BG_PREFIX = "device.bg."
 
     fun readSettings(p: Preferences): AppSettings {
@@ -223,12 +236,15 @@ object SettingsCodec {
             lastDeviceName = p.safe(devName)?.takeIf { it.isNotBlank() },
             autoResume = p.get(devAutoResume, true),
             backgrounds = bg,
+            lastDeviceDriverId = p.safe(devDriver)?.takeIf { it.isNotBlank() },
         )
     }
 
     fun writeDevice(p: MutablePreferences, d: DeviceMemory) {
         if (d.lastDeviceAddress.isNullOrBlank()) p.remove(devAddress) else p[devAddress] = d.lastDeviceAddress
         if (d.lastDeviceName.isNullOrBlank()) p.remove(devName) else p[devName] = d.lastDeviceName
+        // A driver id without an address is meaningless: forgetting the device (blank address) also forgets it.
+        if (d.lastDeviceAddress.isNullOrBlank() || d.lastDeviceDriverId.isNullOrBlank()) p.remove(devDriver) else p[devDriver] = d.lastDeviceDriverId
         p[devAutoResume] = d.autoResume
         p.asMap().keys.filter { it.name.startsWith(BG_PREFIX) }.forEach { p.remove(it) }
         for ((serial, b) in d.backgrounds) {

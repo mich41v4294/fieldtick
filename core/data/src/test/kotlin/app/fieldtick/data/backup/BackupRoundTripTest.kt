@@ -58,6 +58,7 @@ class BackupRoundTripTest {
         repeat(500) { rec.append(sample(it * 0.5, cps = 20.0 + it), fix(it * 0.5, northM = it * 0.5)) }
         rec.finish()
         val photo = g.photo(bytes = ByteArray(5000) { it.toByte() })
+        val snapshot = File(g.files.deviceSnapshotsDir.apply { mkdirs() }, "RC-110-1_20261223.txt").apply { writeText("alarm1=0.5\n") }
         val findId = g.finds.create(Find(sessionId = rec.sessionId, wallMs = T0, name = "Hot rock", photoPaths = listOf(photo.name)))
         g.rocks.save(DaoTest.rock(findId = findId, score = 42.0))
         val counts = LongArray(1024) { it.toLong() % 13 }
@@ -69,16 +70,21 @@ class BackupRoundTripTest {
         with(archive.manifest) {
             assertThat(sessions).isEqualTo(1); assertThat(finds).isEqualTo(1)
             assertThat(rockMeasurements).isEqualTo(1); assertThat(spectra).isEqualTo(1); assertThat(photos).isEqualTo(1)
+            assertThat(deviceSnapshots).isEqualTo(1)
             assertThat(dbVersion).isEqualTo(FieldTickDatabase.VERSION)
         }
         ZipFile(archive.file).use { z ->
             assertThat(z.entries().toList().map { it.name })
-                .containsExactly("manifest.json", "database/fieldtick.db", "settings.json", "photos/${photo.name}")
+                .containsExactly(
+                    "manifest.json", "database/fieldtick.db", "settings.json", "photos/${photo.name}", "device-snapshots/${snapshot.name}",
+                )
         }
 
         // Changes after the backup must disappear on restore.
         g.finds.create(Find(wallMs = T0 + 1, name = "after backup"))
         val laterPhoto = g.photo()
+        val laterSnapshot = File(g.files.deviceSnapshotsDir, "later.txt").apply { writeText("later") }
+        snapshot.writeText("changed after backup")
 
         // Staged (and confirmed) after those changes, as in real time.
         val later = source(g, settingsA, now = T0 + 3_600_000)
@@ -107,6 +113,12 @@ class BackupRoundTripTest {
             assertThat(g2.spectra.get(finds.single().find.spectrumId!!)!!.counts).isEqualTo(counts)
             assertThat(g2.files.photoFile(photo.name).readBytes()).isEqualTo(ByteArray(5000) { it.toByte() })
             assertThat(g2.files.photoFile(laterPhoto.name).exists()).isFalse()
+            assertThat(File(g2.files.deviceSnapshotsDir, snapshot.name).readText()).isEqualTo("alarm1=0.5\n")
+            assertThat(File(g2.files.deviceSnapshotsDir, laterSnapshot.name).exists()).isFalse()
+            // The replaced generation is kept.
+            assertThat(File(PendingRestore.previousDir(ctx), "device-snapshots/${laterSnapshot.name}").readText()).isEqualTo("later")
+            val s = g2.db.sessionDao().get(rec.sessionId)!!
+            assertThat(s.deviceKey).isEqualTo("RC-110-1")
         } finally {
             g2.close()
         }
@@ -163,6 +175,40 @@ class BackupRoundTripTest {
             val rocks = g2.db.rockDao().observeNewest(false).first().associateBy { it.uuid }
             assertThat(rocks.getValue("known").backgroundKnown).isTrue()
             assertThat(rocks.getValue("unknown").backgroundKnown).isFalse()
+        } finally {
+            g2.close()
+        }
+    }
+
+    /** Backups of schema v3 (before the driver layer) restore through the v3 → v4 migration. */
+    @Test fun v3BackupRestoresAndMigratesDeviceKeys() = runBlocking<Unit> {
+        val v3Name = "v3-backup-source.db"
+        migrationHelper.createDatabase(v3Name, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO sessions (uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, " +
+                    "sessionDoseMicroSv, distanceM, sampleCount, isPrivate) VALUES ('s3', 1, 'RC-110-1', 'RC-110', '4.15', 'v3', '', 0, 0, 0, 0, 0, 1)",
+            )
+            db.execSQL(
+                "INSERT INTO spectra (uuid, startWallMs, endWallMs, realTimeS, a0, a1, a2, counts, channels, totalCounts, " +
+                    "deviceSerial, deviceModel, name, note, isBackground) VALUES ('p3', 1, 600000, 600, -5, 2.9, 0.0004, ?, 2, 3, " +
+                    "'RC-110-1', 'RC-110', 'bg', '', 1)",
+                arrayOf<Any>(app.fieldtick.data.db.SpectrumCodec.encode(longArrayOf(1, 2))),
+            )
+        }
+        val f = File(ctx.cacheDir, "v3.zip")
+        zip(f, mapOf("manifest.json" to manifestJson(dbVersion = 3), "database/fieldtick.db" to ctx.getDatabasePath(v3Name).readBytes()))
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        assertThat(source(g, settings("v3")).stageRestore(f).dbVersion).isEqualTo(3)
+        g.close()
+        PendingRestore.confirm(ctx, System.currentTimeMillis())
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isTrue()
+        val g2 = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val s = g2.db.sessionDao().observeSummaries().first().single().session
+            assertThat(s.deviceKey).isEqualTo("RC-110-1")
+            assertThat(s.deviceDriver).isEqualTo("radiacode")
+            assertThat(s.firmwareBuild).isNull()
+            assertThat(g2.spectra.latestBackground("RC-110-1")!!.uuid).isEqualTo("p3")
         } finally {
             g2.close()
         }
@@ -256,9 +302,11 @@ class BackupRoundTripTest {
         val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
         File(dbFile.path + "-wal").writeText("wal")
         val photos = File(ctx.filesDir, "photos").apply { mkdirs(); File(this, "p.jpg").writeText("orig") }
+        val snapshots = File(ctx.filesDir, "device-snapshots").apply { mkdirs(); File(this, "s.txt").writeText("orig snap") }
         val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
         File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored")
         File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
+        File(pending, "device-snapshots").mkdirs(); File(pending, "device-snapshots/r.txt").writeText("r")
         File(pending, BackupSource.READY).writeText("{}")
         PendingRestore.confirm(ctx)
         // A non-empty directory where the temp copy should go makes step 2 fail after step 1 moved originals.
@@ -268,6 +316,8 @@ class BackupRoundTripTest {
         assertThat(File(dbFile.path + "-wal").readText()).isEqualTo("wal")
         assertThat(File(photos, "p.jpg").readText()).isEqualTo("orig")
         assertThat(File(photos, "r.jpg").exists()).isFalse()
+        assertThat(File(snapshots, "s.txt").readText()).isEqualTo("orig snap")
+        assertThat(File(snapshots, "r.txt").exists()).isFalse()
         assertThat(pending.exists()).isFalse()
         assertThat(PendingRestore.settingsImportFile(ctx).exists()).isFalse()
     }

@@ -15,7 +15,10 @@ class SpectrumRepository internal constructor(
 ) {
     private val dao = db.spectrumDao()
 
-    /** Saves a spectrum; links it to its find (if [SpectrumSnapshot.findId] set and [linkToFind]). */
+    /**
+     * Saves a spectrum; links it to its find (if [SpectrumSnapshot.findId] set and [linkToFind]). A blank
+     * [SpectrumSnapshot.deviceKey] is stored as the serial (DAO safety net).
+     */
     suspend fun save(s: SpectrumSnapshot, linkToFind: Boolean = true): Long = withContext(io) {
         db.withTransaction {
             val id = dao.insert(s.copy(id = 0))
@@ -28,8 +31,17 @@ class SpectrumRepository internal constructor(
     fun observeList(): Flow<List<SpectrumSummary>> = dao.observeSummaries()
     fun observeForFind(findId: Long): Flow<List<SpectrumSummary>> = dao.observeSummariesForFind(findId)
 
-    /** Most recent background spectrum, optionally for one detector serial. */
-    suspend fun latestBackground(deviceSerial: String? = null): SpectrumSnapshot? = withContext(io) { dao.latestBackground(deviceSerial) }
+    /**
+     * Most recent background spectrum, optionally for one detector, identified by its **storage key**
+     * ([SpectrumSnapshot.deviceKey]: the bare serial for RadiaCode/simulator, `"$driverId:$serial"` otherwise).
+     */
+    suspend fun latestBackground(deviceKey: String? = null): SpectrumSnapshot? = withContext(io) { dao.latestBackground(deviceKey) }
+
+    /**
+     * Makes spectrum [id] the only background of its detector (all spectra with the same
+     * [SpectrumSnapshot.deviceKey]). Only the flag column is written. False if [id] does not exist.
+     */
+    suspend fun setOnlyBackground(id: Long): Boolean = withContext(io) { dao.setOnlyBackground(id) > 0 }
 
     suspend fun rename(id: Long, name: String, note: String) = withContext(io) { dao.rename(id, name, note) }
 

@@ -20,6 +20,7 @@ class FieldTickFileProvider : FileProvider()
  * | dir | location | purpose |
  * |---|---|---|
  * | [photosDir] | `filesDir/photos` | find photos (persisted, backed up) |
+ * | [deviceSnapshotsDir] | `filesDir/device-snapshots` | detector settings snapshots, plain text (persisted, backed up) |
  * | [exportsDir] | `cacheDir/exports` | transient export files for sharing (cleaned up) |
  * | [backupsDir] | `cacheDir/backups` | backup zips before upload/share |
  * | [capturesDir] | `getExternalFilesDir()/captures` | raw BLE captures (debug) |
@@ -38,6 +39,12 @@ class FileStore(
     val authority: String = "${appContext.packageName}.fileprovider"
 
     val photosDir: File = File(filesDir, PHOTOS)
+
+    /**
+     * Device-settings snapshot text files written by the app (one flat directory of plain file names). Backed up
+     * and restored together with the database and photos (see [app.fieldtick.data.backup.BackupSource]).
+     */
+    val deviceSnapshotsDir: File = File(filesDir, DEVICE_SNAPSHOTS)
     val exportsDir: File = File(cacheDir, EXPORTS)
     val backupsDir: File = File(cacheDir, BACKUPS)
     val capturesDir: File? = externalFilesDir?.let { File(it, CAPTURES) }
@@ -112,6 +119,7 @@ class FileStore(
 
     companion object {
         const val PHOTOS = "photos"
+        const val DEVICE_SNAPSHOTS = "device-snapshots"
         const val EXPORTS = "exports"
         const val BACKUPS = "backups"
         const val CAPTURES = "captures"

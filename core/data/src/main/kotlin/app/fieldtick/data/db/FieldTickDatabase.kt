@@ -29,6 +29,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * - v3: standard rock protocol metadata on `rock_measurements` (protocolVersion, compliant, protocolFlags, geometry,
  *   case/bag, durations, background source/age, spectrum id, isotope-window rates …). Purely additive
  *   auto-migration: old rows read as quick, non-standard measurements (protocolVersion NULL, compliant 0).
+ * - v4: vendor-neutral detector identity. `sessions`, `rock_measurements` and `spectra` gain `deviceDriver`
+ *   (NOT NULL DEFAULT 'radiacode') and `deviceKey` (NOT NULL DEFAULT '', the driver's storage key used for
+ *   per-device lookups; [Migration3To4] sets it to `deviceSerial` for old rows); `sessions.firmwareBuild`
+ *   (nullable); index `spectra(deviceKey, isBackground)`. `deviceSerial` stays the display/export value.
  */
 @Database(
     entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class],
@@ -37,6 +41,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = FieldTickDatabase.Migration1To2::class),
         AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4, spec = FieldTickDatabase.Migration3To4::class),
     ],
 )
 @TypeConverters(Converters::class)
@@ -58,11 +63,23 @@ abstract class FieldTickDatabase : RoomDatabase() {
         }
     }
 
+    /**
+     * v3 → v4: adds `deviceDriver` / `deviceKey` (and `sessions.firmwareBuild`). Every pre-v4 row came from a
+     * RadiaCode (or the simulator), whose storage key is the bare serial, so `deviceKey = deviceSerial`.
+     */
+    class Migration3To4 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            for (table in listOf("sessions", "rock_measurements", "spectra")) {
+                db.execSQL("UPDATE $table SET deviceKey = deviceSerial")
+            }
+        }
+    }
+
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val NAME = "fieldtick.db"
 
-        /** Manual migrations, in order (v1 → v2 → v3 are [AutoMigration]s, so none yet). */
+        /** Manual migrations, in order (v1 → v2 → v3 → v4 are [AutoMigration]s, so none yet). */
         val MIGRATIONS: Array<Migration> = emptyArray()
 
         /** Builds the on-disk database (WAL). Call once per process; see [app.fieldtick.data.FieldTickData]. */

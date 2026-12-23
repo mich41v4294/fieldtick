@@ -72,4 +72,8 @@ data class SpectrumSummary(
     val name: String,
     val note: String,
     val isBackground: Boolean,
+    /** Detector driver id (schema v4). */
+    val deviceDriver: String = DEFAULT_DRIVER,
+    /** Per-device lookup key (schema v4); match backgrounds on this, not on [deviceSerial]. */
+    val deviceKey: String = "",
 )

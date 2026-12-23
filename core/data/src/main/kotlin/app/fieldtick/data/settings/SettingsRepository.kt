@@ -82,13 +82,28 @@ class SettingsRepository internal constructor(
         return result!!
     }
 
-    /** Remembers the last connected detector. */
-    suspend fun rememberDevice(address: String, name: String?) =
-        updateDevice { it.copy(lastDeviceAddress = address, lastDeviceName = name ?: it.lastDeviceName) }
+    /**
+     * Remembers the last connected detector. [driverId] (`"radiacode"`, `"scinticore"`, …) is stored when given;
+     * when null, the previous driver id is kept only if [address] is the same device as before, otherwise it is
+     * cleared (null reads as `"radiacode"`) — a different address must never inherit another detector's driver.
+     */
+    suspend fun rememberDevice(address: String, name: String?, driverId: String? = null) =
+        updateDevice {
+            it.copy(
+                lastDeviceAddress = address,
+                lastDeviceName = name ?: it.lastDeviceName,
+                lastDeviceDriverId = driverId?.takeIf { d -> d.isNotBlank() }
+                    ?: if (address == it.lastDeviceAddress) it.lastDeviceDriverId else null,
+            )
+        }
+
+    /** Forgets the remembered detector (address, name and driver id); per-device backgrounds are kept. */
+    suspend fun forgetDevice() =
+        updateDevice { it.copy(lastDeviceAddress = null, lastDeviceName = null, lastDeviceDriverId = null) }
 
     suspend fun setAutoResume(enabled: Boolean) = updateDevice { it.copy(autoResume = enabled) }
 
-    /** Stores the background captured with detector [serial]. */
+    /** Stores the background captured with detector [serial] (its storage key: `"$driverId:$serial"` for non-RadiaCode drivers). */
     suspend fun saveBackground(serial: String, background: DeviceBackground) {
         require(serial.isNotBlank()) { "serial must not be blank" }
         updateDevice { it.copy(backgrounds = it.backgrounds + (serial to background)) }

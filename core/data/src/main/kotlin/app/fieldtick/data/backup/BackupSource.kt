@@ -35,6 +35,8 @@ data class BackupManifest(
     val rockMeasurements: Int,
     val spectra: Int,
     val photos: Int,
+    /** Device-settings snapshot files in the archive (0 for archives written before they were backed up). */
+    val deviceSnapshots: Int = 0,
 )
 
 /** A created backup file plus its manifest. */
@@ -53,6 +55,7 @@ class BackupException(message: String, cause: Throwable? = null) : IOException(m
  * database/fieldtick.db    consistent snapshot (VACUUM INTO; fallback: WAL checkpoint + copy)
  * settings.json            SettingsRepository.exportSnapshot()
  * photos/<name>            find photos
+ * device-snapshots/<name>  device-settings snapshot files (flat; added with DB v4, absent in older archives)
  * ```
  *
  * Restore is **staged**: [stageRestore] validates and unpacks into a pending directory; the swap is
@@ -80,11 +83,12 @@ class BackupSource internal constructor(
             snapshotDatabase(dbCopy)
             val counts = countRows(dbCopy)
             val settingsJson = settings.exportSnapshot()
-            val photos = (files.photosDir.listFiles() ?: emptyArray()).filter { it.isFile && FileStore.isSafeName(it.name) }
+            val photos = flatFiles(files.photosDir)
+            val snapshots = flatFiles(files.deviceSnapshotsDir)
             val manifest = BackupManifest(
                 format = FORMAT, createdAt = now, dbVersion = FieldTickDatabase.VERSION,
                 sessions = counts[0], finds = counts[1], rockMeasurements = counts[2], spectra = counts[3],
-                photos = photos.size,
+                photos = photos.size, deviceSnapshots = snapshots.size,
             )
             val tmp = File(out.path + ".part")
             ZipOutputStream(BufferedOutputStream(FileOutputStream(tmp))).use { zip ->
@@ -97,13 +101,15 @@ class BackupSource internal constructor(
                 zip.putNextEntry(ZipEntry(SETTINGS))
                 zip.write(settingsJson.toByteArray())
                 zip.closeEntry()
-                for (p in photos) {
-                    // A photo deleted while backing up is simply skipped (opened before its entry is written).
-                    val input = try { p.inputStream() } catch (_: java.io.FileNotFoundException) { continue }
-                    input.use {
-                        zip.putNextEntry(ZipEntry(PHOTOS_PREFIX + p.name).apply { time = p.lastModified() })
-                        it.copyTo(zip)
-                        zip.closeEntry()
+                for ((prefix, list) in listOf(PHOTOS_PREFIX to photos, DEVICE_SNAPSHOTS_PREFIX to snapshots)) {
+                    for (p in list) {
+                        // A file deleted while backing up is simply skipped (opened before its entry is written).
+                        val input = try { p.inputStream() } catch (_: java.io.FileNotFoundException) { continue }
+                        input.use {
+                            zip.putNextEntry(ZipEntry(prefix + p.name).apply { time = p.lastModified() })
+                            it.copyTo(zip)
+                            zip.closeEntry()
+                        }
                     }
                 }
             }
@@ -133,10 +139,14 @@ class BackupSource internal constructor(
     fun lastLocalChangeWallMs(): Long {
         val name = db.openHelper.databaseName
         val dbFiles = if (name == null) emptyList() else listOf("", "-wal").map { File(context.getDatabasePath(name).path + it) }
-        val photos = files.photosDir
-        val photoFiles = photos.listFiles()?.toList().orEmpty()
-        return (dbFiles + photos + photoFiles).filter { it.exists() }.maxOfOrNull { it.lastModified() } ?: 0L
+        val dirs = listOf(files.photosDir, files.deviceSnapshotsDir)
+        val dirFiles = dirs.flatMap { it.listFiles()?.toList().orEmpty() }
+        return (dbFiles + dirs + dirFiles).filter { it.exists() }.maxOfOrNull { it.lastModified() } ?: 0L
     }
+
+    /** Plain files directly in [dir] with safe names (none if it does not exist). */
+    private fun flatFiles(dir: File): List<File> =
+        (dir.listFiles() ?: emptyArray()).filter { it.isFile && FileStore.isSafeName(it.name) }
 
     /** True if a validated restore is waiting for the next process start. */
     fun hasPendingRestore(): Boolean = PendingRestore.isPending(context)
@@ -201,7 +211,8 @@ class BackupSource internal constructor(
                 throw BackupException("Unsafe path in backup: $name")
             }
             val allowed = name == MANIFEST || name == DB_ENTRY || name == SETTINGS ||
-                (name.startsWith(PHOTOS_PREFIX) && FileStore.isSafeName(name.removePrefix(PHOTOS_PREFIX)))
+                (name.startsWith(PHOTOS_PREFIX) && FileStore.isSafeName(name.removePrefix(PHOTOS_PREFIX))) ||
+                (name.startsWith(DEVICE_SNAPSHOTS_PREFIX) && FileStore.isSafeName(name.removePrefix(DEVICE_SNAPSHOTS_PREFIX)))
             if (entry.isDirectory || !allowed) {
                 zis.closeEntry()
                 continue // ignore unknown entries (forward compatible)
@@ -277,6 +288,7 @@ class BackupSource internal constructor(
         const val DB_ENTRY = "database/$DB_ENTRY_NAME"
         const val SETTINGS = "settings.json"
         const val PHOTOS_PREFIX = "photos/"
+        const val DEVICE_SNAPSHOTS_PREFIX = "${FileStore.DEVICE_SNAPSHOTS}/"
         const val READY = "READY"
         const val MAX_UNCOMPRESSED = 8L * 1024 * 1024 * 1024
 
@@ -286,7 +298,7 @@ class BackupSource internal constructor(
         fun BackupManifest.toJson(): String = JSONObject()
             .put("format", format).put("createdAt", createdAt).put("dbVersion", dbVersion)
             .put("sessions", sessions).put("finds", finds).put("rockMeasurements", rockMeasurements)
-            .put("spectra", spectra).put("photos", photos).put("app", "FieldTick")
+            .put("spectra", spectra).put("photos", photos).put("deviceSnapshots", deviceSnapshots).put("app", "FieldTick")
             .put("entries", JSONArray(listOf(MANIFEST, DB_ENTRY, SETTINGS)))
             .toString()
 
@@ -295,7 +307,7 @@ class BackupSource internal constructor(
             return BackupManifest(
                 format = o.getInt("format"), createdAt = o.optLong("createdAt"), dbVersion = o.getInt("dbVersion"),
                 sessions = o.optInt("sessions"), finds = o.optInt("finds"), rockMeasurements = o.optInt("rockMeasurements"),
-                spectra = o.optInt("spectra"), photos = o.optInt("photos"),
+                spectra = o.optInt("spectra"), photos = o.optInt("photos"), deviceSnapshots = o.optInt("deviceSnapshots"),
             )
         }
     }

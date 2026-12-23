@@ -3,6 +3,7 @@ package app.fieldtick.data.db
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +100,97 @@ class DatabaseMigrationTest {
         } finally {
             room.close()
         }
+    }
+
+    /** v3 rows: one session, one rock and one background spectrum of RadiaCode 'RC-110-1'. */
+    private fun createV3WithDeviceRows() {
+        helper.createDatabase(DB, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO sessions (uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, " +
+                    "sessionDoseMicroSv, distanceM, sampleCount, isPrivate) VALUES ('s3', 1, 'RC-110-1', 'RC-110', '4.15', 'n', '', 0, 0, 0, 0, 0, 1)",
+            )
+            db.execSQL(
+                "INSERT INTO rock_measurements (uuid, wallMs, durationS, netCps, netCpsSigma, grossCps, backgroundCps, ratio, " +
+                    "contactMicroSvH, peakCps, deviceSerial, deviceModel, cpsPerMicroSvH, settled, score, backgroundKnown) " +
+                    "VALUES ('r3', 1, 60, 100, 2, 120, 20, 6, 1.5, 130, 'RC-110-1', 'RC-110', 77, 1, 1.3, 1)",
+            )
+            db.execSQL(
+                "INSERT INTO spectra (uuid, startWallMs, endWallMs, realTimeS, liveTimeS, a0, a1, a2, counts, channels, totalCounts, " +
+                    "deviceSerial, deviceModel, name, note, isBackground) VALUES ('p3', 1, 600000, 600, 598, -5, 2.9, 0.0004, ?, 4, 10, " +
+                    "'RC-110-1', 'RC-110', 'old bg', '', 1)",
+                arrayOf<Any>(SpectrumCodec.encode(longArrayOf(1, 2, 3, 4))),
+            )
+        }
+    }
+
+    @Test fun migrate3To4FillsDeviceKeyAndDriver() {
+        createV3WithDeviceRows()
+        val db = helper.runMigrationsAndValidate(DB, 4, true, *FieldTickDatabase.MIGRATIONS)
+        for (table in listOf("sessions", "rock_measurements", "spectra")) {
+            db.query("SELECT deviceKey, deviceDriver, deviceSerial FROM $table").use { c ->
+                assertThat(c.count).isEqualTo(1)
+                assertThat(c.moveToFirst()).isTrue()
+                assertThat(c.getString(0)).isEqualTo("RC-110-1")
+                assertThat(c.getString(1)).isEqualTo("radiacode")
+                assertThat(c.getString(2)).isEqualTo("RC-110-1")
+            }
+        }
+        db.query("SELECT firmwareBuild, firmware FROM sessions").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.isNull(0)).isTrue()
+            assertThat(c.getString(1)).isEqualTo("4.15")
+        }
+    }
+
+    /**
+     * Background lookups match the storage key: a migrated RadiaCode background is found by key == serial, and a
+     * spectrum of another driver that reports the same serial never answers for it (nor vice versa).
+     */
+    @Test fun backgroundLookupMatchesDeviceKeyAfterMigration() {
+        createV3WithDeviceRows()
+        helper.runMigrationsAndValidate(DB, 4, true, *FieldTickDatabase.MIGRATIONS).close()
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val dao = room.spectrumDao()
+                val old = dao.latestBackground("RC-110-1")!!
+                assertThat(old.uuid).isEqualTo("p3")
+                assertThat(old.deviceKey).isEqualTo("RC-110-1")
+                assertThat(old.deviceDriver).isEqualTo("radiacode")
+                assertThat(old.counts).isEqualTo(longArrayOf(1, 2, 3, 4))
+
+                // A RadiaCode 'SC-1' (key == serial) and a ScintiCore 'SC-1' (key "scinticore:SC-1").
+                val rc = dao.insert(DaoTest.spectrum(LongArray(8), isBackground = true, serial = "SC-1", end = 700_000))
+                val sc = dao.insert(
+                    DaoTest.spectrum(LongArray(8), isBackground = true, serial = "SC-1", end = 800_000)
+                        .copy(deviceDriver = "scinticore", deviceKey = "scinticore:SC-1"),
+                )
+                assertThat(dao.latestBackground("SC-1")!!.id).isEqualTo(rc)
+                assertThat(dao.latestBackground("scinticore:SC-1")!!.id).isEqualTo(sc)
+                assertThat(dao.latestBackground("scinticore:RC-110-1")).isNull()
+                assertThat(dao.latestBackground(null)!!.id).isEqualTo(sc)
+
+                // "Only background of its detector" is per key too: the RadiaCode 'SC-1' background survives.
+                assertThat(dao.setOnlyBackground(sc)).isGreaterThan(0)
+                assertThat(dao.get(rc)!!.isBackground).isTrue()
+                val rc2 = dao.insert(DaoTest.spectrum(LongArray(8), isBackground = false, serial = "SC-1", end = 900_000))
+                assertThat(dao.setOnlyBackground(rc2)).isGreaterThan(0)
+                assertThat(dao.get(rc)!!.isBackground).isFalse()
+                assertThat(dao.get(rc2)!!.isBackground).isTrue()
+                assertThat(dao.get(sc)!!.isBackground).isTrue()
+                assertThat(dao.get(old.id)!!.isBackground).isTrue()
+                assertThat(dao.setOnlyBackground(9_999)).isEqualTo(0)
+                assertThat(dao.observeSummaries().first().first { it.id == sc }.deviceKey).isEqualTo("scinticore:SC-1")
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    private fun openRoom(): FieldTickDatabase {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        return androidx.room.Room.databaseBuilder(ctx, FieldTickDatabase::class.java, DB)
+            .addMigrations(*FieldTickDatabase.MIGRATIONS).allowMainThreadQueries().build()
     }
 
     @Test fun roomOpensMigratedV1Database() {

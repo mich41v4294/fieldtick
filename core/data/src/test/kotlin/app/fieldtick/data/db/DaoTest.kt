@@ -134,7 +134,8 @@ class DaoTest {
         assertThat(loaded.counts).isEqualTo(counts)
         assertThat(loaded.channels).isEqualTo(1024)
         assertThat(loaded.totalCounts).isEqualTo(counts.sum())
-        assertThat(loaded).isEqualTo(spectrum(counts, isBackground = true, serial = "S1", end = T0 + 600_000).copy(id = id, uuid = loaded.uuid))
+        // The DAO stores a blank deviceKey as the serial (safety net).
+        assertThat(loaded).isEqualTo(spectrum(counts, isBackground = true, serial = "S1", end = T0 + 600_000).copy(id = id, uuid = loaded.uuid, deviceKey = "S1"))
         val list = db.spectrumDao().observeSummaries().first()
         assertThat(list).hasSize(2)
         assertThat(db.spectrumDao().latestBackground("S1")!!.id).isEqualTo(id)

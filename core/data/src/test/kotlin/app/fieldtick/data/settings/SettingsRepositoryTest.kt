@@ -46,6 +46,33 @@ class SettingsRepositoryTest {
         assertThat(r.currentDevice().lastDeviceAddress).isEqualTo("AA:BB")
     }
 
+    @Test fun rememberDeviceDriverId() = runBlocking<Unit> {
+        val r = repo("driver")
+        r.rememberDevice("AA:BB", "RC-110")
+        assertThat(r.currentDevice().lastDeviceDriverId).isNull()
+        assertThat(r.currentDevice().lastDeviceDriverIdOrDefault).isEqualTo("radiacode")
+        r.rememberDevice("CC:DD", "SC-1", driverId = "scinticore")
+        assertThat(r.currentDevice().lastDeviceDriverId).isEqualTo("scinticore")
+        // Same address, driver not given: kept.
+        r.rememberDevice("CC:DD", null)
+        assertThat(r.currentDevice().lastDeviceDriverId).isEqualTo("scinticore")
+        assertThat(r.currentDevice().lastDeviceName).isEqualTo("SC-1")
+        // Another address without a driver: never inherits the previous device's driver.
+        r.rememberDevice("EE:FF", "RC-103")
+        assertThat(r.currentDevice().lastDeviceDriverId).isNull()
+        r.rememberDevice("CC:DD", "SC-1", driverId = "scinticore")
+        r.forgetDevice()
+        with(r.currentDevice()) {
+            assertThat(lastDeviceAddress).isNull()
+            assertThat(lastDeviceName).isNull()
+            assertThat(lastDeviceDriverId).isNull()
+        }
+        // The app's own "forget" (address/name nulled through updateDevice) clears the driver as well.
+        r.rememberDevice("CC:DD", "SC-1", driverId = "scinticore")
+        r.updateDevice { it.copy(lastDeviceAddress = null, lastDeviceName = null) }
+        assertThat(r.currentDevice().lastDeviceDriverId).isNull()
+    }
+
     @Test fun backgroundsPerDevice() = runBlocking<Unit> {
         val r = repo("b")
         r.saveBackground("RC-110-1", DeviceBackground(20.0, 0.26, 1))

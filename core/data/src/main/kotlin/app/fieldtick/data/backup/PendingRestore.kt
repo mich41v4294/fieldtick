@@ -27,7 +27,8 @@ enum class PendingRestoreStatus {
  * Applies a restore staged by [BackupSource.stageRestore]. Must run **before** the Room database and
  * the settings DataStore are opened in this process ([app.fieldtick.data.FieldTickData] does this).
  *
- * The previous database and photos are moved to `filesDir/restore_previous/` (one generation kept) so
+ * The previous database, photos and device-settings snapshots are moved to `filesDir/restore_previous/` (one
+ * generation kept) so
  * a bad restore can be undone manually. Every step is idempotent, so a crash mid-way is resumed on
  * the next start.
  *
@@ -42,7 +43,7 @@ enum class PendingRestoreStatus {
 object PendingRestore {
     private const val TAG = "PendingRestore"
 
-    /** Step 1 done: the originals are in `old/`. Its content lists what existed (`db`, `photos`). */
+    /** Step 1 done: the originals are in `old/`. Its content lists what existed (`db`, `photos`, `snapshots`). */
     private const val MOVED_OLD = "STEP_MOVED_OLD"
 
     /** Step 2 done: the restored data is live. From here on, never roll back (the originals are only in `old/`). */
@@ -136,10 +137,11 @@ object PendingRestore {
      * Algorithm (each step idempotent, so a crash mid-way resumes on the next start):
      * 0. Wait (keep pending) until the user confirmed; refuse (keep pending, mark [BLOCKED]) if the live data
      *    is newer than staging/confirmation.
-     * 1. Move the live DB files and photos into `pending/old/`, then write the `STEP_MOVED_OLD` marker
-     *    listing what existed.
-     * 2. Copy the staged DB into place (copy + atomic rename), move staged photos and settings into place,
-     *    then write `STEP_COMMITTED`.
+     * 1. Move the live DB files, photos and device snapshots into `pending/old/`, then write the `STEP_MOVED_OLD`
+     *    marker listing what existed.
+     * 2. Copy the staged DB into place (copy + atomic rename), move staged photos, device snapshots and settings
+     *    into place, then write `STEP_COMMITTED`. An archive without device snapshots (older backups) restores
+     *    to none, like an archive without photos; the replaced ones stay in `restore_previous/`.
      * 3. Commit: `pending/old/` becomes `restore_previous/`; then `READY` is deleted first, then the rest.
      *    If `old/` can't be kept as `restore_previous/`, only `READY` is deleted: `old/` stays in the pending
      *    dir and is retried on the next start — the originals are never deleted.
@@ -153,6 +155,7 @@ object PendingRestore {
         dbName: String = FieldTickDatabase.NAME,
         photosDir: File = File(context.filesDir, FileStore.PHOTOS),
         newestLiveDataMs: (File) -> Long? = ::newestDataMs,
+        snapshotsDir: File = File(context.filesDir, FileStore.DEVICE_SNAPSHOTS),
     ): Boolean {
         val pending = pendingDir(context)
         val ready = File(pending, BackupSource.READY)
@@ -173,7 +176,7 @@ object PendingRestore {
         val committed = File(pending, COMMITTED)
         if (File(pending, ROLLING_BACK).exists()) {
             // A rollback was interrupted: finish it (never re-run step 2 over the originals).
-            rollback(dbFile, photosDir, old, moved, pending)
+            rollback(dbFile, photosDir, snapshotsDir, old, moved, pending)
             settingsImportFile(context).delete()
             finish(context, pending, old)
             return false
@@ -202,6 +205,7 @@ object PendingRestore {
                     FileStore.ensureDir(old)
                     val hadDb = dbFile.exists()
                     val hadPhotos = photosDir.exists()
+                    val hadSnapshots = snapshotsDir.exists()
                     for (suffix in DB_SUFFIXES) {
                         val f = File(dbFile.path + suffix)
                         if (f.exists() && !f.renameTo(File(old, f.name))) throw IOException("Cannot move ${f.name} aside")
@@ -209,7 +213,13 @@ object PendingRestore {
                     if (hadPhotos && !photosDir.renameTo(File(old, FileStore.PHOTOS))) {
                         throw IOException("Cannot move current photos aside")
                     }
-                    moved.writeText(listOfNotNull(if (hadDb) "db" else null, if (hadPhotos) "photos" else null).joinToString(","))
+                    if (hadSnapshots && !snapshotsDir.renameTo(File(old, FileStore.DEVICE_SNAPSHOTS))) {
+                        throw IOException("Cannot move current device snapshots aside")
+                    }
+                    moved.writeText(
+                        listOfNotNull(if (hadDb) "db" else null, if (hadPhotos) "photos" else null, if (hadSnapshots) "snapshots" else null)
+                            .joinToString(","),
+                    )
                 }
                 // Step 2: put the restored data in place.
                 dbFile.parentFile?.let(FileStore::ensureDir)
@@ -226,6 +236,13 @@ object PendingRestore {
                 }
                 FileStore.ensureDir(photosDir)
 
+                val newSnapshots = File(pending, BackupSource.DEVICE_SNAPSHOTS_PREFIX.trimEnd('/'))
+                // Like photos: only when still staged, so a resumed step 2 never deletes snapshots already moved in.
+                if (newSnapshots.isDirectory) {
+                    if (snapshotsDir.exists()) snapshotsDir.deleteRecursively()
+                    if (!newSnapshots.renameTo(snapshotsDir)) throw IOException("Cannot move restored device snapshots into place")
+                }
+
                 val settings = File(pending, BackupSource.SETTINGS)
                 if (settings.isFile) {
                     val target = settingsImportFile(context)
@@ -235,7 +252,7 @@ object PendingRestore {
                 if (!committed.createNewFile() && !committed.exists()) throw IOException("Cannot write commit marker")
             } catch (e: Exception) {
                 Log.e(TAG, "Applying restore failed; rolling back to the original data", e)
-                rollback(dbFile, photosDir, old, moved, pending)
+                rollback(dbFile, photosDir, snapshotsDir, old, moved, pending)
                 settingsImportFile(context).takeIf { moved.exists() }?.delete()
                 finish(context, pending, old)
                 return false
@@ -267,11 +284,11 @@ object PendingRestore {
      * the originals back. The phase is recorded in [ROLLING_BACK], so a crash mid-rollback resumes the rollback
      * at the right phase — originals already moved back are never mistaken for the partial restore.
      */
-    private fun rollback(dbFile: File, photosDir: File, old: File, movedMarker: File, pending: File) {
+    private fun rollback(dbFile: File, photosDir: File, snapshotsDir: File, old: File, movedMarker: File, pending: File) {
         File(dbFile.path + ".restoring").delete()
         val marker = File(pending, ROLLING_BACK)
         if (!movedMarker.exists() && !marker.exists()) {
-            restoreFromOld(dbFile, photosDir, old)
+            restoreFromOld(dbFile, photosDir, snapshotsDir, old)
             return
         }
         if (readLong(marker) != 2L) {
@@ -282,12 +299,13 @@ object PendingRestore {
                 if (f.exists() && !f.renameTo(File(partial, f.name))) f.delete()
             }
             if (photosDir.exists() && !photosDir.renameTo(File(partial, FileStore.PHOTOS))) photosDir.deleteRecursively()
+            if (snapshotsDir.exists() && !snapshotsDir.renameTo(File(partial, FileStore.DEVICE_SNAPSHOTS))) snapshotsDir.deleteRecursively()
             marker.writeText("2")
         }
-        restoreFromOld(dbFile, photosDir, old)
+        restoreFromOld(dbFile, photosDir, snapshotsDir, old)
     }
 
-    private fun restoreFromOld(dbFile: File, photosDir: File, old: File) {
+    private fun restoreFromOld(dbFile: File, photosDir: File, snapshotsDir: File, old: File) {
         for (suffix in DB_SUFFIXES) {
             val saved = File(old, dbFile.name + suffix)
             if (saved.exists()) {
@@ -299,6 +317,11 @@ object PendingRestore {
         if (savedPhotos.exists()) {
             photosDir.deleteRecursively()
             if (!savedPhotos.renameTo(photosDir)) Log.e(TAG, "Rollback could not restore photos")
+        }
+        val savedSnapshots = File(old, FileStore.DEVICE_SNAPSHOTS)
+        if (savedSnapshots.exists()) {
+            snapshotsDir.deleteRecursively()
+            if (!savedSnapshots.renameTo(snapshotsDir)) Log.e(TAG, "Rollback could not restore device snapshots")
         }
     }
 

@@ -37,6 +37,46 @@ class RepositoryTest {
         assertThat(g.finds.delete(id)).isFalse()
     }
 
+    /** Safety net: rows inserted (or updated) through the repositories never keep a blank deviceKey. */
+    @Test fun blankDeviceKeyIsStoredAsTheSerial() = runBlocking<Unit> {
+        val rec = g.sessions.startSession("RC-110-1", "RC-110", "4.15")
+        val s = g.sessions.getSession(rec.sessionId)!!
+        assertThat(s.deviceKey).isEqualTo("RC-110-1")
+        assertThat(s.deviceDriver).isEqualTo("radiacode")
+        assertThat(s.firmwareBuild).isNull()
+        rec.finish()
+
+        val rec2 = g.sessions.startSession(
+            "SC-1", "ScintiCore", "1.0", deviceDriver = "scinticore", deviceKey = "scinticore:SC-1", firmwareBuild = "b42",
+        )
+        val s2 = g.sessions.getSession(rec2.sessionId)!!
+        assertThat(s2.deviceKey).isEqualTo("scinticore:SC-1")
+        assertThat(s2.deviceDriver).isEqualTo("scinticore")
+        assertThat(s2.firmwareBuild).isEqualTo("b42")
+        assertThat(s2.deviceSerial).isEqualTo("SC-1")
+        rec2.finish()
+
+        val rock = DaoTest.rock(score = 1.0)
+        val rid = g.rocks.save(rock)
+        assertThat(g.rocks.get(rid)!!.deviceKey).isEqualTo("RC-110-1")
+        // An update with the caller's pre-save object (key still blank) must not wipe the stored key.
+        g.rocks.update(rock.copy(id = rid, spectrumId = 7))
+        assertThat(g.rocks.get(rid)!!.deviceKey).isEqualTo("RC-110-1")
+        assertThat(g.rocks.get(rid)!!.spectrumId).isEqualTo(7)
+
+        val sid = g.spectra.save(DaoTest.spectrum(LongArray(16) { 1 }, isBackground = true, serial = "RC-110-1"))
+        assertThat(g.spectra.get(sid)!!.deviceKey).isEqualTo("RC-110-1")
+        assertThat(g.spectra.latestBackground("RC-110-1")!!.id).isEqualTo(sid)
+        val other = g.spectra.save(
+            DaoTest.spectrum(LongArray(16) { 1 }, isBackground = true, serial = "RC-110-1").copy(deviceDriver = "x", deviceKey = "x:RC-110-1"),
+        )
+        assertThat(g.spectra.get(other)!!.deviceKey).isEqualTo("x:RC-110-1")
+        assertThat(g.spectra.latestBackground("RC-110-1")!!.id).isEqualTo(sid)
+        assertThat(g.spectra.setOnlyBackground(other)).isTrue()
+        assertThat(g.spectra.get(sid)!!.isBackground).isTrue()
+        assertThat(g.spectra.setOnlyBackground(-1)).isFalse()
+    }
+
     @Test fun addPhotoRejectsForeignFiles() = runBlocking<Unit> {
         val id = g.finds.create(Find(wallMs = T0))
         val outside = java.io.File(g.context.cacheDir, "x.jpg").apply { writeText("x") }

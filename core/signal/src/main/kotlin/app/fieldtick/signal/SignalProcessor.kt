@@ -136,6 +136,8 @@ class SignalProcessor(
         if (!sample.cps.isFinite() || sample.cps < 0.0 || sample.elapsedMs <= lastElapsed) return snapshot
         val clean = if (sample.doseRateMicroSvH.isFinite() && sample.doseRateMicroSvH >= 0.0) sample else sample.copy(doseRateMicroSvH = 0.0)
         val afterGap = lastElapsed != Long.MIN_VALUE && clean.elapsedMs - lastElapsed > config.gapResetMs
+        // Close a hotspot that was open when the stream stopped, so consumers always see ENTERED → EXITED.
+        val gapExit = if (afterGap) hotspot.forceExit(lastElapsed) else null
         if (afterGap) resetShortTerm()
         lastElapsed = clean.elapsedMs
 
@@ -170,7 +172,7 @@ class SignalProcessor(
             trend = tr.trend,
             trendState = tr,
             hotspot = hs.state,
-            hotspotEvent = hs.event,
+            hotspotEvent = hs.event ?: gapExit,
             intensity = intensity,
             backgroundCapture = background.captureProgress,
             backgroundCaptured = captured,

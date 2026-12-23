@@ -220,7 +220,7 @@ class SignalChainTest {
         while (t < maxS) {
             val s = p.onSample(sim.next(rock))!!
             progress += s.rock!!
-            if (s.rock!!.phase == RockPhase.SETTLED) break
+            if (s.rock.phase == RockPhase.SETTLED) break
             t += 0.5
         }
         return progress.last().result!! to progress
@@ -304,5 +304,67 @@ class SignalChainTest {
         repeat(40) { t += 500; m.update(Sample(t, 0, 97.0, 2.0, 0.0, 2.0), 30.0) }
         val r = m.progress.result!!
         assertThat(r.netMicroSvH).isWithin(1e-9).of(77.0 / 77.0)
+    }
+
+    // ---- Review regressions ------------------------------------------------------------------
+
+    @Test
+    fun gapDuringHotspotEmitsExited() {
+        val (p, sim) = withBackground(seed = 90)
+        val snaps = p.feed(sim, 200.0, 5.0)
+        assertThat(snaps.last().hotspot.active).isTrue()
+        val last = p.snapshot!!
+        val after = p.onSample(Sample(last.elapsedMs + 20_000, 0, 20.0, 5.0, 0.26, 5.0))!!
+        assertThat(after.afterGap).isTrue()
+        assertThat(after.hotspotEvent!!.type).isEqualTo(HotspotEventType.EXITED)
+        assertThat(after.hotspotEvent.elapsedMs).isEqualTo(last.elapsedMs)
+        assertThat(after.hotspotEvent.peak.cps).isGreaterThan(100.0)
+        assertThat(after.hotspot.active).isFalse()
+    }
+
+    @Test
+    fun invalidHotspotThresholdFallsBackInsteadOfCrashingOrSpamming() {
+        val (p, sim) = withBackground(seed = 91)
+        p.updateAlarmConfig(AlarmConfig(hotspotSigma = 0.0))
+        p.updateAlarmConfig(AlarmConfig(hotspotSigma = Double.NaN))
+        val q = SignalProcessor(rc110, SignalConfig(), AlarmConfig(hotspotSigma = 0.0))
+        q.startBackgroundCapture(0)
+        q.feed(sim, 20.0, 65.0)
+        assertThat(q.feed(sim, 20.0, 120.0).count { it.hotspot.active }).isLessThan(5)
+        assertThat(p.feed(sim, 20.0, 120.0).count { it.hotspot.active }).isLessThan(5)
+    }
+
+    @Test
+    fun restoreRejectsNonFiniteSigma() {
+        val p = SignalProcessor(rc110)
+        val good = BackgroundState("SN110", "RC-110", 20.0, 0.5, 0.26, 0.01, 60_000, 0)
+        assertThat(p.restoreBackground(good.copy(cpsSigma = Double.NaN))).isFalse()
+        assertThat(p.restoreBackground(good.copy(cpsSigma = Double.POSITIVE_INFINITY))).isFalse()
+        assertThat(p.restoreBackground(good.copy(doseRateMicroSvH = Double.NaN))).isFalse()
+        assertThat(p.restoreBackground(good)).isTrue()
+    }
+
+    @Test
+    fun rockGapIsNotCreditedAsCountingTime() {
+        val bg = BackgroundEstimate(BackgroundSource.CAPTURED, 20.0, 0.5, 0.26, 0.01)
+        val m = RockMeasurement(rc110, bg, 0, 0)
+        m.update(Sample(2_500, 0, 200.0, 7.0, 2.6, 7.0), 1.0)
+        val r = m.update(Sample(70_000, 0, 200.0, 7.0, 2.6, 7.0), 1.0).result!!
+        assertThat(r.interrupted).isTrue()
+        assertThat(r.accumulatedMs).isEqualTo(2_000L)
+        assertThat(r.grossCpsSigma).isGreaterThan(5.0)
+    }
+
+    @Test
+    fun rankingPutsBackgroundlessResultsLast() {
+        val (withBg, _) = measureRock(rc110, 20.0, 100.0, 92)
+        val q = SignalProcessor(rc110)
+        val sim = DeviceSim(93)
+        q.feed(sim, 20.0, 2.0)
+        q.startRockMeasurement()
+        val noBg = q.feed(sim, 400.0, 15.0).last().rock!!.result!!
+        assertThat(noBg.significant).isFalse()
+        assertThat(noBg.netMicroSvH).isGreaterThan(withBg.netMicroSvH)
+        assertThat(RockRanking.rank(listOf(noBg, withBg))).containsExactly(withBg, noBg).inOrder()
     }
 }

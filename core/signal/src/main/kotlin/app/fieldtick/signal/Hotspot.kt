@@ -119,11 +119,13 @@ class HotspotDetector(
     private val config: SignalConfig = SignalConfig(),
     thresholdSigma: Double = 4.0,
 ) {
-    /** Entry threshold in σ. May be changed at any time (settings). */
-    var thresholdSigma: Double = thresholdSigma
+    /**
+     * Entry threshold in σ. May be changed at any time (settings). Values that are not finite or below
+     * [MIN_THRESHOLD_SIGMA] (which would make background itself a permanent "hotspot") fall back to 4σ.
+     */
+    var thresholdSigma: Double = sanitize(thresholdSigma)
         set(value) {
-            require(value > 0.0) { "thresholdSigma must be > 0" }
-            field = value
+            field = sanitize(value)
         }
 
     private val window = SlidingWindow(config.hotspotWindowMs)
@@ -137,7 +139,13 @@ class HotspotDetector(
     var state: HotspotState = HotspotState.IDLE
         private set
 
-    /** Clears all short-term state (does not emit an event). */
+    /**
+     * Leave an active hotspot now (e.g. the stream was interrupted) and return its EXITED event, or null if
+     * none was active. [elapsedMs] is the time of the last sample seen inside it.
+     */
+    fun forceExit(elapsedMs: Long): HotspotEvent? = if (active) exit(elapsedMs) else null
+
+    /** Clears all short-term state (does not emit an event; call [forceExit] first if one is needed). */
     fun reset() {
         window.clear()
         active = false
@@ -187,6 +195,11 @@ class HotspotDetector(
         }
         state = HotspotState(active, z, stat.cps, if (active) startedAt else null, if (active) peak else null)
         return HotspotUpdate(state, event)
+    }
+
+    companion object {
+        const val MIN_THRESHOLD_SIGMA = 1.0
+        private fun sanitize(v: Double) = if (v.isFinite() && v >= MIN_THRESHOLD_SIGMA) v else 4.0
     }
 
     private fun exit(now: Long): HotspotEvent {

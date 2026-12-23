@@ -50,6 +50,7 @@ class PipelineTest {
                     elapsedMs = s.elapsedMs,
                     doseRateMicroSvH = s.doseRateMicroSvH,
                     ratio = s.ratio,
+                    backgroundKnown = s.background.isKnown,
                     sigma = s.sigma,
                     hotspotActive = s.hotspot.active,
                     sessionDoseMicroSv = 0.0,

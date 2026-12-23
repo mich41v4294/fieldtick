@@ -102,6 +102,8 @@ class BackgroundEstimator(
     private var capStart: Long? = null
     private var capFirst = 0L
     private var capLast = 0L
+    /** Sum of inter-sample intervals, each capped, so a gap in the stream is not credited as counting time. */
+    private var capCreditedMs = 0L
     private var capN = 0
     private var capSumCps = 0.0
     private var capSumCps2 = 0.0
@@ -122,7 +124,7 @@ class BackgroundEstimator(
     /** Begin an explicit capture at [elapsedMs]. Restarts any capture already running. */
     fun startCapture(elapsedMs: Long) {
         capStart = elapsedMs
-        capN = 0; capSumCps = 0.0; capSumCps2 = 0.0; capSumVarI = 0.0; capSumDose = 0.0; capTeff.clear()
+        capN = 0; capCreditedMs = 0; capSumCps = 0.0; capSumCps2 = 0.0; capSumVarI = 0.0; capSumDose = 0.0; capTeff.clear()
         captureProgress = BackgroundCaptureProgress(elapsedMs, 0, config.backgroundCaptureMs, 0, 0.0)
     }
 
@@ -151,6 +153,8 @@ class BackgroundEstimator(
     /** Restore a persisted capture. Returns false (and ignores it) if it belongs to another detector. */
     fun restore(state: BackgroundState): Boolean {
         if (state.detectorSerial != profile.serial || !(state.cps > 0.0) || !state.cps.isFinite()) return false
+        if (!state.cpsSigma.isFinite() || state.cpsSigma < 0.0) return false
+        if (!state.doseRateMicroSvH.isFinite() || state.doseRateMicroSvH < 0.0) return false
         captured = state
         return true
     }
@@ -178,7 +182,7 @@ class BackgroundEstimator(
     private fun feedCapture(sample: Sample, teffS: Double): BackgroundState? {
         val start = capStart ?: return null
         if (sample.elapsedMs < start) return null
-        if (capN == 0) capFirst = sample.elapsedMs
+        if (capN == 0) capFirst = sample.elapsedMs else capCreditedMs += minOf(sample.elapsedMs - capLast, MAX_CREDIT_STEP_MS)
         capLast = sample.elapsedMs
         capN++
         capSumCps += sample.cps
@@ -202,7 +206,7 @@ class BackgroundEstimator(
         if (!(mean > 0.0)) return null
         val dose = capSumDose / capN
         val teff = Stats.median(capTeff.toDoubleArray())
-        val spanS = max((capLast - capFirst) / 1000.0, 0.0)
+        val spanS = max(capCreditedMs / 1000.0, 0.0)
         val tCount = max(Stats.combinedTimeS(teff, spanS), config.minEffectiveWindowS)
         val poisson = sqrt(mean / tCount)
         // If readings scatter more than their own Poisson errors explain (capture taken while moving over
@@ -273,5 +277,10 @@ class BackgroundEstimator(
         val nIndep = max(blocks.size * blockS / max(blockS, teff), 1.0)
         val sigma = 1.2533 * spread / sqrt(nIndep)
         autoEstimate = BackgroundEstimate(BackgroundSource.AUTO, bg, sigma, dose, if (bg > 0) dose * sigma / bg else 0.0)
+    }
+
+    private companion object {
+        /** Longest interval between two samples credited as counting time (≈ 4 samples at 2 Hz). */
+        const val MAX_CREDIT_STEP_MS = 2_000L
     }
 }

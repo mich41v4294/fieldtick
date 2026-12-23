@@ -16,8 +16,9 @@ class AlarmEngineTest {
         fun tick(
             dose: Double? = 0.1,
             ratio: Double? = null,
+            bgKnown: Boolean = ratio != null,
             sigma: Double? = null,
-            hotspot: Boolean = false,
+            hotspot: Boolean? = false,
             sessionDose: Double? = 0.0,
             detBatt: Int? = 80,
             detCharging: Boolean = false,
@@ -29,7 +30,12 @@ class AlarmEngineTest {
         ): AlarmUpdate {
             t += stepMs
             val u = engine.update(
-                AlarmInputs(t, dose, ratio, sigma, hotspot, sessionDose, detBatt, detCharging, phoneBatt, phoneCharging, msSinceData, device),
+                AlarmInputs(
+                    elapsedMs = t, doseRateMicroSvH = dose, ratio = ratio, backgroundKnown = bgKnown, sigma = sigma,
+                    hotspotActive = hotspot, sessionDoseMicroSv = sessionDose, detectorBatteryPct = detBatt,
+                    detectorCharging = detCharging, phoneBatteryPct = phoneBatt, phoneCharging = phoneCharging,
+                    msSinceLastData = msSinceData, deviceEvents = device,
+                ),
             )
             log += u.events
             return u
@@ -465,5 +471,87 @@ class AlarmEngineTest {
         assertThat(d.level).isEqualTo(AlarmLevel.NOTICE)
         d.engine.config = AlarmConfig(doseRateNotice = 0.5, doseRateWarning = 2.0, doseRateDanger = 50.0)
         assertThat(d.tick(dose = 3.0).events.single().type).isEqualTo(AlarmEventType.ESCALATED)
+    }
+
+    // ---- Review regressions ------------------------------------------------------------------
+
+    @Test
+    fun reRaiseAfterSpokenAllClearIsAlwaysAnnounced() {
+        val d = Driver()
+        d.tick(dose = 150.0)
+        d.repeat(6) { tick(dose = 0.1) }
+        val clear = d.log.last()
+        assertThat(clear.type).isEqualTo(AlarmEventType.CLEARED)
+        assertThat(clear.announce).isTrue() // DANGER clears are never deferred
+        val warn = d.tick(dose = 15.0).events.single()
+        assertThat(warn.type).isEqualTo(AlarmEventType.RAISED)
+        assertThat(warn.announce).isTrue()
+    }
+
+    @Test
+    fun deferredAllClearIsAnnouncedAfterCooldown() {
+        val d = Driver()
+        d.tick(dose = 1.5) // t = 1 s, announced
+        d.repeat(6) { tick(dose = 0.1) }
+        assertThat(d.log.last().announce).isFalse()
+        d.repeat(30) { tick(dose = 0.1) }
+        val clears = d.events(AlarmKind.DOSE_RATE).filter { it.type == AlarmEventType.CLEARED }
+        assertThat(clears.map { it.announce }).containsExactly(false, true).inOrder()
+        assertThat(clears.last().elapsedMs).isEqualTo(31_000L)
+        assertThat(clears.last().previousLevel).isEqualTo(AlarmLevel.NOTICE)
+        assertThat(EnglishAlarmFormatter.spoken(clears.last())).isEqualTo("Dose rate back to normal.")
+        // Only once.
+        d.repeat(60) { tick(dose = 0.1) }
+        assertThat(d.events(AlarmKind.DOSE_RATE).count { it.type == AlarmEventType.CLEARED }).isEqualTo(2)
+    }
+
+    @Test
+    fun nullRatioOrHotspotFlagFreezesInsteadOfClearing() {
+        val d = Driver()
+        d.tick(ratio = 5.0, sigma = 10.0, hotspot = true)
+        assertThat(d.engine.state.of(AlarmKind.RELATIVE)).isNotNull()
+        d.repeat(20) { tick(ratio = null, bgKnown = true, hotspot = null) }
+        assertThat(d.engine.state.of(AlarmKind.RELATIVE)).isNotNull()
+        assertThat(d.engine.state.of(AlarmKind.HOTSPOT)).isNotNull()
+        assertThat(d.log.none { it.type == AlarmEventType.CLEARED }).isTrue()
+    }
+
+    @Test
+    fun nonFiniteSigmaDoesNotBlockRelativeAlarm() {
+        val d = Driver()
+        assertThat(d.tick(ratio = 20.0, sigma = Double.NaN).events.single().kind).isEqualTo(AlarmKind.RELATIVE)
+    }
+
+    @Test
+    fun zeroNoDataWarnIsClampedAndDoesNotFreezeDanger() {
+        val d = Driver(AlarmConfig(noDataWarnMs = 0, noDataAlarmMs = 0))
+        val u = d.tick(dose = 150.0, msSinceData = 500)
+        assertThat(u.state.level).isEqualTo(AlarmLevel.DANGER)
+        assertThat(u.state.of(AlarmKind.CONNECTION)).isNull()
+        assertThat(d.tick(dose = 150.0, msSinceData = 2_500).state.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+    }
+
+    @Test
+    fun deviceAlarmExpiryIsQuiet() {
+        val d = Driver()
+        d.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM2)))
+        d.repeat(31) { tick() }
+        val c = d.events(AlarmKind.DEVICE_DOSE_RATE).last()
+        assertThat(c.type).isEqualTo(AlarmEventType.CLEARED)
+        assertThat(c.announce).isFalse()
+        d.repeat(60) { tick() }
+        assertThat(d.events(AlarmKind.DEVICE_DOSE_RATE).count { it.announce && it.type == AlarmEventType.CLEARED }).isEqualTo(0)
+    }
+
+    @Test
+    fun sessionDoseResetSurvivesNullTick() {
+        val d = Driver()
+        d.tick(sessionDose = 12.0)
+        d.engine.resetSessionDose()
+        d.tick(sessionDose = null)
+        d.tick(sessionDose = 12.0) // counter not yet reset by the app
+        assertThat(d.engine.state.of(AlarmKind.SESSION_DOSE)).isNull()
+        d.tick(sessionDose = 0.0)
+        assertThat(d.tick(sessionDose = 10.0).events.single().type).isEqualTo(AlarmEventType.RAISED)
     }
 }

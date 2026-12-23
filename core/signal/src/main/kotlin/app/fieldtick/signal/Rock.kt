@@ -58,8 +58,10 @@ data class RockResult(
     val peakCps: Double,
     val peakMicroSvH: Double,
     val settled: Boolean,
-    /** Net rate is at least `RockConfig.significantSigma` above background. */
+    /** Net rate is at least `RockConfig.significantSigma` above a *known* background. */
     val significant: Boolean,
+    /** The data stream had a gap (> 5 s) during accumulation; uncertainties only credit the time with data. */
+    val interrupted: Boolean = false,
 ) {
     /** Net rate significance, σ. */
     val netSignificance: Double get() = if (netCpsSigma > 0) netCps / netCpsSigma else 0.0
@@ -85,8 +87,12 @@ enum class RockComparison { FIRST_HOTTER, SECOND_HOTTER, INDISTINGUISHABLE }
 
 /** Ranking/comparison helpers that work across detector models. */
 object RockRanking {
-    /** Hottest first, by net µSv/h at contact. */
-    fun rank(results: List<RockResult>): List<RockResult> = results.sortedByDescending { it.score.netMicroSvH }
+    /**
+     * Hottest first, by net µSv/h at contact. Results measured without a known background (their "net" is
+     * really gross) are ranked after all results that have one.
+     */
+    fun rank(results: List<RockResult>): List<RockResult> =
+        results.sortedWith(compareByDescending<RockResult> { it.backgroundKnown }.thenByDescending { it.score.netMicroSvH })
 
     /** Compare two scores: hotter only if the difference is at least [sigmas]·σ_combined. */
     fun compare(a: ComparableScore, b: ComparableScore, sigmas: Double = 2.0): RockComparison {
@@ -124,6 +130,8 @@ class RockMeasurement(
     private var n = 0
     private var first = 0L
     private var last = 0L
+    private var creditedMs = 0L
+    private var interrupted = false
     private var sumCps = 0.0
     private var sumDose = 0.0
     private val teffs = ArrayList<Double>()
@@ -150,6 +158,11 @@ class RockMeasurement(
             measuring = true
             first = sample.elapsedMs
         }
+        if (n > 0) {
+            val dt = sample.elapsedMs - last
+            creditedMs += minOf(dt, MAX_CREDIT_STEP_MS)
+            if (dt > GAP_MS) interrupted = true
+        }
         n++
         last = sample.elapsedMs
         sumCps += sample.cps
@@ -165,7 +178,8 @@ class RockMeasurement(
         progress = if (p >= 1.0) {
             RockProgress(RockPhase.SETTLED, 1f, elapsed, r.copy(settled = true))
         } else {
-            RockProgress(RockPhase.MEASURING, p.toFloat(), elapsed, r)
+            // Never let the bar move backwards (e.g. at the warm-up → measuring hand-over).
+            RockProgress(RockPhase.MEASURING, maxOf(p.toFloat(), progress.progress).coerceAtMost(0.99f), elapsed, r)
         }
         return progress
     }
@@ -181,9 +195,9 @@ class RockMeasurement(
         val gross = sumCps / n
         val grossDose = sumDose / n
         val teff = Stats.median(teffs.toDoubleArray())
-        val spanS = (last - first) / 1000.0
+        val spanS = creditedMs / 1000.0
         // Only counts collected since the start can be credited.
-        val sinceStartS = (last - startElapsedMs) / 1000.0
+        val sinceStartS = (first - startElapsedMs + creditedMs) / 1000.0
         val t = max(minOf(Stats.combinedTimeS(teff, spanS), sinceStartS), 1e-3)
         val grossSigma = sqrt(max(gross, Stats.MIN_RATE) / t)
         val bgKnown = background.isKnown
@@ -203,7 +217,7 @@ class RockMeasurement(
             cpsPerMicroSvH = profile.cpsPerMicroSvH,
             startedAtWallMs = startWallMs,
             durationMs = elapsed,
-            accumulatedMs = last - first,
+            accumulatedMs = creditedMs,
             samples = n,
             grossCps = gross,
             grossCpsSigma = grossSigma,
@@ -220,7 +234,13 @@ class RockMeasurement(
             peakCps = peakCps,
             peakMicroSvH = peakDose,
             settled = settled,
-            significant = netSigma > 0 && net / netSigma >= config.significantSigma,
+            significant = bgKnown && netSigma > 0 && net / netSigma >= config.significantSigma,
+            interrupted = interrupted,
         )
+    }
+
+    private companion object {
+        const val MAX_CREDIT_STEP_MS = 2_000L
+        const val GAP_MS = 5_000L
     }
 }

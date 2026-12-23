@@ -64,20 +64,26 @@ data class DeviceAlarmEvent(val kind: DeviceAlarmKind, val value: Double? = null
  * Everything the engine looks at, once per tick (call at least every second, also when no samples arrive,
  * so the connection watchdog can fire).
  *
- * Nullable values mean "not available"; the matching rule then keeps its current state (it neither raises
- * nor clears). When the data are stale (`msSinceLastData ≥ noDataWarnMs`) all detector-derived values are
- * treated as unavailable, so a disconnect never looks like "back to normal".
+ * Nullable values mean "not available this tick"; the matching rule then keeps its current state (it neither
+ * raises nor clears) — so a short gap never sounds like "back to normal". When the data are stale
+ * (`msSinceLastData ≥ noDataWarnMs`) all detector-derived values are treated as unavailable. To switch the
+ * relative rule *off* (background not known), pass [backgroundKnown] = false.
  */
 data class AlarmInputs(
     /** Monotonic time (elapsedRealtime), ms. */
     val elapsedMs: Long,
     val doseRateMicroSvH: Double? = null,
-    /** cps / background; null while the background is unknown (the relative rule is then off). */
+    /** cps / background; null = no value this tick (rule frozen). */
     val ratio: Double? = null,
-    /** Significance above background, σ; gates the relative rule when present. */
+    /**
+     * Whether a background is known (pass `SignalSnapshot.background.isKnown`). False switches the relative
+     * rule off (and clears it); a null [ratio] with a known background only freezes it.
+     */
+    val backgroundKnown: Boolean = true,
+    /** Significance above background, σ; gates the relative rule when present (non-finite = absent). */
     val sigma: Double? = null,
-    /** Hotspot detector currently active. */
-    val hotspotActive: Boolean = false,
+    /** Hotspot detector currently active; null = unknown this tick (rule frozen). */
+    val hotspotActive: Boolean? = false,
     val sessionDoseMicroSv: Double? = null,
     val detectorBatteryPct: Int? = null,
     val detectorCharging: Boolean = false,

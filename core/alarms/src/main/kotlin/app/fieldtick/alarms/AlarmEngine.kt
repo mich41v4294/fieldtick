@@ -15,9 +15,13 @@ import app.fieldtick.model.AlarmLevel
  * - **Stale data** (no sample for ≥ `noDataWarnMs`): CONNECTION goes WARNING, then CONNECTION_LOST (the top
  *   level). All detector-derived rules freeze — they neither clear nor raise, and their hysteresis timers
  *   restart once data returns.
- * - **Cooldown**: a rule that re-raises within `cooldownMs` of its last announced raise (at the same or a
- *   lower level) emits RAISED with `announce = false`; its later CLEARED is also quiet. DANGER and
- *   CONNECTION_LOST are never suppressed. Escalations are always announced.
+ * - **Cooldown** (anti-flapping): a CLEARED within `cooldownMs` of the rule's last announced raise is emitted
+ *   quiet and its announcement is *deferred* — a second CLEARED with `announce = true` follows at the end of
+ *   the cooldown if the rule is still clear. A re-raise before that (the user never heard an all-clear) is
+ *   emitted with `announce = false`. After a spoken all-clear every raise is announced. DANGER and
+ *   CONNECTION_LOST are never quiet. Escalations are always announced. Expiry of a mirrored device alarm and
+ *   the end of connection monitoring are quiet clears.
+ * - `noDataWarnMs` is clamped to ≥ 2 s and `noDataAlarmMs` to ≥ `noDataWarnMs`.
  * - **Re-alert**: unacknowledged active alarms repeat (REALERT) every `reAlert…Ms` for their level.
  * - **Acknowledge** silences re-alerts until the level goes **up** (escalation clears the ack; a
  *   de-escalation keeps it — the user already acknowledged something worse). DANGER and CONNECTION_LOST can't
@@ -49,6 +53,12 @@ class AlarmEngine(
         var lastAnnouncedRaiseAt: Long? = null
         var lastAnnouncedRaiseLevel = AlarmLevel.NONE
         var deviceAlarm: DeviceAlarmKind? = null
+
+        /** True when the last thing the user *heard* for this rule was "normal" (or nothing yet). */
+        var clearSpoken = true
+        /** A CLEARED deferred by the cooldown: announce it at this time if the rule stays clear. */
+        var pendingClearAt: Long? = null
+        var pendingClearFrom = AlarmLevel.NONE
 
         // Momentary rules
         var momentaryUntil = Long.MIN_VALUE
@@ -89,6 +99,7 @@ class AlarmEngine(
             r.level = AlarmLevel.NONE; r.belowSince = null; r.acked = false; r.episodeAnnounced = false
             r.lastAnnouncedRaiseAt = null; r.lastAnnouncedRaiseLevel = AlarmLevel.NONE; r.momentaryUntil = Long.MIN_VALUE
             r.deviceHolds.clear(); r.value = null; r.threshold = null; r.deviceAlarm = null
+            r.clearSpoken = true; r.pendingClearAt = null; r.pendingClearFrom = AlarmLevel.NONE
         }
         sessionDoseResetPending = false
         state = AlarmState.NONE
@@ -99,7 +110,11 @@ class AlarmEngine(
         lastElapsed = now
         val events = ArrayList<AlarmEvent>()
         val cfg = config
-        val stale = input.msSinceLastData != null && input.msSinceLastData >= cfg.noDataWarnMs
+        // Guard against nonsensical settings: a 0 ms warning would mark every tick stale and freeze all rules.
+        val warnMs = maxOf(cfg.noDataWarnMs, MIN_NO_DATA_WARN_MS)
+        val alarmMs = maxOf(cfg.noDataAlarmMs, warnMs)
+        val stale = input.msSinceLastData != null && input.msSinceLastData >= warnMs
+        val sigma = input.sigma?.takeIf { it.isFinite() }
 
         // ---- Connection --------------------------------------------------------------------------
         run {
@@ -107,13 +122,12 @@ class AlarmEngine(
             val ms = input.msSinceLastData
             val (target, thr) = when {
                 ms == null -> AlarmLevel.NONE to null
-                ms >= cfg.noDataAlarmMs -> AlarmLevel.CONNECTION_LOST to cfg.noDataAlarmMs / 1000.0
-                ms >= cfg.noDataWarnMs -> AlarmLevel.WARNING to cfg.noDataWarnMs / 1000.0
+                ms >= alarmMs -> AlarmLevel.CONNECTION_LOST to alarmMs / 1000.0
+                ms >= warnMs -> AlarmLevel.WARNING to warnMs / 1000.0
                 else -> AlarmLevel.NONE to null
             }
             // Monitoring stopped (session ended / detector released): clear quietly, it was not "restored".
-            if (ms == null && r.level != AlarmLevel.NONE) r.episodeAnnounced = false
-            transition(r, target, now, ms?.let { it / 1000.0 }, thr, events)
+            transition(r, target, now, ms?.let { it / 1000.0 }, thr, events, quietClear = ms == null)
         }
 
         // ---- Absolute dose rate --------------------------------------------------------------------
@@ -135,15 +149,18 @@ class AlarmEngine(
                 transition(r, AlarmLevel.NONE, now, r.value, r.threshold, events)
             } else if (stale) {
                 ladderRule(r, null, emptyList(), now, events, raiseAllowed = false)
-            } else if (input.ratio == null || !input.ratio.isFinite()) {
-                // Background unknown → the rule is off.
+            } else if (!input.backgroundKnown) {
+                // Background unknown (not captured yet / cleared by the user) → the rule is off.
                 transition(r, AlarmLevel.NONE, now, null, null, events)
+            } else if (input.ratio == null || !input.ratio.isFinite()) {
+                // No value this tick → freeze.
+                ladderRule(r, null, emptyList(), now, events, raiseAllowed = false)
             } else {
                 val ladder = listOf(
                     AlarmLevel.NOTICE to cfg.relativeInteresting,
                     AlarmLevel.WARNING to cfg.relativeHot,
                 ).filter { it.second > 0 && it.second.isFinite() }
-                val significant = input.sigma == null || input.sigma >= tuning.relativeMinSigma
+                val significant = sigma == null || sigma >= tuning.relativeMinSigma
                 ladderRule(r, input.ratio, ladder, now, events, raiseAllowed = significant)
             }
         }
@@ -154,10 +171,11 @@ class AlarmEngine(
             if (!cfg.hotspotEnabled) {
                 r.momentaryUntil = Long.MIN_VALUE
                 transition(r, AlarmLevel.NONE, now, r.value, r.threshold, events)
-            } else if (!stale) {
-                if (input.hotspotActive) r.momentaryUntil = now + tuning.hotspotHoldMs
-                val active = input.hotspotActive || now < r.momentaryUntil
-                val value = if (input.hotspotActive) input.sigma ?: r.value else r.value
+            } else if (!stale && input.hotspotActive != null) {
+                val hot = input.hotspotActive
+                if (hot) r.momentaryUntil = now + tuning.hotspotHoldMs
+                val active = hot || now < r.momentaryUntil
+                val value = if (hot) sigma ?: r.value else r.value
                 transition(r, if (active) AlarmLevel.NOTICE else AlarmLevel.NONE, now, value, cfg.hotspotSigma, events)
             } else {
                 transition(r, r.level, now, r.value, r.threshold, events)
@@ -177,7 +195,7 @@ class AlarmEngine(
                 r.level != AlarmLevel.NONE && dose >= thr * tuning.hysteresisFraction -> r.level
                 else -> AlarmLevel.NONE
             }
-            if (sessionDoseResetPending && (dose == null || dose < thr)) sessionDoseResetPending = false
+            if (sessionDoseResetPending && dose != null && dose < thr) sessionDoseResetPending = false
             transition(r, target, now, dose ?: r.value, thr, events)
         }
 
@@ -204,7 +222,8 @@ class AlarmEngine(
             r.deviceHolds.entries.removeIf { it.value.first <= now }
             val top = r.deviceHolds.entries.maxWithOrNull(compareBy({ it.key.level }, { it.key.code }))
             r.deviceAlarm = top?.key ?: r.deviceAlarm
-            transition(r, top?.key?.level ?: AlarmLevel.NONE, now, top?.value?.second, null, events)
+            // The detector reports when an alarm starts, not when it ends: expiry of the hold is not an all-clear.
+            transition(r, top?.key?.level ?: AlarmLevel.NONE, now, top?.value?.second, null, events, quietClear = true)
         }
 
         state = buildState()
@@ -316,13 +335,22 @@ class AlarmEngine(
         value: Double?,
         threshold: Double?,
         events: MutableList<AlarmEvent>,
+        quietClear: Boolean = false,
     ) {
         val prev = r.level
         fun event(type: AlarmEventType, announce: Boolean) = AlarmEvent(
             type, r.kind, r.level, prev, r.value, r.threshold, now, announce, r.deviceAlarm,
         )
         if (target == prev) {
-            if (prev == AlarmLevel.NONE) return
+            if (prev == AlarmLevel.NONE) {
+                val pending = r.pendingClearAt
+                if (pending != null && now >= pending) {
+                    r.pendingClearAt = null
+                    r.clearSpoken = true
+                    events += AlarmEvent(AlarmEventType.CLEARED, r.kind, AlarmLevel.NONE, r.pendingClearFrom, r.value, r.threshold, now, true, r.deviceAlarm)
+                }
+                return
+            }
             r.value = value
             if (threshold != null) r.threshold = threshold
             val interval = reAlertInterval(prev)
@@ -342,7 +370,11 @@ class AlarmEngine(
             prev == AlarmLevel.NONE -> {
                 val cooldown = if (r.kind == AlarmKind.HOTSPOT) tuning.hotspotCooldownMs else tuning.cooldownMs
                 val last = r.lastAnnouncedRaiseAt
-                val suppressed = !unmutable(target) && last != null && now - last < cooldown && target <= r.lastAnnouncedRaiseLevel
+                // Quiet only if the user never heard an all-clear since the last announced raise: they still
+                // believe the alarm is on, so a re-raise adds nothing. After a spoken "back to normal" it is loud.
+                val suppressed = !unmutable(target) && !r.clearSpoken && last != null && now - last < cooldown &&
+                    target <= r.lastAnnouncedRaiseLevel
+                r.pendingClearAt = null
                 r.level = target
                 r.raisedAt = now
                 r.levelSince = now
@@ -352,17 +384,31 @@ class AlarmEngine(
                 if (!suppressed) {
                     r.lastAnnouncedRaiseAt = now
                     r.lastAnnouncedRaiseLevel = target
+                    r.clearSpoken = false
                 }
                 events += event(AlarmEventType.RAISED, !suppressed)
             }
             target == AlarmLevel.NONE -> {
-                val announce = r.episodeAnnounced
+                val cooldown = if (r.kind == AlarmKind.HOTSPOT) tuning.hotspotCooldownMs else tuning.cooldownMs
+                val last = r.lastAnnouncedRaiseAt
+                val announce: Boolean
+                when {
+                    quietClear || r.clearSpoken -> { announce = false; r.clearSpoken = true; r.pendingClearAt = null }
+                    !unmutable(prev) && last != null && now - last < cooldown -> {
+                        // Defer "back to normal" to the end of the cooldown so a flapping alarm can't alternate
+                        // spoken alarm / all-clear. Announced later (if still clear) as a second CLEARED event.
+                        announce = false
+                        r.pendingClearAt = last + cooldown
+                        r.pendingClearFrom = prev
+                    }
+                    else -> { announce = true; r.clearSpoken = true; r.pendingClearAt = null }
+                }
                 r.level = AlarmLevel.NONE
                 r.acked = false
                 r.belowSince = null
                 events += event(AlarmEventType.CLEARED, announce)
                 r.episodeAnnounced = false
-                r.deviceAlarm = null
+                if (r.pendingClearAt == null) r.deviceAlarm = null
             }
             target > prev -> {
                 r.level = target
@@ -370,6 +416,7 @@ class AlarmEngine(
                 r.lastAlertAt = now
                 r.acked = false
                 r.episodeAnnounced = true
+                r.clearSpoken = false
                 r.lastAnnouncedRaiseAt = now
                 r.lastAnnouncedRaiseLevel = maxOf(target, r.lastAnnouncedRaiseLevel)
                 events += event(AlarmEventType.ESCALATED, true)
@@ -391,6 +438,8 @@ class AlarmEngine(
     }
 
     private companion object {
+        /** Lower bound applied to `AlarmConfig.noDataWarnMs` (2 Hz data → anything shorter is meaningless). */
+        const val MIN_NO_DATA_WARN_MS = 2_000L
         val DEVICE_KINDS = listOf(
             AlarmKind.DEVICE_DOSE_RATE, AlarmKind.DEVICE_DOSE, AlarmKind.DEVICE_COUNT_RATE,
             AlarmKind.DEVICE_TEMPERATURE, AlarmKind.DEVICE_BATTERY,

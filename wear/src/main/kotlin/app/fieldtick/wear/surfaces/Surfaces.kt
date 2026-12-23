@@ -11,6 +11,8 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import android.provider.Settings
+import app.fieldtick.wear.LiveStore
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import app.fieldtick.model.LinkState
@@ -81,7 +83,19 @@ object Surfaces {
 
     /** Current model for rendering (judged against now). */
     fun model(context: Context, nowWallMs: Long = System.currentTimeMillis(), nowElapsedMs: Long = SystemClock.elapsedRealtime()): SurfaceModel =
-        SurfaceRules.model(snapshot(context), nowWallMs, nowElapsedMs, WatchPrefs.get(context).heroCps.value)
+        SurfaceRules.model(
+            snapshot(context), nowWallMs, nowElapsedMs, WatchPrefs.get(context).heroCps.value,
+            nowBootCount = bootCount(context),
+            // Same rule as the app and the guard: an unreachable phone makes the data stale after 5 s.
+            phoneReachable = LiveStore.phoneReachable.value,
+        )
+
+    @Volatile private var boot: Int? = null
+
+    /** Settings.Global.BOOT_COUNT (null if unavailable), cached for the life of the process. */
+    private fun bootCount(context: Context): Int? = boot ?: runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
+    }.getOrNull()?.also { boot = it }
 
     // ---- Frames --------------------------------------------------------------------------------------------
 
@@ -90,7 +104,7 @@ object Surfaces {
         val app = context.applicationContext
         val nowWall = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
-        val snap = FrameSnapshot(frame, nowWall, nowElapsed)
+        val snap = FrameSnapshot(frame, nowWall, nowElapsed, bootCount(app))
         snapshot(app) // make sure an older persisted snapshot can't overwrite this one later
         snapshot = snap
         val write = synchronized(lock) { persist.offer(frame, nowElapsed) }
@@ -152,7 +166,11 @@ object Surfaces {
         }
     }
 
-    /** Screen on → push at once, so a glance at the watch face shows the current value, not the ambient one. */
+    /**
+     * Screen on → push at once, so a glance at the watch face shows the current value, not the ambient one.
+     * Screen off → push too, so the live entry gets the longer screen-off grace (otherwise an ambient face would
+     * show "no data" between the slower screen-off pushes of a healthy session).
+     */
     private fun registerScreenReceiver(context: Context) {
         if (screenReceiverRegistered) return
         synchronized(lock) {
@@ -168,7 +186,7 @@ object Surfaces {
                         if (m.status != SurfaceStatus.NO_DATA) push(c.applicationContext, force = true)
                     }
                 },
-                IntentFilter(Intent.ACTION_SCREEN_ON),
+                IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) },
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }.onFailure { Log.w(TAG, "screen receiver failed", it) }

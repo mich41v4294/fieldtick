@@ -64,8 +64,11 @@ class DoseTileService : Material3TileService() {
             if (!d.firstTime(clickableId!!)) return null
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_SEEN, d.encode()) }
             val app = context.applicationContext
-            val result = withTimeoutOrNull(SEND_TIMEOUT_MS) { PhoneLink.send(app, action) } ?: SendResult.FAILED
-            Log.i(TAG, "tile $action → $result")
+            val result = withTimeoutOrNull(SEND_TIMEOUT_MS) { PhoneLink.send(app, action) }
+            Log.i(TAG, "tile $action → ${result ?: "timeout"}")
+            // A timeout stops waiting, not the send: it may still arrive, so don't claim it failed (or the wearer
+            // taps again and marks the find twice).
+            if (result == null) return TileFeedback(R.string.tile_not_confirmed)
             return TileFeedback(
                 when (result) {
                     SendResult.SENT -> if (action == WatchAction.MARK_FIND) R.string.tile_find_marked else R.string.tile_announced

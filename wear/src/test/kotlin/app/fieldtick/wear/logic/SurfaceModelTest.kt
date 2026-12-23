@@ -114,9 +114,24 @@ class SurfaceModelTest {
     }
 
     @Test fun ageAfterARebootUsesWallTime() {
-        val s = FrameSnapshot(frame, wall0, el0)
-        assertThat(s.ageMs(wall0 + 120_000, 5_000)).isEqualTo(120_000)
-        assertThat(s.ageMs(wall0 - 5_000, 5_000)).isEqualTo(0)
+        val s = FrameSnapshot(frame, wall0, el0, bootCount = 7)
+        assertThat(s.ageMs(wall0 + 120_000, 5_000, nowBootCount = 8)).isEqualTo(120_000)
+        // Clock behind the receipt time after a reboot: nothing proves the data is recent.
+        assertThat(s.ageMs(wall0 - 5_000, 5_000, nowBootCount = 8)).isEqualTo(Long.MAX_VALUE)
+        // New uptime already past the old elapsed stamp: the boot count still tells them apart.
+        assertThat(s.ageMs(wall0 + 600_000, el0 + 1_000, nowBootCount = 8)).isEqualTo(600_000)
+        assertThat(s.ageMs(wall0 - 1_000, el0 + 1_000, nowBootCount = 8)).isEqualTo(Long.MAX_VALUE)
+        // Same boot: elapsed is trusted even if the wall clock was set back.
+        assertThat(s.ageMs(wall0 - 60_000, el0 + 2_000, nowBootCount = 7)).isEqualTo(2_000)
+    }
+
+    @Test fun unreachablePhoneMakesDataStaleAfterTheLagLimit() {
+        val snap = FrameSnapshot(frame, wall0, el0)
+        val m = SurfaceRules.model(snap, wall0 + 6_000, el0 + 6_000, heroCps = false, phoneReachable = false)
+        assertThat(m.status).isEqualTo(SurfaceStatus.STALE)
+        val early = SurfaceRules.model(snap, wall0 + 1_000, el0 + 1_000, heroCps = false, phoneReachable = false)
+        assertThat(early.status).isEqualTo(SurfaceStatus.LIVE)
+        assertThat(early.staleAtWallMs).isEqualTo(wall0 + FreshnessRules.LAG_MS)
     }
 
     @Test fun rebootedWatchShowsOldDataAsStale() {
@@ -127,12 +142,15 @@ class SurfaceModelTest {
     // ---- Snapshot codec ------------------------------------------------------------------------------------
 
     @Test fun snapshotRoundTrips() {
-        val s = FrameSnapshot(frame.copy(alarm = AlarmLevel.DANGER, alarmAcknowledged = true), wall0, el0)
+        val s = FrameSnapshot(frame.copy(alarm = AlarmLevel.DANGER, alarmAcknowledged = true), wall0, el0, bootCount = 42)
         assertThat(FrameSnapshot.decode(s.encode())).isEqualTo(s)
+        val noBoot = s.copy(bootCount = null)
+        assertThat(FrameSnapshot.decode(noBoot.encode())).isEqualTo(noBoot)
     }
 
     @Test fun snapshotRejectsGarbage() {
-        for (bad in listOf(null, "", "v1", "v2;1;2;AA==", "v1;x;2;AA==", "v1;1;2;!!!", "v1;1;2;AA==", "v1;1;2")) {
+        val old = "v1;1;2;" + java.util.Base64.getEncoder().encodeToString(frame.encode())
+        for (bad in listOf(null, "", "v2", old, "v3;1;2;;AA==", "v2;x;2;;AA==", "v2;1;2;;!!!", "v2;1;2;;AA==", "v2;1;2;b;AA==", "v2;1;2;3")) {
             assertThat(FrameSnapshot.decode(bad)).isNull()
         }
     }

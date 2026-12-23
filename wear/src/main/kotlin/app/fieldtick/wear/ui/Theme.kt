@@ -60,6 +60,17 @@ data class AmbientUi(
 
 val LocalAmbient = staticCompositionLocalOf { AmbientUi() }
 
+private val BURN_IN_X = intArrayOf(0, 3, -2, 4, -4, 1, -3, 2)
+private val BURN_IN_Y = intArrayOf(0, -3, 2, 1, -4, 4, -1, -2)
+
+/** Burn-in protection: a few dp of x/y shift per ambient update (0, 0 when not needed). Shared by LIVE and the clock. */
+fun burnInShift(amb: AmbientUi): Pair<Int, Int> =
+    if (amb.ambient && amb.burnInProtection) {
+        BURN_IN_X[(amb.tick % BURN_IN_X.size).toInt()] to BURN_IN_Y[(amb.tick % BURN_IN_Y.size).toInt()]
+    } else {
+        0 to 0
+    }
+
 @Composable
 fun FieldTickTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current

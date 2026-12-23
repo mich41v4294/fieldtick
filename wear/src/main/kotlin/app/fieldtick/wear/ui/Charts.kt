@@ -43,7 +43,8 @@ fun DoseGauge(
 ) {
     val animated by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = if (ambient) snap() else MaterialTheme.motionScheme.slowSpatialSpec(),
+        // Effects spec: smooth but no spring overshoot (the fill must never pass a safety tick it hasn't reached).
+        animationSpec = if (ambient) snap() else MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "gauge",
     )
     Canvas(modifier.fillMaxSize().padding(3.dp).clearAndSetSemantics { }) {
@@ -75,7 +76,7 @@ fun DoseGauge(
 /** Inner ring for a running rock measurement (0..1), same two-arc shape as the gauge. */
 @Composable
 fun RockRing(progress: Float, modifier: Modifier = Modifier) {
-    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "rock")
+    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "rock")
     Canvas(modifier.fillMaxSize().padding(17.dp).clearAndSetSemantics { }) {
         val sw = 5.dp.toPx()
         splitArcs(GaugeGeometry.arcs, ROCK_COLOR.copy(alpha = 0.18f), sw)

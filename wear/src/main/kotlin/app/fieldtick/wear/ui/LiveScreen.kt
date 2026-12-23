@@ -66,8 +66,6 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 private val ROCK_BLUE = Color(0xFF7FD3FF)
-private val BURN_IN_X = intArrayOf(0, 3, -2, 4, -4, 1, -3, 2)
-private val BURN_IN_Y = intArrayOf(0, -3, 2, 1, -4, 4, -1, -2)
 
 @Composable
 fun LiveScreen(prefs: WatchPrefs) {
@@ -108,8 +106,7 @@ fun LiveScreen(prefs: WatchPrefs) {
 
     // Burn-in protection: move everything (gauge included) a few dp each ambient update,
     // independently in x and y.
-    val shiftX = if (amb.ambient && amb.burnInProtection) BURN_IN_X[(amb.tick % BURN_IN_X.size).toInt()] else 0
-    val shiftY = if (amb.ambient && amb.burnInProtection) BURN_IN_Y[(amb.tick % BURN_IN_Y.size).toInt()] else 0
+    val (shiftX, shiftY) = burnInShift(amb)
 
     val compact = isCompactScreen()
     val side = if (compact) 30.dp else 24.dp
@@ -296,19 +293,8 @@ private fun LiveValues(
             autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = if (compact) 42.sp else 52.sp, stepSize = 2.sp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // The unit is a pill with a swap glyph: it says "tap to switch" without words.
-            Row(
-                Modifier
-                    .border(1.dp, if (ambient) Color.Gray else MaterialTheme.colorScheme.outline, CircleShape)
-                    .padding(start = 10.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(unit, style = MaterialTheme.typography.titleSmall)
-                if (!ambient) {
-                    Spacer(Modifier.width(2.dp))
-                    Icon(painterResource(R.drawable.ic_swap), contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                }
-            }
+            // Plain unit text, no container (tapping the value switches units; TalkBack announces it).
+            Text(unit, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.width(6.dp))
             Icon(
                 painterResource(

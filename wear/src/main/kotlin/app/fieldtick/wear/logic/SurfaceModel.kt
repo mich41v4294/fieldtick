@@ -27,33 +27,46 @@ enum class SurfaceStatus {
  * The last frame received from the phone plus when the watch received it, on both clocks: elapsed time
  * survives clock changes, wall time survives reboots (see [ageMs]).
  */
-data class FrameSnapshot(val frame: LiveFrame, val receivedWallMs: Long, val receivedElapsedMs: Long) {
+data class FrameSnapshot(
+    val frame: LiveFrame,
+    val receivedWallMs: Long,
+    val receivedElapsedMs: Long,
+    /** Settings.Global.BOOT_COUNT when received (null = unknown): tells whether the elapsed clock is comparable. */
+    val bootCount: Int? = null,
+) {
     /**
-     * Age of the frame. Same boot (elapsed clock not reset): the larger of the two clock deltas, so neither a
-     * wall-clock correction nor a reboot that outlived the old elapsed time can make old data look fresh.
-     * After a reboot (elapsed clock went backwards): wall time only.
+     * Age of the frame, erring towards "old" (a stale value must never look current):
+     * - same boot (boot count matches, elapsed clock not reset): the larger of the elapsed and wall deltas;
+     * - another or unknown boot: the wall delta, and "infinitely old" if the wall clock is behind the receipt
+     *   time (clock not yet synced after boot, or set back), since nothing then proves the data is recent.
      */
-    fun ageMs(nowWallMs: Long, nowElapsedMs: Long): Long {
-        val byWall = (nowWallMs - receivedWallMs).coerceAtLeast(0)
+    fun ageMs(nowWallMs: Long, nowElapsedMs: Long, nowBootCount: Int? = null): Long {
+        val byWall = nowWallMs - receivedWallMs
         val byElapsed = nowElapsedMs - receivedElapsedMs
-        return if (byElapsed < 0) byWall else maxOf(byElapsed, byWall)
+        val sameBoot = byElapsed >= 0 && (bootCount == null || nowBootCount == null || bootCount == nowBootCount)
+        return when {
+            sameBoot -> maxOf(byElapsed, byWall)
+            byWall < 0 -> Long.MAX_VALUE
+            else -> byWall
+        }
     }
 
-    /** Single-line text for SharedPreferences: `v1;wall;elapsed;base64(frame)`. */
+    /** Single-line text for SharedPreferences: `v2;wall;elapsed;boot;base64(frame)` (boot may be empty). */
     fun encode(): String =
-        "$CODEC_VERSION;$receivedWallMs;$receivedElapsedMs;" + Base64.getEncoder().encodeToString(frame.encode())
+        "$CODEC_VERSION;$receivedWallMs;$receivedElapsedMs;${bootCount ?: ""};" + Base64.getEncoder().encodeToString(frame.encode())
 
     companion object {
-        private const val CODEC_VERSION = "v1"
+        private const val CODEC_VERSION = "v2"
 
         fun decode(s: String?): FrameSnapshot? {
             val parts = s?.split(';') ?: return null
-            if (parts.size != 4 || parts[0] != CODEC_VERSION) return null
+            if (parts.size != 5 || parts[0] != CODEC_VERSION) return null
             val wall = parts[1].toLongOrNull() ?: return null
             val elapsed = parts[2].toLongOrNull() ?: return null
-            val bytes = runCatching { Base64.getDecoder().decode(parts[3]) }.getOrNull() ?: return null
+            val boot = parts[3].takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return null }
+            val bytes = runCatching { Base64.getDecoder().decode(parts[4]) }.getOrNull() ?: return null
             val frame = LiveFrame.decode(bytes) ?: return null
-            return FrameSnapshot(frame, wall, elapsed)
+            return FrameSnapshot(frame, wall, elapsed, boot)
         }
     }
 }
@@ -118,11 +131,22 @@ object SurfaceRules {
     /** Dose-rate gauge: the watch app's own log scale (0.05 … 100 µSv/h). */
     val gauge: LogScale = LogScale.DOSE_RATE
 
-    fun model(snapshot: FrameSnapshot?, nowWallMs: Long, nowElapsedMs: Long, heroCps: Boolean): SurfaceModel {
+    /**
+     * @param phoneReachable from the Data Layer: when false the data counts as stale after LAG_MS already, the
+     *   same rule the watch app and the guard use.
+     */
+    fun model(
+        snapshot: FrameSnapshot?,
+        nowWallMs: Long,
+        nowElapsedMs: Long,
+        heroCps: Boolean,
+        nowBootCount: Int? = null,
+        phoneReachable: Boolean? = null,
+    ): SurfaceModel {
         if (snapshot == null) return SurfaceModel(SurfaceStatus.NO_DATA, AlarmLevel.NONE, heroCps)
         val f = snapshot.frame
-        val age = snapshot.ageMs(nowWallMs, nowElapsedMs)
-        val freshness = FreshnessRules.classify(f.link, age)
+        val age = snapshot.ageMs(nowWallMs, nowElapsedMs, nowBootCount)
+        val freshness = FreshnessRules.classify(f.link, age, phoneReachable = phoneReachable)
         val status = when (freshness) {
             Freshness.NO_DATA_YET -> SurfaceStatus.NO_DATA
             Freshness.LIVE -> SurfaceStatus.LIVE
@@ -147,7 +171,12 @@ object SurfaceRules {
             receivedWallMs = snapshot.receivedWallMs,
             // While the phone is still sending, the displayed state turns into "no data" once the frame is
             // older than SILENT_MS (measured from now, so the remaining time shrinks with the age).
-            staleAtWallMs = if (stillTalking) nowWallMs + (FreshnessRules.SILENT_MS - age).coerceAtLeast(0) else null,
+            staleAtWallMs = if (stillTalking) {
+                val limit = if (phoneReachable == false) FreshnessRules.LAG_MS else FreshnessRules.SILENT_MS
+                nowWallMs + (limit - age).coerceAtLeast(0)
+            } else {
+                null
+            },
             ageMs = age,
         )
     }

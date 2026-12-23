@@ -36,6 +36,7 @@ Fill in [`SCINTICORE_SPEC_TEMPLATE.md`](SCINTICORE_SPEC_TEMPLATE.md), or a copy 
    - Nordic UART devices: `NordicUart.profile(name, preferredMtu = …)`.
    - Other devices: list the characteristics with their roles. The transport performs discovery, CCCD writes (notify or indicate), the MTU request and write chunking from this description. Add optional Device Information characteristics through `extraServices`.
 3. **`DetectorDriver`.** Set `id` (stable, lower case, stored with the user's data), `displayName`, `vendor`, `gattProfile` and `matcher`. `storageKey(serial)` defaults to `"$id:$serial"`; don't override it.
+   - **Matcher rule:** a shared service such as Nordic UART goes in `genericServiceUuids`, never in `serviceUuids`. A generic service counts only together with a name or manufacturer-data match, so two NUS detectors (Raysid, ScintiCore …) never claim each other's devices. The kit rejects a bare-NUS advertisement.
 4. **Protocol object.** A pure `object XProtocol` holding `encode…`, `decode…` and `parse…` functions plus a `newFramer()`. Unit-test it against captured fixtures.
 5. **`DetectorConnection`.** Extend `BaseDetectorConnection`, which already provides:
    - the capability guard: unadvertised commands throw `UnsupportedCapabilityException` and never reach your code;
@@ -100,6 +101,7 @@ Add the driver to the app's `DriverRegistry` (Phase 2, see [`PHASE2_WIRING_PLAN.
 
 - [ ] Spec template filled; raw captures for every message type saved as fixtures
 - [ ] `GattProfile.validate()` is empty; MTU, chunking and pacing confirmed on hardware
+- [ ] Shared services (NUS) only in `genericServiceUuids`; the device is matched by name or manufacturer data
 - [ ] Capabilities list only what is implemented and verified
 - [ ] Units verified against the device's own display (dose rate, cps or cpm)
 - [ ] Sensitivity (cps per µSv/h) and source recorded in `DetectorProfile.source`

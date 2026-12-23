@@ -186,7 +186,7 @@ class InteractionTest {
         rule.onNodeWithText("Copy summary & open map").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Share the exact location?").assertExists()
-        rule.onNodeWithText("Round to 100 m").performClick()
+        rule.onNodeWithText("Round to 100\u00A0m").performClick()
         rule.waitForIdle()
         assertThat(urls).hasSize(1)
         assertThat(urls.single()).doesNotContain("50.372912")

@@ -35,7 +35,7 @@
     <string name="rec_spectrum_background_set">Nastaveno jako pozadí pro tento detektor</string>
 
     <string name="rec_hint_format">%1$s · %2$s</string>
-    <string name="rec_hint_none">Nenalezeny žádné charakteristické linie</string>
+    <string name="rec_hint_none">Nenalezeny žádné charakteristické čáry</string>
     <string name="rec_hint_insufficient">Příliš málo impulzů pro odhad izotopu</string>
     <string name="rec_hint_potassium">Draslík (K-40)</string>
     <string name="rec_hint_uranium">Uranová řada</string>

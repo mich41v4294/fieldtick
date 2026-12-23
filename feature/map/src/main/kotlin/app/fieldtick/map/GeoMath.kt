@@ -78,18 +78,18 @@ object GeoMath {
         return (if (r < 0) r + 360.0 else r) - 180.0
     }
 
-    /** 8-wind compass point for a bearing ("N", "NE", ...). */
-    fun cardinal(bearingDeg: Double): String {
-        val names = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-        return names[(((normalizeDeg(bearingDeg) + 22.5) / 45.0).toInt()) % 8]
-    }
+    /** 8-wind compass point for a bearing ("N", "NE", ...). English; the UI localises via [cardinalIndex]. */
+    fun cardinal(bearingDeg: Double): String = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[cardinalIndex(bearingDeg)]
 
-    /** Human distance: "8 m", "87 m", "125 m", "1.2 km", "12 km". Locale-independent digits. */
-    fun formatDistance(meters: Double): String = when {
+    /** 0 = N, 1 = NE, … 7 = NW. */
+    fun cardinalIndex(bearingDeg: Double): Int = (((normalizeDeg(bearingDeg) + 22.5) / 45.0).toInt()) % 8
+
+    /** Human distance: "8 m", "87 m", "125 m", "1.2 km", "12 km" ([locale]'s decimal separator). */
+    fun formatDistance(meters: Double, locale: Locale = Locale.ROOT): String = when {
         !meters.isFinite() || meters < 0 -> "–"
         meters < 100 -> "${meters.roundToInt()} m"
         meters < 995 -> "${(meters / 5).roundToInt() * 5} m"
-        meters < 10_000 -> String.format(Locale.ROOT, "%.1f km", meters / 1000)
+        meters < 10_000 -> String.format(locale, "%.1f km", meters / 1000)
         else -> "${(meters / 1000).roundToInt()} km"
     }
 

@@ -190,7 +190,7 @@ class ComplicationFactoryTest {
         val csContext = context.createConfigurationContext(config)
         val f = ComplicationFactory(csContext, tapAction = null, locale = cs)
         val l = f.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.LONG_TEXT, model()) as LongTextComplicationData
-        assertThat(l.text.getTextAt(csContext.resources, Instant.ofEpochMilli(wall0)).toString()).isEqualTo("Měření 0,42 µSv · detektor 118 µSv")
+        assertThat(l.text.getTextAt(csContext.resources, Instant.ofEpochMilli(wall0)).toString()).isEqualTo("Dávka 0,42 µSv · detektor 118 µSv")
     }
 
     /** Persistence round trip through the real services: a frame survives the process (in-memory state reset). */

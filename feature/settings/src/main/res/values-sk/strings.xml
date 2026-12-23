@@ -17,7 +17,7 @@
     <string name="action_copy">Kopírovať</string>
     <string name="action_play">Prehrať</string>
 
-    <string name="error_not_a_number">Zadaj číslo</string>
+    <string name="error_not_a_number">Zadajte číslo</string>
     <string name="value_unknown">—</string>
     <string name="value_on">Zapnuté</string>
     <string name="value_off">Vypnuté</string>

@@ -61,6 +61,9 @@ class RockWizardScreenshotTest {
     @Test fun result() = wizard("rock_5_result", RockWizardSamples.result())
     @Test fun resultGlove() = wizard("rock_5_result_glove", RockWizardSamples.result(DisplayConfig(gloveMode = true)))
     @Test fun resultNonStandard() = wizard("rock_5_result_non_standard", RockWizardSamples.resultNonStandard())
+    @Test fun prepareSk() = wizard("rock_1_prepare_sk", RockWizardSamples.prepare(), qualifiers = "sk-w360dp-h800dp-xxhdpi")
+    @Test fun searchCs() = wizard("rock_3_search_cs", RockWizardSamples.search(), qualifiers = "cs-w360dp-h800dp-xxhdpi")
+    @Test fun resultSk() = wizard("rock_5_result_sk", RockWizardSamples.resultNonStandard(), qualifiers = "sk-w360dp-h800dp-xxhdpi")
     @Test fun resultCzech() = wizard("rock_5_result_cs", RockWizardSamples.resultNonStandard(), qualifiers = "+cs")
     @Test fun help() = shoot("rock_help") { RockHelpScreen(onBack = {}, onStart = {}) }
     @Test fun helpLight() = shoot("rock_help_light", dark = false) { RockHelpScreen(onBack = {}, onStart = {}) }

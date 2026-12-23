@@ -4,7 +4,7 @@
     <string name="sc_legend_point">Měření Safecast (šestiúhelník)</string>
     <string name="sc_filter_note">Měření se načítají pro zobrazenou oblast po přiblížení: nejnovějších 1000 na oblast za posledních 10 let.</string>
     <string name="sc_intro_title">Měření Safecast na vaší mapě</string>
-    <string name="sc_intro_body">Safecast je dobrovolnická síť měření radiace. Většina měření tady pochází z jízd s bGeigie: detektor na autě nebo kole asi 1 m nad silnicí, záznam každých pár sekund. Data jsou volné dílo (CC0); FieldTick je jen zobrazuje a odkazuje na každý původní záznam.</string>
+    <string name="sc_intro_body">Safecast je dobrovolnická síť měření radiace. Většina měření tady pochází z jízd s bGeigie: detektor na autě nebo kole asi 1\u00A0m nad silnicí, záznam každých pár sekund. Data jsou volné dílo (CC0); FieldTick je jen zobrazuje a odkazuje na každý původní záznam.</string>
     <string name="sc_intro_rules">Jízda měří okolí, ne kámen v ruce: porovnávejte opatrně. Impulzy za minutu se na µSv/h převádějí jen faktorem, který pro daný detektor používá sám Safecast; jinak zůstávají v cpm.</string>
     <string name="sc_credit_note">Zobrazeno jen ke čtení ze Safecastu (api.safecast.org). Měření dobrovolníků Safecastu, zveřejněná jako CC0. Bez vazby na Safecast a bez jeho podpory.</string>
     <string name="sc_point_kind">Měření</string>

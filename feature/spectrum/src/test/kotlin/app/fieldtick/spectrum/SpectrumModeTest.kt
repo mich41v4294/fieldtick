@@ -28,7 +28,7 @@ class SpectrumModeTest {
         rule.setContent { TestThemed(TestTheme.LIGHT) { SpectrumScreen(live, SpectrumActions.None) } }
         rule.onNodeWithText("Reset spectrum on detector").assertExists()
         rule.onNodeWithText("Save snapshot").assertExists()
-        rule.onNodeWithText("RC-110 · live · every 10 s").assertExists()
+        rule.onNodeWithText("RC-110 · live · every 10\u00A0s").assertExists()
         rule.onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 

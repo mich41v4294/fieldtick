@@ -60,6 +60,14 @@ import app.fieldtick.map.OfflineRegionUi
 import app.fieldtick.map.OfflineRegionsUiState
 import app.fieldtick.map.OfflineRequest
 import app.fieldtick.map.RegionState
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.fieldtick.map.OfflineTexts
+import app.fieldtick.map.R
+import java.text.NumberFormat
+import java.util.Locale
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -128,10 +136,10 @@ fun OfflineRegionsScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Offline maps") },
+                title = { Text(stringResource(R.string.offline_title)) },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) { Icon(MapIcons.Close, contentDescription = "Close") }
+                        IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) { Icon(MapIcons.Close, contentDescription = stringResource(R.string.map_close)) }
                     }
                 },
             )
@@ -148,7 +156,7 @@ fun OfflineRegionsScreen(
             if (state.regions.isEmpty() && !state.busy) {
                 item(key = "empty") {
                     Text(
-                        "No offline areas yet. Pan the map to where you will prospect, then download it here while you still have signal.",
+                        stringResource(R.string.offline_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(8.dp),
@@ -164,10 +172,10 @@ fun OfflineRegionsScreen(
     confirmDelete?.let { r ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete “${r.name}”?") },
-            text = { Text("The downloaded map data (${OfflinePlanner.formatBytes(r.completedBytes)}) is removed. Tiles shared with other areas are kept.") },
-            confirmButton = { TextButton(onClick = { onDelete(r.id); confirmDelete = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.offline_delete_title, r.name)) },
+            text = { Text(stringResource(R.string.offline_delete_text, bytes(r.completedBytes))) },
+            confirmButton = { TextButton(onClick = { onDelete(r.id); confirmDelete = null }) { Text(stringResource(R.string.offline_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.offline_cancel)) } },
         )
     }
 }
@@ -176,15 +184,15 @@ fun OfflineRegionsScreen(
 private fun DownloadCard(state: OfflineRegionsUiState, baseMap: BaseMap, onDownload: (OfflineRequest) -> Unit) {
     Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Download visible area", style = MaterialTheme.typography.titleLarge)
-            Text("${baseMap.title}. ${baseMap.offlineNote}", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.offline_download_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.offline_style_note, stringResource(baseMap.title), stringResource(baseMap.offlineNote)), style = MaterialTheme.typography.bodyMedium)
             val base = state.visibleAreaEstimate
             if (!baseMap.offlineAllowed) {
-                Text("Offline download is not available for this map style.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.offline_style_unavailable), color = MaterialTheme.colorScheme.error)
                 return@Column
             }
             if (base == null) {
-                Text("Open the map and move it to the area you need first.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.offline_open_map_first), style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
             val bounds = base.request.bounds
@@ -195,10 +203,11 @@ private fun DownloadCard(state: OfflineRegionsUiState, baseMap: BaseMap, onDownl
             val est = remember(req) { OfflinePlanner.estimate(req) }
 
             Text(
-                "Area ≈ ${formatKm(bounds.widthMeters)} × ${formatKm(bounds.heightMeters)}",
+                stringResource(R.string.offline_area_size, formatKm(bounds.widthMeters), formatKm(bounds.heightMeters)),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text("Detail: zoom $minZ – $maxZ", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.offline_zoom_detail, minZ, maxZ), style = MaterialTheme.typography.labelLarge)
+            val zoomRangeCd = stringResource(R.string.offline_zoom_range_cd, minZ, maxZ)
             RangeSlider(
                 value = minZ.toFloat()..maxZ.toFloat(),
                 onValueChange = { r ->
@@ -210,17 +219,17 @@ private fun DownloadCard(state: OfflineRegionsUiState, baseMap: BaseMap, onDownl
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .semantics { contentDescription = "Zoom range from $minZ to $maxZ" },
+                    .semantics { contentDescription = zoomRangeCd },
             )
             Text(
-                "≈ ${est.tiles} tiles · ≈ ${OfflinePlanner.formatBytes(est.bytes)}",
+                stringResource(R.string.offline_estimate, NumberFormat.getIntegerInstance(locale()).format(est.tiles), bytes(est.bytes)),
                 style = MaterialTheme.typography.titleMedium,
             )
-            est.blockedReason?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            est.blocked?.let { Text(OfflineTexts.blocked(LocalContext.current.resources, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(80) },
-                label = { Text("Name (optional)") },
+                label = { Text(stringResource(R.string.offline_name_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -233,7 +242,7 @@ private fun DownloadCard(state: OfflineRegionsUiState, baseMap: BaseMap, onDownl
             ) {
                 Icon(MapIcons.Download, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("Download")
+                Text(stringResource(R.string.offline_download))
             }
         }
     }
@@ -243,17 +252,16 @@ private fun DownloadCard(state: OfflineRegionsUiState, baseMap: BaseMap, onDownl
 private fun StorageRow(state: OfflineRegionsUiState, onClearCache: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
-            Text("Storage", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.offline_storage), style = MaterialTheme.typography.titleMedium)
             Text(
-                buildString {
-                    append("Offline areas: ").append(OfflinePlanner.formatBytes(state.regionBytes))
-                    state.databaseBytes?.let { append(" · map database: ").append(OfflinePlanner.formatBytes(it)) }
+                stringResource(R.string.offline_storage_regions, bytes(state.regionBytes)).let { regions ->
+                    state.databaseBytes?.let { stringResource(R.string.offline_storage_database, regions, bytes(it)) } ?: regions
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear browsing cache") }
+        TextButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.offline_clear_cache)) }
     }
 }
 
@@ -273,8 +281,8 @@ private fun RegionCard(
                     Text(r.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOfNotNull(
-                            r.baseMap?.title ?: "Unknown style",
-                            "zoom ${r.minZoom}–${r.maxZoom}",
+                            stringResource(r.baseMap?.title ?: R.string.offline_unknown_style),
+                            stringResource(R.string.offline_zoom_short, r.minZoom, r.maxZoom),
                             r.createdWallMs.takeIf { it > 0 }?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
@@ -295,35 +303,33 @@ private fun RegionCard(
                 RegionState.COMPLETE -> Unit
             }
             Text(
-                buildString {
-                    append(OfflinePlanner.formatBytes(r.completedBytes))
-                    if (r.state != RegionState.COMPLETE && r.requiredResources > 0) {
-                        append(" · ").append(r.completedResources).append(" / ").append(r.requiredResources)
-                        if (!r.requiredPrecise) append("+")
-                        append(" items")
-                    }
+                if (r.state != RegionState.COMPLETE && r.requiredResources > 0) {
+                    val items = "${r.completedResources} / ${r.requiredResources}" + if (!r.requiredPrecise) "+" else ""
+                    stringResource(R.string.offline_items, bytes(r.completedBytes), items)
+                } else {
+                    bytes(r.completedBytes)
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
             r.lastError?.takeIf { r.state != RegionState.COMPLETE }?.let {
-                Text("Last problem: $it (retrying automatically)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.offline_last_problem, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             if (r.state == RegionState.LIMIT_REACHED) {
                 Text(
-                    "Stopped at the provider's per-download limit. Delete it and download a smaller area or fewer zoom levels.",
+                    stringResource(R.string.offline_limit_stopped),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (r.state) {
-                    RegionState.DOWNLOADING -> RegionAction(MapIcons.Pause, "Pause") { onPause(r.id) }
-                    RegionState.PAUSED -> RegionAction(MapIcons.Play, "Resume") { onResume(r.id) }
+                    RegionState.DOWNLOADING -> RegionAction(MapIcons.Pause, stringResource(R.string.offline_pause)) { onPause(r.id) }
+                    RegionState.PAUSED -> RegionAction(MapIcons.Play, stringResource(R.string.offline_resume)) { onResume(r.id) }
                     RegionState.COMPLETE, RegionState.LIMIT_REACHED -> Unit
                 }
-                r.bounds?.let { b -> RegionAction(MapIcons.MyLocation, "Show on map") { onShowOnMap(b) } }
+                r.bounds?.let { b -> RegionAction(MapIcons.MyLocation, stringResource(R.string.offline_show_on_map)) { onShowOnMap(b) } }
                 Spacer(Modifier.weight(1f))
-                RegionAction(MapIcons.Delete, "Delete", onDelete)
+                RegionAction(MapIcons.Delete, stringResource(R.string.offline_delete), onDelete)
             }
         }
     }
@@ -334,15 +340,27 @@ private fun RegionAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(56.dp)) { Icon(icon, contentDescription = label) }
 }
 
+@Composable
 private fun stateLabel(r: OfflineRegionUi): String = when (r.state) {
-    RegionState.DOWNLOADING -> r.progress?.takeIf { r.requiredPrecise }?.let { "${(it * 100).roundToInt()} %" } ?: "Downloading"
-    RegionState.PAUSED -> "Paused"
-    RegionState.COMPLETE -> "Ready offline"
-    RegionState.LIMIT_REACHED -> "Limit reached"
+    RegionState.DOWNLOADING -> r.progress?.takeIf { r.requiredPrecise }?.let { "${(it * 100).roundToInt()}\u00A0%" }
+        ?: stringResource(R.string.offline_state_downloading)
+    RegionState.PAUSED -> stringResource(R.string.offline_state_paused)
+    RegionState.COMPLETE -> stringResource(R.string.offline_state_complete)
+    RegionState.LIMIT_REACHED -> stringResource(R.string.offline_state_limit)
 }
 
+@Composable
+@ReadOnlyComposable
+private fun locale(): Locale = LocalConfiguration.current.locales[0]
+
+@Composable
+@ReadOnlyComposable
+private fun bytes(b: Long): String = OfflinePlanner.formatBytes(b, locale())
+
+@Composable
+@ReadOnlyComposable
 private fun formatKm(m: Double): String =
-    if (m < 1000) "${m.roundToInt()} m" else String.format(java.util.Locale.ROOT, "%.1f km", m / 1000)
+    if (m < 1000) "${m.roundToInt()}\u00A0m" else String.format(locale(), "%.1f\u00A0km", m / 1000)
 
 private const val MIN_Z = 5
 

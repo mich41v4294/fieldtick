@@ -20,7 +20,7 @@
     <string name="rw_geometry_specimen">Hand specimen</string>
     <string name="rw_geometry_outcrop">Outcrop / boulder</string>
     <string name="rw_geometry_specimen_hint">Loose rock you can hold. Sensor mark on its hottest spot.</string>
-    <string name="rw_geometry_outcrop_hint">Rock face ≥ 50 cm across. Lay the detector flat on it.</string>
+    <string name="rw_geometry_outcrop_hint">Rock face ≥\u00A050\u00A0cm across. Lay the detector flat on it.</string>
     <string name="rw_check_case">Detector is out of its protective case</string>
     <string name="rw_check_case_hint">A case adds a few mm of distance, which changes contact readings a lot.</string>
     <string name="rw_check_bag">Rock is in a thin plastic bag</string>
@@ -31,12 +31,12 @@
 
     <!-- Background -->
     <string name="rw_bg_title">Background</string>
-    <string name="rw_bg_body">Hold the detector where you will measure, the same way, with all rocks at least 5 m away.</string>
+    <string name="rw_bg_body">Hold the detector where you will measure, the same way, with all rocks at least 5\u00A0m away.</string>
     <string name="rw_bg_ok">Background measured %1$s ago</string>
     <string name="rw_bg_missing">No background yet</string>
     <string name="rw_bg_auto">Only an automatic estimate — not good enough for a standard measurement</string>
     <string name="rw_bg_stale">Background is %1$s old — measure it again here</string>
-    <string name="rw_bg_measure">Measure background (%1$d s)</string>
+    <string name="rw_bg_measure">Measure background (%1$d\u00A0s)</string>
     <string name="rw_bg_again">Measure again</string>
     <string name="rw_bg_use">Use it</string>
     <string name="rw_bg_skip">Skip (not standard)</string>
@@ -47,7 +47,7 @@
     <string name="rw_search_title">Find the hottest spot</string>
     <string name="rw_search_body">Sweep slowly over the bagged rock with the sensor mark facing it. Follow the ticks and the bar.</string>
     <string name="rw_search_outcrop_body">Move the detector over the rock face and pick the most active flat area.</string>
-    <string name="rw_search_peak">Peak %1$s cps</string>
+    <string name="rw_search_peak">Peak %1$s\u00A0cps</string>
     <string name="rw_search_reset_peak">Reset peak</string>
     <string name="rw_search_place">Press the sensor mark on the hottest spot, then keep both still.</string>
     <string name="rw_start_counting">Start counting</string>
@@ -59,7 +59,7 @@
     <string name="rw_measure_keep_still">Keep the rock and detector still.</string>
     <string name="rw_measure_counted">%1$s of %2$s counted</string>
     <string name="rw_stop_early">Stop early</string>
-    <string name="rw_stop_early_hint">Stopping before 3 min makes it non-standard.</string>
+    <string name="rw_stop_early_hint">Stopping before 3\u00A0min makes it non-standard.</string>
     <string name="rw_repeat_badge">Repeat placement</string>
 
     <!-- Result -->
@@ -68,7 +68,7 @@
     <string name="rw_result_non_standard">Not standard — not ranked</string>
     <string name="rw_result_checking">Checking…</string>
     <string name="rw_result_ratio">%1$s background</string>
-    <string name="rw_result_netcps">%1$s ± %2$s cps net</string>
+    <string name="rw_result_netcps">%1$s ±\u00A0%2$s\u00A0cps net</string>
     <string name="rw_result_counted">%1$s counted · %2$s</string>
     <string name="rw_result_spectrum">Spectrum</string>
     <string name="rw_result_spectrum_pending">Reading spectrum…</string>
@@ -98,7 +98,7 @@
     <string name="rw_flag_background_unknown">No background</string>
     <string name="rw_flag_background_not_captured">Background not measured</string>
     <string name="rw_flag_background_stale">Background too old</string>
-    <string name="rw_flag_too_short">Counted under 3 min</string>
+    <string name="rw_flag_too_short">Counted under 3\u00A0min</string>
     <string name="rw_flag_moved">Moved while counting</string>
     <string name="rw_flag_interrupted">Data gaps</string>
     <string name="rw_flag_precision">Precision target not reached</string>
@@ -113,18 +113,18 @@
     <string name="rh_intro">Contact readings depend strongly on how the detector touches the rock. Follow these steps so everyone\'s numbers can be compared.</string>
     <string name="rh_s1_title">1 · Prepare</string>
     <string name="rh_s1_body">Take the detector out of its case. Put the rock in a thin plastic bag. Wear gloves for crumbly or dusty minerals.</string>
-    <string name="rh_s2_title">2 · Background, 1 min</string>
-    <string name="rh_s2_body">At the measuring place, rocks ≥ 5 m away, hold the detector as you will during the measurement. Repeat every 30 min or when you move to another spot.</string>
+    <string name="rh_s2_title">2 · Background, 1\u00A0min</string>
+    <string name="rh_s2_body">At the measuring place, rocks ≥\u00A05\u00A0m away, hold the detector as you will during the measurement. Repeat every 30\u00A0min or when you move to another spot.</string>
     <string name="rh_s3_title">3 · Find the hottest spot</string>
     <string name="rh_s3_body">Sweep slowly over the rock with the sensor mark facing it. The ticks and × background guide you.</string>
     <string name="rh_s4_title">4 · Place</string>
-    <string name="rh_s4_body">Press the sensor mark flat on the hottest spot. On a big rock face (≥ 50 cm), lay the detector flat instead — choose “Outcrop”.</string>
+    <string name="rh_s4_body">Press the sensor mark flat on the hottest spot. On a big rock face (≥\u00A050\u00A0cm), lay the detector flat instead — choose “Outcrop”.</string>
     <string name="rh_s5_title">5 · Count 3 minutes</string>
-    <string name="rh_s5_body">Don\'t move. The app counts at least 3 min, longer for weak rocks (max 10 min), and saves the spectrum.</string>
+    <string name="rh_s5_body">Don\'t move. The app counts at least 3\u00A0min, longer for weak rocks (max 10\u00A0min), and saves the spectrum.</string>
     <string name="rh_s6_title">6 · Repeat (recommended)</string>
-    <string name="rh_s6_body">Lift and re-place the detector on the same spot and count again. Both should agree within about 20 %.</string>
+    <string name="rh_s6_body">Lift and re-place the detector on the same spot and count again. Both should agree within about 20\u00A0%.</string>
     <string name="rh_s7_title">7 · Save &amp; compare</string>
-    <string name="rh_s7_body">Add a photo and a note. Rankings use net µSv/h at contact from standard measurements. Different detector models agree within ~15 %. Specimens and outcrops are not compared with each other.</string>
+    <string name="rh_s7_body">Add a photo and a note. Rankings use net µSv/h at contact from standard measurements. Different detector models agree within ~15\u00A0%. Specimens and outcrops are not compared with each other.</string>
     <string name="rh_limits_title">What a pocket detector can\'t do</string>
     <string name="rh_limits_body">It can\'t tell ppm of uranium or thorium — that needs calibration pads and a large outcrop. The isotope hint is indicative. A small specimen always reads lower than a large rock of the same grade.</string>
     <string name="rh_safety_title">Safety</string>

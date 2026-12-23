@@ -181,7 +181,7 @@ class LiveInteractionTest {
 
     @Test fun chartControls() {
         show(LiveSamples.calm())
-        compose.onNodeWithText("30 min").performScrollTo().performClick()
+        compose.onNodeWithText("30\u00A0min").performScrollTo().performClick()
         compose.onNodeWithText("Log").performScrollTo().performClick()
         assertThat(calls).containsExactly("range:MIN_30", "log:true").inOrder()
         compose.onNode(hasContentDescription("Chart of Dose rate", substring = true)).assertExists()

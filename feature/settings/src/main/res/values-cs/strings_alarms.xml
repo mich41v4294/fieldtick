@@ -2,27 +2,27 @@
 <resources>
     <string name="alarms_title">Alarmy</string>
     <string name="alarms_restore_defaults">Obnovit výchozí alarmy</string>
-    <string name="alarms_restore_defaults_text">Prahy se vrátí na 1 / 10 / 100 µSv/h, ×3 / ×10 pozadí, 4 σ, 10 µSv na měření a hlídání spojení 5 s / 15 s.</string>
+    <string name="alarms_restore_defaults_text">Prahy se vrátí na 1 / 10 / 100\u00A0µSv/h, ×3 / ×10 pozadí, 4\u00A0σ, 10\u00A0µSv na měření a hlídání spojení 5\u00A0s / 15\u00A0s.</string>
     <string name="alarms_invalid_title">Některá nastavení alarmů nedávají smysl</string>
     <string name="alarms_edit_value">Upravit %1$s</string>
 
     <string name="alarms_ladder_header">Bezpečnostní stupně dávkového příkonu</string>
-    <string name="alarms_ladder_footer">Absolutní limity v %1$s, nezávislé na pozadí. Každý stupeň musí být vyšší než předchozí. Klepnutím na hodnotu ji zadáš přesně.</string>
+    <string name="alarms_ladder_footer">Absolutní limity v %1$s, nezávislé na pozadí. Každý stupeň musí být vyšší než předchozí. Klepnutím na hodnotu ji zadáte přesně.</string>
     <string name="alarms_level_notice">Upozornění</string>
     <string name="alarms_level_warning">Varování</string>
     <string name="alarms_level_danger">Nebezpečí</string>
 
     <string name="alarms_relative_header">Vzhledem k pozadí</string>
-    <string name="alarms_relative_footer">Vychází z pozadí změřeného přes „Nastavit pozadí“. Nálezy s přáteli porovnávej v × pozadí nebo µSv/h; surové cps se mezi modely detektorů liší.</string>
+    <string name="alarms_relative_footer">Vychází z pozadí změřeného přes „Nastavit pozadí“. Nálezy s přáteli porovnávejte v × pozadí nebo v µSv/h; surové cps se mezi modely detektorů liší.</string>
     <string name="alarms_relative_enabled">Upozornění vůči pozadí</string>
     <string name="alarms_relative_interesting">Zajímavé</string>
     <string name="alarms_relative_interesting_summary">Stojí za bližší pohled</string>
     <string name="alarms_relative_hot">Horké</string>
-    <string name="alarms_relative_hot_summary">Skutečný nález, zastav se a měř</string>
+    <string name="alarms_relative_hot_summary">Skutečný nález, zastavte se a měřte</string>
 
     <string name="alarms_hotspot_header">Detektor anomálií</string>
     <string name="alarms_hotspot_enabled">Statistické upozornění na anomálii</string>
-    <string name="alarms_hotspot_enabled_summary">Zacvrliká, když počet impulzů v okně 2 s výrazně stoupne nad pozadí, i při nízkých úrovních</string>
+    <string name="alarms_hotspot_enabled_summary">Zacvrliká, když počet impulzů v okně 2\u00A0s výrazně stoupne nad pozadí, i při nízkých úrovních</string>
     <string name="alarms_hotspot_sigma">Práh</string>
     <string name="alarms_sigma_tradeoff">%1$s při stálém pozadí · %2$s</string>
     <string name="alarms_sigma_explainer">Nižší hodnoty zachytí slabší anomálie dřív, ale způsobí víc falešných poplachů. Vyšší hodnoty se spustí jen u silných, jistých anomálií. Odhad je přibližný.</string>
@@ -33,16 +33,16 @@
         <item quantity="other">≈ %d falešných poplachů za hodinu</item>
     </plurals>
     <plurals name="false_alarm_every_hours">
-        <item quantity="one">≈ 1 falešný poplach každou hodinu</item>
-        <item quantity="few">≈ 1 falešný poplach každé %d hodiny</item>
-        <item quantity="many">≈ 1 falešný poplach každých %d hodiny</item>
-        <item quantity="other">≈ 1 falešný poplach každých %d hodin</item>
+        <item quantity="one">≈\u00A01 falešný poplach každou hodinu</item>
+        <item quantity="few">≈\u00A01 falešný poplach každé %d hodiny</item>
+        <item quantity="many">≈\u00A01 falešný poplach každých %d hodiny</item>
+        <item quantity="other">≈\u00A01 falešný poplach každých %d hodin</item>
     </plurals>
     <plurals name="false_alarm_every_days">
-        <item quantity="one">≈ 1 falešný poplach denně</item>
-        <item quantity="few">≈ 1 falešný poplach každé %d dny</item>
-        <item quantity="many">≈ 1 falešný poplach každých %d dne</item>
-        <item quantity="other">≈ 1 falešný poplach každých %d dní</item>
+        <item quantity="one">≈\u00A01 falešný poplach denně</item>
+        <item quantity="few">≈\u00A01 falešný poplach každé %d dny</item>
+        <item quantity="many">≈\u00A01 falešný poplach každých %d dne</item>
+        <item quantity="other">≈\u00A01 falešný poplach každých %d dní</item>
     </plurals>
     <string name="false_alarm_rare">Falešné poplachy prakticky nikdy</string>
     <string name="sigma_sensitivity_very_high">velmi citlivé, hodně šumu</string>
@@ -56,7 +56,7 @@
     <string name="alarms_session_limit">Limit</string>
 
     <string name="alarms_watchdog_header">Hlídání spojení</string>
-    <string name="alarms_watchdog_footer">Když nepřijde žádný údaj, dostaneš nejdřív varování a pak plný alarm, takže výpadek spojení nikdy nevypadá jako „vše v pořádku“.</string>
+    <string name="alarms_watchdog_footer">Když nepřijde žádný údaj, dostanete nejdřív varování a pak plný alarm, takže výpadek spojení nikdy nevypadá jako „vše v pořádku“.</string>
     <string name="alarms_watchdog_warn">Varovat po</string>
     <string name="alarms_watchdog_alarm">Alarm po</string>
 
@@ -69,7 +69,7 @@
     <string name="alarms_device_header">Záložní alarm v detektoru</string>
     <string name="alarms_device_write">Zapsat alarmy do detektoru</string>
 
-    <string name="alarms_test_header">Vyzkoušej</string>
+    <string name="alarms_test_header">Vyzkoušejte</string>
     <string name="alarms_test_title">Otestovat alarmy</string>
     <string name="alarms_test_summary">Přehraje zvuk, hlášení a vibrace hodinek pro každý stupeň.</string>
 
@@ -78,10 +78,10 @@
     <string name="issue_danger_above_warning">Nebezpečí musí být vyšší než varování.</string>
     <string name="issue_interesting_above_one">„Zajímavé“ musí být nad ×1 pozadí.</string>
     <string name="issue_hot_above_interesting">„Horké“ musí být vyšší než „Zajímavé“.</string>
-    <string name="issue_sigma_noisy">Pod 3 σ počítej s několika falešnými poplachy za hodinu.</string>
-    <string name="issue_sigma_range">Práh musí být mezi 2 a 8 σ.</string>
+    <string name="issue_sigma_noisy">Pod 3\u00A0σ počítejte s několika falešnými poplachy za hodinu.</string>
+    <string name="issue_sigma_range">Práh musí být mezi 2 a 8\u00A0σ.</string>
     <string name="issue_session_positive">Limit dávky za měření musí být větší než nula.</string>
-    <string name="issue_no_data_short">Zpoždění varování musí být alespoň 1 s.</string>
+    <string name="issue_no_data_short">Zpoždění varování musí být alespoň 1\u00A0s.</string>
     <string name="issue_no_data_order">Alarm musí přijít až po varování.</string>
     <string name="issue_battery_order">Kritická úroveň musí být nižší než varovná.</string>
     <string name="alarms_edit_between">Mezi %1$s a %2$s.</string>

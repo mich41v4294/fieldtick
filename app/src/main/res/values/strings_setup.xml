@@ -28,7 +28,7 @@
     <string name="ft_setup_dev_read_needs_write">Reading the detector settings also writes its backup alarms. Turn on detector backup alarms in Alarm settings to allow it.</string>
     <string name="ft_setup_dev_alarms_only_applied">Detector set to alarms only: clicks off, alarm beep and vibration on</string>
     <string name="ft_setup_dev_brightness_set">Display brightness set to %1$d</string>
-    <string name="ft_setup_dev_display_off_set">Display turns off after %1$d s</string>
+    <string name="ft_setup_dev_display_off_set">Display turns off after %1$d\u00A0s</string>
     <string name="ft_setup_dev_sound_on">Detector sound on</string>
     <string name="ft_setup_dev_sound_off">Detector sound off</string>
     <string name="ft_setup_dev_vibration_on">Detector vibration on</string>
@@ -58,7 +58,7 @@
     <string name="ft_setup_connect_stop">Stop</string>
     <string name="ft_setup_connect_simulator">Simulator</string>
     <string name="ft_setup_connect_simulator_summary">A simulated RC-110 with made-up readings</string>
-    <string name="ft_setup_connect_rssi">%1$d dBm</string>
+    <string name="ft_setup_connect_rssi">%1$d\u00A0dBm</string>
     <string name="ft_setup_connect_permission_title">Allow Nearby devices</string>
     <string name="ft_setup_connect_permission_body">FieldTick needs the Nearby devices permission to find your detector. Location is optional: without it the survey runs without a GPS track.</string>
     <string name="ft_setup_connect_grant">Allow</string>
@@ -75,7 +75,7 @@
     <string name="ft_setup_diag_debug_screen">Debug screen</string>
     <string name="ft_setup_diag_sim_stopped">Simulator stopped</string>
     <string name="ft_setup_debug_title">Debug</string>
-    <string name="ft_setup_debug_ping_ok">Watch answered in %1$d ms</string>
+    <string name="ft_setup_debug_ping_ok">Watch answered in %1$d\u00A0ms</string>
     <string name="ft_setup_debug_ping_fail">The watch didn\'t answer. Is FieldTick installed on the watch?</string>
 
     <!-- Setup checklist details -->

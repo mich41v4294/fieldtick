@@ -1,5 +1,7 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.map.R
+import androidx.compose.ui.res.stringResource
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
@@ -197,7 +199,7 @@ private fun MapLibreSurface(
     val engineError = remember { runCatching { FieldTickMaps.ensure(context) }.exceptionOrNull() }
     if (engineError != null) {
         // Map engine unavailable (should not happen on supported phones): degrade gracefully.
-        SchematicMap(track, heatCells, finds, position, selectedFindId, detector, colorScale, Modifier.fillMaxSize(), note = "Map engine unavailable: ${engineError.message}")
+        SchematicMap(track, heatCells, finds, position, selectedFindId, detector, colorScale, Modifier.fillMaxSize(), note = stringResource(R.string.map_engine_unavailable, engineError.message ?: ""))
         return
     }
 

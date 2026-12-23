@@ -6,7 +6,7 @@
     <string name="st_cancel">Zrušit</string>
     <string name="st_save">Uložit</string>
     <string name="st_delete">Smazat</string>
-    <string name="st_undo">Vrátit</string>
+    <string name="st_undo">Vrátit zpět</string>
     <string name="st_close">Zavřít</string>
     <string name="st_share">Sdílet</string>
     <string name="st_rename">Přejmenovat</string>
@@ -40,7 +40,7 @@
     <string name="st_background">Pozadí</string>
     <string name="st_background_short">poz.</string>
     <string name="st_times_background">%1$s pozadí</string>
-    <string name="st_samples">Vzorky</string>
+    <string name="st_samples">Měření</string>
     <string name="st_device">Detektor</string>
     <string name="st_firmware">Firmware %1$s</string>
     <string name="st_not_captured">nezměřeno</string>
@@ -86,7 +86,7 @@
     <string name="st_show_fewer_events">Zobrazit méně</string>
     <string name="st_ev_alarm">Alarm</string>
     <string name="st_ev_alarm_cleared">Alarm skončil</string>
-    <string name="st_ev_hotspot">Horké místo</string>
+    <string name="st_ev_hotspot">Anomálie</string>
     <string name="st_ev_background">Pozadí změřeno</string>
     <string name="st_ev_find">Nález označen</string>
     <string name="st_ev_connected">Detektor připojen</string>
@@ -107,7 +107,7 @@
     <string name="st_fmt_rctrk">Trasa RadiaCode (.rctrk)</string>
     <string name="st_fmt_rctrk_desc">Otevře se v aplikaci RadiaCode; nejlepší formát trasy pro Žhavá místa</string>
     <string name="st_fmt_csv">Tabulka CSV</string>
-    <string name="st_fmt_csv_desc">Každý vzorek s časem, polohou, µSv/h a cps</string>
+    <string name="st_fmt_csv_desc">Každé měření s časem, polohou, µSv/h a cps</string>
     <string name="st_fmt_gpx">GPX</string>
     <string name="st_fmt_gpx_desc">Trasa a nálezy jako body pro GPS aplikace a OsmAnd</string>
     <string name="st_fmt_kml">KML</string>
@@ -124,7 +124,7 @@
     <string name="st_zhava_rules">Nezveřejňujte malé výskyty uranu či thoria, místa v chráněných územích ani otevřená důlní díla. Zveřejnění přesných míst může přilákat sběratele a ohrozit lidi.</string>
     <string name="st_zhava_blur">Souřadnice budou sdíleny rozmazané na přibližně %1$s.</string>
     <string name="st_zhava_exact">Zvolena přesná poloha: každé sdílení budete muset potvrdit. Zvažte její rozmazání.</string>
-    <string name="st_zhava_ack">Ověřil(a) jsem, že toto místo lze zveřejnit</string>
+    <string name="st_zhava_ack">Ověřeno: toto místo lze zveřejnit</string>
     <string name="st_zhava_step_export">1. Exportujte trasu (.rctrk)</string>
     <string name="st_zhava_step_copy">2. Zkopírujte souhrn</string>
     <string name="st_zhava_step_open">3. Otevřete mapu a přidejte místo</string>
@@ -150,7 +150,7 @@
     <string name="st_rock_cut_short">Přerušeno</string>
     <string name="st_rock_no_bg">Bez pozadí</string>
     <string name="st_rank">#%1$d</string>
-    <string name="st_measured_by">Změřil(a) %1$s</string>
+    <string name="st_measured_by">Autor měření: %1$s</string>
     <string name="st_me">já</string>
     <string name="st_photo_count">Fotky: %1$d</string>
 
@@ -158,8 +158,8 @@
     <string name="st_cmp_title">Porovnání nálezů</string>
     <string name="st_cmp_first_hotter">%1$s je aktivnější</string>
     <string name="st_cmp_indistinguishable">Nelze rozhodnout</string>
-    <string name="st_cmp_diff_sigma">Rozdíl %1$s µSv/h, tj. %2$s (potřeba víc než %3$s)</string>
-    <string name="st_cmp_diff_within">Rozdíl %1$s µSv/h je v rozmezí %2$s statistického šumu. Měřte déle, abyste je rozlišili.</string>
+    <string name="st_cmp_diff_sigma">Rozdíl %1$s\u00A0µSv/h, tj. %2$s (potřeba víc než %3$s)</string>
+    <string name="st_cmp_diff_within">Rozdíl %1$s\u00A0µSv/h je v rozmezí %2$s statistického šumu. Měřte déle, abyste je rozlišili.</string>
     <string name="st_cmp_peak_basis">Založeno na jednotlivých špičkových hodnotách bez nejistoty. Pro statistický verdikt změřte oba kameny.</string>
     <string name="st_cmp_peak_higher">%1$s ukazuje víc</string>
     <string name="st_cmp_equal">Oba ukazují stejně</string>
@@ -167,9 +167,9 @@
     <string name="st_cmp_net">Netto při kontaktu</string>
     <string name="st_cmp_ratio">× pozadí</string>
     <string name="st_cmp_peak">Špička</string>
-    <string name="st_cmp_sensitivity">%1$s · %2$s cps na µSv/h</string>
+    <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps na µSv/h</string>
     <string name="st_cmp_fair_title">Férově napříč detektory</string>
-    <string name="st_cmp_fair_body">Nálezy se porovnávají v µSv/h a v násobcích místního pozadí, nikdy v surových cps: detektor s větším krystalem napočítá na stejném místě několikrát víc. Nejistoty vycházejí ze statistiky četností a mezi různými modely detektorů navíc z 15 %% nejistoty kalibrace; „aktivnější“ vyžaduje aspoň %1$s.</string>
+    <string name="st_cmp_fair_body">Nálezy se porovnávají v µSv/h a v násobcích místního pozadí, nikdy v surových cps: detektor s větším krystalem napočítá na stejném místě několikrát víc. Nejistoty vycházejí ze statistiky četností a mezi různými modely detektorů navíc z 15\u00A0%% nejistoty kalibrace; „aktivnější“ vyžaduje aspoň %1$s.</string>
     <string name="st_cmp_cross_device">Různé detektory: %1$s vs %2$s</string>
 
     <!-- Find detail -->
@@ -196,18 +196,18 @@
     <string name="st_spectrum_open">Otevřít spektrum</string>
     <string name="st_spectrum_hint_indicative">Orientační odhad, ne laboratorní analýza</string>
     <string name="st_location">Poloha</string>
-    <string name="st_accuracy">±%1$s m</string>
+    <string name="st_accuracy">±%1$s\u00A0m</string>
     <string name="st_navigate">Navigovat sem</string>
     <string name="st_privacy">Soukromí</string>
     <string name="st_privacy_private_body">Soukromé nálezy se nikde nezveřejňují. Sdílet je můžete jen sami; karty ve výchozím stavu skryjí místo a souřadnice se rozmažou podle volby níže.</string>
     <string name="st_privacy_public_body">Tento nález lze sdílet. Souřadnice se rozmažou podle volby níže.</string>
     <string name="st_blur_title">Rozmazat souřadnice při sdílení</string>
-    <string name="st_blur_exact">Přesně</string>
-    <string name="st_blur_m">%1$s m</string>
-    <string name="st_blur_km">%1$s km</string>
+    <string name="st_blur_exact">Bez</string>
+    <string name="st_blur_m">%1$s\u00A0m</string>
+    <string name="st_blur_km">%1$s\u00A0km</string>
     <string name="st_share_card">Sdílet kartu s fotkou</string>
     <string name="st_copy_summary">Kopírovat souhrn</string>
-    <string name="st_open_zhava">Otevřít v Žhavá místa</string>
+    <string name="st_open_zhava">Otevřít Žhavá místa</string>
     <string name="st_export_find">Exportovat nález</string>
     <string name="st_delete_find_title">Smazat tento nález?</string>
     <string name="st_delete_find_body">Smažou se i jeho fotky, měření kamene a spektrum.</string>
@@ -221,7 +221,7 @@
     <string name="st_card_include_place">Zobrazit místo</string>
     <string name="st_card_preview_cd">Náhled karty ke sdílení</string>
     <string name="st_card_ratio_pattern">×%s pozadí</string>
-    <string name="st_card_rock_line">Kámen %1$s µSv/h netto · %2$s</string>
+    <string name="st_card_rock_line">Kámen %1$s\u00A0µSv/h netto · %2$s</string>
 
     <!-- Rock ranking -->
     <string name="st_rocks_title">Žebříček kamenů</string>
@@ -235,7 +235,7 @@
     <string name="st_rock_unnamed">Kámen %1$s</string>
 
     <string name="st_sum_measured">Měřeno</string>
-    <string name="st_sum_approx">cca ±%s m</string>
+    <string name="st_sum_approx">cca ±%s\u00A0m</string>
     <string name="st_sum_hottest">Nejaktivnější místo</string>
     <string name="st_card_no_photo">Bez fotky</string>
     <plurals name="st_finds_count">
@@ -259,7 +259,7 @@
     <string name="st_exact_confirm_title">Sdílet přesnou polohu?</string>
     <string name="st_exact_confirm_body">Žhavá místa žádají, aby se malé výskyty uranu či thoria, chráněná území a otevřená důlní díla nezveřejňovala přesně. Kdokoli to dostane, uvidí přesné místo.</string>
     <string name="st_exact_confirm_yes">Sdílet přesnou polohu</string>
-    <string name="st_exact_confirm_round">Zaokrouhlit na 100 m</string>
+    <string name="st_exact_confirm_round">Zaokrouhlit na 100\u00A0m</string>
     <string name="st_published_title">Zveřejnili jste to?</string>
     <string name="st_published_body">Pokud jste to přidali na Žhavá místa, označte to jako sdílitelné, aby vaše záznamy ukazovaly, že je to veřejné. Jinak to zůstane soukromé.</string>
     <string name="st_published_yes">Označit jako sdílitelné</string>

@@ -61,7 +61,7 @@ class RockWizardInteractionTest {
     fun staleBackgroundOffersCaptureAndSkip() {
         val r = show(RockWizardSamples.backgroundStale())
         compose.onNodeWithText("Background is 1 h old — measure it again here").assertIsDisplayed()
-        compose.onNodeWithText("Measure background (60 s)").performClick()
+        compose.onNodeWithText("Measure background (60\u00A0s)").performClick()
         compose.onNodeWithText("Skip (not standard)").performClick()
         assertThat(r.calls).containsExactly("bg", "skip").inOrder()
     }
@@ -69,7 +69,7 @@ class RockWizardInteractionTest {
     @Test
     fun searchStartsCountingAndResetsPeak() {
         val r = show(RockWizardSamples.search())
-        compose.onNodeWithText("Peak 455 cps  ·  ×48").assertIsDisplayed()
+        compose.onNodeWithText("Peak 455\u00A0cps  ·  ×48").assertIsDisplayed()
         compose.onNodeWithText("Reset peak").performClick()
         compose.onNodeWithText("Start counting").performClick()
         assertThat(r.calls).containsExactly("reset", "count").inOrder()
@@ -97,7 +97,7 @@ class RockWizardInteractionTest {
         val r = show(RockWizardSamples.resultNonStandard())
         compose.onNodeWithText("Not standard — not ranked").assertIsDisplayed()
         compose.onNodeWithText("Case on").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Counted under 3 min").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Counted under 3\u00A0min").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Repeat differs by −27 % — placement not reproducible").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Reading spectrum…").performScrollTo().assertIsDisplayed()
         // No repeat while the previous spectrum is still being read.

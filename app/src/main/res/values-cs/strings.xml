@@ -6,7 +6,7 @@
     <string name="ft_tab_spectrum">Spektrum</string>
     <string name="ft_tab_settings">Nastavení</string>
     <string name="ft_channel_live">Aktuální měření</string>
-    <string name="ft_channel_live_desc">Probíhající průzkum s aktuálním dávkovým příkonem</string>
+    <string name="ft_channel_live_desc">Probíhající měření s aktuálním dávkovým příkonem</string>
     <string name="ft_channel_alarm">Alarmy</string>
     <string name="ft_channel_alarm_desc">Radiační alarmy a výpadky spojení</string>
 </resources>

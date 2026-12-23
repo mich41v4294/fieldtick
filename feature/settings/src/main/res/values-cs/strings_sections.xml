@@ -25,7 +25,7 @@
     <!-- Map -->
     <string name="map_title">Mapa</string>
     <string name="map_style">Podkladová mapa</string>
-    <string name="map_style_topo">Topo</string>
+    <string name="map_style_topo">Turistická</string>
     <string name="map_style_standard">Základní</string>
     <string name="map_style_satellite">Letecká</string>
     <string name="map_style_summary">Ve stažených oblastech funguje offline</string>
@@ -33,10 +33,10 @@
     <string name="map_heat_cell">Buňka tepelné mřížky</string>
     <string name="map_heat_cell_summary">Menší buňky ukazují víc detailů, ale vyžadují pomalejší a hustší přejíždění</string>
     <string name="map_record_track">Zaznamenávat trasu GPS</string>
-    <string name="map_record_track_summary">Během měření kreslí tvoji trasu obarvenou podle dávkového příkonu</string>
+    <string name="map_record_track_summary">Během měření kreslí vaši trasu obarvenou podle dávkového příkonu</string>
     <string name="map_offline_header">Offline</string>
     <string name="map_offline">Offline mapy</string>
-    <string name="map_offline_none">Nic není stažené. Stáhni si svou oblast dřív, než ztratíš signál.</string>
+    <string name="map_offline_none">Nic není stažené. Stáhněte si svou oblast dřív, než ztratíte signál.</string>
     <plurals name="map_offline_regions">
         <item quantity="one">%1$d oblast · %2$s</item>
         <item quantity="few">%1$d oblasti · %2$s</item>
@@ -46,13 +46,13 @@
 
     <!-- Sharing -->
     <string name="sharing_title">Sdílení a soukromí</string>
-    <string name="sharing_rules_title">Sdílej zodpovědně</string>
-    <string name="sharing_rules_body">Web Žhavá místa žádá, aby se nezveřejňovaly malé výskyty uranu nebo thoria, chráněná území ani otevřená důlní díla. Nálezy zůstávají v tomto telefonu, dokud je nesdílíš.</string>
+    <string name="sharing_rules_title">Sdílejte zodpovědně</string>
+    <string name="sharing_rules_body">Web Žhavá místa žádá, aby se nezveřejňovaly malé výskyty uranu nebo thoria, chráněná území ani otevřená důlní díla. Nálezy zůstávají v tomto telefonu, dokud je nesdílíte.</string>
     <string name="sharing_privacy_header">Soukromí</string>
     <string name="sharing_private_default">Nové nálezy jsou soukromé</string>
-    <string name="sharing_private_default_summary">Nálezy a měření se sdílejí, jen když je výslovně nasdílíš</string>
+    <string name="sharing_private_default_summary">Nálezy a záznamy se sdílejí, jen když je výslovně nasdílíte</string>
     <string name="sharing_blur">Rozmazat sdílenou polohu</string>
-    <string name="sharing_blur_summary">Zaokrouhlí souřadnice ve sdílených souhrnech, kartách a exportech. „Přesně“ se při každém sdílení znovu ptá; fotokarty zaokrouhlují vždy aspoň na 100 m. Tvoje vlastní záznamy si ponechají přesnou polohu.</string>
+    <string name="sharing_blur_summary">Zaokrouhlí souřadnice ve sdílených souhrnech, kartách a exportech. „Přesně“ se při každém sdílení znovu ptá; fotokarty zaokrouhlují vždy aspoň na 100\u00A0m. Vaše vlastní záznamy si ponechají přesnou polohu.</string>
     <string name="sharing_blur_exact">Přesně</string>
     <string name="sharing_identity_header">Profil</string>
     <string name="sharing_observer">Jméno pozorovatele</string>

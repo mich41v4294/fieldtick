@@ -10,11 +10,11 @@
     <string name="live_waiting">Čaká sa na dáta</string>
     <string name="live_reconnecting">Znovu sa pripája</string>
     <string name="live_attempt">Pokus %1$d</string>
-    <string name="live_attempt_next">Pokus %1$d · ďalší o %2$d s</string>
+    <string name="live_attempt_next">Pokus %1$d · ďalší o %2$d\u00A0s</string>
     <string name="live_not_connected">Nepripojené</string>
     <string name="live_connect">Pripojiť detektor</string>
     <string name="live_simulator">SIMULÁTOR</string>
-    <string name="live_hotspot">HORÚCE MIESTO</string>
+    <string name="live_hotspot">ANOMÁLIA</string>
     <string name="live_trend_rising">rastie</string>
     <string name="live_trend_falling">klesá</string>
     <string name="live_trend_steady">stabilné</string>
@@ -30,6 +30,10 @@
     <string name="live_unit_spoken_nsvh">nanosievertov za hodinu</string>
     <string name="live_unit_spoken_urh">mikroröntgenov za hodinu</string>
     <string name="live_unit_spoken_cps">impulzov za sekundu</string>
+    <string name="live_unit_spoken_usvh_fraction">mikrosievertu za hodinu</string>
+    <string name="live_unit_spoken_nsvh_fraction">nanosievertu za hodinu</string>
+    <string name="live_unit_spoken_urh_fraction">mikroröntgenu za hodinu</string>
+    <string name="live_unit_spoken_cps_fraction">impulzu za sekundu</string>
 
     <!-- Metric tiles -->
     <string name="live_tile_background">× pozadie</string>
@@ -38,9 +42,9 @@
     <string name="live_tile_no_bg">bez pozadia</string>
 
     <!-- Status row -->
-    <string name="live_status_battery" tools:ignore="PluralsCandidate">Batéria detektora %1$d %%</string>
+    <string name="live_status_battery" tools:ignore="PluralsCandidate">Batéria detektora %1$d\u00A0%%</string>
     <string name="live_status_battery_unknown">Stav batérie detektora neznámy</string>
-    <string name="live_status_temp">Teplota detektora %1$s °C</string>
+    <string name="live_status_temp">Teplota detektora %1$s\u00A0°C</string>
     <plurals name="live_status_gps_fix">
         <item quantity="one">Presnosť GPS %d meter</item>
         <item quantity="few">Presnosť GPS %d metre</item>
@@ -66,7 +70,7 @@
     <string name="live_link_connecting">Pripája sa</string>
     <string name="live_link_reconnecting">Obnova spojenia</string>
     <string name="live_link_no_data">Bez dát</string>
-    <string name="live_link_disconnected">Odpojený</string>
+    <string name="live_link_disconnected">Odpojené</string>
 
     <!-- Alarm banner -->
     <string name="live_acknowledge">Potvrdiť</string>
@@ -86,7 +90,7 @@
     <string name="live_record_options">Možnosti nahrávania</string>
     <string name="live_start_session">Spustiť záznam</string>
     <string name="live_stop_session">Zastaviť záznam</string>
-    <string name="live_measure_rock">Zmerať horninu</string>
+    <string name="live_measure_rock">Zmerať kameň</string>
     <string name="live_not_recording">Nenahráva sa</string>
     <string name="live_session_hint">Ukladá sa trasa, dávka a nálezy</string>
     <string name="live_recording">Nahrávanie</string>
@@ -100,15 +104,15 @@
     <!-- Background capture -->
     <string name="live_bg_capturing">Meranie pozadia</string>
     <string name="live_bg_capturing_hint">Držte detektor vo výške merania, ďalej od kameňov.</string>
-    <string name="live_bg_avg">Zatiaľ priemer %1$s cps</string>
+    <string name="live_bg_avg">Zatiaľ priemer %1$s\u00A0cps</string>
     <string name="live_cancel">Zrušiť</string>
     <string name="live_bg_missing_title">Zatiaľ bez pozadia</string>
-    <string name="live_bg_missing_hint">Zmerajte 60 s na bežnom teréne a uvidíte × pozadie a σ.</string>
+    <string name="live_bg_missing_hint">Zmerajte 60\u00A0s na bežnom teréne a uvidíte × pozadie a σ.</string>
     <string name="live_bg_unsteady_title">Pozadie kolísalo – zmerať znova?</string>
-    <string name="live_bg_unsteady_hint">Počas merania sa hodnoty menili viac, než zodpovedá šumu (hotspot alebo meniaci sa terén). Odľahlé hodnoty boli vynechané, spoľahlivejšie je však nové meranie na bežnom teréne.</string>
+    <string name="live_bg_unsteady_hint">Počas merania sa hodnoty menili viac, než zodpovedá šumu (anomália alebo meniaci sa terén). Odľahlé hodnoty boli vynechané, spoľahlivejšie je však nové meranie na bežnom teréne.</string>
     <string name="live_bg_unsteady_recapture">Zmerať znova</string>
     <string name="live_bg_unsteady_keep">Ponechať</string>
-    <string name="live_bg_set">Pozadie %1$s cps · pred %2$s</string>
+    <string name="live_bg_set">Pozadie %1$s\u00A0cps · pred %2$s</string>
 
     <!-- Find my detector -->
     <string name="live_find_title">Nájdite svoj detektor</string>
@@ -126,19 +130,19 @@
     <string name="live_log">Log</string>
     <string name="live_chart_bg">poz.</string>
     <string name="live_chart_empty">V tomto rozsahu zatiaľ nie sú žiadne merania</string>
-    <string name="live_chart_desc">Graf – %1$s, posledných %2$s. Aktuálne %3$s, maximum %4$s.</string>
+    <string name="live_chart_desc">Graf – %1$s, posledných %2$s. Aktuálne %3$s, vrchol %4$s.</string>
     <string name="live_chart_now">teraz</string>
     <string name="live_ago">pred %1$s</string>
 
     <!-- Rock measurement -->
-    <string name="live_rock_title">Meranie horniny</string>
+    <string name="live_rock_title">Meranie kameňa</string>
     <string name="live_rock_measuring">Meria sa…</string>
     <string name="live_rock_settled">Ustálené</string>
     <string name="live_rock_result">Výsledok</string>
     <string name="live_rock_net">netto cps</string>
     <string name="live_rock_background">pozadie</string>
-    <string name="live_rock_target">cieľ ±%1$d %%</string>
-    <string name="live_rock_hint">Priložte horninu k detektoru a držte ju v pokoji.</string>
+    <string name="live_rock_target">cieľ ±%1$d\u00A0%%</string>
+    <string name="live_rock_hint">Priložte kameň k detektoru a držte ho v pokoji.</string>
     <string name="live_rock_settled_hint">Dostatočne presné. Merajte ďalej pre vyššiu presnosť, alebo zastavte.</string>
     <string name="live_rock_save">Uložiť ako nález</string>
     <string name="live_rock_discard">Zahodiť</string>

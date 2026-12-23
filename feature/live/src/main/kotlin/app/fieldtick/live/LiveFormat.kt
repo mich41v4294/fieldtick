@@ -110,6 +110,9 @@ object LiveFormat {
 
     fun spokenCps(cps: Double, locale: Locale = Locale.getDefault()): String = twoSig(cps, locale)
 
+    /** True when [twoSig] prints [v] with a decimal part (0 < |v| < 10): "0,25", "9,9", but "0", "12". */
+    fun twoSigHasFraction(v: Double): Boolean = v.isFinite() && v != 0.0 && abs(v) < 10.0
+
     /** 2 significant digits: 0.084 → "0.084", 0.123 → "0.12", 1.37 → "1.4", 137 → "140". */
     fun twoSig(v: Double, locale: Locale = Locale.getDefault()): String {
         if (!v.isFinite()) return DASH

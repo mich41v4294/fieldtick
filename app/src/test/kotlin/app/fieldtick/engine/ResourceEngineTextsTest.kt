@@ -47,7 +47,7 @@ class ResourceEngineTextsTest {
         assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.46, 1.0))).isEqualTo("Dávkový příkon 1,5\u00A0µSv/h (limit\u00A01)")
         assertThat(t.alarmText(alarm(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 4.25))).isEqualTo("Anomálie 4,3\u00A0σ")
         assertThat(t.alarmTitle(AlarmLevel.WARNING)).isEqualTo("FieldTick: varování")
-        assertThat(t.backToNormal()).isEqualTo("Opět v normálu")
+        assertThat(t.backToNormal()).isEqualTo("Opět v normě")
         assertThat(t.findNoteFromWatch()).isEqualTo("Označeno z hodinek")
         assertThat(t.rockSpectrumName(rockOnly = true)).isEqualTo("Měření kamene")
     }
@@ -56,7 +56,7 @@ class ResourceEngineTextsTest {
     @Config(qualifiers = "sk")
     fun slovak() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.SESSION_DOSE, AlarmLevel.WARNING, 10.2))).isEqualTo("Dávka za reláciu 10\u00A0µSv")
+        assertThat(t.alarmText(alarm(AlarmKind.SESSION_DOSE, AlarmLevel.WARNING, 10.2))).isEqualTo("Dávka za meranie 10\u00A0µSv")
         assertThat(t.backToNormal()).isEqualTo("Opäť v norme")
         assertThat(t.rockNotSaved("disk")).isEqualTo("Neuložené: disk")
     }

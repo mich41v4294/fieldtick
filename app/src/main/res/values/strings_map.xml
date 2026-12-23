@@ -3,7 +3,7 @@
     <string name="ft_map_offline">Offline maps</string>
     <string name="ft_map_recording">Recording</string>
     <string name="ft_map_add_find_title">Add a find here?</string>
-    <string name="ft_map_add_find_body">At %1$s. The current reading is attached only if you are standing there (within 20 m) during a survey; otherwise the find is placed on the map without a reading.</string>
+    <string name="ft_map_add_find_body">At %1$s. The current reading is attached only if you are standing there (within 20\u00A0m) during a survey; otherwise the find is placed on the map without a reading.</string>
     <string name="ft_map_add_find_note">Note (optional)</string>
     <string name="ft_map_add_find_confirm">Add find</string>
     <string name="ft_map_find_saved">Find added on the map</string>

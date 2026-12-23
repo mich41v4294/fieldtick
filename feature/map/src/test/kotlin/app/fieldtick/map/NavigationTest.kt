@@ -58,9 +58,9 @@ class NavigationTest {
 
     @Test
     fun `turn text`() {
-        assertThat(app.fieldtick.map.ui.turnText(5.0)).isEqualTo("Straight ahead")
-        assertThat(app.fieldtick.map.ui.turnText(170.0)).isEqualTo("Behind you")
-        assertThat(app.fieldtick.map.ui.turnText(45.0)).isEqualTo("Turn right 45°")
-        assertThat(app.fieldtick.map.ui.turnText(-30.0)).isEqualTo("Turn left 30°")
+        assertThat(app.fieldtick.map.ui.turnOf(5.0)).isEqualTo(app.fieldtick.map.ui.Turn.Straight)
+        assertThat(app.fieldtick.map.ui.turnOf(170.0)).isEqualTo(app.fieldtick.map.ui.Turn.Behind)
+        assertThat(app.fieldtick.map.ui.turnOf(45.0)).isEqualTo(app.fieldtick.map.ui.Turn.Right(45))
+        assertThat(app.fieldtick.map.ui.turnOf(-30.0)).isEqualTo(app.fieldtick.map.ui.Turn.Left(30))
     }
 }

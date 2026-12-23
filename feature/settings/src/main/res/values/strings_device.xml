@@ -21,7 +21,7 @@
 
     <string name="device_link_header">Connection quality</string>
     <string name="device_rssi">Signal strength</string>
-    <string name="device_rssi_value">%1$d dBm</string>
+    <string name="device_rssi_value">%1$d\u00A0dBm</string>
     <string name="device_rssi_unknown">Not measured yet</string>
     <string name="signal_excellent">Excellent</string>
     <string name="signal_good">Good</string>

@@ -50,7 +50,7 @@
     <string name="sharing_private_default">New finds are private</string>
     <string name="sharing_private_default_summary">Finds and sessions are only shared when you explicitly share them</string>
     <string name="sharing_blur">Blur shared location</string>
-    <string name="sharing_blur_summary">Rounds coordinates in shared summaries, cards and exports. “Exact” asks for confirmation on every share; photo cards always round to at least 100 m. Your own records keep the exact position.</string>
+    <string name="sharing_blur_summary">Rounds coordinates in shared summaries, cards and exports. “Exact” asks for confirmation on every share; photo cards always round to at least 100\u00A0m. Your own records keep the exact position.</string>
     <string name="sharing_blur_exact">Exact</string>
     <string name="sharing_identity_header">You</string>
     <string name="sharing_observer">Observer name</string>

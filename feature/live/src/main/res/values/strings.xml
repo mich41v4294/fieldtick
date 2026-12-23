@@ -11,7 +11,7 @@
     <string name="live_waiting">Waiting for data</string>
     <string name="live_reconnecting">Reconnecting</string>
     <string name="live_attempt">Attempt %1$d</string>
-    <string name="live_attempt_next">Attempt %1$d · next in %2$d s</string>
+    <string name="live_attempt_next">Attempt %1$d · next in %2$d\u00A0s</string>
     <string name="live_not_connected">Not connected</string>
     <string name="live_connect">Connect detector</string>
     <string name="live_simulator">SIMULATOR</string>
@@ -30,8 +30,13 @@
     <string name="live_level_lost">no data</string>
     <string name="live_unit_spoken_usvh">microsieverts per hour</string>
     <string name="live_unit_spoken_nsvh">nanosieverts per hour</string>
-    <string name="live_unit_spoken_urh">microroentgen per hour</string>
+    <string name="live_unit_spoken_urh">microroentgens per hour</string>
     <string name="live_unit_spoken_cps">counts per second</string>
+    <!-- With a decimal value ("0,25"): Czech and Slovak use the genitive singular there. -->
+    <string name="live_unit_spoken_usvh_fraction">microsieverts per hour</string>
+    <string name="live_unit_spoken_nsvh_fraction">nanosieverts per hour</string>
+    <string name="live_unit_spoken_urh_fraction">microroentgens per hour</string>
+    <string name="live_unit_spoken_cps_fraction">counts per second</string>
 
     <!-- Metric tiles -->
     <string name="live_tile_background">bg ratio</string>
@@ -100,16 +105,16 @@
     <!-- Background capture -->
     <string name="live_bg_capturing">Capturing background</string>
     <string name="live_bg_capturing_hint">Keep the detector at sweep height, away from rocks.</string>
-    <string name="live_bg_avg">Average so far %1$s cps</string>
-    <string name="live_bg_remaining" translatable="false">%1$d s</string>
+    <string name="live_bg_avg">Average so far %1$s\u00A0cps</string>
+    <string name="live_bg_remaining" translatable="false">%1$d\u00A0s</string>
     <string name="live_cancel">Cancel</string>
     <string name="live_bg_missing_title">No background yet</string>
-    <string name="live_bg_missing_hint">Capture 60 s on plain ground to see × background and σ.</string>
+    <string name="live_bg_missing_hint">Capture 60\u00A0s on plain ground to see × background and σ.</string>
     <string name="live_bg_unsteady_title">Background unsteady – recapture?</string>
     <string name="live_bg_unsteady_hint">Readings varied more than counting noise during the capture (a hotspot or changing ground). Outliers were left out, but a new capture on plain ground is more reliable.</string>
     <string name="live_bg_unsteady_recapture">Recapture</string>
     <string name="live_bg_unsteady_keep">Keep</string>
-    <string name="live_bg_set">Background %1$s cps · %2$s ago</string>
+    <string name="live_bg_set">Background %1$s\u00A0cps · %2$s ago</string>
 
     <!-- Find my detector -->
     <string name="live_find_title">Find your detector</string>
@@ -123,9 +128,9 @@
     <!-- Chart -->
     <string name="live_chart_title_cps">Count rate</string>
     <string name="live_chart_title_dose">Dose rate</string>
-    <string name="live_range_1m" translatable="false">1 min</string>
-    <string name="live_range_5m" translatable="false">5 min</string>
-    <string name="live_range_30m" translatable="false">30 min</string>
+    <string name="live_range_1m" translatable="false">1\u00A0min</string>
+    <string name="live_range_5m" translatable="false">5\u00A0min</string>
+    <string name="live_range_30m" translatable="false">30\u00A0min</string>
     <string name="live_range_session">All</string>
     <string name="live_log">Log</string>
     <string name="live_chart_bg">bg</string>

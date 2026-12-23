@@ -117,6 +117,9 @@ class LiveScreenshotTest {
     @Test fun reconnectingCs() = shoot("live_reconnecting_cs", LiveSamples.reconnecting(), qualifiers = "+cs")
     @Test fun backgroundCaptureCs() = shoot("live_background_capture_cs", LiveSamples.backgroundCapture(), qualifiers = "+cs")
     @Test fun rockResultCs() = shoot("live_rock_result_cs", LiveSamples.rockResult(), qualifiers = "+cs", screen = true)
+    // Slovak on a narrow phone (longest words of the three languages).
+    @Test fun noticeSk360() = shoot("live_notice_sk_360", LiveSamples.notice(), qualifiers = "sk-w360dp-h740dp-xxhdpi")
+    @Test fun calmSk360() = shoot("live_calm_sk_360", LiveSamples.calm(), qualifiers = "sk-w360dp-h740dp-xxhdpi")
 
     @Test fun chartScrub() = shoot("live_chart_scrub", LiveSamples.notice(), qualifiers = "w400dp-h1400dp-xxhdpi") {
         compose.onNode(hasContentDescription("Chart of", substring = true)).performTouchInput {

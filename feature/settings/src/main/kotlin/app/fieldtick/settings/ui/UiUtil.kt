@@ -24,12 +24,17 @@ internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: 
 @Composable
 internal fun nowWallMs(): Long = LocalNowWallMs.current ?: System.currentTimeMillis()
 
-/** "5 minutes ago", "yesterday" … in the current locale. */
+/**
+ * "5 minutes ago", "yesterday" … in the current locale, lower-case: it is always used inside a sentence
+ * ("Last backup %1$s"), and Czech/Slovak ICU capitalise it ("Před 3 h").
+ */
 @Composable
 internal fun relativeTime(wallMs: Long): String {
     val now = nowWallMs()
     if (kotlin.math.abs(now - wallMs) < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.time_just_now)
-    return DateUtils.getRelativeTimeSpanString(wallMs, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    val locale = currentLocale()
+    return DateUtils.getRelativeTimeSpanString(wallMs, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
+        .toString().replaceFirstChar { it.lowercase(locale) }
 }
 
 /** Medium date + short time in the current locale. */

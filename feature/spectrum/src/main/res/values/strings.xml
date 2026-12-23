@@ -22,7 +22,7 @@
     <string name="sp_status_no_spectrometer">no spectrometer on this detector</string>
     <string name="sp_status_not_connected">not connected</string>
     <string name="sp_status_paused">paused</string>
-    <string name="sp_status_live">live · every %1$d s</string>
+    <string name="sp_status_live">live · every %1$d\u00A0s</string>
     <string name="sp_status_saved">saved %1$s</string>
     <string name="sp_status_snapshot">saved snapshot</string>
 
@@ -49,9 +49,9 @@
     <string name="sp_axis_net_counts">net counts / ch</string>
     <string name="sp_axis_cps">cps / keV</string>
     <string name="sp_axis_net_cps">net cps / keV</string>
-    <string name="sp_cross_energy_channel">%1$s keV · ch %2$s</string>
+    <string name="sp_cross_energy_channel">%1$s\u00A0keV · ch %2$s</string>
     <string name="sp_cross_counts">%1$s counts</string>
-    <string name="sp_cross_net">net %1$s ± %2$s</string>
+    <string name="sp_cross_net">net %1$s ±\u00A0%2$s</string>
     <string name="sp_series_u238">U-238 series</string>
     <string name="sp_series_th232">Th-232 series</string>
 
@@ -71,7 +71,7 @@
     <string name="sp_reset_body">The detector starts a new spectrum from zero. Save a snapshot first if you want to keep this one. Saved snapshots are not affected.</string>
     <string name="sp_reset">Reset</string>
     <string name="sp_save_placeholder">e.g. Smolotely dump, pitchblende</string>
-    <string name="sp_background_body">For overlay and subtraction. Record it away from finds, ideally ≥ 30 min.</string>
+    <string name="sp_background_body">For overlay and subtraction. Record it away from finds, ideally ≥\u00A030\u00A0min.</string>
 
     <!-- Empty spectrum -->
     <string name="sp_empty_title">No spectrum yet</string>
@@ -99,7 +99,7 @@
     <string name="sp_gross_spectrum">Gross spectrum</string>
     <string name="sp_window_ratio">U/Th window ratio %1$s</string>
     <plurals name="sp_windows">
-        <item quantity="one">%d windows</item>
+        <item quantity="one">%d window</item>
         <item quantity="other">%d windows</item>
     </plurals>
     <string name="sp_share_cd">%1$s share %2$s</string>
@@ -109,12 +109,12 @@
     <string name="sp_advice_minute">Measure a little longer for a reliable hint: about a minute more.</string>
     <string name="sp_advice_hours_away">Measure longer for a reliable hint, or move closer: this would take hours at the current rate.</string>
     <plurals name="sp_advice_more_minutes">
-        <item quantity="one">Measure longer for a reliable hint: about %d min more.</item>
-        <item quantity="other">Measure longer for a reliable hint: about %d min more.</item>
+        <item quantity="one">Measure longer for a reliable hint: about %d\u00A0min more.</item>
+        <item quantity="other">Measure longer for a reliable hint: about %d\u00A0min more.</item>
     </plurals>
     <plurals name="sp_advice_more_hours">
-        <item quantity="one">Measure longer for a reliable hint: about %d h more.</item>
-        <item quantity="other">Measure longer for a reliable hint: about %d h more.</item>
+        <item quantity="one">Measure longer for a reliable hint: about %d\u00A0h more.</item>
+        <item quantity="other">Measure longer for a reliable hint: about %d\u00A0h more.</item>
     </plurals>
     <string name="sp_advice_background">Save a background spectrum away from the find (mark it as background): hints are then computed on the background-subtracted spectrum.</string>
     <string name="sp_disclaimer">Indicative only — a small detector\'s spectrum is not a laboratory analysis.</string>

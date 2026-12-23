@@ -43,6 +43,11 @@ class FindDetailShotTest {
         FindDetailScreen(FindDetailUiState(find = FakeData.findSmolnik, blurMeters = 0), actions, mapSlot = { FakeMap(it) })
     }
 
+    @Config(qualifiers = "sk-rSK-w360dp-h1900dp-xhdpi")
+    @Test fun detail_sk() = rule.snap("find_detail_sk") {
+        FindDetailScreen(state, actions, mapSlot = { FakeMap(it) })
+    }
+
     /** Wide enough to show the add-photo tile next to one photo: labels must not be cut ("Take…"). */
     @Config(qualifiers = "w520dp-h1200dp-xhdpi")
     @Test fun detail_one_photo_add_tile() = rule.snap("find_detail_one_photo_add_tile") {

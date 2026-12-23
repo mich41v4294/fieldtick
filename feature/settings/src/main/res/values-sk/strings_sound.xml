@@ -2,7 +2,7 @@
 <resources>
     <string name="sound_title">Zvuk a hlásenia</string>
     <string name="sound_mode_header">Zvuk v slúchadlách</string>
-    <string name="sound_mode_footer">Bluetooth slúchadlá pridávajú oneskorenie asi 0,2 s. Prechádzaj pomalšie ako zhruba 1 m/s, aby zvuk stíhal tyč.</string>
+    <string name="sound_mode_footer">Bluetooth slúchadlá pridávajú oneskorenie asi 0,2\u00A0s. Prechádzajte pomalšie ako zhruba 1 m/s, aby zvuk stíhal tyč.</string>
     <string name="sound_audition">Prehrať ukážku: %1$s</string>
     <string name="sound_mode_mixed">Zmiešaný</string>
     <string name="sound_mode_mixed_desc">Jemné cvakanie a stúpajúci tón pri anomáliách</string>
@@ -36,7 +36,7 @@
     <string name="sound_headset_button">Ťuknutie na slúchadlá hlási hodnotu</string>
     <string name="sound_headset_button_summary">Ťuknutie prehrať/pozastaviť na slúchadlách prečíta aktuálnu hodnotu. Počas merania toto ťuknutie nedostanú hudobné prehrávače.</string>
     <string name="sound_phone_speaker">Alarmy aj z reproduktora telefónu</string>
-    <string name="sound_phone_speaker_summary">Hlasitosťou alarmu, keby boli slúchadlá vybraté alebo odpojené</string>
+    <string name="sound_phone_speaker_summary">Hlasitosťou alarmu, keby slúchadlá neboli v ušiach alebo boli odpojené</string>
 
     <string name="tts_header">Hlas</string>
     <string name="tts_error_title">Hlasový výstup nefunguje</string>
@@ -49,14 +49,14 @@
     <string name="tts_language_not_installed">V tomto module nie je nainštalované</string>
     <string name="tts_rate">Rýchlosť reči</string>
     <string name="tts_test">Vyskúšať hlas</string>
-    <string name="tts_test_summary">Vypočuj si ukážku hlásenia</string>
+    <string name="tts_test_summary">Vypočujte si ukážku hlásenia</string>
     <string name="tts_system_settings">Systémové nastavenia</string>
     <string name="tts_rhvoice_title">Česká alebo slovenská reč</string>
-    <string name="tts_rhvoice_body">Tvoj hlasový modul nemá český ani slovenský hlas. Nainštaluj si z F-Droid bezplatný modul RHVoice, pridaj v ňom český alebo slovenský hlas a potom ho vyber tu. Dovtedy budú hlásenia po anglicky.</string>
-    <string name="tts_rhvoice_open">Otvoriť RHVoice na F-Droid</string>
+    <string name="tts_rhvoice_body">Váš hlasový modul nemá český ani slovenský hlas. Nainštalujte si z F-Droidu bezplatný modul RHVoice, pridajte v ňom český alebo slovenský hlas a potom ho vyberte tu. Dovtedy budú hlásenia po anglicky.</string>
+    <string name="tts_rhvoice_open">Otvoriť RHVoice na F-Droide</string>
 
-    <string name="unit_seconds_short">%1$d s</string>
-    <string name="unit_minutes_short">%1$d min</string>
+    <string name="unit_seconds_short">%1$d\u00A0s</string>
+    <string name="unit_minutes_short">%1$d\u00A0min</string>
     <string name="sound_watch_speaker">Reproduktor hodiniek</string>
     <string name="sound_watch_speaker_summary">Zvuk priamo z hodiniek, keď nemáte slúchadlá. Ak telefón hrá do slúchadiel, hodinky ozvučia len alarmy.</string>
     <string name="sound_watch_speaker_off">Vyp.</string>

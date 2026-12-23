@@ -127,6 +127,21 @@ class DoseTileTest {
     }
 
 
+    /** Czech and Slovak tiles on the small watch: the longest texts must still fit. */
+    @Test @Config(qualifiers = "sk-w192dp-h192dp-round-xhdpi")
+    fun compactStatesRenderSlovak() = renderLocalised("sk")
+
+    @Test @Config(qualifiers = "cs-w192dp-h192dp-round-xhdpi")
+    fun compactStatesRenderCzech() = renderLocalised("cs")
+
+    private fun renderLocalised(lang: String) {
+        for (name in listOf("live", "warning", "lagging", "offline", "stale", "ended", "no_data")) {
+            val png = render(build(states.getValue(name), sizeDp = 192), "192_${lang}_$name", px = 384)
+            assertThat(png.length()).isGreaterThan(1_000L)
+        }
+        render(build(states.getValue("live"), TileFeedback(app.fieldtick.wear.R.string.tile_find_marked), sizeDp = 192), "192_${lang}_live_feedback", px = 384)
+    }
+
     @Test fun liveTileHasAnExpiringLiveEntryAndAStaleFallback() {
         val tile = DoseTile.tile(context, device, ProtoLayoutScope(), model(), null, nowWallMs = wall0, nonce = 1, dynamicTheme = false)
         val entries = tile.tileTimeline!!.timelineEntries

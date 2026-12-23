@@ -19,7 +19,7 @@
     <string name="sp_status_no_spectrometer">tento detektor nemá spektrometer</string>
     <string name="sp_status_not_connected">nepripojené</string>
     <string name="sp_status_paused">pozastavené</string>
-    <string name="sp_status_live">naživo · každých %1$d s</string>
+    <string name="sp_status_live">naživo · každých %1$d\u00A0s</string>
     <string name="sp_status_saved">uložené %1$s</string>
     <string name="sp_status_snapshot">uložená snímka</string>
 
@@ -34,7 +34,7 @@
     <string name="sp_remove_compare">Odobrať porovnávané spektrum</string>
     <string name="sp_reset_zoom">Zrušiť priblíženie</string>
     <string name="sp_chip_log">Log</string>
-    <string name="sp_chip_peaks">Píky</string>
+    <string name="sp_chip_peaks">Vrcholy</string>
     <string name="sp_chip_bkg">Poz.</string>
     <string name="sp_chip_minus_bkg">− Poz.</string>
     <string name="sp_chip_compare">Porovnanie</string>
@@ -46,9 +46,9 @@
     <string name="sp_axis_net_counts">netto imp. / kan.</string>
     <string name="sp_axis_cps">cps / keV</string>
     <string name="sp_axis_net_cps">netto cps / keV</string>
-    <string name="sp_cross_energy_channel">%1$s keV · kan. %2$s</string>
+    <string name="sp_cross_energy_channel">%1$s\u00A0keV · kan. %2$s</string>
     <string name="sp_cross_counts">%1$s impulzov</string>
-    <string name="sp_cross_net">netto %1$s ± %2$s</string>
+    <string name="sp_cross_net">netto %1$s ±\u00A0%2$s</string>
     <string name="sp_series_u238">rad U-238</string>
     <string name="sp_series_th232">rad Th-232</string>
 
@@ -68,7 +68,7 @@
     <string name="sp_reset_body">Detektor začne nové spektrum od nuly. Ak chcete to súčasné zachovať, najprv uložte snímku. Uložených snímok sa to nedotkne.</string>
     <string name="sp_reset">Vynulovať</string>
     <string name="sp_save_placeholder">napr. halda Smolotely, smolinec</string>
-    <string name="sp_background_body">Na prekrytie a odčítanie. Merajte mimo nálezov, ideálne ≥ 30 min.</string>
+    <string name="sp_background_body">Na prekrytie a odčítanie. Merajte mimo nálezov, ideálne ≥\u00A030\u00A0min.</string>
 
     <!-- Empty spectrum -->
     <string name="sp_empty_title">Zatiaľ žiadne spektrum</string>
@@ -93,7 +93,7 @@
     <string name="sp_confidence_medium">Stredná istota</string>
     <string name="sp_confidence_high">Vysoká istota</string>
     <string name="sp_bkg_subtracted">Pozadie odčítané</string>
-    <string name="sp_gross_spectrum">Hrubé spektrum</string>
+    <string name="sp_gross_spectrum">Spektrum bez odčítania</string>
     <string name="sp_window_ratio">Pomer okien U/Th %1$s</string>
     <plurals name="sp_windows">
         <item quantity="one">%d okno</item>

@@ -22,7 +22,7 @@
     <string name="ft_setup_dev_read_needs_write">Načtení nastavení detektoru zároveň zapisuje jeho záložní alarmy. Povolte je v nastavení alarmů (záložní alarmy v detektoru).</string>
     <string name="ft_setup_dev_alarms_only_applied">Detektor nastaven jen na alarmy: cvakání vypnuté, pípání a vibrace při alarmu zapnuté</string>
     <string name="ft_setup_dev_brightness_set">Jas displeje nastaven na %1$d</string>
-    <string name="ft_setup_dev_display_off_set">Displej se vypne po %1$d s</string>
+    <string name="ft_setup_dev_display_off_set">Displej se vypne po %1$d\u00A0s</string>
     <string name="ft_setup_dev_sound_on">Zvuk detektoru zapnut</string>
     <string name="ft_setup_dev_sound_off">Zvuk detektoru vypnut</string>
     <string name="ft_setup_dev_vibration_on">Vibrace detektoru zapnuty</string>
@@ -51,7 +51,7 @@
     <string name="ft_setup_connect_stop">Zastavit</string>
     <string name="ft_setup_connect_simulator">Simulátor</string>
     <string name="ft_setup_connect_simulator_summary">Simulovaný RC-110 s vymyšlenými hodnotami</string>
-    <string name="ft_setup_connect_rssi">%1$d dBm</string>
+    <string name="ft_setup_connect_rssi">%1$d\u00A0dBm</string>
     <string name="ft_setup_connect_permission_title">Povolte Zařízení v okolí</string>
     <string name="ft_setup_connect_permission_body">FieldTick potřebuje oprávnění Zařízení v okolí, aby našel váš detektor. Poloha je volitelná: bez ní poběží měření bez GPS stopy.</string>
     <string name="ft_setup_connect_grant">Povolit</string>
@@ -67,7 +67,7 @@
     <string name="ft_setup_diag_debug_screen">Ladicí obrazovka</string>
     <string name="ft_setup_diag_sim_stopped">Simulátor zastaven</string>
     <string name="ft_setup_debug_title">Ladění</string>
-    <string name="ft_setup_debug_ping_ok">Hodinky odpověděly za %1$d ms</string>
+    <string name="ft_setup_debug_ping_ok">Hodinky odpověděly za %1$d\u00A0ms</string>
     <string name="ft_setup_debug_ping_fail">Hodinky neodpověděly. Je v nich FieldTick nainstalovaný?</string>
 
     <string name="ft_setup_detail_bt_ok">Zařízení v okolí povolena a Bluetooth zapnutý</string>

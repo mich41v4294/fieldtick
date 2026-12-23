@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Hero -->
+    <string name="live_dose_rate">Dávkový príkon</string>
+    <string name="live_count_rate">Početnosť</string>
+    <string name="live_no_data">BEZ DÁT</string>
+    <string name="live_connection_lost">Spojenie stratené</string>
+    <string name="live_last_value">Naposledy %1$s %2$s · pred %3$s</string>
+    <string name="live_connecting">Pripája sa</string>
+    <string name="live_waiting">Čaká sa na dáta</string>
+    <string name="live_reconnecting">Znovu sa pripája</string>
+    <string name="live_attempt">Pokus %1$d</string>
+    <string name="live_attempt_next">Pokus %1$d · ďalší o %2$d s</string>
+    <string name="live_not_connected">Nepripojené</string>
+    <string name="live_connect">Pripojiť detektor</string>
+    <string name="live_simulator">SIMULÁTOR</string>
+    <string name="live_hotspot">HORÚCE MIESTO</string>
+    <string name="live_trend_rising">rastie</string>
+    <string name="live_trend_falling">klesá</string>
+    <string name="live_trend_steady">stabilné</string>
+    <string name="live_hero_toggle_to_cps">Zobraziť početnosť</string>
+    <string name="live_hero_toggle_to_dose">Zobraziť dávkový príkon</string>
+    <string name="live_hero_desc_ratio">%1$s-násobok pozadia</string>
+    <string name="live_level_none">normálne</string>
+    <string name="live_level_notice">zvýšené</string>
+    <string name="live_level_warning">vysoké</string>
+    <string name="live_level_danger">nebezpečné</string>
+    <string name="live_level_lost">bez dát</string>
+    <string name="live_unit_spoken_usvh">mikrosievertov za hodinu</string>
+    <string name="live_unit_spoken_nsvh">nanosievertov za hodinu</string>
+    <string name="live_unit_spoken_urh">mikroröntgenov za hodinu</string>
+    <string name="live_unit_spoken_cps">impulzov za sekundu</string>
+
+    <!-- Metric tiles -->
+    <string name="live_tile_background">× pozadie</string>
+    <string name="live_tile_sigma">význ.</string>
+    <string name="live_tile_session_dose">dávka µSv</string>
+    <string name="live_tile_no_bg">bez pozadia</string>
+
+    <!-- Status row -->
+    <string name="live_status_battery" tools:ignore="PluralsCandidate">Batéria detektora %1$d %%</string>
+    <string name="live_status_battery_unknown">Stav batérie detektora neznámy</string>
+    <string name="live_status_temp">Teplota detektora %1$s °C</string>
+    <plurals name="live_status_gps_fix">
+        <item quantity="one">Presnosť GPS %d meter</item>
+        <item quantity="few">Presnosť GPS %d metre</item>
+        <item quantity="many">Presnosť GPS %d metra</item>
+        <item quantity="other">Presnosť GPS %d metrov</item>
+    </plurals>
+    <string name="live_status_gps_searching">GPS hľadá signál</string>
+    <string name="live_status_gps_off">GPS vypnuté</string>
+    <string name="live_status_watch_on">Hodinky pripojené</string>
+    <string name="live_status_watch_off">Hodinky nepripojené</string>
+    <string name="live_status_watch_problem">Problém so spojením s hodinkami</string>
+    <string name="live_status_audio_muted">Zvuk stlmený</string>
+    <string name="live_status_audio_bt">Zvuk cez %1$s</string>
+    <string name="live_status_audio_speaker">Zvuk z reproduktora telefónu</string>
+    <string name="live_status_audio_wired">Zvuk do káblových slúchadiel</string>
+    <string name="live_status_audio_none">Žiadny zvukový výstup</string>
+    <string name="live_status_link">Detektor: %1$s</string>
+    <string name="live_status_connected">pripojený</string>
+    <string name="live_link_scanning">Vyhľadávanie</string>
+    <string name="live_link_connecting">Pripája sa</string>
+    <string name="live_link_reconnecting">Obnova spojenia</string>
+    <string name="live_link_no_data">Bez dát</string>
+    <string name="live_link_disconnected">Odpojený</string>
+
+    <!-- Alarm banner -->
+    <string name="live_acknowledge">Potvrdiť</string>
+    <string name="live_more_alarms" tools:ignore="PluralsCandidate">+%1$d ďalšie</string>
+    <string name="live_acknowledged">Potvrdené</string>
+
+    <!-- Toolbar -->
+    <string name="live_mute">Stlmiť</string>
+    <string name="live_announce">Oznámiť hodnotu</string>
+    <string name="live_mark_find">Označiť nález</string>
+    <string name="live_set_background">Nastaviť pozadie</string>
+
+    <!-- Session card -->
+    <string name="live_session">Záznam</string>
+    <string name="live_record">Nahrávať</string>
+    <string name="live_stop">Zastaviť</string>
+    <string name="live_record_options">Možnosti nahrávania</string>
+    <string name="live_start_session">Spustiť záznam</string>
+    <string name="live_stop_session">Zastaviť záznam</string>
+    <string name="live_measure_rock">Zmerať horninu</string>
+    <string name="live_not_recording">Nenahráva sa</string>
+    <string name="live_session_hint">Ukladá sa trasa, dávka a nálezy</string>
+    <string name="live_recording">Nahrávanie</string>
+    <plurals name="live_finds">
+        <item quantity="one">%d nález</item>
+        <item quantity="few">%d nálezy</item>
+        <item quantity="many">%d nálezov</item>
+        <item quantity="other">%d nálezov</item>
+    </plurals>
+
+    <!-- Background capture -->
+    <string name="live_bg_capturing">Meranie pozadia</string>
+    <string name="live_bg_capturing_hint">Držte detektor vo výške merania, ďalej od kameňov.</string>
+    <string name="live_bg_avg">Zatiaľ priemer %1$s cps</string>
+    <string name="live_cancel">Zrušiť</string>
+    <string name="live_bg_missing_title">Zatiaľ bez pozadia</string>
+    <string name="live_bg_missing_hint">Zmerajte 60 s na bežnom teréne a uvidíte × pozadie a σ.</string>
+    <string name="live_bg_set">Pozadie %1$s cps · pred %2$s</string>
+
+    <!-- Find my detector -->
+    <string name="live_find_title">Nájdite svoj detektor</string>
+    <string name="live_find_last">Posledné dáta pred %1$s</string>
+    <string name="live_find_distance">%1$s od vás</string>
+    <string name="live_find_no_position">Poloha GPS nebola zaznamenaná</string>
+    <string name="live_locator_beep">Zapípať detektorom</string>
+    <string name="live_navigate">Navigovať</string>
+    <string name="live_locator_unavailable">Mimo dosahu. Choďte k poslednej známej polohe.</string>
+
+    <!-- Chart -->
+    <string name="live_chart_title_cps">Početnosť</string>
+    <string name="live_chart_title_dose">Dávkový príkon</string>
+    <string name="live_range_session">Všetko</string>
+    <string name="live_log">Log</string>
+    <string name="live_chart_bg">poz.</string>
+    <string name="live_chart_empty">V tomto rozsahu zatiaľ nie sú žiadne merania</string>
+    <string name="live_chart_desc">Graf – %1$s, posledných %2$s. Aktuálne %3$s, maximum %4$s.</string>
+    <string name="live_chart_now">teraz</string>
+    <string name="live_ago">pred %1$s</string>
+
+    <!-- Rock measurement -->
+    <string name="live_rock_title">Meranie horniny</string>
+    <string name="live_rock_measuring">Meria sa…</string>
+    <string name="live_rock_settled">Ustálené</string>
+    <string name="live_rock_result">Výsledok</string>
+    <string name="live_rock_net">netto cps</string>
+    <string name="live_rock_background">pozadie</string>
+    <string name="live_rock_target">cieľ ±%1$d %%</string>
+    <string name="live_rock_hint">Priložte horninu k detektoru a držte ju v pokoji.</string>
+    <string name="live_rock_settled_hint">Dostatočne presné. Merajte ďalej pre vyššiu presnosť, alebo zastavte.</string>
+    <string name="live_rock_save">Uložiť ako nález</string>
+    <string name="live_rock_discard">Zahodiť</string>
+    <string name="live_rock_at_contact">pri kontakte</string>
+    <string name="live_rock_duration">Doba merania %1$s</string>
+</resources>

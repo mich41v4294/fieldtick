@@ -148,6 +148,39 @@ class SpectrumScreenshotTest {
         shot("o_snapshot_list_empty_dark", TestTheme.DARK) { SpectrumListScreen(SpectrumListUiState(), SpectrumListActions.None) }
     }
 
+    // ---- Czech locale: the translations must fit as well as the English texts ----------------------
+
+    @Test
+    @Config(qualifiers = "cs-w412dp-h1500dp-xhdpi")
+    fun q_uraninite_light_cs() {
+        val s = series("u", SyntheticSpectra.uraninite(), "Uraninit")
+        val st = stateFor(s, background = bg)
+        shot("q_uraninite_light_cs", TestTheme.LIGHT) { SpectrumScreen(st, SpectrumActions.None) }
+    }
+
+    @Test
+    @Config(qualifiers = "cs-w360dp-h1800dp-xhdpi")
+    fun r_low_count_light_cs_360() {
+        val s = series("low", SyntheticSpectra.lowCount(), "Toto spektrum")
+        val st = stateFor(s)
+        shot("r_low_count_light_cs_360", TestTheme.LIGHT) { SpectrumScreen(st, SpectrumActions.None) }
+    }
+
+    @Test
+    @Config(qualifiers = "cs-w360dp-h800dp-xhdpi")
+    fun s_snapshot_list_dark_cs_360() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
+        shot("s_snapshot_list_dark_cs_360", TestTheme.DARK) { SpectrumListScreen(SpectrumListUiState(snapshots), SpectrumListActions.None) }
+    }
+
+    @Test
+    @Config(qualifiers = "sk-w360dp-h1800dp-xhdpi")
+    fun t_kfeldspar_dark_sk_360() {
+        val s = series("k", SyntheticSpectra.kFeldspar(), "K-živec")
+        val st = stateFor(s, background = bg, view = SpectrumViewOptions(markers = setOf(Series.K40, Series.U238, Series.TH232)))
+        shot("t_kfeldspar_dark_sk_360", TestTheme.DARK) { SpectrumScreen(st, SpectrumActions.None) }
+    }
+
     @Test
     @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun p_save_dialog_light() {

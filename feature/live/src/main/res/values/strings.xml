@@ -3,7 +3,7 @@
     <!-- Hero -->
     <string name="live_dose_rate">Dose rate</string>
     <string name="live_count_rate">Count rate</string>
-    <string name="live_cps">cps</string>
+    <string name="live_cps" translatable="false">cps</string>
     <string name="live_no_data">NO DATA</string>
     <string name="live_connection_lost">Connection lost</string>
     <string name="live_last_value">Last %1$s %2$s · %3$s ago</string>
@@ -21,7 +21,7 @@
     <string name="live_trend_steady">steady</string>
     <string name="live_hero_toggle_to_cps">Show count rate</string>
     <string name="live_hero_toggle_to_dose">Show dose rate</string>
-    <string name="live_hero_desc">%1$s %2$s, %3$s</string>
+    <string name="live_hero_desc" translatable="false">%1$s %2$s, %3$s</string>
     <string name="live_hero_desc_ratio">%1$s times background</string>
     <string name="live_level_none">normal</string>
     <string name="live_level_notice">elevated</string>
@@ -38,7 +38,7 @@
     <string name="live_tile_sigma">signif.</string>
     <string name="live_tile_session_dose">dose µSv</string>
     <string name="live_tile_no_bg">set bg</string>
-    <string name="live_usv">µSv</string>
+    <string name="live_usv" translatable="false">µSv</string>
 
     <!-- Status row -->
     <string name="live_status_battery" tools:ignore="PluralsCandidate">Detector battery %1$d percent</string>
@@ -65,7 +65,7 @@
     <string name="live_link_reconnecting">Reconnecting</string>
     <string name="live_link_no_data">No data</string>
     <string name="live_link_disconnected">Disconnected</string>
-    <string name="live_bluetooth">Bluetooth</string>
+    <string name="live_bluetooth" translatable="false">Bluetooth</string>
 
     <!-- Alarm banner -->
     <string name="live_acknowledge">Acknowledge</string>
@@ -98,7 +98,7 @@
     <string name="live_bg_capturing">Capturing background</string>
     <string name="live_bg_capturing_hint">Keep the detector at sweep height, away from rocks.</string>
     <string name="live_bg_avg">Average so far %1$s cps</string>
-    <string name="live_bg_remaining">%1$d s</string>
+    <string name="live_bg_remaining" translatable="false">%1$d s</string>
     <string name="live_cancel">Cancel</string>
     <string name="live_bg_missing_title">No background yet</string>
     <string name="live_bg_missing_hint">Capture 60 s on plain ground to see × background and σ.</string>
@@ -116,16 +116,16 @@
     <!-- Chart -->
     <string name="live_chart_title_cps">Count rate</string>
     <string name="live_chart_title_dose">Dose rate</string>
-    <string name="live_range_1m">1 min</string>
-    <string name="live_range_5m">5 min</string>
-    <string name="live_range_30m">30 min</string>
+    <string name="live_range_1m" translatable="false">1 min</string>
+    <string name="live_range_5m" translatable="false">5 min</string>
+    <string name="live_range_30m" translatable="false">30 min</string>
     <string name="live_range_session">All</string>
     <string name="live_log">Log</string>
     <string name="live_chart_bg">bg</string>
     <string name="live_chart_empty">No readings in this range yet</string>
     <string name="live_chart_desc">Chart of %1$s over %2$s. Latest %3$s, peak %4$s.</string>
     <string name="live_chart_now">now</string>
-    <string name="live_chart_ago">−%1$s</string>
+    <string name="live_chart_ago" translatable="false">−%1$s</string>
     <string name="live_ago">%1$s ago</string>
 
     <!-- Rock measurement -->

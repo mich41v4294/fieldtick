@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="sp_cancel">Zrušiť</string>
+    <string name="sp_save">Uložiť</string>
+    <string name="sp_delete">Odstrániť</string>
+    <string name="sp_rename">Premenovať</string>
+    <string name="sp_name">Názov</string>
+    <string name="sp_back">Späť</string>
+    <string name="sp_export">Export</string>
+    <string name="sp_export_format">Exportovať %1$s</string>
+    <string name="sp_use_as_background">Použiť ako pozadie</string>
+    <string name="sp_saved_spectra">Uložené spektrá</string>
+    <string name="sp_date_pattern">d. M. yyyy, H:mm</string>
+
+    <!-- Spectrum screen: top bar -->
+    <string name="sp_title">Spektrum</string>
+    <string name="sp_share">Zdieľať spektrum</string>
+    <string name="sp_status_not_connected">nepripojené</string>
+    <string name="sp_status_paused">pozastavené</string>
+    <string name="sp_status_live">naživo · každých %1$d s</string>
+
+    <!-- Plot card -->
+    <string name="sp_low_counts_hint">Zatiaľ málo impulzov: vyhladenie sprehľadní tvar spektra.</string>
+    <string name="sp_smooth">Vyhladiť</string>
+    <string name="sp_plot_cd_default">Graf gama spektra</string>
+    <string name="sp_plot_cd_none">Žiadne spektrum</string>
+    <string name="sp_plot_cd">Gama spektrum, %1$s impulzov za %2$s%3$s. Roztiahnutím prstov priblížite, ťahaním odčítate hodnoty, dvojitým ťuknutím obnovíte zobrazenie.</string>
+    <string name="sp_plot_cd_hint">, odhad %1$s, %2$s</string>
+    <string name="sp_legend_subtracted">%1$s − poz.</string>
+    <string name="sp_remove_compare">Odobrať porovnávané spektrum</string>
+    <string name="sp_reset_zoom">Zrušiť priblíženie</string>
+    <string name="sp_chip_log">Log</string>
+    <string name="sp_chip_peaks">Píky</string>
+    <string name="sp_chip_bkg">Poz.</string>
+    <string name="sp_chip_minus_bkg">− Poz.</string>
+    <string name="sp_chip_compare">Porovnanie</string>
+    <string name="sp_lines">Čiary</string>
+    <string name="sp_lines_cd">Čiary %1$s</string>
+
+    <!-- Plot axes and crosshair -->
+    <string name="sp_axis_counts">impulzy / kan.</string>
+    <string name="sp_axis_net_counts">netto imp. / kan.</string>
+    <string name="sp_axis_cps">cps / keV</string>
+    <string name="sp_axis_net_cps">netto cps / keV</string>
+    <string name="sp_cross_energy_channel">%1$s keV · kan. %2$s</string>
+    <string name="sp_cross_counts">%1$s impulzov</string>
+    <string name="sp_cross_net">netto %1$s ± %2$s</string>
+    <string name="sp_series_u238">rad U-238</string>
+    <string name="sp_series_th232">rad Th-232</string>
+
+    <!-- Stats and controls -->
+    <string name="sp_stat_time">Čas</string>
+    <string name="sp_stat_live">Živý čas</string>
+    <string name="sp_stat_counts">Impulzy</string>
+    <string name="sp_source">Zdroj dát</string>
+    <string name="sp_source_accumulated">Celkové</string>
+    <string name="sp_source_since_reset">Od vynulovania</string>
+    <string name="sp_auto_refresh">Automatické obnovenie</string>
+    <string name="sp_save_snapshot">Uložiť snímku</string>
+    <string name="sp_reset_on_detector">Vynulovať spektrum v detektore</string>
+
+    <!-- Dialogs -->
+    <string name="sp_reset_title">Vynulovať spektrum?</string>
+    <string name="sp_reset_body">Detektor začne nové spektrum od nuly. Ak chcete to súčasné zachovať, najprv uložte snímku. Uložených snímok sa to nedotkne.</string>
+    <string name="sp_reset">Vynulovať</string>
+    <string name="sp_save_placeholder">napr. halda Smolotely, smolinec</string>
+    <string name="sp_background_body">Na prekrytie a odčítanie. Merajte mimo nálezov, ideálne ≥ 30 min.</string>
+
+    <!-- Empty spectrum -->
+    <string name="sp_empty_title">Zatiaľ žiadne spektrum</string>
+    <string name="sp_empty_reading">Načítava sa spektrum z RadiaCode…</string>
+    <string name="sp_empty_body">Pripojte RadiaCode a spektrum sa tu bude postupne skladať. Pre odhad izotopov ho podržte niekoľko minút pri vzorke.</string>
+    <string name="sp_open_saved">Otvoriť uložené spektrá</string>
+
+    <!-- Isotope hint card -->
+    <string name="sp_hint_label">Odhad izotopov</string>
+    <string name="sp_hint_not_enough">Zatiaľ málo dát</string>
+    <string name="sp_hint_analysing">Analýza…</string>
+    <string name="sp_hint_none_yet">Zatiaľ bez analýzy</string>
+    <string name="sp_hint_source_none">Žiadny jasný zdroj</string>
+    <string name="sp_hint_source_potassium">Bohaté na draslík</string>
+    <string name="sp_hint_source_uranium">Uránový rad</string>
+    <string name="sp_hint_source_thorium">Tóriový rad</string>
+    <string name="sp_hint_source_uranium_thorium">Urán + tórium</string>
+    <string name="sp_hint_source_cesium">Cézium-137</string>
+    <string name="sp_confidence_insufficient">Málo dát</string>
+    <string name="sp_confidence_low">Nízka istota</string>
+    <string name="sp_confidence_medium">Stredná istota</string>
+    <string name="sp_confidence_high">Vysoká istota</string>
+    <string name="sp_bkg_subtracted">Pozadie odčítané</string>
+    <string name="sp_gross_spectrum">Hrubé spektrum</string>
+    <string name="sp_window_ratio">Pomer okien U/Th %1$s</string>
+    <plurals name="sp_windows">
+        <item quantity="one">%d okno</item>
+        <item quantity="few">%d okná</item>
+        <item quantity="many">%d okna</item>
+        <item quantity="other">%d okien</item>
+    </plurals>
+    <string name="sp_share_cd">Podiel %1$s %2$s</string>
+    <string name="sp_advice_few_counts">Pre spoľahlivý odhad merajte dlhšie: podržte detektor niekoľko minút pri vzorke.</string>
+    <string name="sp_advice_no_line">Pre spoľahlivý odhad merajte dlhšie: zatiaľ nevyčnieva žiadna čiara.</string>
+    <string name="sp_advice_mix">Žiadny zdroj neprevláda, zrejme ide o zmes. Dlhšie meranie na tom veľa nezmení.</string>
+    <string name="sp_advice_minute">Pre spoľahlivý odhad merajte ešte chvíľu: asi minútu.</string>
+    <string name="sp_advice_hours_away">Pre spoľahlivý odhad merajte dlhšie alebo sa priblížte: pri súčasnej početnosti by to trvalo hodiny.</string>
+    <plurals name="sp_advice_more_minutes">
+        <item quantity="one">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d minútu.</item>
+        <item quantity="few">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d minúty.</item>
+        <item quantity="many">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d minúty.</item>
+        <item quantity="other">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d minút.</item>
+    </plurals>
+    <plurals name="sp_advice_more_hours">
+        <item quantity="one">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d hodinu.</item>
+        <item quantity="few">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d hodiny.</item>
+        <item quantity="many">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d hodiny.</item>
+        <item quantity="other">Pre spoľahlivý odhad merajte dlhšie: ešte asi %d hodín.</item>
+    </plurals>
+    <string name="sp_advice_background">Uložte spektrum pozadia mimo nálezu (označte ho ako pozadie): odhad sa potom počíta zo spektra s odčítaným pozadím.</string>
+    <string name="sp_disclaimer">Len orientačný odhad – spektrum malého detektora nie je laboratórna analýza.</string>
+
+    <!-- Saved spectra list -->
+    <plurals name="sp_snapshot_count">
+        <item quantity="one">%d snímka</item>
+        <item quantity="few">%d snímky</item>
+        <item quantity="many">%d snímky</item>
+        <item quantity="other">%d snímok</item>
+    </plurals>
+    <string name="sp_delete_title">Odstrániť „%1$s“?</string>
+    <string name="sp_delete_background_body">Toto je vaše spektrum pozadia: prekrytie a odčítanie nebudú dostupné, kým nenastavíte iné.</string>
+    <string name="sp_delete_body">Snímka sa z tohto telefónu odstráni.</string>
+    <string name="sp_list_meta">%1$s · %2$s impulzov</string>
+    <string name="sp_tag_background">Pozadie</string>
+    <string name="sp_tag_comparing">Porovnáva sa</string>
+    <string name="sp_not_compared">Neporovnáva sa</string>
+    <string name="sp_stop_comparing">Ukončiť porovnanie: %1$s</string>
+    <string name="sp_compare_with_live">Porovnať %1$s so živým spektrom</string>
+    <string name="sp_hint_badge_cd">Odhad: %1$s</string>
+    <string name="sp_no_hint">Bez odhadu</string>
+    <string name="sp_more_actions">Ďalšie akcie: %1$s</string>
+    <string name="sp_rename_title">Premenovať snímku</string>
+    <string name="sp_list_empty_title">Žiadne uložené spektrá</string>
+    <string name="sp_list_empty_body">Uložte snímku na obrazovke Spektrum: uchováte meranie, môžete porovnávať nálezy vedľa seba alebo ju použiť ako pozadie.</string>
+</resources>

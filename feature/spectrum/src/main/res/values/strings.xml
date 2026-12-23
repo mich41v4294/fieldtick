@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="sp_cancel">Cancel</string>
+    <string name="sp_save">Save</string>
+    <string name="sp_delete">Delete</string>
+    <string name="sp_rename">Rename</string>
+    <string name="sp_name">Name</string>
+    <string name="sp_back">Back</string>
+    <string name="sp_export">Export</string>
+    <string name="sp_export_format">Export %1$s</string>
+    <string name="sp_use_as_background">Use as background</string>
+    <string name="sp_saved_spectra">Saved spectra</string>
+    <!-- Device name used when the detector model is unknown. -->
+    <string name="sp_device_fallback" translatable="false">RadiaCode</string>
+    <!-- Date of a saved snapshot (java.text.SimpleDateFormat pattern). -->
+    <string name="sp_date_pattern">d MMM yyyy, HH:mm</string>
+
+    <!-- Spectrum screen: top bar -->
+    <string name="sp_title">Spectrum</string>
+    <string name="sp_share">Share spectrum</string>
+    <string name="sp_status_not_connected">not connected</string>
+    <string name="sp_status_paused">paused</string>
+    <string name="sp_status_live">live · every %1$d s</string>
+
+    <!-- Plot card -->
+    <string name="sp_low_counts_hint">Few counts yet: smoothing makes the shape easier to read.</string>
+    <string name="sp_smooth">Smooth</string>
+    <string name="sp_plot_cd_default">Gamma spectrum plot</string>
+    <string name="sp_plot_cd_none">No spectrum</string>
+    <string name="sp_plot_cd">Gamma spectrum, %1$s counts in %2$s%3$s. Pinch to zoom, drag to read values, double-tap to reset.</string>
+    <string name="sp_plot_cd_hint">, hint %1$s, %2$s</string>
+    <string name="sp_legend_subtracted">%1$s − bkg</string>
+    <string name="sp_remove_compare">Remove compare overlay</string>
+    <string name="sp_reset_zoom">Reset zoom</string>
+    <string name="sp_chip_log">Log</string>
+    <string name="sp_chip_peaks">Peaks</string>
+    <string name="sp_chip_bkg">Bkg</string>
+    <string name="sp_chip_minus_bkg">− Bkg</string>
+    <string name="sp_chip_compare">Compare</string>
+    <string name="sp_lines">Lines</string>
+    <string name="sp_lines_cd">%1$s lines</string>
+
+    <!-- Plot axes and crosshair -->
+    <string name="sp_axis_counts">counts / ch</string>
+    <string name="sp_axis_net_counts">net counts / ch</string>
+    <string name="sp_axis_cps">cps / keV</string>
+    <string name="sp_axis_net_cps">net cps / keV</string>
+    <string name="sp_cross_energy_channel">%1$s keV · ch %2$s</string>
+    <string name="sp_cross_counts">%1$s counts</string>
+    <string name="sp_cross_net">net %1$s ± %2$s</string>
+    <string name="sp_series_u238">U-238 series</string>
+    <string name="sp_series_th232">Th-232 series</string>
+
+    <!-- Stats and controls -->
+    <string name="sp_stat_time">Time</string>
+    <string name="sp_stat_live">Live</string>
+    <string name="sp_stat_counts">Counts</string>
+    <string name="sp_source">Source</string>
+    <string name="sp_source_accumulated">Accumulated</string>
+    <string name="sp_source_since_reset">Since reset</string>
+    <string name="sp_auto_refresh">Auto-refresh</string>
+    <string name="sp_save_snapshot">Save snapshot</string>
+    <string name="sp_reset_on_detector">Reset spectrum on detector</string>
+
+    <!-- Dialogs -->
+    <string name="sp_reset_title">Reset spectrum?</string>
+    <string name="sp_reset_body">The detector starts a new spectrum from zero. Save a snapshot first if you want to keep this one. Saved snapshots are not affected.</string>
+    <string name="sp_reset">Reset</string>
+    <string name="sp_save_placeholder">e.g. Smolotely dump, pitchblende</string>
+    <string name="sp_background_body">For overlay and subtraction. Record it away from finds, ideally ≥ 30 min.</string>
+
+    <!-- Empty spectrum -->
+    <string name="sp_empty_title">No spectrum yet</string>
+    <string name="sp_empty_reading">Reading the spectrum from your RadiaCode…</string>
+    <string name="sp_empty_body">Connect your RadiaCode and the spectrum builds up here. Hold it on a sample for a few minutes to get an isotope hint.</string>
+    <string name="sp_open_saved">Open saved spectra</string>
+
+    <!-- Isotope hint card -->
+    <string name="sp_hint_label">Isotope hint</string>
+    <string name="sp_hint_not_enough">Not enough data yet</string>
+    <string name="sp_hint_analysing">Analysing…</string>
+    <string name="sp_hint_none_yet">No analysis yet</string>
+    <string name="sp_hint_source_none">No clear source</string>
+    <string name="sp_hint_source_potassium">Potassium-rich</string>
+    <string name="sp_hint_source_uranium">Uranium series</string>
+    <string name="sp_hint_source_thorium">Thorium series</string>
+    <string name="sp_hint_source_uranium_thorium">Uranium + thorium</string>
+    <string name="sp_hint_source_cesium">Caesium-137</string>
+    <string name="sp_confidence_insufficient">Not enough data</string>
+    <string name="sp_confidence_low">Low confidence</string>
+    <string name="sp_confidence_medium">Medium confidence</string>
+    <string name="sp_confidence_high">High confidence</string>
+    <string name="sp_bkg_subtracted">Bkg subtracted</string>
+    <string name="sp_gross_spectrum">Gross spectrum</string>
+    <string name="sp_window_ratio">U/Th window ratio %1$s</string>
+    <plurals name="sp_windows">
+        <item quantity="one">%d windows</item>
+        <item quantity="other">%d windows</item>
+    </plurals>
+    <string name="sp_share_cd">%1$s share %2$s</string>
+    <string name="sp_advice_few_counts">Measure longer for a reliable hint: hold the detector on the sample for a few minutes.</string>
+    <string name="sp_advice_no_line">Measure longer for a reliable hint: no line stands out yet.</string>
+    <string name="sp_advice_mix">No single source dominates: probably a mix. Longer measuring won\'t change that much.</string>
+    <string name="sp_advice_minute">Measure a little longer for a reliable hint: about a minute more.</string>
+    <string name="sp_advice_hours_away">Measure longer for a reliable hint, or move closer: this would take hours at the current rate.</string>
+    <plurals name="sp_advice_more_minutes">
+        <item quantity="one">Measure longer for a reliable hint: about %d min more.</item>
+        <item quantity="other">Measure longer for a reliable hint: about %d min more.</item>
+    </plurals>
+    <plurals name="sp_advice_more_hours">
+        <item quantity="one">Measure longer for a reliable hint: about %d h more.</item>
+        <item quantity="other">Measure longer for a reliable hint: about %d h more.</item>
+    </plurals>
+    <string name="sp_advice_background">Save a background spectrum away from the find (mark it as background): hints are then computed on the background-subtracted spectrum.</string>
+    <string name="sp_disclaimer">Indicative only — a small detector\'s spectrum is not a laboratory analysis.</string>
+
+    <!-- Saved spectra list -->
+    <plurals name="sp_snapshot_count">
+        <item quantity="one">%d snapshot</item>
+        <item quantity="other">%d snapshots</item>
+    </plurals>
+    <string name="sp_delete_title">Delete “%1$s”?</string>
+    <string name="sp_delete_background_body">This is your background spectrum: overlay and subtraction will be unavailable until you set another one.</string>
+    <string name="sp_delete_body">The snapshot is removed from this phone.</string>
+    <string name="sp_list_meta">%1$s · %2$s counts</string>
+    <string name="sp_tag_background">Background</string>
+    <string name="sp_tag_comparing">Comparing</string>
+    <string name="sp_not_compared">Not compared</string>
+    <string name="sp_stop_comparing">Stop comparing %1$s</string>
+    <string name="sp_compare_with_live">Compare %1$s with the live spectrum</string>
+    <string name="sp_hint_badge_cd">Hint: %1$s</string>
+    <string name="sp_no_hint">No hint</string>
+    <string name="sp_more_actions">More actions for %1$s</string>
+    <string name="sp_rename_title">Rename snapshot</string>
+    <string name="sp_list_empty_title">No saved spectra</string>
+    <string name="sp_list_empty_body">Save a snapshot on the Spectrum screen to keep a measurement, compare finds side by side, or use it as your background.</string>
+</resources>

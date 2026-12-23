@@ -1,5 +1,6 @@
 package app.fieldtick.spectrum
 
+import androidx.annotation.StringRes
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import java.text.SimpleDateFormat
@@ -8,7 +9,10 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToLong
 
-/** Display formatting (Locale-independent digits; the app UI is English for now). */
+/**
+ * Display formatting (Locale-independent digits). The English texts here back unit tests and non-UI uses;
+ * composables use the string resources ([hintTitleRes], [confidenceRes]) so the UI follows the app language.
+ */
 internal object Fmt {
     /** 45 s, 12 min 30 s, 1 h 05 min. */
     fun duration(seconds: Double): String {
@@ -37,7 +41,11 @@ internal object Fmt {
     fun percent(f: Double): String = String.format(Locale.ROOT, "%.0f", f * 100)
 
     fun date(wallMs: Long, zone: TimeZone = TimeZone.getDefault()): String =
-        SimpleDateFormat("d MMM yyyy, HH:mm", Locale.ENGLISH).apply { timeZone = zone }.format(Date(wallMs))
+        date(wallMs, "d MMM yyyy, HH:mm", Locale.ENGLISH, zone)
+
+    /** [date] with a localised [pattern] (string resource `sp_date_pattern`) and [locale]. */
+    fun date(wallMs: Long, pattern: String, locale: Locale, zone: TimeZone = TimeZone.getDefault()): String =
+        SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(Date(wallMs))
 
     fun hintTitle(h: SourceHint): String = when (h) {
         SourceHint.NONE -> "No clear source"
@@ -63,4 +71,22 @@ internal object Fmt {
         HintConfidence.MEDIUM -> "Medium confidence"
         HintConfidence.HIGH -> "High confidence"
     }
+}
+
+@StringRes
+internal fun hintTitleRes(h: SourceHint): Int = when (h) {
+    SourceHint.NONE -> R.string.sp_hint_source_none
+    SourceHint.POTASSIUM -> R.string.sp_hint_source_potassium
+    SourceHint.URANIUM -> R.string.sp_hint_source_uranium
+    SourceHint.THORIUM -> R.string.sp_hint_source_thorium
+    SourceHint.URANIUM_THORIUM -> R.string.sp_hint_source_uranium_thorium
+    SourceHint.CESIUM_137 -> R.string.sp_hint_source_cesium
+}
+
+@StringRes
+internal fun confidenceRes(c: HintConfidence): Int = when (c) {
+    HintConfidence.INSUFFICIENT -> R.string.sp_confidence_insufficient
+    HintConfidence.LOW -> R.string.sp_confidence_low
+    HintConfidence.MEDIUM -> R.string.sp_confidence_medium
+    HintConfidence.HIGH -> R.string.sp_confidence_high
 }

@@ -66,6 +66,7 @@ fun SettingsRoute(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val app = context.app
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(app, destination))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -76,7 +77,7 @@ fun SettingsRoute(
 
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val text = context.getString(m.res, *m.args.toTypedArray())
+            val text = resources.getString(m.res, *m.args.toTypedArray())
             snackbar.showSnackbar(text)
         }
     }
@@ -209,6 +210,7 @@ fun SettingsRoute(
 @Composable
 fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val state = remember(context) { aboutState(context) }
     val back by rememberUpdatedState(onBack)
     val safety by rememberUpdatedState(onOpenSafety)
@@ -220,7 +222,7 @@ fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit) {
             override fun onOpenSafety() = safety()
             override fun onOpenUrl(url: String) {
                 if (!context.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) {
-                    scope.launch { snackbar.showSnackbar(context.getString(R.string.ft_settings_msg_no_app)) }
+                    scope.launch { snackbar.showSnackbar(resources.getString(R.string.ft_settings_msg_no_app)) }
                 }
             }
         }

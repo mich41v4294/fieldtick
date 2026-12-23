@@ -27,7 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,7 +138,8 @@ internal fun AppShell(
     }
     // Bar on phones in portrait; rail whenever the window is wide (landscape phone, foldable, tablet),
     // so a short landscape window keeps its height for the reading.
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val windowWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    val wide = with(androidx.compose.ui.platform.LocalDensity.current) { windowWidthPx.toDp() } >= 600.dp
     NavigationSuiteScaffold(
         layoutType = if (wide) NavigationSuiteType.NavigationRail else NavigationSuiteType.ShortNavigationBarCompact,
         navigationSuiteItems = {

@@ -57,7 +57,7 @@ fun LiveRoute(
         onPauseOrDispose { }
     }
     val snackbar = remember { SnackbarHostState() }
-    val res = LocalContext.current.resources
+    val res = androidx.compose.ui.platform.LocalResources.current
     val openFind by rememberUpdatedState(onOpenFind)
     LaunchedEffect(vm) {
         vm.messages.collect { m ->

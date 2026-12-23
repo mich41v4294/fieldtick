@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,9 +41,11 @@ import app.fieldtick.settings.components.group
 data class LicenseNotice(
     val name: String,
     val holder: String,
-    val license: String,
-    val usage: String,
+    /** SPDX-style licence name, or a localised phrase via [licenseRes] when [license] is null. */
+    val license: String?,
+    @StringRes val usage: Int,
     val url: String,
+    @StringRes val licenseRes: Int = 0,
 )
 
 /**
@@ -50,18 +53,18 @@ data class LicenseNotice(
  * map attributions in :feature:map (BaseMaps.kt).
  */
 val OpenSourceNotices: List<LicenseNotice> = listOf(
-    LicenseNotice("cdump/radiacode", "© cdump", "MIT", "RadiaCode protocol: commands, registers, framing, record layouts", "https://github.com/cdump/radiacode"),
-    LicenseNotice("ha-radiacode", "© 2025 Bryan Fleming", "MIT", "Firmware 4.15 record declarations, event handling, test fixtures", "https://github.com/303Bryan/ha-radiacode"),
-    LicenseNotice("MapLibre Native", "© MapLibre contributors", "BSD 2-Clause", "Map rendering", "https://github.com/maplibre/maplibre-native"),
-    LicenseNotice("OpenFreeMap", "OpenFreeMap, © OpenMapTiles", "Free to use, attribution", "Vector base map tiles", "https://openfreemap.org"),
-    LicenseNotice("OpenStreetMap", "© OpenStreetMap contributors", "ODbL 1.0", "Map data", "https://www.openstreetmap.org/copyright"),
-    LicenseNotice("ČÚZK", "Ortofoto © ČÚZK – on-line", "CC BY 4.0", "Czech aerial imagery", "https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb.aspx"),
-    LicenseNotice("GKÚ Bratislava / ÚGKK SR", "Ortofotomozaika © GKÚ Bratislava, ÚGKK SR", "CC BY 4.0", "Slovak aerial imagery", "https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic"),
-    LicenseNotice("Terrain Tiles (AWS Open Data)", "Mapzen; EU-DEM © Copernicus, SRTM © USGS", "Attribution required", "Hill shading and relief", "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"),
-    LicenseNotice("Android Jetpack & Compose", "© The Android Open Source Project", "Apache 2.0", "User interface and platform libraries", "https://developer.android.com/jetpack"),
-    LicenseNotice("Kotlin & kotlinx", "© JetBrains s.r.o.", "Apache 2.0", "Language, coroutines, serialization", "https://kotlinlang.org"),
-    LicenseNotice("OkHttp", "© Square, Inc.", "Apache 2.0", "Map tile downloads", "https://square.github.io/okhttp/"),
-    LicenseNotice("Material Symbols", "© Google", "Apache 2.0", "Icons", "https://fonts.google.com/icons"),
+    LicenseNotice("cdump/radiacode", "© cdump", "MIT", R.string.about_use_protocol, "https://github.com/cdump/radiacode"),
+    LicenseNotice("ha-radiacode", "© 2025 Bryan Fleming", "MIT", R.string.about_use_fw415, "https://github.com/303Bryan/ha-radiacode"),
+    LicenseNotice("MapLibre Native", "© MapLibre contributors", "BSD 2-Clause", R.string.about_use_map_rendering, "https://github.com/maplibre/maplibre-native"),
+    LicenseNotice("OpenFreeMap", "OpenFreeMap, © OpenMapTiles", null, R.string.about_use_tiles, "https://openfreemap.org", licenseRes = R.string.about_license_attribution_free),
+    LicenseNotice("OpenStreetMap", "© OpenStreetMap contributors", "ODbL 1.0", R.string.about_use_map_data, "https://www.openstreetmap.org/copyright"),
+    LicenseNotice("ČÚZK", "Ortofoto © ČÚZK – on-line", "CC BY 4.0", R.string.about_use_cz_imagery, "https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb.aspx"),
+    LicenseNotice("GKÚ Bratislava / ÚGKK SR", "Ortofotomozaika © GKÚ Bratislava, ÚGKK SR", "CC BY 4.0", R.string.about_use_sk_imagery, "https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic"),
+    LicenseNotice("Terrain Tiles (AWS Open Data)", "Mapzen; EU-DEM © Copernicus, SRTM © USGS", null, R.string.about_use_relief, "https://github.com/tilezen/joerd/blob/master/docs/attribution.md", licenseRes = R.string.about_license_attribution_required),
+    LicenseNotice("Android Jetpack & Compose", "© The Android Open Source Project", "Apache 2.0", R.string.about_use_jetpack, "https://developer.android.com/jetpack"),
+    LicenseNotice("Kotlin & kotlinx", "© JetBrains s.r.o.", "Apache 2.0", R.string.about_use_kotlin, "https://kotlinlang.org"),
+    LicenseNotice("OkHttp", "© Square, Inc.", "Apache 2.0", R.string.about_use_okhttp, "https://square.github.io/okhttp/"),
+    LicenseNotice("Material Symbols", "© Google", "Apache 2.0", R.string.about_use_icons, "https://fonts.google.com/icons"),
 )
 
 @Composable
@@ -112,7 +115,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
                 row {
                     NavRow(
                         it, n.name, onClick = { actions.onOpenUrl(n.url) },
-                        summary = "${n.usage}\n${n.holder} · ${n.license}",
+                        summary = stringResource(n.usage) + "\n" + n.holder + " · " + (n.license ?: stringResource(n.licenseRes)),
                         trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.about_open_link)) },
                         showChevron = false,
                     )

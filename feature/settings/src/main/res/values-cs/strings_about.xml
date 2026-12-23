@@ -7,4 +7,18 @@
     <string name="about_licenses_header">Open-source licence &amp; zdroje dat</string>
     <string name="about_licenses_footer">Mapová data a snímky se používají v souladu s jejich licencemi; autorství je na mapě vždy uvedeno.</string>
     <string name="about_open_link">Otevřít web</string>
+    <string name="about_use_protocol">Protokol RadiaCode: příkazy, registry, rámce, struktura záznamů</string>
+    <string name="about_use_fw415">Deklarace záznamů firmwaru 4.15, zpracování událostí, testovací data</string>
+    <string name="about_use_map_rendering">Vykreslování mapy</string>
+    <string name="about_use_tiles">Vektorové dlaždice podkladové mapy</string>
+    <string name="about_use_map_data">Mapová data</string>
+    <string name="about_use_cz_imagery">Letecké snímky Česka</string>
+    <string name="about_use_sk_imagery">Letecké snímky Slovenska</string>
+    <string name="about_use_relief">Stínování a reliéf terénu</string>
+    <string name="about_use_jetpack">Uživatelské rozhraní a knihovny platformy</string>
+    <string name="about_use_kotlin">Jazyk, korutiny, serializace</string>
+    <string name="about_use_okhttp">Stahování mapových dlaždic</string>
+    <string name="about_use_icons">Ikony</string>
+    <string name="about_license_attribution_free">Zdarma s uvedením zdroje</string>
+    <string name="about_license_attribution_required">Nutné uvést zdroj</string>
 </resources>

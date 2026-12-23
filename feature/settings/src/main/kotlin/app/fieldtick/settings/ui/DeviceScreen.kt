@@ -170,12 +170,13 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
         group("display", header = { stringResource(R.string.device_display_header) }, footer = { stringResource(R.string.device_readback_footer) }) {
             val c = state.controls
             row {
+                val unknown = stringResource(R.string.value_unknown)
                 SliderRow(
                     it, stringResource(R.string.device_brightness),
                     value = (c.brightness ?: 5).toFloat(),
                     valueRange = DisplayBrightness.MIN.toFloat()..DisplayBrightness.MAX.toFloat(), steps = DisplayBrightness.MAX - DisplayBrightness.MIN - 1,
                     onValueChangeFinished = { v -> actions.onBrightnessChange(v.roundToInt()) },
-                    valueLabel = { v -> if (c.brightness == null) "—" else "${v.roundToInt()} / ${DisplayBrightness.MAX}" },
+                    valueLabel = { v -> if (c.brightness == null) unknown else "${v.roundToInt()} / ${DisplayBrightness.MAX}" },
                     enabled = idle && c.brightness != null,
                     leading = { RowIcon(Icons.Outlined.BrightnessMedium) },
                 )

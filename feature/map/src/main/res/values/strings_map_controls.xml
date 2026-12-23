@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map controls (zoom, locate/follow, compass) and the attribution chip. -->
+<resources>
+    <string name="mp_zoom_in">Zoom in</string>
+    <string name="mp_zoom_out">Zoom out</string>
+    <string name="mp_locate">My position</string>
+    <string name="mp_locate_off">Not following</string>
+    <string name="mp_locate_north">Following, north up</string>
+    <string name="mp_locate_heading">Following, heading up</string>
+    <string name="mp_locate_action_follow">Follow my position</string>
+    <string name="mp_locate_action_heading">Turn the map with my heading</string>
+    <string name="mp_locate_action_north">North up</string>
+    <string name="mp_compass">Compass</string>
+    <string name="mp_compass_action">North up</string>
+    <string name="mp_map_data">Map data</string>
+    <string name="mp_map_data_show">Show map data sources</string>
+    <string name="mp_close">Close</string>
+</resources>

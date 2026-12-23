@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_zoom_in">Priblížiť</string>
+    <string name="mp_zoom_out">Oddialiť</string>
+    <string name="mp_locate">Moja poloha</string>
+    <string name="mp_locate_off">Nesleduje polohu</string>
+    <string name="mp_locate_north">Sleduje polohu, sever hore</string>
+    <string name="mp_locate_heading">Sleduje polohu, smer pohybu hore</string>
+    <string name="mp_locate_action_follow">Sledovať moju polohu</string>
+    <string name="mp_locate_action_heading">Otáčať mapu podľa smeru pohybu</string>
+    <string name="mp_locate_action_north">Sever hore</string>
+    <string name="mp_compass">Kompas</string>
+    <string name="mp_compass_action">Sever hore</string>
+    <string name="mp_map_data">Mapové údaje</string>
+    <string name="mp_map_data_show">Zobraziť zdroje mapových údajov</string>
+    <string name="mp_close">Zavrieť</string>
+</resources>

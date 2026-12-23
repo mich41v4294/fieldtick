@@ -6,6 +6,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -79,6 +81,7 @@ class MapZhavaScreenshotTest {
         qualifiers: String? = null,
         display: DisplayConfig = DisplayConfig(dynamicColor = false),
         layersOpen: Boolean = false,
+        state: MapUiState = mapState(),
     ) {
         qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
         if (dark) RuntimeEnvironment.setQualifiers("+night")
@@ -92,7 +95,7 @@ class MapZhavaScreenshotTest {
                 CompositionLocalProvider(LocalInspectionMode provides true, LocalCommunityImageLoader provides fakePhotos) {
                     Surface(Modifier.fillMaxSize()) {
                         MapContent(
-                            state = mapState(),
+                            state = state,
                             onFindClick = {},
                             onLongPress = {},
                             onViewport = {},
@@ -134,5 +137,56 @@ class MapZhavaScreenshotTest {
     @Test fun empty() = shoot("empty_offline", ZhavaSamples.empty())
     @Test fun heatmap() = shoot("heatmap", ZhavaSamples.heatmap())
     @Test fun glove() = shoot("glove", ZhavaSamples.overview(), display = DisplayConfig(gloveMode = true, dynamicColor = false))
+    @Test fun layerOnSunlight() = shoot("layer_on_sunlight", ZhavaSamples.overview(), display = DisplayConfig(sunlightMode = true, dynamicColor = false))
+    @Test fun layerOnCs() = shoot("layer_on_cs", ZhavaSamples.overview(), qualifiers = "+cs")
+    @Test fun layerOffDark() = shoot("layer_off_dark", ZhavaSamples.off(), dark = true)
+    @Test fun landscapeOverview() = shoot("landscape_overview", ZhavaSamples.overview(), qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Test fun gloveLandscape() = shoot(
+        "glove_landscape",
+        ZhavaSamples.overview(),
+        qualifiers = "w891dp-h411dp-land-xxhdpi",
+        display = DisplayConfig(gloveMode = true, dynamicColor = false),
+    )
+    /** The floating controls on their own in heading-up mode: compass shown, locate FAB in its third state. */
+    @Test fun controlsHeadingUp() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = false, colorScheme = FieldTickPalettes.light) {
+                Surface(color = androidx.compose.ui.graphics.Color(0xFFE2E5DC)) {
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.padding(24.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.Bottom,
+                    ) {
+                        for (glove in listOf(false, true)) {
+                            for (follow in listOf(false, true)) {
+                                app.fieldtick.map.ui.MapControls(
+                                    controller = app.fieldtick.map.ui.rememberSurveyMapController(),
+                                    followPosition = follow,
+                                    hasPosition = true,
+                                    onFollowPositionChange = {},
+                                    orientation = if (follow) app.fieldtick.map.MapOrientation.HEADING_UP else app.fieldtick.map.MapOrientation.NORTH_UP,
+                                    onOrientationChange = {},
+                                    gloveMode = glove,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/map_zhava_controls.png")
+    }
+    private fun live() = mapState().copy(liveDoseRateMicroSvH = 0.24, recording = true, surveying = true)
+    private fun navigating() = mapState().copy(
+        focus = MapFocus.Target(ZhavaSamples.position.lat + 0.0012, ZhavaSamples.position.lon + 0.0018, "Odval u potoka 10"),
+    )
+    @Test fun layerOnLive() = shoot("layer_on_live", ZhavaSamples.overview(), state = live())
+    @Test fun layerOffLive() = shoot("layer_off_live", ZhavaSamples.off(), state = live())
+    @Test fun navigateTo() = shoot("navigate_to", ZhavaSamples.overview(), state = navigating())
+    @Test fun navigateToLandscape() = shoot("navigate_to_landscape", ZhavaSamples.overview(), state = navigating(), qualifiers = "w891dp-h411dp-land-xxhdpi")
+    /** A landscape phone minus its navigation rail: narrower than the wide layout's 700 dp. */
+    @Test fun shortLandscape() = shoot("short_landscape", ZhavaSamples.overview(), state = live(), qualifiers = "w680dp-h360dp-land-xxhdpi")
     @Test fun landscape() = shoot("landscape", ZhavaSamples.pointSelected(), qualifiers = "w891dp-h411dp-land-xxhdpi")
 }

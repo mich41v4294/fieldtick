@@ -11,4 +11,7 @@
     <string name="ft_map_offline_unavailable">Offline mapy nejsou na tomto zařízení k dispozici</string>
     <string name="ft_action_back">Zpět</string>
     <string name="ft_map_find_placed">Umístěno na mapě</string>
+    <string name="ft_map_more">Další možnosti mapy</string>
+    <string name="ft_map_data">Mapová data a licence</string>
+    <string name="ft_map_search_hint">Hledat místa a trasy…</string>
 </resources>

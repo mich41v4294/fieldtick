@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -260,7 +261,7 @@ private fun spectrumLabels() = SpectrumLabels(
     current = stringResource(R.string.rec_spectrum_current),
     background = stringResource(R.string.rec_spectrum_background),
     snapshotPrefix = stringResource(R.string.rec_spectrum_prefix),
-    locale = LocalContext.current.resources.configuration.locales[0] ?: Locale.getDefault(),
+    locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT,
 )
 
 /** [snapshotId] null = the connected detector's live spectrum; otherwise a saved snapshot. */

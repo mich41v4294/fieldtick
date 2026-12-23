@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The brand name is the same in every language (values-cs / values-sk exist for the records strings). -->
+    <issue id="MissingTranslation">
+        <ignore regexp="&quot;app_name&quot;" />
+    </issue>
+</lint>

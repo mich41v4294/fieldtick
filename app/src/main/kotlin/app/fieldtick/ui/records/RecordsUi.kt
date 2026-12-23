@@ -32,6 +32,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -149,13 +150,14 @@ internal fun RecordsEffects(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val currentOnBack by rememberUpdatedState(onBack)
     // Survives the SAF activity killing our process: the export stays in cacheDir/exports.
     var pendingSave by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun toast(res: Int, vararg args: String) {
-        scope.launch { snackbar.showSnackbar(context.getString(res, *args)) }
+        scope.launch { snackbar.showSnackbar(resources.getString(res, *args)) }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(CreateDocumentFor()) { uri ->

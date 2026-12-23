@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Nastavenia</string>
+    <string name="settings_group_field">V teréne</string>
+    <string name="settings_group_screen">Obrazovka a mapa</string>
+    <string name="settings_group_data">Tvoje dáta</string>
+    <string name="settings_group_system">Detektor a systém</string>
+    <string name="settings_sound_speech_every">hlásenie každých %1$s</string>
+    <string name="settings_map_cells">bunky %1$s</string>
+    <string name="settings_sharing_private">Predvolene súkromné</string>
+    <string name="settings_sharing_shared">Predvolene zdieľané</string>
+    <string name="settings_sharing_exact">presná poloha</string>
+    <string name="settings_sharing_blur">rozmazané na %1$s</string>
+    <string name="settings_backup_failed">Posledná záloha zlyhala</string>
+    <string name="settings_detector_none">Žiadny spárovaný detektor</string>
+    <string name="settings_setup_ok">Všetko je nastavené</string>
+    <plurals name="settings_setup_pending">
+        <item quantity="one">%d položka vyžaduje pozornosť</item>
+        <item quantity="few">%d položky vyžadujú pozornosť</item>
+        <item quantity="many">%d položky vyžaduje pozornosť</item>
+        <item quantity="other">%d položiek vyžaduje pozornosť</item>
+    </plurals>
+    <string name="settings_diag_summary">Log, zachytené dáta, ladiaci balík</string>
+    <string name="settings_about_summary">Verzia, licencie, bezpečnosť</string>
+    <string name="settings_about_version">Verzia %1$s · licencie · bezpečnosť</string>
+
+    <string name="link_disconnected">Odpojené</string>
+    <string name="link_scanning">Hľadá sa</string>
+    <string name="link_connecting">Pripája sa</string>
+    <string name="link_connected">Pripojené</string>
+    <string name="link_reconnecting">Znova sa pripája</string>
+    <string name="link_no_data">Žiadne dáta</string>
+</resources>

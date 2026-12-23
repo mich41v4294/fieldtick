@@ -1,0 +1,163 @@
+package app.fieldtick.settings.screenshots
+
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.LinkState
+import app.fieldtick.settings.AboutUiState
+import app.fieldtick.settings.BackupEntry
+import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.BackupUiState
+import app.fieldtick.settings.CaptureFile
+import app.fieldtick.settings.DetectorIdentityUi
+import app.fieldtick.settings.DetectorSummary
+import app.fieldtick.settings.DeviceControlsUi
+import app.fieldtick.settings.DeviceUiState
+import app.fieldtick.settings.DiagnosticsUiState
+import app.fieldtick.settings.FoundDetector
+import app.fieldtick.settings.LogLevel
+import app.fieldtick.settings.LogLine
+import app.fieldtick.settings.OfflineMapsSummary
+import app.fieldtick.settings.PermissionsUiState
+import app.fieldtick.settings.ScanUiState
+import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.SetupItem
+import app.fieldtick.settings.SetupItemState
+import app.fieldtick.settings.SetupStatus
+import app.fieldtick.settings.TtsEngineOption
+import app.fieldtick.settings.TtsLanguageOption
+import app.fieldtick.settings.TtsUiState
+import app.fieldtick.settings.WatchLinkStatus
+import app.fieldtick.settings.WatchLinkUiState
+import app.fieldtick.settings.logic.DeviceSignal
+
+/** Realistic sample states for screenshots. */
+object Samples {
+    private const val MIN = 60_000L
+    private const val HOUR = 60 * MIN
+
+    val tts = TtsUiState(
+        ready = true,
+        engines = listOf(
+            TtsEngineOption("app.grapheneos.speechservices", "GrapheneOS Speech Services"),
+            TtsEngineOption("com.github.olga_yakovleva.rhvoice.android", "RHVoice"),
+        ),
+        selectedEngine = null,
+        languages = listOf(
+            TtsLanguageOption("en-US", "English (United States)"),
+            TtsLanguageOption("cs-CZ", "Čeština (Česko)", available = false),
+            TtsLanguageOption("sk-SK", "Slovenčina (Slovensko)", available = false),
+        ),
+        czechOrSlovakAvailable = false,
+        effectiveLanguage = "English",
+    )
+
+    val watch = WatchLinkUiState(
+        status = WatchLinkStatus.CONNECTED,
+        watchName = "Example Watch",
+        lastPingRttMs = 84,
+        lastSeenWallMs = NOW - 12_000,
+        framesSent = 4210,
+    )
+
+    val backup = BackupUiState(
+        driveConfigured = true,
+        account = "prospector@example.com",
+        status = BackupStatus.SUCCEEDED,
+        lastBackupWallMs = NOW - 3 * HOUR,
+        backups = listOf(
+            BackupEntry("1", "fieldtick-2026-12-23.zip", NOW - 3 * HOUR, 48_200_000),
+            BackupEntry("2", "fieldtick-2026-12-20.zip", NOW - 75 * HOUR, 41_900_000),
+            BackupEntry("3", "fieldtick-2026-12-13.zip", NOW - 243 * HOUR, 36_400_000),
+        ),
+        autoBackup = true,
+    )
+
+    val settings = SettingsUiState(
+        settings = AppSettings(),
+        tts = tts,
+        watch = watch,
+        backup = backup,
+        detectorSummary = DetectorSummary("RC-110", "RC-110-000001", LinkState.CONNECTED, 82),
+        setupIssues = 2,
+        offlineMaps = OfflineMapsSummary(regions = 3, totalBytes = 412_000_000),
+        appVersion = "0.3.0",
+    )
+
+    val device = DeviceUiState(
+        link = LinkState.CONNECTED,
+        identity = DetectorIdentityUi(
+            model = "RC-110",
+            serial = "RC-110-000001",
+            firmware = "4.15",
+            firmwareBuild = "Nov 18 2025",
+            bootloader = "4.1",
+            configSource = "device",
+            address = "00:11:22:33:44:55",
+        ),
+        batteryPct = 82,
+        charging = false,
+        temperatureC = 21.5,
+        rssiDbm = -67,
+        reconnects = 1,
+        incompleteBuffers = 3,
+        lastDataAgeMs = 400,
+        controls = DeviceControlsUi(
+            brightness = 6,
+            displayOffSeconds = 15,
+            soundOn = true,
+            vibrationOn = true,
+            soundSignals = DeviceSignal.ALARMS_ONLY + DeviceSignal.CLICKS + DeviceSignal.BUTTONS,
+            vibrationSignals = DeviceSignal.ALARMS_ONLY,
+        ),
+        companionAssociated = false,
+    )
+
+    val devicePairing = DeviceUiState(
+        link = LinkState.SCANNING,
+        scan = ScanUiState(
+            scanning = true,
+            devices = listOf(
+                FoundDetector("00:11:22:33:44:55", "RC-110-000001", -58),
+                FoundDetector("52:43:01:B2:11:3C", "RC-103-012345", -81),
+            ),
+            connectingAddress = null,
+        ),
+    )
+
+    val diagnostics = DiagnosticsUiState(
+        log = listOf(
+            LogLine(NOW - 65_000, LogLevel.INFO, "scan", "found RC-110-000001 rssi=-61"),
+            LogLine(NOW - 63_000, LogLevel.DEBUG, "gatt", "connect TRANSPORT_LE autoConnect=false"),
+            LogLine(NOW - 62_400, LogLevel.DEBUG, "gatt", "services discovered, mtu=247"),
+            LogLine(NOW - 62_000, LogLevel.INFO, "session", "handshake ok fw 4.15 config=device"),
+            LogLine(NOW - 61_000, LogLevel.INFO, "session", "drained 37 backlog records"),
+            LogLine(NOW - 40_000, LogLevel.WARN, "watchdog", "no data for 5.2 s"),
+            LogLine(NOW - 38_000, LogLevel.ERROR, "gatt", "status 8 (timeout), reconnecting in 1 s"),
+            LogLine(NOW - 36_500, LogLevel.INFO, "session", "reconnected after 1 attempt"),
+            LogLine(NOW - 2_000, LogLevel.DEBUG, "databuf", "rt=2 rare=0 dose=1 events=0"),
+        ),
+        recordCounts = mapOf("RealTimeData" to 2_418, "RawData" to 2_418, "DoseRateDB" to 241, "RareData" to 40, "Event" to 3),
+        captures = listOf(
+            CaptureFile("databuf-20261223-1302.bin", 1_840_000, NOW - 58 * MIN),
+            CaptureFile("databuf-20261222-1611.bin", 912_000, NOW - 22 * HOUR),
+        ),
+        capturing = true,
+        developerMode = true,
+        simulatorEnabled = false,
+        packetsPerSecond = 2.0,
+    )
+
+    val permissions = PermissionsUiState(
+        listOf(
+            SetupItemState(SetupItem.BLUETOOTH, SetupStatus.OK),
+            SetupItemState(SetupItem.NOTIFICATIONS, SetupStatus.OK),
+            SetupItemState(SetupItem.LOCATION, SetupStatus.OK),
+            SetupItemState(SetupItem.BATTERY_OPTIMISATION, SetupStatus.NEEDS_ACTION),
+            SetupItemState(SetupItem.LIVE_UPDATES, SetupStatus.RECOMMENDED),
+            SetupItemState(SetupItem.WATCH_FULL_SCREEN_ALARMS, SetupStatus.UNKNOWN),
+            SetupItemState(SetupItem.WATCH_APP, SetupStatus.OK),
+            SetupItemState(SetupItem.TTS_LANGUAGE, SetupStatus.NEEDS_ACTION),
+        ),
+    )
+
+    val about = AboutUiState(versionName = "0.3.0", versionCode = 3, buildType = "debug", gitSha = "2a9b8db7444ac7a69a62e")
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">Záloha</string>
+    <string name="backup_not_configured_title">Google Drive nie je v tejto zostave nastavený</string>
+    <string name="backup_not_configured_body">Záloha na Disk potrebuje vlastné OAuth client ID aplikácie v Google Cloud (typ Android, obrazovka súhlasu v stave „In production“). Kým nie je nastavené, použi export do ZIP nižšie.</string>
+    <string name="backup_drive_header">Google Drive</string>
+    <string name="backup_drive_footer">Nastavenia, merania, nálezy a fotky sa ukladajú do súkromného priečinka FieldTick. Aplikácia vidí len súbory, ktoré sama vytvorila, nič iné na tvojom Disku.</string>
+    <string name="backup_not_connected">Nepripojené</string>
+    <string name="backup_connect_summary">Prihlás sa raz; zálohy potom pobežia na pozadí.</string>
+    <string name="backup_connect">Pripojiť účet Google</string>
+    <string name="backup_connected_as">Zálohuje sa do tohto účtu</string>
+    <string name="backup_disconnect">Odpojiť</string>
+    <string name="backup_disconnect_title">Odpojiť Google Drive?</string>
+    <string name="backup_disconnect_text">Zálohy, ktoré už sú na Disku, tam zostanú. Automatické zálohovanie sa zastaví, kým sa znova nepripojíš.</string>
+    <string name="backup_status">Stav</string>
+    <string name="backup_running">Zálohuje sa…</string>
+    <string name="backup_failed">Posledná záloha zlyhala: %1$s</string>
+    <string name="backup_last">Posledná záloha %1$s</string>
+    <string name="backup_never">Zatiaľ žiadna záloha</string>
+    <string name="backup_now">Zálohovať teraz</string>
+    <string name="backup_auto">Automatické zálohovanie</string>
+    <string name="backup_auto_summary">Raz denne na Wi-Fi počas nabíjania</string>
+    <string name="backup_list_header">Zálohy na Disku</string>
+    <string name="backup_list_title">Dostupné zálohy</string>
+    <string name="backup_list_loading">Načítava sa…</string>
+    <string name="backup_list_empty">Zatiaľ žiadne</string>
+    <string name="backup_list_summary">Obnovenie nahradí dáta v tomto telefóne</string>
+    <string name="backup_refresh">Obnoviť zoznam</string>
+    <string name="backup_restore_title">Obnoviť túto zálohu?</string>
+    <string name="backup_restore_text">Nastavenia, merania a nálezy v tomto telefóne nahradí záloha z %1$s. Túto akciu nie je možné vrátiť.</string>
+    <string name="backup_local_header">V tomto telefóne</string>
+    <string name="backup_local_footer">Funguje offline. ZIP si ulož na bezpečné miesto, napríklad na USB kľúč alebo do počítača.</string>
+    <string name="backup_export">Exportovať do ZIP</string>
+    <string name="backup_export_summary">Uloží všetko do súboru, ktorý si vyberieš</string>
+    <string name="backup_import">Importovať zo ZIP</string>
+    <string name="backup_import_summary">Obnoví dáta zo súboru ZIP z FieldTick</string>
+    <string name="backup_import_title">Importovať zálohu ZIP?</string>
+    <string name="backup_import_text">Dáta z vybraného súboru nahradia nastavenia, merania a nálezy v tomto telefóne.</string>
+    <string name="backup_import_choose">Vybrať súbor</string>
+</resources>

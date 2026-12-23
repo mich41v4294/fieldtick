@@ -1,0 +1,128 @@
+package app.fieldtick.settings
+
+import androidx.compose.runtime.Stable
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.SoundMode
+
+/**
+ * Side effects requested by the settings screens. Every method has a no-op default so previews,
+ * tests and partial integrations only override what they support.
+ *
+ * Plain settings edits all go through [onSettingsChange] with the complete new [AppSettings];
+ * the host persists it (debounce if needed — sliders only commit when released).
+ */
+@Stable
+interface SettingsActions {
+    fun onSettingsChange(settings: AppSettings) {}
+    fun onNavigate(destination: SettingsDestination) {}
+    fun onBack() {}
+
+    // Alarms
+    /** Play the earcon + phrase (+ watch haptic) of [level] so the user knows what it sounds like. */
+    fun onTestAlarm(level: AlarmLevel) {}
+
+    // Sound & speech
+    /** Play a few seconds of [mode] at the current volume. */
+    fun onAuditionSound(mode: SoundMode) {}
+    /** Speak a sample announcement with the current TTS settings. */
+    fun onTestVoice() {}
+    /** null = system default engine. Not stored in AppSettings; the host persists it. */
+    fun onSelectTtsEngine(packageName: String?) {}
+    /** Open RHVoice on F-Droid (Czech/Slovak voices for GrapheneOS). */
+    fun onOpenRhVoice() {}
+    fun onOpenSystemTtsSettings() {}
+    /** Ask the engine to install voice data for [languageTag]. */
+    fun onInstallTtsVoice(languageTag: String) {}
+
+    // Watch
+    fun onPingWatch() {}
+    /** Open the Play Store listing of the watch app on the watch (RemoteActivityHelper). */
+    fun onInstallWatchApp() {}
+    fun onOpenAppPermissions(packageName: String) {}
+
+    // Map
+    fun onOpenOfflineMaps() {}
+
+    // Backup
+    fun onDriveConnect() {}
+    fun onDriveDisconnect() {}
+    fun onBackupNow() {}
+    fun onRefreshBackups() {}
+    fun onRestoreBackup(id: String) {}
+    fun onAutoBackupChange(enabled: Boolean) {}
+    /** Launch SAF CreateDocument for a ZIP export. */
+    fun onExportLocal() {}
+    /** Launch SAF OpenDocument for a ZIP import (the host confirms nothing more; the UI already did). */
+    fun onImportLocal() {}
+}
+
+/** Device screen side effects. */
+@Stable
+interface DeviceActions {
+    fun onBack() {}
+    fun onLocator() {}
+    fun onSyncTime() {}
+    fun onResetDose() {}
+    fun onResetSpectrum() {}
+    fun onReadDeviceSettings() {}
+    fun onBrightnessChange(level: Int) {}
+    fun onDisplayOffChange(seconds: Int) {}
+    fun onDeviceSoundChange(on: Boolean) {}
+    fun onDeviceVibrationChange(on: Boolean) {}
+    /** Write SOUND_CTRL/VIBRO_CTRL = alarms only (clicks and button beeps off). */
+    fun onApplyAlarmsOnlyMasks() {}
+    /** Disconnect cleanly and don't auto-reconnect, so the official app can connect. */
+    fun onRelease() {}
+    /** Reconnect after a release. */
+    fun onReconnect() {}
+    fun onForget() {}
+    fun onStartScan() {}
+    fun onStopScan() {}
+    fun onConnect(address: String) {}
+    fun onUseSimulator() {}
+    fun onAssociateCompanion() {}
+    fun onOpenDiagnostics() {}
+}
+
+/** Diagnostics screen side effects. */
+@Stable
+interface DiagnosticsActions {
+    fun onBack() {}
+    /** Copy [text] (the filtered log) to the clipboard. */
+    fun onCopyLog(text: String) {}
+    fun onClearLog() {}
+    fun onShareCapture(name: String) {}
+    fun onExportCapture(name: String) {}
+    fun onDeleteCapture(name: String) {}
+    fun onCaptureChange(enabled: Boolean) {}
+    fun onExportDebugBundle() {}
+    fun onSimulatorChange(enabled: Boolean) {}
+    fun onDeveloperModeChange(enabled: Boolean) {}
+}
+
+/** Setup checklist / onboarding side effects. */
+@Stable
+interface PermissionsActions {
+    /** Fix [item]: request the permission or open the relevant system screen. */
+    fun onFix(item: SetupItem) {}
+    /** Re-check statuses (call on resume too). */
+    fun onRefresh() {}
+    fun onSafetyAccepted() {}
+    fun onFinished() {}
+    fun onBack() {}
+}
+
+@Stable
+interface AboutActions {
+    fun onBack() {}
+    fun onOpenUrl(url: String) {}
+    fun onOpenSafety() {}
+}
+
+/** No-op implementations, handy for previews and tests. */
+object NoSettingsActions : SettingsActions
+object NoDeviceActions : DeviceActions
+object NoDiagnosticsActions : DiagnosticsActions
+object NoPermissionsActions : PermissionsActions
+object NoAboutActions : AboutActions

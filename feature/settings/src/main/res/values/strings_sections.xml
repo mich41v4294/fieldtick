@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Display -->
+    <string name="display_title">Display</string>
+    <string name="display_reading_header">Main reading</string>
+    <string name="display_hero">Big number shows</string>
+    <string name="display_hero_summary">The other value is shown smaller underneath</string>
+    <string name="display_hero_dose">Dose rate</string>
+    <string name="display_hero_cps">Count rate</string>
+    <string name="display_unit">Dose-rate unit</string>
+    <string name="display_unit_example">For comparison: %1$s = %2$s = %3$s. Alarm thresholds are shown in the unit you choose.</string>
+    <string name="display_outdoor_header">Outdoors</string>
+    <string name="display_sunlight">Sunlight mode</string>
+    <string name="display_sunlight_summary">High-contrast black on white for direct sun</string>
+    <string name="display_glove">Glove mode</string>
+    <string name="display_glove_summary">Bigger buttons and rows, easier with gloves or wet fingers</string>
+    <string name="display_keep_on">Keep screen on</string>
+    <string name="display_keep_on_summary">While the live screen is open. Uses more battery.</string>
+    <string name="display_appearance_header">Appearance</string>
+    <string name="display_dynamic">Wallpaper colours</string>
+    <string name="display_dynamic_summary">Tint the app with your wallpaper colours</string>
+    <string name="display_levels">Level colours</string>
+    <string name="display_levels_summary">Radiation levels always use these fixed colours, each with its own shape, so they never depend on the wallpaper.</string>
+
+    <!-- Map -->
+    <string name="map_title">Map</string>
+    <string name="map_style">Base map</string>
+    <string name="map_style_topo">Topo</string>
+    <string name="map_style_standard">Standard</string>
+    <string name="map_style_satellite">Aerial</string>
+    <string name="map_style_summary">Works offline in downloaded regions</string>
+    <string name="map_style_satellite_summary">Aerial imagery needs mobile data unless downloaded</string>
+    <string name="map_heat_cell">Heat grid cell</string>
+    <string name="map_heat_cell_summary">Smaller cells show more detail but need slower, denser sweeps</string>
+    <string name="map_record_track">Record GPS track</string>
+    <string name="map_record_track_summary">Draws your path coloured by dose rate while a session runs</string>
+    <string name="map_offline_header">Offline</string>
+    <string name="map_offline">Offline maps</string>
+    <string name="map_offline_none">None downloaded. Download your area before you lose signal.</string>
+    <plurals name="map_offline_regions">
+        <item quantity="one">%1$d region · %2$s</item>
+        <item quantity="other">%1$d regions · %2$s</item>
+    </plurals>
+
+    <!-- Sharing -->
+    <string name="sharing_title">Sharing &amp; privacy</string>
+    <string name="sharing_rules_title">Share responsibly</string>
+    <string name="sharing_rules_body">Žhavá místa asks people not to publish small uranium or thorium occurrences, protected areas or open mine workings. Finds stay on this phone unless you share them.</string>
+    <string name="sharing_privacy_header">Privacy</string>
+    <string name="sharing_private_default">New finds are private</string>
+    <string name="sharing_private_default_summary">Finds and sessions are only shared when you explicitly share them</string>
+    <string name="sharing_blur">Blur shared location</string>
+    <string name="sharing_blur_summary">Rounds coordinates in shared cards and exports. Your own records keep the exact position.</string>
+    <string name="sharing_blur_exact">Exact</string>
+    <string name="sharing_identity_header">You</string>
+    <string name="sharing_observer">Observer name</string>
+    <string name="sharing_observer_summary">Shown on shared find cards and exports</string>
+    <string name="sharing_observer_none">Not set</string>
+    <string name="sharing_observer_placeholder">e.g. Jana N.</string>
+</resources>

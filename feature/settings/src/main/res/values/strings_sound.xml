@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_title">Sound &amp; speech</string>
+    <string name="sound_mode_header">Sound in your earbuds</string>
+    <string name="sound_mode_footer">Bluetooth earbuds add about 0.2 s of delay. Sweep slower than about 1 m/s so the sound keeps up with the stick.</string>
+    <string name="sound_audition">Play a sample of %1$s</string>
+    <string name="sound_mode_mixed">Mixed</string>
+    <string name="sound_mode_mixed_desc">Soft ticks plus a rising pitch accent on anomalies</string>
+    <string name="sound_mode_geiger">Geiger ticks</string>
+    <string name="sound_mode_geiger_desc">One tick per count, thinned out at high rates so it stays readable</string>
+    <string name="sound_mode_vario">Variometer</string>
+    <string name="sound_mode_vario_desc">Beep rate and pitch rise with σ above background, “hotter / colder” by ear</string>
+    <string name="sound_mode_anomaly">Anomalies only</string>
+    <string name="sound_mode_anomaly_desc">Silent until a significant anomaly, then a rising chirp</string>
+    <string name="sound_mode_off">Off</string>
+    <string name="sound_mode_off_desc">No ticks. Alarms and announcements still play</string>
+    <string name="sound_volume">Tick volume</string>
+    <string name="sound_volume_summary">Relative to media volume. Mixes with music.</string>
+
+    <string name="sound_announce_header">Spoken announcements</string>
+    <string name="sound_announce_enabled">Announce readings periodically</string>
+    <string name="sound_announce_enabled_summary">Music dips briefly while speaking</string>
+    <string name="sound_announce_interval">Every</string>
+    <string name="sound_announce_min_change">Only when changed by</string>
+    <string name="sound_announce_min_change_summary">Skips the announcement if the reading barely moved since the last one</string>
+    <string name="sound_announce_always">Always</string>
+    <string name="sound_announce_items">What to say</string>
+    <string name="sound_announce_items_summary">Short and number-first, e.g. “0.25 microsieverts, 3 times background, rising”.</string>
+    <string name="announce_dose_rate">Dose rate</string>
+    <string name="announce_cps">Count rate</string>
+    <string name="announce_background_ratio">× background</string>
+    <string name="announce_trend">Rising / falling</string>
+    <string name="announce_session_dose">Session dose</string>
+
+    <string name="sound_handsfree_header">Hands-free</string>
+    <string name="sound_headset_button">Earbud tap announces</string>
+    <string name="sound_headset_button_summary">A play/pause tap on your earbuds speaks the current reading. While a session runs, music players won\'t receive that tap.</string>
+    <string name="sound_phone_speaker">Alarms on the phone speaker too</string>
+    <string name="sound_phone_speaker_summary">At alarm volume, in case the earbuds are out or disconnected</string>
+
+    <string name="tts_header">Voice</string>
+    <string name="tts_error_title">Speech isn\'t working</string>
+    <string name="tts_engine">Speech engine</string>
+    <string name="tts_engine_default">Phone default</string>
+    <string name="tts_language">Language</string>
+    <string name="tts_language_default">Phone language (falls back to English)</string>
+    <string name="tts_language_unavailable_fallback">%1$s isn\'t installed, using %2$s</string>
+    <string name="tts_language_needs_download">Voice data needs to be downloaded</string>
+    <string name="tts_language_not_installed">Not installed in this engine</string>
+    <string name="tts_rate">Speech rate</string>
+    <string name="tts_test">Test voice</string>
+    <string name="tts_test_summary">Hear a sample announcement</string>
+    <string name="tts_system_settings">System settings</string>
+    <string name="tts_rhvoice_title">Czech or Slovak speech</string>
+    <string name="tts_rhvoice_body">Your speech engine has no Czech or Slovak voice. Install the free RHVoice engine from F-Droid, add a Czech or Slovak voice in it, then pick it here. Until then announcements are in English.</string>
+    <string name="tts_rhvoice_open">Open RHVoice on F-Droid</string>
+
+    <string name="unit_seconds_short">%1$d s</string>
+    <string name="unit_minutes_short">%1$d min</string>
+</resources>

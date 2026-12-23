@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">Kontrola nastavení</string>
+    <plurals name="setup_progress">
+        <item quantity="one">Hotovo %1$d z %2$d</item>
+        <item quantity="few">Hotovo %1$d z %2$d</item>
+        <item quantity="many">Hotovo %1$d z %2$d</item>
+        <item quantity="other">Hotovo %1$d z %2$d</item>
+    </plurals>
+    <string name="setup_intro">FieldTick běží celé hodiny v kapse se zhasnutou obrazovkou. Tato nastavení zajistí, že spojení, alarmy i hodinky budou fungovat.</string>
+    <string name="setup_required_header">Nutné</string>
+    <string name="setup_recommended_header">Doporučené</string>
+    <string name="setup_refresh">Zkontrolovat znovu</string>
+    <string name="setup_finish">Začít používat FieldTick</string>
+    <string name="setup_required_missing">Bluetooth a oznámení jsou pro alarmy nutné.</string>
+    <string name="setup_later_hint">Dokončit to můžeš později v Nastavení.</string>
+    <string name="setup_status_ok">Hotovo</string>
+    <string name="setup_status_needed">Vyžaduje akci</string>
+    <string name="setup_status_recommended">Doporučeno</string>
+    <string name="setup_status_unknown">Nelze zkontrolovat automaticky</string>
+    <string name="setup_fix_allow">Povolit</string>
+    <string name="setup_fix_open_settings">Otevřít nastavení</string>
+    <string name="setup_fix_show_how">Ukaž mi jak</string>
+    <string name="setup_fix_watch">Zkontrolovat hodinky</string>
+    <string name="setup_fix_tts">Nastavení hlasu</string>
+
+    <string name="setup_bluetooth">Zařízení v okolí (Bluetooth)</string>
+    <string name="setup_bluetooth_desc">K nalezení RadiaCode a připojení k němu.</string>
+    <string name="setup_notifications">Oznámení</string>
+    <string name="setup_notifications_desc">Pro probíhající měření a alarmy. Dostanou je i hodinky jako záložní cestu.</string>
+    <string name="setup_location">Přesná poloha</string>
+    <string name="setup_location_desc">Pro trasu GPS a polohu nálezů. Používá se jen během měření.</string>
+    <string name="setup_battery">Neomezené využití baterie</string>
+    <string name="setup_battery_desc">Aby Android neukončil spojení, když máš telefon v kapse se zhasnutou obrazovkou.</string>
+    <string name="setup_live_updates">Živý údaj ve stavovém řádku</string>
+    <string name="setup_live_updates_desc">Zobrazuje aktuální údaj jako čip v horní části obrazovky. V nastavení oznámení povol pro FieldTick „Živé aktualizace“.</string>
+    <string name="setup_watch_full_screen">Alarmy přes celou obrazovku na hodinkách</string>
+    <string name="setup_watch_full_screen_desc">Na hodinkách otevři Nastavení → Aplikace → FieldTick a povol oznámení přes celou obrazovku, aby alarm rozsvítil ciferník.</string>
+    <string name="setup_watch_app">Aplikace pro hodinky</string>
+    <string name="setup_watch_app_desc">Nainstaluj FieldTick do hodinek a jednou je pingni, ať ověříš spojení.</string>
+    <string name="setup_tts">Jazyk hlášení</string>
+    <string name="setup_tts_desc">Zkontroluj, že hlášení zní ve tvém jazyce. Čeština a slovenština potřebují hlasový modul RHVoice.</string>
+
+    <string name="safety_title">Než vyrazíš</string>
+    <string name="safety_intro">FieldTick ti pomáhá hledat a měřit radioaktivní minerály. Přečti si to prosím aspoň jednou.</string>
+    <string name="safety_accept">Rozumím</string>
+    <string name="safety_not_dosimeter">Není to certifikovaný dozimetr</string>
+    <string name="safety_not_dosimeter_body">Údaje pocházejí ze spotřebitelského detektoru a aplikace. Nepoužívej je pro úřední dozimetrii ani zdravotní rozhodnutí.</string>
+    <string name="safety_thresholds">Limity určuješ ty</string>
+    <string name="safety_thresholds_body">Úrovně alarmů jsou na tobě. Výchozí hodnoty jsou jen odrazový můstek, ne bezpečnostní norma.</string>
+    <string name="safety_can_fail">Alarmy můžou selhat</string>
+    <string name="safety_can_fail_body">Vybité baterie, výpadky Bluetooth, vyndaná sluchátka nebo hodinky mimo dosah můžou alarm umlčet. Nikdy nenech, aby nahradil tvůj vlastní úsudek, a nech zapnutý i alarm samotného detektoru.</string>
+    <string name="safety_minerals">Minerály uranu a thoria</string>
+    <string name="safety_minerals_body">Hlavním rizikem je prach a radon, nejen záření. Při rozbíjení horniny nos rukavice a respirátor, při manipulaci se vzorky nejez a nepij, umyj si ruce, vzorky skladuj v uzavřených sáčcích mimo obytné místnosti a ložnice, ideálně ve větraném prostoru.</string>
+    <string name="safety_places">Respektuj místa a pravidla</string>
+    <string name="safety_places_body">Nevstupuj do chráněných území, na soukromé pozemky bez svolení ani do starých důlních děl, která se můžou zřítit. Dodržuj pravidla webu Žhavá místa: nezveřejňuj malé výskyty, chráněná území ani otevřená důlní díla.</string>
+
+    <string name="welcome_title">FieldTick</string>
+    <string name="welcome_body">Klidný parťák pro tvůj RadiaCode, který nepotřebuje ruce: telefon může zůstat v kapse, zatímco hledáš.</string>
+    <string name="welcome_point_ears">Cvakání, alarmy a hodnoty ve sluchátkách</string>
+    <string name="welcome_point_watch">Hodinky zavibrují při alarmu a ukazují živou hodnotu</string>
+    <string name="welcome_point_finds">Mapy, nálezy a měření kamenů k porovnání s přáteli</string>
+    <string name="welcome_start">Začít</string>
+</resources>

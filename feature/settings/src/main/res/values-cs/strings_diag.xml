@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_title">Diagnostika</string>
+    <string name="diag_bundle_summary">Pokud spojení v terénu zlobí, exportuj ladicí balíček (log, počítadla, zachycená data, nastavení bez osobních údajů) a přilož ho k hlášení chyby.</string>
+    <string name="diag_bundle">Exportovat ladicí balíček</string>
+    <string name="diag_records_header">Přijaté záznamy</string>
+    <string name="diag_records_by_type">Podle typu záznamu</string>
+    <string name="diag_records_empty">Zatím nic nepřišlo</string>
+    <string name="diag_packet_rate">Rychlost paketů</string>
+    <string name="diag_captures_header">Zachycená surová data</string>
+    <string name="diag_captures_footer">Zachycená data obsahují jen surové údaje z detektoru, žádnou polohu.</string>
+    <string name="diag_capture">Zachytávat surová data</string>
+    <string name="diag_capture_summary">Ukládá každý datový buffer do souboru pro ladění protokolu</string>
+    <string name="diag_share_capture">Sdílet %1$s</string>
+    <string name="diag_export_capture">Exportovat %1$s</string>
+    <string name="diag_developer_header">Pro vývojáře</string>
+    <string name="diag_developer">Možnosti pro vývojáře</string>
+    <string name="diag_developer_summary">Zobrazí nástroje pro testování bez detektoru</string>
+    <string name="diag_simulator">Simulovaný detektor</string>
+    <string name="diag_simulator_summary">Falešný RC-110 s náhodnými impulzy a skriptovanými anomáliemi. Hodnoty nejsou skutečné!</string>
+    <string name="diag_log_header">Log spojení</string>
+    <string name="diag_log_filter">Filtrovat log</string>
+    <string name="diag_log_count">Řádky: %1$d/%2$d · nejnovější nahoře</string>
+    <string name="diag_log_clear">Vymazat</string>
+    <string name="diag_log_empty">Log je prázdný</string>
+    <string name="diag_log_no_match">Filtru neodpovídají žádné řádky</string>
+    <string name="diag_level_all">Vše</string>
+    <string name="diag_level_info">Info+</string>
+    <string name="diag_level_warn">Varování+</string>
+    <string name="diag_level_error">Chyby</string>
+    <string name="diag_delete_capture">Smazat %1$s</string>
+    <string name="diag_clear_q">Vymazat log?</string>
+    <string name="diag_clear_text">Log spojení v tomto telefonu se smaže. Pokud chceš nahlásit problém, nejdřív exportuj ladicí balíček.</string>
+    <string name="diag_delete_q">Smazat tato zachycená data?</string>
+</resources>

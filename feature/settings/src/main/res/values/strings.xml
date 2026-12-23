@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_more">More options</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_open">Open</string>
+    <string name="action_fix">Fix</string>
+    <string name="action_done">Done</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_share">Share</string>
+    <string name="action_export">Export</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_play">Play</string>
+
+    <string name="error_not_a_number">Enter a number</string>
+    <string name="value_unknown">—</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+
+    <string name="time_just_now">just now</string>
+
+    <string name="level_none">Normal</string>
+    <string name="level_connection_lost">Connection lost</string>
+</resources>

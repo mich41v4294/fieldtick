@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarms_title">Alarmy</string>
+    <string name="alarms_restore_defaults">Obnoviť predvolené alarmy</string>
+    <string name="alarms_restore_defaults_text">Prahy sa vrátia na 1 / 10 / 100 µSv/h, ×3 / ×10 pozadie, 4 σ, 10 µSv na meranie a stráženie spojenia 5 s / 15 s.</string>
+    <string name="alarms_invalid_title">Niektoré nastavenia alarmov nedávajú zmysel</string>
+    <string name="alarms_edit_value">Upraviť %1$s</string>
+
+    <string name="alarms_ladder_header">Bezpečnostné stupne dávkového príkonu</string>
+    <string name="alarms_ladder_footer">Absolútne limity v %1$s, nezávislé od pozadia. Každý stupeň musí byť vyšší ako predchádzajúci. Ťuknutím na hodnotu ju zadáš presne.</string>
+    <string name="alarms_level_notice">Upozornenie</string>
+    <string name="alarms_level_warning">Varovanie</string>
+    <string name="alarms_level_danger">Nebezpečenstvo</string>
+
+    <string name="alarms_relative_header">Vzhľadom na pozadie</string>
+    <string name="alarms_relative_footer">Vychádza z pozadia zmeraného cez „Nastaviť pozadie“. Nálezy s priateľmi porovnávaj v × pozadie alebo µSv/h; surové cps sa medzi RC-110 a RC-103 líšia.</string>
+    <string name="alarms_relative_enabled">Upozornenia voči pozadiu</string>
+    <string name="alarms_relative_interesting">Zaujímavé</string>
+    <string name="alarms_relative_interesting_summary">Stojí za bližší pohľad</string>
+    <string name="alarms_relative_hot">Horúce</string>
+    <string name="alarms_relative_hot_summary">Skutočný nález, zastav sa a meraj</string>
+
+    <string name="alarms_hotspot_header">Detektor anomálií</string>
+    <string name="alarms_hotspot_enabled">Štatistické upozornenie na anomáliu</string>
+    <string name="alarms_hotspot_enabled_summary">Zacvrliká, keď počet impulzov v okne 2 s výrazne stúpne nad pozadie, aj pri nízkych úrovniach</string>
+    <string name="alarms_hotspot_sigma">Prah</string>
+    <string name="alarms_sigma_tradeoff">%1$s pri stálom pozadí · %2$s</string>
+    <string name="alarms_sigma_explainer">Nižšie hodnoty zachytia slabšie anomálie skôr, ale spôsobia viac falošných poplachov. Vyššie hodnoty sa spustia len pri silných, istých anomáliách. Odhad je približný.</string>
+    <plurals name="false_alarms_per_hour">
+        <item quantity="one">≈ %d falošný poplach za hodinu</item>
+        <item quantity="few">≈ %d falošné poplachy za hodinu</item>
+        <item quantity="many">≈ %d falošného poplachu za hodinu</item>
+        <item quantity="other">≈ %d falošných poplachov za hodinu</item>
+    </plurals>
+    <plurals name="false_alarm_every_hours">
+        <item quantity="one">≈ 1 falošný poplach každú hodinu</item>
+        <item quantity="few">≈ 1 falošný poplach každé %d hodiny</item>
+        <item quantity="many">≈ 1 falošný poplach každých %d hodiny</item>
+        <item quantity="other">≈ 1 falošný poplach každých %d hodín</item>
+    </plurals>
+    <plurals name="false_alarm_every_days">
+        <item quantity="one">≈ 1 falošný poplach denne</item>
+        <item quantity="few">≈ 1 falošný poplach každé %d dni</item>
+        <item quantity="many">≈ 1 falošný poplach každých %d dňa</item>
+        <item quantity="other">≈ 1 falošný poplach každých %d dní</item>
+    </plurals>
+    <string name="false_alarm_rare">Falošné poplachy prakticky nikdy</string>
+    <string name="sigma_sensitivity_very_high">veľmi citlivé, veľa šumu</string>
+    <string name="sigma_sensitivity_high">citlivé</string>
+    <string name="sigma_sensitivity_balanced">vyvážené</string>
+    <string name="sigma_sensitivity_low">len silné anomálie</string>
+
+    <string name="alarms_session_header">Dávka za meranie</string>
+    <string name="alarms_session_enabled">Alarm dávky za meranie</string>
+    <string name="alarms_session_enabled_summary">Dávka nazbieraná od začiatku merania</string>
+    <string name="alarms_session_limit">Limit</string>
+
+    <string name="alarms_watchdog_header">Stráženie spojenia</string>
+    <string name="alarms_watchdog_footer">Keď nepríde žiadny údaj, dostaneš najprv varovanie a potom plný alarm, takže výpadok spojenia nikdy nevyzerá ako „všetko v poriadku“.</string>
+    <string name="alarms_watchdog_warn">Varovať po</string>
+    <string name="alarms_watchdog_alarm">Alarm po</string>
+
+    <string name="alarms_battery_header">Batéria</string>
+    <string name="alarms_battery_detector">Batéria detektora</string>
+    <string name="alarms_battery_phone">Batéria telefónu</string>
+    <string name="alarms_battery_warn">Varovať pri</string>
+    <string name="alarms_battery_critical">Kritická pri</string>
+
+    <string name="alarms_device_header">Záložný alarm v detektore</string>
+    <string name="alarms_device_write">Zapísať alarmy do detektora</string>
+    <string name="alarms_device_write_summary">Uloží %1$s a %2$s priamo do RadiaCode. Jeho cvakanie zostane vypnuté, ale vlastné pípanie alarmu a vibrácie zostanú zapnuté, takže ťa varuje, aj keď spojenie s telefónom vypadne.</string>
+
+    <string name="alarms_test_header">Vyskúšaj</string>
+    <string name="alarms_test_title">Otestovať alarmy</string>
+    <string name="alarms_test_summary">Prehrá zvuk, hlásenie a vibrácie hodiniek pre každý stupeň.</string>
+
+    <string name="issue_dose_positive">Stupeň upozornenia musí byť väčší ako nula.</string>
+    <string name="issue_warning_above_notice">Varovanie musí byť vyššie ako upozornenie.</string>
+    <string name="issue_danger_above_warning">Nebezpečenstvo musí byť vyššie ako varovanie.</string>
+    <string name="issue_interesting_above_one">„Zaujímavé“ musí byť nad ×1 pozadie.</string>
+    <string name="issue_hot_above_interesting">„Horúce“ musí byť vyššie ako „Zaujímavé“.</string>
+    <string name="issue_sigma_noisy">Pod 3 σ rátaj s niekoľkými falošnými poplachmi za hodinu.</string>
+    <string name="issue_sigma_range">Prah musí byť medzi 2 a 8 σ.</string>
+    <string name="issue_session_positive">Limit dávky za meranie musí byť väčší ako nula.</string>
+    <string name="issue_no_data_short">Oneskorenie varovania musí byť aspoň 1 s.</string>
+    <string name="issue_no_data_order">Alarm musí prísť až po varovaní.</string>
+    <string name="issue_battery_order">Kritická úroveň musí byť nižšia ako varovná.</string>
+    <string name="alarms_edit_between">Medzi %1$s a %2$s.</string>
+    <string name="alarms_edit_above">Nad %1$s.</string>
+    <string name="alarms_edit_below">Pod %1$s.</string>
+</resources>

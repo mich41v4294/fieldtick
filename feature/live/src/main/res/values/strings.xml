@@ -52,6 +52,7 @@
     <string name="live_status_gps_off">GPS off</string>
     <string name="live_status_watch_on">Watch connected</string>
     <string name="live_status_watch_off">Watch not connected</string>
+    <string name="live_status_watch_none">No watch</string>
     <string name="live_status_watch_problem">Watch link problem</string>
     <string name="live_status_audio_muted">Audio muted</string>
     <string name="live_status_audio_bt">Audio on %1$s</string>

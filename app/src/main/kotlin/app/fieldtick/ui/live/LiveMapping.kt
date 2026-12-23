@@ -155,7 +155,9 @@ object LiveMapping {
             ),
             watch = when {
                 s.watch.reachable -> WatchLinkUi.CONNECTED
-                s.watch.lastError != null || (running && s.watch.nodes.isNotEmpty()) -> WatchLinkUi.PROBLEM
+                // Nothing paired: the send "error" is just "no nodes" — neutral, not a red problem.
+                s.watch.nodes.isEmpty() -> WatchLinkUi.NONE
+                s.watch.lastError != null || running -> WatchLinkUi.PROBLEM
                 else -> WatchLinkUi.NOT_CONNECTED
             },
             findDetector = findDetector(s, x, linkState, dataStale, readingUi?.wallMs),

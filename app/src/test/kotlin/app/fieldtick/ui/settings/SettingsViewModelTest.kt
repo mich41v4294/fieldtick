@@ -483,6 +483,22 @@ class SettingsViewModelTest {
 
     // ---- root -------------------------------------------------------------------------------
 
+    @Test fun setupSummaryCountsTheChecklistsOpenItemsIncludingTheWatch() {
+        val allSet = app.fieldtick.ui.onboarding.SetupSnapshot(
+            sdkInt = 36, bluetoothGranted = true, bluetoothOn = true, notificationPermission = true, notificationsEnabled = true,
+            fineLocation = true, coarseLocation = true, ignoringBatteryOptimisations = true, canPostPromoted = true,
+        )
+        val watchOk = WatchInfo(nodes = listOf("Example Watch"), reachable = true)
+        assertThat(openSetupItems(allSet, watchOk, null, pingAnswered = false)).isEqualTo(0)
+        // Everything granted but the watch app never answered: not "Everything is set up".
+        assertThat(openSetupItems(allSet, WatchInfo(), null, pingAnswered = false)).isEqualTo(1)
+        assertThat(openSetupItems(allSet, WatchInfo(nodes = listOf("w")), null, pingAnswered = false)).isEqualTo(1)
+        assertThat(openSetupItems(allSet, WatchInfo(nodes = listOf("w")), null, pingAnswered = true)).isEqualTo(0)
+        assertThat(openSetupItems(allSet, WatchInfo(), WatchProbeResult(connectedNodes = listOf("w"), appNodes = listOf("w")), false)).isEqualTo(0)
+        // Missing permissions count too.
+        assertThat(openSetupItems(allSet.copy(bluetoothGranted = false, ignoringBatteryOptimisations = false), watchOk, null, false)).isEqualTo(2)
+    }
+
     @Test fun detectorSummaryAndSetupIssues() = runTest(dispatcher) {
         val vm = vm(missing = 2, saved = Target.Ble("AA:BB", "RC-110 #1234"))
         assertThat(vm.ui.setupIssues).isEqualTo(2)

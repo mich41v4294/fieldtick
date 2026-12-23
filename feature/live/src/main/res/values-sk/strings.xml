@@ -51,6 +51,7 @@
     <string name="live_status_gps_off">GPS vypnuté</string>
     <string name="live_status_watch_on">Hodinky pripojené</string>
     <string name="live_status_watch_off">Hodinky nepripojené</string>
+    <string name="live_status_watch_none">Bez hodiniek</string>
     <string name="live_status_watch_problem">Problém so spojením s hodinkami</string>
     <string name="live_status_audio_muted">Zvuk stlmený</string>
     <string name="live_status_audio_bt">Zvuk cez %1$s</string>

@@ -19,6 +19,7 @@ import app.fieldtick.audio.AnnouncerState
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.TtsEngineInfo
 import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupInfo
 import app.fieldtick.drive.DriveBackupState
@@ -38,15 +39,21 @@ import app.fieldtick.settings.BackupStatus
 import app.fieldtick.settings.BackupUiState
 import app.fieldtick.settings.DetectorSummary
 import app.fieldtick.settings.OfflineMapsSummary
+import app.fieldtick.settings.PendingRestoreUi
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
-import app.fieldtick.settings.PendingRestoreUi
-import app.fieldtick.data.backup.PendingRestoreStatus
+import app.fieldtick.settings.SetupStatus
 import app.fieldtick.settings.TtsEngineOption
 import app.fieldtick.settings.TtsLanguageOption
 import app.fieldtick.settings.TtsUiState
 import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.settings.WatchLinkUiState
+import app.fieldtick.ui.onboarding.AndroidSetupProbe
+import app.fieldtick.ui.onboarding.SetupChecks
+import app.fieldtick.ui.onboarding.SetupSnapshot
+import app.fieldtick.ui.onboarding.TtsCheck
+import app.fieldtick.wearbridge.AlarmMessage
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -69,9 +76,7 @@ import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import app.fieldtick.wearbridge.AlarmMessage
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * State and side effects of the settings root and its sections ([SettingsDestination.isSettingsSection]).
@@ -102,6 +107,7 @@ class SettingsViewModel(
         val loadingList: Boolean = false,
         val localBusy: Boolean = false,
         val setupIssues: Int = 0,
+        val setupSnapshot: app.fieldtick.ui.onboarding.SetupSnapshot? = null,
         val savedTarget: Target? = null,
         val engines: List<TtsEngineInfo> = emptyList(),
         val voices: Set<Locale> = emptySet(),
@@ -200,7 +206,7 @@ class SettingsViewModel(
             watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running),
             backup = mapBackup(backup, deps.strings(R.string.ft_settings_google_account), LocalBits(l.backups, l.loadingList, l.localBusy)),
             detectorSummary = detectorSummary(bits.detector, l.savedTarget, deps.strings(R.string.ft_settings_detector_simulator)),
-            setupIssues = l.setupIssues,
+            setupIssues = l.setupSnapshot?.let { openSetupItems(it, bits.watch, l.probe, l.lastPing is PingOutcome.Ok) } ?: l.setupIssues,
             offlineMaps = maps,
             appVersion = deps.appVersion,
             pendingRestore = l.pendingRestore,
@@ -222,7 +228,8 @@ class SettingsViewModel(
         viewModelScope.launch {
             val missing = withContext(deps.io) { runCatching { deps.missingPermissions() }.getOrDefault(0) }
             val saved = withContext(deps.io) { runCatching { deps.savedTarget() }.getOrNull() }
-            local.update { it.copy(setupIssues = missing, savedTarget = saved) }
+            val snapshot = runCatching { deps.setupSnapshot() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            local.update { it.copy(setupIssues = missing, setupSnapshot = snapshot, savedTarget = saved) }
         }
         refreshPendingRestore()
         probeWatch()
@@ -558,6 +565,7 @@ class SettingsViewModel(
                 },
                 stopSurvey = { g.commands.stop() },
                 missingPermissions = { missingRequiredPermissions(app) },
+                setupSnapshot = if (destination == SettingsDestination.ROOT) ({ AndroidSetupProbe(app).snapshot() }) else ({ null }),
                 savedTarget = { app.savedTarget() },
                 offlineMaps = if (destination == SettingsDestination.MAP) offlineMapsSummary(app) else flowOf(null),
                 appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
@@ -590,6 +598,20 @@ internal fun requiredPermissions(sdk: Int = Build.VERSION.SDK_INT): List<String>
     add(Manifest.permission.BLUETOOTH_SCAN)
     add(Manifest.permission.BLUETOOTH_CONNECT)
     if (sdk >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+}
+
+/**
+ * Open items of the setup checklist (needing action or recommended), as Settings › Setup lists them, with the
+ * live watch state. The speech check is left out (it would bind the TTS engine just for a summary line).
+ */
+internal fun openSetupItems(snapshot: SetupSnapshot, watch: WatchInfo, probe: WatchProbeResult?, pingAnswered: Boolean): Int {
+    val s = snapshot.copy(
+        watchNodes = maxOf(watch.nodes.size, probe?.connectedNodes?.size ?: 0),
+        watchReachable = watch.reachable || !probe?.appNodes.isNullOrEmpty(),
+        watchPingAnswered = pingAnswered,
+        tts = TtsCheck.CHECKING,
+    )
+    return SetupChecks.compute(s).count { it.status == SetupStatus.NEEDS_ACTION || it.status == SetupStatus.RECOMMENDED }
 }
 
 internal fun missingRequiredPermissions(context: Context): Int =

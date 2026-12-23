@@ -58,10 +58,23 @@ import java.util.Locale
 // Sessions
 // =================================================================================================
 
+/** The sessions list's title of an unnamed session ("Walk Wed 23 Dec", localized), for export file names. */
+@Composable
+private fun untitledSessionTitle(): (Long) -> String {
+    val pattern = stringResource(app.fieldtick.sessions.R.string.st_session_fallback)
+    val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+    return remember(pattern, locale) {
+        { ms -> String.format(locale, pattern, app.fieldtick.sessions.format.SessionFormat.shortDay(ms, locale, java.time.ZoneId.systemDefault())) }
+    }
+}
+
 @Composable
 fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpenRocks: () -> Unit, onBack: (() -> Unit)?) {
     val deps = rememberRecordsDeps()
-    val vm = viewModel(key = "records-sessions") { SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers) }
+    val untitled = untitledSessionTitle()
+    val vm = viewModel(key = "records-sessions") {
+        SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled)
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val exportFor by vm.exportFor.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
@@ -93,8 +106,9 @@ fun SessionDetailRoute(
     onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
 ) {
     val deps = rememberRecordsDeps()
+    val untitled = untitledSessionTitle()
     val vm = viewModel(key = "records-session-$sessionId") {
-        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers)
+        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val map by vm.map.collectAsStateWithLifecycle()

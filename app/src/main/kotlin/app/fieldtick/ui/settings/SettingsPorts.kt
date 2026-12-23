@@ -121,6 +121,11 @@ class SettingsDeps(
     val stopSurvey: () -> Unit = {},
     /** Number of missing runtime permissions the app can't work without. */
     val missingPermissions: () -> Int = { 0 },
+    /**
+     * The setup checklist's system snapshot (permissions, Bluetooth, battery, …), so the root's summary counts the
+     * same open items as the checklist (watch rows included). Null = unavailable: [missingPermissions] is used.
+     */
+    val setupSnapshot: suspend () -> app.fieldtick.ui.onboarding.SetupSnapshot? = { null },
     /** The remembered detector (reads warmed SharedPreferences; called off the main thread). */
     val savedTarget: () -> Target? = { null },
     val offlineMaps: Flow<OfflineMapsSummary?> = emptyFlow(),

@@ -277,6 +277,26 @@ class SessionViewModelsTest : RecordsTestBase() {
         assertThat(save.suggestedName).endsWith(".rctrk")
     }
 
+    @Test fun exportFileIsNamedLikeTheSessionInTheApp() = test {
+        val named = store.addSession(session(name = "Svornost dump"), walk())
+        val unnamed = store.addSession(session(name = ""), walk())
+        val vm = track(
+            SessionDetailViewModel(named, store, files, app, dispatchers, ZoneOffset.UTC, clock = { T0 + 100_000 }, untitled = { "Vycházka st 23. 12." }),
+        ).also { track(it, it.state) }
+        vm.onExport(SessionExportFormat.GPX, ExportTarget.SAVE)
+        advanceUntilIdle()
+        assertThat(lastEffect<RecordsEffect.SaveFile>().suggestedName).startsWith("Svornost dump-")
+        val vm2 = track(
+            SessionDetailViewModel(unnamed, store, files, app, dispatchers, ZoneOffset.UTC, clock = { T0 + 100_000 }, untitled = { "Vycházka st 23. 12." }),
+        ).also { track(it, it.state) }
+        vm2.onExport(SessionExportFormat.GPX, ExportTarget.SHARE)
+        advanceUntilIdle()
+        val share = lastEffect<RecordsEffect.ShareFile>()
+        // The list's fallback title ("Walk …", localized), not "FieldTick 2026-12-23 14:05".
+        assertThat(share.file.name).startsWith("Vycházka st 23. 12")
+        assertThat(share.subject).isEqualTo("Vycházka st 23. 12.")
+    }
+
     @Test fun blurChangePersistsAndDeleteNavigatesBack() = test {
         val sid = seed()
         val vm = track(detail(sid)).also { track(it, it.state) }

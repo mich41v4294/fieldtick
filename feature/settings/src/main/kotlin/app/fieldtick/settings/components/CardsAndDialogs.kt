@@ -32,17 +32,23 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.fieldtick.settings.R
 
@@ -139,7 +145,9 @@ fun NumberInputDialog(
     supporting: String? = null,
     decimal: Boolean = true,
 ) {
-    var text by rememberSaveable { mutableStateOf(initial) }
+    // The current value starts selected, so typing replaces it (the cursor used to sit before it).
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(selectedAll(initial)) }
+    val text = field.text
     val parsed = parse(text)
     val error = when {
         text.isBlank() -> null
@@ -155,16 +163,7 @@ fun NumberInputDialog(
                     Text(supporting, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.size(12.dp))
                 }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    suffix = unit?.let { { Text(it) } },
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                NumberField(field, { field = it }, unit, error, decimal)
             }
         },
         confirmButton = {
@@ -174,6 +173,26 @@ fun NumberInputDialog(
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** [text] with all of it selected. */
+internal fun selectedAll(text: String) = TextFieldValue(text, selection = TextRange(0, text.length))
+
+/** The number field of [NumberInputDialog]: focused on first show, so the selected value is replaced by typing. */
+@Composable
+internal fun NumberField(field: TextFieldValue, onChange: (TextFieldValue) -> Unit, unit: String?, error: String?, decimal: Boolean) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    OutlinedTextField(
+        value = field,
+        onValueChange = onChange,
+        singleLine = true,
+        suffix = unit?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
     )
 }
 

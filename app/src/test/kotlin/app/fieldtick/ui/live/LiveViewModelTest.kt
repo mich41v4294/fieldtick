@@ -203,6 +203,17 @@ class LiveViewModelTest {
     }
 
     @Test
+    fun `no paired watch is neutral, a paired unreachable one is a problem`() = runTest(dispatcher) {
+        val vm = vm()
+        observe(vm) {
+            survey.update { it.copy(watch = app.fieldtick.engine.WatchInfo(nodes = emptyList(), reachable = false, lastError = "no nodes")) }
+            assertThat(current(vm).watch).isEqualTo(WatchLinkUi.NONE)
+            survey.update { it.copy(watch = app.fieldtick.engine.WatchInfo(nodes = listOf("watch"), reachable = false)) }
+            assertThat(current(vm).watch).isEqualTo(WatchLinkUi.PROBLEM)
+        }
+    }
+
+    @Test
     fun `unsteady background offers a recapture until kept`() = runTest(dispatcher) {
         val bg = BackgroundInfo(source = BackgroundSource.CAPTURED, cps = 20.0, doseRateMicroSvH = 0.26, capturedAtWallMs = NOW - 5_000, unsteady = true)
         survey.update { it.copy(background = bg) }

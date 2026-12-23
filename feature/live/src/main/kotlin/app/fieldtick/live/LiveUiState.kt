@@ -191,7 +191,8 @@ data class GpsUiState(
     val accuracyM: Float? = null,
 )
 
-enum class WatchLinkUi { NOT_CONNECTED, CONNECTED, PROBLEM }
+/** [NONE]: no watch paired at all (neutral, not a problem). */
+enum class WatchLinkUi { NOT_CONNECTED, CONNECTED, PROBLEM, NONE }
 
 @Immutable
 data class FindDetectorUiState(

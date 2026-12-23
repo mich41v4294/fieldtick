@@ -21,6 +21,7 @@ import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import app.fieldtick.wear.logic.LogScale
 import app.fieldtick.wear.logic.SparkPoint
 import app.fieldtick.wear.logic.SparkRange
+import app.fieldtick.wear.logic.finiteRuns
 import app.fieldtick.wear.logic.segments
 import kotlin.math.cos
 import kotlin.math.sin
@@ -139,7 +140,7 @@ fun Sparkline(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
             )
         }
-        for (seg in points.segments(gapMs = 5_000)) {
+        for (seg in points.segments(gapMs = 5_000).flatMap { s -> s.finiteRuns { if (useCps) it.cps else it.doseRate } }) {
             if (seg.size == 1) {
                 val p = seg[0]
                 drawCircle(color, 1.5.dp.toPx(), Offset(x(p.tMs), y(if (useCps) p.cps else p.doseRate)))

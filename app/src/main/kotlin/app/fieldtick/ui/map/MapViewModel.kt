@@ -253,6 +253,8 @@ class MapViewModel(
             if (!la.isFinite() || !lo.isFinite()) return null
             // Poor fixes smear the track and the heat grid.
             if ((accuracyM ?: 0f) > MAX_TRACK_ACCURACY_M) return null
+            // An unknown dose rate (NaN from the detector) has no colour: drawing it as "calm" would look all clear.
+            if (!doseRateMicroSvH.isFinite() || doseRateMicroSvH < 0) return null
             return MapTrackPoint(la, lo, doseRateMicroSvH, levelOf(doseRateMicroSvH, alarm), elapsedMs)
         }
 

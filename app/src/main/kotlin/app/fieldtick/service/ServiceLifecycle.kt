@@ -17,16 +17,29 @@ internal class WakeLockRenewal(private val intervalMs: Long, startMs: Long) {
 }
 
 /**
- * Whether the service may stop when a survey stop finished. A stop takes a while (recording flush, the watch's
- * session-ended frame); a start that arrives meanwhile must keep the service, and anything else — an alarm
- * acknowledgement, a repeated stop — must not keep a foreground service without a survey alive.
- * Main thread only (both [RadiacodeService.onStartCommand] and the stop completion run there).
+ * Whether the service may stop after a survey stop. A stop takes a while (recording flush, the watch's
+ * session-ended frame); a survey start that arrives meanwhile must keep the service, and anything else — an
+ * alarm acknowledgement, a repeated stop — must not keep a foreground service without a survey alive.
+ *
+ * The service asks [shouldFinish] when the stop completes **and** on every later command, then calls
+ * `stopSelfResult(latestStartId)`: a command issued but not yet delivered makes that fail, and its delivery
+ * asks again (so a start is never lost and an acknowledgement never leaves a zombie service).
+ * Main thread only (both `onStartCommand` and the stop completion run there).
  */
 internal class StopGate {
+    private var stopPending = false
+    private var stopDone = false
     private var startedSinceStop = false
 
     fun onStopRequested() {
+        stopPending = true
+        stopDone = false
         startedSinceStop = false
+    }
+
+    /** The engine finished the stop (recording closed, watch told). */
+    fun onStopCompleted() {
+        stopDone = true
     }
 
     /** A survey start reached the service (not an acknowledgement or a stop). */
@@ -34,5 +47,10 @@ internal class StopGate {
         startedSinceStop = true
     }
 
-    fun shouldStop(engineRunning: Boolean): Boolean = !startedSinceStop && !engineRunning
+    fun shouldFinish(engineRunning: Boolean): Boolean = stopPending && stopDone && !startedSinceStop && !engineRunning
+
+    /** The service is stopping. */
+    fun onFinished() {
+        stopPending = false
+    }
 }

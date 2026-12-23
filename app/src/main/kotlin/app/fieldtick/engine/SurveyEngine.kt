@@ -424,7 +424,18 @@ class SurveyEngine(
     }
 
     private fun enableAudioInternal() {
-        if (!running || audioStarted) return
+        if (!running) return
+        if (audioStarted) {
+            // Started, but its output died (the render loop gave up): a user-visible moment may restart it.
+            if (_state.value.health.audio != AudioProblem.OUTPUT_DEAD) return
+            log("audio output not running: restarting it")
+            try {
+                audio.stop()
+            } catch (e: Exception) {
+                log("audio stop failed: ${e.message}")
+            }
+            audioStarted = false
+        }
         audioStarted = true
         try {
             audio.start()
@@ -504,14 +515,8 @@ class SurveyEngine(
         val snap = last ?: return
         lastDataElapsed = now
         currentSnap = snap
-        runAlarms(clock.elapsedMs())
-        audio.onReading(
-            AudioReading(
-                elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
-                doseRateMicroSvH = snap.doseRateMicroSvH.knownOrNull(), backgroundRatio = snap.smoothedRatio ?: snap.ratio,
-                trend = snap.trend, sessionDoseMicroSv = sessionDose,
-            ),
-        )
+        // Publish the reading first: whatever fails below must not freeze the value shown (UI, notification, watch)
+        // while the freshness stamp above says data is flowing.
         _state.update {
             it.copy(
                 reading = snap.toLive(), sessionDoseMicroSv = sessionDose, history = history.points(),
@@ -521,6 +526,18 @@ class SurveyEngine(
                     result = snap.rock?.result ?: it.rock.result,
                 ) else it.rock,
             )
+        }
+        runAlarms(clock.elapsedMs())
+        try {
+            audio.onReading(
+                AudioReading(
+                    elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
+                    doseRateMicroSvH = snap.doseRateMicroSvH.knownOrNull(), backgroundRatio = snap.smoothedRatio ?: snap.ratio,
+                    trend = snap.trend, sessionDoseMicroSv = sessionDose,
+                ),
+            )
+        } catch (e: Exception) {
+            log("audio reading failed: ${e.javaClass.simpleName}: ${e.message}")
         }
         publishBackground()
     }
@@ -711,7 +728,7 @@ class SurveyEngine(
                 val now = clock.elapsedMs()
                 if (lastAlarmUpdate == Long.MIN_VALUE || now - lastAlarmUpdate >= tuning.alarmTickMs - 100) runAlarms(now)
                 val age = dataAgeMs(now)
-                val stale = readingStale(now)
+                val stale = readingStale(now, _state.value.reading)
                 _state.update { it.copy(link = it.link.copy(dataAgeMs = age, readingStale = stale)) }
             }
             guarded("health check") { checkHealth(clock.elapsedMs()) }
@@ -798,19 +815,19 @@ class SurveyEngine(
     }
 
     /**
-     * The latest reading is too old to show as live, judged by its own sample time (defence in depth: this
-     * doesn't depend on the watchdog bookkeeping in [onSamples]/[DeviceSession]). False before the first reading.
+     * The reading presented ([r], from [SurveyState.reading]) is too old to show as live, judged by its own sample
+     * time (defence in depth: this doesn't depend on the watchdog bookkeeping in [onSamples]/[DeviceSession]).
+     * False before the first reading.
      */
-    private fun readingStale(now: Long): Boolean {
-        if (!running) return false
-        val r = currentSnap ?: return false
+    private fun readingStale(now: Long, r: LiveReading?): Boolean {
+        if (!running || r == null) return false
         return now - r.elapsedMs - device.pausedMsSince(r.elapsedMs, now) >= settings.alarm.noDataWarnMs
     }
 
     private fun buildFrame(s: SurveyState): LiveFrame {
         val r = s.reading
         // A CONNECTED link whose reading is old is not live: older watch builds then show "no data" too.
-        val link = if (s.link.state == LinkState.CONNECTED && readingStale(clock.elapsedMs())) LinkState.NO_DATA else s.link.state
+        val link = if (s.link.state == LinkState.CONNECTED && readingStale(clock.elapsedMs(), r)) LinkState.NO_DATA else s.link.state
         return LiveFrame(
             timestampMs = r?.wallMs ?: clock.wallMs(),
             doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,

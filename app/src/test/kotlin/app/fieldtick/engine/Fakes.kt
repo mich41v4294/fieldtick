@@ -41,7 +41,12 @@ class FakeAudio : AudioPort {
     override fun start() { started++; status.value = status.value.copy(running = true) }
     override fun stop() { stopped++; status.value = status.value.copy(running = false) }
     override fun applyConfig(config: AudioConfig, unit: DoseRateUnit) { this.config = config }
-    override fun onReading(r: AudioReading) { readings += r }
+    /** Makes [onReading] throw (a broken audio path must not freeze the displayed reading). */
+    var failReadings = false
+    override fun onReading(r: AudioReading) {
+        if (failReadings) throw IllegalStateException("audio broken")
+        readings += r
+    }
     override fun onAlert(a: AudioAlert) { alerts += a }
     override fun announceNow(): Boolean { announces++; return true }
     override fun setMuted(muted: Boolean) { mutedNow = muted; status.value = status.value.copy(muted = muted) }

@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
+import app.fieldtick.engine.AudioProblem
 import app.fieldtick.service.RadiacodeService
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
@@ -52,7 +53,10 @@ class MainActivity : ComponentActivity() {
         // A survey started in the background (CDM presence, restart) waits for a visible moment to start audio:
         // opening the app is that moment.
         val s = app.graph.state.value
-        if (s.isRunning && s.audio.backgroundAudioBlocked) app.graph.commands.enableAudio()
+        // So is a dead audio output (the engine restarts it then).
+        if (s.isRunning && (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD)) {
+            app.graph.commands.enableAudio()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

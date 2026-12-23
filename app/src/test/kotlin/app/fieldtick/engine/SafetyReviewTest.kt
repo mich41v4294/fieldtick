@@ -132,6 +132,21 @@ class SafetyReviewTest {
         assertThat(h.watch.frames.last().link).isEqualTo(LinkState.CONNECTED)
     }
 
+    /** An exception after the freshness stamp (here: the audio path) must not freeze the value shown as live. */
+    @Test
+    fun failingAudioDoesNotFreezeTheDisplayedReading() = runTest {
+        val h = H(this)
+        h.start()
+        h.advance(5_000)
+        h.audio.failReadings = true
+        val before = h.state.reading!!.elapsedMs
+        h.advance(10_000)
+        assertThat(h.state.reading!!.elapsedMs).isGreaterThan(before + 8_000)
+        assertThat(h.state.link.readingStale).isFalse()
+        assertThat(h.watch.frames.last().link).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.log.any { "audio reading failed" in it }).isTrue()
+    }
+
     // ---- #2 NaN dose -------------------------------------------------------------------------------
 
     /** An active dose-rate WARNING, then the dose channel turns NaN: the alarm holds, nothing says "back to normal". */
@@ -231,6 +246,26 @@ class SafetyReviewTest {
         h.advance(10_000)
         assertThat(h.state.health.audio).isEqualTo(AudioProblem.SPEECH_FAILED)
         assertThat(h.audioNotices()).hasSize(2)
+    }
+
+    /** "Audio off – open FieldTick" must lead somewhere: opening the app restarts a dead output. */
+    @Test
+    fun enablingAudioRestartsADeadOutput() = runTest {
+        val h = H(this)
+        h.start()
+        h.advance(5_000)
+        assertThat(h.audio.started).isEqualTo(1)
+        h.engine.enableAudio()
+        h.advance(100)
+        assertThat(h.audio.started).isEqualTo(1) // healthy: nothing to do
+        h.audio.status.value = h.audio.status.value.copy(running = false)
+        h.advance(10_000)
+        assertThat(h.state.health.audio).isEqualTo(AudioProblem.OUTPUT_DEAD)
+        h.engine.enableAudio()
+        h.advance(2_000)
+        assertThat(h.audio.stopped).isEqualTo(1)
+        assertThat(h.audio.started).isEqualTo(2)
+        assertThat(h.state.health.audio).isNull()
     }
 
     /** A NOTICE message would replace a WARNING slot on the watch: the audio notice waits until it's over. */

@@ -18,6 +18,7 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.MainActivity
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.engine.AudioProblem
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.WatchProblem
 import app.fieldtick.engine.android.AndroidAlarmNotifier
@@ -46,9 +47,12 @@ class RadiacodeService : LifecycleService() {
     private var inForeground = false
     private var locationTypeHeld = false
     private val stopGate = StopGate()
+    /** The newest start id delivered (every command, whatever its action). */
+    private var latestStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        latestStartId = startId
         val engine = app.graph.engine
         when (intent?.action) {
             ACTION_STOP -> {
@@ -57,6 +61,8 @@ class RadiacodeService : LifecycleService() {
             }
             ACTION_ACK -> {
                 engine.acknowledgeAlarms()
+                // Delivered while a survey stop was finishing: that stop may complete now.
+                maybeFinishStop()
                 if (!inForeground) stopSelf()
                 return if (inForeground) START_STICKY else START_NOT_STICKY
             }
@@ -155,16 +161,24 @@ class RadiacodeService : LifecycleService() {
         val job = app.graph.engine.stopSurvey()
         job.invokeOnCompletion {
             mainHandler.post {
-                // A newer survey start (user tapped Start again) keeps the service. Anything else that arrived
-                // meanwhile (an alarm acknowledgement, another stop) must not: stopSelfResult(capturedId) would fail
-                // then and leave a foreground service without a survey.
-                if (stopGate.shouldStop(app.graph.engine.isRunning)) {
-                    notifJob?.cancel()
-                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    inForeground = false
-                    stopSelf()
-                }
+                stopGate.onStopCompleted()
+                maybeFinishStop()
             }
+        }
+    }
+
+    /**
+     * Ends the service after a completed survey stop, unless a survey start arrived meanwhile. Uses the newest
+     * delivered start id: a command issued but not delivered yet makes stopSelfResult fail, and its delivery
+     * calls this again (an acknowledgement) or keeps the service (a start) — see [StopGate].
+     */
+    private fun maybeFinishStop() {
+        if (!stopGate.shouldFinish(app.graph.engine.isRunning)) return
+        if (stopSelfResult(latestStartId)) {
+            stopGate.onFinished()
+            notifJob?.cancel()
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            inForeground = false
         }
     }
 
@@ -217,8 +231,9 @@ class RadiacodeService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
             .addAction(0, getString(R.string.ft_notif_stop), stop)
-        if (s.audio.backgroundAudioBlocked) {
-            // Via the activity: audio (and the location FGS type) may only start from a visible context.
+        if (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD) {
+            // Via the activity: audio (and the location FGS type) may only start from a visible context. Also
+            // restarts an output that died.
             val enable = PendingIntent.getActivity(
                 this, 3,
                 MainActivity.openLiveIntent(this).setAction(ACTION_ENABLE_AUDIO),

@@ -162,4 +162,13 @@ class FmtTest {
         assertThat(Fmt.age(180_000)).isEqualTo("3 min")
         assertThat(Fmt.age(3 * 3_600_000L)).isEqualTo("3 h")
     }
+
+    /** An unknown dose (NaN, from a detector whose dose channel failed) breaks the sparkline. */
+    @Test fun unknownValuesBreakTheLine() {
+        val pts = listOf(
+            SparkPoint(0, 0.2f, 20f), SparkPoint(1_000, Float.NaN, 21f), SparkPoint(2_000, 0.3f, 22f), SparkPoint(3_000, 0.3f, 22f),
+        )
+        assertThat(pts.finiteRuns { it.doseRate }.map { r -> r.map { it.tMs } }).containsExactly(listOf(0L), listOf(2_000L, 3_000L)).inOrder()
+        assertThat(pts.finiteRuns { it.cps }).hasSize(1)
+    }
 }

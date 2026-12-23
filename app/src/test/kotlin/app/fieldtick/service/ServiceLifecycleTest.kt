@@ -18,22 +18,37 @@ class ServiceLifecycleTest {
         assertThat(r.due(20 * 60 * 60_000L, surveyRunning = false)).isFalse()
     }
 
-    @Test fun serviceStopsAfterTheStopEvenIfAnAckArrivedMeanwhile() {
+    @Test fun serviceFinishesOnlyAfterTheStopCompleted() {
+        val g = StopGate()
+        assertThat(g.shouldFinish(engineRunning = false)).isFalse() // no stop requested
+        g.onStopRequested()
+        assertThat(g.shouldFinish(engineRunning = false)).isFalse() // still flushing the recording / telling the watch
+        g.onStopCompleted()
+        assertThat(g.shouldFinish(engineRunning = false)).isTrue()
+        g.onFinished()
+        assertThat(g.shouldFinish(engineRunning = false)).isFalse()
+    }
+
+    @Test fun anAckDuringTheStopDoesNotKeepTheService() {
         val g = StopGate()
         g.onStopRequested()
-        // An ACTION_ACK during the stop bumps the start id (stopSelfResult(oldId) would then fail) but is no start.
-        assertThat(g.shouldStop(engineRunning = false)).isTrue()
+        // An ACTION_ACK during the stop (a command, but no start): the completion — or the ack's own delivery,
+        // if stopSelfResult raced it — still finishes the service.
+        g.onStopCompleted()
+        assertThat(g.shouldFinish(engineRunning = false)).isTrue()
     }
 
     @Test fun aStartDuringTheStopKeepsTheService() {
         val g = StopGate()
         g.onStopRequested()
         g.onStartRequested()
-        assertThat(g.shouldStop(engineRunning = false)).isFalse()
+        g.onStopCompleted()
+        assertThat(g.shouldFinish(engineRunning = false)).isFalse()
         // The next stop resets it.
         g.onStopRequested()
-        assertThat(g.shouldStop(engineRunning = false)).isTrue()
+        g.onStopCompleted()
+        assertThat(g.shouldFinish(engineRunning = false)).isTrue()
         // And a running engine is never left without its service.
-        assertThat(g.shouldStop(engineRunning = true)).isFalse()
+        assertThat(g.shouldFinish(engineRunning = true)).isFalse()
     }
 }

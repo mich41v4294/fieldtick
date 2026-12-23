@@ -1245,6 +1245,13 @@ class SurveyEngine(
         val final = result
         val protocol = rockProtocol
         val bgCapturedAt = rockBackgroundCapturedAt
+        // Take this measurement's baseline now and invalidate a late baseline read: a new measurement started while
+        // this one is still saving (wizard "Repeat") must neither lose its own baseline nor lend it to this one.
+        val baseline = rockBaseline
+        rockBaseline = null
+        val saveToken = ++rockToken
+        /** Still the latest measurement: its results may go into [SurveyState.rock]. */
+        fun current() = rockToken == saveToken
         // Spectrum not known yet: no SPECTRUM_MISSING until the read has been tried.
         val firstAssessment = protocol?.let { RockProtocol.assess(it, final, bgCapturedAt, spectrumSaved = null) }
         _state.update {
@@ -1284,11 +1291,11 @@ class SurveyEngine(
                 ).withProtocol(protocol, firstAssessment, final, bgCapturedAt)
                 val rockId = store.saveRock(m)
                 recorder?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.wallMs())
-                _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId, savedFindCreated = findCreated)) }
+                if (current()) _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId, savedFindCreated = findCreated)) }
                 log("rock measurement saved (id $rockId, find $findId)")
-                val rockSpectrum = if (protocol?.supportsSpectrum == false) null else saveRockSpectrum(final, findId)
+                val rockSpectrum = if (protocol?.supportsSpectrum == false) null else saveRockSpectrum(final, findId, baseline)
                 val spectrumId = rockSpectrum?.id
-                _state.update { it.copy(rock = it.rock.copy(savedSpectrumId = spectrumId)) }
+                if (current()) _state.update { it.copy(rock = it.rock.copy(savedSpectrumId = spectrumId)) }
                 if (protocol != null) {
                     // Only a rock-only (baseline-subtracted) spectrum describes this rock.
                     val rockOnly = rockSpectrum?.takeIf { it.rockOnly && it.id != null }
@@ -1296,18 +1303,21 @@ class SurveyEngine(
                     val assessment = RockProtocol.assess(protocol, final, bgCapturedAt, spectrumSaved = rockOnly != null)
                     runSafe { store.updateRock(m.copy(id = rockId).withProtocol(protocol, assessment, final, bgCapturedAt).withHint(hint, rockOnly?.spectrum, spectrumId)) }
                         .onFailure { log("updating rock protocol data failed: ${it.message}") }
-                    _state.update { it.copy(rock = it.rock.copy(assessment = assessment, hint = hint, spectrumPending = false)) }
+                    if (current()) _state.update { it.copy(rock = it.rock.copy(assessment = assessment, hint = hint, spectrumPending = false)) }
                     log("standard rock measurement: compliant=${assessment.compliant} flags=${assessment.flags}")
                     runCatching { audio.onRockPrompt(RockPrompt.DONE) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 log("saving rock measurement failed: ${e.message}")
-                _state.update { it.copy(rock = it.rock.copy(error = texts.rockNotSaved(e.message ?: e.javaClass.simpleName))) }
+                if (current()) _state.update { it.copy(rock = it.rock.copy(error = texts.rockNotSaved(e.message ?: e.javaClass.simpleName))) }
             } finally {
-                rockSaving = false
-                rockProtocol = null
-                _state.update { if (it.rock.spectrumPending) it.copy(rock = it.rock.copy(spectrumPending = false)) else it }
+                // A measurement started meanwhile owns these now.
+                if (current()) {
+                    rockSaving = false
+                    rockProtocol = null
+                    _state.update { if (it.rock.spectrumPending) it.copy(rock = it.rock.copy(spectrumPending = false)) else it }
+                }
             }
         }
     }
@@ -1385,12 +1395,9 @@ class SurveyEngine(
     /** A rock spectrum as stored ([id] null when saving failed); [rockOnly] = baseline-subtracted. */
     private class RockSpectrum(val id: Long?, val spectrum: Spectrum, val rockOnly: Boolean)
 
-    private suspend fun saveRockSpectrum(r: RockResult, findId: Long?): RockSpectrum? {
+    private suspend fun saveRockSpectrum(r: RockResult, findId: Long?, base: Spectrum?): RockSpectrum? {
         val end = runSafe { device.call("rock spectrum", bulk = true) { it.readSpectrum() } }
             .onFailure { log("rock spectrum not read: ${it.message}") }.getOrNull() ?: return null
-        val base = rockBaseline
-        rockBaseline = null
-        rockToken++
         val sp = spectrumDiff(end, base)
         // Without a usable baseline this is everything since the detector's last spectrum reset.
         val rockOnly = sp !== end

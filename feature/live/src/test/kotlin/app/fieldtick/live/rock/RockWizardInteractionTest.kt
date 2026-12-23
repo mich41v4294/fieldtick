@@ -100,11 +100,19 @@ class RockWizardInteractionTest {
         compose.onNodeWithText("Counted under 3 min").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Repeat differs by −27 % — placement not reproducible").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Reading spectrum…").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Repeat placement").performClick()
+        // No repeat while the previous spectrum is still being read.
+        compose.onNodeWithText("Repeat placement").assertIsNotEnabled()
         compose.onNodeWithText("Photo & note").performClick()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Discard").performClick()
-        assertThat(r.calls).containsExactly("repeat", "find", "done", "discard").inOrder()
+        assertThat(r.calls).containsExactly("find", "done", "discard").inOrder()
+    }
+
+    @Test
+    fun repeatAfterSpectrumIsSaved() {
+        val r = show(RockWizardSamples.result())
+        compose.onNodeWithText("Repeat placement").performClick()
+        assertThat(r.calls).containsExactly("repeat")
     }
 
     @Test

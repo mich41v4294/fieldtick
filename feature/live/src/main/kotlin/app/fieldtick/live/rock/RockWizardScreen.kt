@@ -226,12 +226,14 @@ private fun BottomActions(state: RockWizardUiState, actions: RockWizardActions) 
                         modifier = Modifier.weight(1.4f).heightIn(min = touch),
                     ) {
                         Icon(Icons.Rounded.Stop, null, Modifier.size(ButtonDefaults.IconSize))
-                        Text(stringResource(R.string.rw_stop_early), Modifier.padding(start = 8.dp))
+                        // Past the protocol time stopping is fine ("Stop"); before it, it makes the result non-standard.
+                        val done = !state.warmingUp && state.accumulatedMs >= state.targetMs
+                        Text(stringResource(if (done) R.string.rw_stop else R.string.rw_stop_early), Modifier.padding(start = 8.dp))
                     }
                 }
                 WizardStep.RESULT -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = actions::onRepeat, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch), enabled = state.connected) {
+                        OutlinedButton(onClick = actions::onRepeat, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch), enabled = state.connected && state.result?.spectrumPending != true) {
                             Icon(Icons.Rounded.Replay, null, Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.rw_repeat), Modifier.padding(start = 6.dp), textAlign = TextAlign.Center)
                         }

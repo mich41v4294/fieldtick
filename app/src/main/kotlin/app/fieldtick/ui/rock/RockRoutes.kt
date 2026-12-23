@@ -56,7 +56,7 @@ private fun factory(app: FieldTickApp, rankText: (Int, Int) -> String) = viewMod
             commands = g.commands,
             settings = g.settings,
             records = object : RockWizardRecords {
-                override suspend fun standardRank(rockId: Long) = g.dataAsync().rocks.rank(rockId, onlyCompliant = true)
+                override suspend fun standardRank(rockId: Long, geometry: String) = g.dataAsync().rocks.rank(rockId, onlyCompliant = true, geometry = geometry)
                 override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) =
                     live.discardRock(rockId, findId, spectrumId, startedAtWallMs)
             },

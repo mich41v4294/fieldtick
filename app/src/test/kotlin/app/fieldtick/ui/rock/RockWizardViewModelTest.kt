@@ -46,7 +46,8 @@ class RockWizardViewModelTest {
     }
     private val discarded = mutableListOf<Long?>()
     private val records = object : RockWizardRecords {
-        override suspend fun standardRank(rockId: Long) = 1 to 3
+        val rankedGeometries = mutableListOf<String>()
+        override suspend fun standardRank(rockId: Long, geometry: String): Pair<Int, Int> { rankedGeometries += geometry; return 1 to 3 }
         override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) { discarded += rockId }
     }
 
@@ -84,6 +85,10 @@ class RockWizardViewModelTest {
 
         vm.onCaptureBackground()
         assertThat(base.calls).contains("captureBackground")
+        // A reading arrives before the engine reports the capture: that is not "capture finished".
+        survey.update { it.copy(reading = it.reading!!.copy(cps = 19.0)) }
+        testScheduler.advanceUntilIdle()
+        assertThat(vm.state.value.step).isEqualTo(WizardStep.BACKGROUND)
         survey.update { it.copy(background = it.background.copy(captureProgress = 0.5f, captureMeanCps = 17.0)) }
         testScheduler.advanceUntilIdle()
         assertThat(vm.state.value.backgroundCapture).isEqualTo(0.5f)
@@ -129,6 +134,7 @@ class RockWizardViewModelTest {
         assertThat(r.flags).containsExactly(WizardFlag.NOT_BAGGED)
         assertThat(r.spectrumPending).isTrue()
         assertThat(r.rankText).isEqualTo("#1 of 3")
+        assertThat(records.rankedGeometries).containsExactly("OUTCROP")
         assertThat(r.saved).isTrue()
     }
 

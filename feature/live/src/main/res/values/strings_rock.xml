@@ -132,4 +132,5 @@
     <string name="rh_fig_specimen">Sensor mark on the hottest spot of the bagged specimen</string>
     <string name="rh_fig_outcrop">Detector flat on a large rock face</string>
     <string name="rh_start">Start a standard measurement</string>
+    <string name="rw_stop">Stop</string>
 </resources>

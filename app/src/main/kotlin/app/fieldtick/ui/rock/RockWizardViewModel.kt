@@ -41,8 +41,8 @@ import kotlinx.coroutines.launch
 
 /** Persistence the wizard needs beyond the engine. */
 interface RockWizardRecords {
-    /** 1-based rank of [rockId] among standard (compliant) measurements, and how many there are. */
-    suspend fun standardRank(rockId: Long): Pair<Int, Int>?
+    /** 1-based rank of [rockId] among standard (compliant) measurements of the same [geometry], and how many there are. */
+    suspend fun standardRank(rockId: Long, geometry: String): Pair<Int, Int>?
 
     /** Deletes a discarded measurement, its spectrum and the find the engine created for it (if untouched). */
     suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long)
@@ -87,6 +87,8 @@ class RockWizardViewModel(
         val peakRatio: Double? = null,
         /** The capture started from the wizard is running (advance when it completes). */
         val capturing: Boolean = false,
+        /** The engine has reported that capture as running (before that, "no progress" doesn't mean "finished"). */
+        val sawCapture: Boolean = false,
         /** The engine has reported this run's measurement as running (an older result must not end the step). */
         val sawRunning: Boolean = false,
         val repeatOf: Pair<Long, ComparableScore>? = null,
@@ -109,6 +111,10 @@ class RockWizardViewModel(
     }
 
     override fun onCleared() {
+        // Closed while counting (e.g. tab re-selected): the Live sheet doesn't show standard measurements, so
+        // don't leave one running unseen.
+        val rock = surveyState.value.rock
+        if (rock.running && rock.protocol != null) commands.cancelRockMeasurement()
         commands.armRockProtocol(null)
         super.onCleared()
     }
@@ -130,8 +136,9 @@ class RockWizardViewModel(
             }
         }
         // A capture started here finished → background is fresh → go on to the search.
-        if (l.step == WizardStep.BACKGROUND && l.capturing && s.background.captureProgress == null) {
-            local.update { it.copy(capturing = false) }
+        if (l.capturing && !l.sawCapture && s.background.captureProgress != null) local.update { it.copy(sawCapture = true) }
+        if (l.step == WizardStep.BACKGROUND && l.capturing && l.sawCapture && s.background.captureProgress == null) {
+            local.update { it.copy(capturing = false, sawCapture = false) }
             if (backgroundCheck(s) == BackgroundCheck.OK) {
                 commands.speakRockPrompt(RockPrompt.BACKGROUND_DONE)
                 goSearch()
@@ -154,7 +161,8 @@ class RockWizardViewModel(
         if (now.step == WizardStep.RESULT && id != null && rock.assessment?.compliant == true && now.rank?.first != id) {
             local.update { it.copy(rank = id to (0 to 0)) }
             viewModelScope.launch {
-                val r = runCatching { records.standardRank(id) }.getOrNull() ?: return@launch
+                val geometry = (rock.protocol?.geometry ?: RockGeometry.SPECIMEN).name
+                val r = runCatching { records.standardRank(id, geometry) }.getOrNull() ?: return@launch
                 local.update { it.copy(rank = id to r) }
             }
         }
@@ -299,7 +307,7 @@ class RockWizardViewModel(
     override fun onCaptureBackground() {
         commands.captureBackground()
         commands.speakRockPrompt(RockPrompt.BACKGROUND_START)
-        local.update { it.copy(capturing = true) }
+        local.update { it.copy(capturing = true, sawCapture = false) }
     }
 
     override fun onCancelBackground() {

@@ -125,4 +125,5 @@
     <string name="rh_fig_specimen">Značka senzora na najaktívnejšom mieste vzorky vo vrecku</string>
     <string name="rh_fig_outcrop">Detektor naplocho na veľkej skale</string>
     <string name="rh_start">Spustiť štandardné meranie</string>
+    <string name="rw_stop">Ukončiť</string>
 </resources>

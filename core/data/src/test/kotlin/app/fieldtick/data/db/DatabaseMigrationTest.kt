@@ -92,6 +92,9 @@ class DatabaseMigrationTest {
                 assertThat(room.rockDao().get(q)!!.compliant).isFalse()
                 assertThat(room.rockDao().rankingSnapshot(onlyCompliant = true).map { it.id }).containsExactly(id)
                 assertThat(room.rockDao().rankingSnapshot(onlyCompliant = false).map { it.id }).containsExactly(q, id).inOrder()
+                val outcrop = room.rockDao().insert(DaoTest.rock(score = 9.0).copy(protocolVersion = 1, compliant = true, geometry = "OUTCROP"))
+                assertThat(room.rockDao().rankingSnapshot(onlyCompliant = true, geometry = "SPECIMEN").map { it.id }).containsExactly(id)
+                assertThat(room.rockDao().rankingSnapshot(onlyCompliant = true, geometry = "OUTCROP").map { it.id }).containsExactly(outcrop)
             }
         } finally {
             room.close()

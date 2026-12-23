@@ -138,7 +138,8 @@ In simulation (`RockProtocolTest`): there were no false alarms across 10 runs at
 ### 3.9 Comparing across detectors and people
 - The ranking key is net µSv/h at contact from **standard** measurements, with ±1σ.
 - Two finds are called different only when they differ by > 2σ_combined. When the detector models differ, a 15 % cross-device systematic is added (it matches the ±15 % dose-rate spec).
-- Specimens and outcrops are separate geometries. The UI marks the geometry, so specimens and outcrops are not compared with each other.
+- Specimens and outcrops are separate geometries. The leaderboard ranks standard measurements in two sections ("Hand specimens", "Outcrops"), each with its own ranks. The wizard's "#n of N" counts only measurements of the same geometry, and every row is labelled with its geometry.
+- **Gap:** the find-vs-find Compare view does not yet warn when the two geometries differ.
 
 ---
 

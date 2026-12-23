@@ -376,6 +376,33 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun repeatStartedWhileThePreviousIsStillSavingKeepsItsProtocol() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.startStandardRockMeasurement(RockProtocolSetup())
+        h.field.cps = 300.0
+        h.advance(40_000)
+        // Stop, and start the repeat at once: the first save (find, rock, spectrum read) is still in flight.
+        h.engine.finishRockMeasurement()
+        h.engine.startStandardRockMeasurement(RockProtocolSetup(repeatOfRockId = 1))
+        h.advance(500)
+        assertThat(h.state.rock.running).isTrue()
+        assertThat(h.state.rock.protocol?.repeatOfRockId).isEqualTo(1L)
+        h.advance(5_000)
+        // The first save finishing must not clear the running repeat's protocol.
+        assertThat(h.state.rock.protocol?.repeatOfRockId).isEqualTo(1L)
+        h.advance(30_000)
+        h.engine.finishRockMeasurement()
+        h.advance(5_000)
+        assertThat(h.store.rocks).hasSize(2)
+        assertThat(h.store.rocks.map { it.protocolVersion }).containsExactly(1, 1)
+        assertThat(h.store.rocks[1].repeatOfRockId).isEqualTo(1L)
+        // Each has its own rock-only spectrum.
+        assertThat(h.store.spectra).hasSize(2)
+        assertThat(h.store.rocks.map { it.spectrumId }).containsExactly(1L, 2L)
+    }
+
+    @Test
     fun watchRockButtonStartsStandardMeasurementWhileWizardIsArmed() = runTest {
         val h = Harness(this)
         h.startWithBackground()

@@ -125,4 +125,5 @@
     <string name="rh_fig_specimen">Značka senzoru na nejaktivnějším místě vzorku v sáčku</string>
     <string name="rh_fig_outcrop">Detektor naplocho na velké skále</string>
     <string name="rh_start">Spustit standardní měření</string>
+    <string name="rw_stop">Ukončit</string>
 </resources>

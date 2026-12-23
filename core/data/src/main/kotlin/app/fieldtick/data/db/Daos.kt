@@ -215,9 +215,15 @@ interface RockDao {
 
     @Query("SELECT COUNT(*) FROM rock_measurements") suspend fun count(): Int
 
-    /** 1-based rank of [id] by score among measurements with a known background (optionally only standard ones). */
-    @Query("SELECT * FROM rock_measurements WHERE (:onlyCompliant = 0 OR compliant = 1) ORDER BY backgroundKnown DESC, score DESC, wallMs DESC")
-    suspend fun rankingSnapshot(onlyCompliant: Boolean): List<RockMeasurement>
+    /**
+     * Measurements in leaderboard order (known background first, then score), optionally only standard ones and only
+     * one protocol geometry ([geometry] null = all).
+     */
+    @Query(
+        "SELECT * FROM rock_measurements WHERE (:onlyCompliant = 0 OR compliant = 1) AND (:geometry IS NULL OR geometry = :geometry) " +
+            "ORDER BY backgroundKnown DESC, score DESC, wallMs DESC",
+    )
+    suspend fun rankingSnapshot(onlyCompliant: Boolean, geometry: String? = null): List<RockMeasurement>
 }
 
 @Dao

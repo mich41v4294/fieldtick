@@ -209,6 +209,11 @@ class SurveyEngine(
     private var audioBadKind: AudioProblem? = null
     /** The watch was told about this audio episode ("Audio off"). */
     private var audioNoticeSent = false
+    /**
+     * TTS failed at least once since it was last ready. The announcer's `failed` flag drops back to false while it
+     * re-binds the engine (then fails again), so it alone flaps; this holds until speech is actually ready.
+     */
+    private var speechFailedSinceReady = false
     /** The watch problem last announced in the earbuds (null = none / restored). */
     private var announcedWatchProblem: WatchProblem? = null
     private val updates = Channel<DeviceUpdate>(Channel.UNLIMITED)
@@ -309,6 +314,7 @@ class SurveyEngine(
         watchOpenResult = null
         audioBadSince = 0L
         audioBadKind = null
+        speechFailedSinceReady = false
         audioNoticeSent = false
         announcedWatchProblem = null
         alarms.reset()
@@ -776,7 +782,8 @@ class SurveyEngine(
         val audioRaw = when {
             !audioStarted -> AudioProblem.BLOCKED_IN_BACKGROUND
             !a.running -> AudioProblem.OUTPUT_DEAD
-            a.ttsFailed -> AudioProblem.SPEECH_FAILED
+            // Failed, or re-binding after a failure: not ready for the whole grace counts, however the flag flaps.
+            !a.ttsReady && (a.ttsFailed || speechFailedSinceReady) -> AudioProblem.SPEECH_FAILED
             else -> null
         }
         if (audioRaw == null) {
@@ -932,6 +939,7 @@ class SurveyEngine(
 
     private fun onAudioStatus(a: AudioStatus) {
         lastAudioStatus = a
+        if (a.ttsReady) speechFailedSinceReady = false else if (a.ttsFailed) speechFailedSinceReady = true
         publishAudio()
     }
 

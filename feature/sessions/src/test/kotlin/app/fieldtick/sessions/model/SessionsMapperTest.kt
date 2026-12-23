@@ -113,6 +113,7 @@ class SessionsMapperTest {
         assertThat(ev("custom_thing").let { it.kind to it.detail }).isEqualTo(TimelineKind.OTHER to "custom_thing")
         assertThat(ev(EventKinds.BACKGROUND_CAPTURED, """{"microSvH":0.14}""").doseRate).isEqualTo(0.14)
         assertThat(ev(EventKinds.RECOVERED).kind).isEqualTo(TimelineKind.RECOVERED)
+        assertThat(ev(EventKinds.RESUMED).kind).isEqualTo(TimelineKind.RESUMED)
     }
 
     @Test fun shareTextBlursAndHandlesMissingPositions() {

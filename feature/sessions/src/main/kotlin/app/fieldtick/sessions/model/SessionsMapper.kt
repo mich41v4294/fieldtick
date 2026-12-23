@@ -179,6 +179,7 @@ object SessionsMapper {
             EventKinds.FIND -> TimelineKind.FIND
             EventKinds.NOTE -> TimelineKind.NOTE
             EventKinds.RECOVERED -> TimelineKind.RECOVERED
+            EventKinds.RESUMED -> TimelineKind.RESUMED
             "hotspot" -> TimelineKind.HOTSPOT
             "rock" -> TimelineKind.ROCK
             else -> TimelineKind.OTHER

@@ -171,7 +171,7 @@ data class FindsUiState(
 )
 
 /** Kinds of timeline entries in a session. */
-enum class TimelineKind { ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, ROCK, OTHER }
+enum class TimelineKind { ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, RESUMED, ROCK, OTHER }
 
 /** One event of the session timeline. */
 @Immutable

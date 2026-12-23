@@ -681,6 +681,18 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - Background-spectrum edits made anywhere apply to isotope hints at once.
 - Settings › Alarms › Test also vibrates the watch, over `/fieldtick/alarm_test`, without touching its alarm state.
 - The Live screen warns, with a deep link to fix it, when alarm notifications are blocked.
+- **A failure never looks like "all clear"** (safety review, 2026-12-23):
+  - only accepted samples (finite count rate) count as fresh data, in the engine and in `DeviceSession`;
+  - an unknown dose rate is carried as unknown ("–"), never 0, and freezes the dose-rate rules;
+  - a reading older than the no-data warning is not shown as live (notification, watch frame link → NO_DATA; the
+    watch also ages the reading by when `timestampMs` last changed);
+  - bulk commands hold off the watchdogs for at most 10 s;
+  - audio blocked/dead or TTS failed for 8 s → one "Audio off – open FieldTick" NOTICE on the watch per episode;
+    an expected watch that stops receiving (30 s) or whose guard didn't arm is announced in the earbuds; both are
+    listed in the ongoing notification;
+  - the watch's "phone silent" alarm snoozes for 2 min when acknowledged; the guard auto-stops only after 2 h of
+    silence, with a distinct final buzz and a notification;
+  - the audio render loop restarts after a crash (bounded); the session wake lock is renewed hourly.
 
 **Needs on-device verification** (phone, RC-110 and watch)
 - **Protocol and units:** µSv/h matches the detector screen. Measure the DATA_BUF record mix and rate, and collect captures as fixtures.

@@ -6,4 +6,5 @@
     <string name="st_rocks_hidden_non_standard">%1$d non-standard measurement(s) hidden</string>
     <string name="st_rocks_show_all">Show all</string>
     <string name="st_rock_help">How to measure a rock</string>
+    <string name="st_rocks_no_standard_title">No standard measurements yet</string>
 </resources>

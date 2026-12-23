@@ -6,4 +6,5 @@
     <string name="st_rocks_hidden_non_standard">Skrytá nestandardní měření: %1$d</string>
     <string name="st_rocks_show_all">Zobrazit vše</string>
     <string name="st_rock_help">Jak měřit kámen</string>
+    <string name="st_rocks_no_standard_title">Zatím žádná standardní měření</string>
 </resources>

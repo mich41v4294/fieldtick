@@ -118,7 +118,7 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
                 rocks.isEmpty() && hidden > 0 -> item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
                         Icons.Rounded.Verified,
-                        stringResource(R.string.st_rocks_empty_title),
+                        stringResource(R.string.st_rocks_no_standard_title),
                         stringResource(R.string.st_rocks_hidden_non_standard, hidden),
                         action = { TextButton(onClick = { actions.onOnlyStandardChange(false) }) { Text(stringResource(R.string.st_rocks_show_all)) } },
                     )

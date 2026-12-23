@@ -35,6 +35,15 @@ class SessionsMapperTest {
         assertThat(SessionsMapper.header(session).maxRatio!!).isWithin(1e-9).of(12.0)
     }
 
+    @Test fun protocolFieldsMapToStandardBadge() {
+        val quick = SessionsMapper.rock(rock(77.0, 1.0, 0.05, 10.0).copy(compliant = true))
+        assertThat(quick.compliant).isFalse() // compliant without a protocol version is not trusted
+        val std = SessionsMapper.rock(rock(77.0, 1.0, 0.05, 10.0).copy(protocolVersion = 1, compliant = true, geometry = "OUTCROP"))
+        assertThat(std.compliant).isTrue()
+        assertThat(std.protocolVersion).isEqualTo(1)
+        assertThat(std.geometry).isEqualTo("OUTCROP")
+    }
+
     private fun rock(k: Double, net: Double, sigma: Double, bg: Double, score: Double = net / k) = RockMeasurement(
         id = 5, findId = 9, wallMs = 0, durationS = 90.0, netCps = net, netCpsSigma = sigma, grossCps = net + bg,
         backgroundCps = bg, ratio = if (bg > 0) (net + bg) / bg else 0.0, contactMicroSvH = 1.0, peakCps = 0.0,

@@ -1,0 +1,300 @@
+package app.fieldtick.audio
+
+import android.content.Context
+import android.os.SystemClock
+import app.fieldtick.audio.media.HeadsetButtonController
+import app.fieldtick.audio.media.HeadsetButtonState
+import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.audio.speech.AnnouncementScheduler
+import app.fieldtick.audio.speech.PhraseBuilder
+import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.audio.synth.Earcon
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AudioConfig
+import app.fieldtick.model.DoseRateUnit
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The single entry point the app's foreground service uses for everything audible:
+ * ticks/tones ([AudioEngine]), speech ([Announcer]), earbud buttons
+ * ([HeadsetButtonController]) and the decision of when to speak ([AnnouncementScheduler]).
+ *
+ * ## Typical wiring (in the foreground service)
+ * ```
+ * val audio = AudioOutputs(this, settings.audio, settings.display.doseRateUnit,
+ *     onHeadsetGesture = { g -> if (g == HeadsetGesture.DOUBLE) markFind() })
+ * audio.start()                                   // survey session begins
+ * settingsFlow.collect { audio.applyConfig(it.audio, it.display.doseRateUnit) }
+ * signalFlow.collect { audio.onReading(it.toAudioReading()) }   // ~2 Hz
+ * alarmFlow.collect { audio.onAlert(it.toAudioAlert()) }        // on transitions only
+ * watchAnnounceRequests.collect { audio.announceNow() }
+ * audio.stop()                                    // session ends
+ * audio.release()                                 // service onDestroy
+ * ```
+ *
+ * ## Behaviour
+ * - Readings drive the synth immediately and periodic speech via the scheduler.
+ * - Alerts play an earcon, then speak after it (TTS lead-in silence = earcon length). Alerts
+ *   at level ≥ NOTICE and link losses flush other speech and hold periodic speech off until
+ *   they're done ([isSafety]). With [AudioConfig.alarmsOnPhoneSpeaker], safety alarms
+ *   ([isSpeakerWorthy]) also sound on the phone speaker at alarm volume.
+ * - Alert speech is spoken even when periodic announcements are disabled: it's a safety channel.
+ * - Speech self-ducks the ticks; music is ducked via transient audio focus.
+ * - Earbud single tap → [announceNow]; every gesture is also forwarded to `onHeadsetGesture`
+ *   (e.g. double tap = mark find). All of this needs [AudioConfig.headsetButtonAnnounces];
+ *   when it is off the media session is inactive and earbud buttons stay with music apps.
+ * - Phrases are built in the language the TTS engine actually speaks
+ *   ([AnnouncerState.resolvedLanguage]).
+ *
+ * ## Threading
+ * All methods are thread-safe (serialised by an internal lock). Callbacks
+ * (`onHeadsetGesture`) run on the main thread.
+ *
+ * @param clock monotonic clock, same base as [AudioReading.elapsedMs].
+ */
+class AudioOutputs(
+    context: Context,
+    config: AudioConfig = AudioConfig(),
+    unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
+    ttsEnginePackage: String? = null,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val onHeadsetGesture: (HeadsetGesture) -> Unit = {},
+) {
+    private val lock = Any()
+
+    /** Tick/tone output. */
+    val engine = AudioEngine(context)
+
+    /** Speech output. */
+    val announcer = Announcer(context, ttsEnginePackage)
+
+    /** Earbud buttons. */
+    val headset = HeadsetButtonController(
+        context,
+        ownMediaPlayers = { if (engine.state.value.running) 1 else 0 },
+        onGesture = ::onGesture,
+    )
+
+    private val scheduler = AnnouncementScheduler(config)
+    @Volatile private var config = config
+    private var pendingAlarmSpeech = 0
+    @Volatile private var unit = unit
+    private var lastReading: AudioReading? = null
+    private var sessionActive = false
+    private var released = false
+
+    val engineState: StateFlow<AudioEngineState> get() = engine.state
+    val announcerState: StateFlow<AnnouncerState> get() = announcer.state
+    val headsetState: StateFlow<HeadsetButtonState> get() = headset.state
+
+    init {
+        announcer.onSpeakingChanged = { speaking -> engine.setDucked(speaking) }
+        applyConfig(config, unit)
+    }
+
+    // ---- lifecycle -------------------------------------------------------------------------
+
+    /** Starts a survey session: ticks, earbud buttons, periodic speech. Idempotent. */
+    fun start(): Unit = synchronized(lock) {
+        check(!released) { "released" }
+        if (sessionActive) return
+        sessionActive = true
+        lastReading = null
+        pendingAlarmSpeech = 0
+        engine.start()
+        // With tap-to-announce off the session stays inactive, so taps go to music apps.
+        if (config.headsetButtonAnnounces) headset.activate()
+        scheduler.start(clock())
+    }
+
+    /** Ends the session: silence, speech stopped, buttons released to other apps. Idempotent. */
+    fun stop(): Unit = synchronized(lock) {
+        if (!sessionActive) return
+        sessionActive = false
+        headset.deactivate()
+        announcer.stop()
+        engine.stop()
+    }
+
+    /** Frees all resources (TTS, media session, audio threads). Can't be used afterwards. */
+    fun release(): Unit = synchronized(lock) {
+        if (released) return
+        stop()
+        engine.release()
+        headset.release()
+        announcer.shutdown()
+        released = true
+    }
+
+    /** Applies settings. Cheap; call on every settings change. */
+    fun applyConfig(config: AudioConfig, unit: DoseRateUnit): Unit = synchronized(lock) {
+        this.config = config
+        this.unit = unit
+        scheduler.config = config
+        engine.setMode(config.soundMode)
+        engine.setVolume(config.volume)
+        announcer.setSpeechRate(config.speechRate)
+        announcer.setLanguageTag(config.ttsLanguageTag)
+        if (sessionActive) {
+            if (config.headsetButtonAnnounces) headset.activate() else headset.deactivate()
+        }
+    }
+
+    // ---- inputs ----------------------------------------------------------------------------
+
+    /** A new live reading (~2 Hz). */
+    fun onReading(r: AudioReading): Unit = synchronized(lock) {
+        lastReading = r
+        // Outside a session the engine isn't rendering; queued input would play in a burst later.
+        if (!sessionActive) return
+        engine.update(r.cps, r.countsInInterval, r.intensity, r.intervalMs)
+        val spoken = r.toSpoken()
+        // With the headset gone (ticks suspended), don't chatter from the pocket speaker.
+        if (engine.state.value.ticksSuspended) return
+        if (scheduler.onReading(r.elapsedMs, spoken)) {
+            val items = config.announceItems
+            val u = unit
+            if (announcer.speak(SpeechPriority.PERIODIC) { lang -> PhraseBuilder(lang, u).reading(spoken, items) }) {
+                scheduler.markAnnounced(r.elapsedMs, spoken)
+            }
+        }
+    }
+
+    /** An alarm transition (raise, escalate, clear). Call once per transition, not per reading. */
+    fun onAlert(a: AudioAlert): Unit = synchronized(lock) {
+        val earcon = earconFor(a)
+        val safety = isSafety(a)
+        var leadIn = 0L
+        if (earcon != null && sessionActive) {
+            engine.playEarcon(earcon, alsoOnSpeaker = config.alarmsOnPhoneSpeaker && isSpeakerWorthy(a))
+            leadIn = engine.earconDurationMs(earcon) + EARCON_GAP_MS
+        }
+        val u = unit
+        val text = { lang: SpeechLanguage -> PhraseBuilder(lang, u).alert(a) }
+        val now = clock()
+        if (safety) {
+            // Counted, because a newer alert flushes an older one (whose onDone(false) then
+            // arrives while the newer is still pending).
+            pendingAlarmSpeech++
+            scheduler.alarmSpeechStarted(now)
+            announcer.speak(SpeechPriority.ALERT, leadIn, onDone = {
+                synchronized(lock) {
+                    pendingAlarmSpeech = maxOf(0, pendingAlarmSpeech - 1)
+                    if (pendingAlarmSpeech == 0) scheduler.alarmSpeechFinished(clock())
+                }
+            }, text = text)
+        } else {
+            scheduler.markOtherSpeech(now)
+            announcer.speak(SpeechPriority.REQUESTED, leadIn, text = text)
+        }
+    }
+
+    /**
+     * Speaks the current reading now (earbud tap, watch, phone button). Debounced.
+     * @return false if debounced or speech unavailable.
+     */
+    fun announceNow(): Boolean = synchronized(lock) {
+        val now = clock()
+        if (!scheduler.requestNow(now)) return false
+        val active = sessionActive
+        val fresh = lastReading?.takeIf { active && now - it.elapsedMs <= STALE_READING_MS }
+        val items = config.announceItems
+        val u = unit
+        val ok = announcer.speak(SpeechPriority.REQUESTED) { lang ->
+            val p = PhraseBuilder(lang, u)
+            when {
+                !active -> p.noDetector()
+                fresh == null -> p.reading(SpokenReading(), items) // "waiting for data"
+                else -> p.reading(fresh.toSpoken(), items)
+            }
+        }
+        // Only a reading the user actually heard becomes the reference for periodic changes.
+        if (ok && fresh != null) scheduler.markAnnounced(now, fresh.toSpoken())
+        ok
+    }
+
+    /** A find was marked: earcon plus a short confirmation. */
+    fun onFindMarked(number: Int? = null): Unit = synchronized(lock) {
+        if (sessionActive) engine.playEarcon(Earcon.FIND_MARKED)
+        scheduler.markOtherSpeech(clock())
+        val u = unit
+        announcer.speak(SpeechPriority.REQUESTED, engine.earconDurationMs(Earcon.FIND_MARKED) + EARCON_GAP_MS) { lang ->
+            PhraseBuilder(lang, u).findMarked(number)
+        }
+    }
+
+    /** Rock measurement progress, e.g. every 10 s while measuring. */
+    fun onRockProgress(elapsedS: Int, relErrPct: Double?): Unit = synchronized(lock) {
+        scheduler.markOtherSpeech(clock())
+        val u = unit
+        announcer.speak(SpeechPriority.REQUESTED) { lang -> PhraseBuilder(lang, u).rockProgress(elapsedS, relErrPct) }
+    }
+
+    /** Rock measurement settled: earcon plus the result. */
+    fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?): Unit = synchronized(lock) {
+        if (sessionActive) engine.playEarcon(Earcon.ROCK_SETTLED)
+        scheduler.markOtherSpeech(clock())
+        val u = unit
+        announcer.speak(SpeechPriority.REQUESTED, engine.earconDurationMs(Earcon.ROCK_SETTLED) + EARCON_GAP_MS) { lang ->
+            PhraseBuilder(lang, u).rockSettled(doseRateMicroSvH, backgroundRatio, relErrPct)
+        }
+    }
+
+    /** Mutes/unmutes ticks and tones (alarms always sound), with a confirming earcon. */
+    fun setMuted(muted: Boolean): Unit = synchronized(lock) {
+        if (muted == engine.isMuted) return
+        if (muted) engine.mute() else engine.unmute()
+        if (sessionActive) engine.playEarcon(if (muted) Earcon.MUTED else Earcon.UNMUTED)
+    }
+
+    val isMuted: Boolean get() = engine.isMuted
+
+    // ---- internals -------------------------------------------------------------------------
+
+    private fun onGesture(g: HeadsetGesture) {
+        if (g == HeadsetGesture.SINGLE && config.headsetButtonAnnounces) announceNow()
+        onHeadsetGesture(g)
+    }
+
+    companion object {
+        private const val EARCON_GAP_MS = 120L
+        private const val STALE_READING_MS = 5_000L
+
+        /**
+         * True for alerts that interrupt other speech and hold periodic speech off: everything
+         * at level ≥ NOTICE plus link problems; not the "all clear" kinds.
+         */
+        fun isSafety(a: AudioAlert): Boolean = when (a.kind) {
+            AlertKind.BACK_TO_NORMAL, AlertKind.CONNECTION_RESTORED -> false
+            AlertKind.NO_DATA, AlertKind.CONNECTION_LOST -> true
+            else -> a.level >= AlarmLevel.NOTICE
+        }
+
+        /**
+         * True for alerts that also go to the phone speaker when [AudioConfig.alarmsOnPhoneSpeaker]
+         * is on: radiation-safety and link-loss alarms, and anything at DANGER. Not finds
+         * (hotspot, × background), which matter only to the person listening.
+         */
+        fun isSpeakerWorthy(a: AudioAlert): Boolean = a.level == AlarmLevel.DANGER || when (a.kind) {
+            AlertKind.DOSE_RATE, AlertKind.RATE_OF_RISE, AlertKind.SESSION_DOSE,
+            AlertKind.CONNECTION_LOST, AlertKind.DEVICE_ALARM, AlertKind.DETECTOR_TEMPERATURE,
+            -> a.level >= AlarmLevel.NOTICE
+            else -> false
+        }
+
+        /** The earcon for an alert, or null for none. */
+        fun earconFor(a: AudioAlert): Earcon? = when (a.kind) {
+            AlertKind.HOTSPOT -> Earcon.HOTSPOT
+            AlertKind.NO_DATA, AlertKind.CONNECTION_LOST -> Earcon.CONNECTION_LOST
+            AlertKind.CONNECTION_RESTORED -> Earcon.CONNECTION_RESTORED
+            AlertKind.BACK_TO_NORMAL -> Earcon.BACK_TO_NORMAL
+            else -> when (a.level) {
+                AlarmLevel.NONE -> null
+                AlarmLevel.NOTICE -> Earcon.NOTICE
+                AlarmLevel.WARNING -> Earcon.WARNING
+                AlarmLevel.DANGER -> Earcon.DANGER
+                AlarmLevel.CONNECTION_LOST -> Earcon.CONNECTION_LOST
+            }
+        }
+    }
+}

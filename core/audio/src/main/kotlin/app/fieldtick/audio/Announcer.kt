@@ -172,6 +172,9 @@ class Announcer(
         val old: TextToSpeech?
         synchronized(lock) {
             if (shutDown || gen != generation) return
+            retryScheduled = false
+            // The engine answered after the init timeout (late onInit, same generation): keep the working engine.
+            if (ready) return
             Log.i(TAG, "re-binding TTS engine ${requestedEngine ?: "(default)"}")
             old = tts
             tts = null

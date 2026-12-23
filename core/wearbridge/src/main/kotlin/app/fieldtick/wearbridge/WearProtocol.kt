@@ -109,7 +109,8 @@ data class LiveFrame(
     val alarmAcknowledged: Boolean? = null,
     /**
      * r4: the phone's ticks/speech currently play on a headset (earbuds, wired, hearing aid) rather than the phone
-     * speaker. null = unknown (an older phone, or audio not running). The watch speaker then stays at alarms only,
+     * speaker. false also while the phone's audio isn't running (nothing to duplicate); null = unknown (an older
+     * phone build). The watch speaker then stays at alarms only,
      * so the user doesn't hear readings twice (see `WatchSpeakerRules` on the watch).
      */
     val phoneAudioOnHeadset: Boolean? = null,

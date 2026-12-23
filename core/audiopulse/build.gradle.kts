@@ -24,5 +24,7 @@ dependencies {
 
 tasks.test {
     maxHeapSize = "1g"
+    // The signal-level tests stream minutes of synthetic audio; run classes in parallel.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     testLogging { showStandardStreams = true }
 }

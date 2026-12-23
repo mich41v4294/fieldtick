@@ -163,6 +163,8 @@ class Speech(private val sampleRate: Int, private val level: Double, seed: Long 
     private var kind = 0 // 0 pause, 1 voiced, 2 fricative, 3 plosive
     private var f0 = 120.0
     private var phase = 0.0
+    private val weights = DoubleArray(31)
+    private var harmonics = 0
 
     override fun next(t: Double): Double {
         if (t >= segEnd) newSegment(t)
@@ -170,15 +172,17 @@ class Speech(private val sampleRate: Int, private val level: Double, seed: Long 
         return when (kind) {
             1 -> {
                 phase += 2 * PI * f0 * (1 + 0.05 * sin(2 * PI * 5 * t)) / sampleRate
-                var s = 0.0
-                for (h in 1..30) {
-                    val f = h * f0
-                    if (f > sampleRate * 0.45) break
-                    val formant = 1.0 / (1 + ((f - 600) / 250).let { it * it }) +
-                        0.6 / (1 + ((f - 1_500) / 300).let { it * it }) + 0.3 / (1 + ((f - 2_600) / 400).let { it * it })
-                    s += formant / h * sin(h * phase)
+                // sin(h·φ) by the Chebyshev recurrence: two multiplies per harmonic.
+                val c2 = 2 * cos(phase)
+                var sPrev = 0.0
+                var sCur = sin(phase)
+                var sum = 0.0
+                for (h in 1..harmonics) {
+                    sum += weights[h] * sCur
+                    val next = c2 * sCur - sPrev
+                    sPrev = sCur; sCur = next
                 }
-                level * sin(PI * u) * s
+                level * sin(PI * u) * sum
             }
             2 -> level * 0.5 * sin(PI * u) * hp.process(g.next().toFloat())
             3 -> level * 0.9 * exp(-u * 4) * g.next()
@@ -201,6 +205,14 @@ class Speech(private val sampleRate: Int, private val level: Double, seed: Long 
             else -> 0.008 + rnd.nextDouble() * 0.012
         }
         f0 = 100 + rnd.nextDouble() * 120
+        harmonics = 0
+        for (h in 1 until weights.size) {
+            val f = h * f0
+            if (f > sampleRate * 0.45) break
+            weights[h] = (1.0 / (1 + ((f - 600) / 250).let { it * it }) +
+                0.6 / (1 + ((f - 1_500) / 300).let { it * it }) + 0.3 / (1 + ((f - 2_600) / 400).let { it * it })) / h
+            harmonics = h
+        }
         segEnd = t + len
     }
 }

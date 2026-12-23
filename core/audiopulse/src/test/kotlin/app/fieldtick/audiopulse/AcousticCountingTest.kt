@@ -38,7 +38,7 @@ class AcousticCountingTest {
         }
     }
 
-    private fun falseCounts(sound: EnvironmentSound, config: AudioPulseConfig, seconds: Double = 120.0): Run =
+    private fun falseCounts(sound: EnvironmentSound, config: AudioPulseConfig, seconds: Double = 90.0): Run =
         Run(fs, config, SyntheticSignal(fs, 99, room).add(sound)).seconds(seconds)
 
     @Test

@@ -121,6 +121,28 @@ class DetectorApiTest {
     }
 
     @Test
+    fun deviceInformationIsReadBestEffort() = runTest {
+        val profile = NordicUart.profile("nus", withDeviceInformation = true)
+        val peripheral = object : SimulatedPeripheral {
+            override fun attach(link: PeripheralLink) {}
+            override suspend fun onWrite(characteristic: UUID, chunk: ByteArray) {}
+            override fun onRead(characteristic: UUID): ByteArray? = when (characteristic) {
+                DeviceInformation.FIRMWARE_REVISION -> "  2.1.7\u0000".toByteArray()
+                DeviceInformation.SERIAL_NUMBER -> "   ".toByteArray()
+                else -> null
+            }
+        }
+        val t = LoopbackGattTransport(profile, peripheral, peerAddress = "AA:BB", peerName = "Dev")
+        val dis = t.readDeviceInformation()
+        assertThat(dis.firmwareRevision).isEqualTo("2.1.7")
+        assertThat(dis.serialNumber).isNull()
+        assertThat(dis.modelNumber).isNull()
+        assertThat(t.peerAddress).isEqualTo("AA:BB")
+        // A profile without DIS reads nothing.
+        assertThat(LoopbackGattTransport(NordicUart.profile("x"), peripheral).readDeviceInformation().isEmpty).isTrue()
+    }
+
+    @Test
     fun devicePositionRejectsImpossibleCoordinates() {
         DevicePosition(50.08, 14.42)
         assertThat(runCatching { DevicePosition(91.0, 0.0) }.isFailure).isTrue()

@@ -94,6 +94,10 @@ object Vsfr {
     const val VIBRO_CTRL = 0x0530
     const val VIBRO_ON = 0x0531
     const val LEDS_CTRL = 0x0540
+    const val LED0_BRT = 0x0541
+    const val LED1_BRT = 0x0542
+    const val LED2_BRT = 0x0543
+    const val LED3_BRT = 0x0544
     const val LEDS_ON = 0x0545
     const val ALARM_MODE = 0x05E0
     const val PLAY_SIGNAL = 0x05E1

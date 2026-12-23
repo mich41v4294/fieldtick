@@ -66,8 +66,10 @@ data class DetectorDiagnostics(
 
 /**
  * Detector-side settings worth keeping across a firmware update (the vendor warns calibration and
- * thresholds may reset): energy calibration, alarm levels, sound/vibration/display settings.
- * Values are kept as strings keyed by stable ids so any driver can fill it.
+ * thresholds may reset) and as a "backup detector settings" file: display, sound/vibration, alarm
+ * levels, units, language, energy calibration and read-only vendor values. Values are canonical
+ * strings under [SettingKeys] so any driver can fill it; [settings] is the typed view.
+ * Restore with [DetectorCommand.RestoreSettings]; store/share with [toJson] / [fromJson].
  */
 data class DeviceSettingsSnapshot(
     val identity: DetectorIdentity,
@@ -80,6 +82,11 @@ data class DeviceSettingsSnapshot(
         (values.keys + after.values.keys).filter { values[it] != after.values[it] }
             .associateWith { values[it] to after.values[it] }
 
+    val settings: DetectorSettings get() = DetectorSettings.fromValues(values)
+
+    /** JSON backup file ([SettingsJson]). Leave the serial out when sharing publicly. */
+    fun toJson(includeSerial: Boolean = true): String = SettingsJson.encode(this, includeSerial)
+
     /** Plain-text export (stored locally / shared before an update). */
     fun toText(includeSerial: Boolean = true): String = buildString {
         appendLine("FieldTick detector settings snapshot")
@@ -89,6 +96,11 @@ data class DeviceSettingsSnapshot(
         identity.firmware.forEach { appendLine("firmware.${it.id}=${it.version}${it.build?.let { b -> " ($b)" } ?: ""}") }
         appendLine("takenAtWallMs=$takenAtWallMs")
         values.forEach { (k, v) -> appendLine("$k=$v") }
+    }
+
+    companion object {
+        /** Parses [toJson] output; IllegalArgumentException if it isn't a settings file. */
+        fun fromJson(text: String): DeviceSettingsSnapshot = SettingsJson.decode(text)
     }
 }
 

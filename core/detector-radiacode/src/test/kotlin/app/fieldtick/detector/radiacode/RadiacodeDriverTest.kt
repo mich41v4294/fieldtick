@@ -107,8 +107,9 @@ class RadiacodeDriverTest {
         assertThat(written.doseRateLevelsMicroSvH).containsExactly(0.5, 5.0).inOrder()
         assertThat(written.vibrationSources).containsExactly(AlertSource.DOSE_RATE_ALARM_1) // clicks never vibrate
         val after = c.execute(DetectorCommand.ReadSettingsSnapshot)
-        assertThat(before.diff(after).keys).containsAtLeast("reg.DR_LEV1_uR_h", "reg.DR_LEV2_uR_h", "reg.SOUND_CTRL")
-        assertThat(after.values["reg.CHN_TO_keV_A1"]).startsWith("2.34")
+        assertThat(before.diff(after).keys).containsAtLeast("alarm.dose_rate.1", "alarm.dose_rate.2", "sound.sources")
+        assertThat(after.values["calibration.a1"]).startsWith("2.3396")
+        assertThat(after.values["reg.SOUND_VOL"]).isEqualTo("3")
     }
 
     @Test

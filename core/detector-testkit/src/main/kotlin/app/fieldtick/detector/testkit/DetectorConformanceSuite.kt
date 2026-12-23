@@ -10,6 +10,9 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorStateException
+import app.fieldtick.detector.ConfirmationRequiredException
+import app.fieldtick.detector.DeviceSettingsSnapshot
+import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DriverEnvironment
@@ -244,6 +247,7 @@ abstract class DetectorConformanceSuite {
                 finite(e.accumulatedDoseMicroSv, "accumulated dose")
             }
             is DetectorEvent.DeviceAlarm -> req(true, Capability.DEVICE_ALARM_EVENTS, "device alarm")
+            is DetectorEvent.PoweredOffByUser -> req(true, Capability.POWER_OFF, "powered off by user")
             is DetectorEvent.DeviceNotice, is DetectorEvent.LinkDiagnostic -> Unit
         }
     }
@@ -292,6 +296,53 @@ abstract class DetectorConformanceSuite {
         c.job!!.cancel()
         assertWithMessage("stream failed: ${c.failure}").that(c.failure).isNull()
         assertWithMessage("readings continue after commands").that(c.readings.size).isGreaterThan(before)
+    }
+
+    @Test
+    fun destructiveCommandsNeedConfirmationAndSendNothingWithout() = conformanceTest {
+        val r = connected()
+        val caps = r.connection.capabilities!!
+        val loop = r.device.transport as? LoopbackGattTransport
+        for (cmd in DetectorCommand.destructiveSamples()) {
+            val writesBefore = loop?.writes?.size
+            val e = runCatching { r.connection.execute(cmd) }.exceptionOrNull()
+            if (caps.supports(cmd)) {
+                assertWithMessage("${cmd.name} unconfirmed").that(e).isInstanceOf(ConfirmationRequiredException::class.java)
+            } else {
+                assertWithMessage("${cmd.name} is not advertised").that(e).isInstanceOf(UnsupportedCapabilityException::class.java)
+            }
+            if (loop != null) assertWithMessage("${cmd.name} must not touch the link").that(loop.writes.size).isEqualTo(writesBefore)
+        }
+    }
+
+    @Test
+    fun powerOffEndsTheStreamNormally() = conformanceTest {
+        val r = connected()
+        assumeTrue(Capability.POWER_OFF in r.connection.capabilities!!)
+        val c = collect(r.connection)
+        advance(2_000)
+        val result = runCatching { r.connection.execute(DetectorCommand.PowerOff(confirm = true)) }
+        assertWithMessage("power off: ${result.exceptionOrNull()}").that(result.isSuccess).isTrue()
+        advance(5_000)
+        assertWithMessage("stream must complete normally, not fail: ${c.failure}").that(c.failure).isNull()
+        assertWithMessage("stream completed").that(c.job!!.isCompleted).isTrue()
+        assertThat(c.events.last()).isInstanceOf(DetectorEvent.PoweredOffByUser::class.java)
+        assertThat(c.events.count { it is DetectorEvent.PoweredOffByUser }).isEqualTo(1)
+        assertThat(runCatching { r.connection.execute(DetectorCommand.ReadFirmwareInfo) }.exceptionOrNull())
+            .isInstanceOf(DetectorStateException::class.java)
+    }
+
+    @Test
+    fun settingsBackupRoundTripsWhenAdvertised() = conformanceTest {
+        val r = connected()
+        assumeTrue(Capability.SETTINGS_BACKUP in r.connection.capabilities!!)
+        val settings = r.connection.execute(DetectorCommand.ReadDeviceSettings)
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, settings.toValues())
+        val back = DeviceSettingsSnapshot.fromJson(snap.toJson())
+        assertThat(back.values).isEqualTo(snap.values)
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(back))
+        assertWithMessage("restoring the current settings changes nothing: ${report.results}").that(report.written).isEqualTo(0)
+        assertThat(report.ok).isTrue()
     }
 
     @Test

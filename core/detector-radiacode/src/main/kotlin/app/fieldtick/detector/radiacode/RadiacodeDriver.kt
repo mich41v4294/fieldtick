@@ -84,6 +84,8 @@ class SimulatorDriver(
 class SimulatedRadiacodePeripheral(val sim: SimulatedRadiacode) : SimulatedPeripheral {
     override fun attach(link: PeripheralLink) {
         sim.setNotificationHandler { link.notify(RadiacodeGatt.NOTIFY_CHAR, it) }
+        // A switched-off detector takes its radio with it.
+        sim.onPowerOff = { link.disconnect("detector switched off") }
     }
 
     override suspend fun onWrite(characteristic: UUID, chunk: ByteArray) = sim.write(chunk)

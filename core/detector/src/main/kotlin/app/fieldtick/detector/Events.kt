@@ -72,6 +72,20 @@ sealed interface DetectorEvent {
         val text: String? = null,
     ) : DetectorEvent
 
+    /**
+     * The user turned the detector off from the app ([DetectorCommand.PowerOff]). Emitted once, as
+     * the last event: the stream then **completes normally** instead of failing with
+     * [DetectorLinkLostException]. The session must disarm its no-data watchdog and "connection
+     * lost" alarm for this link, must not auto-reconnect, and should disconnect the transport. The
+     * detector can only be switched on again with its own button.
+     */
+    data class PoweredOffByUser(
+        override val elapsedMs: Long,
+        override val wallMs: Long,
+        /** The detector acknowledged the command before the link dropped (false: it went silent first). */
+        val acknowledged: Boolean,
+    ) : DetectorEvent
+
     /** Link/decoder health, for diagnostics and the data watchdog; never an alarm by itself. */
     data class LinkDiagnostic(
         override val elapsedMs: Long,

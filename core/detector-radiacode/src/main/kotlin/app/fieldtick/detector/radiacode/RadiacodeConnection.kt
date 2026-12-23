@@ -17,6 +17,7 @@ import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceAlarmKind
 import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.detector.DeviceSettingsSnapshot
+import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.DiagnosticEntry
 import app.fieldtick.detector.DiagnosticKeys as K
 import app.fieldtick.detector.DiagnosticSection
@@ -72,8 +73,13 @@ import app.fieldtick.protocol.readSfrDirectory
 import app.fieldtick.protocol.readStatus
 import app.fieldtick.protocol.readTextMessage
 import app.fieldtick.protocol.readVsfrBatch
+import app.fieldtick.detector.PowerOffResult
+import app.fieldtick.protocol.DeviceConfig
+import app.fieldtick.protocol.powerOff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.math.roundToLong
@@ -94,6 +100,12 @@ class RadiacodeConnection(
     private val client = RadiacodeClient(RadiacodeTransportAdapter(transport)) { env.log(it) }
     private val stamper = ReadingStamper(POLL_MS)
     private var firmware: FirmwareVersion? = null
+    /** Serialises whole commands (a settings write never lands between the reads of a snapshot); polls don't take it. */
+    private val opLock = Mutex()
+    private var settings: RadiacodeSettings? = null
+    /** DEVICE_ON = 0 went out (or is going out): link loss is the expected outcome, not a failure. */
+    @Volatile private var powerOffRequested = false
+    @Volatile private var powerOffAcknowledged = false
 
     // data-buffer statistics for the details screen
     private val recordCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
@@ -132,7 +144,9 @@ class RadiacodeConnection(
             simulated = simulated,
             storageKey = storageKey(id.serial),
         )
-        return HandshakeResult(identity, CAPABILITIES, RadiacodeModels.profileFor(model))
+        val spec = RadiacodeSpec.from(client.config)
+        settings = RadiacodeSettings(client, spec) { env.log(it) }
+        return HandshakeResult(identity, capabilitiesFor(spec), RadiacodeModels.profileFor(model))
     }
 
     private fun components(v: FirmwareVersion) = listOf(
@@ -144,7 +158,9 @@ class RadiacodeConnection(
 
     override fun events(): Flow<DetectorEvent> = flow {
         var failures = 0
+        suspend fun poweredOff() = emit(DetectorEvent.PoweredOffByUser(env.clock.elapsedMs(), env.clock.wallMs(), powerOffAcknowledged))
         while (true) {
+            if (powerOffRequested && (poweredOffByUser || abortReason != null)) { poweredOff(); return@flow }
             checkUsable()
             val started = env.clock.elapsedMs()
             try {
@@ -162,8 +178,13 @@ class RadiacodeConnection(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LinkLostException) {
+                if (powerOffRequested) { poweredOff(); return@flow }
                 throw translate(e)
+            } catch (e: DetectorLinkLostException) {
+                if (powerOffRequested) { poweredOff(); return@flow }
+                throw e
             } catch (e: ProtocolException) {
+                if (powerOffRequested) { poweredOff(); return@flow }
                 checkUsable()
                 failures++
                 emit(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED, "poll $failures failed: ${e.message}"))
@@ -242,79 +263,90 @@ class RadiacodeConnection(
     // ---- commands -------------------------------------------------------------------------------
 
     @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.LocatorBeep -> client.playLocatorSignal() as R
-        is DetectorCommand.SyncTime -> client.setLocalTime(command.localTime) as R
-        DetectorCommand.ResetDose ->
-            Framing.requireOk(client.execute(Cmd.WR_VIRT_SFR, ByteWriter(4).i32(Vsfr.DOSE_RESET).toByteArray()), "dose reset") as R
-        DetectorCommand.ResetSpectrum -> client.resetSpectrum() as R
-        is DetectorCommand.ReadSpectrum -> client.readSpectrum(command.accumulated).let {
-            DetectorSpectrum(it.counts, it.durationS, listOf(it.a0, it.a1, it.a2), command.accumulated)
-        } as R
-        is DetectorCommand.SetSoundEnabled -> client.setSoundEnabled(command.on) as R
-        is DetectorCommand.SetVibrationEnabled -> client.setVibrationEnabled(command.on) as R
-        is DetectorCommand.SetAlertSources -> {
-            command.sound?.let { client.setSoundEvents(maskOf(it)) }
-            command.vibration?.let { client.setVibrationEvents(maskOf(it)) }
-            Unit as R
-        }
-        is DetectorCommand.SetDisplay -> {
-            command.brightness?.let { require(it in 0..9) { "brightness must be 0..9" }; client.writeVsfr(Vsfr.DISP_BRT, it) }
-            command.autoOffS?.let {
-                val code = AUTO_OFF.indexOf(it)
-                require(code >= 0) { "auto-off must be one of $AUTO_OFF s" }
-                client.writeVsfr(Vsfr.DISP_OFF_TIME, code)
+    override suspend fun <R> perform(command: DetectorCommand<R>): R = opLock.withLock {
+        checkUsable()
+        val st = settings!!
+        when (command) {
+            DetectorCommand.LocatorBeep -> client.playLocatorSignal() as R
+            is DetectorCommand.SyncTime -> client.setLocalTime(command.localTime) as R
+            DetectorCommand.ResetDose ->
+                Framing.requireOk(client.execute(Cmd.WR_VIRT_SFR, ByteWriter(4).i32(Vsfr.DOSE_RESET).toByteArray()), "dose reset") as R
+            DetectorCommand.ResetSpectrum -> client.resetSpectrum() as R
+            is DetectorCommand.ReadSpectrum -> client.readSpectrum(command.accumulated).let {
+                DetectorSpectrum(it.counts, it.durationS, listOf(it.a0, it.a1, it.a2), command.accumulated)
+            } as R
+            is DetectorCommand.SetSoundEnabled -> st.apply(mapOf(SettingKeys.SOUND_ON to SettingKeys.fmt(command.on))) as R
+            is DetectorCommand.SetVibrationEnabled -> st.apply(mapOf(SettingKeys.VIBRATION_ON to SettingKeys.fmt(command.on))) as R
+            is DetectorCommand.SetAlertSources -> st.apply(buildMap {
+                command.sound?.let { put(SettingKeys.SOUND_SOURCES, SettingKeys.fmt(it)) }
+                command.vibration?.let { put(SettingKeys.VIBRATION_SOURCES, SettingKeys.fmt(it)) }
+            }) as R
+            is DetectorCommand.SetDisplay -> st.apply(buildMap {
+                command.brightness?.let { put(SettingKeys.DISPLAY_BRIGHTNESS, it.toString()) }
+                command.autoOffS?.let { put(SettingKeys.DISPLAY_AUTO_OFF_S, it.toString()) }
+                command.orientation?.let { put(SettingKeys.DISPLAY_ORIENTATION, it.name) }
+                command.on?.let { put(SettingKeys.DISPLAY_ON, SettingKeys.fmt(it)) }
+                command.backlightOn?.let { put(SettingKeys.DISPLAY_BACKLIGHT, SettingKeys.fmt(it)) }
+            }) as R
+            DetectorCommand.ReadDeviceAlarms -> st.read().alarms() as R
+            is DetectorCommand.WriteDeviceAlarms -> {
+                st.apply(alarmPatch(command.settings))
+                st.read().alarms() as R
             }
-            Unit as R
+            is DetectorCommand.SetDeviceUnits -> st.apply(buildMap {
+                command.dose?.let { put(SettingKeys.UNITS_DOSE, it.name) }
+                command.countRate?.let { put(SettingKeys.UNITS_COUNT_RATE, it.name) }
+            }) as R
+            is DetectorCommand.SetDeviceLanguage -> st.apply(mapOf(SettingKeys.LANGUAGE to command.language)) as R
+            DetectorCommand.ReadDeviceSettings -> st.read() as R
+            is DetectorCommand.RestoreSettings -> st.restore(command, identity!!) as R
+            is DetectorCommand.PowerOff -> powerOffNow() as R
+            is DetectorCommand.WriteRegister -> st.writeRegister(command.address, command.value) as R
+            is DetectorCommand.ReadDiagnostics -> diagnostics(command.experimental) as R
+            DetectorCommand.ReadFirmwareInfo -> firmwareInfo(mutableListOf()) as R
+            DetectorCommand.ReadRegisters -> registers().first as R
+            DetectorCommand.ReadConfigurationText -> client.readConfigurationText() as R
+            DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), st.read().toValues()) as R
         }
-        DetectorCommand.ReadDeviceAlarms -> readAlarms() as R
-        is DetectorCommand.WriteDeviceAlarms -> writeAlarms(command.settings) as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics(command.experimental) as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo(mutableListOf()) as R
-        DetectorCommand.ReadRegisters -> registers().first as R
-        DetectorCommand.ReadConfigurationText -> client.readConfigurationText() as R
-        DetectorCommand.ReadSettingsSnapshot -> snapshot() as R
     }
 
-    private fun maskOf(s: Set<AlertSource>): Int = s.fold(0) { m, a -> m or (1 shl a.ordinal) }
-    private fun sourcesOf(mask: Long): Set<AlertSource> = AlertSource.entries.filterTo(LinkedHashSet()) { mask and (1L shl it.ordinal) != 0L }
-
-    private val alarmIds = listOf(
-        Vsfr.DR_LEV1_uR_h, Vsfr.DR_LEV2_uR_h, Vsfr.CR_LEV1_cp10s, Vsfr.CR_LEV2_cp10s, Vsfr.DS_LEV1_uR, Vsfr.DS_LEV2_uR,
-        Vsfr.SOUND_ON, Vsfr.VIBRO_ON, Vsfr.SOUND_CTRL, Vsfr.VIBRO_CTRL,
-    )
-
-    private suspend fun readAlarms(): DeviceAlarmSettings {
-        val v = client.readVsfrBatch(alarmIds)
-        fun pair(a: Long?, b: Long?, f: (Long) -> Double) = if (a != null && b != null) listOf(f(a), f(b)) else null
-        return DeviceAlarmSettings(
-            doseRateLevelsMicroSvH = pair(v[0], v[1]) { Units.microRHToMicroSvH(it.toDouble()) },
-            countRateLevelsCps = pair(v[2], v[3]) { it / 10.0 },
-            doseLevelsMicroSv = pair(v[4], v[5]) { it / 100.0 },
-            soundOn = v[6]?.let { (it and 0xFF) != 0L },
-            vibrationOn = v[7]?.let { (it and 0xFF) != 0L },
-            soundSources = v[8]?.let { sourcesOf(it and 0xFFFF) },
-            vibrationSources = v[9]?.let { sourcesOf(it and 0xFF) },
-        )
+    private fun alarmPatch(s: DeviceAlarmSettings): Map<String, String> = buildMap {
+        s.doseRateLevelsMicroSvH?.take(2)?.forEachIndexed { i, v -> put(SettingKeys.doseRateAlarm(i + 1), SettingKeys.fmt(v)) }
+        s.doseLevelsMicroSv?.take(2)?.forEachIndexed { i, v -> put(SettingKeys.doseAlarm(i + 1), SettingKeys.fmt(v)) }
+        s.countRateLevelsCps?.take(2)?.forEachIndexed { i, v -> put(SettingKeys.countRateAlarm(i + 1), SettingKeys.fmt(v)) }
+        s.soundSources?.let { put(SettingKeys.SOUND_SOURCES, SettingKeys.fmt(it)) }
+        s.vibrationSources?.let { put(SettingKeys.VIBRATION_SOURCES, SettingKeys.fmt(it)) }
+        s.soundOn?.let { put(SettingKeys.SOUND_ON, SettingKeys.fmt(it)) }
+        s.vibrationOn?.let { put(SettingKeys.VIBRATION_ON, SettingKeys.fmt(it)) }
     }
 
-    /** Levels first, then masks, then the enables, so the detector never beeps at stale levels; only changed registers are written. */
-    private suspend fun writeAlarms(s: DeviceAlarmSettings): DeviceAlarmSettings {
-        val before = client.readVsfrBatch(alarmIds)
-        val writes = ArrayList<Pair<Int, Long>>()
-        s.doseRateLevelsMicroSvH?.let { l -> l.take(2).forEachIndexed { i, x -> writes += alarmIds[i] to Units.microSvHToMicroRH(x).roundToLong().coerceIn(1, MAX_DR_LEVEL) } }
-        s.countRateLevelsCps?.let { l -> l.take(2).forEachIndexed { i, x -> writes += alarmIds[2 + i] to (x * 10).roundToLong().coerceAtLeast(1) } }
-        s.doseLevelsMicroSv?.let { l -> l.take(2).forEachIndexed { i, x -> writes += alarmIds[4 + i] to (x * 100).roundToLong().coerceAtLeast(1) } }
-        s.soundSources?.let { writes += Vsfr.SOUND_CTRL to maskOf(it).toLong() }
-        s.vibrationSources?.let { writes += Vsfr.VIBRO_CTRL to (maskOf(it) and CtrlBits.CLICKS.inv()).toLong() }
-        s.soundOn?.let { writes += Vsfr.SOUND_ON to if (it) 1L else 0L }
-        s.vibrationOn?.let { writes += Vsfr.VIBRO_ON to if (it) 1L else 0L }
-        for ((id, value) in writes) {
-            if (before[alarmIds.indexOf(id)] == value) continue
-            client.writeVsfr(id, value.toInt())
-            env.log("device: ${hex32(id)} ${before[alarmIds.indexOf(id)]} → $value")
+    /**
+     * DEVICE_ON = 0 (cdump `set_device_on(False)`). Units may switch off before replying, so a
+     * timeout or link loss afterwards counts as success; a refusal (retcode ≠ 1) is an error and
+     * leaves the connection usable.
+     */
+    private suspend fun powerOffNow(): PowerOffResult {
+        powerOffRequested = true
+        val acknowledged = try {
+            client.powerOff()
+            true
+        } catch (e: DeviceRejectedException) {
+            powerOffRequested = false
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LinkLostException) {
+            false
+        } catch (e: DetectorLinkLostException) {
+            false
+        } catch (e: ResponseTimeoutException) {
+            false
         }
-        return readAlarms()
+        powerOffAcknowledged = acknowledged
+        markPoweredOff()
+        env.log(if (acknowledged) "detector switched off (acknowledged)" else "detector switched off (link dropped before the reply)")
+        client.abort("detector switched off from the app")
+        return PowerOffResult(acknowledged)
     }
 
     // ---- verbose information ----------------------------------------------------------------------
@@ -470,19 +502,6 @@ class RadiacodeConnection(
         return DetectorDiagnostics(id, sections.filter { it.entries.isNotEmpty() }, fw, regs, config, env.clock.wallMs(), errors)
     }
 
-    private suspend fun snapshot(): DeviceSettingsSnapshot {
-        val names = listOf(
-            "CHN_TO_keV_A0", "CHN_TO_keV_A1", "CHN_TO_keV_A2", "DR_LEV1_uR_h", "DR_LEV2_uR_h", "CR_LEV1_cp10s", "CR_LEV2_cp10s",
-            "DS_LEV1_uR", "DS_LEV2_uR", "SOUND_ON", "VIBRO_ON", "SOUND_CTRL", "VIBRO_CTRL", "DISP_BRT", "DISP_OFF_TIME", "DISP_DIR",
-            "DISP_ON", "DISP_BACKLT_ON", "CPS_FILTER", "DEVICE_LANG", "DS_UNITS", "CR_UNITS", "USE_nSv_h",
-        )
-        val infos = names.mapNotNull { n -> VsfrCatalog.entries.firstOrNull { it.name == n } }
-        val values = client.readVsfrBatch(infos.map { it.address })
-        val map = LinkedHashMap<String, String>()
-        infos.zip(values).forEach { (info, raw) -> map["reg.${info.name}"] = raw?.let { RegisterReading(info, it).display } ?: "invalid" }
-        return DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), map)
-    }
-
     override suspend fun onClose() {
         client.abort("closed")
     }
@@ -490,25 +509,30 @@ class RadiacodeConnection(
     companion object {
         const val POLL_MS = 500L
         const val MAX_CONSECUTIVE_FAILURES = 3
-        private val AUTO_OFF = listOf(5, 10, 15, 30)
-        private const val MAX_DR_LEVEL = 1_000_000L
+        private val BASE_CAPABILITIES = setOf(
+            Capability.LIVE_COUNT_RATE, Capability.DOSE_RATE, Capability.DEVICE_UNCERTAINTY, Capability.ACCUMULATED_DOSE,
+            Capability.BATTERY, Capability.CHARGING_STATE, Capability.TEMPERATURE, Capability.DEVICE_ALARM_EVENTS,
+            Capability.SPECTRUM, Capability.SPECTRUM_ACCUMULATED, Capability.SPECTRUM_RESET, Capability.DOSE_RESET,
+            Capability.DEVICE_ALARM_LEVELS, Capability.SOUND_CONTROL, Capability.VIBRATION_CONTROL, Capability.ALERT_SOURCES,
+            Capability.DISPLAY_CONTROL, Capability.LOCATOR_BEEP, Capability.TIME_SYNC, Capability.DIAGNOSTICS,
+            Capability.FIRMWARE_INFO, Capability.REGISTER_BROWSER, Capability.RAW_CONFIG_TEXT, Capability.EXPERIMENTAL_READS,
+            Capability.RSSI, Capability.DEVICE_UNITS, Capability.DEVICE_LANGUAGE, Capability.SETTINGS_BACKUP,
+            Capability.ENERGY_CALIBRATION_WRITE, Capability.POWER_OFF, Capability.REGISTER_WRITE,
+        )
 
-        val CAPABILITIES = Capabilities(
-            supported = setOf(
-                Capability.LIVE_COUNT_RATE, Capability.DOSE_RATE, Capability.DEVICE_UNCERTAINTY, Capability.ACCUMULATED_DOSE,
-                Capability.BATTERY, Capability.CHARGING_STATE, Capability.TEMPERATURE, Capability.DEVICE_ALARM_EVENTS,
-                Capability.SPECTRUM, Capability.SPECTRUM_ACCUMULATED, Capability.SPECTRUM_RESET, Capability.DOSE_RESET,
-                Capability.DEVICE_ALARM_LEVELS, Capability.SOUND_CONTROL, Capability.VIBRATION_CONTROL, Capability.ALERT_SOURCES,
-                Capability.DISPLAY_CONTROL, Capability.LOCATOR_BEEP, Capability.TIME_SYNC, Capability.DIAGNOSTICS,
-                Capability.FIRMWARE_INFO, Capability.REGISTER_BROWSER, Capability.RAW_CONFIG_TEXT, Capability.EXPERIMENTAL_READS,
-                Capability.RSSI,
-            ),
+        internal fun capabilitiesFor(spec: RadiacodeSpec) = Capabilities(
+            supported = BASE_CAPABILITIES,
             nominalReadingIntervalMs = POLL_MS,
             spectrum = SpectrumInfo(channels = 1024, calibrationDegree = 2),
-            display = DisplaySpec(brightnessLevels = 0..9, autoOffChoicesS = AUTO_OFF),
+            display = spec.display,
             deviceAlarmLevels = 2,
             alertSources = AlertSource.entries.toSet(),
+            deviceAlarms = spec.alarms,
+            deviceLanguages = RadiacodeSettings.LANGUAGES,
         )
+
+        /** Capabilities with the bundled 4.15 limits; a connection reports the ones of its own device. */
+        val CAPABILITIES: Capabilities by lazy { capabilitiesFor(RadiacodeSpec.from(DeviceConfig.bundled415())) }
 
         private fun Double.finiteNonNeg(): Double? = takeIf { it.isFinite() }?.coerceAtLeast(0.0)
     }

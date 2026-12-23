@@ -95,9 +95,22 @@ enum class Capability {
     VIBRATION_CONTROL,
     /** Per-event sound/vibration sources (e.g. clicks off, alarms on). */
     ALERT_SOURCES,
+    /** [DetectorCommand.SetDisplay]; what exactly is switchable is in [Capabilities.display]. */
     DISPLAY_CONTROL,
     LOCATOR_BEEP,
     TIME_SYNC,
+    /** Units the detector shows on its own screen ([DetectorCommand.SetDeviceUnits]). */
+    DEVICE_UNITS,
+    /** The detector's menu language ([DetectorCommand.SetDeviceLanguage], [Capabilities.deviceLanguages]). */
+    DEVICE_LANGUAGE,
+    /** Typed settings read + restore ([DetectorCommand.ReadDeviceSettings], [DetectorCommand.RestoreSettings]). */
+    SETTINGS_BACKUP,
+    /** The energy calibration can be written back (only inside a confirmed [DetectorCommand.RestoreSettings]). */
+    ENERGY_CALIBRATION_WRITE,
+    /** Turn the detector off remotely ([DetectorCommand.PowerOff]). Turning it on remotely is never possible. */
+    POWER_OFF,
+    /** Developer-only raw register write ([DetectorCommand.WriteRegister]), allow-listed and confirmed. */
+    REGISTER_WRITE,
 
     // --- information
     DIAGNOSTICS,
@@ -117,9 +130,48 @@ data class SpectrumInfo(
     val calibrationDegree: Int = 2,
 )
 
+/** What [DetectorCommand.SetDisplay] accepts on this detector. Fields it doesn't list are refused. */
 data class DisplaySpec(
     val brightnessLevels: IntRange? = null,
+    /** Auto-off choices in seconds, in the device's own order. */
     val autoOffChoicesS: List<Int> = emptyList(),
+    /** Orientations the device accepts; empty = not switchable. */
+    val orientations: List<DisplayOrientation> = emptyList(),
+    /** The screen can be switched on/off now ([DetectorCommand.SetDisplay.on]); live state, not a setting. */
+    val screenSwitch: Boolean = false,
+    /** The backlight can be switched on/off now ([DetectorCommand.SetDisplay.backlightOn]); live state. */
+    val backlightSwitch: Boolean = false,
+)
+
+enum class DisplayOrientation { AUTO, RIGHT, LEFT }
+
+/** Dose unit the detector shows on its own screen. Stored alarm levels don't change with it. */
+enum class DoseUnit { SIEVERT, ROENTGEN }
+
+/** Count-rate unit the detector shows on its own screen. Stored alarm levels don't change with it. */
+enum class CountRateUnit { CPS, CPM }
+
+/** Allowed alarm-level range of one quantity, in app units, plus the device's factory defaults. */
+data class AlarmRange(
+    val min: Double,
+    val max: Double,
+    /** Smallest step the device stores (0.01 µSv/h for RadiaCode's µR/h registers). */
+    val resolution: Double,
+    val defaults: List<Double> = emptyList(),
+) {
+    init { require(min.isFinite() && max.isFinite() && min <= max && resolution > 0) { "bad alarm range $min..$max" } }
+    operator fun contains(v: Double): Boolean = v.isFinite() && v >= min - resolution / 2 && v <= max + resolution / 2
+}
+
+/**
+ * Limits for [DetectorCommand.WriteDeviceAlarms] in app units: dose rate µSv/h, dose µSv, count rate
+ * cps. Null = the device has no alarm for that quantity.
+ */
+data class DeviceAlarmSpec(
+    val levels: Int,
+    val doseRateMicroSvH: AlarmRange? = null,
+    val doseMicroSv: AlarmRange? = null,
+    val countRateCps: AlarmRange? = null,
 )
 
 /** Which [Capability]s a connected detector offers, plus their parameters. */
@@ -133,6 +185,10 @@ data class Capabilities(
     val deviceAlarmLevels: Int = 0,
     /** Alert sources the device can switch, for [DetectorCommand.SetAlertSources]. */
     val alertSources: Set<AlertSource> = emptySet(),
+    /** Ranges for [DetectorCommand.WriteDeviceAlarms]; null = not validated beyond > 0. */
+    val deviceAlarms: DeviceAlarmSpec? = null,
+    /** BCP-47 tags [DetectorCommand.SetDeviceLanguage] accepts (RadiaCode: "ru", "en"). */
+    val deviceLanguages: List<String> = emptyList(),
 ) {
     operator fun contains(c: Capability): Boolean = c in supported
     fun supports(command: DetectorCommand<*>): Boolean = supported.containsAll(command.requires)
@@ -163,7 +219,10 @@ class DetectorSpectrum(
     }
 }
 
-/** The detector's own alarm configuration. Null fields = unknown (read) / leave unchanged (write). */
+/**
+ * The detector's own alarm configuration. Null fields = unknown (read) / leave unchanged (write).
+ * Levels are in app units (µSv/h, µSv, cps) whatever unit the detector displays; index 0 = level 1.
+ */
 data class DeviceAlarmSettings(
     val doseRateLevelsMicroSvH: List<Double>? = null,
     val countRateLevelsCps: List<Double>? = null,

@@ -29,7 +29,7 @@ class FindsShotTest {
     }
 
     @Config(qualifiers = "cs-rCZ-w360dp-h800dp-xhdpi")
-    @Test fun leaderboard_cs_360() = rule.snap("finds_leaderboard_cs_360") {
+    @Test fun leaderboard_cs_360() = rule.snap("finds_leaderboard_cs_360", curated = true) {
         FindsScreen(FindsUiState(FakeData.finds, FindOrder.PEAK_DOSE), actions)
     }
 

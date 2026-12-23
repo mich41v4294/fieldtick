@@ -232,7 +232,7 @@ private fun ErrorBarPlot(cmp: FindComparison) {
                     val h = size.height
                     fun x(value: Double) = (value / (maxV * 1.08) * w).toFloat().coerceIn(0f, w)
                     drawRoundRect(track, Offset.Zero, Size(w, h), CornerRadius(h / 2))
-                    drawRoundRect(color, Offset.Zero, Size(x(v).coerceAtLeast(h), h), CornerRadius(h / 2))
+                    if (v > 0) drawRoundRect(color, Offset.Zero, Size(x(v).coerceAtLeast(h), h), CornerRadius(h / 2))
                     if (err > 0) {
                         val a = x(v - err)
                         val b = x(v + err)

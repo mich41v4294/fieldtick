@@ -168,7 +168,7 @@
     <string name="st_cmp_peak">Špička</string>
     <string name="st_cmp_sensitivity">%1$s · %2$s cps na µSv/h</string>
     <string name="st_cmp_fair_title">Férovo naprieč detektormi</string>
-    <string name="st_cmp_fair_body">Nálezy sa porovnávajú v µSv/h a násobkoch miestneho pozadia, nikdy v surových cps: RC-110 na tom istom mieste napočíta zhruba 2,5× viac než RC-103. Neistoty vychádzajú zo štatistiky počtu impulzov; „aktívnejší“ vyžaduje aspoň %1$s.</string>
+    <string name="st_cmp_fair_body">Nálezy sa porovnávajú v µSv/h a v násobkoch miestneho pozadia, nikdy v surových cps: RC-110 na rovnakom mieste napočíta asi 2,5× viac ako RC-103. Neistoty vychádzajú zo štatistiky početností a medzi rôznymi modelmi detektorov navyše z 15 %% neistoty kalibrácie; „aktívnejší“ vyžaduje aspoň %1$s.</string>
     <string name="st_cmp_cross_device">Rôzne detektory: %1$s vs %2$s</string>
 
     <!-- Find detail -->
@@ -233,6 +233,10 @@
     <string name="st_rocks_empty_body">Spustite režim kameňa na obrazovke Naživo a držte vzorku pri detektore, kým sa výsledok neustáli.</string>
     <string name="st_rock_unnamed">Kameň %1$s</string>
 
+    <string name="st_sum_measured">Merané</string>
+    <string name="st_sum_approx">cca ±%s m</string>
+    <string name="st_sum_hottest">Najaktívnejšie miesto</string>
+    <string name="st_card_no_photo">Bez fotky</string>
     <plurals name="st_finds_count">
         <item quantity="one">%d nález</item>
         <item quantity="few">%d nálezy</item>

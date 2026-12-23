@@ -39,7 +39,7 @@ class SessionDetailShotTest {
     }
 
     @Config(qualifiers = "w412dp-h900dp-xhdpi")
-    @Test fun detail_sunlight() = rule.snap("session_detail_sunlight", sunlight = true) {
+    @Test fun detail_sunlight() = rule.snap("session_detail_sunlight", curated = true, sunlight = true) {
         SessionDetailScreen(state, actions, mapSlot = { FakeMap(it) })
     }
 

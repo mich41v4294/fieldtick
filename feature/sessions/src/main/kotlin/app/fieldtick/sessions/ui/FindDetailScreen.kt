@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -122,7 +124,8 @@ interface FindDetailActions {
 
     /** Open [url] (Žhavá místa map); the summary is already on the clipboard. */
     fun onOpenUrl(url: String) {}
-    fun onExport(format: FindExportFormat, target: ExportTarget) {}
+    /** Export the find; apply `SharePrivacy.blurFind(find, blurMeters)` before writing (0 = exact). */
+    fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int) {}
     fun onNavigate() {}
     fun onOpenSpectrum(spectrumId: Long) {}
     fun onOpenSession(sessionId: Long) {}
@@ -176,7 +179,7 @@ fun FindDetailScreen(
                                         text = { Text(stringResource(R.string.st_export_find) + " · " + fmt.name) },
                                         leadingIcon = { Icon(Icons.Rounded.Route, null) },
                                         enabled = f.hasLocation,
-                                        onClick = { menu = false; actions.onExport(fmt, ExportTarget.SHARE) },
+                                        onClick = { menu = false; actions.onExport(fmt, ExportTarget.SHARE, state.blurMeters) },
                                     )
                                 }
                                 DropdownMenuItem(
@@ -283,7 +286,10 @@ private fun zhavaLabels() = ZhavaMista.Labels(
     find = stringResource(R.string.st_find_title),
     background = stringResource(R.string.st_background).lowercase(currentLocale()),
     device = stringResource(R.string.st_device),
+    measured = stringResource(R.string.st_sum_measured),
     location = stringResource(R.string.st_location),
+    approx = stringResource(R.string.st_sum_approx),
+    map = stringResource(R.string.st_map_title),
     note = stringResource(R.string.st_note),
 )
 
@@ -526,7 +532,10 @@ private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailAction
     SectionTitle(stringResource(R.string.st_privacy))
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.toggleable(value = !f.isPrivate, role = Role.Switch, onValueChange = { actions.onSetPrivate(!it) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(if (f.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -537,7 +546,7 @@ private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailAction
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = !f.isPrivate, onCheckedChange = { actions.onSetPrivate(!it) })
+                Switch(checked = !f.isPrivate, onCheckedChange = null)
             }
             Text(stringResource(R.string.st_blur_title), style = MaterialTheme.typography.labelLarge)
             BlurSelector(blurMeters, actions::onBlurChange)

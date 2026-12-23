@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.model.ExportTarget
@@ -149,6 +150,32 @@ class InteractionTest {
         rule.onNodeWithContentDescription("Share CSV spreadsheet").performClick()
         rule.onNodeWithContentDescription("Share GPX").assertIsNotEnabled()
         assertThat(got).containsExactly(SessionExportFormat.CSV to ExportTarget.SHARE)
+    }
+
+    @Test fun zhavaTrackExportGoesThroughBlurredCallback() {
+        val blurred = mutableListOf<Pair<SessionExportFormat, Int>>()
+        val exact = mutableListOf<SessionExportFormat>()
+        val actions = object : SessionDetailActions {
+            override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int) { blurred += format to blurMeters }
+            override fun onExport(format: SessionExportFormat, target: ExportTarget) { exact += format }
+        }
+        rule.setContent {
+            ShotFrame {
+                SessionDetailScreen(
+                    SessionDetailUiState(
+                        header = FakeData.jachymovHeader, chart = FakeData.chart, hottestLat = 50.37, hottestLon = 12.91,
+                        display = app.fieldtick.sessions.model.SessionsDisplay(defaultBlurMeters = 500),
+                    ),
+                    actions,
+                )
+            }
+        }
+        rule.onNodeWithText("Share to Žhavá místa").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("I have checked that this place may be published").performClick()
+        rule.onNodeWithText("1. Export the track (.rctrk)").performClick()
+        assertThat(blurred).containsExactly(SessionExportFormat.RCTRK to 500)
+        assertThat(exact).isEmpty()
     }
 
     @Test fun sessionDetailRendersAndChartIsDescribed() {

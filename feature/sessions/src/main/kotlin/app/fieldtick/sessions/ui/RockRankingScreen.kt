@@ -84,7 +84,9 @@ interface RockRankingActions {
 @Composable
 fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, modifier: Modifier = Modifier) {
     val rocks = remember(state.rocks, state.order, state.onlySettled) { Lists.sortRocks(state.rocks, state.order, state.onlySettled) }
-    val best = rocks.maxOfOrNull { barValue(it, state.order) } ?: 0.0
+    // Bars scale to the best *comparable* result: no-background rocks ("net" is really gross) don't set the scale.
+    val scaleSet = if (state.order == RockOrder.SCORE || state.order == RockOrder.NEWEST) rocks.filter { it.backgroundKnown }.ifEmpty { rocks } else rocks
+    val best = scaleSet.maxOfOrNull { barValue(it, state.order) } ?: 0.0
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),

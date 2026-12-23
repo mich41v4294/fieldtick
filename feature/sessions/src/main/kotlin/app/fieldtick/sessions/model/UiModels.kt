@@ -141,7 +141,8 @@ data class FindItem(
     val spectrumId: Long? = null,
     val level: AlarmLevel = AlarmLevel.NONE,
 ) {
-    val hasLocation: Boolean get() = lat != null && lon != null && lat.isFinite() && lon.isFinite()
+    val hasLocation: Boolean
+        get() = lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
     val coverPhoto: PhotoRef? get() = photos.firstOrNull()
 }
 

@@ -168,7 +168,7 @@
     <string name="st_cmp_peak">Peak</string>
     <string name="st_cmp_sensitivity">%1$s · %2$s cps per µSv/h</string>
     <string name="st_cmp_fair_title">Fair across detectors</string>
-    <string name="st_cmp_fair_body">Finds are compared in µSv/h and × local background, never in raw cps: an RC-110 counts about 2.5× more than an RC-103 in the same spot. Uncertainties come from counting statistics; “hotter” needs at least %1$s.</string>
+    <string name="st_cmp_fair_body">Finds are compared in µSv/h and × local background, never in raw cps: an RC-110 counts about 2.5× more than an RC-103 in the same spot. Uncertainties come from counting statistics, plus 15 %% calibration uncertainty between different detector models; “hotter” needs at least %1$s.</string>
     <string name="st_cmp_cross_device">Different detectors: %1$s vs %2$s</string>
 
     <!-- Find detail -->
@@ -233,6 +233,10 @@
     <string name="st_rocks_empty_body">Start rock mode on the Live screen and hold a sample to the detector until the result settles.</string>
     <string name="st_rock_unnamed">Rock %1$s</string>
 
+    <string name="st_sum_measured">Measured</string>
+    <string name="st_sum_approx">approx. ±%s m</string>
+    <string name="st_sum_hottest">Hottest point</string>
+    <string name="st_card_no_photo">No photo</string>
     <plurals name="st_finds_count">
         <item quantity="one">%d find</item>
         <item quantity="other">%d finds</item>

@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +109,9 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     var selected by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var showComparison by rememberSaveable { mutableStateOf(false) }
     val sorted = remember(state.finds, state.order) { Lists.sortFinds(state.finds, state.order) }
+    // Drop selections whose finds disappeared (deleted elsewhere).
+    val ids = remember(state.finds) { state.finds.mapTo(HashSet()) { it.id } }
+    LaunchedEffect(ids) { if (selected.any { it !in ids }) selected = selected.filter { it in ids } }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -177,7 +181,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                 val isSel = f.id in selected
                 FindCardRow(
                     find = f,
-                    rank = if (state.order == FindOrder.NEWEST) null else i + 1,
+                    rank = if (Lists.isRanked(f, state.order)) i + 1 else null,
                     display = state.display,
                     selecting = compareMode,
                     selected = isSel,
@@ -279,7 +283,7 @@ fun FindCardRow(
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
                 if (find.coverPhoto != null) {
-                    PhotoImage(find.coverPhoto, null, Modifier.size(96.dp).clip(MaterialTheme.shapes.large), maxSidePx = 300)
+                    PhotoImage(find.coverPhoto, null, Modifier.size(84.dp).clip(MaterialTheme.shapes.large), maxSidePx = 300)
                     if (find.photos.size > 1) {
                         Surface(
                             shape = MaterialTheme.shapes.small,
@@ -293,7 +297,7 @@ fun FindCardRow(
                         }
                     }
                 } else {
-                    Box(Modifier.size(96.dp).clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(84.dp).clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
                         Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxSize()) {}
                         LevelShape(find.level, size = 52.dp)
                     }

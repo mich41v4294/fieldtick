@@ -35,10 +35,10 @@ class SessionsMapperTest {
         assertThat(SessionsMapper.header(session).maxRatio!!).isWithin(1e-9).of(12.0)
     }
 
-    private fun rock(k: Double, net: Double, sigma: Double, bg: Double) = RockMeasurement(
+    private fun rock(k: Double, net: Double, sigma: Double, bg: Double, score: Double = net / k) = RockMeasurement(
         id = 5, findId = 9, wallMs = 0, durationS = 90.0, netCps = net, netCpsSigma = sigma, grossCps = net + bg,
         backgroundCps = bg, ratio = if (bg > 0) (net + bg) / bg else 0.0, contactMicroSvH = 1.0, peakCps = 0.0,
-        deviceModel = "RC-103", deviceSerial = "RC-103-1", cpsPerMicroSvH = k, settled = true, score = 1.0,
+        deviceModel = "RC-103", deviceSerial = "RC-103-1", cpsPerMicroSvH = k, settled = true, score = score,
     )
 
     @Test fun rockIsNormalisedBySensitivity() {
@@ -50,7 +50,15 @@ class SessionsMapperTest {
         assertThat(rc103.backgroundKnown).isTrue()
         assertThat(rc103.deviceModel).isEqualTo("RC-103")
         assertThat(rc110.significance).isWithin(1e-9).of(20.0)
-        val noBg = SessionsMapper.rock(rock(0.0, 10.0, 1.0, 0.0))
+        // The stored score (energy-compensated net µSv/h) wins over the Cs-137 cps conversion; σ scales with it.
+        val scored = SessionsMapper.rock(rock(77.0, 235.0, 5.0, 15.0, score = 1.85))
+        assertThat(scored.netMicroSvH).isWithin(1e-9).of(1.85)
+        assertThat(scored.netMicroSvHSigma).isWithin(1e-9).of(5.0 * 1.85 / 235.0)
+        // Ratio σ uses the conservative bound ratio·σnet/b.
+        assertThat(scored.ratioSigma!!).isWithin(1e-9).of((250.0 / 15.0) * 5.0 / 15.0)
+        val nanScore = SessionsMapper.rock(rock(77.0, 154.0, 7.7, 11.0, score = Double.NaN))
+        assertThat(nanScore.netMicroSvH).isWithin(1e-9).of(2.0)
+        val noBg = SessionsMapper.rock(rock(0.0, 10.0, 1.0, 0.0, score = Double.NaN))
         assertThat(noBg.backgroundKnown).isFalse()
         assertThat(noBg.ratio).isNull()
         assertThat(noBg.cpsPerMicroSvH).isEqualTo(SessionsMapper.DEFAULT_CPS_PER_USVH)
@@ -70,6 +78,11 @@ class SessionsMapperTest {
         val exp = SessionsMapper.exportFind(noRock)
         assertThat(exp.lat.isNaN()).isTrue()
         assertThat(exp.device).isEqualTo("RC-110-000001")
+        // Out-of-range coordinates (e.g. a corrupt import) count as "no location" and never reach CoordinateBlur.
+        val bad = noRock.copy(lat = 123.0, lon = 14.0)
+        assertThat(bad.hasLocation).isFalse()
+        assertThat(SessionsMapper.exportFind(bad).lat.isNaN()).isTrue()
+        assertThat(ShareText.findSummary(bad, 500, FakeData.zone)).doesNotContain("123")
     }
 
     @Test fun eventsParseTolerantly() {
@@ -105,6 +118,27 @@ class SessionsMapperTest {
         val find = ShareText.findSummary(FakeData.findSmolnik, 500, FakeData.zone)
         assertThat(find).doesNotContain("Location")
         assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone)).contains("50.372912")
+    }
+
+    @Test fun sharePrivacyBlursTracksAndFinds() {
+        val pts = listOf(
+            app.fieldtick.export.ExportTrackPoint(0, 50.372912, 12.918640, 4.0, 712.0, 2.35, 182.0),
+            app.fieldtick.export.ExportTrackPoint(1, 50.372950, 12.918700, 4.0, 713.0, 2.30, 180.0),
+            app.fieldtick.export.ExportTrackPoint(2, Double.NaN, 12.0, null, null, 0.1, 9.0),
+        )
+        val blurred = app.fieldtick.sessions.format.SharePrivacy.blurTrack(pts, 500)
+        assertThat(blurred).hasSize(2)
+        assertThat(blurred[0].lat).isNotEqualTo(50.372912)
+        assertThat(blurred[0].lat).isEqualTo(blurred[1].lat) // same cell → same output
+        assertThat(blurred[0].altitudeM).isNull()
+        assertThat(blurred[0].accuracyM).isEqualTo(500.0)
+        assertThat(blurred[0].doseRateMicroSvH).isEqualTo(2.35)
+        assertThat(app.fieldtick.sessions.format.SharePrivacy.blurTrack(pts, 0)).isSameInstanceAs(pts)
+        val f = SessionsMapper.exportFind(FakeData.findJachymov)
+        val bf = app.fieldtick.sessions.format.SharePrivacy.blurFind(f, 1000)
+        assertThat(kotlin.math.abs(bf.lat - f.lat)).isLessThan(0.01)
+        assertThat(bf.lat).isNotEqualTo(f.lat)
+        assertThat(app.fieldtick.sessions.format.SharePrivacy.blurFind(f.copy(lat = 99.0), 100).lat.isNaN()).isTrue()
     }
 
     @Test fun cardFileNames() {

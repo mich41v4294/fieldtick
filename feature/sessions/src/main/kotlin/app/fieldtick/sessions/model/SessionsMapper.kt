@@ -71,15 +71,25 @@ object SessionsMapper {
     /**
      * Device-normalised view of a stored rock measurement.
      *
-     * The entity stores net cps ± σ and the detector sensitivity; dividing by `cpsPerMicroSvH`
-     * gives net µSv/h ± σ that compare fairly between an RC-110 (~77 cps per µSv/h) and an
-     * RC-103 (~30). `backgroundCps > 0` stands in for "background known", like `RockRanking.rank`.
+     * Net µSv/h is the stored [RockMeasurement.score] (= `RockResult.score.netMicroSvH` from
+     * :core:signal: the device's energy-compensated dose rate minus background), so the UI, the SQL
+     * ordering and the live rock screen agree. Its σ scales the stored net-cps σ by the same factor.
+     * Only when the score is unusable does it fall back to `netCps / cpsPerMicroSvH` (Cs-137 equivalent).
+     * `backgroundCps > 0` stands in for "background known", like `RockRanking.rank`.
      */
     fun rock(r: RockMeasurement, findName: String? = null, findPhoto: PhotoRef? = null): RockUi {
         val k = r.cpsPerMicroSvH.takeIf { it.isFinite() && it > 0 } ?: DEFAULT_CPS_PER_USVH
-        val ratioSigma = if (r.backgroundCps > 0 && r.grossCps > 0 && r.ratio.isFinite()) {
-            // Approximation: the entity stores only σ(net) = √(σg² + σb²), not σg and σb separately.
-            r.ratio * (r.netCpsSigma / r.grossCps)
+        val scoreOk = r.score.isFinite()
+        val net = if (scoreOk) r.score else r.netCps / k
+        val netSigma = if (scoreOk && r.netCps.isFinite() && r.netCps > 0 && r.score > 0) {
+            r.netCpsSigma * (r.score / r.netCps)
+        } else {
+            r.netCpsSigma / k
+        }
+        val ratioSigma = if (r.backgroundCps > 0 && r.ratio.isFinite() && r.netCpsSigma.isFinite()) {
+            // σ(ratio) = ratio·√((σg/g)² + (σb/b)²) ≤ ratio·σnet/b (σnet² = σg² + σb², g ≥ b): conservative,
+            // because only σnet is stored.
+            r.ratio * (r.netCpsSigma / r.backgroundCps)
         } else {
             null
         }
@@ -88,8 +98,8 @@ object SessionsMapper {
             findId = r.findId,
             wallMs = r.wallMs,
             durationS = r.durationS,
-            netMicroSvH = r.netCps / k,
-            netMicroSvHSigma = r.netCpsSigma / k,
+            netMicroSvH = net,
+            netMicroSvHSigma = netSigma.takeIf { it.isFinite() && it >= 0 } ?: 0.0,
             grossCps = r.grossCps,
             netCps = r.netCps,
             netCpsSigma = r.netCpsSigma,
@@ -186,8 +196,8 @@ object SessionsMapper {
     fun exportFind(f: FindItem): ExportFind = ExportFind(
         name = f.name,
         wallMs = f.wallMs,
-        lat = f.lat ?: Double.NaN,
-        lon = f.lon ?: Double.NaN,
+        lat = if (f.hasLocation) f.lat!! else Double.NaN,
+        lon = if (f.hasLocation) f.lon!! else Double.NaN,
         doseRateMicroSvH = f.peakDoseRate,
         cps = f.peakCps.takeIf { it > 0 },
         ratio = f.ratio,

@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import android.content.ClipData
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.BlurChoices
 import app.fieldtick.sessions.model.ExportTarget
-import app.fieldtick.sessions.model.FindExportFormat
 import app.fieldtick.sessions.model.SessionExportFormat
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** Copies [text] to the clipboard (suspending Compose clipboard API). */
@@ -66,7 +66,8 @@ import kotlinx.coroutines.launch
 internal fun rememberCopier(): (label: String, text: String) -> Unit {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    return { label, text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }
+    // UNDISPATCHED: the clip is set before the caller continues (e.g. opens the browser and closes the sheet).
+    return { label, text -> scope.launch(start = CoroutineStart.UNDISPATCHED) { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }
 }
 
 private data class FormatInfo(val icon: ImageVector, val title: Int, val desc: Int)
@@ -204,7 +205,7 @@ fun ZhavaMistaContent(
             Text(stringResource(R.string.st_zhava_private_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { ack = !ack },
+            Modifier.fillMaxWidth().toggleable(value = ack, role = Role.Checkbox, onValueChange = { ack = it }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(ack, null)
@@ -244,19 +245,6 @@ fun ZhavaMistaSheet(
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.st_zhava_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
             ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, onExportTrack = onExportTrack)
-        }
-    }
-}
-
-/** Export choices for a single find. */
-@Composable
-fun FindExportRow(enabled: Boolean, onExport: (FindExportFormat, ExportTarget) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (f in FindExportFormat.entries) {
-            OutlinedButton(onClick = { onExport(f, ExportTarget.SHARE) }, enabled = enabled) {
-                Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
-                Text(f.name)
-            }
         }
     }
 }

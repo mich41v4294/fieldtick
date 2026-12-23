@@ -79,6 +79,18 @@ class FindCardRendererTest {
         assertThat(small.width).isEqualTo(270)
     }
 
+    /** Small curated references of the card (committed under screenshots/) when recording. */
+    @Test fun curatedCards() {
+        if (System.getProperty("roborazzi.test.record") != "true") return
+        val photo = SyntheticPhotos.rock(1600, 1200, seed = 3)
+        val dir = File("screenshots").apply { mkdirs() }
+        val small = Size(540, 675)
+        File(dir, "find_card_photo.png").outputStream().use { renderFindCard(photo, card(), style, small).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(dir, "find_card_no_photo.png").outputStream().use {
+            renderFindCard(null, card(dose = 0.42, ratio = 3.4), style.copy(levelLabel = "Zvýšené", rockLine = null), small).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
     @Test fun survivesExtremeContent() {
         val long = card(name = "Velmi dlouhý název nálezu ".repeat(8), dose = 123456.0, ratio = 999.0)
         val bmp = renderFindCard(null, long.copy(place = "x".repeat(300), unit = "µSv/h"), FindCardStyle(levelLabel = "Nebezpečí"))

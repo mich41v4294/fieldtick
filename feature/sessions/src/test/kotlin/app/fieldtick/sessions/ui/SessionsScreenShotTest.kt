@@ -21,7 +21,7 @@ class SessionsScreenShotTest {
         SessionsScreen(SessionsUiState(items = FakeData.sessions), actions)
     }
 
-    @Test fun list_dark() = rule.snap("sessions_list_dark", dark = true) {
+    @Test fun list_dark() = rule.snap("sessions_list_dark", curated = true, dark = true) {
         SessionsScreen(SessionsUiState(items = FakeData.sessions), actions)
     }
 

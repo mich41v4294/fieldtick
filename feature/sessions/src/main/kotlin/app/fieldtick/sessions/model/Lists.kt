@@ -73,24 +73,36 @@ object Lists {
     }
 
     /**
-     * Leaderboard order. Mirrors the SQL orderings in `FindDao` so the screen can re-sort
-     * instantly while the new query loads: nulls last, ties newest first.
+     * Leaderboard order, matching the SQL orderings in `FindDao` (nulls last, same tie-breaks) so the
+     * screen can re-sort instantly while the new query loads. SCORE additionally ranks rocks without
+     * a known background after those with one, like `RockRanking.rank`.
      */
     fun sortFinds(finds: List<FindItem>, order: FindOrder): List<FindItem> = when (order) {
         FindOrder.NEWEST -> finds.sortedByDescending { it.wallMs }
         FindOrder.PEAK_DOSE -> finds.sortedWith(compareByDescending<FindItem> { it.peakDoseRate }.thenByDescending { it.wallMs })
         FindOrder.RATIO -> finds.sortedWith(
-            compareBy<FindItem> { it.ratio == null }.thenByDescending { it.ratio ?: 0.0 }.thenByDescending { it.wallMs },
+            compareBy<FindItem> { it.ratio == null }.thenByDescending { it.ratio ?: 0.0 }.thenByDescending { it.peakDoseRate },
         )
         FindOrder.SCORE -> finds.sortedWith(
             compareBy<FindItem> { it.rock == null }
                 .thenByDescending { it.rock?.backgroundKnown == true }
                 .thenByDescending { it.rock?.netMicroSvH ?: 0.0 }
-                .thenByDescending { it.wallMs },
+                .thenByDescending { it.peakDoseRate },
         )
     }
 
-    /** Rock ranking order; for [RockOrder.SCORE] measurements with a known background rank first (like `RockRanking.rank`). */
+    /** Whether [f] has the key [order] ranks by (unranked finds get no "#n"). */
+    fun isRanked(f: FindItem, order: FindOrder): Boolean = when (order) {
+        FindOrder.NEWEST -> false
+        FindOrder.PEAK_DOSE -> true
+        FindOrder.RATIO -> f.ratio != null
+        FindOrder.SCORE -> f.rock?.backgroundKnown == true
+    }
+
+    /**
+     * Rock ranking order (`RockDao` tie-breaks). SCORE ranks measurements with a known background first,
+     * like `RockRanking.rank` (the SQL ordering does not).
+     */
     fun sortRocks(rocks: List<RockUi>, order: RockOrder, onlySettled: Boolean): List<RockUi> {
         val r = if (onlySettled) rocks.filter { it.settled } else rocks
         return when (order) {
@@ -144,12 +156,23 @@ data class FindComparison(
 
 /** Compares finds in device-independent units, following `RockRanking.compare`. */
 object FindComparator {
+    /**
+     * Relative calibration uncertainty added (in quadrature) when the two finds were measured with
+     * different detector models: unit-to-unit sensitivity spread and the different energy response to
+     * U/Th spectra are not covered by counting statistics.
+     */
+    const val CROSS_DEVICE_SYSTEMATIC = 0.15
+
     fun compare(first: FindItem, second: FindItem, sigmas: Double = 2.0): FindComparison {
         val a = first.rock
         val b = second.rock
+        val crossDevice = first.deviceModel.isNotBlank() && second.deviceModel.isNotBlank() && first.deviceModel != second.deviceModel
         return if (a != null && b != null && a.backgroundKnown && b.backgroundKnown) {
-            val sa: ComparableScore = a.comparable
-            val sb: ComparableScore = b.comparable
+            fun withSystematic(s: ComparableScore): ComparableScore = if (!crossDevice) s else s.copy(
+                netMicroSvHSigma = sqrt(s.netMicroSvHSigma * s.netMicroSvHSigma + (CROSS_DEVICE_SYSTEMATIC * s.netMicroSvH).let { it * it }),
+            )
+            val sa: ComparableScore = withSystematic(a.comparable)
+            val sb: ComparableScore = withSystematic(b.comparable)
             val d = sa.netMicroSvH - sb.netMicroSvH
             FindComparison(
                 first, second, ComparisonBasis.ROCK_NET,

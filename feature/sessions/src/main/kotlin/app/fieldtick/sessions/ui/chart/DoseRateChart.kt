@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.ui.chart
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,7 +121,8 @@ fun DoseRateChart(
                     detectTapGestures(onTap = { scrubX = if (scrubX == null) it.x else null })
                 }
                 .pointerInput(env) {
-                    detectDragGestures(
+                    // Horizontal only, so vertical swipes still scroll the page.
+                    detectHorizontalDragGestures(
                         onDragStart = { scrubX = it.x },
                         onDragEnd = { },
                         onDragCancel = { scrubX = null },
@@ -154,7 +155,7 @@ fun DoseRateChart(
                 drawLine(colors.outlineVariant.copy(alpha = 0.6f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), hair)
                 val label = SessionFormat.doseRate(v, locale, doseUnit)
                 val m = measurer.measure(label, labelStyle)
-                drawText(m, topLeft = Offset(leftPad - m.size.width - 6.dp.toPx(), yy - m.size.height / 2f))
+                drawText(m, topLeft = Offset((leftPad - m.size.width - 6.dp.toPx()).coerceAtLeast(0f), yy - m.size.height / 2f))
             }
             // Time labels.
             val offset = zone.rules.getOffset(java.time.Instant.ofEpochMilli(t0)).totalSeconds * 1000L
@@ -162,7 +163,7 @@ fun DoseRateChart(
                 val xx = x(t)
                 drawLine(colors.outlineVariant.copy(alpha = 0.35f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair)
                 val m = measurer.measure(SessionFormat.time(t, locale, zone), labelStyle)
-                val lx = (xx - m.size.width / 2f).coerceIn(leftPad, size.width - m.size.width)
+                val lx = (xx - m.size.width / 2f).coerceIn(leftPad, max(leftPad, size.width - m.size.width))
                 drawText(m, topLeft = Offset(lx, topPad + plotH + 4.dp.toPx()))
             }
 
@@ -225,7 +226,7 @@ fun DoseRateChart(
                 SessionFormat.doseRate(peak.max, locale, doseUnit),
                 labelStyle.copy(color = colors.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
             )
-            val plx = (px - pm.size.width / 2f).coerceIn(leftPad, size.width - pm.size.width)
+            val plx = (px - pm.size.width / 2f).coerceIn(leftPad, max(leftPad, size.width - pm.size.width))
             drawText(pm, topLeft = Offset(plx, (py - pm.size.height - 4.dp.toPx()).coerceAtLeast(0f)))
 
             // Scrubber.
@@ -281,7 +282,7 @@ private fun DrawScope.drawTooltip(m: androidx.compose.ui.text.TextLayoutResult, 
     val padV = 4.dp.toPx()
     val w = m.size.width + 2 * padH
     val h = m.size.height + 2 * padV
-    val left = (cx - w / 2).coerceIn(0f, size.width - w)
+    val left = (cx - w / 2).coerceIn(0f, max(0f, size.width - w))
     drawRoundRect(bg, Offset(left, 0f), Size(w, h), CornerRadius(h / 2, h / 2))
     drawText(m, topLeft = Offset(left + padH, padV))
 }

@@ -3,6 +3,7 @@ package app.fieldtick.sessions.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,7 +125,14 @@ interface SessionDetailActions {
 
     /** Confirmed by the user; the caller deletes and navigates back. */
     fun onDelete(deleteFinds: Boolean) {}
+    /** Normal export of the user's own data (exact coordinates). */
     fun onExport(format: SessionExportFormat, target: ExportTarget) {}
+
+    /**
+     * Export for publishing (Žhavá místa flow): apply `SharePrivacy.blurTrack(points, blurMeters)`
+     * before writing, then share. Never write exact coordinates here when [blurMeters] > 0.
+     */
+    fun onExportForSharing(format: SessionExportFormat, blurMeters: Int) {}
     fun onOpenFind(id: Long) {}
 
     /** Open [url] (Žhavá místa map) in the browser; the summary is already on the clipboard. */
@@ -254,7 +263,7 @@ fun SessionDetailScreen(
                     showZhava = false
                 },
                 onDismiss = { showZhava = false },
-                onExportTrack = if (state.hasTrack) ({ actions.onExport(SessionExportFormat.RCTRK, ExportTarget.SHARE) }) else null,
+                onExportTrack = if (state.hasTrack) ({ actions.onExportForSharing(SessionExportFormat.RCTRK, blur) }) else null,
             )
         }
         if (renaming) {
@@ -272,8 +281,11 @@ fun SessionDetailScreen(
                     Column {
                         Text(stringResource(R.string.st_delete_session_body))
                         if (state.finds.isNotEmpty()) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-                                Checkbox(alsoFinds, { alsoFinds = it })
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
+                            ) {
+                                Checkbox(alsoFinds, null)
                                 Text(stringResource(R.string.st_delete_session_finds))
                             }
                         }
@@ -294,6 +306,9 @@ private fun sessionLabels() = ShareText.SessionLabels(
     dose = stringResource(R.string.st_session_dose),
     distance = stringResource(R.string.st_distance),
     device = stringResource(R.string.st_device),
+    location = stringResource(R.string.st_sum_hottest),
+    approx = stringResource(R.string.st_sum_approx),
+    map = stringResource(R.string.st_map_title),
 )
 
 @OptIn(ExperimentalLayoutApi::class)

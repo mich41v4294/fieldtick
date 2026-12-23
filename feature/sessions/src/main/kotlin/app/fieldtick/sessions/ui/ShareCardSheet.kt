@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.util.Size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.fieldtick.export.FindCard
@@ -183,12 +185,14 @@ fun ShareCardContent(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                 items(find.photos.indices.toList() + listOf(-1)) { i ->
                     val sel = i == photoIndex
+                    val label = if (i >= 0) stringResource(R.string.st_photo_cd, i + 1, find.photos.size) else stringResource(R.string.st_card_no_photo)
                     Surface(
+                        selected = sel,
                         onClick = { photoIndex = i },
                         shape = MaterialTheme.shapes.medium,
                         border = if (sel) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier.size(64.dp).semantics { contentDescription = label },
                     ) {
                         if (i >= 0) {
                             PhotoImage(find.photos[i], null, Modifier.size(64.dp), maxSidePx = 200)
@@ -203,7 +207,7 @@ fun ShareCardContent(
         }
         if (find.hasLocation || placeName != null) {
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Switch) { includePlace = !includePlace },
+                Modifier.fillMaxWidth().toggleable(value = includePlace, role = Role.Switch, onValueChange = { includePlace = it }),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

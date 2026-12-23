@@ -80,8 +80,29 @@ class ListsTest {
         assertThat(c.verdict).isEqualTo(RockComparison.INDISTINGUISHABLE)
         assertThat(c.crossDevice).isTrue()
         assertThat(c.differenceMicroSvH).isWithin(1e-9).of(0.05)
-        assertThat(c.combinedSigma!!).isWithin(1e-3).of(0.108)
+        // Counting σ (0.06, 0.09) plus 15 % calibration systematic each, because the detectors differ.
+        assertThat(c.combinedSigma!!).isWithin(1e-3).of(0.400)
         assertThat(c.higher).isEqualTo(1)
+    }
+
+    @Test fun crossDeviceSystematicPreventsOverconfidentVerdicts() {
+        fun withRock(f: FindItem, net: Double, sigma: Double, model: String) =
+            f.copy(deviceModel = model, rock = f.rock!!.copy(netMicroSvH = net, netMicroSvHSigma = sigma, deviceModel = model))
+        val a = withRock(FakeData.findJachymov, 2.00, 0.02, "RC-110")
+        val b = withRock(FakeData.findPetr, 2.30, 0.04, "RC-103")
+        assertThat(FindComparator.compare(a, b).verdict).isEqualTo(RockComparison.INDISTINGUISHABLE)
+        // Same model: counting statistics alone decide.
+        assertThat(FindComparator.compare(a, b.copy(deviceModel = "RC-110")).verdict).isEqualTo(RockComparison.SECOND_HOTTER)
+        // A big difference still wins across devices.
+        assertThat(FindComparator.compare(withRock(FakeData.findJachymov, 6.0, 0.1, "RC-110"), b).verdict).isEqualTo(RockComparison.FIRST_HOTTER)
+    }
+
+    @Test fun rankingOnlyForFindsWithTheSortKey() {
+        assertThat(Lists.isRanked(FakeData.findQuarry, FindOrder.SCORE)).isFalse()
+        assertThat(Lists.isRanked(FakeData.findJachymov, FindOrder.SCORE)).isTrue()
+        assertThat(Lists.isRanked(FakeData.findQuarry.copy(ratio = null), FindOrder.RATIO)).isFalse()
+        assertThat(Lists.isRanked(FakeData.findQuarry, FindOrder.PEAK_DOSE)).isTrue()
+        assertThat(Lists.isRanked(FakeData.findQuarry, FindOrder.NEWEST)).isFalse()
     }
 
     @Test fun decisiveComparisonInBothDirections() {

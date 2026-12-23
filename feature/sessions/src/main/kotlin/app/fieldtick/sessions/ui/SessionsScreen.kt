@@ -3,7 +3,7 @@ package app.fieldtick.sessions.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +85,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -274,10 +275,10 @@ fun SessionsScreen(
                     Text(stringResource(R.string.st_delete_session_body))
                     if (s.findCount > 0) {
                         Row(
-                            Modifier.fillMaxWidth().clickable { alsoFinds = !alsoFinds }.padding(top = 12.dp),
+                            Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(alsoFinds, { alsoFinds = it })
+                            Checkbox(alsoFinds, null)
                             Text(stringResource(R.string.st_delete_session_finds))
                         }
                     }

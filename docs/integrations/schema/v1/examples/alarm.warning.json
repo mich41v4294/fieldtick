@@ -1,0 +1,27 @@
+{
+  "schema": "fieldtick.alarm",
+  "version": 1,
+  "timestamp": "2026-12-23T12:35:00Z",
+  "timestampMs": 1798029300000,
+  "event": "raised",
+  "alarmLevel": "warning",
+  "previousLevel": "notice",
+  "kind": "dose_rate",
+  "active": true,
+  "acknowledged": false,
+  "message": "Dose rate 12.4 µSv/h ≥ 10",
+  "doseRate_uSvh": 12.4,
+  "doseRateDerived": false,
+  "countRate_cps": 954,
+  "ratio_bg": 51.2,
+  "sigma": 38.4,
+  "detector": {
+    "driver": "radiacode",
+    "vendor": "RadiaCode",
+    "model": "RC-110",
+    "sensorKind": "scintillator",
+    "firmware": "4.15",
+    "simulated": false
+  },
+  "sessionId": 42
+}

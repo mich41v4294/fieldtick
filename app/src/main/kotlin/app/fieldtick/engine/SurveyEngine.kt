@@ -159,6 +159,8 @@ class SurveyEngine(
     private val tuning: EngineTuning = EngineTuning(),
     /** User-visible texts (alarm notification / watch card, find notes …), in the app locale. */
     private val texts: EngineTexts = EnglishEngineTexts,
+    /** Single non-blocking hook for external integrations (broadcasts, MQTT / HA). */
+    private val integrations: IntegrationSink = NoIntegrationSink,
 ) : EngineCommands {
 
     private val scope = CoroutineScope(
@@ -450,6 +452,8 @@ class SurveyEngine(
         publishAudio()
         log("survey stopped")
         if (r != null) {
+            val chosen = chosenFix(clock.elapsedMs())
+            integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
             r.event(EventKinds.DISCONNECTED, payload = "{\"reason\":\"survey stopped\"}", wallMs = clock.wallMs())
             withContext(NonCancellable) {
                 try {
@@ -611,6 +615,8 @@ class SurveyEngine(
         } catch (e: Exception) {
             log("audio reading failed: ${e.javaClass.simpleName}: ${e.message}")
         }
+        val chosen = chosenFix(clock.elapsedMs())
+        integrations.onReading(_state.value, chosen?.fix, chosen?.fromDetector == true)
         publishBackground()
     }
 
@@ -755,6 +761,13 @@ class SurveyEngine(
             }
         }
         publishAlarms(st)
+        val chosen = chosenFix(clock.elapsedMs())
+        for (e in upd.events) {
+            val active = st.active.any { it.kind == e.kind }
+            val acked = st.active.firstOrNull { it.kind == e.kind }?.acknowledged == true
+            val msg = st.active.firstOrNull { it.kind == e.kind }?.let(::safeText) ?: texts.backToNormal()
+            integrations.onAlarmEvent(_state.value, e.type, e.kind, e.level, e.previousLevel, active, acked, msg, wall, chosen?.fix, chosen?.fromDetector == true)
+        }
     }
 
     /** Text for the watch alarm card / notification: the most urgent active alarm. */
@@ -791,7 +804,10 @@ class SurveyEngine(
         post {
             val st = alarms.acknowledge(null, clock.elapsedMs())
             publishAlarms(st)
-            recorder?.event("alarm_ack", st.level, "", clock.wallMs())
+            val wall = clock.wallMs()
+            recorder?.event("alarm_ack", st.level, "", wall)
+            val chosen = chosenFix(clock.elapsedMs())
+            integrations.onAlarmAcknowledged(_state.value, st.level, wall, chosen?.fix, chosen?.fromDetector == true)
             log("alarms acknowledged")
             if (st.level != AlarmLevel.NONE) {
                 val local = watch.deliveredRecently(tuning.watchFreshMs)
@@ -1143,6 +1159,8 @@ class SurveyEngine(
             _state.update { it.copy(recording = it.recording.copy(active = false)) }
             withContext(NonCancellable) { runSafe { r.finish() }.onFailure { log("recording finish failed: ${it.message}") } }
             log("recording stopped (session ${r.sessionId})")
+            val chosen = chosenFix(clock.elapsedMs())
+            integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
         }
     }
 
@@ -1167,6 +1185,8 @@ class SurveyEngine(
                 r.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
                 val started = r.startWallMs ?: clock.wallMs()
                 _state.update { it.copy(recording = RecordingInfo(active = true, sessionId = r.sessionId, startedAtWallMs = started)) }
+                val chosen = chosenFix(clock.elapsedMs())
+                integrations.onSessionEvent(_state.value, if (r.resumed) "resumed" else "started", r.sessionId, started, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
                 recorderStatsJob = scope.launch { r.stats.collect { st -> publishRecording(r, st, started) } }
                 log(if (r.resumed) "recording resumes interrupted session ${r.sessionId}" else "recording session ${r.sessionId}")
             } catch (e: Exception) {
@@ -1234,14 +1254,16 @@ class SurveyEngine(
             log("find earcon failed: ${e.message}")
         }
         log("find #$findsCount saved (id $id${if (fix == null) ", no GPS fix" else ""}), peak ${fmt(find.peakCps)} cps")
+        val summary = FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note)
         _state.update {
             it.copy(
                 finds = FindsInfo(
                     findsCount,
-                    FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note),
+                    summary,
                 ),
             )
         }
+        integrations.onFind(_state.value, summary, chosenFix(now)?.fromDetector == true)
         return id
     }
 

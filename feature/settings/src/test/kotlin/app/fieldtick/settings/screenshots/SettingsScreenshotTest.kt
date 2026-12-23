@@ -26,6 +26,14 @@ import app.fieldtick.settings.ui.BackupSettingsScreen
 import app.fieldtick.settings.ui.DeviceScreen
 import app.fieldtick.settings.ui.DiagnosticsScreen
 import app.fieldtick.settings.ui.DisplaySettingsScreen
+import app.fieldtick.settings.ui.IntegrationsScreen
+import app.fieldtick.settings.BroadcastSettingsUi
+import app.fieldtick.settings.IntegrationsDiagnosticsUi
+import app.fieldtick.settings.IntegrationsUiState
+import app.fieldtick.settings.MqttSettingsUi
+import app.fieldtick.settings.MqttStatusUi
+import app.fieldtick.settings.NoIntegrationsActions
+import app.fieldtick.settings.TestResultUi
 import app.fieldtick.settings.ui.MapSettingsScreen
 import app.fieldtick.settings.ui.PermissionsScreen
 import app.fieldtick.settings.ui.SafetyScreen
@@ -260,6 +268,34 @@ class SettingsScreenshotTest {
         clickAfterScroll(this, "Reset accumulated dose")
     }) { DeviceScreen(Samples.device, NoDeviceActions) }
 
+    // --- Integrations -----------------------------------------------------------------------
+    @Config(qualifiers = "w400dp-h3600dp-xhdpi")
+    @Test fun integrations_en() = rule.shoot("integrations_en", curated = true) {
+        IntegrationsScreen(sampleIntegrations(), NoIntegrationsActions)
+    }
+
+    @Config(qualifiers = "cs-w400dp-h3600dp-xhdpi")
+    @Test fun integrations_cs() = rule.shoot("integrations_cs") {
+        IntegrationsScreen(sampleIntegrations(), NoIntegrationsActions)
+    }
+
+    @Config(qualifiers = "sk-w400dp-h3600dp-xhdpi")
+    @Test fun integrations_sk() = rule.shoot("integrations_sk") {
+        IntegrationsScreen(sampleIntegrations(), NoIntegrationsActions)
+    }
+
+    @Config(qualifiers = "w400dp-h3600dp-xhdpi")
+    @Test fun integrations_glove_dark() = rule.shoot("integrations_glove_dark", glove = true, dark = true) {
+        IntegrationsScreen(
+            sampleIntegrations().copy(
+                gloveMode = true,
+                localNetworkPermissionRequired = true,
+                localNetworkPermissionGranted = false,
+            ),
+            NoIntegrationsActions,
+        )
+    }
+
     // --- Diagnostics ------------------------------------------------------------------------
     @Config(qualifiers = VERY_TALL)
     @Test fun diagnostics_en() = rule.shoot("diagnostics_en", curated = true) { DiagnosticsScreen(Samples.diagnostics, NoDiagnosticsActions) }
@@ -286,6 +322,35 @@ class SettingsScreenshotTest {
     @Config(qualifiers = VERY_TALL)
     @Test fun about_en() = rule.shoot("about_en") { AboutScreen(Samples.about, NoAboutActions) }
 }
+
+private fun sampleIntegrations() = IntegrationsUiState(
+    broadcast = BroadcastSettingsUi(
+        enabled = true,
+        allowedPackages = setOf("net.dinglisch.android.taskerm", "io.homeassistant.companion.android"),
+    ),
+    mqtt = MqttSettingsUi(
+        enabled = true,
+        host = "homeassistant.local",
+        port = 8883,
+        usernameSet = true,
+        passwordSet = true,
+        clientId = "fieldtick-ft_demo",
+        baseTopic = "fieldtick/ft_demo",
+    ),
+    status = IntegrationsDiagnosticsUi(
+        broadcastEnabled = true,
+        broadcastSentCount = 128,
+        broadcastRateLimitedCount = 4,
+        mqttState = MqttStatusUi.CONNECTED,
+        mqttBrokerUri = "mqtts://homeassistant.local:8883",
+        mqttPublishedCount = 124,
+        mqttQueuedCount = 0,
+        mqttDroppedCount = 0,
+        mqttDiscoveryPublished = true,
+    ),
+    broadcastTestResult = TestResultUi(true, "Sent explicit broadcast to 2 target package(s)"),
+    mqttTestResult = TestResultUi(true, "Connected to mqtts://homeassistant.local:8883 (42 ms)"),
+)
 
 private fun clickAfterScroll(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule, text: String) {
     rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction())

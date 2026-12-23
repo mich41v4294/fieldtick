@@ -148,6 +148,8 @@ class SettingsDeps(
     /** The remembered detector (reads warmed SharedPreferences; called off the main thread). */
     val savedTarget: () -> Target? = { null },
     val offlineMaps: Flow<OfflineMapsSummary?> = emptyFlow(),
+    /** One-line summary for the Settings › Integrations row (null = Off). */
+    val integrationsSummary: Flow<String?> = emptyFlow(),
     val appVersion: String = "",
     val canOpenRhVoice: Boolean = true,
     /** String lookup for the few texts that end up inside [app.fieldtick.settings.SettingsUiState]. */

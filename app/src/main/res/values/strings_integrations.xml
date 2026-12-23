@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_perm_receive_data_label">Receive FieldTick radiation data</string>
+    <string name="ft_perm_receive_data_desc">Allows this app to receive live radiation reading, alarm and session broadcasts from FieldTick.</string>
+    <string name="ft_integrations_cleared">Home Assistant entities and MQTT credentials cleared</string>
+    <string name="ft_integrations_clear_failed">Could not clear remote HA entities; local credentials removed</string>
+</resources>

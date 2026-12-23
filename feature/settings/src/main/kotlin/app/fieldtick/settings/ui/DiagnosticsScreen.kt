@@ -151,6 +151,59 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
             }
         }
 
+        state.integrationStatus?.let { integ ->
+            group("integrations", header = { stringResource(R.string.diag_integrations_header) }) {
+                row {
+                    val detail = if (integ.broadcastEnabled) {
+                        stringResource(R.string.integrations_status_broadcast_detail, integ.broadcastSentCount, integ.broadcastRateLimitedCount)
+                    } else {
+                        stringResource(R.string.integrations_state_disabled)
+                    }
+                    ContentRow(it, supporting = {
+                        Column {
+                            Text(detail)
+                            integ.broadcastLastError?.let { err ->
+                                Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }) { Text(stringResource(R.string.diag_integrations_broadcast)) }
+                }
+                row {
+                    val statusLabel = mqttStatusLabel(integ.mqttState, integ.mqttReconnectAttempt)
+                    ContentRow(it, supporting = {
+                        Column {
+                            Text(
+                                buildString {
+                                    append(statusLabel)
+                                    if (integ.mqttBrokerUri.isNotBlank()) append(" · ").append(integ.mqttBrokerUri)
+                                },
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.integrations_status_mqtt_detail,
+                                    integ.mqttPublishedCount,
+                                    integ.mqttQueuedCount,
+                                    integ.mqttDroppedCount,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (integ.mqttDiscoveryPublished) {
+                                Text(
+                                    stringResource(R.string.integrations_status_ha_active),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            integ.mqttLastError?.let { err ->
+                                Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }) { Text(stringResource(R.string.diag_integrations_mqtt)) }
+                }
+            }
+        }
+
         group("developer", header = { stringResource(R.string.diag_developer_header) }) {
             row {
                 SwitchRow(

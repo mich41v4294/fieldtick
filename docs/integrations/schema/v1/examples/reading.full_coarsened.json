@@ -1,0 +1,33 @@
+{
+  "schema": "fieldtick.reading",
+  "version": 1,
+  "timestamp": "2026-12-23T12:34:56.789Z",
+  "timestampMs": 1798029296789,
+  "doseRate_uSvh": 0.245,
+  "doseRateDerived": true,
+  "countRate_cps": 18.75,
+  "dose_uSv": 0.012345,
+  "ratio_bg": 1.42,
+  "sigma": 2.15,
+  "trend": "steady",
+  "alarmLevel": "none",
+  "link": "connected",
+  "readingStale": false,
+  "detector": {
+    "driver": "bgeigie",
+    "vendor": "Safecast",
+    "model": "bGeigieBLE",
+    "sensorKind": "geiger",
+    "firmware": "4.15",
+    "serial": "BG-1234",
+    "simulated": false
+  },
+  "location": {
+    "lat": 50.0854,
+    "lon": 14.4174,
+    "accuracy_m": 250,
+    "source": "phone",
+    "coarsened_m": 500
+  },
+  "sessionId": 42
+}

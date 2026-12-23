@@ -83,6 +83,7 @@ class RadiacodeService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
+        app.graph.integrations.start()
         engine.startSurvey(target, userVisible)
         return START_STICKY
     }

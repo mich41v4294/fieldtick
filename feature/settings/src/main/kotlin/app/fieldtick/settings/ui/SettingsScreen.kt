@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -164,6 +165,14 @@ fun SettingsScreen(
                         det.batteryPct?.let { p -> append(" · ").append(Fmt.percent(p)) }
                     }
                     TopRow(it, SettingsDestination.DEVICE, actions, Icons.Outlined.Sensors, MaterialShapes.Sunny, stringResource(R.string.device_title), summary, tone = 1)
+                }
+                row {
+                    TopRow(
+                        it, SettingsDestination.INTEGRATIONS, actions, Icons.Outlined.Hub, MaterialShapes.Cookie12Sided,
+                        stringResource(R.string.integrations_title),
+                        state.integrationsSummary ?: stringResource(R.string.integrations_summary_off),
+                        tone = 2,
+                    )
                 }
                 row {
                     val pending = state.setupIssues

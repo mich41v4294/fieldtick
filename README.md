@@ -52,6 +52,10 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - *Save to…* writes it to a file you pick (local storage or a cloud provider's folder).
   - *Automatic backup* drops a new ZIP into a folder you pick, daily and/or after each session, and keeps the newest ones.
   - A reminder appears when the last backup is getting old. *Restore from file…* works with files in Google Drive too.
+- **Integrations (opt-in):** stable **v1** JSON contract for automation and dashboards.
+  - Local Android Broadcast API for Tasker, MacroDroid, Automate, and Home Assistant Companion ([`docs/integrations/BROADCAST_API.md`](docs/integrations/BROADCAST_API.md)).
+  - MQTT (3.1.1 / 5.0, TLS / custom CA / SHA-256 pinning, Keystore-encrypted credentials) with Home Assistant auto-discovery ([`docs/integrations/MQTT.md`](docs/integrations/MQTT.md)).
+  - Full v1 JSON Schema and privacy guarantees ([`docs/integrations/SCHEMA.md`](docs/integrations/SCHEMA.md)). Serials and coordinates are excluded unless opted in; finds are off by default.
 
 ## Safety notice
 

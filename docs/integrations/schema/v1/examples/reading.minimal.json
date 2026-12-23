@@ -1,0 +1,31 @@
+{
+  "schema": "fieldtick.reading",
+  "version": 1,
+  "timestamp": "2026-12-23T12:34:56.789Z",
+  "timestampMs": 1798029296789,
+  "doseRate_uSvh": 0.245,
+  "doseRateErr_pct": 8.4,
+  "doseRateDerived": false,
+  "countRate_cps": 18.75,
+  "countRateErr_pct": 6.2,
+  "dose_uSv": 0.012345,
+  "deviceDose_uSv": 4.56789,
+  "ratio_bg": 1.42,
+  "sigma": 2.15,
+  "trend": "rising",
+  "alarmLevel": "notice",
+  "link": "connected",
+  "readingStale": false,
+  "battery_pct": 84,
+  "charging": false,
+  "temperature_C": 21.3,
+  "detector": {
+    "driver": "radiacode",
+    "vendor": "RadiaCode",
+    "model": "RC-110",
+    "sensorKind": "scintillator",
+    "firmware": "4.15",
+    "simulated": false
+  },
+  "sessionId": 42
+}

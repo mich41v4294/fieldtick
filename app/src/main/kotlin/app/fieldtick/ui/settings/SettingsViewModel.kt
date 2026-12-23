@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
+import app.fieldtick.settings.R as SettingsR
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AnnouncerState
 import app.fieldtick.audio.AudioAlert
@@ -222,6 +223,8 @@ class SettingsViewModel(
 
     private val offline: Flow<OfflineMapsSummary?> = deps.offlineMaps.onStart { emit(null) }.catch { emit(null) }
 
+    private val integrationsSummary: Flow<String?> = deps.integrationsSummary.onStart { emit(null) }.catch { emit(null) }
+
     private val ttsEngineSelected: Flow<String?> = deps.ttsEngine.onStart { emit(null) }.distinctUntilChanged()
 
     /** Null until the settings were read (editing defaults would overwrite the stored settings). */
@@ -229,8 +232,8 @@ class SettingsViewModel(
         combine(settingsView, surveyBits, local) { s, b, l -> Triple(s, b, l) },
         combine(announcerState, ttsEngineSelected) { a, e -> a to e },
         combine(backupView, backupPrefsView) { v, p -> v to p },
-        offline,
-    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), maps ->
+        combine(offline, integrationsSummary) { m, i -> m to i },
+    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), (maps, integ) ->
         SettingsUiState(
             settings = settings,
             tts = mapTts(announcer, l.engines, l.voices, engine, bits.audio, deps.canOpenRhVoice, deps.strings(R.string.ft_settings_tts_failed)),
@@ -246,6 +249,7 @@ class SettingsViewModel(
             appVersion = deps.appVersion,
             pendingRestore = l.pendingRestore,
             pendingRestoreBlockedAtMs = l.pendingRestoreBlockedAt,
+            integrationsSummary = integ,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -724,6 +728,17 @@ class SettingsViewModel(
                 setupSnapshot = if (destination == SettingsDestination.ROOT) ({ AndroidSetupProbe(app).snapshot() }) else ({ null }),
                 savedTarget = { app.savedTarget() },
                 offlineMaps = if (destination == SettingsDestination.MAP) offlineMapsSummary(app) else flowOf(null),
+                integrationsSummary = if (destination == SettingsDestination.ROOT) {
+                    g.integrations.prefs.map { p ->
+                        val parts = buildList {
+                            if (p.broadcast.enabled) add(app.getString(SettingsR.string.integrations_summary_broadcast))
+                            if (p.mqtt.enabled) add(app.getString(SettingsR.string.integrations_summary_mqtt))
+                        }
+                        parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                    }
+                } else {
+                    flowOf(null)
+                },
                 appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
                 canOpenRhVoice = canOpen(app, Intent(Intent.ACTION_VIEW, Uri.parse(RHVOICE_URL)).addCategory(Intent.CATEGORY_BROWSABLE)),
                 strings = app::getString,

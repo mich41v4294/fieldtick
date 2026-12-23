@@ -1,11 +1,23 @@
 package app.fieldtick.ui.onboarding
 
 import app.fieldtick.R
+import app.fieldtick.audio.TtsInventory
+import app.fieldtick.audio.speech.EngineVoices
+import app.fieldtick.audio.speech.KnownEngine
+import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.audio.speech.StoreAvailability
+import app.fieldtick.audio.speech.VoiceSupport
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.WatchInfo
+import app.fieldtick.model.AppSettings
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.SetupStatus
+import app.fieldtick.settings.TtsEngineOption
+import app.fieldtick.settings.TtsGuidanceUi
+import app.fieldtick.settings.TtsInstallOptionUi
+import app.fieldtick.settings.TtsStore
+import app.fieldtick.settings.TtsVoiceLanguage
 import app.fieldtick.ui.device.FakeSurveyCommands
 import app.fieldtick.ui.device.FakeText
 import app.fieldtick.ui.device.fakeText
@@ -30,7 +42,8 @@ class SetupChecksTest {
     private val allGood = SetupSnapshot(
         sdkInt = 37, bluetoothGranted = true, bluetoothOn = true, notificationPermission = true, notificationsEnabled = true,
         alarmChannelEnabled = true, fineLocation = true, coarseLocation = true, locationEnabled = true,
-        ignoringBatteryOptimisations = true, canPostPromoted = true, watchNodes = 1, watchReachable = true, tts = TtsCheck.OK,
+        ignoringBatteryOptimisations = true, canPostPromoted = true, watchNodes = 1, watchReachable = true,
+        ttsGuidance = TtsGuidanceUi.Ready(TtsVoiceLanguage.CS, "RHVoice"),
     )
 
     private fun check(s: SetupSnapshot, item: SetupItem) = SetupChecks.compute(s).single { it.item == item }
@@ -86,19 +99,32 @@ class SetupChecksTest {
     }
 
     @Test fun tts() {
-        assertThat(check(allGood.copy(tts = TtsCheck.NO_CZECH_OR_SLOVAK), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.RECOMMENDED)
-        assertThat(check(allGood.copy(tts = TtsCheck.FAILED), SetupItem.TTS_LANGUAGE).detail).isEqualTo(R.string.ft_setup_detail_tts_failed)
-        assertThat(check(allGood.copy(tts = TtsCheck.CHECKING), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.UNKNOWN)
-        assertThat(SetupChecks.isCzechOrSlovak("cs-CZ")).isTrue()
-        assertThat(SetupChecks.isCzechOrSlovak("sk")).isTrue()
-        assertThat(SetupChecks.isCzechOrSlovak("ces")).isTrue()
-        assertThat(SetupChecks.isCzechOrSlovak("en-US")).isFalse()
+        val download = TtsGuidanceUi.Download(TtsVoiceLanguage.CS, "Speech Services by Google", KnownEngine.GOOGLE.packageName)
+        val switch = TtsGuidanceUi.SwitchEngine(
+            TtsVoiceLanguage.CS, TtsEngineOption(KnownEngine.RHVOICE.packageName, "RHVoice"),
+            candidateReady = true, currentLabel = "GrapheneOS Speech Services", currentCanDownload = false,
+        )
+        val install = TtsGuidanceUi.InstallEngine(
+            TtsVoiceLanguage.SK, listOf("GrapheneOS Speech Services"),
+            listOf(TtsInstallOptionUi(KnownEngine.GOOGLE.packageName, "Speech Services by Google", TtsStore.PLAY)),
+        )
+        assertThat(check(allGood.copy(ttsGuidance = download), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.RECOMMENDED)
+        assertThat(check(allGood.copy(ttsGuidance = switch), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.RECOMMENDED)
+        assertThat(check(allGood.copy(ttsGuidance = install), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.RECOMMENDED)
+        assertThat(check(allGood.copy(ttsGuidance = TtsGuidanceUi.Unknown(TtsVoiceLanguage.CS)), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.UNKNOWN)
+        assertThat(check(allGood.copy(ttsGuidance = TtsGuidanceUi.Checking), SetupItem.TTS_LANGUAGE).status).isEqualTo(SetupStatus.UNKNOWN)
+        assertThat(check(allGood.copy(ttsGuidance = download), SetupItem.TTS_LANGUAGE).tts).isEqualTo(download)
     }
 
-    @Test fun `ui state carries localised details and the pending count`() {
-        val ui = SetupChecks.toUiState(SetupChecks.compute(allGood.copy(bluetoothGranted = false, ignoringBatteryOptimisations = false)), FakeText)
+    @Test fun `ui state carries localised details, tts guidance and the pending count`() {
+        val download = TtsGuidanceUi.Download(TtsVoiceLanguage.CS, "Speech Services by Google", KnownEngine.GOOGLE.packageName)
+        val ui = SetupChecks.toUiState(
+            SetupChecks.compute(allGood.copy(bluetoothGranted = false, ignoringBatteryOptimisations = false, ttsGuidance = download)),
+            FakeText,
+        )
         assertThat(ui.pending).isEqualTo(2)
         assertThat(ui.items.first { it.item == SetupItem.BLUETOOTH }.detail).isEqualTo(fakeText(R.string.ft_setup_detail_bt_missing))
+        assertThat(ui.items.first { it.item == SetupItem.TTS_LANGUAGE }.tts).isEqualTo(download)
     }
 }
 
@@ -108,10 +134,29 @@ class PermissionsViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(main)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private class FakeProbe(var snap: SetupSnapshot, var ttsResult: TtsCheck = TtsCheck.OK) : SetupProbe {
+    private val googleReady = EngineVoices(
+        KnownEngine.GOOGLE.packageName, "Speech Services by Google",
+        mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.READY, SpeechLanguage.SK to VoiceSupport.READY),
+    )
+
+    private class FakeProbe(
+        var snap: SetupSnapshot,
+        var ttsResult: TtsInventory? = TtsInventory(
+            listOf(EngineVoices(KnownEngine.GOOGLE.packageName, "Speech Services by Google", mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.READY, SpeechLanguage.SK to VoiceSupport.READY))),
+            KnownEngine.GOOGLE.packageName,
+        ),
+        var storeAvailability: StoreAvailability = StoreAvailability(play = true, fdroid = true),
+    ) : SetupProbe {
         var probes = 0
+        var ttsProbes = 0
+        var lastExpectedEngine: String? = null
         override suspend fun snapshot(): SetupSnapshot { probes++; return snap }
-        override suspend fun tts(): TtsCheck = ttsResult
+        override suspend fun tts(expectedEngine: String?): TtsInventory? {
+            ttsProbes++
+            lastExpectedEngine = expectedEngine
+            return ttsResult
+        }
+        override fun stores(): StoreAvailability = storeAvailability
     }
 
     private class FakePrefs : UiPrefsAccess {
@@ -125,7 +170,7 @@ class PermissionsViewModelTest {
         val probe = FakeProbe(SetupSnapshot(sdkInt = 37, bluetoothGranted = false))
         val commands = FakeSurveyCommands()
         val prefs = FakePrefs()
-        val vm = PermissionsViewModel(survey, commands, probe, prefs, FakeText)
+        val vm = PermissionsViewModel(survey, commands, probe, prefs, FakeText, io = main)
         backgroundScope.launch { vm.state.collect { } }
         vm.refresh()
         advanceUntilIdle()
@@ -145,7 +190,7 @@ class PermissionsViewModelTest {
 
     @Test fun `ping fix marks the watch answered and safety acceptance persists`() = runTest(main) {
         val prefs = FakePrefs()
-        val vm = PermissionsViewModel(MutableStateFlow(SurveyState(watch = WatchInfo(nodes = listOf("w")))), FakeSurveyCommands(), FakeProbe(SetupSnapshot(sdkInt = 37)), prefs, FakeText)
+        val vm = PermissionsViewModel(MutableStateFlow(SurveyState(watch = WatchInfo(nodes = listOf("w")))), FakeSurveyCommands(), FakeProbe(SetupSnapshot(sdkInt = 37)), prefs, FakeText, io = main)
         backgroundScope.launch { vm.state.collect { } }
         vm.refresh()
         vm.pingWatch()
@@ -156,5 +201,52 @@ class PermissionsViewModelTest {
         advanceUntilIdle()
         assertThat(prefs.flow.value.safetyAccepted).isTrue()
         assertThat(vm.safetyAccepted.value).isTrue()
+    }
+
+    @Test fun `tts guidance matches Settings Sound and updates on resume and engine switch`() = runTest(main) {
+        val graphene = EngineVoices(
+            "app.grapheneos.speechservices", "GrapheneOS Speech Services",
+            mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.NOT_SUPPORTED, SpeechLanguage.SK to VoiceSupport.NOT_SUPPORTED),
+        )
+        val settingsFlow = MutableStateFlow(AppSettings(audio = AppSettings().audio.copy(ttsLanguageTag = "cs-CZ")))
+        val probe = FakeProbe(
+            SetupSnapshot(sdkInt = 37),
+            ttsResult = TtsInventory(listOf(graphene), graphene.packageName),
+            storeAvailability = StoreAvailability(play = false, fdroid = true),
+        )
+        val prefs = FakePrefs()
+        val vm = PermissionsViewModel(MutableStateFlow(SurveyState()), FakeSurveyCommands(), probe, prefs, FakeText, settingsFlow, io = main)
+        backgroundScope.launch { vm.state.collect { } }
+        vm.refresh()
+        advanceUntilIdle()
+        val ttsItem = vm.state.value.items.first { it.item == SetupItem.TTS_LANGUAGE }
+        assertThat(ttsItem.status).isEqualTo(SetupStatus.RECOMMENDED)
+        assertThat(ttsItem.tts).isEqualTo(
+            TtsGuidanceUi.InstallEngine(
+                TtsVoiceLanguage.CS,
+                listOf("GrapheneOS Speech Services"),
+                listOf(
+                    TtsInstallOptionUi(KnownEngine.RHVOICE.packageName, "RHVoice", TtsStore.F_DROID),
+                    TtsInstallOptionUi(KnownEngine.ESPEAK_NG.packageName, "eSpeak NG", TtsStore.F_DROID),
+                ),
+            ),
+        )
+
+        // User installs Google TTS (with Czech voice) and resumes: checklist offers one-tap switch.
+        probe.ttsResult = TtsInventory(listOf(graphene, googleReady), graphene.packageName)
+        vm.refresh()
+        advanceUntilIdle()
+        val switchGuidance = vm.state.value.items.first { it.item == SetupItem.TTS_LANGUAGE }.tts as TtsGuidanceUi.SwitchEngine
+        assertThat(switchGuidance.candidate.packageName).isEqualTo(KnownEngine.GOOGLE.packageName)
+
+        // User taps "Use Speech Services by Google": persisted to UiPrefs and re-probed with expectedEngine.
+        probe.ttsResult = TtsInventory(listOf(graphene, googleReady), KnownEngine.GOOGLE.packageName)
+        vm.selectTtsEngine(KnownEngine.GOOGLE.packageName)
+        advanceUntilIdle()
+        assertThat(prefs.flow.value.ttsEngine).isEqualTo(KnownEngine.GOOGLE.packageName)
+        assertThat(probe.lastExpectedEngine).isEqualTo(KnownEngine.GOOGLE.packageName)
+        assertThat(vm.state.value.items.first { it.item == SetupItem.TTS_LANGUAGE }.status).isEqualTo(SetupStatus.OK)
+        assertThat(vm.state.value.items.first { it.item == SetupItem.TTS_LANGUAGE }.tts)
+            .isEqualTo(TtsGuidanceUi.Ready(TtsVoiceLanguage.CS, "Speech Services by Google"))
     }
 }

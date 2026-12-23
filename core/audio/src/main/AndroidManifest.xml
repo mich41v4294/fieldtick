@@ -1,12 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
-      Package visibility (Android 11+): TextToSpeech must be able to see and bind to the
-      installed TTS engines (GrapheneOS Speech Services, RHVoice, ...). Merged into the app.
+      Package visibility (Android 11+), merged into the app:
+      - TTS_SERVICE: TextToSpeech must see and bind every installed engine, and TtsVoiceProbe lists them.
+      - INSTALL_TTS_DATA / TTS_SETTINGS: "Download voice" opens the engine's voice download (or the system TTS screen).
+      - Play Store package + market:// and https links: "install a speech engine" suggestions (Google Play, F-Droid).
     -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <intent>
+            <action android:name="android.speech.tts.engine.INSTALL_TTS_DATA" />
+        </intent>
+        <intent>
+            <action android:name="com.android.settings.TTS_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <package android:name="com.android.vending" />
     </queries>
 </manifest>

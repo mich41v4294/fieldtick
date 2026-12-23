@@ -14,7 +14,6 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Earbuds
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -32,7 +31,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -252,18 +250,9 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
             }
         }
 
-        if (!tts.czechOrSlovakAvailable) {
-            block("rhvoice") {
-                NoticeCard(
-                    kind = NoticeKind.INFO,
-                    title = stringResource(R.string.tts_rhvoice_title),
-                    body = stringResource(R.string.tts_rhvoice_body),
-                    icon = Icons.Outlined.Download,
-                    actions = if (tts.canOpenRhVoice) {
-                        { TextButton(onClick = actions::onOpenRhVoice) { Text(stringResource(R.string.tts_rhvoice_open)) } }
-                    } else null,
-                )
-            }
+        // What to do so the wanted language is spoken, from what the installed engines report.
+        if (TtsGuidanceText.needsAction(tts.guidance)) {
+            block("tts_guidance") { TtsGuidanceCard(tts.guidance, actions) }
         }
     }
 

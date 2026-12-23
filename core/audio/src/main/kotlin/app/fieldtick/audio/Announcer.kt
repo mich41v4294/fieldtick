@@ -11,6 +11,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.audio.speech.VoiceSupport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,9 +69,10 @@ data class AnnouncerState(
  *   Android 15 a focus request fails unless the app is in the foreground or runs a foreground
  *   service; speech then still plays, just without ducking.
  * - **Language:** [setLanguageTag] picks the requested language (null = phone locale) only if
- *   there is a phrase table *and* the engine has the voice (`isLanguageAvailable`). Otherwise
- *   it falls back to English, so a Czech phrase is never read by an English voice. GrapheneOS's
- *   default engine is English-only; Czech/Slovak need e.g. RHVoice. See [state].
+ *   there is a phrase table *and* the engine has an installed offline voice for it. Otherwise
+ *   it falls back to English, so a Czech phrase is never read by an English voice. Which engine has which
+ *   voice differs per phone (GrapheneOS's own engine is English-only, Google's downloads voices on demand);
+ *   [TtsVoiceProbe] finds out and the UI guides the user. See [state].
  * - **Priorities:** see [SpeechPriority] and [SpeechQueuePolicy].
  * - **Recovery:** an engine that fails to initialise, never answers `onInit` ([TtsRetryPolicy.INIT_TIMEOUT_MS]),
  *   dies mid-session (`speak()` returns ERROR) or hangs (an utterance's watchdog fires) is re-bound with
@@ -261,8 +263,10 @@ class Announcer(
         val engine = tts ?: return
         val requested = languageTag?.let { Locale.forLanguageTag(it) } ?: Locale.getDefault()
         val wanted = SpeechLanguage.forTag(requested.toLanguageTag())
+        // Only an installed offline voice counts (same rule as the Settings/setup guidance, see VoiceGuide.classify):
+        // a network-only voice goes silent in the field, English is the better fallback.
         val usableLanguage: SpeechLanguage? = wanted?.takeIf {
-            engine.isLanguageAvailable(requested) >= TextToSpeech.LANG_AVAILABLE &&
+            engine.voiceSupport(it) == VoiceSupport.READY &&
                 engine.setLanguage(requested) >= TextToSpeech.LANG_AVAILABLE
         }
         val usable = usableLanguage != null
@@ -277,6 +281,20 @@ class Announcer(
         val fallback = !usable && wanted != SpeechLanguage.EN
         languageApplied = true
         _state.update { it.copy(resolvedLanguage = resolved, languageFallback = fallback) }
+    }
+
+    /**
+     * Re-applies the requested language, e.g. after the user downloaded a voice or installed an engine and came back
+     * to the app ([setLanguageTag] skips the engine calls when the tag didn't change).
+     */
+    fun refreshLanguage(): Unit = synchronized(lock) {
+        if (ready) applyLanguageLocked()
+    }
+
+    /** What the engine in use can do for each of [languages]; empty until it has bound. Binder IPC: not on main. */
+    fun voiceSupport(languages: Collection<SpeechLanguage>): Map<SpeechLanguage, VoiceSupport> = synchronized(lock) {
+        val engine = tts?.takeIf { ready } ?: return emptyMap()
+        languages.associateWith { engine.voiceSupport(it) }
     }
 
     /** Installed TTS engines, for a settings screen. Empty until the engine has bound. */

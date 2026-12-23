@@ -12,16 +12,27 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
+import app.fieldtick.audio.TtsInventory
+import app.fieldtick.audio.TtsVoiceProbe
+import app.fieldtick.audio.speech.StoreAvailability
+import app.fieldtick.audio.speech.VoiceGuide
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.model.AppSettings
 import app.fieldtick.settings.PermissionsUiState
+import app.fieldtick.settings.SetupItem
+import app.fieldtick.settings.TtsGuidanceUi
 import app.fieldtick.ui.connect.BatteryExemption
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.connect.TextResolver
 import app.fieldtick.ui.connect.bluetoothEnabled
 import app.fieldtick.ui.diagnostics.UiPrefsAccess
 import app.fieldtick.ui.diagnostics.access
+import app.fieldtick.ui.settings.TtsLinks
+import app.fieldtick.ui.settings.toUi
+import app.fieldtick.ui.settings.wantedSpeechLanguage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -31,7 +42,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -42,7 +55,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Reads the system state behind the checklist (watch fields are filled in by the ViewModel). */
 interface SetupProbe {
     suspend fun snapshot(): SetupSnapshot
-    suspend fun tts(): TtsCheck
+    /** Probes every installed speech engine; if [expectedEngine] is set, waits briefly for the announcer to switch first. */
+    suspend fun tts(expectedEngine: String? = null): TtsInventory?
+    /** Which stores this device can open for speech engine install suggestions. */
+    fun stores(): StoreAvailability = StoreAvailability(play = true, fdroid = true)
 }
 
 class AndroidSetupProbe(private val app: FieldTickApp) : SetupProbe {
@@ -66,24 +82,31 @@ class AndroidSetupProbe(private val app: FieldTickApp) : SetupProbe {
         )
     }
 
-    /** Binds the speech engine (main thread), waits until it is ready, then lists its languages (IO). */
-    override suspend fun tts(): TtsCheck {
+    /** Probes every installed speech engine (same probe and guidance rules as Settings › Sound). */
+    override suspend fun tts(expectedEngine: String?): TtsInventory {
         val announcer = withContext(Dispatchers.Main) { app.graph.audio.announcer() }
-        val st = withTimeoutOrNull(TTS_WAIT_MS) { announcer.state.first { it.ready || it.failed } } ?: return TtsCheck.CHECKING
-        if (st.failed) return TtsCheck.FAILED
-        val langs = withContext(Dispatchers.IO) { announcer.availableLanguages() }
-        return if (langs.any { SetupChecks.isCzechOrSlovak(it.toLanguageTag()) || SetupChecks.isCzechOrSlovak(it.language) }) TtsCheck.OK
-        else TtsCheck.NO_CZECH_OR_SLOVAK
+        if (expectedEngine != null) {
+            withTimeoutOrNull(TTS_WAIT_MS) {
+                announcer.state.first { (it.ready || it.failed) && it.enginePackage == expectedEngine }
+            }
+        }
+        if (announcer.state.value.ready) {
+            withContext(Dispatchers.IO) { runCatching { announcer.refreshLanguage() } }
+        }
+        return TtsVoiceProbe(app).inventory(announcer)
     }
 
+    override fun stores(): StoreAvailability = TtsLinks.stores(app)
+
     private companion object {
-        const val TTS_WAIT_MS = 5_000L
+        const val TTS_WAIT_MS = 6_000L
     }
 }
 
 /**
  * Setup checklist (onboarding step and Settings → Permissions). Statuses are re-read on every resume
- * ([refresh]); the watch row follows [SurveyState.watch] live.
+ * ([refresh]); the watch row follows [SurveyState.watch] live, and speech guidance uses the exact same
+ * [VoiceGuide] rules and UI model as Settings › Sound.
  */
 class PermissionsViewModel(
     survey: StateFlow<SurveyState>,
@@ -91,23 +114,61 @@ class PermissionsViewModel(
     private val probe: SetupProbe,
     private val prefs: UiPrefsAccess,
     private val text: TextResolver,
+    settings: Flow<AppSettings> = flowOf(AppSettings()),
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val system = MutableStateFlow<SetupSnapshot?>(null)
-    private val tts = MutableStateFlow(TtsCheck.CHECKING)
+    private val ttsInventory = MutableStateFlow<TtsInventory?>(null)
+    private val ttsStores = MutableStateFlow(StoreAvailability(play = true, fdroid = true))
     private val pingAnswered = MutableStateFlow(false)
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
     private var refreshJob: Job? = null
     private var ttsJob: Job? = null
+    private var lastSelectedEngine: String? = null
 
-    /** The last system snapshot merged with the live watch state (the route decides how to fix an item from it). */
+    private val wantedLanguage = settings
+        .map { wantedSpeechLanguage(it.audio.ttsLanguageTag) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, wantedSpeechLanguage(null))
+
+    init {
+        viewModelScope.launch {
+            prefs.prefs.map { it.ttsEngine }.distinctUntilChanged().drop(1).collect { pkg ->
+                lastSelectedEngine = pkg
+                recheckTts(expectedEngine = pkg)
+            }
+        }
+    }
+
+    private data class TtsInputs(
+        val inventory: TtsInventory?,
+        val language: app.fieldtick.audio.speech.SpeechLanguage,
+        val stores: StoreAvailability,
+    )
+
+    private val ttsGuidance: Flow<TtsGuidanceUi> = combine(
+        ttsInventory,
+        wantedLanguage,
+        ttsStores,
+    ) { inv, lang, stores -> TtsInputs(inv, lang, stores) }.map { (inv, lang, stores) ->
+        VoiceGuide.resolve(
+            language = lang,
+            engines = inv?.engines,
+            currentEngine = inv?.currentEngine,
+            stores = stores,
+            currentFailed = inv?.currentFailed == true,
+        ).toUi()
+    }
+
+    /** The last system snapshot merged with the live watch state and speech guidance (the route decides how to fix an item from it). */
     val snapshot: StateFlow<SetupSnapshot?> = combine(
         system,
         survey.map { it.watch }.distinctUntilChanged(),
         pingAnswered,
-        tts,
-    ) { s, w, ping, t ->
-        s?.copy(watchNodes = w.nodes.size, watchReachable = w.reachable, watchPingAnswered = ping, tts = t)
+        ttsGuidance,
+    ) { s, w, ping, g ->
+        s?.copy(watchNodes = w.nodes.size, watchReachable = w.reachable, watchPingAnswered = ping, ttsGuidance = g)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val state: StateFlow<PermissionsUiState> = snapshot.map { s ->
@@ -129,10 +190,39 @@ class PermissionsViewModel(
                 messageChannel.trySend(text.get(R.string.ft_setup_failed, e.message ?: ""))
             }
         }
-        // The voice check binds the speech engine: run it once, and again while it is still unresolved or missing.
-        if (ttsJob?.isActive != true && tts.value != TtsCheck.OK) {
-            ttsJob = viewModelScope.launch { tts.value = runCatching { probe.tts() }.getOrDefault(TtsCheck.FAILED) }
+        // Re-check speech on resume (the user may have returned from voice downloads, TTS settings or a store).
+        if (ttsJob?.isActive != true) {
+            recheckTts()
         }
+    }
+
+    /** Probes all installed speech engines and store links again. */
+    fun recheckTts(expectedEngine: String? = null) {
+        ttsJob?.cancel()
+        ttsJob = viewModelScope.launch {
+            val stores = withContext(io) { runCatching { probe.stores() }.getOrDefault(ttsStores.value) }
+            ttsStores.value = stores
+            val inv = try {
+                probe.tts(expectedEngine)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                TtsInventory(emptyList(), null, currentFailed = true)
+            }
+            ttsInventory.value = inv ?: TtsInventory(emptyList(), null, currentFailed = true)
+        }
+    }
+
+    /** Switches the app's TTS engine (null = system default); persists to UiPrefs so Settings › Sound matches. */
+    fun selectTtsEngine(packageName: String?) {
+        lastSelectedEngine = packageName
+        viewModelScope.launch { runCatching { prefs.update { it.copy(ttsEngine = packageName) } } }
+    }
+
+    /** Package of the engine to pass to `ACTION_INSTALL_TTS_DATA`. */
+    fun currentTtsEnginePackage(): String? = when (val g = state.value.items.firstOrNull { it.item == SetupItem.TTS_LANGUAGE }?.tts) {
+        is TtsGuidanceUi.Download -> g.enginePackage
+        else -> ttsInventory.value?.currentEngine ?: lastSelectedEngine
     }
 
     fun pingWatch() {
@@ -155,7 +245,7 @@ class PermissionsViewModel(
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val g = app.graph
-                PermissionsViewModel(g.state, g.commands, AndroidSetupProbe(app), g.uiPrefs.access(), TextResolver.of(app.resources))
+                PermissionsViewModel(g.state, g.commands, AndroidSetupProbe(app), g.uiPrefs.access(), TextResolver.of(app.resources), g.settings)
             }
         }
     }

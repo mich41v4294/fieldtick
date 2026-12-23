@@ -6,10 +6,8 @@ import app.fieldtick.settings.PermissionsUiState
 import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.SetupItemState
 import app.fieldtick.settings.SetupStatus
+import app.fieldtick.settings.TtsGuidanceUi
 import app.fieldtick.ui.connect.TextResolver
-
-/** Result of probing the speech engine for Czech/Slovak voices. */
-enum class TtsCheck { CHECKING, FAILED, NO_CZECH_OR_SLOVAK, OK }
 
 /** Everything the setup checklist depends on, read from the system at one moment (see [AndroidSetupProbe]). */
 data class SetupSnapshot(
@@ -34,11 +32,17 @@ data class SetupSnapshot(
     val watchReachable: Boolean = false,
     /** A ping from the checklist was answered. */
     val watchPingAnswered: Boolean = false,
-    val tts: TtsCheck = TtsCheck.CHECKING,
+    val ttsGuidance: TtsGuidanceUi = TtsGuidanceUi.Checking,
 )
 
 /** One checklist row before localisation. */
-data class SetupCheck(val item: SetupItem, val status: SetupStatus, @StringRes val detail: Int)
+data class SetupCheck(
+    val item: SetupItem,
+    val status: SetupStatus,
+    @StringRes val detail: Int,
+    /** [SetupItem.TTS_LANGUAGE] only: rendered identically to Settings › Sound. */
+    val tts: TtsGuidanceUi? = null,
+)
 
 /** Pure status computation of the setup checklist (one row per [SetupItem], in declaration order). */
 object SetupChecks {
@@ -75,21 +79,18 @@ object SetupChecks {
                 s.watchNodes == 0 -> SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_watch_none)
                 else -> SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_watch_unreachable)
             }
-            SetupItem.TTS_LANGUAGE -> when (s.tts) {
-                TtsCheck.OK -> SetupCheck(item, SetupStatus.OK, R.string.ft_setup_detail_tts_ok)
-                TtsCheck.NO_CZECH_OR_SLOVAK -> SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_tts_missing)
-                TtsCheck.FAILED -> SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_tts_failed)
-                TtsCheck.CHECKING -> SetupCheck(item, SetupStatus.UNKNOWN, R.string.ft_setup_detail_tts_checking)
+            SetupItem.TTS_LANGUAGE -> when (val g = s.ttsGuidance) {
+                is TtsGuidanceUi.Ready -> SetupCheck(item, SetupStatus.OK, R.string.ft_setup_detail_tts_ok, g)
+                is TtsGuidanceUi.Download,
+                is TtsGuidanceUi.SwitchEngine,
+                is TtsGuidanceUi.InstallEngine,
+                -> SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_tts_missing, g)
+                TtsGuidanceUi.Checking -> SetupCheck(item, SetupStatus.UNKNOWN, R.string.ft_setup_detail_tts_checking, g)
+                is TtsGuidanceUi.Unknown -> SetupCheck(item, SetupStatus.UNKNOWN, R.string.ft_setup_detail_tts_unknown, g)
             }
         }
     }
 
     fun toUiState(checks: List<SetupCheck>, text: TextResolver): PermissionsUiState =
-        PermissionsUiState(checks.map { SetupItemState(it.item, it.status, text.get(it.detail)) })
-
-    /** Language tags that count as "Czech or Slovak speech works". */
-    fun isCzechOrSlovak(languageTag: String): Boolean {
-        val lang = languageTag.substringBefore('-').substringBefore('_').lowercase()
-        return lang == "cs" || lang == "sk" || lang == "ces" || lang == "cze" || lang == "slk" || lang == "slo"
-    }
+        PermissionsUiState(checks.map { SetupItemState(it.item, it.status, text.get(it.detail), tts = it.tts) })
 }

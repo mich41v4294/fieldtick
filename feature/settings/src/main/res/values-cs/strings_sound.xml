@@ -51,9 +51,6 @@
     <string name="tts_test">Vyzkoušet hlas</string>
     <string name="tts_test_summary">Poslechni si ukázku hlášení</string>
     <string name="tts_system_settings">Systémová nastavení</string>
-    <string name="tts_rhvoice_title">Česká nebo slovenská řeč</string>
-    <string name="tts_rhvoice_body">Tvůj hlasový modul nemá český ani slovenský hlas. Nainstaluj si z F-Droid bezplatný modul RHVoice, přidej v něm český nebo slovenský hlas a pak ho vyber tady. Do té doby budou hlášení anglicky.</string>
-    <string name="tts_rhvoice_open">Otevřít RHVoice na F-Droid</string>
 
     <string name="unit_seconds_short">%1$d s</string>
     <string name="unit_minutes_short">%1$d min</string>

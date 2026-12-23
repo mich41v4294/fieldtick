@@ -99,10 +99,10 @@
     <string name="ft_setup_detail_watch_ok">The watch app answers</string>
     <string name="ft_setup_detail_watch_none">No watch connected. Pair a watch to get alarms on your wrist.</string>
     <string name="ft_setup_detail_watch_unreachable">The watch app doesn\'t answer. Install FieldTick on the watch and open it once.</string>
-    <string name="ft_setup_detail_tts_ok">A Czech or Slovak voice is installed</string>
-    <string name="ft_setup_detail_tts_missing">No Czech or Slovak voice, so announcements are in English. RHVoice adds Czech and Slovak.</string>
-    <string name="ft_setup_detail_tts_checking">Checking the speech engine…</string>
-    <string name="ft_setup_detail_tts_failed">No speech engine works on this phone. Install one, for example RHVoice.</string>
+    <string name="ft_setup_detail_tts_ok">A voice is installed for this language</string>
+    <string name="ft_setup_detail_tts_missing">No voice is installed for this language, so announcements are in English.</string>
+    <string name="ft_setup_detail_tts_checking">Checking the installed voices…</string>
+    <string name="ft_setup_detail_tts_unknown">Couldn\'t find out which voices are installed.</string>
     <string name="ft_setup_watch_fs_title">Full-screen alarms on the watch</string>
     <string name="ft_setup_watch_fs_body">On the watch, open Settings → Apps → FieldTick → Permissions and allow full-screen notifications (on some watches it is under Notifications). Then try a test alarm from Settings → Alarms.</string>
 

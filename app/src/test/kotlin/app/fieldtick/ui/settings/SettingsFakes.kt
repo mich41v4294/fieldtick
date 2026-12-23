@@ -5,6 +5,7 @@ import android.net.Uri
 import app.fieldtick.audio.AnnouncerState
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.TtsEngineInfo
+import app.fieldtick.audio.TtsInventory
 import app.fieldtick.backup.FolderBackupConfig
 import app.fieldtick.backup.FolderCheck
 import app.fieldtick.backup.ShareableBackup
@@ -55,9 +56,14 @@ class FakeTts : TtsPort {
     override val state = MutableStateFlow(AnnouncerState())
     var engineList = listOf(TtsEngineInfo("org.grapheneos.tts", "GrapheneOS Speech", isDefault = true))
     var voices: Set<Locale> = setOf(Locale.US)
+    var inventoryResult: TtsInventory? = null
     var engineQueries = 0
+    var languageRefreshes = 0
+    var inventoryQueries = 0
     override fun engines(): List<TtsEngineInfo> { engineQueries++; return if (state.value.ready) engineList else emptyList() }
     override fun availableLanguages(): Set<Locale> = if (state.value.ready) voices else emptySet()
+    override fun refreshLanguage() { languageRefreshes++ }
+    override suspend fun inventory(): TtsInventory? { inventoryQueries++; return inventoryResult }
 }
 
 class FakeAudition : AuditionPort {

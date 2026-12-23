@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tts_lang_obj_en">angličtinu</string>
+    <string name="tts_lang_obj_cs">češtinu</string>
+    <string name="tts_lang_obj_sk">slovenštinu</string>
+    <string name="tts_lang_adv_en">anglicky</string>
+    <string name="tts_lang_adv_cs">česky</string>
+    <string name="tts_lang_adv_sk">slovensky</string>
+
+    <string name="tts_guide_title">Hlas pro %1$s</string>
+    <string name="tts_guide_ready">Hlášení zní %1$s (%2$s).</string>
+    <string name="tts_guide_download">Hlas pro %1$s zatím není stažený v aplikaci %2$s.</string>
+    <string name="tts_guide_switch_ready">%2$s má hlas pro %1$s, ale hlášení teď používají %3$s.</string>
+    <string name="tts_guide_switch_ready_short">%2$s má hlas pro %1$s.</string>
+    <string name="tts_guide_switch_download">%2$s nabízí ke stažení hlas pro %1$s.</string>
+    <string name="tts_guide_install">Žádný nainstalovaný hlasový modul nemá hlas pro %1$s.</string>
+    <string name="tts_guide_install_nothing">V telefonu není nainstalovaný žádný hlasový modul.</string>
+    <string name="tts_guide_installed_list">Nainstalováno: %1$s.</string>
+    <string name="tts_guide_install_pick">Stačí nainstalovat jeden z těchto modulů a vrátit se sem:</string>
+    <string name="tts_guide_install_nostore">Je potřeba nainstalovat hlasový modul s tímto jazykem a vrátit se sem.</string>
+    <string name="tts_guide_unknown">Nepodařilo se zjistit, které hlasy jsou nainstalované.</string>
+    <string name="tts_guide_checking">Kontroluji nainstalované hlasy…</string>
+    <string name="tts_guide_fallback">Mezitím budou hlášení anglicky.</string>
+    <string name="tts_guide_download_button">Stáhnout hlas</string>
+    <string name="tts_guide_download_in">Stáhnout v aplikaci %1$s</string>
+    <string name="tts_guide_use">Použít %1$s</string>
+    <string name="tts_guide_recheck">Zkontrolovat znovu</string>
+</resources>

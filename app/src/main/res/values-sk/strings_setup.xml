@@ -90,10 +90,10 @@
     <string name="ft_setup_detail_watch_ok">Aplikácia v hodinkách odpovedá</string>
     <string name="ft_setup_detail_watch_none">Nie sú pripojené žiadne hodinky. Spárujte hodinky a alarmy budete mať na zápästí.</string>
     <string name="ft_setup_detail_watch_unreachable">Aplikácia v hodinkách neodpovedá. Nainštalujte FieldTick do hodiniek a raz ho otvorte.</string>
-    <string name="ft_setup_detail_tts_ok">Český alebo slovenský hlas je nainštalovaný</string>
-    <string name="ft_setup_detail_tts_missing">Chýba český aj slovenský hlas, hlásenia budú po anglicky. Slovenčinu a češtinu pridá RHVoice.</string>
-    <string name="ft_setup_detail_tts_checking">Kontrolujem hlasový modul…</string>
-    <string name="ft_setup_detail_tts_failed">V telefóne nefunguje žiadny hlasový modul. Nainštalujte si nejaký, napríklad RHVoice.</string>
+    <string name="ft_setup_detail_tts_ok">Hlas pre tento jazyk je nainštalovaný</string>
+    <string name="ft_setup_detail_tts_missing">Pre tento jazyk nie je nainštalovaný hlas, hlásenia budú po anglicky.</string>
+    <string name="ft_setup_detail_tts_checking">Kontrolujem nainštalované hlasy…</string>
+    <string name="ft_setup_detail_tts_unknown">Nepodarilo sa zistiť, ktoré hlasy sú nainštalované.</string>
     <string name="ft_setup_watch_fs_title">Alarmy na celú obrazovku v hodinkách</string>
     <string name="ft_setup_watch_fs_body">V hodinkách otvorte Nastavenia → Aplikácie → FieldTick → Povolenia a povoľte upozornenia na celú obrazovku (pri niektorých hodinkách je to v časti Upozornenia). Potom vyskúšajte testovací alarm v Nastavenia → Alarmy.</string>
 

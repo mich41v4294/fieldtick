@@ -37,7 +37,7 @@
     <string name="setup_watch_app">Watch app</string>
     <string name="setup_watch_app_desc">Install FieldTick on your watch and ping it once to check the link.</string>
     <string name="setup_tts">Speech language</string>
-    <string name="setup_tts_desc">Check that announcements are spoken in your language. Czech and Slovak need the RHVoice engine.</string>
+    <string name="setup_tts_desc">Check that announcements are spoken in your language.</string>
 
     <string name="safety_title">Before you head out</string>
     <string name="safety_intro">FieldTick helps you find and measure radioactive minerals. Please read this once.</string>

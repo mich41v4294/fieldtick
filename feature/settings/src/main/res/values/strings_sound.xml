@@ -51,9 +51,6 @@
     <string name="tts_test">Test voice</string>
     <string name="tts_test_summary">Hear a sample announcement</string>
     <string name="tts_system_settings">System settings</string>
-    <string name="tts_rhvoice_title">Czech or Slovak speech</string>
-    <string name="tts_rhvoice_body">Your speech engine has no Czech or Slovak voice. Install the free RHVoice engine from F-Droid, add a Czech or Slovak voice in it, then pick it here. Until then announcements are in English.</string>
-    <string name="tts_rhvoice_open">Open RHVoice on F-Droid</string>
 
     <string name="unit_seconds_short">%1$d s</string>
     <string name="unit_minutes_short">%1$d min</string>

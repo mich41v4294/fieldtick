@@ -5,7 +5,6 @@ package app.fieldtick.ui.onboarding
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -69,6 +68,7 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.settings.PermissionsActions
 import app.fieldtick.settings.SetupItem
+import app.fieldtick.settings.TtsInstallOptionUi
 import app.fieldtick.settings.ui.PermissionsScreen
 import app.fieldtick.settings.ui.SafetyScreen
 import app.fieldtick.settings.ui.WelcomeScreen
@@ -78,6 +78,7 @@ import app.fieldtick.ui.connect.findActivity
 import app.fieldtick.ui.connect.rememberBluetoothGate
 import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.device.showGateMessage
+import app.fieldtick.ui.settings.TtsLinks
 import kotlinx.coroutines.launch
 
 private enum class Step { WELCOME, SAFETY, SETUP, READY }
@@ -124,6 +125,11 @@ fun OnboardingRoute(onFinished: () -> Unit, onTrySimulator: () -> Unit) {
             override fun onSafetyAccepted() = vm.acceptSafety()
             override fun onFinished() { step = Step.READY }
             override fun onBack() { step = if (skipSafety) Step.WELCOME else Step.SAFETY }
+            override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
+            override fun onInstallTtsVoice(languageTag: String) = fixer.installVoice()
+            override fun onInstallTtsEngine(option: TtsInstallOptionUi) = fixer.installEngine(option)
+            override fun onOpenSystemTtsSettings() = fixer.openTtsSettings()
+            override fun onRecheckTts() = vm.recheckTts()
         }
     }
 
@@ -178,6 +184,11 @@ fun PermissionsRoute(onBack: () -> Unit) {
             override fun onSafetyAccepted() = vm.acceptSafety()
             override fun onFinished() = back()
             override fun onBack() = back()
+            override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
+            override fun onInstallTtsVoice(languageTag: String) = fixer.installVoice()
+            override fun onInstallTtsEngine(option: TtsInstallOptionUi) = fixer.installEngine(option)
+            override fun onOpenSystemTtsSettings() = fixer.openTtsSettings()
+            override fun onRecheckTts() = vm.recheckTts()
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -278,8 +289,20 @@ internal class SetupFixer(
             }
             SetupItem.WATCH_FULL_SCREEN_ALARMS -> showWatchHelp = true
             SetupItem.WATCH_APP -> vm.pingWatch()
-            SetupItem.TTS_LANGUAGE -> open(Intent(Intent.ACTION_VIEW, Uri.parse(RHVOICE_URL)))
+            SetupItem.TTS_LANGUAGE -> openTtsSettings()
         }
+    }
+
+    fun installVoice() {
+        if (!TtsLinks.installVoice(context, vm.currentTtsEnginePackage())) noApp()
+    }
+
+    fun installEngine(option: TtsInstallOptionUi) {
+        if (!TtsLinks.openStore(context, option)) noApp()
+    }
+
+    fun openTtsSettings() {
+        if (!TtsLinks.openTtsSettings(context)) noApp()
     }
 
     /** Asks for [permissions], or opens the app's settings page when the system would no longer ask. */
@@ -312,10 +335,6 @@ internal class SetupFixer(
                 confirmButton = { TextButton(onClick = { showWatchHelp = false }) { Text(stringResource(R.string.ft_setup_ok)) } },
             )
         }
-    }
-
-    companion object {
-        const val RHVOICE_URL = "https://f-droid.org/packages/com.github.olga_yakovleva.rhvoice.android/"
     }
 }
 

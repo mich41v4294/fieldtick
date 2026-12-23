@@ -164,10 +164,18 @@ class SessionViewModelsTest : RecordsTestBase() {
         orig.forEach { o -> assertThat(text).doesNotContain(String.format(java.util.Locale.ROOT, "%.5f", o.lat!!)) }
         assertThat(text).doesNotContain("private note")
 
-        // Other formats published through the same path blur the finds too.
+        // Other formats published through the same path: private finds are left out…
         vm.onExportForSharing(SessionExportFormat.GPX, 1000)
         advanceUntilIdle()
-        val gpx = xml(lastEffect<RecordsEffect.ShareFile>().file)
+        assertThat(xml(lastEffect<RecordsEffect.ShareFile>().file).getElementsByTagNameNS("*", "wpt").length).isEqualTo(0)
+        // …and public ones are blurred, without their note.
+        store.finds.value = store.finds.value.mapValues { (_, f) -> f.copy(isPrivate = false) }
+        advanceUntilIdle()
+        vm.onExportForSharing(SessionExportFormat.GPX, 1000)
+        advanceUntilIdle()
+        val gpxFile = lastEffect<RecordsEffect.ShareFile>().file
+        assertThat(gpxFile.readText()).doesNotContain("on the dump")
+        val gpx = xml(gpxFile)
         val wpt = gpx.getElementsByTagNameNS("*", "wpt").item(0) as org.w3c.dom.Element
         val f = store.finds.value.values.single()
         val bf = CoordinateBlur.blur(f.lat!!, f.lon!!, 1000)

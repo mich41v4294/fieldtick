@@ -33,7 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.data.storage.FileStore
@@ -162,14 +165,20 @@ internal fun RecordsEffects(
         scope.launch {
             val ok = withContext(NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+                    // "wt" truncates; some providers only accept "w" (fine for a freshly created document).
+                    val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
+                        ?: context.contentResolver.openOutputStream(uri, "w")
+                    out!!.use { o -> File(path).inputStream().use { it.copyTo(o) } }
                 }.onFailure { Log.w("Records", "save failed", it) }.isSuccess
             }
             if (ok) toast(R.string.rec_saved) else toast(R.string.rec_error_save)
         }
     }
 
-    LaunchedEffect(effects) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Only while started: an activity started from the background is blocked; the channel keeps the effect.
+    LaunchedEffect(effects, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         effects.collect { e ->
             when (e) {
                 is RecordsEffect.Message -> toast(e.res, *e.args.toTypedArray())
@@ -209,6 +218,7 @@ internal fun RecordsEffects(
                 }
                 RecordsEffect.Back -> currentOnBack()
             }
+        }
         }
     }
 }

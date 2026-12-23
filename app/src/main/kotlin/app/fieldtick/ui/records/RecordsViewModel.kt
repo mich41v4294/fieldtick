@@ -64,6 +64,10 @@ abstract class RecordsViewModel(
     companion object {
         private const val TAG = "Records"
 
+        /** Absolute path of a stored photo name; never throws (a foreign/corrupt name maps to a missing file). */
+        fun photoPath(files: app.fieldtick.data.storage.FileStore, name: String): String =
+            if (app.fieldtick.data.storage.FileStore.isSafeName(name)) files.photoFile(name).absolutePath else ""
+
         fun display(s: AppSettings): SessionsDisplay = SessionsDisplay(
             doseUnit = s.display.doseRateUnit,
             hero = s.display.hero,

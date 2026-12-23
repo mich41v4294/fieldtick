@@ -121,7 +121,7 @@ internal class SessionExportJob(
     suspend fun export(id: Long, format: SessionExportFormat, target: ExportTarget, blurMeters: Int): RecordsEffect {
         val session = store.observeSession(id).first() ?: error("Session $id not found")
         val settings = store.settings.first()
-        val finds = store.observeSessionFinds(id).first().map { SessionsMapper.find(it, { n -> files.photoFile(n).absolutePath }, session, settings.alarm) }
+        val finds = store.observeSessionFinds(id).first().map { SessionsMapper.find(it, { n -> RecordsViewModel.photoPath(files, n) }, session, settings.alarm) }
         val file = withContext(dispatchers.io) {
             val samples = store.samples(id)
             if (format != SessionExportFormat.CSV && RecordsExports.trackPoints(samples).isEmpty()) return@withContext null
@@ -199,7 +199,7 @@ class SessionDetailViewModel(
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val findItems = combine(store.observeSessionFinds(sessionId), sessionFlow, store.settings) { finds, s, settings ->
-        finds.map { SessionsMapper.find(it, { n -> files.photoFile(n).absolutePath }, s, settings.alarm) }
+        finds.map { SessionsMapper.find(it, { n -> photoPath(files, n) }, s, settings.alarm) }
     }
 
     private val detail = combine(sessionFlow, store.settings, findItems, store.observeEvents(sessionId), blurOverride) { s, settings, finds, events, blur ->
@@ -256,7 +256,6 @@ class SessionDetailViewModel(
     override fun onDelete(deleteFinds: Boolean) {
         launchApp(R.string.rec_error_delete) {
             if (store.deleteSession(sessionId, deleteFinds)) {
-                message(R.string.rec_session_deleted)
                 emit(RecordsEffect.Back)
             } else {
                 message(R.string.rec_session_recording_cant_delete)

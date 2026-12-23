@@ -117,6 +117,7 @@ class FindViewModelsTest : RecordsTestBase() {
         assertThat(wpt.getAttribute("lat").toDouble()).isWithin(1e-7).of(b.lat)
         assertThat(wpt.getAttribute("lon").toDouble()).isWithin(1e-7).of(b.lon)
         assertThat(gpx.file.readText()).doesNotContain(String.format(java.util.Locale.ROOT, "%.5f", f.lat!!))
+        assertThat(gpx.file.readText()).doesNotContain("on the dump") // the note may describe the spot
         assertThat(store.finds.value[fid]!!.sharedAt).isNotNull()
 
         vm.onExport(FindExportFormat.KML, ExportTarget.SAVE, blurMeters = 1000)

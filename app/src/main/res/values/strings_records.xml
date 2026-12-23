@@ -15,9 +15,7 @@
     <string name="rec_error_no_camera">No camera or photo picker app available</string>
     <string name="rec_export_no_gps">This walk has no GPS positions; only CSV can be exported</string>
 
-    <string name="rec_session_deleted">Walk deleted</string>
     <string name="rec_session_recording_cant_delete">Stop recording before deleting this walk</string>
-    <string name="rec_find_deleted">Find deleted</string>
 
     <string name="rec_map_session_cd">Map of the walk with the dose-rate track and finds</string>
     <string name="rec_map_find_cd">Map with the location of the find</string>

@@ -102,7 +102,9 @@ object RecordsExports {
     ): File {
         val blur = blurMeters.coerceAtLeast(0)
         val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, blur, zone))
-        val exportFinds = finds.map { SharePrivacy.blurFind(SessionsMapper.exportFind(it), blur) }
+        // Published (blurred) files carry only the user's public finds, without private details.
+        val exportFinds = finds.filter { blur <= 0 || !it.isPrivate }
+            .map { exportFind(it, blur) }
             .filter { validPosition(it.lat, it.lon) }
         file.outputStream().buffered().use { out ->
             when (format) {
@@ -120,8 +122,15 @@ object RecordsExports {
     // Finds
     // ---------------------------------------------------------------------------------------------
 
-    fun exportFind(find: FindItem, blurMeters: Int): ExportFind =
-        SharePrivacy.blurFind(SessionsMapper.exportFind(find), blurMeters.coerceAtLeast(0))
+    /**
+     * The find as exported. With [blurMeters] > 0 (a share for others) the position is snapped and the
+     * free-text note, photo file name and detector serial are dropped: a note may well describe the spot.
+     */
+    fun exportFind(find: FindItem, blurMeters: Int): ExportFind {
+        val b = blurMeters.coerceAtLeast(0)
+        val f = SharePrivacy.blurFind(SessionsMapper.exportFind(find), b)
+        return if (b > 0) f.copy(note = "", photoFileName = null, device = find.deviceModel.ifBlank { null }) else f
+    }
 
     fun writeFind(files: FileStore, format: FindExportFormat, find: FindItem, blurMeters: Int, zone: ZoneId = ZoneId.systemDefault()): File {
         val f = exportFind(find, blurMeters)

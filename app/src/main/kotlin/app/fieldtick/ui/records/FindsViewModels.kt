@@ -80,7 +80,7 @@ class FindsViewModel(
     ) { (order, finds), sessions, settings ->
         FindsUiState(
             finds = finds.map { f ->
-                SessionsMapper.find(f, { n -> files.photoFile(n).absolutePath }, f.find.sessionId?.let(sessions::get), settings.alarm)
+                SessionsMapper.find(f, { n -> photoPath(files, n) }, f.find.sessionId?.let(sessions::get), settings.alarm)
             },
             order = order,
             loading = false,
@@ -176,7 +176,7 @@ class FindDetailViewModel(
     ) { i, hint, blur ->
         val f = i.find
         val display = display(i.settings).let { d -> blur?.let { d.copy(defaultBlurMeters = it) } ?: d }
-        val item = f?.let { SessionsMapper.find(it, { n -> files.photoFile(n).absolutePath }, i.session, i.settings.alarm) }
+        val item = f?.let { SessionsMapper.find(it, { n -> photoPath(files, n) }, i.session, i.settings.alarm) }
         FindDetailUiState(
             find = item,
             otherRocks = i.rocks.filter { it.id != f?.find?.rockMeasurementId }.map { SessionsMapper.rock(it, f?.find?.name) },
@@ -196,7 +196,7 @@ class FindDetailViewModel(
 
     private suspend fun loadHint(spectrumId: Long): SpectrumHint? = withContext(dispatchers.compute) {
         val sp = store.spectrum(spectrumId) ?: return@withContext null
-        val bg = if (sp.isBackground) null else store.latestBackground(sp.deviceSerial.ifBlank { null })
+        val bg = if (sp.isBackground) null else sp.deviceSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
         SpectrumHint(spectrumId, classify(sp, bg)?.let(hintText), sp.realTimeS)
     }
 
@@ -260,7 +260,8 @@ class FindDetailViewModel(
 
     override fun onDelete() {
         launchApp(R.string.rec_error_delete) {
-            if (store.deleteFind(findId)) message(R.string.rec_find_deleted)
+            // No "deleted" snackbar: this screen (and its snackbar host) is popped right away.
+            store.deleteFind(findId)
             emit(RecordsEffect.Back)
         }
     }
@@ -278,7 +279,8 @@ class FindDetailViewModel(
                     val bmp = renderCard(request)
                     try {
                         val title = state.value.find?.name?.ifBlank { null } ?: "find"
-                        FindCardSharing.writePng(bmp, files.newExportFile(FindCardSharing.fileName(title)))
+                        val name = FindCardSharing.fileName(title).removeSuffix(".png") + "-$findId-${System.currentTimeMillis()}.png"
+                        FindCardSharing.writePng(bmp, files.newExportFile(name))
                     } finally {
                         bmp.recycle()
                     }
@@ -299,7 +301,9 @@ class FindDetailViewModel(
     /** GPX/KML of this find, coordinates blurred by [blurMeters] (`SharePrivacy.blurFind`). */
     override fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int) {
         val find = state.value.find ?: return
+        if (!exportingFind.compareAndSet(false, true)) return
         launchApp(R.string.rec_error_export) {
+          try {
             val file = withContext(dispatchers.io) { RecordsExports.writeFind(files, format, find, blurMeters, zone) }
             when (target) {
                 ExportTarget.SHARE -> {
@@ -308,17 +312,22 @@ class FindDetailViewModel(
                 }
                 ExportTarget.SAVE -> emit(RecordsEffect.SaveFile(file, format.mime))
             }
+          } finally {
+            exportingFind.value = false
+          }
         }
     }
+
+    private val exportingFind = MutableStateFlow(false)
 
     internal companion object {
         /** Indicative isotope hint of a stored spectrum (background-subtracted when possible). */
         fun classify(sp: SpectrumSnapshot, bg: SpectrumSnapshot?): IsotopeHint? = runCatching {
-            val live = sp.liveTimeS ?: sp.realTimeS
+            val live = SpectrumSeriesFactory.liveTime(sp)
             if (live <= 0 || sp.counts.isEmpty()) return null
             val data = SpectrumData.fromCounts(sp.counts, live, sp.a0, sp.a1, sp.a2)
-            val bgData = bg?.takeIf { it.counts.size == sp.counts.size && (it.liveTimeS ?: it.realTimeS) > 0 }
-                ?.let { SpectrumData.fromCounts(it.counts, it.liveTimeS ?: it.realTimeS, it.a0, it.a1, it.a2) }
+            val bgData = bg?.takeIf { it.counts.size == sp.counts.size && SpectrumSeriesFactory.liveTime(it) > 0 }
+                ?.let { SpectrumData.fromCounts(it.counts, SpectrumSeriesFactory.liveTime(it), it.a0, it.a1, it.a2) }
             IsotopeClassifier.classify(bgData?.let { data.subtractBackground(it) } ?: data)
         }.getOrNull()
     }

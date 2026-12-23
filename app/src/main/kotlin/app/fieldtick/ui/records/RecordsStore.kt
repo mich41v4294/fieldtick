@@ -102,20 +102,18 @@ class FieldTickRecordsStore(private val data: FieldTickData) : RecordsStore {
     override suspend fun renameSpectrum(id: Long, name: String, note: String) = data.spectra.rename(id, name, note)
     override suspend fun deleteSpectrum(id: Long) = data.spectra.delete(id)
 
-    // SpectrumRepository has no API for this; flip the flags through the DAO in one transaction.
+    // SpectrumRepository has no API for this. One UPDATE flips only the flag column (a full-row @Update would
+    // rewrite every counts BLOB); Room's invalidation triggers still refresh the observing flows.
     override suspend fun setBackgroundSpectrum(id: Long): Boolean = withContext(Dispatchers.IO) {
         val db = data.database
-        val dao = db.spectrumDao()
         db.withTransaction {
-            val target = dao.get(id) ?: return@withTransaction false
-            var other = dao.latestBackground(target.deviceSerial)
-            var guard = 0
-            while (other != null && other.id != id && guard++ < 1000) {
-                dao.update(other.copy(isBackground = false))
-                other = dao.latestBackground(target.deviceSerial)
-            }
-            if (!target.isBackground) dao.update(target.copy(isBackground = true))
-            // A newer background of the same detector may still exist only if it is the target itself.
+            val target = db.spectrumDao().get(id) ?: return@withTransaction false
+            db.openHelper.writableDatabase.execSQL(
+                "UPDATE spectra SET isBackground = CASE WHEN id = ? THEN 1 ELSE 0 END " +
+                    "WHERE deviceSerial = ? AND (isBackground = 1 OR id = ?)",
+                arrayOf<Any>(id, target.deviceSerial, id),
+            )
+            db.invalidationTracker.refreshAsync()
             true
         }
     }

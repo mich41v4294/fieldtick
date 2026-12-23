@@ -62,7 +62,7 @@ data class SpectrumLabels(
 )
 
 internal object SpectrumSeriesFactory {
-    fun liveTime(s: SpectrumSnapshot): Double = s.liveTimeS ?: s.realTimeS
+    fun liveTime(s: SpectrumSnapshot): Double = s.liveTimeS?.takeIf { it > 0 } ?: s.realTimeS
 
     fun data(s: SpectrumSnapshot): SpectrumData? =
         if (s.counts.isEmpty() || liveTime(s) <= 0) null else SpectrumData.fromCounts(s.counts, liveTime(s), s.a0, s.a1, s.a2)
@@ -302,6 +302,10 @@ class SpectrumViewModel(
 
     override fun onSaveSnapshot(name: String, markAsBackground: Boolean) {
         if (snapshotId != null) return message(R.string.rec_spectrum_live_only)
+        // The engine command saves the since-reset spectrum; with "accumulated" selected only a shown read can be saved.
+        if (prefs.spectrum.value.source == SpectrumSource.ACCUMULATED && live.value?.accumulated != true) {
+            return message(R.string.rec_spectrum_nothing)
+        }
         if (!busy.compareAndSet(false, true)) return
         val finalName = name.trim().ifEmpty { state.value.defaultSnapshotName }
         launchApp(R.string.rec_spectrum_save_failed) {
@@ -367,8 +371,10 @@ class SpectrumViewModel(
     internal companion object {
         fun isConnected(s: SurveyState): Boolean = s.isRunning && s.link.state == LinkState.CONNECTED && s.device != null
 
+        /** Latest background of detector [serial]; none when the detector is unknown (another unit's calibration differs). */
         fun latestBackgroundId(list: List<SpectrumSummary>, serial: String?): Long? =
-            list.filter { it.isBackground && (serial == null || it.deviceSerial == serial) }.maxByOrNull { it.endWallMs }?.id
+            if (serial.isNullOrBlank()) null
+            else list.filter { it.isBackground && it.deviceSerial == serial }.maxByOrNull { it.endWallMs }?.id
     }
 }
 
@@ -386,8 +392,14 @@ class SpectrumListViewModel(
     private val labels: SpectrumLabels = SpectrumLabels(),
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : RecordsViewModel(appScope, dispatchers), SpectrumListActions {
-    /** Isotope hints per snapshot id, computed lazily off the main thread (null = not classifiable). */
-    private val hints = MutableStateFlow<Map<Long, IsotopeHint?>>(emptyMap())
+    /**
+     * Isotope hints, keyed by (snapshot id, background id it was computed against), computed lazily off the
+     * main thread. A new/changed background of a detector re-keys (and so recomputes) its snapshots' hints.
+     */
+    private val hints = MutableStateFlow<Map<Pair<Long, Long?>, IsotopeHint?>>(emptyMap())
+
+    private fun hintKey(s: SpectrumSummary, list: List<SpectrumSummary>): Pair<Long, Long?> =
+        s.id to (if (s.isBackground) null else SpectrumViewModel.latestBackgroundId(list, s.deviceSerial))
 
     val state: StateFlow<SpectrumListUiState> = combine(
         store.observeSpectra(), prefs.spectrum.map { it.compareId }.distinctUntilChanged(), hints,
@@ -401,8 +413,8 @@ class SpectrumListViewModel(
                     wallMs = s.endWallMs,
                     durationS = s.realTimeS,
                     totalCounts = s.totalCounts.toDouble(),
-                    hint = h[s.id]?.hint,
-                    confidence = h[s.id]?.confidence,
+                    hint = h[hintKey(s, list)]?.hint,
+                    confidence = h[hintKey(s, list)]?.confidence,
                     isBackground = s.isBackground,
                     isCompared = s.id == cmp,
                     device = if (multiDevice) SpectrumSeriesFactory.deviceLabel(s.deviceModel, s.deviceSerial) else null,
@@ -416,15 +428,15 @@ class SpectrumListViewModel(
         viewModelScope.launch {
             store.observeSpectra().collectLatest { list ->
                 for (s in list) {
-                    if (s.id in hints.value) continue
+                    val key = hintKey(s, list)
+                    if (key in hints.value) continue
                     val hint = withContext(dispatchers.compute) {
                         runCatching {
                             val sp = store.spectrum(s.id) ?: return@runCatching null
-                            val bg = if (sp.isBackground) null else store.latestBackground(sp.deviceSerial.ifBlank { null })
-                            FindDetailViewModel.classify(sp, bg)
+                            FindDetailViewModel.classify(sp, key.second?.let { store.spectrum(it) })
                         }.getOrNull()
                     }
-                    hints.update { it + (s.id to hint) }
+                    hints.update { it + (key to hint) }
                 }
             }
         }
@@ -440,10 +452,7 @@ class SpectrumListViewModel(
     override fun onSetBackground(id: String) {
         val n = idOf(id) ?: return
         launchApp {
-            if (store.setBackgroundSpectrum(n)) {
-                hints.value = emptyMap() // hints of the same detector are now relative to the new background
-                message(R.string.rec_spectrum_background_set)
-            }
+            if (store.setBackgroundSpectrum(n)) message(R.string.rec_spectrum_background_set)
         }
     }
 
@@ -469,7 +478,7 @@ class SpectrumListViewModel(
         val n = idOf(id) ?: return
         launchApp(R.string.rec_error_export) {
             val sp = store.spectrum(n) ?: return@launchApp message(R.string.rec_spectrum_not_found)
-            val bg = if (sp.isBackground) null else store.latestBackground(sp.deviceSerial.ifBlank { null })
+            val bg = if (sp.isBackground) null else sp.deviceSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
             val export = RecordsExports.exportSpectrum(
                 if (sp.name.isBlank()) sp.copy(name = SpectrumSeriesFactory.defaultName(labels, sp.endWallMs, zone)) else sp,
                 bg,

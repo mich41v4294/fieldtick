@@ -14,9 +14,7 @@
     <string name="rec_error_no_camera">Nie je k dispozícii fotoaparát ani výber fotiek</string>
     <string name="rec_export_no_gps">Táto vychádzka nemá polohy GPS, exportovať sa dá len CSV</string>
 
-    <string name="rec_session_deleted">Vychádzka zmazaná</string>
     <string name="rec_session_recording_cant_delete">Pred zmazaním vychádzky ukončite nahrávanie</string>
-    <string name="rec_find_deleted">Nález zmazaný</string>
 
     <string name="rec_map_session_cd">Mapa vychádzky s trasou dávkového príkonu a nálezmi</string>
     <string name="rec_map_find_cd">Mapa s polohou nálezu</string>

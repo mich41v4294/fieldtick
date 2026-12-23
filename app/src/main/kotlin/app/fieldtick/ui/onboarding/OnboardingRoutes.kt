@@ -195,7 +195,7 @@ fun SafetyRoute(onBack: () -> Unit) {
 
 /** Last onboarding step: finish, or try the app with the simulated detector. */
 @Composable
-private fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBack: () -> Unit) {
+internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(color = cs.surfaceContainer, modifier = Modifier.fillMaxSize()) {
         Column(

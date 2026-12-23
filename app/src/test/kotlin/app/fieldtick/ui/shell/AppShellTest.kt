@@ -36,6 +36,9 @@ import app.fieldtick.ui.nav.rememberAppNavigator
 import app.fieldtick.ui.nav.toRoute
 import kotlinx.coroutines.flow.receiveAsFlow
 import app.fieldtick.ui.onboarding.OnboardingRoute
+import app.fieldtick.ui.onboarding.PermissionsRoute
+import app.fieldtick.ui.onboarding.ReadyScreen
+import app.fieldtick.settings.ui.SafetyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -234,6 +237,35 @@ class AppShellTest {
             FieldTickTheme(colorScheme = FieldTickPalettes.light) { OnboardingRoute(onFinished = {}, onTrySimulator = {}) }
         }
         shot("onboarding_welcome")
+    }
+
+    @Test
+    fun `shot onboarding safety`() {
+        graph()
+        compose.setContent {
+            FieldTickTheme(colorScheme = FieldTickPalettes.light) { SafetyScreen(onAccept = {}) }
+        }
+        shot("onboarding_safety")
+    }
+
+    @Test
+    fun `shot onboarding checklist`() {
+        graph()
+        compose.setContent {
+            FieldTickTheme(colorScheme = FieldTickPalettes.light) { PermissionsRoute(onBack = {}) }
+        }
+        shot("onboarding_checklist")
+    }
+
+    @Test
+    fun `shot onboarding ready`() {
+        graph()
+        compose.setContent {
+            FieldTickTheme(colorScheme = FieldTickPalettes.light) {
+                ReadyScreen(onFinish = {}, onTrySimulator = {}, onBack = {})
+            }
+        }
+        shot("onboarding_ready")
     }
 
     private fun tabRoot(tab: Tab): Route = when (tab) {

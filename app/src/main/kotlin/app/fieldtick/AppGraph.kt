@@ -25,7 +25,6 @@ import app.fieldtick.ui.map.MapFocus
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
 import app.fieldtick.model.AppSettings
@@ -54,12 +53,14 @@ open class AppGraph(private val app: FieldTickApp) {
     /** Persisted [AppSettings]; safe to collect from the main thread. */
     open val settings: Flow<AppSettings>
         get() = flow { emitAll(dataAsync().settings.settings) }
-            // A broken data layer must not crash every screen: retry a few times, then fall back to defaults.
+            // A broken data layer must not crash every screen: keep retrying with backoff. Never substitute
+            // defaults here — an edit on top of them would overwrite the user's alarm ladder when storage recovers
+            // (only the app frame falls back to a default theme, see ShellViewModel).
             .retryWhen { cause, attempt ->
                 android.util.Log.w("FieldTick", "settings unavailable (attempt $attempt)", cause)
-                if (attempt < 3) { kotlinx.coroutines.delay(500L * (attempt + 1)); true } else false
+                kotlinx.coroutines.delay((500L * (attempt + 1)).coerceAtMost(5_000))
+                true
             }
-            .catch { emit(AppSettings()) }
 
     /** Persists a settings edit. */
     open suspend fun updateSettings(transform: (AppSettings) -> AppSettings): AppSettings = dataAsync().settings.update(transform)

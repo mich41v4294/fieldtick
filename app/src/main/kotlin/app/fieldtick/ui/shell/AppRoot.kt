@@ -177,15 +177,8 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
     val tabSwitch: () -> ContentTransform = {
         fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
     }
-    // Each tab's stack is decorated on its own and stays composed-in-state while another tab shows, so
-    // switching tabs keeps the sub-pages' ViewModels (running exports, device commands) and saved state.
-    val decorators = listOf(
-        rememberSaveableStateHolderNavEntryDecorator<Route>(),
-        rememberViewModelStoreNavEntryDecorator<Route>(),
-    )
     val provider = appEntryProvider(nav, connectFlow, onMapFocus, back)
-    val tabEntries = Tab.entries.associateWith { t -> rememberDecoratedNavEntries(nav.stackOf(t), decorators, provider) }
-    val shown = tabEntries.getValue(Tab.LIVE).take(1) + if (nav.tab == Tab.LIVE) tabEntries.getValue(Tab.LIVE).drop(1) else tabEntries.getValue(nav.tab)
+    val shown = rememberShownEntries(nav, provider)
     NavDisplay(
         entries = shown,
         onBack = { nav.back() },
@@ -201,6 +194,22 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
             fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(260)) { it / 6 } + fadeOut(tween(200)))
         },
     )
+}
+
+/**
+ * Each tab's stack is decorated on its own and stays decorated while another tab shows, so switching
+ * tabs keeps the sub-pages' ViewModels (running exports, device commands) and saved state; only popping
+ * a page clears it. Returns what to display: the Live root + the selected tab's pages.
+ */
+@Composable
+internal fun rememberShownEntries(nav: AppNavigator, provider: (Route) -> NavEntry<Route>): List<NavEntry<Route>> {
+    val decorators = listOf(
+        rememberSaveableStateHolderNavEntryDecorator<Route>(),
+        rememberViewModelStoreNavEntryDecorator<Route>(),
+    )
+    val tabEntries = Tab.entries.associateWith { t -> rememberDecoratedNavEntries(nav.stackOf(t), decorators, provider) }
+    val live = tabEntries.getValue(Tab.LIVE)
+    return live.take(1) + if (nav.tab == Tab.LIVE) live.drop(1) else tabEntries.getValue(nav.tab)
 }
 
 @Composable

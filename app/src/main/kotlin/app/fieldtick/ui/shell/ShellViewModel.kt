@@ -42,7 +42,11 @@ class ShellViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<ShellState> = combine(
-        settings.map { it.display }.distinctUntilChanged(),
+        // The frame must render even if storage is broken: default display until settings load (read-only use).
+        kotlinx.coroutines.flow.channelFlow {
+            val fallback = launch { kotlinx.coroutines.delay(SETTINGS_WAIT_MS); send(DisplayConfig()) }
+            settings.collect { fallback.cancel(); send(it.display) }
+        }.distinctUntilChanged(),
         uiPrefs.prefs,
         survey.map { it.alarms.level }.distinctUntilChanged(),
     ) { display, prefs, alarm ->
@@ -66,6 +70,9 @@ class ShellViewModel(
     }
 
     companion object {
+        /** After this long without stored settings the frame renders with the default display. */
+        const val SETTINGS_WAIT_MS = 2_000L
+
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val g = app.graph

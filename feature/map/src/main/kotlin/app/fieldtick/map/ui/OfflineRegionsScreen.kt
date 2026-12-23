@@ -93,7 +93,6 @@ fun OfflineRegionsRoute(
         onDownload = { req -> scope.launch { manager.download(req) } },
         onPause = manager::pause,
         onResume = manager::resume,
-        onUpdate = { id -> scope.launch { manager.update(id) } },
         onDelete = manager::delete,
         onShowOnMap = onShowOnMap,
         onClearCache = manager::clearAmbientCache,
@@ -101,7 +100,7 @@ fun OfflineRegionsRoute(
     )
 }
 
-/** Offline areas: download the visible area, list/pause/resume/update/delete, storage usage. */
+/** Offline areas: download the visible area, list/pause/resume/delete, storage usage. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OfflineRegionsScreen(
@@ -110,7 +109,6 @@ fun OfflineRegionsScreen(
     onDownload: (OfflineRequest) -> Unit,
     onPause: (Long) -> Unit,
     onResume: (Long) -> Unit,
-    onUpdate: (Long) -> Unit,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onShowOnMap: (GeoBounds) -> Unit = {},
@@ -158,7 +156,7 @@ fun OfflineRegionsScreen(
                 }
             }
             items(state.regions, key = { it.id }) { r ->
-                RegionCard(r, onPause, onResume, onUpdate, { confirmDelete = r }, onShowOnMap)
+                RegionCard(r, onPause, onResume, { confirmDelete = r }, onShowOnMap)
             }
         }
     }
@@ -265,7 +263,6 @@ private fun RegionCard(
     r: OfflineRegionUi,
     onPause: (Long) -> Unit,
     onResume: (Long) -> Unit,
-    onUpdate: (Long) -> Unit,
     onDelete: () -> Unit,
     onShowOnMap: (GeoBounds) -> Unit,
 ) {
@@ -322,8 +319,7 @@ private fun RegionCard(
                 when (r.state) {
                     RegionState.DOWNLOADING -> RegionAction(MapIcons.Pause, "Pause") { onPause(r.id) }
                     RegionState.PAUSED -> RegionAction(MapIcons.Play, "Resume") { onResume(r.id) }
-                    RegionState.COMPLETE -> RegionAction(MapIcons.Refresh, "Update") { onUpdate(r.id) }
-                    RegionState.LIMIT_REACHED -> Unit
+                    RegionState.COMPLETE, RegionState.LIMIT_REACHED -> Unit
                 }
                 r.bounds?.let { b -> RegionAction(MapIcons.MyLocation, "Show on map") { onShowOnMap(b) } }
                 Spacer(Modifier.weight(1f))
@@ -369,7 +365,7 @@ private fun OfflineRegionsScreenPreview() {
                 visibleAreaEstimate = OfflinePlanner.estimate(OfflineRequest("", BaseMap.TOPO, previewBounds, 9, 16)),
             ),
             baseMap = BaseMap.TOPO,
-            onDownload = {}, onPause = {}, onResume = {}, onUpdate = {}, onDelete = {},
+            onDownload = {}, onPause = {}, onResume = {}, onDelete = {},
         )
     }
 }
@@ -378,6 +374,6 @@ private fun OfflineRegionsScreenPreview() {
 @Composable
 private fun OfflineRegionsEmptyPreview() {
     FieldTickTheme {
-        OfflineRegionsScreen(OfflineRegionsUiState(), BaseMap.SATELLITE, {}, {}, {}, {}, {})
+        OfflineRegionsScreen(OfflineRegionsUiState(), BaseMap.SATELLITE, {}, {}, {}, {})
     }
 }

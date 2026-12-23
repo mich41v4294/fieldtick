@@ -151,10 +151,12 @@ class MapProxy(
                 v
             }
         } catch (e: IOException) {
-            // Stale beats nothing (e.g. flaky field connectivity).
-            c?.value ?: throw e
+            // Stale beats nothing (flaky field connectivity); retry the refresh at most once a
+            // minute instead of before every tile.
+            c?.let { put(Cached(it.value, now - METADATA_TTL_MS + MIN_REFRESH_MS)); it.value } ?: throw e
         } catch (e: RuntimeException) {
-            c?.value ?: throw IOException("Bad upstream response for $url", e)
+            c?.let { put(Cached(it.value, now - METADATA_TTL_MS + MIN_REFRESH_MS)); it.value }
+                ?: throw IOException("Bad upstream response for $url", e)
         }
     }
 

@@ -141,28 +141,6 @@ class OfflineMapManager private constructor(private val context: Context) {
         publish()
     }
 
-    /**
-     * Refreshes an area with current map data: downloads it again as a new region (same bounds,
-     * zooms and style, re-checked against provider limits) and deletes the old one once the new
-     * one exists. Tiles shared by both are reused from the database.
-     *
-     * (MapLibre's `OfflineRegion.invalidate()` is not used: it only marks resources expired, and
-     * the downloader treats every present resource as done, so nothing would be fetched.)
-     */
-    @MainThread
-    suspend fun update(id: Long): Result<Long> {
-        val e = regions[id] ?: return Result.failure(IllegalArgumentException("unknown region"))
-        val m = e.meta
-        val baseMap = m?.styleId?.let { BaseMap.byStyleId(it) }
-        if (m == null || baseMap == null) {
-            publish(message = "This area was not created by FieldTick and cannot be updated.")
-            return Result.failure(IllegalStateException("foreign region"))
-        }
-        val result = download(OfflineRequest(m.name, baseMap, m.bounds, m.minZoom, m.maxZoom))
-        if (result.isSuccess) delete(id)
-        return result
-    }
-
     @MainThread
     fun delete(id: Long) {
         val e = regions[id] ?: return

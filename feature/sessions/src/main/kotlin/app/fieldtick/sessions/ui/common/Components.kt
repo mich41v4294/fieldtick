@@ -55,7 +55,7 @@ import java.util.Locale
 /** Locale of the current configuration (drives decimal commas in cs/sk). */
 @Composable
 @ReadOnlyComposable
-fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+fun currentLocale(): Locale = LocalConfiguration.current.locales.let { if (it.isEmpty) Locale.ROOT else it[0] }
 
 /** Tabular (fixed-width) digits so values don't jitter. */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")

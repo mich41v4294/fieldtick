@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -143,7 +144,7 @@ fun ShareCardContent(
     modifier: Modifier = Modifier,
 ) {
     var format by rememberSaveable { mutableStateOf(FindCardFormat.PORTRAIT) }
-    var photoIndex by rememberSaveable { mutableStateOf(if (find.photos.isEmpty()) -1 else 0) }
+    var photoIndex by rememberSaveable { mutableIntStateOf(if (find.photos.isEmpty()) -1 else 0) }
     // Private finds hide the place by default; coordinates are always blurred as configured.
     var includePlace by rememberSaveable { mutableStateOf(!find.isPrivate && find.hasLocation) }
     val photo = find.photos.getOrNull(photoIndex)

@@ -161,7 +161,7 @@ fun FindDetailScreen(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            MediumFlexibleTopAppBar(
+            AdaptiveTopAppBar(
                 title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 subtitle = { if (f != null) Text(SessionFormat.dateTime(f.wallMs, locale, zone), maxLines = 1) },
                 navigationIcon = { BackButton(actions::onBack) },

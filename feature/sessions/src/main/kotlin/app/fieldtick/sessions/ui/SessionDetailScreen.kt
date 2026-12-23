@@ -158,7 +158,7 @@ fun SessionDetailScreen(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            MediumFlexibleTopAppBar(
+            AdaptiveTopAppBar(
                 title = { Text(h?.let { sessionTitle(it.name, it.startWallMs) } ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 subtitle = {
                     if (h != null) {
@@ -357,7 +357,8 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
             )
         },
     )
-    val perRow = if (wide) 3 else 2
+    BoxWithConstraints {
+    val perRow = if (maxWidth >= 520.dp) 3 else 2
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -365,6 +366,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
     }
 }
 

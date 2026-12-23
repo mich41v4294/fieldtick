@@ -291,6 +291,45 @@ fun SessionsScreen(
     }
 }
 
+/**
+ * Medium flexible (expressive) app bar normally; a compact single-row bar when the window is short
+ * (landscape phone), so content keeps most of the height.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun AdaptiveTopAppBar(
+    title: @Composable () -> Unit,
+    subtitle: @Composable () -> Unit,
+    navigationIcon: @Composable () -> Unit,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior,
+) {
+    val heightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
+    }
+    if (heightDp < 480.dp) {
+        androidx.compose.material3.TopAppBar(
+            title = {
+                Column {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleMedium) { title() }
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.labelMedium) { subtitle() }
+                }
+            },
+            navigationIcon = navigationIcon,
+            actions = actions,
+            scrollBehavior = scrollBehavior,
+        )
+    } else {
+        androidx.compose.material3.MediumFlexibleTopAppBar(
+            title = title,
+            subtitle = subtitle,
+            navigationIcon = navigationIcon,
+            actions = actions,
+            scrollBehavior = scrollBehavior,
+        )
+    }
+}
+
 @Composable
 internal fun BackButton(onBack: (() -> Unit)?) {
     if (onBack != null) {

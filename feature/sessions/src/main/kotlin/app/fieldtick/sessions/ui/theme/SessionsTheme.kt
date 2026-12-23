@@ -75,9 +75,9 @@ fun sunlightColorScheme(): ColorScheme = lightColorScheme(
     surface = Color.White, onSurface = Color.Black,
     surfaceVariant = Color(0xFFEDEDED), onSurfaceVariant = Color(0xFF111111),
     outline = Color.Black, outlineVariant = Color(0xFF444444),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
-    surfaceContainer = Color(0xFFF4F4F4), surfaceContainerHigh = Color(0xFFEDEDED),
-    surfaceContainerHighest = Color(0xFFE4E4E4),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF1F1F1),
+    surfaceContainer = Color(0xFFEAEAEA), surfaceContainerHigh = Color(0xFFE2E2E2),
+    surfaceContainerHighest = Color(0xFFD8D8D8),
 )
 
 /** Theme used by previews and screenshot tests (static palette, expressive motion). */

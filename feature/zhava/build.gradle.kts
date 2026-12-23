@@ -27,6 +27,8 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:location"))
     implementation(project(":feature:map"))
+    // Shared record components (level glyph/badge, stats, section titles) so community details look like own finds.
+    implementation(project(":feature:sessions"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

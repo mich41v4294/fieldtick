@@ -62,7 +62,6 @@ import app.fieldtick.ui.diagnostics.DiagnosticsRoute
 import app.fieldtick.ui.live.LiveRoute
 import app.fieldtick.ui.map.MapFocus
 import app.fieldtick.ui.map.MapRoute
-import app.fieldtick.ui.map.ZhavaEntry
 import app.fieldtick.ui.map.OfflineMapsRoute
 import app.fieldtick.ui.nav.AppNavigator
 import app.fieldtick.ui.nav.NavAction
@@ -234,7 +233,6 @@ private fun appEntryProvider(
                 MapRoute(
                     onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
-                    onOpenZhava = { nav.navigate(Route.Zhava) },
                 )
             }
             entry<Route.Finds> {
@@ -266,7 +264,10 @@ private fun appEntryProvider(
                 )
             }
             entry<Route.SessionDetail> { key ->
-                SessionDetailRoute(key.sessionId, onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) })
+                SessionDetailRoute(
+                    key.sessionId, onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) },
+                    onShowCommunityNearby = { lat, lon -> onMapFocus(MapFocus.Community(lat, lon)); nav.navigateIn(Tab.MAP, Route.Map) },
+                )
             }
             entry<Route.FindDetail> { key ->
                 FindDetailRoute(
@@ -278,6 +279,7 @@ private fun appEntryProvider(
                         onMapFocus(MapFocus.Target(lat, lon, name))
                         nav.navigateIn(Tab.MAP, Route.Map)
                     },
+                    onShowCommunityNearby = { lat, lon -> onMapFocus(MapFocus.Community(lat, lon)); nav.navigateIn(Tab.MAP, Route.Map) },
                 )
             }
             entry<Route.RockRanking> {
@@ -291,16 +293,6 @@ private fun appEntryProvider(
             }
 
             // ---- map ---------------------------------------------------------------------------------
-            entry<Route.Zhava> {
-                ZhavaEntry(
-                    onBack = back,
-                    onNavigateTo = { lat, lon, name ->
-                        onMapFocus(MapFocus.Target(lat, lon, name))
-                        nav.navigateIn(Tab.MAP, Route.Map)
-                    },
-                    onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
-                )
-            }
             entry<Route.OfflineMaps> {
                 OfflineMapsRoute(
                     onBack = back,

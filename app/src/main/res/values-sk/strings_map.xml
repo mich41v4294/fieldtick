@@ -10,4 +10,8 @@
     <string name="ft_map_find_not_saved">Nález sa nepodarilo uložiť</string>
     <string name="ft_map_offline_unavailable">Offline mapy nie sú na tomto zariadení k dispozícii</string>
     <string name="ft_action_back">Späť</string>
+    <string name="ft_map_layers">Vrstvy mapy</string>
+    <string name="ft_map_layer_track">Moja trasa</string>
+    <string name="ft_map_layer_heat">Tepelná mriežka</string>
+    <string name="ft_map_layer_finds">Moje nálezy</string>
 </resources>

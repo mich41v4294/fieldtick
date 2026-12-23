@@ -54,9 +54,12 @@ internal fun SchematicMap(
     scale: DoseColorScale,
     modifier: Modifier = Modifier,
     note: String? = null,
+    plugins: List<MapOverlayPlugin.Schematic> = emptyList(),
 ) {
     val bg = MaterialTheme.colorScheme.surfaceContainerHighest
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val outline = MaterialTheme.colorScheme.surface
+    val primary = MaterialTheme.colorScheme.primary
     Box(modifier.background(bg)) {
         Canvas(Modifier.matchParentSize()) {
             val pts = buildList {
@@ -65,6 +68,7 @@ internal fun SchematicMap(
                 finds.forEach { add(LatLon(it.lat, it.lon)) }
                 position?.let { add(LatLon(it.lat, it.lon)) }
                 detector?.let { add(LatLon(it.lat, it.lon)) }
+                plugins.forEach { pl -> pl.marks.forEach { add(it.at) }; pl.lines.forEach { l -> addAll(l.points) } }
             }
             val b = GeoBounds.of(pts)?.expandedBy(15.0) ?: return@Canvas
             val sx = size.width / max(b.east - b.west, 1e-9)
@@ -95,6 +99,8 @@ internal fun SchematicMap(
                     p(a.lat, a.lon), p(c.lat, c.lon), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round,
                 )
             }
+            // Plugin content sits between the heat grid and the user's own track/finds (as on the real map).
+            drawPluginSchematics(plugins, ::p, outline, primary)
             for (f in finds) {
                 val band = maxOf(f.doseRateMicroSvH?.let { scale.band(it) } ?: f.level.toBand(), f.level.toBand())
                 val color = Color(scale.colorArgb(band))
@@ -154,4 +160,52 @@ fun rememberHeatCells(track: List<MapTrackPoint>, cellMeters: Int, minIntervalMs
         lastPublish = System.currentTimeMillis()
     }
     return cells
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPluginSchematics(
+    plugins: List<MapOverlayPlugin.Schematic>,
+    p: (Double, Double) -> Offset,
+    outline: Color,
+    primary: Color,
+) {
+    for (pl in plugins) {
+        for (l in pl.lines) {
+            for (i in 1 until l.points.size) {
+                val a = p(l.points[i - 1].lat, l.points[i - 1].lon)
+                val b = p(l.points[i].lat, l.points[i].lon)
+                drawLine(outline, a, b, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(Color(l.argb.getOrElse(i) { l.argb.lastOrNull() ?: 0xFF888888.toInt() }), a, b, strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        for (m in pl.marks) {
+            val c = p(m.at.lat, m.at.lon)
+            val color = Color(m.argb)
+            if (m.selected) {
+                drawCircle(primary.copy(alpha = 0.22f), 22.dp.toPx(), c)
+                drawCircle(primary, 22.dp.toPx(), c, style = Stroke(2.5.dp.toPx()))
+            }
+            when (m.shape) {
+                MapOverlayPlugin.Shape.CIRCLE -> {
+                    val r = if (m.count > 1) (13 + kotlin.math.min(10, m.count / 4)).dp.toPx() else 8.dp.toPx()
+                    drawCircle(outline, r + 2.dp.toPx(), c)
+                    drawCircle(color, r, c)
+                }
+                MapOverlayPlugin.Shape.DIAMOND -> {
+                    val r = 10.dp.toPx()
+                    val o = r + 2.5.dp.toPx()
+                    fun diamond(rr: Float) = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(c.x, c.y - rr); lineTo(c.x + rr, c.y); lineTo(c.x, c.y + rr); lineTo(c.x - rr, c.y); close()
+                    }
+                    drawPath(diamond(o), outline)
+                    drawPath(diamond(r), color)
+                }
+                MapOverlayPlugin.Shape.SQUARE -> {
+                    val r = 9.dp.toPx()
+                    val o = r + 2.5.dp.toPx()
+                    drawRoundRect(outline, Offset(c.x - o, c.y - o), Size(2 * o, 2 * o), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                    drawRoundRect(color, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                }
+            }
+        }
+    }
 }

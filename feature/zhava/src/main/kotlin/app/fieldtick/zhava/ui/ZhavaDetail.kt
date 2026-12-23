@@ -59,6 +59,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.fieldtick.zhava.R
+import app.fieldtick.map.MapBand
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.sessions.ui.common.LevelBadge
+import app.fieldtick.sessions.ui.common.LevelShape
+import app.fieldtick.sessions.ui.common.Stat
+import app.fieldtick.sessions.ui.common.SectionTitle
+import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.zhava.data.CompareFinds
 import app.fieldtick.zhava.data.Reading
 import app.fieldtick.zhava.data.ZhavaColors
@@ -105,31 +112,59 @@ private fun KindHeader(kind: ZhavaKind, extra: String? = null) {
     }
 }
 
-/** Big value in its colour, unit, and the "× background" hint. */
+/** Alarm level of a community reading on the app's own scale (absolute ladder + × background). */
+internal fun levelOf(microSvH: Double?, colors: ZhavaColors): AlarmLevel = when (microSvH?.let { colors.scale.band(it) }) {
+    MapBand.NOTICE -> AlarmLevel.NOTICE
+    MapBand.WARNING -> AlarmLevel.WARNING
+    MapBand.DANGER -> AlarmLevel.DANGER
+    else -> AlarmLevel.NONE
+}
+
+/**
+ * Value hero, built from the same components as the app's own find detail (level glyph, value in
+ * the level colour, level badge, stats) so a community place reads exactly like an own find.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BigValue(reading: Reading, colors: ZhavaColors) {
+private fun BigValue(reading: Reading, colors: ZhavaColors, extraStats: List<Pair<String, String>> = emptyList()) {
     val (num, unit) = ZhavaFormat.reading(reading)
-    val c = Color(colors.argb(reading.microSvH))
-    Row(verticalAlignment = Alignment.Bottom) {
-        Surface(shape = CircleShape, color = c, modifier = Modifier.padding(bottom = 14.dp).size(18.dp)) {}
-        Spacer(Modifier.width(10.dp))
-        Text(num, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(6.dp))
-        Text(unit, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
-    }
-    val v = reading.microSvH
-    if (v != null) {
-        val own = colors.scale.backgroundMicroSvH?.takeIf { it > 0 }
-        val bg = own ?: ZhavaColors.TYPICAL_BACKGROUND_MICRO_SV_H
-        val r = v / bg
-        Text(
-            if (own != null) stringResource(R.string.zm_ratio_own_bg, ZhavaFormat.ratio(r))
-            else stringResource(R.string.zm_ratio_typical_bg, ZhavaFormat.ratio(r), ZhavaFormat.dose(bg)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        Text(stringResource(R.string.zm_unit_not_convertible), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val level = levelOf(reading.microSvH, colors)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LevelShape(level, size = 60.dp)
+                Spacer(Modifier.size(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.zm_stat_dose_rate), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            num,
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (reading.microSvH != null) levelContentColor(level) else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    if (reading.microSvH != null) LevelBadge(level)
+                }
+            }
+            val v = reading.microSvH
+            Spacer(Modifier.size(14.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (v != null) {
+                    val own = colors.scale.backgroundMicroSvH?.takeIf { it > 0 }
+                    val bg = own ?: ZhavaColors.TYPICAL_BACKGROUND_MICRO_SV_H
+                    Stat(
+                        if (own != null) stringResource(R.string.zm_stat_ratio_own) else stringResource(R.string.zm_stat_ratio_typical, ZhavaFormat.dose(bg)),
+                        "×" + ZhavaFormat.ratio(v / bg),
+                    )
+                }
+                for ((label, value) in extraStats) Stat(label, value)
+            }
+            if (v == null) {
+                Text(stringResource(R.string.zm_unit_not_convertible), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
     }
 }
 
@@ -198,15 +233,25 @@ private fun PointDetail(sel: Selection.Point, state: ZhavaUiState, colors: Zhava
     val d = (sel.detail as? Remote.Ready)?.value?.data
     val p = sel.point
     KindHeader(ZhavaKind.POINT, "#${sel.id}")
-    (d?.reading ?: p?.reading)?.let { BigValue(it, colors) }
     val title = d?.title ?: p?.title ?: stringResource(R.string.zm_untitled_point)
-    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     val meta = listOfNotNull(
         (d?.createdMs ?: p?.createdMs)?.let { ZhavaFormat.date(it) },
-        d?.device ?: p?.device,
         d?.authorNick?.let { stringResource(R.string.zm_by, it) },
     ).joinToString(" · ")
     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Same order as an own find: photos, then the value block.
+    val photos = d?.photos ?: p?.thumbUrl?.let { t -> listOf(ZhavaPhoto(t, p.imageUrl?.let { ZhavaUrls.resized(it, 600, 400) } ?: t)) }.orEmpty()
+    if (photos.isNotEmpty()) PhotoStrip(photos, title)
+    (d?.reading ?: p?.reading)?.let { r ->
+        BigValue(
+            r, colors,
+            extraStats = listOfNotNull(
+                (d?.device ?: p?.device)?.let { stringResource(R.string.zm_info_device) to it },
+                d?.measureLength?.let { stringResource(R.string.zm_info_length) to it },
+            ),
+        )
+    }
     when (val det = sel.detail) {
         Remote.Loading -> Loading()
         is Remote.Failed -> Failed(det.error, actions.onRetryDetail)
@@ -220,21 +265,17 @@ private fun PointDetail(sel: Selection.Point, state: ZhavaUiState, colors: Zhava
                 d.labels.forEach { LabelChip(it.name, it.colorArgb) }
             }
         }
-        if (d.photos.isNotEmpty()) PhotoStrip(d.photos, title)
         d.comment?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             InfoRow(stringResource(R.string.zm_info_radiation), d.radiation)
-            InfoRow(stringResource(R.string.zm_info_length), d.measureLength)
             InfoRow(stringResource(R.string.zm_info_elevation), d.elevationM?.let { "${it.toInt()} m" })
             InfoRow(stringResource(R.string.zm_info_location), d.locationName)
         }
-    } else if (p?.thumbUrl != null) {
-        PhotoStrip(listOf(ZhavaPhoto(p.thumbUrl, p.imageUrl?.let { ZhavaUrls.resized(it, 600, 400) } ?: p.thumbUrl)), title)
     }
     val lat = p?.lat ?: d?.lat
     val lon = p?.lon ?: d?.lon
-    if (lat != null && lon != null) CompareWithMine(lat, lon, (d?.reading ?: p?.reading)?.microSvH, state, colors, actions)
     Actions(lat, lon, title, ZhavaUrls.pointPage(sel.id), actions)
+    if (lat != null && lon != null) CompareWithMine(lat, lon, (d?.reading ?: p?.reading)?.microSvH, state, colors, actions)
 }
 
 @Composable
@@ -257,9 +298,9 @@ private fun PhotoStrip(photos: List<ZhavaPhoto>, title: String) {
                 maxPx = 480,
                 contentDescription = stringResource(R.string.zm_photo_n, i + 1, title),
                 modifier = Modifier
-                    .height(132.dp)
-                    .aspectRatio(if (photos.size == 1) 16f / 9f else 4f / 3f)
-                    .clip(RoundedCornerShape(if (i == 0) 20.dp else 12.dp))
+                    .height(140.dp)
+                    .aspectRatio(if (photos.size == 1) 16f / 9f else 1.2f)
+                    .clip(MaterialTheme.shapes.extraLarge)
                     .clickable { open = i },
             )
         }
@@ -270,7 +311,7 @@ private fun PhotoStrip(photos: List<ZhavaPhoto>, title: String) {
 @Composable
 private fun PhotoViewer(photos: List<ZhavaPhoto>, start: Int, title: String, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.scrim, contentColor = Color.White, modifier = Modifier.fillMaxSize()) {
             Box {
                 val pager = rememberPagerState(initialPage = start) { photos.size }
                 HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
@@ -295,32 +336,46 @@ private fun PhotoViewer(photos: List<ZhavaPhoto>, start: Int, title: String, onC
 private fun CompareWithMine(lat: Double, lon: Double, theirs: Double?, state: ZhavaUiState, colors: ZhavaColors, actions: ZhavaActions) {
     if (state.ownFinds.isEmpty()) return
     val near = CompareFinds.near(lat, lon, state.ownFinds)
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Star, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.zm_compare_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            if (near.isEmpty()) {
-                Text(stringResource(R.string.zm_compare_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            for (n in near) {
-                val mine = n.find.microSvH
-                val cmp = if (mine != null && theirs != null && theirs > 0) " · " + stringResource(R.string.zm_compare_ratio, ZhavaFormat.ratio(mine / theirs)) else ""
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = actions.onOpenOwnFind != null) { actions.onOpenOwnFind?.invoke(n.find.id) }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(shape = CircleShape, color = Color(colors.argb(mine)), modifier = Modifier.size(12.dp)) {}
-                    Spacer(Modifier.width(8.dp))
+    SectionTitle(stringResource(R.string.zm_compare_title))
+    if (near.isEmpty()) {
+        Text(stringResource(R.string.zm_compare_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (n in near) {
+            val mine = n.find.microSvH
+            val level = levelOf(mine, colors)
+            // Same row language as the Finds leaderboard: level glyph, name, value in level colour, ratio.
+            Surface(
+                onClick = { actions.onOpenOwnFind?.invoke(n.find.id) },
+                enabled = actions.onOpenOwnFind != null,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LevelShape(level, size = 44.dp)
+                    Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(n.find.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        Text(
-                            ZhavaFormat.distance(n.distanceM) + (mine?.let { " · ${ZhavaFormat.dose(it)} µSv/h" } ?: "") + cmp,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
+                        Text(n.find.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                mine?.let { ZhavaFormat.dose(it) } ?: "–",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = levelContentColor(level),
+                            )
+                            Spacer(Modifier.size(4.dp))
+                            Text("µSv/h", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                            if (mine != null && theirs != null && theirs > 0) {
+                                Spacer(Modifier.size(10.dp))
+                                Text(
+                                    stringResource(R.string.zm_compare_ratio, ZhavaFormat.ratio(mine / theirs)),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(bottom = 3.dp),
+                                )
+                            }
+                        }
+                        Text(ZhavaFormat.distance(n.distanceM), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -416,14 +471,10 @@ private fun durationText(s: Double): String {
 
 @Composable
 private fun StatTile(label: String, v: Double, colors: ZhavaColors, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = Color(colors.argb(v)), modifier = Modifier.size(10.dp)) {}
-                Spacer(Modifier.width(6.dp))
-                Text(ZhavaFormat.dose(v), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
+            Text(ZhavaFormat.dose(v), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = levelContentColor(levelOf(v, colors)))
             Text("µSv/h", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

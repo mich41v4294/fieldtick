@@ -216,6 +216,11 @@ class MapViewModel(
         focusStore.value = null
     }
 
+    /** Shows [f] on this map (e.g. "navigate here" from a Žhavá místa place). */
+    fun focusOn(f: MapFocus) {
+        focusStore.value = f
+    }
+
     companion object {
         const val PAGE = 2_000
         const val STALE_FIX_MS = 15_000L

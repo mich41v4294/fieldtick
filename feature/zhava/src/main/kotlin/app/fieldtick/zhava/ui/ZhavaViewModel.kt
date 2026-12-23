@@ -42,10 +42,11 @@ import java.text.Normalizer
 @OptIn(FlowPreview::class)
 class ZhavaViewModel(
     private val source: ZhavaSource,
+    private val prefs: ZhavaPrefs = ZhavaPrefs.InMemory(),
     private val now: () -> Long = System::currentTimeMillis,
     viewportDebounceMs: Long = 1_200,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ZhavaUiState())
+    private val _state = MutableStateFlow(ZhavaUiState(enabled = prefs.enabled, showIntro = prefs.enabled && !prefs.introSeen))
     val state: StateFlow<ZhavaUiState> = _state.asStateFlow()
 
     private val _camera = MutableSharedFlow<CameraRequest>(extraBufferCapacity = 8)
@@ -56,14 +57,51 @@ class ZhavaViewModel(
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
 
+    private var started = false
+
     init {
+        if (prefs.enabled) start()
+        viewModelScope.launch {
+            viewport.filterNotNull().debounce(viewportDebounceMs).collectLatest { loadRoutes(it, force = false) }
+        }
+    }
+
+    /** First use of the layer: cached copy first (instant, offline), then a polite refresh if stale. */
+    private fun start() {
+        if (started) return
+        started = true
         viewModelScope.launch {
             source.cachedPoints()?.let { applyPoints(it, error = null) }
             refresh(force = false)
         }
-        viewModelScope.launch {
-            viewport.filterNotNull().debounce(viewportDebounceMs).collectLatest { loadRoutes(it, force = false) }
+    }
+
+    /** Layer switch in the Map tab. Off clears the selection and panels; data stays cached. */
+    fun setEnabled(on: Boolean) {
+        prefs.enabled = on
+        _state.update {
+            if (on) it.copy(enabled = true, showIntro = !prefs.introSeen)
+            else it.copy(enabled = false, selection = null, panel = Panel.NONE, search = SearchState(), nearAnchor = null, routeBounds = null)
         }
+        if (on) {
+            start()
+            viewport.value?.let { v -> viewModelScope.launch { loadRoutes(v, force = false) } }
+        }
+    }
+
+    fun dismissEmpty() = _state.update { it.copy(emptyDismissed = true) }
+
+    fun dismissIntro() {
+        prefs.introSeen = true
+        _state.update { it.copy(showIntro = false) }
+    }
+
+    /** Opens "near" a given place (from a find or a session): layer on, near-me sheet anchored there. */
+    fun showNearAt(at: LatLon) {
+        if (!_state.value.enabled) setEnabled(true)
+        // The host map flies there itself (it knows when its camera is ready).
+        _state.update { it.copy(nearAnchor = at, panel = Panel.NEAR_ME, selection = null, search = it.search.copy(active = false)) }
+        recomputeNearMe()
     }
 
     // ---- bulk data -----------------------------------------------------------------------------
@@ -71,7 +109,7 @@ class ZhavaViewModel(
     fun refresh(force: Boolean = true) {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            _state.update { it.copy(status = it.status.copy(loading = true)) }
+            _state.update { it.copy(status = it.status.copy(loading = true), emptyDismissed = false) }
             when (val r = source.points(force)) {
                 is LoadResult.Ok -> applyPoints(r.value, r.value.error)
                 is LoadResult.Failed -> _state.update {
@@ -120,11 +158,11 @@ class ZhavaViewModel(
         viewport.value = v
         // Without GPS, "near me" measures from the map centre: keep it in step with panning.
         val s = _state.value
-        if (s.panel == Panel.NEAR_ME && s.position == null) recomputeNearMe()
+        if (s.panel == Panel.NEAR_ME && s.position == null && s.nearAnchor == null) recomputeNearMe()
     }
 
     private suspend fun loadRoutes(v: MapViewport, force: Boolean) {
-        if (!_state.value.filter.showRoutes) return
+        if (!_state.value.enabled || !_state.value.filter.showRoutes) return
         if (v.zoom < ROUTES_MIN_ZOOM) {
             _state.update { it.copy(routes = it.routes.copy(needZoom = true, loading = false, items = emptyList(), error = null)) }
             return
@@ -238,7 +276,10 @@ class ZhavaViewModel(
     // ---- panels / near me ------------------------------------------------------------------------
 
     fun showPanel(p: Panel) {
-        _state.update { it.copy(panel = if (it.panel == p) Panel.NONE else p, search = it.search.copy(active = false)) }
+        _state.update {
+            val next = if (it.panel == p) Panel.NONE else p
+            it.copy(panel = next, search = it.search.copy(active = false), nearAnchor = if (next == Panel.NEAR_ME) it.nearAnchor else null, selection = if (next != Panel.NONE) null else it.selection)
+        }
         if (_state.value.panel == Panel.NEAR_ME) recomputeNearMe()
     }
 
@@ -255,13 +296,14 @@ class ZhavaViewModel(
         val s = _state.value
         if (s.panel != Panel.NEAR_ME) return
         val pos = s.position?.let { LatLon(it.lat, it.lon) }?.takeIf { it.isValid }
-        val from = pos ?: viewport.value?.center
+        val anchor = s.nearAnchor?.takeIf { it.isValid }
+        val from = anchor ?: pos ?: viewport.value?.center
         if (from == null) {
             _state.update { it.copy(nearMe = NearMeState.Locating) }
             return
         }
         val items = NearMe.nearest(from, s.points, if (s.filter.showStations) s.stations else emptyList())
-        _state.update { it.copy(nearMe = NearMeState.Ready(from, pos != null, items)) }
+        _state.update { it.copy(nearMe = NearMeState.Ready(from, anchor == null && pos != null, items, anchored = anchor != null)) }
     }
 
     // ---- search ----------------------------------------------------------------------------------
@@ -277,7 +319,7 @@ class ZhavaViewModel(
     fun onSearchQuery(q: String) {
         val s = _state.value
         val norm = fold(q)
-        val rows = if (norm.length < 2) emptyList() else buildList {
+        val rows = if (norm.length < 2) emptyList() else buildList<SearchRow> {
             val idQuery = q.trim().removePrefix("#").toLongOrNull()
             for (p in s.allPoints) {
                 if (size >= 8) break

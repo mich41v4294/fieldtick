@@ -3,6 +3,13 @@
 <resources>
     <string name="zm_title">Žhavá místa</string>
     <string name="zm_open_viewer">Mapa Žhavých miest</string>
+    <string name="zm_stat_dose_rate">Dávkový príkon</string>
+    <string name="zm_stat_ratio_own">× vaše pozadie</string>
+    <string name="zm_stat_ratio_typical">× bežné pozadie (%1$s)</string>
+    <string name="zm_info_device">Prístroj</string>
+    <string name="zm_near_anchor">V okolí tohto miesta</string>
+    <string name="zm_layer_desc">Komunitná mapa radiácie (zhavamista.cz), len na čítanie</string>
+    <string name="zm_nearby_link">Žhavé miesta v okolí</string>
     <string name="zm_back">Späť</string>
     <string name="zm_close">Zavrieť</string>
     <string name="zm_by">od %1$s</string>
@@ -45,11 +52,11 @@
     <string name="zm_kind_area">Oblasť</string>
     <string name="zm_kind_item">Predmet</string>
     <string name="zm_status_loading">Načítavam Žhavé miesta…</string>
-    <string name="zm_status_cached">%1$s · uložené %2$s</string>
+    <string name="zm_status_cached">%1$s · %2$s</string>
     <string name="zm_status_fresh">%1$s · aktuálne</string>
     <string name="zm_status_offline_cached">Offline · %1$s z doby %2$s</string>
     <string name="zm_status_offline">Offline · zatiaľ nič uložené</string>
-    <string name="zm_routes_zoom_in">Priblížte pre trasy</string>
+    <string name="zm_routes_zoom_in">Trasy: priblížte</string>
     <string name="zm_routes_title">Trasy v tejto oblasti</string>
     <string name="zm_routes_need_zoom">Priblížte mapu, nech sa ukážu tu nahrané trasy.</string>
     <string name="zm_routes_none">Žiadne verejné trasy v okolí.</string>
@@ -64,10 +71,11 @@
     <string name="zm_has_photo">Má fotku</string>
     <string name="zm_legend">Legenda</string>
     <string name="zm_legend_scale">µSv/h. Farby zodpovedajú vašim úrovniam alarmu a pozadiu vo FieldTicku, takže komunitné miesta aj vaše nálezy vyzerajú rovnako.</string>
-    <string name="zm_legend_point">Miesto (meranie)</string>
-    <string name="zm_legend_photo">Miesto s fotkami (hrubý okraj)</string>
+    <string name="zm_legend_point">Komunitné miesto (kosoštvorec)</string>
+    <string name="zm_legend_photo">Komunitné miesto s fotkami (hrubý okraj)</string>
     <string name="zm_legend_cluster">Skupina miest: farba najžiarivejšieho, počet miest</string>
-    <string name="zm_legend_station">Monitorovacia stanica (posledná hodnota)</string>
+    <string name="zm_legend_station">Monitorovacia stanica, posledná hodnota (štvorec)</string>
+    <string name="zm_legend_own">Váš vlastný nález (okrúhly)</string>
     <string name="zm_legend_route">Vybraná trasa, farebná podľa hodnôt</string>
     <string name="zm_legend_unknown">Hodnota v impulzoch (cps), nedá sa previesť</string>
     <string name="zm_loading">Načítavam…</string>
@@ -143,9 +151,9 @@
         <item quantity="other">%1$d miest</item>
     </plurals>
     <plurals name="zm_routes_here">
-        <item quantity="one">%1$d trasa tu</item>
-        <item quantity="few">%1$d trasy tu</item>
-        <item quantity="many">%1$d trás tu</item>
-        <item quantity="other">%1$d trás tu</item>
+        <item quantity="one">%1$d trasa</item>
+        <item quantity="few">%1$d trasy</item>
+        <item quantity="many">%1$d trás</item>
+        <item quantity="other">%1$d trás</item>
     </plurals>
 </resources>

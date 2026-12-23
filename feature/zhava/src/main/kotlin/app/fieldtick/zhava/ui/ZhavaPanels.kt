@@ -1,6 +1,7 @@
 package app.fieldtick.zhava.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,11 +70,11 @@ private fun PanelTitle(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun FilterContent(state: ZhavaUiState, actions: ZhavaActions) {
+fun ZhavaFilterContent(state: ZhavaUiState, actions: ZhavaActions, showTitle: Boolean = true, scrollable: Boolean = true) {
     val f = state.filter
     val caps = state.capabilities
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        PanelTitle(stringResource(R.string.zm_filters))
+    Column((if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(bottom = 16.dp)) {
+        if (showTitle) PanelTitle(stringResource(R.string.zm_filters))
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Dose range (log slider); thumbs live in local state, applied on release.
             var range by remember(f.minMicroSvH, f.maxMicroSvH) {
@@ -185,8 +186,8 @@ internal fun NearMeContent(state: ZhavaUiState, colors: ZhavaColors, actions: Zh
                 Hint(stringResource(R.string.zm_near_locating))
             }
             is NearMeState.Ready -> {
-                PanelTitle(stringResource(if (n.fromPosition) R.string.zm_near_me else R.string.zm_near_center))
-                if (!n.fromPosition) Hint(stringResource(R.string.zm_near_center_hint))
+                PanelTitle(stringResource(when { n.anchored -> R.string.zm_near_anchor; n.fromPosition -> R.string.zm_near_me; else -> R.string.zm_near_center }))
+                if (!n.fromPosition && !n.anchored) Hint(stringResource(R.string.zm_near_center_hint))
                 if (n.items.isEmpty()) Hint(stringResource(R.string.zm_near_none))
                 for (item in n.items) {
                     Row(
@@ -325,27 +326,30 @@ internal fun LegendContent(colors: ZhavaColors) {
                 }
             }
             Text(stringResource(R.string.zm_legend_scale), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LegendRow(stringResource(R.string.zm_legend_point)) { Dot(Color(colors.argb(0.4)), ring = 2f) }
-            LegendRow(stringResource(R.string.zm_legend_photo)) { Dot(Color(colors.argb(0.4)), ring = 4f) }
+            LegendRow(stringResource(R.string.zm_legend_point)) { Mark(DiamondShape, Color(colors.argb(0.4)), ring = 2.dp) }
+            LegendRow(stringResource(R.string.zm_legend_photo)) { Mark(DiamondShape, Color(colors.argb(0.4)), ring = 3.5.dp) }
             LegendRow(stringResource(R.string.zm_legend_cluster)) {
-                Surface(shape = CircleShape, color = Color(colors.argb(3.0)), modifier = Modifier.size(28.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Text("12", color = Color.White, style = MaterialTheme.typography.labelSmall) }
-                }
+                Box(
+                    Modifier.size(30.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(2.dp).background(Color(colors.argb(3.0)), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text("12", color = MaterialTheme.colorScheme.surface, style = MaterialTheme.typography.labelSmall) }
             }
-            LegendRow(stringResource(R.string.zm_legend_station)) {
-                Canvas(Modifier.size(28.dp)) {
-                    drawCircle(Color.White, radius = size.minDimension / 2)
-                    drawCircle(Color(0xFF1A73E8), radius = size.minDimension / 2 - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
-                    drawCircle(Color(colors.argb(0.12)), radius = size.minDimension / 4)
-                }
+            LegendRow(stringResource(R.string.zm_legend_station)) { Mark(RoundedCornerShape(6.dp), Color(colors.argb(0.12)), ring = 2.5.dp) }
+            LegendRow(stringResource(R.string.zm_legend_own)) {
+                Box(Modifier.size(22.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(3.dp).background(Color(colors.argb(0.4)), CircleShape))
             }
             LegendRow(stringResource(R.string.zm_legend_route)) {
+                val outline = MaterialTheme.colorScheme.surface
                 Canvas(Modifier.size(28.dp)) {
-                    drawLine(Color(colors.argb(0.2)), Offset(0f, size.height * 0.7f), Offset(size.width / 2, size.height * 0.4f), strokeWidth = 5.dp.toPx())
-                    drawLine(Color(colors.argb(2.0)), Offset(size.width / 2, size.height * 0.4f), Offset(size.width, size.height * 0.3f), strokeWidth = 5.dp.toPx())
+                    val a = Offset(0f, size.height * 0.7f)
+                    val m = Offset(size.width / 2, size.height * 0.4f)
+                    val e = Offset(size.width, size.height * 0.3f)
+                    drawLine(outline, a, m, strokeWidth = 8.dp.toPx()); drawLine(outline, m, e, strokeWidth = 8.dp.toPx())
+                    drawLine(Color(colors.argb(0.2)), a, m, strokeWidth = 5.dp.toPx())
+                    drawLine(Color(colors.argb(2.0)), m, e, strokeWidth = 5.dp.toPx())
                 }
             }
-            LegendRow(stringResource(R.string.zm_legend_unknown)) { Dot(Color(ZhavaColors.UNKNOWN_ARGB), ring = 2f) }
+            LegendRow(stringResource(R.string.zm_legend_unknown)) { Mark(DiamondShape, Color(ZhavaColors.UNKNOWN_ARGB), ring = 2.dp) }
         }
     }
 }
@@ -359,13 +363,8 @@ private fun LegendRow(text: String, icon: @Composable () -> Unit) {
     }
 }
 
+/** A map marker sample: [shape] in [color], outlined in the surface colour (as on the map). */
 @Composable
-private fun Dot(color: Color, ring: Float) {
-    Canvas(Modifier.size(20.dp)) {
-        drawCircle(Color.White, radius = size.minDimension / 2)
-        drawCircle(color, radius = size.minDimension / 2 - ring.dp.toPx())
-    }
+private fun Mark(shape: androidx.compose.ui.graphics.Shape, color: Color, ring: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.surface, shape).padding(ring).background(color, shape))
 }
-
-@Suppress("unused")
-private val PanelShape = RoundedCornerShape(24.dp)

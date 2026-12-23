@@ -84,7 +84,12 @@ fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpen
 }
 
 @Composable
-fun SessionDetailRoute(sessionId: Long, onBack: () -> Unit, onOpenFind: (Long) -> Unit) {
+fun SessionDetailRoute(
+    sessionId: Long,
+    onBack: () -> Unit,
+    onOpenFind: (Long) -> Unit,
+    onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
+) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-session-$sessionId") {
         SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers)
@@ -107,7 +112,12 @@ fun SessionDetailRoute(sessionId: Long, onBack: () -> Unit, onOpenFind: (Long) -
             state = state,
             actions = actions,
             mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
-                { m -> RecordsMapPreview(settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, m) }
+                { m ->
+                    val c = app.fieldtick.map.GeoBounds.of(map.track.map { app.fieldtick.map.LatLon(it.lat, it.lon) })?.center
+                    app.fieldtick.ui.map.WithCommunityNearby(c?.lat, c?.lon, onShowCommunityNearby, m) { pm ->
+                        RecordsMapPreview(settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, pm)
+                    }
+                }
             } else {
                 null
             },
@@ -149,6 +159,7 @@ fun FindDetailRoute(
     onOpenSession: (Long) -> Unit,
     onOpenSpectrum: (Long) -> Unit,
     onNavigateTo: (lat: Double, lon: Double, name: String) -> Unit,
+    onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
 ) {
     val deps = rememberRecordsDeps()
     val appContext = LocalContext.current.applicationContext
@@ -223,10 +234,12 @@ fun FindDetailRoute(
             actions = actions,
             mapSlot = mapFind?.let { f ->
                 { m ->
-                    RecordsMapPreview(
-                        settings.map.style, emptyList(), emptyList(), listOf(f),
-                        app.fieldtick.map.DoseColorScale(alarm = settings.alarm), mapDescription, m,
-                    )
+                    app.fieldtick.ui.map.WithCommunityNearby(f.lat, f.lon, onShowCommunityNearby, m) { pm ->
+                        RecordsMapPreview(
+                            settings.map.style, emptyList(), emptyList(), listOf(f),
+                            app.fieldtick.map.DoseColorScale(alarm = settings.alarm), mapDescription, pm,
+                        )
+                    }
                 }
             },
         )

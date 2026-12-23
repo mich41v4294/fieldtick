@@ -65,7 +65,7 @@ sealed interface NearMeState {
     data object Hidden : NearMeState
     data object Locating : NearMeState
     /** [fromPosition] false = measured from the map centre (no GPS fix). */
-    data class Ready(val from: LatLon, val fromPosition: Boolean, val items: List<NearbyItem>) : NearMeState
+    data class Ready(val from: LatLon, val fromPosition: Boolean, val items: List<NearbyItem>, val anchored: Boolean = false) : NearMeState
 }
 
 enum class Panel { NONE, FILTERS, NEAR_ME, LEGEND, ROUTES }
@@ -88,7 +88,17 @@ data class RoutesInView(
     val error: LoadError? = null,
 )
 
+/** Persisted layer preferences. */
+interface ZhavaPrefs {
+    var enabled: Boolean
+    var introSeen: Boolean
+
+    class InMemory(override var enabled: Boolean = true, override var introSeen: Boolean = true) : ZhavaPrefs
+}
+
 data class ZhavaUiState(
+    /** The layer is switched on in the Map tab. */
+    val enabled: Boolean = true,
     val status: DataStatus = DataStatus(loading = true),
     val allPoints: List<ZhavaPoint> = emptyList(),
     /** After filters; what the map draws. */
@@ -107,6 +117,10 @@ data class ZhavaUiState(
     val routeBounds: GeoBounds? = null,
     /** Shown once per install: we are a viewer, the data belongs to its authors. */
     val showIntro: Boolean = false,
+    /** The "couldn't load" sheet was closed (until the next refresh). */
+    val emptyDismissed: Boolean = false,
+    /** "Near" a place opened from elsewhere (a find, a session) instead of the phone position. */
+    val nearAnchor: LatLon? = null,
 )
 
 /** Camera moves requested by the view model, executed by the map surface. */

@@ -22,7 +22,8 @@ import org.maplibre.android.maps.MapLibreMap
  */
 @Stable
 class SurveyMapController {
-    internal var map: MapLibreMap? = null
+    /** Snapshot state, so effects keyed on [isReady] re-run when the map arrives. */
+    internal var map: MapLibreMap? by mutableStateOf(null)
 
     /** Last idle viewport (null until the map has settled once). */
     var viewport: MapViewport? by mutableStateOf(null)

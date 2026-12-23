@@ -3,6 +3,13 @@
 <resources>
     <string name="zm_title">Žhavá místa</string>
     <string name="zm_open_viewer">Žhavá místa map</string>
+    <string name="zm_stat_dose_rate">Dose rate</string>
+    <string name="zm_stat_ratio_own">× your background</string>
+    <string name="zm_stat_ratio_typical">× typical background (%1$s)</string>
+    <string name="zm_info_device">Device</string>
+    <string name="zm_near_anchor">Near this place</string>
+    <string name="zm_layer_desc">Community radiation map (zhavamista.cz), read-only</string>
+    <string name="zm_nearby_link">Žhavá místa nearby</string>
     <string name="zm_back">Back</string>
     <string name="zm_close">Close</string>
     <string name="zm_by">by %1$s</string>
@@ -45,11 +52,11 @@
     <string name="zm_kind_area">Area</string>
     <string name="zm_kind_item">Item</string>
     <string name="zm_status_loading">Loading Žhavá místa…</string>
-    <string name="zm_status_cached">%1$s · cached %2$s</string>
+    <string name="zm_status_cached">%1$s · %2$s</string>
     <string name="zm_status_fresh">%1$s · up to date</string>
     <string name="zm_status_offline_cached">Offline · %1$s from %2$s</string>
     <string name="zm_status_offline">Offline · nothing cached yet</string>
-    <string name="zm_routes_zoom_in">Zoom in for routes</string>
+    <string name="zm_routes_zoom_in">Routes: zoom in</string>
     <string name="zm_routes_title">Routes in this area</string>
     <string name="zm_routes_need_zoom">Zoom in closer to list the routes recorded here.</string>
     <string name="zm_routes_none">No public routes here.</string>
@@ -64,10 +71,11 @@
     <string name="zm_has_photo">Has a photo</string>
     <string name="zm_legend">Legend</string>
     <string name="zm_legend_scale">µSv/h. Colours follow your FieldTick alarm levels and background, so community places and your own finds look alike.</string>
-    <string name="zm_legend_point">Place (measurement)</string>
-    <string name="zm_legend_photo">Place with photos (thick ring)</string>
+    <string name="zm_legend_point">Community place (diamond)</string>
+    <string name="zm_legend_photo">Community place with photos (thick outline)</string>
     <string name="zm_legend_cluster">Group of places: colour of the hottest, number of places</string>
-    <string name="zm_legend_station">Monitoring station (latest value)</string>
+    <string name="zm_legend_station">Monitoring station, latest value (square)</string>
+    <string name="zm_legend_own">Your own find (round)</string>
     <string name="zm_legend_route">Selected route, coloured along its length</string>
     <string name="zm_legend_unknown">Value in counts (cps), not convertible</string>
     <string name="zm_loading">Loading…</string>
@@ -135,7 +143,7 @@
         <item quantity="other">%1$d places</item>
     </plurals>
     <plurals name="zm_routes_here">
-        <item quantity="one">%1$d route here</item>
-        <item quantity="other">%1$d routes here</item>
+        <item quantity="one">%1$d route</item>
+        <item quantity="other">%1$d routes</item>
     </plurals>
 </resources>

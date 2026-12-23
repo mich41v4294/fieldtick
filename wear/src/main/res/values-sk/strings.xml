@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_alarms">Alarmy</string>
+    <string name="channel_guard">Monitorovanie</string>
+    <string name="channel_setup">Nastavenie</string>
+
+    <string name="level_none">Normálne</string>
+    <string name="level_notice">Upozornenie</string>
+    <string name="level_warning">Varovanie</string>
+    <string name="level_danger">NEBEZPEČENSTVO</string>
+    <string name="level_connection_lost">Spojenie stratené</string>
+
+    <string name="guard_refused_title">Stráženie na hodinkách nie je aktívne</string>
+    <string name="guard_refused_text">Otvorte FieldTick na hodinkách a stráženie sa zapne. Upozorní vás, keď telefón prestane posielať dáta.</string>
+    <string name="guard_status_monitoring">Monitorujem</string>
+    <string name="guard_status_silent">Telefón mlčí %1$s</string>
+    <string name="guard_status_value">%1$s µSv/h · %2$s cps</string>
+    <string name="guard_status_detector_offline">Detektor sa pripája</string>
+    <string name="alarm_phone_silent">Z telefónu neprichádzajú dáta</string>
+    <string name="alarm_phone_back">Telefón opäť pripojený</string>
+
+    <string name="live_waiting">Čakám na telefón…</string>
+    <string name="live_waiting_hint">Spustite meranie vo FieldTick na telefóne</string>
+    <string name="live_session_ended">Meranie ukončené</string>
+    <string name="live_no_data">ŽIADNE DÁTA</string>
+    <string name="live_phone_silent">Telefón mlčí %1$s</string>
+    <string name="live_last_value">Naposledy %1$s</string>
+    <string name="link_scanning">Hľadám detektor</string>
+    <string name="link_connecting">Pripájam…</string>
+    <string name="link_reconnecting">Znova pripájam…</string>
+    <string name="link_no_data">Detektor mlčí</string>
+    <string name="link_connected">Pripojené</string>
+    <string name="link_disconnected">Odpojené</string>
+    <string name="rock_progress">Kameň %1$d %%</string>
+    <string name="rec">REC</string>
+
+    <string name="cd_hero_dose">Dávkový príkon %1$s µSv/h</string>
+    <string name="cd_hero_cps">Početnosť impulzov: %1$s za sekundu</string>
+    <string name="cd_switch_units">prepnúť jednotky</string>
+    <string name="cd_trend_rising">stúpa</string>
+    <string name="cd_trend_falling">klesá</string>
+    <string name="cd_trend_steady">stabilné</string>
+    <string name="cd_battery">Batéria detektora %1$d %%</string>
+    <string name="cd_recording">Nahrávanie</string>
+    <string name="cd_muted">Zvuk stlmený</string>
+    <string name="cd_phone_ok">Telefón pripojený</string>
+    <string name="cd_phone_lagging">Dáta z telefónu meškajú</string>
+    <string name="cd_phone_lost">Telefón je nedostupný</string>
+    <string name="cd_ratio">%1$s× pozadie</string>
+    <string name="cd_sigma">%1$s sigma nad pozadím</string>
+    <string name="cd_sparkline">Priebeh za posledných %1$s. Otočením korunky zmeníte.</string>
+    <string name="cd_level">Úroveň: %1$s</string>
+
+    <string name="actions_title">Akcie</string>
+    <string name="action_announce">Ohlásiť</string>
+    <string name="action_mute">Stlmiť zvuk</string>
+    <string name="action_unmute">Zapnúť zvuk</string>
+    <string name="action_mark_find">Označiť nález</string>
+    <string name="action_mark_find_secondary">Uložiť miesto a hodnotu</string>
+    <string name="action_set_background">Nastaviť pozadie</string>
+    <string name="action_set_background_secondary">Aktuálna hodnota bude základom</string>
+    <string name="action_rock">Zmerať kameň</string>
+    <string name="action_rock_secondary">Priložte detektor k vzorke</string>
+    <string name="action_rock_running">Meriam kameň… %1$d %%</string>
+    <string name="action_locator">Nájsť detektor</string>
+    <string name="action_locator_secondary">Detektor zapípa</string>
+    <string name="action_rec_start">Spustiť záznam</string>
+    <string name="action_rec_stop">Zastaviť záznam</string>
+    <string name="action_haptic_geiger">Haptický Geiger</string>
+    <string name="action_haptic_geiger_secondary">Pulzy na zápästí podľa σ</string>
+    <string name="action_stop_guard">Vypnúť stráženie</string>
+    <string name="action_stop_guard_secondary">Zastaviť alarmy straty telefónu</string>
+    <string name="action_acknowledge">Potvrdiť</string>
+    <string name="action_arm_guard">Zapnúť stráženie</string>
+    <string name="confirm_sent">Odoslané</string>
+    <string name="confirm_no_phone">Telefón nedostupný</string>
+    <string name="confirm_failed">Nedoručené</string>
+    <string name="confirm_bg_title">Nastaviť pozadie?</string>
+    <string name="confirm_bg_text">Držte detektor ďalej od vzoriek. Aktuálna hodnota sa stane základom.</string>
+    <string name="confirm_rec_stop_title">Zastaviť záznam?</string>
+    <string name="confirm_stop_guard_title">Vypnúť stráženie?</string>
+    <string name="confirm_stop_guard_text">Kým telefón mlčí, nebudete upozornení.</string>
+
+    <string name="status_title">Stav</string>
+    <string name="status_phone">Telefón</string>
+    <string name="status_phone_age">Posledné dáta pred %1$s</string>
+    <string name="status_phone_never">Zatiaľ žiadne dáta</string>
+    <string name="status_phone_unreachable">Nedostupný</string>
+    <string name="status_detector">Detektor</string>
+    <string name="status_battery">Batéria %1$d %%</string>
+    <string name="status_battery_unknown">Batéria neznáma</string>
+    <string name="status_session_dose">Dávka za meranie</string>
+    <string name="status_guard">Stráženie na hodinkách</string>
+    <string name="guard_running">Aktívne</string>
+    <string name="guard_idle">Vypnuté (žiadne meranie)</string>
+    <string name="guard_refused">Otvorte FieldTick na hodinkách a stráženie sa zapne</string>
+    <string name="guard_stopped">Vypnuté z hodiniek</string>
+    <string name="status_fsi_denied">Alarmy na celú obrazovku sú blokované. Ťuknutím povolíte.</string>
+    <string name="status_notifications_denied">Oznámenia vypnuté. Ťuknutím povolíte.</string>
+    <string name="status_alarms">História alarmov</string>
+    <string name="status_alarms_empty">Zatiaľ žiadne alarmy</string>
+    <string name="status_clear_history">Vymazať históriu</string>
+    <string name="alarm_count">×%1$d</string>
+
+    <string name="alarm_local_hint">Telefón prestal posielať dáta. Skontrolujte telefón a detektor.</string>
+    <string name="guard_auto_stopped">Vypnuté po 30 min bez telefónu</string>
+    <string name="guard_tap_to_arm">Ťuknutím zapnete</string>
+    <string name="confirm_clear_history_title">Vymazať históriu alarmov?</string>
+</resources>

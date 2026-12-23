@@ -1,4 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FieldTick</string>
+    <string name="app_name" translatable="false">FieldTick</string>
+
+    <!-- Units and fixed labels (identical in all languages) -->
+    <string name="unit_usvh" translatable="false">µSv/h</string>
+    <string name="unit_cps" translatable="false">cps</string>
+    <string name="unit_usv" translatable="false">µSv</string>
+    <string name="spark_30s" translatable="false">30 s</string>
+    <string name="spark_60s" translatable="false">60 s</string>
+    <string name="spark_5m" translatable="false">5 min</string>
+
+    <!-- Notification channels -->
+    <string name="channel_alarms">Alarms</string>
+    <string name="channel_guard">Monitoring</string>
+    <string name="channel_setup">Setup</string>
+
+    <!-- Alarm levels -->
+    <string name="level_none">Normal</string>
+    <string name="level_notice">Notice</string>
+    <string name="level_warning">Warning</string>
+    <string name="level_danger">DANGER</string>
+    <string name="level_connection_lost">Connection lost</string>
+
+    <!-- Guard -->
+    <string name="guard_refused_title">Watch guard not armed</string>
+    <string name="guard_refused_text">Open FieldTick on the watch to arm the guard. It alerts you when the phone goes silent.</string>
+    <string name="guard_status_monitoring">Monitoring</string>
+    <string name="guard_status_silent">Phone silent %1$s</string>
+    <string name="guard_status_value">%1$s µSv/h · %2$s cps</string>
+    <string name="guard_status_detector_offline">Detector reconnecting</string>
+    <string name="alarm_phone_silent">No data from phone</string>
+    <string name="alarm_phone_back">Phone back</string>
+
+    <!-- LIVE page -->
+    <string name="live_waiting">Waiting for phone…</string>
+    <string name="live_waiting_hint">Start a session in FieldTick on the phone</string>
+    <string name="live_session_ended">Session ended</string>
+    <string name="live_no_data">NO DATA</string>
+    <string name="live_phone_silent">Phone silent %1$s</string>
+    <string name="live_last_value">Last %1$s</string>
+    <string name="link_scanning">Searching for detector</string>
+    <string name="link_connecting">Connecting…</string>
+    <string name="link_reconnecting">Reconnecting…</string>
+    <string name="link_no_data">Detector silent</string>
+    <string name="link_connected">Connected</string>
+    <string name="link_disconnected">Disconnected</string>
+    <string name="rock_progress">Rock %1$d%%</string>
+    <string name="rec">REC</string>
+
+    <!-- Accessibility -->
+    <string name="cd_hero_dose">%1$s microsieverts per hour</string>
+    <string name="cd_hero_cps">%1$s counts per second</string>
+    <string name="cd_switch_units">switch units</string>
+    <string name="cd_trend_rising">rising</string>
+    <string name="cd_trend_falling">falling</string>
+    <string name="cd_trend_steady">steady</string>
+    <string name="cd_battery">Detector battery %1$d %%</string>
+    <string name="cd_recording">Recording</string>
+    <string name="cd_muted">Sound muted</string>
+    <string name="cd_phone_ok">Phone connected</string>
+    <string name="cd_phone_lagging">Phone data delayed</string>
+    <string name="cd_phone_lost">Phone not reachable</string>
+    <string name="cd_ratio">%1$s times background</string>
+    <string name="cd_sigma">%1$s sigma above background</string>
+    <string name="cd_sparkline">Trend over the last %1$s. Turn the crown to change.</string>
+    <string name="cd_level">Level: %1$s</string>
+
+    <!-- ACTIONS page -->
+    <string name="actions_title">Actions</string>
+    <string name="action_announce">Announce</string>
+    <string name="action_mute">Mute sound</string>
+    <string name="action_unmute">Unmute sound</string>
+    <string name="action_mark_find">Mark find</string>
+    <string name="action_mark_find_secondary">Save place and value</string>
+    <string name="action_set_background">Set background</string>
+    <string name="action_set_background_secondary">Current rate becomes baseline</string>
+    <string name="action_rock">Measure rock</string>
+    <string name="action_rock_secondary">Hold detector on the sample</string>
+    <string name="action_rock_running">Measuring rock… %1$d%%</string>
+    <string name="action_locator">Find detector</string>
+    <string name="action_locator_secondary">Detector beeps</string>
+    <string name="action_rec_start">Start recording</string>
+    <string name="action_rec_stop">Stop recording</string>
+    <string name="action_haptic_geiger">Haptic Geiger</string>
+    <string name="action_haptic_geiger_secondary">Wrist pulses follow σ</string>
+    <string name="action_stop_guard">Stop guard</string>
+    <string name="action_stop_guard_secondary">Stop phone-lost alarms</string>
+    <string name="action_acknowledge">Acknowledge</string>
+    <string name="action_arm_guard">Arm guard</string>
+    <string name="confirm_sent">Sent</string>
+    <string name="confirm_no_phone">Phone unreachable</string>
+    <string name="confirm_failed">Not delivered</string>
+    <string name="confirm_bg_title">Set background?</string>
+    <string name="confirm_bg_text">Keep the detector away from samples. The current rate becomes the baseline.</string>
+    <string name="confirm_rec_stop_title">Stop recording?</string>
+    <string name="confirm_stop_guard_title">Stop the guard?</string>
+    <string name="confirm_stop_guard_text">You will not be alerted while the phone stays silent.</string>
+
+    <!-- STATUS page -->
+    <string name="status_title">Status</string>
+    <string name="status_phone">Phone</string>
+    <string name="status_phone_age">Last data %1$s ago</string>
+    <string name="status_phone_never">No data yet</string>
+    <string name="status_phone_unreachable">Not reachable</string>
+    <string name="status_detector">Detector</string>
+    <string name="status_battery">Battery %1$d%%</string>
+    <string name="status_battery_unknown">Battery unknown</string>
+    <string name="status_session_dose">Session dose</string>
+    <string name="status_guard">Watch guard</string>
+    <string name="guard_running">Armed</string>
+    <string name="guard_idle">Off (no session)</string>
+    <string name="guard_refused">Open FieldTick on the watch to arm the guard</string>
+    <string name="guard_stopped">Stopped from the watch</string>
+    <string name="status_fsi_denied">Full-screen alarms blocked. Tap to allow.</string>
+    <string name="status_notifications_denied">Notifications off. Tap to allow.</string>
+    <string name="status_alarms">Alarm history</string>
+    <string name="status_alarms_empty">No alarms yet</string>
+    <string name="status_clear_history">Clear history</string>
+    <string name="alarm_count">×%1$d</string>
+
+    <!-- Alarm screen -->
+    <string name="alarm_local_hint">The phone stopped sending data. Check the phone and detector.</string>
+    <string name="guard_auto_stopped">Stopped after 30 min without the phone</string>
+    <string name="guard_tap_to_arm">Tap to arm it now</string>
+    <string name="confirm_clear_history_title">Clear alarm history?</string>
 </resources>

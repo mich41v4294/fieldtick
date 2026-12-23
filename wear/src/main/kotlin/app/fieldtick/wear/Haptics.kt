@@ -1,0 +1,62 @@
+package app.fieldtick.wear
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.os.Build
+import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.wear.logic.AlarmPolicy
+import app.fieldtick.wear.logic.HapticGeigerRate
+import app.fieldtick.wearbridge.HapticPatterns
+
+/**
+ * All watch vibrations. Alarm usage so they work with the screen off and the app in the
+ * background (default-usage vibrations from background apps are dropped).
+ */
+object Haptics {
+    /** elapsedRealtime until which an alarm pattern is playing; Geiger pulses must not cut it off. */
+    @Volatile var alarmPlayingUntil: Long = 0L
+        private set
+
+    private fun vibrator(context: Context): Vibrator? =
+        if (Build.VERSION.SDK_INT >= 31) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Vibrator::class.java)
+        }
+
+    private fun vibrate(context: Context, effect: VibrationEffect) {
+        val vib = vibrator(context) ?: return
+        if (!vib.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= 33) {
+            vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+        }
+    }
+
+    fun play(context: Context, level: AlarmLevel) {
+        val pattern = HapticPatterns.forLevel(level)
+        if (pattern.isEmpty()) return
+        alarmPlayingUntil = SystemClock.elapsedRealtime() + AlarmPolicy.patternDurationMs(pattern) + 300
+        vibrate(context, VibrationEffect.createWaveform(pattern, -1))
+    }
+
+    /** One short Geiger pulse; skipped while an alarm pattern is playing. */
+    fun geigerPulse(context: Context) {
+        if (SystemClock.elapsedRealtime() < alarmPlayingUntil) return
+        vibrate(context, VibrationEffect.createOneShot(HapticGeigerRate.PULSE_MS, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    /** Stops whatever this app is vibrating (acknowledge). */
+    fun cancel(context: Context) {
+        alarmPlayingUntil = 0L
+        vibrator(context)?.cancel()
+    }
+}

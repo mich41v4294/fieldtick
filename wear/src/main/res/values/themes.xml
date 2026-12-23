@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Alarm screen: must be acknowledged (EdgeButton or notification action), so no swipe-to-dismiss. -->
+    <style name="Theme.FieldTick.Alarm" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowSwipeToDismiss" tools:ignore="WearBackNavigation">false</item>
+    </style>
+</resources>

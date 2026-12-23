@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FieldTick</string>
+    <!-- App-module strings use the ft_ prefix so they never override a feature module's resource. -->
+    <string name="app_name" translatable="false">FieldTick</string>
+
+    <!-- Navigation -->
+    <string name="ft_tab_live">Live</string>
+    <string name="ft_tab_map">Map</string>
+    <string name="ft_tab_finds">Finds</string>
+    <string name="ft_tab_spectrum">Spectrum</string>
+    <string name="ft_tab_settings">Settings</string>
+
+    <!-- Notification channels -->
+    <string name="ft_channel_live">Live reading</string>
+    <string name="ft_channel_live_desc">Ongoing survey with the current dose rate</string>
+    <string name="ft_channel_alarm">Alarms</string>
+    <string name="ft_channel_alarm_desc">Radiation and connection alarms</string>
 </resources>

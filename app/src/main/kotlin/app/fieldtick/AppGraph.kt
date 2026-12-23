@@ -11,12 +11,22 @@ import app.fieldtick.engine.android.AndroidLocationPort
 import app.fieldtick.engine.android.FieldTickStore
 import app.fieldtick.engine.android.PhoneBatteryMonitor
 import app.fieldtick.location.LocationTracker
+import app.fieldtick.prefs.UiPrefsStore
+import app.fieldtick.drive.DriveBackup
+import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.wear.WearBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.fieldtick.ui.map.MapFocus
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
+import app.fieldtick.model.AppSettings
 
 /**
  * Process-wide singletons (a small service locator; no DI framework). Everything is lazy, so a process
@@ -30,21 +40,39 @@ import kotlinx.coroutines.flow.StateFlow
  * ```
  * plus `graph.data` (repositories) for history screens (sessions, finds, rocks, spectra, settings).
  */
-class AppGraph(private val app: FieldTickApp) {
+open class AppGraph(private val app: FieldTickApp) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Room + DataStore + files. One instance per process. */
-    val data: FieldTickData by lazy { FieldTickData.get(app) }
+    open val data: FieldTickData by lazy { FieldTickData.get(app) }
+
+    /** [data], created off the main thread (its first creation may apply a staged restore and touch files). */
+    suspend fun dataAsync(): FieldTickData = withContext(Dispatchers.IO) { data }
+
+    /** Persisted [AppSettings]; safe to collect from the main thread. */
+    open val settings: Flow<AppSettings> get() = flow { emitAll(dataAsync().settings.settings) }
+
+    /** Persists a settings edit. */
+    open suspend fun updateSettings(transform: (AppSettings) -> AppSettings): AppSettings = dataAsync().settings.update(transform)
+
+    /** App-shell preferences (onboarding, TTS engine, developer switches). One instance per process. */
+    open val uiPrefs: UiPrefsStore by lazy { UiPrefsStore.get(app) }
+
+    /** Google Drive backup (installed off the main thread in [FieldTickApp.onCreate]). */
+    open val drive: DriveBackup by lazy { DriveBackupManager.get(app) }
 
     val session: DeviceSession by lazy { DeviceSession(app, appScope) }
     val wear: WearBridge by lazy { WearBridge(app) }
     val location: LocationTracker by lazy { LocationTracker(app) }
 
+    /** Ticks, speech and earbud buttons (also used by Settings to audition sounds and list TTS voices). */
+    val audio: AndroidAudioPort by lazy { AndroidAudioPort(app, appScope) }
+
     val engine: SurveyEngine by lazy {
         SurveyEngine(
             device = session,
             store = FieldTickStore(data),
-            audio = AndroidAudioPort(app, appScope),
+            audio = audio,
             watch = wear,
             notifier = AndroidAlarmNotifier(app),
             location = AndroidLocationPort(location, appScope),
@@ -54,7 +82,10 @@ class AppGraph(private val app: FieldTickApp) {
         )
     }
 
-    val commands: SurveyCommands by lazy { SurveyController(app, engine) }
+    /** What the Map tab should focus next (navigate-to-find, detector, offline area); consumed by the Map. */
+    val mapFocus = MutableStateFlow<MapFocus?>(null)
 
-    val state: StateFlow<SurveyState> get() = engine.state
+    open val commands: SurveyCommands by lazy { SurveyController(app, engine) }
+
+    open val state: StateFlow<SurveyState> get() = engine.state
 }

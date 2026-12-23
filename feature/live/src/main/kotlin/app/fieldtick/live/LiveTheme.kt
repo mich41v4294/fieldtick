@@ -77,15 +77,14 @@ internal fun LiveTheme(display: DisplayConfig, reduceMotion: Boolean, content: @
         CompositionLocalProvider(LocalLiveTokens provides tokens, LocalViewConfiguration provides viewConfig, content = content)
         return
     }
-    val base = MaterialTheme.colorScheme
-    val dark = base.surface.luminance() < 0.5f
     val density = LocalDensity.current
     MaterialTheme(
-        colorScheme = sunlightScheme(base, dark),
+        colorScheme = sunlightScheme(MaterialTheme.colorScheme, dark = false),
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes,
     ) {
         CompositionLocalProvider(
+            app.fieldtick.designsystem.LocalSunlightMode provides true,
             LocalLiveTokens provides tokens,
             LocalViewConfiguration provides viewConfig,
             LocalDensity provides Density(density.density, density.fontScale * 1.12f),
@@ -94,28 +93,12 @@ internal fun LiveTheme(display: DisplayConfig, reduceMotion: Boolean, content: @
     }
 }
 
-/** Pure black/white, no tonal tints: everything is either ink or paper. */
-internal fun sunlightScheme(base: ColorScheme, dark: Boolean): ColorScheme {
-    val ink = if (dark) Color.White else Color.Black
-    val paper = if (dark) Color.Black else Color.White
-    return base.copy(
-        primary = ink, onPrimary = paper,
-        primaryContainer = ink, onPrimaryContainer = paper,
-        secondary = ink, onSecondary = paper,
-        secondaryContainer = paper, onSecondaryContainer = ink,
-        tertiary = ink, onTertiary = paper,
-        tertiaryContainer = paper, onTertiaryContainer = ink,
-        background = paper, onBackground = ink,
-        surface = paper, onSurface = ink,
-        surfaceVariant = paper, onSurfaceVariant = ink,
-        surfaceDim = paper, surfaceBright = paper,
-        surfaceContainerLowest = paper, surfaceContainerLow = paper, surfaceContainer = paper,
-        surfaceContainerHigh = paper, surfaceContainerHighest = paper,
-        outline = ink, outlineVariant = ink,
-        inverseSurface = ink, inverseOnSurface = paper,
-        surfaceTint = paper,
-    )
-}
+/**
+ * The sunlight scheme is shared app-wide (`:core:designsystem`): always light, paper white and
+ * black ink. [base] and [dark] are ignored; kept for source compatibility.
+ */
+@Suppress("UNUSED_PARAMETER")
+internal fun sunlightScheme(base: ColorScheme, dark: Boolean): ColorScheme = app.fieldtick.designsystem.sunlightColorScheme()
 
 /** Level colours adapted to the current surface, with a readable content colour. */
 @Immutable

@@ -9,13 +9,25 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
+import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
+import android.os.StrictMode
+import androidx.annotation.VisibleForTesting
+import app.fieldtick.drive.DriveBackupManager
+import kotlinx.coroutines.Dispatchers
 import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.session.Target
 import kotlinx.coroutines.launch
 
 /** Application: notification channels, process-wide [graph], data start-up housekeeping. */
 class FieldTickApp : Application() {
-    val graph by lazy { AppGraph(this) }
+    private val realGraph by lazy { AppGraph(this) }
+
+    /** Tests may replace the graph (fake survey state/commands) before any screen is composed. */
+    @VisibleForTesting
+    @Volatile var graphOverride: AppGraph? = null
+
+    val graph: AppGraph get() = graphOverride ?: realGraph
 
     /** Compatibility accessors (older call sites). */
     val appScope get() = graph.appScope
@@ -24,22 +36,17 @@ class FieldTickApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_LIVE, "Live reading", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Ongoing survey with the current dose rate"
-                setShowBadge(false)
-            },
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALARM, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Radiation and connection alarms"
-                enableVibration(true)
-            },
-        )
-        // Close sessions left open by a crash, clean transient files — before any survey records.
-        graph.appScope.launch {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) enableStrictMode()
+        createChannels()
+        graph.appScope.launch(Dispatchers.IO) {
+            // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
+            getSharedPreferences("device", Context.MODE_PRIVATE).all
+            // Close sessions left open by a crash, clean transient files — before any survey records.
             runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
+            // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
+            runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
+            runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.audio.setTtsEngine(p.ttsEngine) } }
+                .onFailure { Log.w(TAG, "ui prefs", it) }
         }
         runCatching { FieldTickMaps.init(this, FieldTickMaps.defaultUserAgent(this)) }
             .onFailure { Log.e(TAG, "map init failed", it) }
@@ -54,6 +61,41 @@ class FieldTickApp : Application() {
                 }
             },
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+        )
+    }
+
+    /** Channels (names follow the locale; re-created on locale change by [onConfigurationChanged]). */
+    private fun createChannels() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_LIVE, getString(R.string.ft_channel_live), NotificationManager.IMPORTANCE_LOW).apply {
+                description = getString(R.string.ft_channel_live_desc)
+                setShowBadge(false)
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ALARM, getString(R.string.ft_channel_alarm), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = getString(R.string.ft_channel_alarm_desc)
+                enableVibration(true)
+            },
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        runCatching { createChannels() }
+    }
+
+    /** Debug builds: log main-thread disk/network access and leaked closeables/activities. */
+    private fun enableStrictMode() {
+        StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectActivityLeaks()
+                .detectLeakedRegistrationObjects()
+                .penaltyLog()
+                .build(),
         )
     }
 

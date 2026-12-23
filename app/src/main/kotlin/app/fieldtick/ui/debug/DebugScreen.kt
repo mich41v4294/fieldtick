@@ -1,4 +1,4 @@
-package app.fieldtick.ui
+package app.fieldtick.ui.debug
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -64,7 +64,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
 import kotlin.math.max
 
-data class LiveActions(
+data class DebugActions(
     val onScan: () -> Unit,
     val onPick: (FoundDevice) -> Unit,
     val onSimulator: () -> Unit,
@@ -82,14 +82,14 @@ data class LiveActions(
     val onEnableAudio: () -> Unit = {},
 )
 
-/** Temporary debug/live screen over [SurveyState] (the real screens live in the feature modules). */
+/** Developer debug screen over the raw [SurveyState] (reachable from Diagnostics in developer mode). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LiveScreen(
+fun DebugScreen(
     state: SurveyState,
     scanning: Boolean,
     found: List<FoundDevice>,
-    actions: LiveActions,
+    actions: DebugActions,
 ) {
     val link = state.link.state
     Scaffold { pad ->

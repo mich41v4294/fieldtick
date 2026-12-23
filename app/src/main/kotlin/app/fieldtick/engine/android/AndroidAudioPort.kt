@@ -2,6 +2,8 @@ package app.fieldtick.engine.android
 
 import android.content.Context
 import app.fieldtick.audio.AudioAlert
+import app.fieldtick.audio.AudioDemo
+import app.fieldtick.audio.Announcer
 import app.fieldtick.audio.AudioOutputs
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.media.HeadsetGesture
@@ -27,6 +29,12 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
     @Volatile private var outputs: AudioOutputs? = null
     private var config = AudioConfig()
     private var unit = DoseRateUnit.MICRO_SV_H
+    /** TTS engine package (null = system default), from the UI preferences. */
+    private var ttsEngine: String? = null
+    /** A survey asked for audio ([start]) and hasn't stopped it; auditions must not stop the outputs then. */
+    @Volatile var surveyActive: Boolean = false
+        private set
+    private var demoJob: Job? = null
     private var statusJob: Job? = null
     private val _status = MutableStateFlow(AudioStatus())
     override val status: StateFlow<AudioStatus> = _status.asStateFlow()
@@ -34,7 +42,7 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
     @Volatile override var onHeadsetGesture: ((HeadsetGesture) -> Unit)? = null
 
     private fun ensure(): AudioOutputs = synchronized(lock) {
-        outputs ?: AudioOutputs(context.applicationContext, config, unit, onHeadsetGesture = { g -> onHeadsetGesture?.invoke(g) })
+        outputs ?: AudioOutputs(context.applicationContext, config, unit, ttsEngine, onHeadsetGesture = { g -> onHeadsetGesture?.invoke(g) })
             .also { o ->
                 outputs = o
                 statusJob = scope.launch {
@@ -51,8 +59,56 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
             }
     }
 
-    override fun start() = ensure().start()
-    override fun stop() { outputs?.stop() }
+    override fun start() {
+        surveyActive = true
+        synchronized(lock) { demoJob?.cancel(); demoJob = null }
+        ensure().start()
+    }
+
+    override fun stop() {
+        surveyActive = false
+        outputs?.stop()
+    }
+
+    /** Switches the TTS engine (null = system default). Applied now if speech exists, else at creation. */
+    fun setTtsEngine(enginePackage: String?) {
+        val o = synchronized(lock) {
+            if (ttsEngine == enginePackage) return
+            ttsEngine = enginePackage
+            outputs
+        }
+        o?.announcer?.setEngine(enginePackage)
+    }
+
+    /** The speech engine (created on demand) — for listing engines and voices in Settings. */
+    fun announcer(): Announcer = ensure().announcer
+
+    /**
+     * Runs an audition (sound mode demo, voice test, alarm preview) from a visible screen. When no survey
+     * is running the outputs are stopped again afterwards, so earbud buttons go back to media apps.
+     * @param block starts the demo and returns its job (or null for fire-and-forget speech).
+     * @param holdMs for fire-and-forget output: how long to keep the outputs running.
+     */
+    fun audition(holdMs: Long = 8_000, block: (AudioDemo, AudioOutputs) -> Job?) {
+        val o = ensure()
+        val demo = AudioDemo(o, scope, restoreMode = synchronized(lock) { config.soundMode })
+        synchronized(lock) { demoJob?.cancel() }
+        val job = scope.launch {
+            val inner = block(demo, o)
+            if (inner != null) inner.join() else kotlinx.coroutines.delay(holdMs)
+        }
+        synchronized(lock) { demoJob = job }
+        job.invokeOnCompletion {
+            // Restore the user's config (the demo may have switched modes) and release the outputs if idle.
+            val (c, u) = synchronized(lock) { config to unit }
+            runCatching { o.applyConfig(c, u) }
+            if (!surveyActive) runCatching { o.stop() }
+        }
+    }
+
+    fun cancelAudition() {
+        synchronized(lock) { demoJob?.cancel(); demoJob = null }
+    }
 
     override fun applyConfig(config: AudioConfig, unit: DoseRateUnit) {
         synchronized(lock) {

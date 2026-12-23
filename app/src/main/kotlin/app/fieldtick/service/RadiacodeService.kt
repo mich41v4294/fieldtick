@@ -202,9 +202,7 @@ class RadiacodeService : LifecycleService() {
             // Via the activity: audio (and the location FGS type) may only start from a visible context.
             val enable = PendingIntent.getActivity(
                 this, 3,
-                Intent(this, MainActivity::class.java)
-                    .setAction(ACTION_ENABLE_AUDIO)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                MainActivity.openLiveIntent(this).setAction(ACTION_ENABLE_AUDIO),
                 PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(0, "Enable audio", enable)

@@ -1,0 +1,312 @@
+package app.fieldtick.ui.shell
+
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Diamond
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import app.fieldtick.R
+import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.ProvideTickingNow
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.ui.connect.ConnectFlow
+import app.fieldtick.ui.connect.ConnectFlowHost
+import app.fieldtick.ui.connect.rememberConnectFlow
+import app.fieldtick.ui.device.DeviceRoute
+import app.fieldtick.ui.diagnostics.DebugRoute
+import app.fieldtick.ui.diagnostics.DiagnosticsRoute
+import app.fieldtick.ui.live.LiveRoute
+import app.fieldtick.ui.map.MapFocus
+import app.fieldtick.ui.map.MapRoute
+import app.fieldtick.ui.map.OfflineMapsRoute
+import app.fieldtick.ui.nav.AppNavigator
+import app.fieldtick.ui.nav.NavAction
+import app.fieldtick.ui.nav.Route
+import app.fieldtick.ui.nav.Tab
+import app.fieldtick.ui.nav.rememberAppNavigator
+import app.fieldtick.ui.nav.toRoute
+import app.fieldtick.ui.onboarding.OnboardingRoute
+import app.fieldtick.ui.onboarding.PermissionsRoute
+import app.fieldtick.ui.onboarding.SafetyRoute
+import app.fieldtick.ui.records.FindDetailRoute
+import app.fieldtick.ui.records.FindsRoute
+import app.fieldtick.ui.records.RockRankingRoute
+import app.fieldtick.ui.records.SessionDetailRoute
+import app.fieldtick.ui.records.SessionsRoute
+import app.fieldtick.ui.records.SpectrumListRoute
+import app.fieldtick.ui.records.SpectrumRoute
+import app.fieldtick.ui.settings.AboutRoute
+import app.fieldtick.ui.settings.SettingsRoute
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+
+/** Requests from outside the composition (notification taps, deep links). */
+sealed interface AppRequest {
+    /** Show the Live tab with every tab at its root. */
+    data object OpenLive : AppRequest
+    /** Show the map guiding to a point. */
+    data class NavigateTo(val focus: MapFocus) : AppRequest
+}
+
+/**
+ * The whole phone UI: theme (from the display settings) → ticking clock → first-run gate → adaptive
+ * navigation suite with one back stack per tab.
+ *
+ * @param requests one-shot requests from the activity (intents).
+ * @param onMapFocus called for [AppRequest.NavigateTo] and in-app "navigate to" actions (the Map ViewModel holds it).
+ */
+@Composable
+fun FieldTickAppRoot(
+    shell: ShellViewModel,
+    requests: Flow<AppRequest> = emptyFlow(),
+    onMapFocus: (MapFocus) -> Unit = {},
+) {
+    val state by shell.state.collectAsStateWithLifecycle()
+    FieldTickTheme(display = state.display) {
+        ProvideTickingNow {
+            Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
+                when {
+                    !state.loaded -> Box(Modifier.fillMaxSize())
+                    !state.onboardingDone -> OnboardingRoute(onFinished = shell::finishOnboarding, onTrySimulator = shell::trySimulator)
+                    else -> AppShell(state, requests, onMapFocus)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AppShell(
+    state: ShellState,
+    requests: Flow<AppRequest> = emptyFlow(),
+    onMapFocus: (MapFocus) -> Unit = {},
+    navigator: AppNavigator = rememberAppNavigator(),
+    connectFlow: ConnectFlow = rememberConnectFlow(),
+) {
+    val focus by rememberUpdatedState(onMapFocus)
+    LaunchedEffect(requests, navigator) {
+        requests.collect { r ->
+            when (r) {
+                AppRequest.OpenLive -> navigator.resetToLive()
+                is AppRequest.NavigateTo -> {
+                    focus(r.focus)
+                    navigator.navigateIn(Tab.MAP, Route.Map)
+                }
+            }
+        }
+    }
+    NavigationSuiteScaffold(
+        navigationSuiteItems = {
+            Tab.entries.forEach { tab ->
+                val selected = navigator.tab == tab
+                item(
+                    selected = selected,
+                    onClick = { navigator.selectTab(tab) },
+                    icon = {
+                        Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
+                    },
+                    label = { Text(stringResource(tab.label)) },
+                    badge = if (tab == Tab.LIVE && state.alarm != AlarmLevel.NONE && !selected) {
+                        { Badge(containerColor = LevelColors.of(state.alarm)) }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.semantics { testTag = "tab_${tab.name.lowercase()}" },
+                )
+            }
+        },
+    ) {
+        AppNavDisplay(navigator, connectFlow, onMapFocus = focus)
+    }
+    ConnectFlowHost(connectFlow)
+}
+
+@Composable
+private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onMapFocus: (MapFocus) -> Unit) {
+    val nav = navigator
+    val back: () -> Unit = { nav.back() }
+    val tabSwitch: () -> ContentTransform = {
+        fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
+    }
+    NavDisplay(
+        backStack = nav.backStack,
+        onBack = { nav.back() },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        transitionSpec = {
+            if (nav.lastAction == NavAction.TAB) tabSwitch()
+            else (slideInHorizontally(tween(300)) { it / 6 } + fadeIn(tween(300))) togetherWith fadeOut(tween(120))
+        },
+        popTransitionSpec = {
+            if (nav.lastAction == NavAction.TAB) tabSwitch()
+            else fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(260)) { it / 6 } + fadeOut(tween(200)))
+        },
+        predictivePopTransitionSpec = {
+            fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(260)) { it / 6 } + fadeOut(tween(200)))
+        },
+        entryProvider = entryProvider {
+            // ---- tabs ------------------------------------------------------------------------------
+            entry<Route.Live> {
+                LiveRoute(
+                    onConnect = connectFlow::open,
+                    onOpenDevice = { nav.navigateIn(Tab.SETTINGS, Route.Device) },
+                    onNavigateTo = { f -> onMapFocus(f); nav.navigateIn(Tab.MAP, Route.Map) },
+                    onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
+                )
+            }
+            entry<Route.Map> {
+                MapRoute(
+                    onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
+                    onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
+                )
+            }
+            entry<Route.Finds> {
+                FindsRoute(
+                    onOpenFind = { nav.navigate(Route.FindDetail(it)) },
+                    onOpenRocks = { nav.navigate(Route.RockRanking) },
+                    onOpenSessions = { nav.navigate(Route.Sessions) },
+                )
+            }
+            entry<Route.Spectrum> {
+                SpectrumRoute(snapshotId = null, onBack = null, onOpenSnapshots = { nav.navigate(Route.SpectrumList) })
+            }
+            entry<Route.Settings> {
+                SettingsRoute(
+                    destination = SettingsDestination.ROOT,
+                    onNavigate = { nav.navigate(it.toRoute()) },
+                    onBack = back,
+                    onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
+                )
+            }
+
+            // ---- records ---------------------------------------------------------------------------
+            entry<Route.Sessions> {
+                SessionsRoute(
+                    onOpenSession = { nav.navigate(Route.SessionDetail(it)) },
+                    onOpenFinds = { nav.navigateIn(Tab.FINDS, Route.Finds) },
+                    onOpenRocks = { nav.navigate(Route.RockRanking) },
+                    onBack = back,
+                )
+            }
+            entry<Route.SessionDetail> { key ->
+                SessionDetailRoute(key.sessionId, onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) })
+            }
+            entry<Route.FindDetail> { key ->
+                FindDetailRoute(
+                    findId = key.findId,
+                    onBack = back,
+                    onOpenSession = { nav.navigate(Route.SessionDetail(it)) },
+                    onOpenSpectrum = { nav.navigate(Route.SpectrumSnapshot(it)) },
+                    onNavigateTo = { lat, lon, name ->
+                        onMapFocus(MapFocus.Target(lat, lon, name))
+                        nav.navigateIn(Tab.MAP, Route.Map)
+                    },
+                )
+            }
+            entry<Route.RockRanking> {
+                RockRankingRoute(onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) })
+            }
+            entry<Route.SpectrumSnapshot> { key ->
+                SpectrumRoute(snapshotId = key.snapshotId, onBack = back, onOpenSnapshots = { nav.navigate(Route.SpectrumList) })
+            }
+            entry<Route.SpectrumList> {
+                SpectrumListRoute(onBack = back, onOpenSnapshot = { nav.navigate(Route.SpectrumSnapshot(it)) })
+            }
+
+            // ---- map ---------------------------------------------------------------------------------
+            entry<Route.OfflineMaps> {
+                OfflineMapsRoute(
+                    onBack = back,
+                    onShowOnMap = { bounds ->
+                        onMapFocus(MapFocus.Area(bounds))
+                        nav.navigateIn(Tab.MAP, Route.Map)
+                    },
+                )
+            }
+
+            // ---- settings area -----------------------------------------------------------------------
+            entry<Route.SettingsSection> { key ->
+                SettingsRoute(
+                    destination = key.destination,
+                    onNavigate = { nav.navigate(it.toRoute()) },
+                    onBack = back,
+                    onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
+                )
+            }
+            entry<Route.Device> { DeviceRoute(onBack = back, onOpenDiagnostics = { nav.navigate(Route.Diagnostics) }) }
+            entry<Route.Diagnostics> { DiagnosticsRoute(onBack = back, onOpenDebug = { nav.navigate(Route.Debug) }) }
+            entry<Route.Debug> { DebugRoute(onBack = back) }
+            entry<Route.Permissions> { PermissionsRoute(onBack = back) }
+            entry<Route.About> { AboutRoute(onBack = back, onOpenSafety = { nav.navigate(Route.Safety) }) }
+            entry<Route.Safety> { SafetyRoute(onBack = back) }
+        },
+    )
+}
+
+private val Tab.label: Int
+    get() = when (this) {
+        Tab.LIVE -> R.string.ft_tab_live
+        Tab.MAP -> R.string.ft_tab_map
+        Tab.FINDS -> R.string.ft_tab_finds
+        Tab.SPECTRUM -> R.string.ft_tab_spectrum
+        Tab.SETTINGS -> R.string.ft_tab_settings
+    }
+
+private val Tab.icon: ImageVector
+    get() = when (this) {
+        Tab.LIVE -> Icons.Outlined.Sensors
+        Tab.MAP -> Icons.Outlined.Map
+        Tab.FINDS -> Icons.Outlined.Diamond
+        Tab.SPECTRUM -> Icons.Outlined.Equalizer
+        Tab.SETTINGS -> Icons.Outlined.Settings
+    }
+
+private val Tab.selectedIcon: ImageVector
+    get() = when (this) {
+        Tab.LIVE -> Icons.Rounded.Sensors
+        Tab.MAP -> Icons.Rounded.Map
+        Tab.FINDS -> Icons.Rounded.Diamond
+        Tab.SPECTRUM -> Icons.Rounded.Equalizer
+        Tab.SETTINGS -> Icons.Rounded.Settings
+    }

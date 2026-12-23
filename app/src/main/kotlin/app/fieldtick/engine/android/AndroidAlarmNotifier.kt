@@ -46,7 +46,7 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
         const val ALARM_NOTIF_ID = 2
 
         fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            context, 0, MainActivity.openLiveIntent(context),
             PendingIntent.FLAG_IMMUTABLE,
         )
 

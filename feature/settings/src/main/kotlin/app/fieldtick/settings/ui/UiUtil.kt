@@ -3,7 +3,7 @@ package app.fieldtick.settings.ui
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import app.fieldtick.settings.R
@@ -15,7 +15,7 @@ import java.util.Locale
  * "Now" used for relative times ("5 min ago"). The host may provide a ticking value; tests pin
  * it for reproducible screenshots.
  */
-val LocalNowWallMs = compositionLocalOf<Long?> { null }
+val LocalNowWallMs: ProvidableCompositionLocal<Long?> = app.fieldtick.designsystem.LocalNowWallMs
 
 @Composable
 @ReadOnlyComposable

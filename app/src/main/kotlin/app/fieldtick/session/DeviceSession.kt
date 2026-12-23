@@ -171,8 +171,15 @@ class DeviceSession(
         total
     }
 
+    /** Write raw DATA_BUF frames to [captureDir] (Diagnostics → raw capture; on by default for Phase 0). */
+    @Volatile var rawCapture: Boolean = true
+
+    /** Folder of the raw captures (Diagnostics lists and shares them). */
+    val capturesDir: File? get() = captureDir
+
     init {
-        captureDir?.mkdirs()
+        // Off the main thread: the session may be created lazily from UI code.
+        scope.launch(Dispatchers.IO) { runCatching { captureDir?.mkdirs() } }
     }
 
     fun log(msg: String) {
@@ -473,13 +480,14 @@ class DeviceSession(
     /** Phase-0 capture of raw DATA_BUF frames, for building decoder fixtures from real hardware. */
     private fun capture(raw: ByteArray, stopReason: String) {
         val dir = captureDir ?: return
+        if (!rawCapture) return
         val interesting = stopReason != "complete"
         if (capturedLines >= MAX_CAPTURES && !interesting) return
         if (capturedLines >= MAX_CAPTURES * 5) return
         capturedLines++
         val line = "${clock.wallMs()}\t$stopReason\t${raw.toHex()}\n"
         scope.launch(Dispatchers.IO) {
-            runCatching { File(dir, "databuf-${LocalDate.now()}.log").appendText(line) }
+            runCatching { dir.mkdirs(); File(dir, "databuf-${LocalDate.now()}.log").appendText(line) }
         }
     }
 

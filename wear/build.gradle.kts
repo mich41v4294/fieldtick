@@ -26,6 +26,10 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {
@@ -45,8 +49,15 @@ dependencies {
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.ongoing)
+    // AmbientLifecycleObserver: works through the classic wearable support library as well as
+    // wear-sdk (Compose Foundation's own ambient manager needs wear-sdk unconditionally).
+    implementation(libs.wear)
+    implementation(libs.androidx.fragment)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.play.services.wearable)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }

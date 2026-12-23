@@ -1,0 +1,179 @@
+package app.fieldtick.wear
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import app.fieldtick.model.AlarmLevel
+
+object WatchNotifications {
+    private const val TAG = "FieldTick"
+
+    /** Alarms: high importance for heads-up/full-screen; silent because [Haptics] owns vibration. */
+    const val CHANNEL_ALARM = "alarms_v2"
+    const val CHANNEL_GUARD = "guard"
+    const val CHANNEL_SETUP = "setup"
+    private const val LEGACY_CHANNEL_ALARM = "alarm"
+
+    const val ID_GUARD = 10
+    const val ID_ALARM = 11
+    const val ID_ARM_GUARD = 12
+    const val ID_NOTICE = 13
+
+    fun ensureChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.deleteNotificationChannel(LEGACY_CHANNEL_ALARM)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ALARM, context.getString(R.string.channel_alarms), NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(false)
+                setSound(null, null)
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_GUARD, context.getString(R.string.channel_guard), NotificationManager.IMPORTANCE_LOW),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_SETUP, context.getString(R.string.channel_setup), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                enableVibration(false)
+            },
+        )
+    }
+
+    /** False on API 34+ when the user/system revoked "full-screen intents" for this app. */
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        return context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+    }
+
+    fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 0,
+        Intent(context, WatchActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun alarmScreenIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 1,
+        Intent(context, AlarmActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun ackIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context, 2,
+        Intent(context, AlarmAckReceiver::class.java).setAction(AlarmAckReceiver.ACTION_ACK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    fun alarmTitle(context: Context, level: AlarmLevel): String = context.getString(
+        when (level) {
+            AlarmLevel.NONE -> R.string.level_none
+            AlarmLevel.NOTICE -> R.string.level_notice
+            AlarmLevel.WARNING -> R.string.level_warning
+            AlarmLevel.DANGER -> R.string.level_danger
+            AlarmLevel.CONNECTION_LOST -> R.string.level_connection_lost
+        },
+    )
+
+    /**
+     * Serious alarm (WARNING/DANGER/CONNECTION_LOST): ongoing until acknowledged or cleared, with a
+     * full-screen intent. Cancelled and re-posted each time so the full-screen intent fires again.
+     */
+    fun postAlarm(context: Context, a: ActiveAlarm) {
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val title = alarmTitle(context, a.level)
+        val b = NotificationCompat.Builder(context, CHANNEL_ALARM)
+            .setSmallIcon(R.drawable.ic_stat_radiation)
+            .setContentTitle(title)
+            .setContentText(a.text.ifEmpty { title })
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(levelArgb(a.level))
+            .setColorized(true)
+            .setWhen(a.wallMs)
+            .setShowWhen(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(alarmScreenIntent(context))
+            .addAction(R.drawable.ic_check, context.getString(R.string.action_acknowledge), ackIntent(context))
+        if (canUseFullScreenIntent(context)) {
+            b.setFullScreenIntent(alarmScreenIntent(context), true)
+        } else {
+            Log.w(TAG, "full-screen intent not allowed; alarm shown as heads-up only")
+        }
+        nm.cancel(ID_ALARM)
+        runCatching { nm.notify(ID_ALARM, b.build()) }
+            .onFailure { Log.w(TAG, "cannot post alarm notification", it) }
+    }
+
+    fun cancelAlarm(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID_ALARM)
+    }
+
+    /** NOTICE level: heads-up only, separate from the serious alarm, times out by itself. */
+    fun postNotice(context: Context, text: String, wallMs: Long) {
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val title = alarmTitle(context, AlarmLevel.NOTICE)
+        val n = NotificationCompat.Builder(context, CHANNEL_ALARM)
+            .setSmallIcon(R.drawable.ic_stat_radiation)
+            .setContentTitle(title)
+            .setContentText(text.ifEmpty { title })
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(levelArgb(AlarmLevel.NOTICE))
+            .setWhen(wallMs)
+            .setShowWhen(true)
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000)
+            .build()
+        runCatching { nm.notify(ID_NOTICE, n) }.onFailure { Log.w(TAG, "cannot post notice", it) }
+    }
+
+    fun cancelNotice(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID_NOTICE)
+    }
+
+    /**
+     * The guard could not start from the background. A user tap on this notification (or its
+     * action) is allowed to start the foreground service.
+     */
+    fun postArmGuard(context: Context) {
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val arm = PendingIntent.getForegroundService(
+            context, 3, Intent(context, WatchGuardService::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n: Notification = NotificationCompat.Builder(context, CHANNEL_SETUP)
+            .setSmallIcon(R.drawable.ic_stat_radiation)
+            .setContentTitle(context.getString(R.string.guard_refused_title))
+            .setContentText(context.getString(R.string.guard_refused_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.guard_refused_text)))
+            .setContentIntent(openAppIntent(context))
+            .addAction(R.drawable.ic_shield, context.getString(R.string.action_arm_guard), arm)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .build()
+        runCatching { nm.notify(ID_ARM_GUARD, n) }.onFailure { Log.w(TAG, "cannot post arm-guard notification", it) }
+    }
+
+    fun cancelArmGuard(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(ID_ARM_GUARD)
+    }
+
+    fun levelArgb(level: AlarmLevel): Int = when (level) {
+        AlarmLevel.NONE -> 0xFF3DDC97.toInt()
+        AlarmLevel.NOTICE -> 0xFFFFC531.toInt()
+        AlarmLevel.WARNING -> 0xFFFF8A3D.toInt()
+        AlarmLevel.DANGER -> 0xFFFF4040.toInt()
+        AlarmLevel.CONNECTION_LOST -> 0xFFC9A0FF.toInt()
+    }
+}

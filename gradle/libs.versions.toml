@@ -8,6 +8,7 @@ lifecycle = "2.11.1"
 coreKtx = "1.20.0"
 wearCompose = "1.7.2"
 wearOngoing = "1.1.1"
+wear = "1.4.0"
 playServicesWearable = "20.0.1"
 junit = "4.13.2"
 truth = "1.4.5"
@@ -30,6 +31,7 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-material3 = { module = "androidx.compose.material3:material3" }
 wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", version.ref = "wearCompose" }
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
+wear = { module = "androidx.wear:wear", version.ref = "wear" }
 wear-ongoing = { module = "androidx.wear:wear-ongoing", version.ref = "wearOngoing" }
 play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }

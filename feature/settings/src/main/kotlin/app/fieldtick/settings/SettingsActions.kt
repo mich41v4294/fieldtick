@@ -77,6 +77,10 @@ interface SettingsActions : TtsGuidanceActions {
     fun onExportLocal() {}
     /** "Restore from file…": launch SAF OpenDocument for a ZIP (the host confirms nothing more; the UI already did). */
     fun onImportLocal() {}
+    /** Export app settings (`fieldtick.app-settings` v1 JSON, excluding secrets). */
+    fun onExportAppSettings() {}
+    /** Import app settings JSON through the Import Hub diff preview. */
+    fun onImportAppSettings() {}
     /** Restart now and apply the staged restore (stops a running survey first). */
     fun onApplyPendingRestore() {}
     /** Throw the staged restore away; the current data stays. */

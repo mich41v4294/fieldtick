@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":core:detector-bgeigie"))
     implementation(project(":core:detector-multigeiger"))
     implementation(project(":feature:detectorinfo"))
+    implementation(project(":feature:importer"))
     implementation(project(":core:signal"))
     implementation(project(":core:alarms"))
     implementation(project(":core:audio"))

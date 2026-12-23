@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
+import app.fieldtick.importer.DetectorConfigRegistry
+import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.model.AppSettings
 
 /**
@@ -137,6 +139,17 @@ open class AppGraph(private val app: FieldTickApp) {
 
     /** What the Map tab should focus next (navigate-to-find, detector, offline area); consumed by the Map. */
     val mapFocus = MutableStateFlow<MapFocus?>(null)
+
+    /** Extensible registry for custom detector configuration plugins (`fieldtick.detector-config` v1). */
+    val detectorConfigRegistry: DetectorConfigRegistry by lazy {
+        DetectorConfigRegistry()
+    }
+
+    /** Incoming share/open-with URIs held safely until onboarding completes and the Import Hub opens. */
+    val pendingImportUris = MutableStateFlow<List<IncomingImportUri>>(emptyList())
+
+    /** Detector settings JSON handed off from the Import Hub to the Detector screen restore-preview flow. */
+    val pendingDetectorSettings = MutableStateFlow<Pair<String, String>?>(null)
 
     open val commands: SurveyCommands by lazy { SurveyController(app, engine) }
 

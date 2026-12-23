@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="imp_title">Import into FieldTick</string>
+    <string name="imp_subtitle_single">Review the detected file before importing</string>
+    <string name="imp_subtitle_multiple">%1$d items received</string>
+    <string name="imp_action_import">Import</string>
+    <string name="imp_action_import_count">Import (%1$d)</string>
+    <string name="imp_action_cancel">Cancel</string>
+    <string name="imp_action_done">Done</string>
+    <string name="imp_action_open">Open</string>
+    <string name="imp_action_review_backup">Review in Backup</string>
+    <string name="imp_action_open_preview">Open preview</string>
+
+    <string name="imp_state_inspecting">Inspecting files…</string>
+    <string name="imp_state_importing">Importing…</string>
+    <string name="imp_state_empty">No files to import.</string>
+    <string name="imp_state_summary_done">Done: %1$d imported</string>
+    <string name="imp_state_summary_done_failed">Done: %1$d imported, %2$d failed</string>
+
+    <!-- Kind labels -->
+    <string name="imp_kind_backup">FieldTick backup</string>
+    <string name="imp_kind_detector_settings">Detector settings</string>
+    <string name="imp_kind_track">RadiaCode track</string>
+    <string name="imp_kind_spectrum">Gamma spectrum</string>
+    <string name="imp_kind_image">Photo</string>
+    <string name="imp_kind_app_settings">App settings</string>
+    <string name="imp_kind_detector_config">Detector config</string>
+    <string name="imp_kind_unknown">Unsupported file</string>
+
+    <!-- Backup preview -->
+    <string name="imp_backup_counts">%1$d sessions · %2$d finds · %3$d spectra · %4$d photos</string>
+    <string name="imp_backup_db_version">Database v%1$d</string>
+    <string name="imp_backup_safety_note">FieldTick stages this backup safely and never applies it automatically. Confirm and restart in Backup to replace local data.</string>
+
+    <!-- Detector settings preview -->
+    <string name="imp_det_settings_values">%1$d values</string>
+    <string name="imp_det_settings_anonymous">Anonymous snapshot (calibration cannot be restored)</string>
+    <string name="imp_det_settings_has_cal">Includes energy calibration</string>
+    <string name="imp_det_settings_action_preview">Open in Detector restore preview</string>
+    <string name="imp_det_settings_action_save">Save snapshot for later</string>
+    <string name="imp_det_settings_disconnected">No compatible detector connected right now. Preview opens when you connect.</string>
+
+    <!-- Track preview -->
+    <string name="imp_track_points">%1$d points</string>
+    <string name="imp_track_skipped">%1$d skipped rows</string>
+    <string name="imp_track_peak">Peak dose rate: %1$s\u00A0µSv/h</string>
+    <string name="imp_track_duplicate_warning">Already imported as session #%1$d.</string>
+    <string name="imp_track_import_anyway">Import anyway as a new session</string>
+
+    <!-- Spectrum preview -->
+    <string name="imp_spec_channels">%1$d channels · %2$s counts</string>
+    <string name="imp_spec_time">Real time: %1$s\u00A0s</string>
+    <string name="imp_spec_energy">Range: %1$s–%2$s\u00A0keV</string>
+    <string name="imp_spec_with_bg">Includes background spectrum</string>
+    <string name="imp_spec_bg_only">Background spectrum</string>
+    <string name="imp_spec_opt_import_bg">Also import background spectrum</string>
+    <string name="imp_spec_opt_mark_bg">Mark as detector background</string>
+
+    <!-- Image preview -->
+    <string name="imp_img_dimensions">%1$d × %2$d\u00A0px</string>
+    <string name="imp_img_gps">EXIF GPS: %1$.5f, %2$.5f</string>
+    <string name="imp_img_no_gps">No GPS location in EXIF metadata</string>
+    <string name="imp_img_opt_strip_exif">Strip EXIF metadata (privacy)</string>
+    <string name="imp_img_opt_new_find">Create new find</string>
+    <string name="imp_img_opt_new_find_label">Find name</string>
+    <string name="imp_img_opt_existing_find">Add to existing find</string>
+
+    <!-- App settings preview -->
+    <string name="imp_app_settings_changes">%1$d setting change(s)</string>
+    <string name="imp_app_settings_no_changes">Already matches current settings</string>
+    <string name="imp_app_settings_ignored">%1$d unknown or secret-like field(s) ignored</string>
+    <string name="imp_app_settings_sections">Sections to import</string>
+    <string name="imp_section_alarm">Alarms</string>
+    <string name="imp_section_audio">Sound</string>
+    <string name="imp_section_display">Display</string>
+    <string name="imp_section_watch">Watch</string>
+    <string name="imp_section_map">Map</string>
+    <string name="imp_section_sharing">Sharing</string>
+
+    <!-- Detector config preview -->
+    <string name="imp_det_cfg_driver">Driver: %1$s (v%2$d)</string>
+    <string name="imp_det_cfg_keys">%1$d config fields</string>
+    <string name="imp_det_cfg_no_plugin">No plugin is registered for this driver yet.</string>
+    <string name="imp_det_cfg_invalid">Configuration failed validation.</string>
+
+    <!-- Errors -->
+    <string name="imp_error_security">Blocked for security</string>
+    <string name="imp_error_unsupported">Unsupported file</string>
+    <string name="imp_error_too_large">File exceeds size limit</string>
+    <string name="imp_error_xml_entity">XML DOCTYPE/entity declarations are forbidden.</string>
+    <string name="imp_error_zip_slip">Archive contains an unsafe file path.</string>
+    <string name="imp_error_zip_bomb">Archive exceeds safe extraction limits.</string>
+</resources>

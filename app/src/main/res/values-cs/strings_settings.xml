@@ -44,4 +44,5 @@
     <string name="ft_settings_msg_restore_busy">Předchozí obnovení se ještě dokončuje; nejdřív restartujte aplikaci</string>
     <string name="ft_restore_blocked_title">Obnovení zálohy pozdrženo</string>
     <string name="ft_restore_blocked_text">Po přípravě obnovení se nahrála nová data. Otevřete Nastavení › Záloha a obnovení použijte, nebo zahoďte.</string>
+    <string name="ft_settings_msg_app_settings_exported">Nastavení aplikace exportováno</string>
 </resources>

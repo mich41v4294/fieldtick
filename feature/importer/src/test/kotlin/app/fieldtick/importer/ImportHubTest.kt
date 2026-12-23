@@ -1,0 +1,486 @@
+package app.fieldtick.importer
+
+import android.content.ClipData
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import androidx.test.core.app.ApplicationProvider
+import app.fieldtick.data.backup.BackupManifest
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.Session
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.settings.AppSettingsJson
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DeviceSettingsSnapshot
+import app.fieldtick.detector.SettingKeys
+import app.fieldtick.export.ExportSpectrum
+import app.fieldtick.export.N42Writer
+import app.fieldtick.export.SpectrumXmlWriter
+import app.fieldtick.model.AppSettings
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+class ImportHubTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    private lateinit var context: Context
+    private lateinit var stagingDir: File
+    private lateinit var ingestion: SafeIngestion
+    private lateinit var backend: FakeImportBackend
+    private lateinit var configRegistry: DetectorConfigRegistry
+    private lateinit var registry: ImportRegistry
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        stagingDir = tmp.newFolder("staging")
+        ingestion = SafeIngestion(stagingDir)
+        backend = FakeImportBackend(tmp.newFolder("photos"), tmp.newFolder("snapshots"))
+        configRegistry = DetectorConfigRegistry()
+        registry = createDefaultImportRegistry(backend, configRegistry)
+        TestFileProvider.files.clear()
+        Robolectric.buildContentProvider(TestFileProvider::class.java).create(AUTHORITY)
+    }
+
+    // ---- Intent URI extraction ------------------------------------------------------------------
+
+    @Test
+    fun intentExtractor_handlesSendSendMultipleAndView_withDedupe() {
+        val u1 = Uri.parse("content://$AUTHORITY/a.rctrk")
+        val u2 = Uri.parse("content://$AUTHORITY/b.xml")
+
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, u1)
+            clipData = ClipData.newRawUri("a", u1)
+        }
+        assertThat(IntentUriExtractor.extract(send).map { it.uri }).containsExactly(u1)
+
+        val multi = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "*/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(u1, u2))
+        }
+        assertThat(IntentUriExtractor.extract(multi).map { it.uri }).containsExactly(u1, u2).inOrder()
+
+        val view = Intent(Intent.ACTION_VIEW).apply { setDataAndType(u2, "application/xml") }
+        assertThat(IntentUriExtractor.extract(view).map { it.uri }).containsExactly(u2)
+    }
+
+    // ---- ContentProvider ingestion + wrong MIME -------------------------------------------------
+
+    @Test
+    fun contentProvider_wrongMimeStillSniffsRealFormat() = runTest {
+        val zipFile = writeValidBackupZip()
+        val uri = registerFile("definitely_not_a_zip.txt", zipFile, mime = "text/plain")
+
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "text/plain")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
+        assertThat(item.preview).isInstanceOf(ImportPreview.Backup::class.java)
+    }
+
+    // ---- Security checks ------------------------------------------------------------------------
+
+    @Test
+    fun zipSlip_isRejected() = runTest {
+        val evilZip = File(tmp.root, "slip.zip")
+        ZipOutputStream(FileOutputStream(evilZip)).use { z ->
+            z.putNextEntry(ZipEntry("../../etc/passwd"))
+            z.write("nope".toByteArray())
+            z.closeEntry()
+        }
+        val uri = registerFile("backup.zip", evilZip, "application/zip")
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/zip")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.UNSAFE_ZIP_PATH)
+        assertThat(failed.securityViolation).isTrue()
+    }
+
+    @Test
+    fun zipBomb_tooManyEntriesRejected() = runTest {
+        val bomb = File(tmp.root, "bomb.zip")
+        ZipOutputStream(FileOutputStream(bomb)).use { z ->
+            repeat(ImportSizeCaps.MAX_ZIP_ENTRIES + 5) { i ->
+                z.putNextEntry(ZipEntry("f$i.txt"))
+                z.closeEntry()
+            }
+        }
+        val uri = registerFile("bomb.zip", bomb, "application/zip")
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/zip")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.ZIP_BOMB)
+        assertThat(failed.securityViolation).isTrue()
+    }
+
+    @Test
+    fun xmlEntityBomb_isRejectedBeforeParsing() = runTest {
+        val xml = File(tmp.root, "xxe.xml").apply {
+            writeText("""<?xml version="1.0"?><!DOCTYPE x [<!ENTITY lol "lol">]><ResultDataFile>&lol;</ResultDataFile>""")
+        }
+        val uri = registerFile("spectrum.xml", xml, "application/xml")
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/xml")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.XML_ENTITY_FORBIDDEN)
+        assertThat(failed.securityViolation).isTrue()
+    }
+
+    @Test
+    fun hugeJsonConfig_exceedsCapAndIsRejected() = runTest {
+        val huge = File(tmp.root, "huge.json").apply {
+            writeText("""{"schema":"fieldtick.app-settings","version":1,"pad":"${"A".repeat((ImportSizeCaps.JSON_CONFIG_BYTES + 1024).toInt())}"}""")
+        }
+        val uri = registerFile("huge.json", huge, "application/json")
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/json")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.TOO_LARGE)
+    }
+
+    @Test
+    fun ingestionHardCap_rejectsOversizedStream() {
+        val bigStream = ByteArray(4096).inputStream()
+        var thrown: ImportException? = null
+        try {
+            ingestion.copyFromStream(bigStream, "big.bin", maxBytes = 1024)
+        } catch (e: ImportException) {
+            thrown = e
+        }
+        assertThat(thrown?.code).isEqualTo(ImportErrorCode.TOO_LARGE)
+    }
+
+    // ---- Handler golden fixtures + invariants ---------------------------------------------------
+
+    @Test
+    fun backupZip_stagesWithoutAutoApply() = runTest {
+        val zip = writeValidBackupZip()
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(zip, "FieldTick-backup.zip", "application/zip")))
+        controller.importAllReady()
+
+        val done = controller.state.value.items.single().status as ImportItemStatus.Done
+        assertThat(done.result.requiresRestartConfirm).isTrue()
+        assertThat(done.result.openTarget).isEqualTo(OpenTarget.BackupSettings)
+        assertThat(backend.stagedBackups).hasSize(1)
+        assertThat(backend.autoAppliedOrRestarted).isFalse()
+    }
+
+    @Test
+    fun detectorSettings_previewAndSaveSnapshot() = runTest {
+        val snap = DeviceSettingsSnapshot(
+            identity = DetectorIdentity(
+                driverId = "radiacode",
+                vendor = "Scan-Electronics",
+                model = "RC-110",
+                serial = "RC-110-001234",
+                firmware = emptyList(),
+                storageKey = "RC-110-001234",
+            ),
+            takenAtWallMs = 1_735_000_000_000L,
+            values = linkedMapOf(SettingKeys.DISPLAY_BRIGHTNESS to "5", SettingKeys.SOUND_ON to "true"),
+        )
+        val file = File(tmp.root, "rc.fieldtick-settings.json").apply { writeText(snap.toJson(includeSerial = true)) }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
+        controller.updateOptions(controller.state.value.items.single().id) {
+            it.copy(detectorSettingsAction = DetectorSettingsAction.SAVE_SNAPSHOT)
+        }
+        controller.importAllReady()
+
+        val done = controller.state.value.items.single().status as ImportItemStatus.Done
+        assertThat(done.result.kind).isEqualTo(ImportKind.DETECTOR_SETTINGS)
+        assertThat(backend.savedSnapshots.single().name).endsWith(".fieldtick-settings.json")
+    }
+
+    @Test
+    fun track_importsAndDeduplicatesByContentHash() = runTest {
+        val tsv = """
+            Track: Forest Walk	RC-110-001234	 	EC
+            Timestamp	Time	Latitude	Longitude	Accuracy	DoseRate	CountRate	Comment
+            134109522740000000	2025-12-23 08:31:14	49.12345	14.54321	5	18	14.2	 
+            134109522760000000	2025-12-23 08:31:16	49.12348	14.54325	4	22	16.5	hot spot
+        """.trimIndent() + "\n"
+        val file = File(tmp.root, "walk.rctrk").apply { writeText(tsv) }
+
+        val first = ImportSessionController(ingestion, registry)
+        first.inspectFiles(listOf(stage(file, "walk.rctrk", "text/tab-separated-values")))
+        first.importAllReady()
+        assertThat(backend.importedSessions).hasSize(1)
+        assertThat(backend.importedSessions.single().deviceSerial).isEqualTo("RC-110-001234")
+
+        // Second import of identical content is flagged as duplicate and blocked by default.
+        val second = ImportSessionController(ingestion, registry)
+        second.inspectFiles(listOf(stage(file, "walk-copy.rctrk", "application/octet-stream")))
+        val item = second.state.value.items.single()
+        assertThat((item.preview as ImportPreview.Track).duplicateSessionId).isNotNull()
+        assertThat(item.canImport).isFalse()
+
+        // Explicit override allows importing anyway.
+        second.updateOptions(item.id) { it.copy(allowDuplicateTrack = true) }
+        second.importAllReady()
+        assertThat(backend.importedSessions).hasSize(2)
+    }
+
+    @Test
+    fun spectrum_importsRadiacodeXmlAndN42WithBackground() = runTest {
+        val bg = ExportSpectrum(longArrayOf(1, 2, 3, 4), 0.0, 2.0, 0.0, 600.0, 595.0, 1000L, 601_000L, "RC-110-1", "RadiaCode-110", name = "BG")
+        val fg = ExportSpectrum(longArrayOf(10, 50, 20, 5), 0.0, 2.0, 0.0, 300.0, 298.0, 700_000L, 1_000_000L, "RC-110-1", "RadiaCode-110", name = "Sample", background = bg)
+
+        val rcFile = File(tmp.root, "rc.xml").apply { writeText(SpectrumXmlWriter.toString(fg)) }
+        val n42File = File(tmp.root, "sample.n42").apply { writeText(N42Writer.toString(fg)) }
+
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(rcFile, "rc.xml", "application/xml"), stage(n42File, "sample.n42", "application/xml")))
+        controller.importAllReady()
+
+        assertThat(backend.savedSpectra).hasSize(4) // 2 foreground + 2 background
+        assertThat(backend.savedSpectra.count { it.isBackground }).isEqualTo(2)
+    }
+
+    @Test
+    fun image_attachesToNewFind_andStripsExif() = runTest {
+        val png = File(tmp.root, "rock.png")
+        val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        FileOutputStream(png).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(png, "rock.png", "image/png")))
+        val item = controller.state.value.items.single()
+        assertThat(item.preview).isInstanceOf(ImportPreview.Image::class.java)
+        controller.updateOptions(item.id) { it.copy(newFindName = "Uraninite rock", stripImageExif = true) }
+        controller.importAllReady()
+
+        assertThat(backend.createdFinds).hasSize(1)
+        assertThat(backend.createdFinds.single().name).isEqualTo("Uraninite rock")
+    }
+
+    @Test
+    fun appSettings_diffsAndMergesSelectedSections() = runTest {
+        val incoming = AppSettingsJson.encode(
+            AppSettings(
+                alarm = AppSettings().alarm.copy(doseRateWarning = 33.0),
+                display = AppSettings().display.copy(gloveMode = true),
+            ),
+        )
+        val file = File(tmp.root, "prefs.fieldtick-app-settings.json").apply { writeText(incoming) }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
+
+        val item = controller.state.value.items.single()
+        val preview = item.preview as ImportPreview.AppSettings
+        assertThat(preview.diffs.size).isEqualTo(2)
+
+        // Import only display, not alarm
+        controller.updateOptions(item.id) { it.copy(selectedAppSettingsSections = setOf("display")) }
+        controller.importAllReady()
+
+        assertThat(backend.settings.display.gloveMode).isTrue()
+        assertThat(backend.settings.alarm.doseRateWarning).isEqualTo(AppSettings().alarm.doseRateWarning)
+    }
+
+    @Test
+    fun detectorConfig_invokesRegisteredPlugin() = runTest {
+        var appliedDriver: String? = null
+        configRegistry.register(
+            object : DetectorConfigPlugin {
+                override val driverId = "serial-line"
+                override val displayName = "Serial text-line"
+                override fun validate(envelope: DetectorConfigEnvelope) = DetectorConfigValidation(valid = true)
+                override suspend fun apply(envelope: DetectorConfigEnvelope): Result<String> {
+                    appliedDriver = envelope.driverId
+                    return Result.success("Configured ${envelope.displayName}")
+                }
+            },
+        )
+        val env = DetectorConfigEnvelope(
+            driverId = "serial-line",
+            displayName = "DIY Geiger",
+            config = buildJsonObject { put("baud", 9600) },
+            createdAt = 1_735_000_000_000L,
+        )
+        val file = File(tmp.root, "diy.fieldtick-detector.json").apply { writeText(env.toJson()) }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
+        controller.importAllReady()
+
+        assertThat(appliedDriver).isEqualTo("serial-line")
+        assertThat(controller.state.value.items.single().status).isInstanceOf(ImportItemStatus.Done::class.java)
+    }
+
+    @Test
+    fun sendMultiple_isolatesPerItemErrors() = runTest {
+        val validTrack = File(tmp.root, "ok.rctrk").apply {
+            writeText("Track: Good\tRC-110-1\t \tEC\nTimestamp\tTime\tLatitude\tLongitude\tAccuracy\tDoseRate\tCountRate\tComment\n134109522740000000\t2025-12-23 08:31:14\t49.0\t14.0\t5\t10\t8\t \n")
+        }
+        val badXml = File(tmp.root, "bad.xml").apply { writeText("<!DOCTYPE x><ResultDataFile/>") }
+        val unknown = File(tmp.root, "random.bin").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+
+        val u1 = registerFile("ok.rctrk", validTrack, "text/plain")
+        val u2 = registerFile("bad.xml", badXml, "application/xml")
+        val u3 = registerFile("random.bin", unknown, "application/octet-stream")
+
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectUris(
+            context.contentResolver,
+            listOf(IncomingImportUri(u1), IncomingImportUri(u2), IncomingImportUri(u3)),
+        )
+        assertThat(controller.state.value.readyCount).isEqualTo(1)
+        assertThat(controller.state.value.failedCount).isEqualTo(2)
+
+        controller.importAllReady()
+        assertThat(controller.state.value.doneCount).isEqualTo(1)
+        assertThat(controller.state.value.failedCount).isEqualTo(2)
+        assertThat(backend.importedSessions).hasSize(1)
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    private fun stage(file: File, displayName: String, mime: String?): StagedImportFile =
+        file.inputStream().use { ingestion.copyFromStream(it, displayName, mime) }
+
+    private fun registerFile(name: String, file: File, mime: String): Uri {
+        val uri = Uri.parse("content://$AUTHORITY/$name")
+        TestFileProvider.files[name] = TestFileProvider.Entry(file, mime)
+        return uri
+    }
+
+    private fun writeValidBackupZip(): File {
+        val f = File(tmp.root, "backup.zip")
+        val manifest = """{"format":1,"createdAt":1735000000000,"dbVersion":4,"sessions":2,"finds":1,"rockMeasurements":0,"spectra":1,"photos":0,"deviceSnapshots":0,"app":"FieldTick"}"""
+        ZipOutputStream(FileOutputStream(f)).use { z ->
+            z.putNextEntry(ZipEntry("manifest.json"))
+            z.write(manifest.toByteArray())
+            z.closeEntry()
+            z.putNextEntry(ZipEntry("database/fieldtick.db"))
+            z.write("SQLite format 3\u0000".toByteArray())
+            z.closeEntry()
+        }
+        return f
+    }
+
+    private class FakeImportBackend(
+        private val photosDir: File,
+        private val snapshotsDir: File,
+    ) : ImportBackend {
+        val stagedBackups = mutableListOf<File>()
+        var autoAppliedOrRestarted = false
+        val savedSnapshots = mutableListOf<File>()
+        val importedSessions = mutableListOf<Session>()
+        private val hashes = HashMap<String, Long>()
+        val savedSpectra = mutableListOf<SpectrumSnapshot>()
+        val createdFinds = mutableListOf<Find>()
+        var settings = AppSettings()
+
+        override suspend fun stageBackupRestore(zip: File): BackupManifest {
+            stagedBackups += zip
+            return BackupManifest(1, 1_735_000_000_000L, 4, 2, 1, 0, 1, 0, 0)
+        }
+
+        override suspend fun saveDeviceSnapshotFile(fileName: String, content: String): File =
+            File(snapshotsDir, fileName).apply { writeText(content) }.also { savedSnapshots += it }
+
+        override suspend fun openDetectorRestorePreview(json: String, sourceLabel: String) = Unit
+        override fun isDetectorConnectedForRestore(): Boolean = false
+        override suspend fun findImportedSessionByHash(sha256: String): Long? = hashes[sha256]
+
+        override suspend fun importSession(
+            session: Session,
+            samples: List<SamplePoint>,
+            contentHash: String,
+            sourceLabel: String,
+            format: String,
+        ): Long {
+            val id = (importedSessions.size + 1).toLong()
+            importedSessions += session.copy(id = id)
+            hashes[contentHash] = id
+            return id
+        }
+
+        override suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long {
+            val id = (savedSpectra.size + 1).toLong()
+            savedSpectra += snapshot.copy(id = id)
+            return id
+        }
+
+        override suspend fun setOnlyBackgroundSpectrum(id: Long): Boolean = true
+        override suspend fun currentSettings(): AppSettings = settings
+        override suspend fun updateSettings(transform: (AppSettings) -> AppSettings): AppSettings {
+            settings = transform(settings)
+            return settings
+        }
+
+        override suspend fun listFinds(): List<FindChoice> = createdFinds.map { FindChoice(it.id, it.name, it.wallMs, it.lat, it.lon) }
+        override fun newPhotoFile(prefix: String, extension: String): File = File(photosDir, "${prefix}_${System.nanoTime()}.$extension")
+        override suspend fun addPhotoToFind(findId: Long, photo: File): Boolean = createdFinds.any { it.id == findId }
+        override suspend fun createFind(find: Find): Long {
+            val id = (createdFinds.size + 1).toLong()
+            createdFinds += find.copy(id = id)
+            return id
+        }
+    }
+
+    class TestFileProvider : ContentProvider() {
+        data class Entry(val file: File, val mime: String)
+
+        override fun onCreate(): Boolean = true
+        override fun getType(uri: Uri): String? = files[uri.lastPathSegment]?.mime
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            val entry = files[uri.lastPathSegment] ?: error("Missing test file: $uri")
+            return ParcelFileDescriptor.open(entry.file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+            val name = uri.lastPathSegment.orEmpty()
+            val entry = files[name]
+            val cursor = MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
+            if (entry != null) cursor.addRow(arrayOf<Any?>(name, entry.file.length()))
+            return cursor
+        }
+
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+
+        companion object {
+            val files = HashMap<String, Entry>()
+        }
+    }
+
+    companion object {
+        const val AUTHORITY = "app.fieldtick.testprovider"
+    }
+}

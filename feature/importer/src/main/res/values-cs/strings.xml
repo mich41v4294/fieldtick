@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="imp_title">Importovat do FieldTick</string>
+    <string name="imp_subtitle_single">Zkontrolujte rozpoznaný soubor před importem</string>
+    <string name="imp_subtitle_multiple">Přijato položek: %1$d</string>
+    <string name="imp_action_import">Importovat</string>
+    <string name="imp_action_import_count">Importovat (%1$d)</string>
+    <string name="imp_action_cancel">Zrušit</string>
+    <string name="imp_action_done">Hotovo</string>
+    <string name="imp_action_open">Otevřít</string>
+    <string name="imp_action_review_backup">Otevřít Zálohu</string>
+    <string name="imp_action_open_preview">Otevřít náhled</string>
+
+    <string name="imp_state_inspecting">Kontroluji soubory…</string>
+    <string name="imp_state_importing">Importuji…</string>
+    <string name="imp_state_empty">Žádné soubory k importu.</string>
+    <string name="imp_state_summary_done">Hotovo: importováno %1$d</string>
+    <string name="imp_state_summary_done_failed">Hotovo: importováno %1$d, chyb %2$d</string>
+
+    <string name="imp_kind_backup">Záloha FieldTick</string>
+    <string name="imp_kind_detector_settings">Nastavení detektoru</string>
+    <string name="imp_kind_track">Trasa RadiaCode</string>
+    <string name="imp_kind_spectrum">Gama spektrum</string>
+    <string name="imp_kind_image">Fotografie</string>
+    <string name="imp_kind_app_settings">Nastavení aplikace</string>
+    <string name="imp_kind_detector_config">Konfigurace detektoru</string>
+    <string name="imp_kind_unknown">Nepodporovaný soubor</string>
+
+    <string name="imp_backup_counts">%1$d záznamů · %2$d nálezů · %3$d spekter · %4$d fotek</string>
+    <string name="imp_backup_db_version">Databáze v%1$d</string>
+    <string name="imp_backup_safety_note">FieldTick zálohu bezpečně připraví a nikdy ji nepoužije automaticky. Pro obnovu ji potvrďte a restartujte v sekci Záloha.</string>
+
+    <string name="imp_det_settings_values">%1$d hodnot</string>
+    <string name="imp_det_settings_anonymous">Anonymní snímek (kalibraci nelze obnovit)</string>
+    <string name="imp_det_settings_has_cal">Obsahuje energetickou kalibraci</string>
+    <string name="imp_det_settings_action_preview">Otevřít náhled obnovy v Detektoru</string>
+    <string name="imp_det_settings_action_save">Uložit snímek na později</string>
+    <string name="imp_det_settings_disconnected">Momentálně není připojen kompatibilní detektor. Náhled se otevře po připojení.</string>
+
+    <string name="imp_track_points">%1$d bodů</string>
+    <string name="imp_track_skipped">přeskočeno řádků: %1$d</string>
+    <string name="imp_track_peak">Špičkový příkon dávky: %1$s\u00A0µSv/h</string>
+    <string name="imp_track_duplicate_warning">Již importováno jako záznam #%1$d.</string>
+    <string name="imp_track_import_anyway">Přesto importovat jako nový záznam</string>
+
+    <string name="imp_spec_channels">%1$d kanálů · %2$s impulsů</string>
+    <string name="imp_spec_time">Skutečný čas: %1$s\u00A0s</string>
+    <string name="imp_spec_energy">Rozsah: %1$s–%2$s\u00A0keV</string>
+    <string name="imp_spec_with_bg">Obsahuje spektrum pozadí</string>
+    <string name="imp_spec_bg_only">Spektrum pozadí</string>
+    <string name="imp_spec_opt_import_bg">Importovat i spektrum pozadí</string>
+    <string name="imp_spec_opt_mark_bg">Označit jako pozadí detektoru</string>
+
+    <string name="imp_img_dimensions">%1$d × %2$d\u00A0px</string>
+    <string name="imp_img_gps">EXIF GPS: %1$.5f, %2$.5f</string>
+    <string name="imp_img_no_gps">EXIF metadata neobsahují polohu GPS</string>
+    <string name="imp_img_opt_strip_exif">Odstranit EXIF metadata (soukromí)</string>
+    <string name="imp_img_opt_new_find">Vytvořit nový nález</string>
+    <string name="imp_img_opt_new_find_label">Název nálezu</string>
+    <string name="imp_img_opt_existing_find">Přidat k existujícímu nálezu</string>
+
+    <string name="imp_app_settings_changes">Změn nastavení: %1$d</string>
+    <string name="imp_app_settings_no_changes">Odpovídá aktuálnímu nastavení</string>
+    <string name="imp_app_settings_ignored">Ignorováno neznámých nebo citlivých polí: %1$d</string>
+    <string name="imp_app_settings_sections">Sekce k importu</string>
+    <string name="imp_section_alarm">Alarmy</string>
+    <string name="imp_section_audio">Zvuk</string>
+    <string name="imp_section_display">Zobrazení</string>
+    <string name="imp_section_watch">Hodinky</string>
+    <string name="imp_section_map">Mapa</string>
+    <string name="imp_section_sharing">Sdílení</string>
+
+    <string name="imp_det_cfg_driver">Ovladač: %1$s (v%2$d)</string>
+    <string name="imp_det_cfg_keys">Konfiguračních polí: %1$d</string>
+    <string name="imp_det_cfg_no_plugin">Pro tento ovladač zatím není zaregistrován plugin.</string>
+    <string name="imp_det_cfg_invalid">Konfigurace neprošla validací.</string>
+
+    <string name="imp_error_security">Zablokováno z bezpečnostních důvodů</string>
+    <string name="imp_error_unsupported">Nepodporovaný soubor</string>
+    <string name="imp_error_too_large">Soubor překračuje povolenou velikost</string>
+    <string name="imp_error_xml_entity">Deklarace XML DOCTYPE/ENTITY jsou zakázány.</string>
+    <string name="imp_error_zip_slip">Archiv obsahuje nebezpečnou cestu souboru.</string>
+    <string name="imp_error_zip_bomb">Archiv překračuje bezpečné limity rozbalení.</string>
+</resources>

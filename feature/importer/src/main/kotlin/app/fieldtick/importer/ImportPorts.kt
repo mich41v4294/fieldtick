@@ -1,0 +1,64 @@
+package app.fieldtick.importer
+
+import app.fieldtick.data.backup.BackupManifest
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.Session
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.model.AppSettings
+import java.io.File
+
+/**
+ * Narrow data port consumed by the import handlers so `:feature:importer` stays decoupled from `:app`.
+ * Production wires this to `AppGraph.data` and `AppGraph`; unit tests can provide real Room/DataStore
+ * instances or lightweight fakes.
+ */
+interface ImportBackend {
+    /** Validates and stages a backup ZIP for restore on next confirmed restart. NEVER auto-confirms or restarts. */
+    suspend fun stageBackupRestore(zip: File): BackupManifest
+
+    /** Saves a detector settings snapshot text file into app storage (`device-snapshots/`). */
+    suspend fun saveDeviceSnapshotFile(fileName: String, content: String): File
+
+    /** Hands off a detector settings JSON payload to the Detector screen restore-preview flow. */
+    suspend fun openDetectorRestorePreview(json: String, sourceLabel: String)
+
+    /** True when a detector with `SETTINGS_BACKUP` capability is currently connected. */
+    fun isDetectorConnectedForRestore(): Boolean
+
+    /** Returns an existing session id imported from a file with the same SHA-256 hash, or null. */
+    suspend fun findImportedSessionByHash(sha256: String): Long?
+
+    /** Inserts a completed imported session marked with `EventKinds.IMPORTED`. */
+    suspend fun importSession(
+        session: Session,
+        samples: List<SamplePoint>,
+        contentHash: String,
+        sourceLabel: String,
+        format: String,
+    ): Long
+
+    /** Persists a spectrum snapshot and returns its row id. */
+    suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long
+
+    /** Marks spectrum [id] as the only background for its detector. */
+    suspend fun setOnlyBackgroundSpectrum(id: Long): Boolean
+
+    /** Current app settings (used for diff preview and privacy/EXIF defaults). */
+    suspend fun currentSettings(): AppSettings
+
+    /** Persists a settings transformation atomically. */
+    suspend fun updateSettings(transform: (AppSettings) -> AppSettings): AppSettings
+
+    /** Recent finds for the "Add photo to existing find" picker. */
+    suspend fun listFinds(): List<FindChoice>
+
+    /** Allocates a fresh photo file in `photos/`. */
+    fun newPhotoFile(prefix: String, extension: String): File
+
+    /** Attaches an existing photo file in `photos/` to find [findId]. */
+    suspend fun addPhotoToFind(findId: Long, photo: File): Boolean
+
+    /** Creates a new find (e.g., from an imported image's EXIF GPS) and returns its id. */
+    suspend fun createFind(find: Find): Long
+}

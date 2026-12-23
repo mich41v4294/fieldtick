@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.engine.AudioProblem
+import app.fieldtick.importer.IntentUriExtractor
 import app.fieldtick.service.RadiacodeService
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
@@ -70,6 +71,13 @@ class MainActivity : ComponentActivity() {
         if (intent.action == RadiacodeService.ACTION_ENABLE_AUDIO) app.graph.commands.enableAudio()
         if (intent.action == RadiacodeService.ACTION_ENABLE_AUDIO || intent.getStringExtra(EXTRA_OPEN) == OPEN_LIVE) {
             requests.trySend(AppRequest.OpenLive)
+            return
+        }
+        val incoming = IntentUriExtractor.extract(intent)
+        if (incoming.isNotEmpty()) {
+            // Persisted in AppGraph so cold-start shares survive until onboarding finishes.
+            app.graph.pendingImportUris.value = incoming
+            requests.trySend(AppRequest.OpenImport)
         }
     }
 

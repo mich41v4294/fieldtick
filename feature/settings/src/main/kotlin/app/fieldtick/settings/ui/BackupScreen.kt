@@ -209,6 +209,20 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     leading = { RowIcon(Icons.Outlined.Restore) }, enabled = !b.localBusy, showChevron = false,
                 )
             }
+            row {
+                NavRow(
+                    it, stringResource(R.string.backup_app_settings_export), onClick = actions::onExportAppSettings,
+                    summary = stringResource(R.string.backup_app_settings_export_summary),
+                    leading = { RowIcon(Icons.Outlined.SaveAlt) }, showChevron = false,
+                )
+            }
+            row {
+                NavRow(
+                    it, stringResource(R.string.backup_app_settings_import), onClick = actions::onImportAppSettings,
+                    summary = stringResource(R.string.backup_app_settings_import_summary),
+                    leading = { RowIcon(Icons.Outlined.FileUpload) }, showChevron = false,
+                )
+            }
         }
 
         // ---- advanced: direct Google Drive sync (OAuth), only when this build has a client ID -----------

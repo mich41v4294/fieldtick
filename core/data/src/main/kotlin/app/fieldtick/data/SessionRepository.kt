@@ -247,6 +247,55 @@ class SessionRepository internal constructor(
         withContext(io) { eventDao.insert(SessionEvent(sessionId = sessionId, wallMs = wallMs, kind = kind, level = level, payload = payload)) }
 
     /**
+     * Imports a completed session with its samples and an [EventKinds.IMPORTED] marker event containing [contentHash].
+     * Recomputes summary stats in the same transaction. Does not disturb any active recording.
+     */
+    suspend fun importSession(
+        session: Session,
+        samples: List<SamplePoint>,
+        contentHash: String,
+        sourceLabel: String = "",
+        format: String = "",
+    ): Long = withContext(io) {
+        val id = db.withTransaction {
+            val sid = sessions.insert(session.copy(id = 0))
+            if (samples.isNotEmpty()) {
+                val batchSize = 500
+                var i = 0
+                while (i < samples.size) {
+                    val end = minOf(i + batchSize, samples.size)
+                    sampleDao.insertAll(samples.subList(i, end).map { it.copy(rowId = 0, sessionId = sid) })
+                    i = end
+                }
+            }
+            val payload = org.json.JSONObject()
+                .put("sha256", contentHash)
+                .put("format", format)
+                .put("source", sourceLabel)
+                .toString()
+            eventDao.insert(
+                SessionEvent(
+                    sessionId = sid,
+                    wallMs = session.startWallMs,
+                    kind = EventKinds.IMPORTED,
+                    level = AlarmLevel.NONE,
+                    payload = payload,
+                ),
+            )
+            sid
+        }
+        recomputeStats(id)
+        id
+    }
+
+    /** Returns the id of an already-imported session matching [contentHash] (SHA-256 hex), or null. */
+    suspend fun findImportedSessionByHash(contentHash: String): Long? = withContext(io) {
+        if (contentHash.isBlank()) return@withContext null
+        val escaped = contentHash.replace("%", "").replace("_", "")
+        eventDao.findSessionByPayload(EventKinds.IMPORTED, "%\"sha256\":\"$escaped\"%")
+    }
+
+    /**
      * Deletes a session with its samples and events. Finds, rock measurements and spectra are kept
      * (detached) unless [deleteFinds] is true, in which case the session's finds are deleted together
      * with their photos, rock measurements and spectra. Refuses (returns false) for the active session.

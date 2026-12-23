@@ -79,6 +79,7 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - *Save to…* writes it to a file you pick (local storage or a cloud provider's folder).
   - *Automatic backup* drops a new ZIP into a folder you pick, daily and/or after each session, and keeps the newest ones.
   - A reminder appears when the last backup is getting old. *Restore from file…* works with files in Google Drive too.
+- **Share / Open-With Import Hub:** share or open FieldTick backup ZIPs, RadiaCode tracks (`.rctrk` TSV/JSON), spectrum XML (RadiaCode/BecqMoni and ANSI N42.42), detector settings snapshots (`.fieldtick-settings.json`), app settings (`.fieldtick-app-settings.json`), detector configs (`fieldtick.detector-config`), and photos directly into FieldTick with safe content sniffing and previews. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md).
 
 ## Safety notice
 

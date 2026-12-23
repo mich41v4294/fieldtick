@@ -73,6 +73,10 @@
     <string name="backup_import_title">Restore from a backup file?</string>
     <string name="backup_import_text">The data in the file you choose replaces the settings, sessions and finds on this phone.</string>
     <string name="backup_import_choose">Choose file</string>
+    <string name="backup_app_settings_export">Export app settings (JSON)…</string>
+    <string name="backup_app_settings_export_summary">Saves alarm, audio, display, watch, map and sharing preferences without secrets</string>
+    <string name="backup_app_settings_import">Import file / settings…</string>
+    <string name="backup_app_settings_import_summary">Opens FieldTick’s Import Hub to preview settings, tracks, spectra, backups or photos</string>
 
     <!-- Advanced: direct Google Drive sync (OAuth; only when the build has a client ID) -->
     <string name="backup_advanced_title">Advanced: direct Google Drive sync</string>

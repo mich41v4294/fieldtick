@@ -113,6 +113,8 @@ object EventKinds {
     const val RECOVERED = "recovered"
     /** A crash-recovered session was reopened and continues recording (see `SessionRepository.startSession`). */
     const val RESUMED = "resumed"
+    /** Session was imported from an external file (payload JSON includes `sha256` for dedupe). */
+    const val IMPORTED = "imported"
 }
 
 /**

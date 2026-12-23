@@ -9,4 +9,5 @@
     <string name="ft_channel_live_desc">Prebiehajúce meranie s aktuálnym dávkovým príkonom</string>
     <string name="ft_channel_alarm">Alarmy</string>
     <string name="ft_channel_alarm_desc">Radiačné alarmy a výpadky spojenia</string>
+    <string name="ft_import_label">Importovať do FieldTick</string>
 </resources>

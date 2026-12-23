@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.data.settings.AppSettingsJson
+import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.SoundMode
@@ -98,6 +100,39 @@ fun SettingsRoute(
     }
     val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importLocal(uri)
+    }
+    val exportAppSettingsDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val data = context.app.graph.dataAsync()
+                    val cur = data.settings.current()
+                    val json = AppSettingsJson.encode(
+                        settings = cur,
+                        createdAtWallMs = System.currentTimeMillis(),
+                        appVersion = state?.appVersion.orEmpty(),
+                    )
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                            ?: error("Cannot open output stream")
+                    }
+                }.isSuccess
+                vm.showMessage(
+                    SettingsMessage(
+                        if (ok) R.string.ft_settings_msg_app_settings_exported
+                        else R.string.ft_settings_msg_export_failed,
+                        if (ok) emptyList() else listOf("write failed"),
+                    ),
+                )
+            }
+        }
+    }
+    val importAnyFileDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.app.graph.pendingImportUris.value = listOf(
+                IncomingImportUri(uri = uri, declaredMime = context.contentResolver.getType(uri)),
+            )
+        }
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.onBackupFolderPicked(uri)
@@ -233,6 +268,23 @@ fun SettingsRoute(
                 try {
                     // Drive and other providers label ZIPs inconsistently; */* keeps every backup pickable (validated on restore).
                     importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
+            }
+
+            override fun onExportAppSettings() {
+                try {
+                    val day = java.time.LocalDate.now()
+                    exportAppSettingsDoc.launch("fieldtick-$day.${AppSettingsJson.FILE_EXTENSION}")
+                } catch (_: ActivityNotFoundException) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
+            }
+
+            override fun onImportAppSettings() {
+                try {
+                    importAnyFileDoc.launch(arrayOf("*/*"))
                 } catch (_: ActivityNotFoundException) {
                     vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
                 }

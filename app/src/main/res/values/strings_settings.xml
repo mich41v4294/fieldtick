@@ -50,4 +50,5 @@
     <string name="ft_settings_msg_restore_busy">A previous restore is still being applied; restart the app first</string>
     <string name="ft_restore_blocked_title">Backup restore held back</string>
     <string name="ft_restore_blocked_text">New data was recorded after the restore was prepared. Open Settings › Backup to apply or discard it.</string>
+    <string name="ft_settings_msg_app_settings_exported">App settings exported</string>
 </resources>

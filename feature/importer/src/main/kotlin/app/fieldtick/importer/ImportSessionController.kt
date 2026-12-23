@@ -1,0 +1,204 @@
+package app.fieldtick.importer
+
+import android.content.ContentResolver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/**
+ * Pure coordinator for staging, sniffing, previewing, updating options, and importing one or more
+ * shared files with per-item error isolation. Easily driven from a ViewModel or directly in tests.
+ */
+class ImportSessionController(
+    private val ingestion: SafeIngestion,
+    private val registry: ImportRegistry,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val _state = MutableStateFlow(ImportHubUiState())
+    val state: StateFlow<ImportHubUiState> = _state.asStateFlow()
+
+    /** Ingests and inspects incoming URIs from an Android Intent. Never fails the whole batch on one bad item. */
+    suspend fun inspectUris(resolver: ContentResolver, uris: List<IncomingImportUri>) {
+        if (uris.isEmpty()) return
+        val placeholders = uris.mapIndexed { idx, inc ->
+            ImportQueueItem(
+                id = "uri-${idx}-${UUID.randomUUID().toString().take(8)}",
+                displayName = inc.uri.lastPathSegment ?: "file",
+                status = ImportItemStatus.Inspecting,
+            )
+        }
+        _state.update { it.copy(items = placeholders, isInspecting = true, finished = false, progressFraction = null) }
+
+        val updated = ArrayList<ImportQueueItem>(placeholders.size)
+        for ((idx, inc) in uris.withIndex()) {
+            val base = placeholders[idx]
+            val item = withContext(io) {
+                inspectOne(base.id) {
+                    ingestion.copyFromUri(resolver, inc.uri, inc.declaredMime)
+                }
+            }
+            updated += item
+            _state.update { st ->
+                st.copy(
+                    items = st.items.map { if (it.id == base.id) item else it },
+                    progressFraction = (idx + 1).toFloat() / uris.size.toFloat(),
+                )
+            }
+        }
+        _state.update { it.copy(items = updated, isInspecting = false, progressFraction = null) }
+    }
+
+    /** Ingests and inspects already-staged files (useful for tests or in-app pickers). */
+    suspend fun inspectFiles(stagedList: List<StagedImportFile>) {
+        if (stagedList.isEmpty()) return
+        val placeholders = stagedList.map {
+            ImportQueueItem(id = it.id, displayName = it.displayName, staged = it, status = ImportItemStatus.Inspecting)
+        }
+        _state.update { it.copy(items = placeholders, isInspecting = true, finished = false, progressFraction = null) }
+
+        val updated = ArrayList<ImportQueueItem>(stagedList.size)
+        for ((idx, staged) in stagedList.withIndex()) {
+            val item = withContext(io) {
+                inspectOne(staged.id) { staged }
+            }
+            updated += item
+            _state.update { st ->
+                st.copy(
+                    items = st.items.map { if (it.id == staged.id) item else it },
+                    progressFraction = (idx + 1).toFloat() / stagedList.size.toFloat(),
+                )
+            }
+        }
+        _state.update { it.copy(items = updated, isInspecting = false, progressFraction = null) }
+    }
+
+    private suspend fun inspectOne(id: String, acquire: () -> StagedImportFile): ImportQueueItem {
+        var staged: StagedImportFile? = null
+        return try {
+            staged = acquire()
+            val match = registry.resolve(staged)
+            val preview = match.handler.preview(staged)
+            val initialOptions = when (preview) {
+                is ImportPreview.Image -> ImportOptions(
+                    stripImageExif = preview.stripExifDefault,
+                    newFindName = preview.fileName.substringBeforeLast('.'),
+                )
+                is ImportPreview.AppSettings -> ImportOptions(
+                    selectedAppSettingsSections = preview.sectionsPresent.ifEmpty { ImportOptions.APP_SETTINGS_SECTIONS },
+                )
+                is ImportPreview.Spectrum -> ImportOptions(
+                    importSpectrumBackground = preview.hasBackground,
+                    markSpectrumAsBackground = preview.backgroundOnly,
+                )
+                else -> ImportOptions()
+            }
+            ImportQueueItem(
+                id = id,
+                displayName = staged.displayName,
+                staged = staged,
+                handlerId = match.handler.id,
+                preview = preview,
+                options = initialOptions,
+                status = ImportItemStatus.Ready,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ImportException) {
+            val sec = e.code == ImportErrorCode.UNSAFE_ZIP_PATH ||
+                e.code == ImportErrorCode.ZIP_BOMB ||
+                e.code == ImportErrorCode.XML_ENTITY_FORBIDDEN
+            ImportQueueItem(
+                id = id,
+                displayName = staged?.displayName ?: "file",
+                staged = staged,
+                status = ImportItemStatus.Failed(
+                    reason = e.message,
+                    errorCode = e.code,
+                    securityViolation = sec,
+                ),
+            )
+        } catch (e: Exception) {
+            ImportQueueItem(
+                id = id,
+                displayName = staged?.displayName ?: "file",
+                staged = staged,
+                status = ImportItemStatus.Failed(
+                    reason = e.message ?: "Failed to inspect file",
+                    errorCode = ImportErrorCode.CORRUPT_FILE,
+                ),
+            )
+        }
+    }
+
+    /** Updates per-item user options (e.g. EXIF strip toggle, find picker, section selection). */
+    fun updateOptions(itemId: String, transform: (ImportOptions) -> ImportOptions) {
+        _state.update { st ->
+            st.copy(
+                items = st.items.map { item ->
+                    if (item.id == itemId) item.copy(options = transform(item.options)) else item
+                },
+            )
+        }
+    }
+
+    /** Imports every ready, allowed item sequentially with progress and per-item error isolation. */
+    suspend fun importAllReady() {
+        val snapshot = _state.value.items
+        val targets = snapshot.filter { it.canImport }
+        if (targets.isEmpty()) return
+
+        _state.update { it.copy(isImporting = true, progressFraction = 0f) }
+        val handlersById = registry.all().associateBy { it.id }
+
+        for ((idx, item) in targets.withIndex()) {
+            _state.update { st ->
+                st.copy(
+                    items = st.items.map { if (it.id == item.id) it.copy(status = ImportItemStatus.Importing) else it },
+                )
+            }
+            val resultStatus = withContext(io) {
+                val staged = item.staged
+                val handler = item.handlerId?.let { handlersById[it] }
+                if (staged == null || handler == null) {
+                    ImportItemStatus.Failed("Missing import handler", ImportErrorCode.UNSUPPORTED_FORMAT)
+                } else {
+                    try {
+                        when (val r = handler.import(staged, item.options)) {
+                            is ImportResult.Success -> ImportItemStatus.Done(r)
+                            is ImportResult.Failure -> ImportItemStatus.Failed(
+                                reason = r.reason,
+                                securityViolation = r.securityViolation,
+                            )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        ImportItemStatus.Failed(e.message ?: "Import failed")
+                    }
+                }
+            }
+            _state.update { st ->
+                st.copy(
+                    items = st.items.map { if (it.id == item.id) it.copy(status = resultStatus) else it },
+                    progressFraction = (idx + 1).toFloat() / targets.size.toFloat(),
+                )
+            }
+        }
+        _state.update { it.copy(isImporting = false, finished = true, progressFraction = 1f) }
+    }
+
+    /** Cleans up all staged cache files and resets the queue. */
+    fun clearAndCleanup() {
+        val current = _state.value.items
+        for (item in current) {
+            item.staged?.let { runCatching { ingestion.cleanup(it) } }
+        }
+        _state.value = ImportHubUiState()
+    }
+}

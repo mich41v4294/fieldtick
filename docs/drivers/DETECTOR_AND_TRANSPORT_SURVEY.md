@@ -329,6 +329,7 @@ Patterns:
 - Pulse counting from `AudioRecord` (`MediaRecorder.AudioSource.UNPROCESSED`, 48 kHz) is feasible. Use a threshold and refractory period, avoid AGC, and require `RECORD_AUDIO` plus the FGS type `microphone`, with while-in-use restrictions on starting it from the background.
 - Spectrometry (Theremino, GS-PRO) needs 96–192 kHz, a known pulse shape and calibration. That is L effort for a niche benefit, and the existing tools are Windows-centric.
 - Verdict: skip, or at most offer a "generic audio click counter" (S–M) later.
+- **Update (WP-G):** built on request. Counting (wired and acoustic) and sound-card pulse-height analysis are in `:core:audiopulse` / `:core:audiopulse-android` / `:feature:audiopulse`; see [`AUDIO_INPUT.md`](AUDIO_INPUT.md). The app wiring waits for WP-0 (`LinkProfile.AudioIn`).
 
 ## 4. Recommended transport architecture
 

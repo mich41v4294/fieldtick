@@ -9,6 +9,7 @@ FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detec
 :core:detector-radiacode  RadiacodeDriver, SimulatorDriver (reference implementation, polling)
 :core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
 :core:detector-raysid     RaysidDriver (push style, Microchip Transparent UART, compressed spectra; see RAYSID.md)
+:core:audiopulse-android  AudioInputDriver (self-sourcing: PCM from the audio input via an adapter transport; see AUDIO_INPUT.md)
 ```
 
 ## 1. Collect the facts first

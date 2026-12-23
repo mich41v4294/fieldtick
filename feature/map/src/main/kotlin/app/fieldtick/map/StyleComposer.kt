@@ -118,13 +118,20 @@ object StyleComposer {
         )
     }.toString()
 
+    /** Throws (IllegalArgumentException/SerializationException) unless [text] looks like a MapLibre style. */
+    fun requireStyle(text: String) {
+        val o = json.parseToJsonElement(text) as? JsonObject ?: throw IllegalArgumentException("style is not an object")
+        require(o["sources"] is JsonObject && o["layers"] is JsonArray) { "style lacks sources/layers" }
+    }
+
     /** The upstream sprite base URL (e.g. `https://tiles.openfreemap.org/sprites/ofm_f384/ofm`). */
     fun spriteBase(upstreamStyle: String, spriteId: String? = null): String? {
-        val s = json.parseToJsonElement(upstreamStyle).jsonObject["sprite"] ?: return null
+        val s = (json.parseToJsonElement(upstreamStyle) as? JsonObject)?.get("sprite") ?: return null
         return when (s) {
-            is JsonPrimitive -> s.content
-            is JsonArray -> s.map { it.jsonObject }.firstOrNull { (it["id"]?.jsonPrimitive?.content ?: "default") == (spriteId ?: "default") }
-                ?.get("url")?.jsonPrimitive?.content
+            is JsonPrimitive -> s.contentOrNullSafe()
+            is JsonArray -> s.mapNotNull { it as? JsonObject }
+                .firstOrNull { ((it["id"] as? JsonPrimitive)?.contentOrNullSafe() ?: "default") == (spriteId ?: "default") }
+                ?.let { (it["url"] as? JsonPrimitive)?.contentOrNullSafe() }
             else -> null
         }
     }

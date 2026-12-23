@@ -32,9 +32,11 @@ data class OfflineEstimate(
         get() {
             val capped = perProvider.filter { it.provider.maxBytesPerDownload != null }
             if (capped.isEmpty()) return null
-            // Capped providers get their cap; uncapped ones their estimate with 2× headroom.
+            // Capped providers get their cap; uncapped ones (DEM) only their estimate, so the
+            // OpenFreeMap 50 MB cap cannot be exceeded by "borrowing" unused DEM headroom.
+            // (MapLibre reports tile bytes for all sources together.)
             return capped.sumOf { it.provider.maxBytesPerDownload!! } +
-                perProvider.filter { it.provider.maxBytesPerDownload == null }.sumOf { it.bytes * 2 }
+                perProvider.filter { it.provider.maxBytesPerDownload == null }.sumOf { it.bytes }
         }
 }
 

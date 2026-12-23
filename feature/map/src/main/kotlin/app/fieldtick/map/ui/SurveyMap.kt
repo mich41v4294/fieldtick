@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,6 +66,8 @@ import kotlin.math.abs
  * (layers are created once per style).
  *
  * @param heatCells e.g. from [rememberHeatCells].
+ * @param colorScale keep it stable between ticks (e.g. `remember(background, alarmConfig)`, with the
+ *   background quantised to the captured value): any change re-colours and re-sends the whole track.
  * @param onLongPress long-press on the map (add a find here). Haptic feedback is played.
  * @param onViewportChange camera idle; use it for "download visible area".
  */
@@ -131,6 +134,7 @@ private class MapHolder {
     val overlays = MapOverlays()
     var styleUrl: String? = null
     var lastOrientation: MapOrientation? = null
+    var lastFollow: Boolean? = null
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -178,6 +182,7 @@ private fun MapLibreSurface(
     val findClick by rememberUpdatedState(onFindClick)
     val detectorClick by rememberUpdatedState(onDetectorClick)
     val viewportChange by rememberUpdatedState(onViewportChange)
+    val ctrl by rememberUpdatedState(controller)
 
     val mapView = remember(context, lifecycleOwner) {
         val start = initialCenter?.takeIf { it.isValid }
@@ -203,7 +208,6 @@ private fun MapLibreSurface(
     DisposableEffect(mapView) {
         mapView.getMapAsync { map ->
             holder.map = map
-            controller.map = map
             map.uiSettings.isRotateGesturesEnabled = true
             map.setMaxZoomPreference(20.0)
             map.addOnCameraMoveStartedListener { reason ->
@@ -211,20 +215,21 @@ private fun MapLibreSurface(
             }
             map.addOnCameraMoveListener {
                 val cp = map.cameraPosition
-                controller.bearingDeg = cp.bearing
-                controller.zoom = cp.zoom
+                ctrl.bearingDeg = cp.bearing
+                ctrl.zoom = cp.zoom
             }
             map.addOnCameraIdleListener {
+                ctrl.targetZoom = null
                 val cp = map.cameraPosition
-                controller.bearingDeg = cp.bearing
-                controller.zoom = cp.zoom
+                ctrl.bearingDeg = cp.bearing
+                ctrl.zoom = cp.zoom
                 val vr = map.projection.visibleRegion.latLngBounds
                 val target = cp.target ?: return@addOnCameraIdleListener
                 val vp = MapViewport(
                     GeoBounds(vr.latitudeSouth, vr.longitudeWest, vr.latitudeNorth, vr.longitudeEast),
                     cp.zoom, LatLon(target.latitude, target.longitude), cp.bearing,
                 )
-                controller.viewport = vp
+                ctrl.viewport = vp
                 viewportChange(vp)
             }
             map.addOnMapClickListener { latLng ->
@@ -248,8 +253,13 @@ private fun MapLibreSurface(
         onDispose {
             holder.overlays.detach()
             holder.map = null
-            controller.map = null
         }
+    }
+    // Bind whichever controller is current to the map (survives a controller swap).
+    DisposableEffect(controller, mapReady) {
+        val m = mapReady
+        controller.map = m
+        onDispose { if (controller.map === m) controller.map = null }
     }
 
     // Base style (and re-style on change). Overlays are re-installed with their last payloads.
@@ -307,6 +317,8 @@ private fun MapLibreSurface(
         val heading = position?.headingDeg?.toDouble()?.takeIf { it.isFinite() }
         val orientationChanged = holder.lastOrientation != orientation
         holder.lastOrientation = orientation
+        val followJustEnabled = followPosition && holder.lastFollow != true
+        holder.lastFollow = followPosition
         val bearing = when (orientation) {
             // North-up: snap to north while following or right after switching; otherwise respect
             // a manual rotation gesture.
@@ -317,12 +329,21 @@ private fun MapLibreSurface(
         val moveTarget = target != null && GeoMath.distanceMeters(cur.target?.latitude ?: 0.0, cur.target?.longitude ?: 0.0, target.lat, target.lon) > 0.3
         val rotate = abs(GeoMath.relativeDeg(bearing, cur.bearing)) > 2.0
         if (!moveTarget && !rotate) return@LaunchedEffect
-        val b = CameraPosition.Builder().bearing(bearing).zoom(if (target != null && cur.zoom < 14.0) 16.0 else cur.zoom)
+        // Keep the zoom the user chose (including a button zoom still animating); only when
+        // follow is switched on from far out do we jump in to a walking-scale zoom.
+        val zoom = when {
+            followJustEnabled && target != null && cur.zoom < 14.0 -> 16.0
+            else -> controller.targetZoom ?: cur.zoom
+        }
+        val b = CameraPosition.Builder().bearing(bearing).zoom(zoom)
         if (target != null) b.target(LatLng(target.lat, target.lon)) else cur.target?.let { b.target(it) }
         map.animateCamera(CameraUpdateFactory.newCameraPosition(b.build()), 600)
     }
 
-    AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+    // A freshly created MapView must be (re)attached: key the AndroidView on it.
+    key(mapView) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+    }
 }
 
 /** Forwards lifecycle events to the MapView exactly once each; destroys it on dispose. */

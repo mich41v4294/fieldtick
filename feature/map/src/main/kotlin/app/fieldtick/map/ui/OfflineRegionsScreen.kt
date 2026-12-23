@@ -93,7 +93,7 @@ fun OfflineRegionsRoute(
         onDownload = { req -> scope.launch { manager.download(req) } },
         onPause = manager::pause,
         onResume = manager::resume,
-        onUpdate = manager::update,
+        onUpdate = { id -> scope.launch { manager.update(id) } },
         onDelete = manager::delete,
         onShowOnMap = onShowOnMap,
         onClearCache = manager::clearAmbientCache,

@@ -33,7 +33,9 @@ class OfflinePlannerTest {
         assertThat(ofm.tiles).isEqualTo(25L) // z9..14 vector; ne2 (≤ z6) not needed at z ≥ 9
         assertThat(dem.tiles).isEqualTo(4L) // raster-dem 256 px: z10..12
         assertThat(e.allowed).isTrue()
-        assertThat(e.byteGuard).isNotNull()
+        // Guard = OpenFreeMap cap + DEM estimate (no extra headroom the OFM part could borrow).
+        assertThat(e.byteGuard).isEqualTo(50L * 1024 * 1024 + dem.bytes)
+        assertThat(OfflinePlanner.estimate(OfflineRequest("s", BaseMap.SATELLITE, jachymov, 12, 14)).byteGuard).isNull()
     }
 
     @Test

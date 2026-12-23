@@ -48,12 +48,21 @@ class MapProxy(
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
         if (req.url.host != VIRTUAL_HOST) return chain.proceed(req)
-        return when (val r = route(req.url.encodedPath)) {
+        // MapLibre uses Call.enqueue: a RuntimeException escaping here would be rethrown on
+        // OkHttp's dispatcher thread and kill the app. As IOException, MapLibre falls back to cache.
+        return try {
+            routeAndProceed(chain, req)
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw IOException("map proxy: ${e.message}", e)
+        }
+    }
+
+    private fun routeAndProceed(chain: Interceptor.Chain, req: Request): Response =
+        when (val r = route(req.url.encodedPath)) {
             is Route.Style -> serveStyle(req, r.styleId)
-            is Route.OfmTile -> {
-                val t = resolveTileTemplate()
-                chain.proceed(req.rewrite(t.replace("{z}", r.z.toString()).replace("{x}", r.x.toString()).replace("{y}", r.y.toString())))
-            }
+            is Route.OfmTile -> proceedOfmTile(chain, req, r)
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
                     ?.takeIf { it.startsWith("$OFM_UPSTREAM/") }
@@ -63,6 +72,32 @@ class MapProxy(
             is Route.Upstream -> chain.proceed(req.rewrite(r.url))
             is Route.NotFound -> notFound(req, r.why)
         }
+
+    /**
+     * Vector tile via the current dated build. If upstream answers 404/410 (the cached build was
+     * retired within our TTL), refresh the TileJSON once and retry with the new build, so an
+     * offline download never stores empty tiles for a vanished build.
+     */
+    private fun proceedOfmTile(chain: Interceptor.Chain, req: Request, r: Route.OfmTile): Response {
+        fun url(t: String) = t.replace("{z}", r.z.toString()).replace("{x}", r.x.toString()).replace("{y}", r.y.toString())
+        val t = resolveTileTemplate()
+        val resp = chain.proceed(req.rewrite(url(t)))
+        if (resp.code != 404 && resp.code != 410) return resp
+        val fresh = refreshTileTemplate() ?: return resp
+        if (fresh == t) return resp // same build: the tile is genuinely absent
+        resp.close()
+        return chain.proceed(req.rewrite(url(fresh)))
+    }
+
+    /** Forces a TileJSON refetch (at most once per [MIN_REFRESH_MS]); null if not possible now. */
+    private fun refreshTileTemplate(): String? {
+        val now = clock()
+        synchronized(lock) {
+            val c = tileTemplate
+            if (c != null && now - c.atMs < MIN_REFRESH_MS) return c.value
+            if (c != null) tileTemplate = Cached(c.value, Long.MIN_VALUE / 2) // expire, keep as stale fallback
+        }
+        return try { resolveTileTemplate() } catch (_: IOException) { null }
     }
 
     private fun Request.rewrite(url: String): Request = newBuilder().url(url).build()
@@ -92,7 +127,8 @@ class MapProxy(
             get = { synchronized(lock) { upstreamStyles[id] } },
             put = { synchronized(lock) { upstreamStyles[id] = it } },
             url = "$OFM_UPSTREAM/styles/$id",
-            parse = { it },
+            // Validate before caching: an HTML captive-portal page must never be cached as a style.
+            parse = { StyleComposer.requireStyle(it); it },
         )
     }
 
@@ -140,6 +176,7 @@ class MapProxy(
         const val CZ_UPSTREAM = "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile"
         const val SK_WMS = "https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get"
         const val METADATA_TTL_MS = 6L * 60 * 60 * 1000
+        const val MIN_REFRESH_MS = 60_000L
 
         private val UPSTREAM_STYLES = setOf("liberty", "bright")
         private val JSON = "application/json".toMediaType()

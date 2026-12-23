@@ -38,9 +38,23 @@ class SurveyMapController {
 
     val isReady: Boolean get() = map != null
 
-    fun zoomIn(): Boolean = map?.let { it.animateCamera(CameraUpdateFactory.zoomIn(), ZOOM_MS); true } ?: false
+    /**
+     * Zoom the buttons asked for and the camera has not reached yet. The follow-me updates use it
+     * so a 1 Hz recentre neither undoes nor truncates a button zoom. Cleared on camera idle.
+     */
+    internal var targetZoom: Double? = null
 
-    fun zoomOut(): Boolean = map?.let { it.animateCamera(CameraUpdateFactory.zoomOut(), ZOOM_MS); true } ?: false
+    fun zoomIn(): Boolean = zoomBy(1.0)
+
+    fun zoomOut(): Boolean = zoomBy(-1.0)
+
+    private fun zoomBy(delta: Double): Boolean {
+        val m = map ?: return false
+        val z = ((targetZoom ?: m.cameraPosition.zoom) + delta).coerceIn(m.minZoomLevel, m.maxZoomLevel)
+        targetZoom = z
+        m.animateCamera(CameraUpdateFactory.zoomTo(z), ZOOM_MS)
+        return true
+    }
 
     fun flyTo(target: LatLon, zoom: Double? = null, bearingDeg: Double? = null): Boolean {
         val m = map ?: return false

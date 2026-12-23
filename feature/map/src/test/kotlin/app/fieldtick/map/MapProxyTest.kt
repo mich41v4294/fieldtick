@@ -81,6 +81,9 @@ class MapProxyTest {
         val requests = mutableListOf<Request>()
         var tileJson = StyleFixtures.TILEJSON
         var failMetadata = false
+        var styleBody = StyleFixtures.LIBERTY
+        /** Tiles of this build answer 404 (retired build). */
+        var retiredBuild: String? = null
 
         override fun intercept(chain: Interceptor.Chain): Response {
             val req = chain.request()
@@ -89,9 +92,14 @@ class MapProxyTest {
             assertThat(req.url.host).isNotEqualTo(MapProxy.VIRTUAL_HOST) // never leaks to the network
             val body = when {
                 url == "https://tiles.openfreemap.org/styles/liberty" || url == "https://tiles.openfreemap.org/styles/bright" ->
-                    if (failMetadata) throw IOException("offline") else StyleFixtures.LIBERTY
+                    if (failMetadata) throw IOException("offline") else styleBody
                 url == "https://tiles.openfreemap.org/planet" -> if (failMetadata) throw IOException("offline") else tileJson
                 else -> "tile:$url"
+            }
+            val retired = retiredBuild
+            if (retired != null && url.contains(retired)) {
+                return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(404).message("Not Found")
+                    .body("".toResponseBody(null)).build()
             }
             return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(body.toResponseBody("application/octet-stream".toMediaType())).build()
@@ -181,5 +189,37 @@ class MapProxyTest {
     fun `other hosts pass straight through`() {
         val env = Env()
         env.get("https://example.org/x").use { r -> assertThat(r.body!!.string()).isEqualTo("tile:https://example.org/x") }
+    }
+
+    @Test
+    fun `garbage upstream style becomes IOException and is not cached`() {
+        val env = Env()
+        env.net.styleBody = "<html>captive portal</html>"
+        // A RuntimeException here would crash the app on OkHttp's dispatcher thread (enqueue).
+        assertThrows(IOException::class.java) { env.get(BaseMap.TOPO.styleUrl) }
+        assertThrows(IOException::class.java) { env.get("$base/ofm/sprite/liberty.json") }
+        env.net.styleBody = """{"version":8,"sources":[],"layers":{}}"""
+        assertThrows(IOException::class.java) { env.get(BaseMap.TOPO.styleUrl) }
+        env.net.styleBody = StyleFixtures.LIBERTY
+        env.get(BaseMap.TOPO.styleUrl).use { r -> assertThat(r.code).isEqualTo(200) }
+    }
+
+    @Test
+    fun `retired build triggers one TileJSON refresh and a retry`() {
+        val env = Env()
+        env.get("$base/ofm/omt/10/553/350.pbf").close() // caches build 20261220
+        env.now += 2 * MapProxy.MIN_REFRESH_MS
+        env.net.retiredBuild = "20261220_080001_pt"
+        env.net.tileJson = StyleFixtures.TILEJSON_NEXT
+        env.get("$base/ofm/omt/10/553/351.pbf").use { r ->
+            assertThat(r.code).isEqualTo(200)
+            assertThat(r.body!!.string()).contains("20261227_080001_pt")
+        }
+        // A genuinely missing tile on the current build is passed through (no refresh storm).
+        env.net.retiredBuild = "20261227_080001_pt"
+        val before = env.net.requests.count { it.url.toString() == "https://tiles.openfreemap.org/planet" }
+        env.get("$base/ofm/omt/10/553/352.pbf").use { r -> assertThat(r.code).isEqualTo(404) }
+        val after = env.net.requests.count { it.url.toString() == "https://tiles.openfreemap.org/planet" }
+        assertThat(after).isEqualTo(before) // within MIN_REFRESH_MS of the last fetch
     }
 }

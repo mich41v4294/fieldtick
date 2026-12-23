@@ -135,13 +135,22 @@ fun rememberHeatCells(track: List<MapTrackPoint>, cellMeters: Int, minIntervalMs
     val grid = remember { IncrementalHeatGrid(cellMeters.toDouble()) }
     var cells by remember { mutableStateOf<List<HeatCell>>(emptyList()) }
     var lastPublish by remember { mutableLongStateOf(0L) }
+    // What was last published (aggregator instance + version). Publishing is driven by this rather
+    // than by update()'s return value, so a run cancelled during its throttle delay is caught up
+    // by the next run even if that one adds no points.
+    val published = remember { arrayOfNulls<Any>(2) }
     LaunchedEffect(track, cellMeters) {
-        val changed = withContext(heatWorker) { grid.update(track, cellMeters.toDouble()) }
-        if (!changed) return@LaunchedEffect
+        val (agg, version) = withContext(heatWorker) {
+            grid.update(track, cellMeters.toDouble())
+            grid.aggregator to grid.aggregator.version
+        }
+        if (published[0] === agg && published[1] == version) return@LaunchedEffect
         val wait = lastPublish + minIntervalMs - System.currentTimeMillis()
-        if (wait > 0 && track.isNotEmpty()) delay(wait) // cancelled if a newer track arrives; that run publishes
-        val snap = withContext(heatWorker) { grid.aggregator.snapshot() }
+        if (wait > 0 && agg.size > 0) delay(wait) // cancelled if a newer track arrives; that run publishes
+        val (a, snap, v) = withContext(heatWorker) { grid.aggregator.let { Triple(it, it.snapshot(), it.version) } }
         cells = snap
+        published[0] = a
+        published[1] = v
         lastPublish = System.currentTimeMillis()
     }
     return cells

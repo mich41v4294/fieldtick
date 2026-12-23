@@ -57,9 +57,13 @@ class OfflineMapManager private constructor(private val context: Context) {
     fun reload() {
         offline.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(offlineRegions: Array<OfflineRegion>?) {
-                regions.values.forEach { it.region.setObserver(null) }
-                regions.clear()
-                for (r in offlineRegions.orEmpty()) track(r, resumeIfWanted = true)
+                // Keep existing entries (their OfflineRegion wrappers hold FileSource activations
+                // that must stay balanced); only add new ids and drop vanished ones.
+                val listed = offlineRegions.orEmpty()
+                val ids = listed.map { it.id }.toSet()
+                val gone = regions.keys.filter { it !in ids }
+                for (id in gone) regions.remove(id)?.region?.setObserver(null)
+                for (r in listed) if (!regions.containsKey(r.id)) track(r, resumeIfWanted = true)
                 publish(busy = false)
             }
 
@@ -137,14 +141,26 @@ class OfflineMapManager private constructor(private val context: Context) {
         publish()
     }
 
-    /** Re-checks every stored resource against the server and downloads changes. */
+    /**
+     * Refreshes an area with current map data: downloads it again as a new region (same bounds,
+     * zooms and style, re-checked against provider limits) and deletes the old one once the new
+     * one exists. Tiles shared by both are reused from the database.
+     *
+     * (MapLibre's `OfflineRegion.invalidate()` is not used: it only marks resources expired, and
+     * the downloader treats every present resource as done, so nothing would be fetched.)
+     */
     @MainThread
-    fun update(id: Long) {
-        val e = regions[id] ?: return
-        e.region.invalidate(object : OfflineRegion.OfflineRegionInvalidateCallback {
-            override fun onInvalidate() = resume(id)
-            override fun onError(error: String) = publish(message = "Update failed: $error")
-        })
+    suspend fun update(id: Long): Result<Long> {
+        val e = regions[id] ?: return Result.failure(IllegalArgumentException("unknown region"))
+        val m = e.meta
+        val baseMap = m?.styleId?.let { BaseMap.byStyleId(it) }
+        if (m == null || baseMap == null) {
+            publish(message = "This area was not created by FieldTick and cannot be updated.")
+            return Result.failure(IllegalStateException("foreign region"))
+        }
+        val result = download(OfflineRequest(m.name, baseMap, m.bounds, m.minZoom, m.maxZoom))
+        if (result.isSuccess) delete(id)
+        return result
     }
 
     @MainThread
@@ -218,12 +234,15 @@ class OfflineMapManager private constructor(private val context: Context) {
     }
 
     private fun track(r: OfflineRegion, resumeIfWanted: Boolean) {
+        if (regions.containsKey(r.id)) return // already tracked (e.g. onCreate raced the initial list)
         val meta = RegionMetadata.decode(r.metadata)
         val entry = Entry(r, meta, initialUi(r, meta))
         regions[r.id] = entry
         r.setDeliverInactiveMessages(true)
         r.setObserver(object : OfflineRegion.OfflineRegionObserver {
-            override fun onStatusChanged(status: OfflineRegionStatus) = onStatus(entry, status)
+            override fun onStatusChanged(status: OfflineRegionStatus) {
+                if (regions[r.id] === entry) onStatus(entry, status)
+            }
 
             override fun onError(error: OfflineRegionError) {
                 // Connection/server errors are retried by MapLibre; just surface the latest one.
@@ -237,9 +256,12 @@ class OfflineMapManager private constructor(private val context: Context) {
         })
         r.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
             override fun onStatus(status: OfflineRegionStatus?) {
-                if (status == null) return
+                if (status == null || regions[r.id] !== entry) return
                 onStatus(entry, status)
-                if (resumeIfWanted && !status.isComplete && meta?.wantActive == true && meta.limitReached.not()) {
+                // Re-read the entry's *current* metadata: a pause/delete may have happened meanwhile.
+                val now = entry.meta
+                if (regions[r.id] !== entry) return
+                if (resumeIfWanted && !status.isComplete && now?.wantActive == true && !now.limitReached) {
                     r.setDownloadState(OfflineRegion.STATE_ACTIVE)
                     entry.ui = entry.ui.copy(state = RegionState.DOWNLOADING)
                     publish()

@@ -56,6 +56,11 @@ class SimulatedRadiacode(
     var holdTailAfter: Int = -1
     private var heldTail: List<ByteArray> = emptyList()
 
+    /** Fault injection: report this count rate (e.g. NaN) in every real-time record instead of the true one. */
+    @Volatile var faultCountRate: Double? = null
+    /** Fault injection: report this dose rate (e.g. NaN, R/h as on the wire) in every real-time record. */
+    @Volatile var faultDoseRate: Double? = null
+
     /** Simulate a configuration read failure (exercises the bundled/legacy fallbacks). */
     var serveConfiguration = true
     /** Application firmware version reported by GET_VERSION. */
@@ -163,7 +168,7 @@ class SimulatedRadiacode(
             val doseRateRemH = filteredCps / CPS_PER_USVH / 10_000.0
             doseRem += doseRateRemH * FRAME_MS / 3_600_000.0
             val errPct = min(100.0, 100.0 / sqrt(max(1.0, filteredCps * 10)))
-            pending += realTime(filteredCps, doseRateRemH, errPct)
+            pending += realTime(faultCountRate ?: filteredCps, faultDoseRate ?: doseRateRemH, errPct)
 
             val alarmLevel = (registers[Vsfr.DR_LEV1_uR_h] ?: 100).toDouble() / 1e6 // µR/h → R/h-equivalent
             val alarmNow = doseRateRemH >= alarmLevel

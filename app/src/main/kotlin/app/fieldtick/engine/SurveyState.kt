@@ -57,6 +57,11 @@ data class LinkInfo(
     val lastError: String? = null,
     /** Time since the last sample, ms (null before the survey started). */
     val dataAgeMs: Long? = null,
+    /**
+     * The latest reading is older than the no-data warning (by its own sample time, independent of the
+     * link watchdog): it must not be presented as a live value.
+     */
+    val readingStale: Boolean = false,
 )
 
 data class DeviceInfo(

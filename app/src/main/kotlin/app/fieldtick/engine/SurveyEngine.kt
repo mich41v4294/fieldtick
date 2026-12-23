@@ -208,9 +208,9 @@ class SurveyEngine(
         scope.launch { for (u in updates) guarded("device update") { handleDeviceUpdate(u) } }
         scope.launch { store.settings.collect { s -> guarded("settings") { applySettings(s) } } }
         scope.launch { for (m in watchAlarms) guarded("watch alarm") { deliverWatchAlarm(m) } }
-        scope.launch { device.state.collect { onSessionState(it) } }
+        scope.launch { device.state.collect { guarded("session state") { onSessionState(it) } } }
         scope.launch { device.log.collect { lines -> _state.update { it.copy(log = lines) } } }
-        scope.launch { audio.status.collect { onAudioStatus(it) } }
+        scope.launch { audio.status.collect { guarded("audio status") { onAudioStatus(it) } } }
         scope.launch { watch.status.collect { w -> _state.update { it.copy(watch = w) } } }
         scope.launch {
             combine(location.status, location.lastFix) { s, f -> s.copy(lastFix = f) }.collect { g ->
@@ -449,7 +449,7 @@ class SurveyEngine(
 
     private fun onSamples(samples: List<Sample>) {
         val p = processor ?: return
-        lastDataElapsed = clock.elapsedMs()
+        val now = clock.elapsedMs()
         val level = alarms.state.level
         val fix = location.lastFix.value
         var last: SignalSnapshot? = null
@@ -470,14 +470,17 @@ class SurveyEngine(
             }
             snap.rock?.let { onRockProgress(it.phase, it.result, it.elapsedMs) }
         }
-        while (recent.isNotEmpty() && lastDataElapsed - recent.first().elapsedMs > tuning.findPeakWindowMs + 5_000) recent.removeFirst()
+        while (recent.isNotEmpty() && now - recent.first().elapsedMs > tuning.findPeakWindowMs + 5_000) recent.removeFirst()
+        // Only an accepted sample is fresh data: a batch of rejected ones (non-finite count rate …) must let the
+        // no-data watchdog run, or the last value would freeze on screen while the link looks healthy.
         val snap = last ?: return
+        lastDataElapsed = now
         currentSnap = snap
         runAlarms(clock.elapsedMs())
         audio.onReading(
             AudioReading(
                 elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
-                doseRateMicroSvH = snap.doseRateMicroSvH, backgroundRatio = snap.smoothedRatio ?: snap.ratio,
+                doseRateMicroSvH = snap.doseRateMicroSvH.knownOrNull(), backgroundRatio = snap.smoothedRatio ?: snap.ratio,
                 trend = snap.trend, sessionDoseMicroSv = sessionDose,
             ),
         )
@@ -554,7 +557,8 @@ class SurveyEngine(
         val pb = phoneBatteryNow
         val inputs = AlarmInputs(
             elapsedMs = now,
-            doseRateMicroSvH = snap?.doseRateMicroSvH,
+            // Unknown (NaN) dose → null: the dose-rate rules freeze instead of reading 0 and clearing.
+            doseRateMicroSvH = snap?.doseRateMicroSvH?.knownOrNull(),
             ratio = snap?.ratio,
             backgroundKnown = snap?.background?.isKnown == true,
             sigma = snap?.sigma,
@@ -580,7 +584,7 @@ class SurveyEngine(
         val snap = currentSnap
         val ctx = AlarmRouting.Context(
             overallAfter = st.level,
-            doseRateMicroSvH = snap?.doseRateMicroSvH,
+            doseRateMicroSvH = snap?.doseRateMicroSvH?.knownOrNull(),
             ratio = snap?.smoothedRatio ?: snap?.ratio,
             detectorBatteryPct = device.state.value.batteryPct.takeIf { it >= 0 },
         )
@@ -679,7 +683,8 @@ class SurveyEngine(
                 val now = clock.elapsedMs()
                 if (lastAlarmUpdate == Long.MIN_VALUE || now - lastAlarmUpdate >= tuning.alarmTickMs - 100) runAlarms(now)
                 val age = dataAgeMs(now)
-                _state.update { it.copy(link = it.link.copy(dataAgeMs = age)) }
+                val stale = readingStale(now)
+                _state.update { it.copy(link = it.link.copy(dataAgeMs = age, readingStale = stale)) }
             }
             delay(tuning.alarmTickMs)
         }
@@ -695,15 +700,27 @@ class SurveyEngine(
         }
     }
 
+    /**
+     * The latest reading is too old to show as live, judged by its own sample time (defence in depth: this
+     * doesn't depend on the watchdog bookkeeping in [onSamples]/[DeviceSession]). False before the first reading.
+     */
+    private fun readingStale(now: Long): Boolean {
+        if (!running) return false
+        val r = currentSnap ?: return false
+        return now - r.elapsedMs - device.pausedMsSince(r.elapsedMs, now) >= settings.alarm.noDataWarnMs
+    }
+
     private fun buildFrame(s: SurveyState): LiveFrame {
         val r = s.reading
+        // A CONNECTED link whose reading is old is not live: older watch builds then show "no data" too.
+        val link = if (s.link.state == LinkState.CONNECTED && readingStale(clock.elapsedMs())) LinkState.NO_DATA else s.link.state
         return LiveFrame(
             timestampMs = r?.wallMs ?: clock.wallMs(),
             doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
             cps = r?.cps?.toFloat() ?: Float.NaN,
             cpsErrPct = r?.cpsErrPct?.toFloat() ?: Float.NaN,
             backgroundRatio = (r?.smoothedRatio ?: r?.ratio)?.toFloat() ?: Float.NaN,
-            link = s.link.state,
+            link = link,
             alarm = s.alarms.level,
             deviceBatteryPct = s.device?.batteryPct ?: -1,
             muted = s.audio.muted,
@@ -967,7 +984,7 @@ class SurveyEngine(
             wallMs = clock.wallMs(),
             lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
             note = note ?: "",
-            peakDoseRate = finite(window.maxOfOrNull { it.doseRateMicroSvH } ?: 0.0),
+            peakDoseRate = finite(window.mapNotNull { it.doseRateMicroSvH.knownOrNull() }.maxOrNull() ?: 0.0),
             peakCps = finite(peak?.cps ?: 0.0),
             ratio = if (bg != null && peak != null) (peak.cps / bg.cps).takeIf { it.isFinite() } else null,
             isPrivate = settings.sharing.privateByDefault,
@@ -1352,6 +1369,9 @@ class SurveyEngine(
         const val FINAL_FRAME_RETRY_MS = 1_500L
 
         internal fun finite(v: Double): Double = if (v.isFinite()) v else 0.0
+
+        /** A measured value, or null when unknown (NaN/∞; negative dose rates are not measurements either). */
+        internal fun Double.knownOrNull(): Double? = takeIf { it.isFinite() && it >= 0.0 }
 
         /**
          * App levels of the detector's DR_LEV1/2 alarms from the register values read back / written (µR/h);

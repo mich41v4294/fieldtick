@@ -173,10 +173,11 @@ class RadiacodeService : LifecycleService() {
         val link = s.link.state
         val (title, chip) = when {
             s.alarms.level == AlarmLevel.CONNECTION_LOST -> getString(R.string.ft_notif_connection_lost) to getString(R.string.ft_notif_chip_lost)
-            link == LinkState.CONNECTED && r != null ->
+            // A reading older than the no-data warning is never shown as the current value.
+            link == LinkState.CONNECTED && r != null && !s.link.readingStale ->
                 "${formatDose(r.doseRateMicroSvH)} µSv/h · ${r.cps.toInt()} cps" + (r.smoothedRatio?.let { " · ×${formatRatio(it)}" } ?: "") to
                     formatDose(r.doseRateMicroSvH)
-            link == LinkState.NO_DATA -> getString(R.string.ft_notif_no_data) to getString(R.string.ft_notif_chip_no_data)
+            link == LinkState.NO_DATA || s.link.readingStale -> getString(R.string.ft_notif_no_data) to getString(R.string.ft_notif_chip_no_data)
             link == LinkState.RECONNECTING -> getString(R.string.ft_notif_reconnecting) to "…"
             link == LinkState.CONNECTING -> getString(R.string.ft_notif_connecting) to "…"
             else -> getString(R.string.ft_notif_disconnected) to getString(R.string.ft_notif_chip_off)

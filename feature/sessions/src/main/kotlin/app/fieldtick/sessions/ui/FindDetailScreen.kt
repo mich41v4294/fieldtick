@@ -1,0 +1,562 @@
+package app.fieldtick.sessions.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AddAPhoto
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.fieldtick.export.ZhavaMista
+import app.fieldtick.sessions.R
+import app.fieldtick.sessions.card.FindCardRequest
+import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.sessions.format.ShareText
+import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.FindDetailUiState
+import app.fieldtick.sessions.model.FindExportFormat
+import app.fieldtick.sessions.model.FindItem
+import app.fieldtick.sessions.model.PhotoRef
+import app.fieldtick.sessions.model.RockUi
+import app.fieldtick.sessions.photo.PhotoImage
+import app.fieldtick.sessions.ui.common.LevelBadge
+import app.fieldtick.sessions.ui.common.LevelShape
+import app.fieldtick.sessions.ui.common.SectionTitle
+import app.fieldtick.sessions.ui.common.Stat
+import app.fieldtick.sessions.ui.common.currentLocale
+import app.fieldtick.sessions.ui.common.levelContentColor
+import app.fieldtick.sessions.ui.common.tabular
+import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import kotlinx.coroutines.launch
+
+/** Callbacks of [FindDetailScreen]; all default to no-ops. */
+@Stable
+interface FindDetailActions {
+    fun onBack() {}
+
+    /** Launch `ActivityResultContracts.TakePicture` into `FileStore.newPhotoFile()`, then `FindRepository.addPhoto`. */
+    fun onTakePhoto() {}
+
+    /** Launch the photo picker; copy the picked image into the photo dir, then `addPhoto`. */
+    fun onPickPhoto() {}
+    fun onRemovePhoto(photo: PhotoRef) {}
+    fun onRename(name: String, note: String) {}
+    fun onSetPrivate(isPrivate: Boolean) {}
+    fun onBlurChange(meters: Int) {}
+
+    /** Render with `FindCardSharing.render`, write a PNG and share it; then `FindRepository.markShared`. */
+    fun onShareCard(request: FindCardRequest) {}
+
+    /** Open [url] (Žhavá místa map); the summary is already on the clipboard. */
+    fun onOpenUrl(url: String) {}
+    /** Export the find; apply `SharePrivacy.blurFind(find, blurMeters)` before writing (0 = exact). */
+    fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int) {}
+    fun onNavigate() {}
+    fun onOpenSpectrum(spectrumId: Long) {}
+    fun onOpenSession(sessionId: Long) {}
+
+    /** Confirmed by the user; the caller deletes and navigates back. */
+    fun onDelete() {}
+}
+
+/**
+ * A find: photo gallery, readings, rock measurement, spectrum hint, location ([mapSlot]),
+ * privacy + coordinate blur, and sharing (photo card, summary, Žhavá místa, GPX/KML).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun FindDetailScreen(
+    state: FindDetailUiState,
+    actions: FindDetailActions,
+    modifier: Modifier = Modifier,
+    mapSlot: (@Composable (Modifier) -> Unit)? = null,
+) {
+    val f = state.find
+    var menu by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var showCard by rememberSaveable { mutableStateOf(false) }
+    var showZhava by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<PhotoRef?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val copy = rememberCopier()
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val locale = currentLocale()
+    val zone = LocalDisplayZone.current
+
+    Scaffold(
+        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            AdaptiveTopAppBar(
+                title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                subtitle = { if (f != null) Text(SessionFormat.dateTime(f.wallMs, locale, zone), maxLines = 1) },
+                navigationIcon = { BackButton(actions::onBack) },
+                actions = {
+                    if (f != null) {
+                        IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, stringResource(R.string.st_edit_find)) }
+                        Box {
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
+                            DropdownMenu(menu, { menu = false }) {
+                                for (fmt in FindExportFormat.entries) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.st_export_find) + " · " + fmt.name) },
+                                        leadingIcon = { Icon(Icons.Rounded.Route, null) },
+                                        enabled = f.hasLocation,
+                                        onClick = { menu = false; actions.onExport(fmt, ExportTarget.SHARE, state.blurMeters) },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.st_delete)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                                    onClick = { menu = false; deleting = true },
+                                )
+                            }
+                        }
+                    }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+    ) { padding ->
+        if (f == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            return@Scaffold
+        }
+        val copiedMsg = stringResource(R.string.st_copied)
+        val summaryLabels = zhavaLabels()
+        val onCopy = {
+            copy(f.name, ShareText.findSummary(f, state.blurMeters, zone, summaryLabels))
+            scope.launch { snackbar.showSnackbar(copiedMsg) }
+            Unit
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            val wide = maxWidth >= 600.dp
+            val pad = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 24.dp)
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
+                        Gallery(f, actions, onRemove = { removing = it }, height = 240)
+                        ValuesBlock(f, state, actions)
+                        RockBlock(f.rock, state.otherRocks.size)
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
+                        ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
+                        SpectrumBlock(state, actions)
+                        LocationBlock(f, mapSlot, actions)
+                        PrivacyBlock(f, state.blurMeters, actions)
+                        NoteBlock(f)
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad)) {
+                    Gallery(f, actions, onRemove = { removing = it }, height = 260)
+                    ValuesBlock(f, state, actions)
+                    ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
+                    RockBlock(f.rock, state.otherRocks.size)
+                    SpectrumBlock(state, actions)
+                    LocationBlock(f, mapSlot, actions)
+                    PrivacyBlock(f, state.blurMeters, actions)
+                    NoteBlock(f)
+                }
+            }
+        }
+    }
+
+    if (f != null) {
+        if (showCard) ShareCardSheet(f, state.display, state.blurMeters, state.placeName, actions::onShareCard) { showCard = false }
+        if (showZhava) {
+            ZhavaMistaSheet(
+                blurMeters = state.blurMeters,
+                onBlurChange = actions::onBlurChange,
+                summary = ShareText.findSummary(f, state.blurMeters, zone, zhavaLabels()),
+                isPrivate = f.isPrivate,
+                onOpenMap = {
+                    if (f.isPrivate) actions.onSetPrivate(false)
+                    actions.onOpenUrl(ShareText.zhavaUrl(f.lat, f.lon, state.blurMeters))
+                    showZhava = false
+                },
+                onDismiss = { showZhava = false },
+            )
+        }
+        if (editing) {
+            RenameDialog(stringResource(R.string.st_edit_find), f.name, f.note, { editing = false }) { n, note ->
+                actions.onRename(n, note); editing = false
+            }
+        }
+        if (deleting) {
+            AlertDialog(
+                onDismissRequest = { deleting = false },
+                icon = { Icon(Icons.Rounded.Delete, null) },
+                title = { Text(stringResource(R.string.st_delete_find_title)) },
+                text = { Text(stringResource(R.string.st_delete_find_body)) },
+                confirmButton = { TextButton(onClick = { deleting = false; actions.onDelete() }) { Text(stringResource(R.string.st_delete)) } },
+                dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
+            )
+        }
+        removing?.let { p ->
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text(stringResource(R.string.st_remove_photo_title)) },
+                confirmButton = { TextButton(onClick = { actions.onRemovePhoto(p); removing = null }) { Text(stringResource(R.string.st_delete)) } },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.st_cancel)) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun zhavaLabels() = ZhavaMista.Labels(
+    find = stringResource(R.string.st_find_title),
+    background = stringResource(R.string.st_background).lowercase(currentLocale()),
+    device = stringResource(R.string.st_device),
+    measured = stringResource(R.string.st_sum_measured),
+    location = stringResource(R.string.st_location),
+    approx = stringResource(R.string.st_sum_approx),
+    map = stringResource(R.string.st_map_title),
+    note = stringResource(R.string.st_note),
+)
+
+@Composable
+private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef) -> Unit, height: Int) {
+    val total = f.photos.size
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(top = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        itemsIndexed(f.photos, key = { _, p -> p.path }) { i, p ->
+            Box {
+                PhotoImage(
+                    p, stringResource(R.string.st_photo_cd, i + 1, total),
+                    Modifier.height(height.dp).width((height * if (total == 1) 1.25f else 1.0f).dp).clip(MaterialTheme.shapes.extraLarge),
+                    maxSidePx = 1080,
+                )
+                FilledTonalIconButton(
+                    onClick = { onRemove(p) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+                ) { Icon(Icons.Rounded.Close, stringResource(R.string.st_remove_photo), Modifier.size(18.dp)) }
+            }
+        }
+        item(key = "add") {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.height(height.dp).width(if (total == 0) 320.dp else 150.dp),
+            ) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (total == 0) {
+                        Text(
+                            stringResource(R.string.st_no_photos),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    FilledTonalButton(onClick = actions::onTakePhoto, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.AddAPhoto, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.st_take_photo), maxLines = 1)
+                    }
+                    OutlinedButton(onClick = actions::onPickPhoto, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.st_pick_photo), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDetailActions) {
+    val locale = currentLocale()
+    val unit = state.display.doseUnit
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LevelShape(f.level, size = 60.dp)
+                Spacer(Modifier.size(16.dp))
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                    Text(stringResource(R.string.st_peak_dose_rate), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            SessionFormat.doseRate(f.peakDoseRate, locale, unit),
+                            style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
+                            color = levelContentColor(f.level),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    LevelBadge(f.level)
+                }
+            }
+            Spacer(Modifier.size(14.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.ratio, locale))
+                Stat(stringResource(R.string.st_peak_cps), SessionFormat.cps(f.peakCps, locale), unit = "cps")
+                val who = whoLine(f)
+                if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
+            }
+            if (f.sessionId != null && !f.sessionName.isNullOrBlank()) {
+                TextButton(onClick = { actions.onOpenSession(f.sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text(
+                        stringResource(R.string.st_session_link) + ": " + f.sessionName,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZhava: () -> Unit) {
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCard, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Icon(Icons.Rounded.Share, null, Modifier.size(20.dp)); Spacer(Modifier.size(10.dp))
+            Text(stringResource(R.string.st_share_card), style = MaterialTheme.typography.titleSmall)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.st_copy_summary), maxLines = 2, textAlign = TextAlign.Center)
+            }
+            OutlinedButton(onClick = onZhava, enabled = f.hasLocation, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.st_open_zhava), maxLines = 2, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RockBlock(rock: RockUi?, older: Int) {
+    val locale = currentLocale()
+    SectionTitle(stringResource(R.string.st_rock_title))
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        if (rock == null) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Diamond, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(12.dp))
+                Text(stringResource(R.string.st_rock_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return@Surface
+        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Stat(
+                    stringResource(R.string.st_rock_net),
+                    SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale),
+                    unit = "µSv/h",
+                    emphasized = true,
+                    valueColor = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.weight(1f),
+                )
+                RockStateChip(rock)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Stat(
+                    stringResource(R.string.st_ratio),
+                    rock.ratio?.let { r -> "×" + (rock.ratioSigma?.let { SessionFormat.withSigma(r, it, locale) } ?: SessionFormat.ratio(r, locale).removePrefix("×")) } ?: SessionFormat.DASH,
+                    Modifier.weight(1f),
+                )
+                Stat(stringResource(R.string.st_rock_significance), SessionFormat.sigma(rock.significance, locale), Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Stat(stringResource(R.string.st_rock_gross), SessionFormat.cps(rock.grossCps, locale), Modifier.weight(1f), unit = "cps")
+                Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), Modifier.weight(1f))
+            }
+            Text(
+                stringResource(R.string.st_cmp_sensitivity, rock.deviceModel.ifBlank { "?" }, SessionFormat.cps(rock.cpsPerMicroSvH, locale)) +
+                    if (older > 0) " · " + pluralStringResource(R.plurals.st_rock_older, older, older) else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun RockStateChip(rock: RockUi) {
+    val (text, color) = when {
+        !rock.backgroundKnown -> stringResource(R.string.st_rock_no_bg) to MaterialTheme.colorScheme.error
+        rock.settled -> stringResource(R.string.st_rock_settled) to MaterialTheme.colorScheme.primary
+        else -> stringResource(R.string.st_rock_cut_short) to MaterialTheme.colorScheme.secondary
+    }
+    Surface(shape = MaterialTheme.shapes.small, color = color.copy(alpha = 0.14f)) {
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+    }
+}
+
+@Composable
+private fun SpectrumBlock(state: FindDetailUiState, actions: FindDetailActions) {
+    val s = state.spectrum ?: return
+    SectionTitle(stringResource(R.string.st_spectrum))
+    Surface(
+        onClick = { actions.onOpenSpectrum(s.spectrumId) },
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Insights, null, tint = MaterialTheme.colorScheme.tertiary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.hint ?: stringResource(R.string.st_spectrum_open), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    SessionFormat.duration((s.realTimeS * 1000).toLong()) + " · " + stringResource(R.string.st_spectrum_hint_indicative),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.st_spectrum_open), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)?, actions: FindDetailActions) {
+    SectionTitle(stringResource(R.string.st_location))
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            if (f.hasLocation && mapSlot != null) {
+                mapSlot(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.extraLarge))
+            }
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    if (f.hasLocation) {
+                        Text(SessionFormat.latLon(f.lat!!, f.lon!!), style = MaterialTheme.typography.bodyLarge.tabular())
+                        val extra = listOfNotNull(
+                            f.accuracyM?.let { stringResource(R.string.st_accuracy, it.toInt().toString()) },
+                            f.altitudeM?.let { "▲ ${it.toInt()} m" },
+                        ).joinToString(" · ")
+                        if (extra.isNotEmpty()) Text(extra, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(stringResource(R.string.st_no_location), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                FilledTonalButton(onClick = actions::onNavigate, enabled = f.hasLocation, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.st_navigate), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailActions) {
+    SectionTitle(stringResource(R.string.st_privacy))
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.toggleable(value = !f.isPrivate, role = Role.Switch, onValueChange = { actions.onSetPrivate(!it) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (f.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(if (f.isPrivate) R.string.st_private else R.string.st_public), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(if (f.isPrivate) R.string.st_privacy_private_body else R.string.st_privacy_public_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = !f.isPrivate, onCheckedChange = null)
+            }
+            Text(stringResource(R.string.st_blur_title), style = MaterialTheme.typography.labelLarge)
+            BlurSelector(blurMeters, actions::onBlurChange)
+        }
+    }
+}
+
+@Composable
+private fun NoteBlock(f: FindItem) {
+    if (f.note.isBlank()) return
+    SectionTitle(stringResource(R.string.st_note))
+    Text(f.note, style = MaterialTheme.typography.bodyLarge)
+}

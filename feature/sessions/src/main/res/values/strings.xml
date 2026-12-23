@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="st_back">Back</string>
+    <string name="st_more">More options</string>
+    <string name="st_cancel">Cancel</string>
+    <string name="st_save">Save</string>
+    <string name="st_delete">Delete</string>
+    <string name="st_undo">Undo</string>
+    <string name="st_close">Close</string>
+    <string name="st_share">Share</string>
+    <string name="st_rename">Rename</string>
+    <string name="st_name">Name</string>
+    <string name="st_note">Note</string>
+    <string name="st_private">Private</string>
+    <string name="st_public">Shareable</string>
+    <string name="st_make_private">Make private</string>
+    <string name="st_make_public">Mark as shareable</string>
+    <string name="st_private_cd">Private: not shared</string>
+    <string name="st_public_cd">Marked as shareable</string>
+    <string name="st_recording">Recording</string>
+    <string name="st_unknown_device">Unknown detector</string>
+    <string name="st_no_location">No GPS position</string>
+    <string name="st_loading">Loading</string>
+    <string name="st_copied">Copied to clipboard</string>
+
+    <!-- Levels -->
+    <string name="st_level_none">Background</string>
+    <string name="st_level_notice">Elevated</string>
+    <string name="st_level_warning">High</string>
+    <string name="st_level_danger">Very high</string>
+    <string name="st_level_lost">No data</string>
+
+    <!-- Units / stat labels -->
+    <string name="st_max">Max</string>
+    <string name="st_peak">Peak</string>
+    <string name="st_dose">Dose</string>
+    <string name="st_distance">Distance</string>
+    <string name="st_duration">Duration</string>
+    <string name="st_background">Background</string>
+    <string name="st_background_short">bg</string>
+    <string name="st_times_background">%1$s background</string>
+    <string name="st_samples">Samples</string>
+    <string name="st_device">Detector</string>
+    <string name="st_firmware">Firmware %1$s</string>
+    <string name="st_not_captured">not captured</string>
+    <string name="st_max_cps">Max count rate</string>
+
+    <!-- Sessions list -->
+    <string name="st_sessions_title">Sessions</string>
+    <string name="st_search_sessions">Search sessions</string>
+    <string name="st_clear_search">Clear search</string>
+    <string name="st_filter_all">All</string>
+    <string name="st_filter_with_finds">With finds</string>
+    <string name="st_filter_elevated">Elevated</string>
+    <string name="st_filter_shared">Shareable</string>
+    <string name="st_session_fallback">Walk %1$s</string>
+    <string name="st_sessions_empty_title">No sessions yet</string>
+    <string name="st_sessions_empty_body">Start a recording on the Live screen. Each walk lands here with its dose-rate chart, track, finds and alarms.</string>
+    <string name="st_sessions_no_match_title">Nothing matches</string>
+    <string name="st_sessions_no_match_body">Try another name, place or date, or clear the filter.</string>
+    <string name="st_session_deleted">Session deleted</string>
+    <string name="st_delete_session_title">Delete this session?</string>
+    <string name="st_delete_session_body">The track, chart and events are removed. Finds are kept unless you tick the box.</string>
+    <string name="st_delete_session_finds">Also delete its finds and photos</string>
+    <string name="st_cannot_delete_active">Stop the recording before deleting it</string>
+    <string name="st_rename_session">Rename session</string>
+    <string name="st_open_finds">Finds leaderboard</string>
+    <string name="st_open_rocks">Rock ranking</string>
+    <string name="st_export">Export</string>
+
+    <!-- Session detail -->
+    <string name="st_session_dose">Session dose</string>
+    <string name="st_chart_title">Dose rate</string>
+    <string name="st_chart_linear">Linear</string>
+    <string name="st_chart_log">Log</string>
+    <string name="st_chart_empty">No readings recorded</string>
+    <string name="st_chart_cd">Dose-rate chart from %1$s to %2$s, highest %3$s at %4$s</string>
+    <string name="st_chart_scrub">%1$s · avg %2$s · max %3$s</string>
+    <string name="st_map_title">Map</string>
+    <string name="st_no_track">No GPS track in this session</string>
+    <string name="st_finds_title">Finds</string>
+    <string name="st_no_finds_in_session">No finds marked during this walk.</string>
+    <string name="st_timeline_title">Timeline</string>
+    <string name="st_show_all_events">Show all %1$d events</string>
+    <string name="st_show_fewer_events">Show fewer</string>
+    <string name="st_ev_alarm">Alarm</string>
+    <string name="st_ev_alarm_cleared">Alarm cleared</string>
+    <string name="st_ev_hotspot">Hotspot</string>
+    <string name="st_ev_background">Background captured</string>
+    <string name="st_ev_find">Find marked</string>
+    <string name="st_ev_connected">Detector connected</string>
+    <string name="st_ev_disconnected">Detector disconnected</string>
+    <string name="st_ev_note">Note</string>
+    <string name="st_ev_recovered">Recording recovered after a crash</string>
+    <string name="st_ev_rock">Rock measured</string>
+    <string name="st_ev_other">Event</string>
+    <string name="st_share_zhava">Share to Žhavá místa</string>
+    <string name="st_session_note_hint">What, where, with whom…</string>
+
+    <!-- Export sheet -->
+    <string name="st_export_title">Export session</string>
+    <string name="st_export_subtitle">Files are written in a neutral format (dot decimals, UTC times).</string>
+    <string name="st_export_share">Share</string>
+    <string name="st_export_save">Save to…</string>
+    <string name="st_fmt_rctrk">RadiaCode track (.rctrk)</string>
+    <string name="st_fmt_rctrk_desc">Opens in the RadiaCode app; best route format for Žhavá místa</string>
+    <string name="st_fmt_csv">CSV spreadsheet</string>
+    <string name="st_fmt_csv_desc">Every sample with time, position, µSv/h and cps</string>
+    <string name="st_fmt_gpx">GPX</string>
+    <string name="st_fmt_gpx_desc">Track and finds as waypoints for GPS apps and OsmAnd</string>
+    <string name="st_fmt_kml">KML</string>
+    <string name="st_fmt_kml_desc">Google Earth, colour-coded by dose rate</string>
+    <string name="st_fmt_geojson">GeoJSON</string>
+    <string name="st_fmt_geojson_desc">QGIS and web maps</string>
+    <string name="st_needs_gps">Needs GPS</string>
+    <string name="st_exporting">Exporting…</string>
+
+    <!-- Žhavá místa -->
+    <string name="st_zhava_title">Share to Žhavá místa</string>
+    <string name="st_zhava_intro">Žhavá místa (zhavamista.cz) is a public citizen map of radioactive places in Czechia and Slovakia. There is no automatic upload: FieldTick prepares the data and opens their map; you fill in their form.</string>
+    <string name="st_zhava_rules_title">Their publishing rules</string>
+    <string name="st_zhava_rules">Do not publish small uranium or thorium occurrences, places in protected areas, or open mine workings. Publishing exact spots can attract collectors and put people at risk.</string>
+    <string name="st_zhava_blur">Coordinates will be shared blurred to about %1$s.</string>
+    <string name="st_zhava_exact">Coordinates will be shared exactly. Consider blurring them.</string>
+    <string name="st_zhava_ack">I have checked that this place may be published</string>
+    <string name="st_zhava_step_export">1. Export the track (.rctrk)</string>
+    <string name="st_zhava_step_copy">2. Copy the summary</string>
+    <string name="st_zhava_step_open">3. Open the map and add the place</string>
+    <string name="st_zhava_open">Copy summary &amp; open map</string>
+    <string name="st_zhava_open_map">Open map</string>
+    <string name="st_zhava_private_warning">This item is private. Sharing it will mark it as shareable.</string>
+
+    <!-- Finds leaderboard -->
+    <string name="st_finds_leaderboard">Finds</string>
+    <string name="st_sort_newest">Newest</string>
+    <string name="st_sort_peak">Peak µSv/h</string>
+    <string name="st_sort_ratio">× background</string>
+    <string name="st_sort_score">Rock score</string>
+    <string name="st_compare">Compare</string>
+    <string name="st_compare_hint">Pick two finds to compare</string>
+    <string name="st_compare_selected">%1$d of 2 selected</string>
+    <string name="st_compare_action">Compare these</string>
+    <string name="st_exit_compare">Exit compare</string>
+    <string name="st_finds_empty_title">No finds yet</string>
+    <string name="st_finds_empty_body">Mark a find from the Live screen or the watch when you stop on an anomaly. Measure the rock to rank it against your friends’ finds.</string>
+    <string name="st_find_fallback">Find %1$s</string>
+    <string name="st_rock_settled">Settled</string>
+    <string name="st_rock_cut_short">Cut short</string>
+    <string name="st_rock_no_bg">No background</string>
+    <string name="st_rank">#%1$d</string>
+    <string name="st_measured_by">Measured by %1$s</string>
+    <string name="st_me">me</string>
+    <string name="st_photo_count">%1$d photos</string>
+
+    <!-- Comparison -->
+    <string name="st_cmp_title">Compare finds</string>
+    <string name="st_cmp_first_hotter">%1$s is hotter</string>
+    <string name="st_cmp_indistinguishable">Too close to call</string>
+    <string name="st_cmp_diff_sigma">Difference %1$s µSv/h, that is %2$s (more than %3$s needed)</string>
+    <string name="st_cmp_diff_within">Difference %1$s µSv/h is within %2$s of the counting noise. Measure longer to separate them.</string>
+    <string name="st_cmp_peak_basis">Based on single peak readings without uncertainty. Measure both rocks for a statistical verdict.</string>
+    <string name="st_cmp_peak_higher">%1$s reads higher</string>
+    <string name="st_cmp_equal">Both read the same</string>
+    <string name="st_cmp_factor">%1$s× as strong</string>
+    <string name="st_cmp_net">Net at contact</string>
+    <string name="st_cmp_ratio">× background</string>
+    <string name="st_cmp_peak">Peak</string>
+    <string name="st_cmp_sensitivity">%1$s · %2$s cps per µSv/h</string>
+    <string name="st_cmp_fair_title">Fair across detectors</string>
+    <string name="st_cmp_fair_body">Finds are compared in µSv/h and × local background, never in raw cps: an RC-110 counts about 2.5× more than an RC-103 in the same spot. Uncertainties come from counting statistics, plus 15 %% calibration uncertainty between different detector models; “hotter” needs at least %1$s.</string>
+    <string name="st_cmp_cross_device">Different detectors: %1$s vs %2$s</string>
+
+    <!-- Find detail -->
+    <string name="st_find_title">Find</string>
+    <string name="st_add_photo">Add photo</string>
+    <string name="st_take_photo">Take photo</string>
+    <string name="st_pick_photo">From gallery</string>
+    <string name="st_remove_photo">Remove photo</string>
+    <string name="st_remove_photo_title">Remove this photo?</string>
+    <string name="st_photo_cd">Photo %1$d of %2$d</string>
+    <string name="st_no_photos">No photo yet. A photo of the rock makes the share card.</string>
+    <string name="st_edit_find">Edit find</string>
+    <string name="st_values">Readings</string>
+    <string name="st_peak_dose_rate">Peak dose rate</string>
+    <string name="st_peak_cps">Peak count rate</string>
+    <string name="st_ratio">× background</string>
+    <string name="st_rock_title">Rock measurement</string>
+    <string name="st_rock_net">Net at contact</string>
+    <string name="st_rock_gross">Gross</string>
+    <string name="st_rock_significance">Significance</string>
+    <string name="st_rock_duration">Counted for</string>
+    <string name="st_rock_none">Not measured. Hold the rock to the detector in rock mode to get a settled, comparable value.</string>
+    <string name="st_spectrum">Spectrum</string>
+    <string name="st_spectrum_open">Open spectrum</string>
+    <string name="st_spectrum_hint_indicative">Indicative hint, not a lab analysis</string>
+    <string name="st_location">Location</string>
+    <string name="st_accuracy">±%1$s m</string>
+    <string name="st_navigate">Navigate here</string>
+    <string name="st_privacy">Privacy</string>
+    <string name="st_privacy_private_body">Private finds are not published anywhere. You can still share them yourself; cards hide the place by default and coordinates are blurred as chosen below.</string>
+    <string name="st_privacy_public_body">This find may be shared. Coordinates are blurred as chosen below.</string>
+    <string name="st_blur_title">Blur coordinates when sharing</string>
+    <string name="st_blur_exact">Exact</string>
+    <string name="st_blur_m">%1$s m</string>
+    <string name="st_blur_km">%1$s km</string>
+    <string name="st_share_card">Share photo card</string>
+    <string name="st_copy_summary">Copy summary</string>
+    <string name="st_open_zhava">Open in Žhavá místa</string>
+    <string name="st_export_find">Export find</string>
+    <string name="st_delete_find_title">Delete this find?</string>
+    <string name="st_delete_find_body">Its photos, rock measurements and spectrum are deleted too.</string>
+    <string name="st_session_link">From session</string>
+
+    <!-- Share card sheet -->
+    <string name="st_card_title">Share photo card</string>
+    <string name="st_card_portrait">4:5</string>
+    <string name="st_card_square">1:1</string>
+    <string name="st_card_story">9:16</string>
+    <string name="st_card_include_place">Show place</string>
+    <string name="st_card_preview_cd">Preview of the share card</string>
+    <string name="st_card_ratio_pattern">×%s background</string>
+    <string name="st_card_rock_line">Rock %1$s µSv/h net · %2$s</string>
+
+    <!-- Rock ranking -->
+    <string name="st_rocks_title">Rock ranking</string>
+    <string name="st_rocks_only_settled">Only settled</string>
+    <string name="st_rock_sort_score">Score</string>
+    <string name="st_rock_sort_contact">Contact µSv/h</string>
+    <string name="st_rock_sort_ratio">× background</string>
+    <string name="st_rock_sort_newest">Newest</string>
+    <string name="st_rocks_empty_title">No rock measurements</string>
+    <string name="st_rocks_empty_body">Start rock mode on the Live screen and hold a sample to the detector until the result settles.</string>
+    <string name="st_rock_unnamed">Rock %1$s</string>
+
+    <string name="st_sum_measured">Measured</string>
+    <string name="st_sum_approx">approx. ±%s m</string>
+    <string name="st_sum_hottest">Hottest point</string>
+    <string name="st_card_no_photo">No photo</string>
+    <plurals name="st_finds_count">
+        <item quantity="one">%d find</item>
+        <item quantity="other">%d finds</item>
+    </plurals>
+    <plurals name="st_rock_older">
+        <item quantity="one">%d earlier measurement</item>
+        <item quantity="other">%d earlier measurements</item>
+    </plurals>
+    <plurals name="st_sessions_count">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+</resources>

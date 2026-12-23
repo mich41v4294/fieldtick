@@ -51,6 +51,8 @@ data class SessionStats(
     val flushedSamples: Int = 0,
     /** Consecutive failed flushes (0 = healthy). */
     val flushFailures: Int = 0,
+    /** Readings rejected (non-finite cps/dose) or rows dropped after repeated DB failures. */
+    val droppedInvalid: Int = 0,
 )
 
 /**
@@ -175,19 +177,29 @@ class SessionRecorder internal constructor(
     // ---- consumer side ----
 
     private fun consume(sample: Sample, fix: GeoFix?) {
-        val usableFix = fix?.takeIf { sample.elapsedMs - it.elapsedMs <= config.maxFixAgeMs }
+        // SQLite stores NaN as NULL, which would violate NOT NULL and wedge every later flush.
+        if (!sample.cps.isFinite() || !sample.doseRateMicroSvH.isFinite()) {
+            s = s.copy(droppedInvalid = s.droppedInvalid + 1)
+            _stats.value = s
+            return
+        }
+        val usableFix = fix?.takeIf {
+            sample.elapsedMs - it.elapsedMs <= config.maxFixAgeMs && it.lat.isFinite() && it.lon.isFinite()
+        }
         if (usableFix != null) track.add(usableFix)
         val p = prev
         var dose = s.sessionDoseMicroSv
         if (p != null) {
-            val dt = sample.elapsedMs - p.elapsedMs
-            if (dt in 1..config.maxDoseGapMs) dose += (p.doseRateMicroSvH + sample.doseRateMicroSvH) / 2.0 * dt / 3_600_000.0
+            dose += SessionMath.doseIncrement(
+                p.elapsedMs, p.wallMs, p.doseRateMicroSvH,
+                sample.elapsedMs, sample.wallMs, sample.doseRateMicroSvH, config.maxDoseGapMs,
+            )
         }
         prev = sample
         s = s.copy(
             sampleCount = s.sampleCount + 1,
-            maxDoseRate = maxOf(s.maxDoseRate, sample.doseRateMicroSvH.finiteOr0()),
-            maxCps = maxOf(s.maxCps, sample.cps.finiteOr0()),
+            maxDoseRate = maxOf(s.maxDoseRate, sample.doseRateMicroSvH),
+            maxCps = maxOf(s.maxCps, sample.cps),
             sessionDoseMicroSv = dose,
             distanceM = track.distanceM,
             lastSampleWallMs = sample.wallMs,
@@ -198,13 +210,13 @@ class SessionRecorder internal constructor(
             wallMs = sample.wallMs,
             elapsedMs = sample.elapsedMs,
             cps = sample.cps,
-            cpsErrPct = sample.cpsErrPct,
+            cpsErrPct = sample.cpsErrPct.finiteOr0(),
             doseRateMicroSvH = sample.doseRateMicroSvH,
-            doseRateErrPct = sample.doseRateErrPct,
+            doseRateErrPct = sample.doseRateErrPct.finiteOr0(),
+            altitudeM = usableFix?.altitudeM?.takeIf { it.isFinite() },
             lat = usableFix?.lat,
             lon = usableFix?.lon,
-            accuracyM = usableFix?.accuracyM,
-            altitudeM = usableFix?.altitudeM,
+            accuracyM = usableFix?.accuracyM?.takeIf { it.isFinite() },
         )
         if (samples.size > config.maxBufferedSamples) {
             val drop = samples.size - config.maxBufferedSamples
@@ -234,8 +246,36 @@ class SessionRecorder internal constructor(
             s = s.copy(flushedSamples = s.flushedSamples + rows.size, flushFailures = 0)
         } else {
             s = s.copy(flushFailures = s.flushFailures + 1)
+            // Repeated failure: salvage row by row so one poisoned row cannot block the session forever.
+            if (s.flushFailures >= 2) salvageRowByRow()
         }
         _stats.value = s
+    }
+
+    /**
+     * Called after repeated batch failures. Inserts rows one by one; if *some* succeed the failing ones
+     * are poisoned (e.g. constraint violations) and are dropped. If none succeed the failure is systemic
+     * (disk full, locked DB) and everything stays buffered for the next attempt.
+     */
+    private suspend fun salvageRowByRow() {
+        val failedRows = ArrayList<SamplePoint>()
+        var written = 0
+        for (row in samples) {
+            if (runCatchingDb { db.sampleDao().insertAll(listOf(row)) }) written++ else failedRows += row
+        }
+        val failedEvents = ArrayList<SessionEvent>()
+        var writtenEvents = 0
+        for (ev in events) if (runCatchingDb { db.eventDao().insertAll(listOf(ev)) }) writtenEvents++ else failedEvents += ev
+        if (written == 0 && writtenEvents == 0) return // systemic: nothing was written, keep everything
+        val dropped = failedRows.size + failedEvents.size
+        samples.clear()
+        events.clear()
+        val st = s.copy(flushedSamples = s.flushedSamples + written, droppedInvalid = s.droppedInvalid + dropped)
+        val statsOk = runCatchingDb {
+            db.sessionDao().updateStats(sessionId, st.maxDoseRate, st.maxCps, st.sessionDoseMicroSv, st.distanceM, st.flushedSamples)
+        }
+        s = st.copy(flushFailures = if (statsOk) 0 else st.flushFailures)
+        Log.w(TAG, "Session $sessionId: salvaged $written rows, dropped $dropped poisoned rows")
     }
 
     private suspend fun runCatchingDb(block: suspend () -> Unit): Boolean = try {

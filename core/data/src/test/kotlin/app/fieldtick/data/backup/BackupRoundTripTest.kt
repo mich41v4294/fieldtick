@@ -179,4 +179,56 @@ class BackupRoundTripTest {
             g.close()
         }
     }
+
+    @Test fun incompleteStageIsDiscardedWithoutTouchingLiveData() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
+        val photos = File(ctx.filesDir, "photos").apply { mkdirs(); File(this, "p.jpg").writeText("orig photo") }
+        val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
+        File(pending, BackupSource.READY).writeText("{}") // READY but no database/ (crash during cleanup)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
+        assertThat(dbFile.readText()).isEqualTo("original")
+        assertThat(File(photos, "p.jpg").readText()).isEqualTo("orig photo")
+        assertThat(pending.exists()).isFalse()
+    }
+
+    @Test fun resumesAfterCrashBetweenSteps() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs() }
+        val photos = File(ctx.filesDir, "photos")
+        val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
+        // State after step 1 completed and the process died: originals in pending/old, marker written.
+        File(pending, "old").mkdirs()
+        File(pending, "old/${FieldTickDatabase.NAME}").writeText("original db")
+        File(pending, "old/photos").mkdirs(); File(pending, "old/photos/o.jpg").writeText("o")
+        File(pending, "STEP_MOVED_OLD").createNewFile()
+        File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored db")
+        File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
+        File(pending, BackupSource.READY).writeText("{}")
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isTrue()
+        assertThat(dbFile.readText()).isEqualTo("restored db")
+        assertThat(File(photos, "r.jpg").exists()).isTrue()
+        assertThat(File(photos, "o.jpg").exists()).isFalse()
+        val prev = PendingRestore.previousDir(ctx)
+        assertThat(File(prev, FieldTickDatabase.NAME).readText()).isEqualTo("original db")
+        assertThat(File(prev, "photos/o.jpg").exists()).isTrue()
+        assertThat(pending.exists()).isFalse()
+    }
+
+    @Test fun failedSwapRollsBackToOriginal() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
+        File(dbFile.path + "-wal").writeText("wal")
+        val photos = File(ctx.filesDir, "photos").apply { mkdirs(); File(this, "p.jpg").writeText("orig") }
+        val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
+        File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored")
+        File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
+        File(pending, BackupSource.READY).writeText("{}")
+        // A non-empty directory where the temp copy should go makes step 2 fail after step 1 moved originals.
+        File(dbFile.path + ".restoring").apply { mkdirs(); File(this, "block").writeText("x") }
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
+        assertThat(dbFile.readText()).isEqualTo("original")
+        assertThat(File(dbFile.path + "-wal").readText()).isEqualTo("wal")
+        assertThat(File(photos, "p.jpg").readText()).isEqualTo("orig")
+        assertThat(File(photos, "r.jpg").exists()).isFalse()
+        assertThat(pending.exists()).isFalse()
+        assertThat(PendingRestore.settingsImportFile(ctx).exists()).isFalse()
+    }
 }

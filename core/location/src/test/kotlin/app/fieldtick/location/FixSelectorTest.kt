@@ -43,3 +43,19 @@ class FixSelectorTest {
         assertThat(s.current).isNull()
     }
 }
+
+class FixSelectorAgeingTest {
+    @Test fun `slowly worsening fixes keep updating every second`() {
+        val s = FixSelector(staleAfterMs = 5_000, accuracySlackM = 2f, degradeMps = 2f)
+        s.offer(fixAt(0.0, acc = 4f))
+        assertThat(s.offer(fixAt(1.0, acc = 6.5f))).isTrue()
+        assertThat(s.offer(fixAt(2.0, acc = 9f))).isTrue()
+        assertThat(s.offer(fixAt(3.0, acc = 12f))).isTrue()
+    }
+
+    @Test fun `much worse fix still rejected while current is fresh`() {
+        val s = FixSelector(degradeMps = 2f)
+        s.offer(fixAt(0.0, acc = 4f))
+        assertThat(s.offer(fixAt(1.0, acc = 20f))).isFalse()
+    }
+}

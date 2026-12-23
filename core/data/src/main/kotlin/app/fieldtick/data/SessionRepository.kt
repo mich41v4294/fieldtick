@@ -85,9 +85,14 @@ class SessionRepository internal constructor(
      * `endWallMs` that is not the active one gets its stats recomputed from stored samples and is closed
      * at its last sample time (or start time if empty). Returns the recovered session ids.
      */
-    suspend fun recoverUnfinished(): List<Long> = withContext(io) {
+    suspend fun recoverUnfinished(): List<Long> = startMutex.withLock {
+        withContext(io) { recoverUnfinishedLocked() }
+    }
+
+    private suspend fun recoverUnfinishedLocked(): List<Long> {
+        // Under startMutex: a session being started concurrently is either fully active or not yet inserted.
         val activeId = _active.value?.sessionId
-        sessions.unfinished().filter { it.id != activeId }.map { s ->
+        return sessions.unfinished().filter { it.id != activeId }.map { s ->
             recomputeStats(s.id)
             val end = sampleDao.lastWallMs(s.id) ?: s.startWallMs
             db.withTransaction {
@@ -115,8 +120,10 @@ class SessionRepository internal constructor(
                 if (p.doseRateMicroSvH.isFinite()) maxDose = max(maxDose, p.doseRateMicroSvH)
                 if (p.cps.isFinite()) maxCps = max(maxCps, p.cps)
                 prev?.let { q ->
-                    val dt = p.elapsedMs - q.elapsedMs
-                    if (dt in 1..recorderConfig.maxDoseGapMs) dose += (q.doseRateMicroSvH + p.doseRateMicroSvH) / 2 * dt / 3_600_000.0
+                    dose += SessionMath.doseIncrement(
+                        q.elapsedMs, q.wallMs, q.doseRateMicroSvH, p.elapsedMs, p.wallMs, p.doseRateMicroSvH,
+                        recorderConfig.maxDoseGapMs,
+                    )
                 }
                 prev = p
                 if (p.lat != null && p.lon != null) {
@@ -197,9 +204,13 @@ class SessionRepository internal constructor(
         return true
     }
 
-    private fun bucketMs(fromMs: Long, toMs: Long, maxPoints: Int): Long {
-        val span = (toMs - fromMs).coerceAtLeast(1)
-        return ((span + maxPoints - 1) / maxPoints.coerceAtLeast(1)).coerceAtLeast(1)
+    /** Bucket width so that bucket indices over the inclusive range [fromMs, toMs] stay < maxPoints. */
+    internal fun bucketMs(fromMs: Long, toMs: Long, maxPoints: Int): Long {
+        val n = maxPoints.coerceAtLeast(1).toLong()
+        val diff = toMs - fromMs
+        // Inclusive span; saturate on overflow (e.g. toMs = Long.MAX_VALUE).
+        val span = if (diff < 0 || diff == Long.MAX_VALUE) Long.MAX_VALUE else diff + 1
+        return (span / n + if (span % n != 0L) 1 else 0).coerceAtLeast(1)
     }
 
     internal companion object {

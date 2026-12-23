@@ -162,10 +162,30 @@ interface FindDao {
     suspend fun unlinkSpectrum(spectrumId: Long)
 
     @Query("UPDATE finds SET rockMeasurementId = :rockId WHERE id = :findId")
-    suspend fun linkRock(findId: Long, rockId: Long)
+    suspend fun setRockLink(findId: Long, rockId: Long)
+
+    @Query("UPDATE finds SET rockMeasurementId = NULL WHERE rockMeasurementId = :rockId AND id <> :findId")
+    suspend fun unlinkRockFromOthers(rockId: Long, findId: Long)
 
     @Query("UPDATE finds SET spectrumId = :spectrumId WHERE id = :findId")
-    suspend fun linkSpectrum(findId: Long, spectrumId: Long)
+    suspend fun setSpectrumLink(findId: Long, spectrumId: Long)
+
+    @Query("UPDATE finds SET spectrumId = NULL WHERE spectrumId = :spectrumId AND id <> :findId")
+    suspend fun unlinkSpectrumFromOthers(spectrumId: Long, findId: Long)
+
+    /** Makes [rockId] the primary measurement of [findId] only (call inside a transaction). */
+    @Transaction
+    suspend fun linkRock(findId: Long, rockId: Long) {
+        unlinkRockFromOthers(rockId, findId)
+        setRockLink(findId, rockId)
+    }
+
+    /** Makes [spectrumId] the spectrum of [findId] only. */
+    @Transaction
+    suspend fun linkSpectrum(findId: Long, spectrumId: Long) {
+        unlinkSpectrumFromOthers(spectrumId, findId)
+        setSpectrumLink(findId, spectrumId)
+    }
 
     @Query("SELECT COUNT(*) FROM finds") suspend fun count(): Int
 }
@@ -203,6 +223,9 @@ interface SpectrumDao {
     @Query("SELECT * FROM spectra WHERE id = :id") suspend fun get(id: Long): SpectrumSnapshot?
     @Query("DELETE FROM spectra WHERE id = :id") suspend fun delete(id: Long): Int
     @Query("SELECT id FROM spectra WHERE findId = :findId") suspend fun idsForFind(findId: Long): List<Long>
+
+    /** The owning find of a spectrum (null if unowned or missing). */
+    @Query("SELECT findId FROM spectra WHERE id = :id") suspend fun findIdOf(id: Long): Long?
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,

@@ -92,9 +92,16 @@ class FindRepository internal constructor(
             val rocks = db.rockDao()
             val spectra = db.spectrumDao()
             rocks.deleteForFind(find.id)
-            find.rockMeasurementId?.let { rocks.delete(it) }
+            // Linked rows owned by another find (re-attached) survive; unowned ones belong to this find.
+            find.rockMeasurementId?.let { id ->
+                val r = rocks.get(id)
+                if (r != null && (r.findId == null || r.findId == find.id)) rocks.delete(id)
+            }
             spectra.idsForFind(find.id).forEach { spectra.delete(it) }
-            find.spectrumId?.let { spectra.delete(it) }
+            find.spectrumId?.let { id ->
+                val sp = spectra.findIdOf(id)
+                if (sp == null || sp == find.id) spectra.delete(id)
+            }
             db.findDao().delete(find.id)
             return find.photoPaths
         }

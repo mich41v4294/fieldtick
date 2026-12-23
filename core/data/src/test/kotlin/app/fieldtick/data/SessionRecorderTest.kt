@@ -145,4 +145,44 @@ class SessionRecorderTest {
         assertThat(g.sessions.observeChart(rec.sessionId, T0, T0 + 600_000, 100).first()).isEqualTo(chart)
         assertThat(g.sessions.observeSessions().first().single().session.sampleCount).isEqualTo(1200)
     }
+
+    @Test fun nonFiniteReadingsAreDroppedAndDoNotPoisonTheSession() = runBlocking<Unit> {
+        val rec = start()
+        rec.append(sample(0.0, dose = 1.0), fix(0.0))
+        rec.append(sample(0.5, dose = Double.NaN), fix(0.5))
+        rec.append(sample(1.0, cps = Double.POSITIVE_INFINITY), null)
+        rec.append(sample(1.0).copy(cpsErrPct = Double.NaN, doseRateErrPct = Double.NaN), fix(1.0).copy(accuracyM = Float.NaN))
+        rec.append(sample(2.0, dose = 1.0), fix(2.0))
+        rec.finish()
+        val s = g.db.sessionDao().get(rec.sessionId)!!
+        assertThat(s.sampleCount).isEqualTo(3)
+        assertThat(s.sessionDoseMicroSv.isFinite()).isTrue()
+        assertThat(rec.stats.value.droppedInvalid).isEqualTo(2)
+        val rows = g.db.sampleDao().all(rec.sessionId)
+        assertThat(rows).hasSize(3)
+        assertThat(rows[1].cpsErrPct).isEqualTo(0.0)
+        assertThat(rows[1].accuracyM).isNull()
+    }
+
+    @Test fun batchedReadingsWithSameElapsedUseWallClockForDose() = runBlocking<Unit> {
+        val rec = start()
+        // 1 h of 1 µSv/h where each pair of readings shares one elapsed timestamp
+        var i = 0
+        while (i <= 7200) {
+            val base = sample(i * 0.5, dose = 1.0)
+            rec.append(base.copy(elapsedMs = E0 + (i / 2) * 1000L), null)
+            i++
+        }
+        rec.finish()
+        assertThat(g.db.sessionDao().get(rec.sessionId)!!.sessionDoseMicroSv).isWithin(0.01).of(1.0)
+    }
+
+    @Test fun bucketWidthKeepsPointCountWithinLimit() {
+        val r = g.sessions
+        for ((from, to, n) in listOf(Triple(0L, 999L, 10), Triple(0L, 1000L, 10), Triple(T0, T0 + 600_000, 600), Triple(0L, Long.MAX_VALUE, 600), Triple(5L, 5L, 100))) {
+            val b = r.bucketMs(from, to, n)
+            assertThat(b).isAtLeast(1)
+            assertThat((to - from) / b).isLessThan(n.toLong())
+        }
+    }
 }

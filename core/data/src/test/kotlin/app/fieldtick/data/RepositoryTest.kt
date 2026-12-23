@@ -129,4 +129,26 @@ class RepositoryTest {
         assertThat(kept.exists()).isTrue()
         assertThat(fresh.exists()).isTrue()
     }
+
+    @Test fun reattachingRockMovesLinkAndOldFindDeletionKeepsIt() = runBlocking<Unit> {
+        val a = g.finds.create(Find(wallMs = T0, name = "a"))
+        val b = g.finds.create(Find(wallMs = T0 + 1, name = "b"))
+        val rid = g.rocks.save(DaoTest.rock(findId = a, score = 5.0))
+        g.rocks.attachToFind(rid, b)
+        assertThat(g.finds.get(a)!!.rockMeasurementId).isNull()
+        assertThat(g.finds.get(b)!!.rockMeasurementId).isEqualTo(rid)
+        assertThat(g.finds.observeFinds(FindSort.SCORE).first().count { it.rock != null }).isEqualTo(1)
+        g.finds.delete(a)
+        assertThat(g.rocks.get(rid)).isNotNull()
+    }
+
+    @Test fun deletingFindKeepsSpectrumOwnedByAnotherFind() = runBlocking<Unit> {
+        val a = g.finds.create(Find(wallMs = T0))
+        val b = g.finds.create(Find(wallMs = T0 + 1))
+        val sid = g.spectra.save(DaoTest.spectrum(LongArray(8)).copy(findId = b))
+        // stale link on a pointing at b's spectrum (e.g. legacy data)
+        g.db.findDao().setSpectrumLink(a, sid)
+        g.finds.delete(a)
+        assertThat(g.spectra.get(sid)).isNotNull()
+    }
 }

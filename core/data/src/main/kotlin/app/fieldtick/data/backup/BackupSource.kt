@@ -7,6 +7,8 @@ import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -65,6 +67,8 @@ class BackupSource internal constructor(
     private val io: CoroutineDispatcher,
     private val nowWallMs: () -> Long = System::currentTimeMillis,
 ) {
+    private val stageMutex = Mutex()
+
     /** Writes a backup zip (default: a timestamped file in [FileStore.backupsDir]). */
     suspend fun createBackup(target: File? = null): BackupArchive = withContext(io) {
         val now = nowWallMs()
@@ -94,26 +98,33 @@ class BackupSource internal constructor(
                 zip.write(settingsJson.toByteArray())
                 zip.closeEntry()
                 for (p in photos) {
-                    zip.putNextEntry(ZipEntry(PHOTOS_PREFIX + p.name).apply { time = p.lastModified() })
-                    p.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
+                    // A photo deleted while backing up is simply skipped (opened before its entry is written).
+                    val input = try { p.inputStream() } catch (_: java.io.FileNotFoundException) { continue }
+                    input.use {
+                        zip.putNextEntry(ZipEntry(PHOTOS_PREFIX + p.name).apply { time = p.lastModified() })
+                        it.copyTo(zip)
+                        zip.closeEntry()
+                    }
                 }
             }
             if (out.exists()) out.delete()
             if (!tmp.renameTo(out)) throw IOException("Cannot move backup into place: $out")
             BackupArchive(out, manifest)
         } finally {
+            File(out.path + ".part").delete()
             work.deleteRecursively()
         }
     }
 
     /** Validates [zip] and stages it for restore on next start. Returns its manifest. */
-    suspend fun stageRestore(zip: File): BackupManifest = withContext(io) {
-        zip.inputStream().use { stageFrom(it) }
+    suspend fun stageRestore(zip: File): BackupManifest = stageMutex.withLock {
+        withContext(io) { zip.inputStream().use { stageFrom(it) } }
     }
 
     /** Same as [stageRestore] for a stream (SAF document, Drive download). The stream is not closed. */
-    suspend fun stageRestore(input: InputStream): BackupManifest = withContext(io) { stageFrom(input) }
+    suspend fun stageRestore(input: InputStream): BackupManifest = stageMutex.withLock {
+        withContext(io) { stageFrom(input) }
+    }
 
     /** True if a validated restore is waiting for the next process start. */
     fun hasPendingRestore(): Boolean = PendingRestore.isPending(context)

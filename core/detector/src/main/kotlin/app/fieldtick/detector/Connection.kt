@@ -105,6 +105,9 @@ abstract class BaseDetectorConnection(
         private set
     @Volatile protected var abortReason: String? = null
         private set
+    /** Set by drivers once [DetectorCommand.PowerOff] went out: later commands fail with [DetectorStateException]. */
+    @Volatile protected var poweredOffByUser = false
+        private set
 
     final override val handshakeResult: HandshakeResult? get() = result
 
@@ -120,8 +123,12 @@ abstract class BaseDetectorConnection(
 
     protected fun checkUsable() {
         if (closed) throw DetectorStateException("connection closed")
+        if (poweredOffByUser) throw DetectorStateException("the detector was turned off from the app")
         abortReason?.let { throw DetectorLinkLostException(it) }
     }
+
+    /** Drivers call this after sending a power-off (acknowledged or not). */
+    protected fun markPoweredOff() { poweredOffByUser = true }
 
     final override suspend fun handshake(): HandshakeResult {
         checkUsable()
@@ -135,6 +142,7 @@ abstract class BaseDetectorConnection(
         checkUsable()
         val caps = result?.capabilities ?: throw DetectorStateException("${command.name} before handshake")
         if (!caps.supports(command)) throw UnsupportedCapabilityException(command.name, command.requires - caps.supported)
+        if (command is ConfirmableCommand && command.needsConfirmation && !command.confirmed) throw ConfirmationRequiredException(command.name)
         return try { perform(command) } catch (e: Throwable) { throw translate(e) }
     }
 

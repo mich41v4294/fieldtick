@@ -476,10 +476,11 @@ class SurveyEngineTest {
         val h = Harness(this)
         h.start()
         h.advance(5_000)
-        assertThat(h.sim.registers[Vsfr.SOUND_CTRL]).isEqualTo(CtrlBits.ALARMS_ONLY)
-        assertThat(h.sim.registers[Vsfr.VIBRO_CTRL]!! and CtrlBits.CLICKS).isEqualTo(0)
-        assertThat(h.sim.registers[Vsfr.SOUND_ON]).isEqualTo(1)
-        assertThat(h.sim.registers[Vsfr.VIBRO_ON]).isEqualTo(1)
+        // The driver writes only registers that differ: compare what the detector reports, factory values included.
+        assertThat(h.sim.readRegister(Vsfr.SOUND_CTRL)).isEqualTo(CtrlBits.ALARMS_ONLY)
+        assertThat(h.sim.readRegister(Vsfr.VIBRO_CTRL)!! and CtrlBits.CLICKS).isEqualTo(0)
+        assertThat(h.sim.readRegister(Vsfr.SOUND_ON)).isEqualTo(1)
+        assertThat(h.sim.readRegister(Vsfr.VIBRO_ON)).isEqualTo(1)
         // The simulator already holds 100 / 1000 µR/h (the driver writes only what differs): checked via the read-back.
         assertThat(h.state.device?.alarmRegisters?.doseRateLevel1MicroSvH).isEqualTo(1.0)
         assertThat(h.state.device?.alarmRegisters?.doseRateLevel2MicroSvH).isEqualTo(10.0)
@@ -493,9 +494,9 @@ class SurveyEngineTest {
         // Device controls.
         assertThat(h.engine.resetDeviceDose().isSuccess).isTrue()
         assertThat(h.sim.registers[Vsfr.DOSE_RESET]).isEqualTo(0)
-        assertThat(h.engine.setDeviceDisplay(brightness = 5, autoOffS = 30).isSuccess).isTrue()
-        assertThat(h.sim.registers[Vsfr.DISP_BRT]).isEqualTo(5)
-        assertThat(h.sim.registers[Vsfr.DISP_OFF_TIME]).isEqualTo(3)
+        assertThat(h.engine.setDeviceDisplay(brightness = 3, autoOffS = 30).isSuccess).isTrue()
+        assertThat(h.sim.readRegister(Vsfr.DISP_BRT)).isEqualTo(3)
+        assertThat(h.sim.readRegister(Vsfr.DISP_OFF_TIME)).isEqualTo(3)
         assertThat(h.engine.setDeviceDisplay(autoOffS = 7).isFailure).isTrue()
     }
 

@@ -45,6 +45,8 @@ private const val TALL = "w400dp-h2000dp-xhdpi"
 private const val VERY_TALL = "w400dp-h3000dp-xhdpi"
 private const val ROOT = "w400dp-h1300dp-xhdpi"
 private const val PHONE = "w412dp-h915dp-xhdpi"
+/** The detector screen with every section. */
+private const val DEVICE_TALL = "w400dp-h5200dp-xhdpi"
 
 /**
  * Screenshot tests for every screen and key states. Record with
@@ -195,11 +197,60 @@ class SettingsScreenshotTest {
     }
 
     // --- Device -----------------------------------------------------------------------------
-    @Config(qualifiers = VERY_TALL)
+    @Config(qualifiers = DEVICE_TALL)
     @Test fun device_en() = rule.shoot("device_en", curated = true) { DeviceScreen(Samples.device, NoDeviceActions) }
 
-    @Config(qualifiers = "cs-$VERY_TALL")
+    @Config(qualifiers = "cs-$DEVICE_TALL")
     @Test fun device_cs() = rule.shoot("device_cs") { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    @Config(qualifiers = "sk-$DEVICE_TALL")
+    @Test fun device_sk() = rule.shoot("device_sk") { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    @Config(qualifiers = DEVICE_TALL)
+    @Test fun device_glove_dark() = rule.shoot("device_glove_dark_en", curated = true, glove = true, dark = true) {
+        DeviceScreen(Samples.deviceDeveloper, NoDeviceActions)
+    }
+
+    @Config(qualifiers = VERY_TALL)
+    @Test fun device_legacy() = rule.shoot("device_legacy_en") { DeviceScreen(Samples.deviceLegacy, NoDeviceActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun device_restore_preview() = rule.shoot("device_restore_preview_en", curated = true, dialog = true) {
+        DeviceScreen(Samples.device.copy(restorePreview = Samples.restorePreview), NoDeviceActions)
+    }
+
+    @Config(qualifiers = "cs-$PHONE")
+    @Test fun device_restore_preview_cs() = rule.shoot("device_restore_preview_cs", dialog = true, before = {
+        onNodeWithText("Obnovit i energetickou kalibraci").performClick()
+    }) {
+        DeviceScreen(Samples.device.copy(restorePreview = Samples.restorePreview), NoDeviceActions)
+    }
+
+    @Config(qualifiers = PHONE)
+    @Test fun device_restore_result() = rule.shoot("device_restore_result_en", before = {
+        onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Settings restored: 2"))
+    }) { DeviceScreen(Samples.deviceRestored, NoDeviceActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun device_power_off_confirm() = rule.shoot("device_power_off_confirm_en", curated = true, dialog = true, before = {
+        clickAfterScroll(this, "Turn the detector off")
+    }) { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun device_alarm_level_dialog() = rule.shoot("device_alarm_level_dialog_en", dialog = true, idleAfterBefore = false, before = {
+        onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Count rate · level 1"))
+        mainClock.autoAdvance = false
+        onNodeWithText("Count rate · level 1").performClick()
+        repeat(5) { mainClock.advanceTimeBy(200); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+    }) { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun device_register_write_dialog() = rule.shoot("device_register_write_en", dialog = true, idleAfterBefore = false, before = {
+        onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Write a register"))
+        mainClock.autoAdvance = false
+        onNodeWithText("Write a register").performClick()
+        repeat(5) { mainClock.advanceTimeBy(200); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+    }) { DeviceScreen(Samples.deviceDeveloper, NoDeviceActions) }
 
     @Config(qualifiers = "cs-$PHONE")
     @Test fun device_pairing_cs() = rule.shoot("device_pairing_cs", curated = true) { DeviceScreen(Samples.devicePairing, NoDeviceActions) }

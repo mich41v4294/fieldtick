@@ -13,7 +13,19 @@ import app.fieldtick.settings.LastBackupUi
 import app.fieldtick.settings.CaptureFile
 import app.fieldtick.settings.DetectorIdentityUi
 import app.fieldtick.settings.DetectorSummary
+import app.fieldtick.settings.DeviceAlarmQuantity
+import app.fieldtick.settings.DeviceAlarmRangeUi
 import app.fieldtick.settings.DeviceControlsUi
+import app.fieldtick.settings.DeviceCountUnitUi
+import app.fieldtick.settings.DeviceDoseUnitUi
+import app.fieldtick.settings.DeviceFeatures
+import app.fieldtick.settings.DeviceOrientationUi
+import app.fieldtick.settings.DeviceRestorePreviewUi
+import app.fieldtick.settings.DeviceRestoreResultUi
+import app.fieldtick.settings.RegisterWriteUi
+import app.fieldtick.settings.RestoreRowAction
+import app.fieldtick.settings.RestoreRowStatus
+import app.fieldtick.settings.RestoreRowUi
 import app.fieldtick.settings.DeviceUiState
 import app.fieldtick.settings.DiagnosticsUiState
 import app.fieldtick.settings.FoundDetector
@@ -127,8 +139,66 @@ object Samples {
             vibrationOn = true,
             soundSignals = DeviceSignal.ALARMS_ONLY + DeviceSignal.CLICKS + DeviceSignal.BUTTONS,
             vibrationSignals = DeviceSignal.ALARMS_ONLY,
+            deviceAlarm1MicroSvH = 1.0, deviceAlarm2MicroSvH = 10.0,
+            doseAlarm1MicroSv = 9_999_999.99, doseAlarm2MicroSv = 9_999_999.99,
+            countAlarm1Cps = 20.0, countAlarm2Cps = 60.0,
+            displayOn = true, backlightOn = true, orientation = DeviceOrientationUi.AUTO,
+            doseUnit = DeviceDoseUnitUi.SIEVERT, countUnit = DeviceCountUnitUi.CPS, language = "en",
+            vendorValues = mapOf("SOUND_VOL" to "3", "LEDS_ON" to "true", "DISP_CONTR" to "7", "CPS_FILTER" to "1", "ALARM_MODE" to "0"),
         ),
         companionAssociated = false,
+        features = DeviceFeatures(
+            displayOffChoices = listOf(5, 10, 15, 30, 120, 300),
+            orientation = true, screenSwitch = true, backlightSwitch = true, alertSourceToggles = true,
+            alarmLevels = mapOf(
+                DeviceAlarmQuantity.DOSE_RATE to DeviceAlarmRangeUi(0.01, 400.0, 0.01),
+                DeviceAlarmQuantity.DOSE to DeviceAlarmRangeUi(0.01, 1e7, 0.01),
+                DeviceAlarmQuantity.COUNT_RATE to DeviceAlarmRangeUi(0.1, 50_000.0, 0.1),
+            ),
+            doseRateManagedByApp = true,
+            units = true, languages = listOf("en", "ru"),
+            backup = true, calibrationRestore = true, powerOff = true, registerWrite = true,
+        ),
+    )
+
+    /** The detector as the app showed it before capability gating (legacy controls only). */
+    val deviceLegacy = device.copy(features = DeviceFeatures())
+
+    val deviceDeveloper = device.copy(
+        developerMode = true,
+        lastRegisterWrite = RegisterWriteUi(0x0521, "SOUND_VOL", before = 3, written = 5, readBack = 5, verified = true),
+    )
+
+    val restorePreview = DeviceRestorePreviewUi(
+        source = "RC-110-000001",
+        takenAtWallMs = 1_797_000_000_000L,
+        rows = listOf(
+            RestoreRowUi("alarm.dose_rate.1", "1", "0.4", RestoreRowAction.WRITE),
+            RestoreRowUi("alarm.dose_rate.2", "10", "1.2", RestoreRowAction.WRITE),
+            RestoreRowUi("alarm.dose.1", "9999999.99", "9999999.99", RestoreRowAction.UNCHANGED),
+            RestoreRowUi("sound.sources", "BUTTONS,CLICKS,DOSE_RATE_ALARM_1", "DOSE_RATE_ALARM_1,DOSE_RATE_ALARM_2", RestoreRowAction.WRITE),
+            RestoreRowUi("sound.on", "true", "true", RestoreRowAction.UNCHANGED),
+            RestoreRowUi("display.brightness", "6", "3", RestoreRowAction.WRITE),
+            RestoreRowUi("display.auto_off_s", "15", "120", RestoreRowAction.WRITE),
+            RestoreRowUi("units.dose", "SIEVERT", "SIEVERT", RestoreRowAction.UNCHANGED),
+            RestoreRowUi("device.language", "en", "en", RestoreRowAction.UNCHANGED),
+            RestoreRowUi("alarm.count_rate.3", null, "100", RestoreRowAction.SKIP, note = "not supported by this detector"),
+        ),
+        calibrationOffered = true,
+        calibrationRows = listOf(
+            RestoreRowUi("calibration.a0", "5.5787", "5.61", RestoreRowAction.WRITE),
+            RestoreRowUi("calibration.a1", "2.3397", "2.3401", RestoreRowAction.WRITE),
+            RestoreRowUi("calibration.a2", "0.0003706", "0.0003706", RestoreRowAction.UNCHANGED),
+        ),
+    )
+
+    val deviceRestored = device.copy(
+        restoreResult = DeviceRestoreResultUi(listOf(
+            RestoreRowUi("display.brightness", "6", "3", RestoreRowAction.WRITE, RestoreRowStatus.WRITTEN),
+            RestoreRowUi("display.auto_off_s", "15", "120", RestoreRowAction.WRITE, RestoreRowStatus.WRITTEN),
+            RestoreRowUi("display.orientation", "AUTO", "LEFT", RestoreRowAction.WRITE, RestoreRowStatus.FAILED),
+            RestoreRowUi("alarm.count_rate.3", null, "100", RestoreRowAction.SKIP, RestoreRowStatus.SKIPPED),
+        )),
     )
 
     val devicePairing = DeviceUiState(

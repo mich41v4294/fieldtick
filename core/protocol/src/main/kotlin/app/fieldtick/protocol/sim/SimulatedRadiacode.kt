@@ -47,9 +47,27 @@ class SimulatedRadiacode(
     private val pending = mutableListOf<ByteArray>()
     private val spectrum = LongArray(1024)
     private var spectrumStartMs = startMs
+    /** Registers written over the link (unwritten settings read as 0 with RD_VIRT_SFR, as before). */
     val registers = HashMap<Int, Int>()
     var locatorBeeps = 0
         private set
+
+    /** DEVICE_ON = 0 was written: the simulator answers nothing any more. */
+    @Volatile var poweredOff = false
+        private set
+    /** Called after a power-off (wire it to the link: the radio goes away). */
+    var onPowerOff: (() -> Unit)? = null
+    /** False: the device switches off before replying to DEVICE_ON = 0 (seen on some units). */
+    var powerOffReplies = true
+    /** Fault injection: writes to these registers are refused (retcode 0). */
+    val rejectWrites: MutableSet<Int> = mutableSetOf()
+    /** Fault injection: writes to these registers are acknowledged but not kept (read-back mismatch). */
+    val ignoreWrites: MutableSet<Int> = mutableSetOf()
+    /** Energy calibration as last written with WR_VIRT_STRING ENERGY_CALIB (reported in spectra and CHN_TO_keV_*). */
+    var calibration: FloatArray = floatArrayOf(A0, A1, A2)
+        private set
+    /** Every WR_VIRT_SFR request as (id, value), for encoding assertions. */
+    val writeLog = ArrayList<Pair<Int, Int?>>()
 
     /** Fault injection: drop every Nth notification (0 = never). */
     var dropEveryNthNotification = 0
@@ -92,10 +110,21 @@ class SimulatedRadiacode(
     }
 
     private fun respond(body: ByteArray) {
+        if (poweredOff) return
         val r = ByteReader(body)
         val cmd = r.u16(); r.u8(); val seqByte = r.u8()
         val args = r.rest()
-        val payload = handle(cmd, args) ?: return
+        val payload = handle(cmd, args)
+        if (poweredOff) {
+            if (payload != null && powerOffReplies) send(cmd, seqByte, payload)
+            onPowerOff?.invoke()
+            return
+        }
+        if (payload == null) return
+        send(cmd, seqByte, payload)
+    }
+
+    private fun send(cmd: Int, seqByte: Int, payload: ByteArray) {
         val frameBody = ByteWriter().u16(cmd).u8(0).u8(seqByte).bytes(payload).toByteArray()
         val frame = ByteWriter().i32(frameBody.size).bytes(frameBody).toByteArray()
         val parts = Framing.chunk(frame, notifySize)
@@ -125,10 +154,17 @@ class SimulatedRadiacode(
         Cmd.WR_VIRT_SFR -> {
             val r = ByteReader(args)
             val id = r.i32()
-            val value = if (r.remaining >= 4) r.i32() else 0
-            registers[id] = value
-            if (id == Vsfr.PLAY_SIGNAL) locatorBeeps++
-            ok()
+            val hasValue = r.remaining >= 4
+            val value = if (hasValue) r.i32() else 0
+            writeLog += id to (if (hasValue) value else null)
+            if (!acceptWrite(id, value)) {
+                ByteWriter().i32(0).toByteArray()
+            } else {
+                if (id !in ignoreWrites) registers[id] = value
+                if (id == Vsfr.PLAY_SIGNAL) locatorBeeps++
+                if (id == Vsfr.DEVICE_ON && value == 0) poweredOff = true
+                ok()
+            }
         }
         Cmd.RD_VIRT_SFR -> ByteReader(args).i32().let { id ->
             // Unchanged for settings registers (unwritten = 0); defaults only for read-only diagnostics.
@@ -147,13 +183,18 @@ class SimulatedRadiacode(
         Cmd.WR_VIRT_STRING -> {
             val r = ByteReader(args)
             when (r.i32()) {
-                VS.SPECTRUM -> { spectrum.fill(0); spectrumStartMs = clockMs() }
+                VS.SPECTRUM -> { spectrum.fill(0); spectrumStartMs = clockMs(); ok() }
                 // cdump set_energy_calib: [u32 len = 12][f32 a0][f32 a1][f32 a2]; read back via CHN_TO_keV_A0..A2.
-                VS.ENERGY_CALIB -> if (r.remaining >= 16 && r.u32() == 12L) {
-                    registers[Vsfr.CHN_TO_keV_A0] = r.i32(); registers[Vsfr.CHN_TO_keV_A1] = r.i32(); registers[Vsfr.CHN_TO_keV_A2] = r.i32()
-                }
+                VS.ENERGY_CALIB -> if (r.remaining >= 16 && r.i32() == 12) {
+                    calibration = floatArrayOf(r.f32(), r.f32(), r.f32())
+                    // Register overrides (tests poke them) must not hide the new calibration.
+                    registers[Vsfr.CHN_TO_keV_A0] = calibration[0].toRawBits()
+                    registers[Vsfr.CHN_TO_keV_A1] = calibration[1].toRawBits()
+                    registers[Vsfr.CHN_TO_keV_A2] = calibration[2].toRawBits()
+                    ok()
+                } else ByteWriter().i32(0).toByteArray()
+                else -> ok()
             }
-            ok()
         }
         else -> ByteWriter().i32(0).toByteArray()
     }
@@ -173,13 +214,26 @@ class SimulatedRadiacode(
         VS.FW_DESCRIPTOR -> vs("SIMULATED FW DESCRIPTOR 4.$firmwareMinor".toByteArray(Charsets.US_ASCII))
         VS.SPECTRUM, VS.SPEC_ACCUM -> {
             advance()
-            vs(SpectrumDecoder.encodeV1((clockMs() - spectrumStartMs) / 1000, A0, A1, A2, spectrum))
+            vs(SpectrumDecoder.encodeV1((clockMs() - spectrumStartMs) / 1000, calibration[0], calibration[1], calibration[2], spectrum))
         }
         else -> ByteWriter().i32(0).i32(0).toByteArray()
     }
 
-    /** Register values for batch reads: written registers, else plausible diagnostics defaults. */
-    private fun registerValue(id: Int): Int? = registers[id] ?: when (id) {
+    /** What a batch read of [id] returns now: the written value, else the factory setting / diagnostic default. */
+    fun readRegister(id: Int): Int? = registerValue(id)
+
+    /** Writes a real device refuses: unknown and read-only registers, out-of-range documented values. */
+    private fun acceptWrite(id: Int, value: Int): Boolean {
+        if (id in rejectWrites) return false
+        val info = VsfrCatalog.byAddress(id) ?: return false
+        if (id in READ_ONLY || (id.toLong() and 0xFFFF_FFFFL) >= 0xC000L) return false
+        WRITE_RANGES[id]?.let { if (value !in it) return false }
+        if (info.type == SfrType.BOOL && id != Vsfr.DOSE_RESET && value !in 0..1) return false
+        return true
+    }
+
+    /** Register values for batch reads: written registers, else factory settings and plausible diagnostics. */
+    private fun registerValue(id: Int): Int? = registers[id] ?: FACTORY[id] ?: when (id) {
         Vsfr.VBIAS_mV -> 26_963
         Vsfr.SYS_MCU_TEMP -> 2_971
         Vsfr.SYS_MCU_VREF -> 2_093
@@ -190,9 +244,9 @@ class SimulatedRadiacode(
         Vsfr.DR_LEV1_uR_h -> 100
         Vsfr.DR_LEV2_uR_h -> 1000
         Vsfr.DISP_BRT -> 5
-        Vsfr.CHN_TO_keV_A0 -> A0.toRawBits()
-        Vsfr.CHN_TO_keV_A1 -> A1.toRawBits()
-        Vsfr.CHN_TO_keV_A2 -> A2.toRawBits()
+        Vsfr.CHN_TO_keV_A0 -> calibration[0].toRawBits()
+        Vsfr.CHN_TO_keV_A1 -> calibration[1].toRawBits()
+        Vsfr.CHN_TO_keV_A2 -> calibration[2].toRawBits()
         else -> if (VsfrCatalog.byAddress(id) != null) 0 else null
     }
 
@@ -342,6 +396,22 @@ class SimulatedRadiacode(
         )
         const val SIG_ID = "FieldTick simulator"
         private val DIAGNOSTIC_ONLY = setOf(Vsfr.VBIAS_mV, Vsfr.SYS_MCU_TEMP, Vsfr.SYS_MCU_VREF, Vsfr.SYS_FW_VER_BT)
+        /** Measurement outputs and calibration registers: written only through their own commands. */
+        private val READ_ONLY = setOf(
+            Vsfr.CPS, Vsfr.DR_uR_h, Vsfr.DS_uR, Vsfr.TEMP_degC, 0x8025, 0x8026, 0x8027, 0x8028, 0x8033, 0x8034, 0x8035,
+            Vsfr.CHN_TO_keV_A0, Vsfr.CHN_TO_keV_A1, Vsfr.CHN_TO_keV_A2,
+        )
+        private val WRITE_RANGES = mapOf(
+            Vsfr.DISP_BRT to 0..9, Vsfr.DISP_OFF_TIME to 0..5, Vsfr.DISP_DIR to 0..2, Vsfr.DEVICE_LANG to 0..1,
+        )
+        /** Factory settings as batch reads report them (single RD_VIRT_SFR keeps reading unwritten as 0). */
+        private val FACTORY = mapOf(
+            Vsfr.DISP_OFF_TIME to 1, Vsfr.DISP_ON to 1, Vsfr.DISP_BACKLT_ON to 1, Vsfr.DISP_DIR to 0, Vsfr.DISP_CONTR to 7,
+            Vsfr.SOUND_ON to 1, Vsfr.VIBRO_ON to 1, Vsfr.SOUND_CTRL to 0xFF, Vsfr.VIBRO_CTRL to 0xFC, Vsfr.SOUND_VOL to 3,
+            Vsfr.SOUND_BUTTON to 1, Vsfr.LEDS_ON to 1, Vsfr.ALARM_MODE to 0, Vsfr.CPS_FILTER to 1,
+            Vsfr.CR_LEV1_cp10s to 200, Vsfr.CR_LEV2_cp10s to 600, Vsfr.DS_LEV1_uR to 999_999_999, Vsfr.DS_LEV2_uR to 999_999_999,
+            Vsfr.DS_UNITS to 1, Vsfr.CR_UNITS to 0, Vsfr.DEVICE_LANG to 1, Vsfr.USE_nSv_h to 0,
+        )
         /** GET_SERIAL reply of the simulator, as displayed. */
         const val HW_SERIAL = "00350041-31335009"
         const val FRAME_MS = 500L

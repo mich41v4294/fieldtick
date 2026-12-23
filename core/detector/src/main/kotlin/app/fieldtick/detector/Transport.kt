@@ -80,6 +80,9 @@ interface PeripheralLink {
     val mtu: Int
     /** Sends one notification; payloads above `MTU − 3` are rejected, as on a real link. */
     fun notify(characteristic: UUID, payload: ByteArray)
+
+    /** The peripheral goes away (e.g. it was switched off): the central sees a disconnect. */
+    fun disconnect(reason: String) {}
 }
 
 /**
@@ -115,6 +118,8 @@ class LoopbackGattTransport(
                 if (enforceNotificationSize) require(payload.size <= mtu - 3) { "notification of ${payload.size} B exceeds MTU $mtu" }
                 inbound(InboundPacket(characteristic, payload.copyOf()))
             }
+
+            override fun disconnect(reason: String) = drop(reason)
         })
     }
 

@@ -289,8 +289,47 @@ class DetectorApiTest {
         val a = DeviceSettingsSnapshot(id, 0, linkedMapOf("cal.a0" to "1.0", "alarm.dr1" to "100"))
         val b = DeviceSettingsSnapshot(id, 1, linkedMapOf("cal.a0" to "0.0", "alarm.dr1" to "100", "new" to "x"))
         assertThat(a.diff(b)).containsExactly("cal.a0", "1.0" to "0.0", "new", null to "x")
-        assertThat(a.toText(includeSerial = false)).doesNotContain("S1")
-        assertThat(a.toText()).contains("serial=S1")
+        assertThat(a.toJson(includeSerial = false)).doesNotContain("S1")
+        assertThat(a.toJson()).contains("\"serial\": \"S1\"")
+        // Numbers compare numerically: "100" and "100.0" are the same setting.
+        assertThat(a.diff(a.copy(values = linkedMapOf("cal.a0" to "1", "alarm.dr1" to "100.0")))).isEmpty()
+    }
+
+    @Test
+    fun snapshotJsonKeepsTheStorageKey() {
+        // The hand-off matches the reconnected detector by storage key; drivers other than RadiaCode prefix the serial.
+        val id = DetectorIdentity("kc761", "KC", "KC761B", "ABC", emptyList(), storageKey = "kc761:ABC")
+        val back = DeviceSettingsSnapshot.fromJson(DeviceSettingsSnapshot(id, 5, mapOf(SettingKeys.SOUND_ON to "true")).toJson())
+        assertThat(back.identity.storageKey).isEqualTo("kc761:ABC")
+        assertThat(DeviceSettingsSnapshot.fromJson(DeviceSettingsSnapshot(id, 5, emptyMap()).toJson(includeSerial = false)).identity.storageKey).isEmpty()
+    }
+
+    @Test
+    fun legacyTextSnapshotsStillParse() {
+        val text = """
+            FieldTick detector settings snapshot
+            driver=radiacode
+            vendor=RadiaCode
+            model=RC-110
+            serial=RC-110-000001
+            storageKey=RC-110-000001
+            firmware.application=4.14 (Mar 1 2025)
+            takenAtWallMs=1700000000000
+            restorable=reg.DR_LEV1_uR_h
+            calibration=reg.CHN_TO_keV_A1
+            reg.DR_LEV1_uR_h=250 µR/h
+            reg.CHN_TO_keV_A1=2.4
+            raw:reg.DR_LEV1_uR_h=250
+        """.trimIndent()
+        val s = DeviceSettingsSnapshot.parse(text)!!
+        assertThat(s.identity.storageKey).isEqualTo("RC-110-000001")
+        assertThat(s.identity.applicationFirmware!!.version).isEqualTo("4.14")
+        assertThat(s.identity.applicationFirmware!!.build).isEqualTo("Mar 1 2025")
+        assertThat(s.values).containsExactly("reg.DR_LEV1_uR_h", "250 µR/h", "reg.CHN_TO_keV_A1", "2.4")
+        // Register values are vendor data: never restored, never treated as calibration.
+        assertThat(s.restorableKeys).isEmpty()
+        assertThat(s.calibrationKeys).isEmpty()
+        assertThat(DeviceSettingsSnapshot.parse("hello")).isNull()
     }
 }
 

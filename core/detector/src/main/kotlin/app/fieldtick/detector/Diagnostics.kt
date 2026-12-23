@@ -66,99 +66,87 @@ data class DetectorDiagnostics(
 
 /**
  * Detector-side settings worth keeping across a firmware update (the vendor warns calibration and
- * thresholds may reset): energy calibration, alarm levels, sound/vibration/display settings.
- * Values are kept as strings keyed by stable ids so any driver can fill it.
+ * thresholds may reset) and as a "backup detector settings" file: display, sound/vibration, alarm
+ * levels, units, language, energy calibration and read-only vendor values. Values are canonical
+ * strings under [SettingKeys] so any driver can fill it; [settings] is the typed view.
+ * Restore with [DetectorCommand.RestoreSettings]; store/share with [toJson] / [fromJson] (the only
+ * file format; [parse] also reads the pre-v1 text snapshots of early hand-off builds).
  */
 data class DeviceSettingsSnapshot(
     val identity: DetectorIdentity,
     val takenAtWallMs: Long,
     /** id → value, in display order. */
     val values: Map<String, String>,
-    /** id → exact raw value (driver format, e.g. register hex) for [DetectorCommand.RestoreSettings]; may be empty. */
-    val raw: Map<String, String> = emptyMap(),
-    /** Keys [DetectorCommand.RestoreSettings] can write back (thresholds, sound, display …). */
-    val restorableKeys: Set<String> = emptySet(),
-    /** Restorable keys that are energy calibration: need [Capability.CALIBRATION_WRITE] and an extra confirmation. */
-    val calibrationKeys: Set<String> = emptySet(),
 ) {
     /** Changes from this snapshot to [after] (id → old/new; null = absent). */
     fun diff(after: DeviceSettingsSnapshot): Map<String, Pair<String?, String?>> =
-        (values.keys + after.values.keys).filter { values[it] != after.values[it] }
+        (values.keys + after.values.keys).filter { !SettingsRestore.sameValue(it, values[it], after.values[it]) }
             .associateWith { values[it] to after.values[it] }
 
-    /** Plain-text export (stored locally / shared before an update). [fromText] reads back the full form. */
-    fun toText(includeSerial: Boolean = true): String = buildString {
-        appendLine(HEADER)
-        appendLine("driver=${identity.driverId}")
-        appendLine("vendor=${identity.vendor}")
-        appendLine("model=${identity.model}")
-        if (includeSerial) {
-            appendLine("serial=${identity.serial}")
-            appendLine("storageKey=${identity.storageKey}")
-        }
-        identity.firmware.forEach { appendLine("firmware.${it.id}=${it.version}${it.build?.let { b -> " ($b)" } ?: ""}") }
-        appendLine("takenAtWallMs=$takenAtWallMs")
-        if (restorableKeys.isNotEmpty()) appendLine("restorable=${restorableKeys.joinToString(",")}")
-        if (calibrationKeys.isNotEmpty()) appendLine("calibration=${calibrationKeys.joinToString(",")}")
-        values.forEach { (k, v) -> appendLine("$k=${v.oneLine()}") }
-        raw.forEach { (k, v) -> appendLine("$RAW$k=${v.oneLine()}") }
-    }
+    val settings: DetectorSettings get() = DetectorSettings.fromValues(values)
+
+    /** Keys a plain [DetectorCommand.RestoreSettings] writes back (groups in [SettingGroup.RESTORABLE]). */
+    val restorableKeys: Set<String> get() = values.keys.filterTo(LinkedHashSet()) { SettingKeys.groupOf(it) in SettingGroup.RESTORABLE }
+
+    /** Energy-calibration keys: restored only with `includeCalibration` + confirmation, same unit only. */
+    val calibrationKeys: Set<String> get() = values.keys.filterTo(LinkedHashSet()) { SettingKeys.groupOf(it) == SettingGroup.CALIBRATION }
+
+    /** JSON backup file ([SettingsJson]). Leave the serial out when sharing publicly. */
+    fun toJson(includeSerial: Boolean = true): String = SettingsJson.encode(this, includeSerial)
 
     companion object {
-        private const val HEADER = "FieldTick detector settings snapshot"
-        private const val RAW = "raw:"
-        private val META = setOf("driver", "vendor", "model", "serial", "storageKey", "takenAtWallMs", "restorable", "calibration")
-        private fun String.oneLine() = replace('\n', ' ').replace('\r', ' ')
+        /** Parses [toJson] output; IllegalArgumentException if it isn't a settings file. */
+        fun fromJson(text: String): DeviceSettingsSnapshot = SettingsJson.decode(text)
 
-        /** Parses [toText] output (with serial). Null when it isn't a snapshot or lacks the identity. */
-        fun fromText(text: String): DeviceSettingsSnapshot? {
-            val lines = text.lineSequence().map { it.trimEnd() }.filter { it.isNotEmpty() }.toList()
-            if (lines.firstOrNull() != HEADER) return null
-            val meta = HashMap<String, String>()
-            val values = LinkedHashMap<String, String>()
-            val raw = LinkedHashMap<String, String>()
-            val firmware = ArrayList<FirmwareComponent>()
-            for (l in lines.drop(1)) {
-                val i = l.indexOf('=')
-                if (i <= 0) continue
-                val k = l.substring(0, i)
-                val v = l.substring(i + 1)
-                when {
-                    k.startsWith(RAW) -> raw[k.removePrefix(RAW)] = v
-                    k.startsWith("firmware.") -> {
-                        val m = Regex("^(.*?)(?: \\((.*)\\))?$").find(v)
-                        firmware += FirmwareComponent(k.removePrefix("firmware."), m?.groupValues?.get(1) ?: v, m?.groupValues?.get(2)?.ifEmpty { null })
-                    }
-                    k in META -> meta[k] = v
-                    else -> values[k] = v
-                }
-            }
-            val driver = meta["driver"] ?: return null
-            val serial = meta["serial"] ?: return null
-            val identity = DetectorIdentity(
-                driverId = driver, vendor = meta["vendor"] ?: driver, model = meta["model"] ?: "", serial = serial,
-                firmware = firmware, storageKey = meta["storageKey"] ?: serial,
-            )
-            fun set(key: String) = meta[key]?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty()
-            return DeviceSettingsSnapshot(
-                identity, meta["takenAtWallMs"]?.toLongOrNull() ?: 0L, values, raw, set("restorable"), set("calibration"),
-            )
-        }
+        /**
+         * A settings file in any format FieldTick ever wrote: JSON v1, or the plain-text snapshot of the first
+         * hand-off builds (`FieldTick detector settings snapshot`, `reg.<REGISTER>` keys). Text snapshots only
+         * carry vendor (`reg.`) values, which are compared but never restored. Null when it is neither.
+         */
+        fun parse(text: String): DeviceSettingsSnapshot? =
+            runCatching { fromJson(text) }.getOrNull() ?: LegacySnapshotText.parse(text)
     }
 }
 
-/** What [DetectorCommand.RestoreSettings] did, per key. */
-data class RestoreReport(
-    /** Keys written (their device value differed). */
-    val written: List<String> = emptyList(),
-    /** Keys already equal on the device. */
-    val unchanged: List<String> = emptyList(),
-    /** Keys not restorable / unknown to the driver. */
-    val skipped: List<String> = emptyList(),
-    /** key → error message. */
-    val failed: Map<String, String> = emptyMap(),
-) {
-    val ok: Boolean get() = failed.isEmpty()
+/**
+ * Reader of the pre-v1 text snapshots (written only by the first vendor-app hand-off builds into
+ * `files/device-snapshots/` as `.txt`). Kept for pending hand-offs and backups that still hold one.
+ */
+internal object LegacySnapshotText {
+    const val HEADER = "FieldTick detector settings snapshot"
+    private const val RAW = "raw:"
+    private val META = setOf("driver", "vendor", "model", "serial", "storageKey", "takenAtWallMs", "restorable", "calibration")
+
+    fun parse(text: String): DeviceSettingsSnapshot? {
+        val lines = text.lineSequence().map { it.trimEnd() }.filter { it.isNotEmpty() }.toList()
+        if (lines.firstOrNull() != HEADER) return null
+        val meta = HashMap<String, String>()
+        val values = LinkedHashMap<String, String>()
+        val firmware = ArrayList<FirmwareComponent>()
+        for (l in lines.drop(1)) {
+            val i = l.indexOf('=')
+            if (i <= 0) continue
+            val k = l.substring(0, i)
+            val v = l.substring(i + 1)
+            when {
+                k.startsWith(RAW) -> Unit
+                k.startsWith("firmware.") -> {
+                    val m = Regex("^(.*?)(?: \\((.*)\\))?$").find(v)
+                    firmware += FirmwareComponent(k.removePrefix("firmware."), m?.groupValues?.get(1) ?: v, m?.groupValues?.get(2)?.ifEmpty { null })
+                }
+                k in META -> meta[k] = v
+                // Old keys were register names; keep them as read-only vendor values.
+                else -> values[if (k.startsWith(SettingKeys.VENDOR_PREFIX)) k else SettingKeys.VENDOR_PREFIX + k] = v
+            }
+        }
+        val driver = meta["driver"] ?: return null
+        val serial = meta["serial"] ?: return null
+        val identity = DetectorIdentity(
+            driverId = driver, vendor = meta["vendor"] ?: driver, model = meta["model"] ?: "", serial = serial,
+            firmware = firmware, storageKey = meta["storageKey"] ?: serial,
+        )
+        return DeviceSettingsSnapshot(identity, meta["takenAtWallMs"]?.toLongOrNull() ?: 0L, values)
+    }
 }
 
 /** Stable keys of [DiagnosticEntry]s shared by drivers, so the UI can localise their labels. */

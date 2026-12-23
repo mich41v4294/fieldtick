@@ -16,14 +16,12 @@ import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
@@ -32,8 +30,6 @@ import androidx.compose.material.icons.outlined.SignalCellularAlt1Bar
 import androidx.compose.material.icons.outlined.SignalCellularAlt2Bar
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Thermostat
-import androidx.compose.material.icons.outlined.TimerOff
-import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,8 +46,9 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -63,7 +60,6 @@ import app.fieldtick.settings.DeviceCommand
 import app.fieldtick.settings.DeviceUiState
 import app.fieldtick.settings.FoundDetector
 import app.fieldtick.settings.R
-import app.fieldtick.settings.components.ChoiceRow
 import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
@@ -72,14 +68,10 @@ import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
-import app.fieldtick.settings.components.SliderRow
-import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
-import app.fieldtick.settings.logic.DeviceSignal
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.SignalQuality
-import kotlin.math.roundToInt
 
 private enum class DeviceConfirm { RESET_DOSE, RESET_SPECTRUM, FORGET, RELEASE }
 
@@ -93,6 +85,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
     val connected = state.link == LinkState.CONNECTED
     val idle = connected && state.busy == null
     var confirm by rememberSaveable { mutableStateOf<DeviceConfirm?>(null) }
+    var dialog by remember { mutableStateOf<DeviceDialog?>(null) }
     val id = state.identity
 
     SettingsScaffold(
@@ -156,6 +149,35 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             }
         }
 
+        deviceDisplaySection(state, actions, idle) { dialog = it }
+        deviceSoundSection(state, actions, idle)
+        deviceAlarmsSection(state, idle) { dialog = it }
+        deviceUnitsSection(state, actions, idle)
+        deviceMeasurementSection(state)
+        deviceBackupSection(state, actions)
+
+        val f = state.features
+        if (f.doseReset || f.spectrumReset) group("reset", header = { stringResource(R.string.device_reset_header) }) {
+            if (f.doseReset) row {
+                NavRow(
+                    it, stringResource(R.string.device_reset_dose), onClick = { confirm = DeviceConfirm.RESET_DOSE },
+                    summary = stringResource(R.string.device_reset_dose_summary), leading = { RowIcon(Icons.Outlined.RestartAlt) },
+                    enabled = connected && state.busy == null, showChevron = false,
+                    trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                )
+            }
+            if (f.spectrumReset) row {
+                NavRow(
+                    it, stringResource(R.string.device_reset_spectrum), onClick = { confirm = DeviceConfirm.RESET_SPECTRUM },
+                    summary = stringResource(R.string.device_reset_spectrum_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                    enabled = connected && state.busy == null, showChevron = false,
+                    trailing = if (state.busy == DeviceCommand.RESET_SPECTRUM) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                )
+            }
+        }
+
+        devicePowerSection(state) { dialog = it }
+
         group("link", header = { stringResource(R.string.device_link_header) }) {
             row {
                 val rssi = state.rssiDbm
@@ -182,102 +204,6 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     it, Icons.Outlined.MonitorHeart, stringResource(R.string.device_last_data),
                     state.lastDataAgeMs?.let { a -> Fmt.secondsFromMs(a, locale) } ?: stringResource(R.string.value_unknown),
                     linkStateLabel(state.link),
-                )
-            }
-        }
-
-        val f = state.features
-        if (f.display) group("display", header = { stringResource(R.string.device_display_header) }, footer = { stringResource(R.string.device_readback_footer) }) {
-            val c = state.controls
-            f.brightnessLevels?.let { levels -> row {
-                val unknown = stringResource(R.string.value_unknown)
-                SliderRow(
-                    it, stringResource(R.string.device_brightness),
-                    value = (c.brightness ?: ((levels.first + levels.last) / 2)).toFloat(),
-                    valueRange = levels.first.toFloat()..levels.last.toFloat(), steps = (levels.last - levels.first - 1).coerceAtLeast(0),
-                    onValueChangeFinished = { v -> actions.onBrightnessChange(v.roundToInt()) },
-                    valueLabel = { v -> if (c.brightness == null) unknown else "${v.roundToInt()} / ${levels.last}" },
-                    enabled = idle && c.brightness != null,
-                    leading = { RowIcon(Icons.Outlined.BrightnessMedium) },
-                )
-            } }
-            if (f.displayOffChoices.isNotEmpty()) row {
-                ChoiceRow(
-                    it, stringResource(R.string.device_display_off),
-                    options = f.displayOffChoices,
-                    selected = c.displayOffSeconds ?: -1,
-                    onSelect = actions::onDisplayOffChange,
-                    label = { s -> stringResource(R.string.unit_seconds_short, s) },
-                    enabled = idle && c.displayOffSeconds != null,
-                    leading = { RowIcon(Icons.Outlined.TimerOff) },
-                )
-            }
-        }
-
-        if (f.sound || f.vibration || f.alertSources) group("sound", header = { stringResource(R.string.device_sound_header) }) {
-            val c = state.controls
-            if (f.sound) row {
-                SwitchRow(
-                    it, stringResource(R.string.device_sound), c.soundOn == true, actions::onDeviceSoundChange,
-                    summary = if (c.soundOn == null) stringResource(R.string.device_not_read) else null,
-                    enabled = idle && c.soundOn != null, leading = { RowIcon(Icons.Outlined.MusicNote) },
-                )
-            }
-            if (f.vibration) row {
-                SwitchRow(
-                    it, stringResource(R.string.device_vibration), c.vibrationOn == true, actions::onDeviceVibrationChange,
-                    summary = if (c.vibrationOn == null) stringResource(R.string.device_not_read) else null,
-                    enabled = idle && c.vibrationOn != null, leading = { RowIcon(Icons.Outlined.Vibration) },
-                )
-            }
-            if (f.alertSources && f.deviceAlarms) row {
-                val recommended = c.soundSignals == DeviceSignal.ALARMS_ONLY &&
-                    (c.vibrationSignals == null || c.vibrationSignals == DeviceSignal.ALARMS_ONLY)
-                ContentRow(
-                    it,
-                    leading = { RowIcon(Icons.Outlined.Campaign) },
-                    supporting = {
-                        Column {
-                            Text(stringResource(R.string.device_masks_sound, signalsSummary(c.soundSignals)))
-                            Text(stringResource(R.string.device_masks_vibration, signalsSummary(c.vibrationSignals)))
-                            Spacer(Modifier.size(8.dp))
-                            if (recommended) {
-                                Text(stringResource(R.string.device_masks_ok), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                            } else {
-                                FilledTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
-                                    Text(stringResource(R.string.device_masks_apply))
-                                }
-                            }
-                        }
-                    },
-                    trailing = if (state.busy == DeviceCommand.WRITE_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
-                ) { Text(stringResource(R.string.device_masks)) }
-            }
-            if (f.deviceAlarms) row {
-                NavRow(
-                    it, stringResource(R.string.device_read_settings), onClick = actions::onReadDeviceSettings,
-                    summary = stringResource(R.string.device_read_settings_summary),
-                    leading = { RowIcon(Icons.Outlined.SettingsBackupRestore) }, enabled = connected && state.busy == null, showChevron = false,
-                    trailing = if (state.busy == DeviceCommand.READ_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
-                )
-            }
-        }
-
-        if (f.doseReset || f.spectrumReset) group("reset", header = { stringResource(R.string.device_reset_header) }) {
-            if (f.doseReset) row {
-                NavRow(
-                    it, stringResource(R.string.device_reset_dose), onClick = { confirm = DeviceConfirm.RESET_DOSE },
-                    summary = stringResource(R.string.device_reset_dose_summary), leading = { RowIcon(Icons.Outlined.RestartAlt) },
-                    enabled = connected && state.busy == null, showChevron = false,
-                    trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
-                )
-            }
-            if (f.spectrumReset) row {
-                NavRow(
-                    it, stringResource(R.string.device_reset_spectrum), onClick = { confirm = DeviceConfirm.RESET_SPECTRUM },
-                    summary = stringResource(R.string.device_reset_spectrum_summary), leading = { RowIcon(Icons.Outlined.Science) },
-                    enabled = connected && state.busy == null, showChevron = false,
-                    trailing = if (state.busy == DeviceCommand.RESET_SPECTRUM) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 )
             }
         }
@@ -329,7 +255,12 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 )
             }
         }
+
+        deviceDeveloperSection(state) { dialog = it }
     }
+
+    DeviceSettingsDialog(dialog, state, actions) { dialog = null }
+    state.restorePreview?.let { p -> RestorePreviewDialog(p, actions::onConfirmRestore, actions::onDismissRestore) }
 
     when (confirm) {
         DeviceConfirm.RESET_DOSE -> ConfirmDialog(
@@ -542,21 +473,3 @@ private fun signalQualityLabel(q: SignalQuality): String = stringResource(
         SignalQuality.WEAK -> R.string.signal_weak
     },
 )
-
-@Composable
-private fun signalsSummary(signals: Set<DeviceSignal>?): String = when {
-    signals == null -> stringResource(R.string.device_not_read)
-    signals.isEmpty() -> stringResource(R.string.device_masks_nothing)
-    signals == DeviceSignal.ALARMS_ONLY -> stringResource(R.string.device_masks_alarms_only)
-    else -> {
-        val parts = buildList {
-            if (DeviceSignal.CLICKS in signals) add(stringResource(R.string.device_signal_clicks))
-            if (DeviceSignal.BUTTONS in signals) add(stringResource(R.string.device_signal_buttons))
-            val alarms = signals.count { it.isAlarm }
-            if (alarms == DeviceSignal.ALARMS_ONLY.size) add(stringResource(R.string.device_signal_all_alarms))
-            else if (alarms > 0) add(stringResource(R.string.device_signal_some_alarms, alarms, DeviceSignal.ALARMS_ONLY.size))
-            else add(stringResource(R.string.device_signal_no_alarms))
-        }
-        parts.joinToString(", ")
-    }
-}

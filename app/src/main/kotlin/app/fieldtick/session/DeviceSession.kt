@@ -530,6 +530,7 @@ class DeviceSession(
                 log("link: ${e.kind.name.lowercase()}: ${e.message}")
             }
             is DetectorEvent.Pulses -> updateIf(gen) { it.copy(recordCounts = it.recordCounts.inc(key)) }
+            is DetectorEvent.PoweredOffByUser -> log("detector switched off from the app (acknowledged: ${e.acknowledged})")
         }
     }
 

@@ -385,7 +385,7 @@ class RaysidConnection(
         identity = identity!!,
         takenAtWallMs = env.clock.wallMs(),
         values = buildMap {
-            put("calibration.kev_per_channel", "${RaysidProtocol.KEV_PER_CHANNEL}")
+            put("raysid.kev_per_channel", "${RaysidProtocol.KEV_PER_CHANNEL}")
             dis.forEach { (uuid, v) -> put("dis.${"%04x".format((uuid.mostSignificantBits ushr 32).toInt() and 0xFFFF)}", v) }
         },
     )

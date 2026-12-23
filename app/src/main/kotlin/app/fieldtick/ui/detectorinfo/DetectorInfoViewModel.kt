@@ -75,8 +75,8 @@ internal fun HandOffState.toReview(): HandOffReview? = if (!active && lastRestor
     firmwareAfter = firmwareAfter,
     changes = changes?.map { HandOffChange(it.key, it.before, it.after, it.restorable, it.calibration) },
     restoring = restoring,
-    restoredCount = lastRestore?.written?.size,
-    restoreFailures = lastRestore?.failed?.map { (k, v) -> "$k: $v" }.orEmpty(),
+    restoredCount = lastRestore?.written,
+    restoreFailures = lastRestore?.problems?.map { "${it.key}: ${it.message ?: it.status.name.lowercase()}" }.orEmpty(),
     error = error,
 )
 

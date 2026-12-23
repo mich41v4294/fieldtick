@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.SoundMode
+import app.fieldtick.settings.logic.DeviceSignal
 
 /**
  * Side effects requested by the settings screens. Every method has a no-op default so previews,
@@ -103,6 +104,31 @@ interface DeviceActions {
     fun onOpenDiagnostics() {}
     /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
     fun onOpenDetectorDetails() {}
+
+    // Detector-side settings (shown only when [DeviceUiState.features] allows them)
+    /** Switch the detector's screen on/off now. */
+    fun onDisplayPowerChange(on: Boolean) {}
+    fun onBacklightChange(on: Boolean) {}
+    fun onOrientationChange(orientation: DeviceOrientationUi) {}
+    /** New event sources; null = leave that one unchanged. */
+    fun onDeviceSignalsChange(sound: Set<DeviceSignal>?, vibration: Set<DeviceSignal>?) {}
+    /** A detector alarm level in app units (µSv/h, µSv, cps); the UI already validated it. */
+    fun onDeviceAlarmLevelChange(quantity: DeviceAlarmQuantity, level: Int, value: Double) {}
+    fun onDeviceDoseUnitChange(unit: DeviceDoseUnitUi) {}
+    fun onDeviceCountUnitChange(unit: DeviceCountUnitUi) {}
+    fun onDeviceLanguageChange(language: String) {}
+    /** The user confirmed turning the detector off (the dialog explained it can't be turned on remotely). */
+    fun onPowerOff() {}
+    /** Save the detector's settings as a JSON file (share sheet / SAF). */
+    fun onExportDeviceSettings() {}
+    /** Pick a settings file; the host reads it and fills [DeviceUiState.restorePreview]. */
+    fun onImportDeviceSettings() {}
+    /** Restore the previewed file; [includeCalibration] only after the extra confirmation. */
+    fun onConfirmRestore(includeCalibration: Boolean) {}
+    fun onDismissRestore() {}
+    fun onDismissRestoreResult() {}
+    /** Developer mode: write a raw register (the user confirmed the risk in the dialog). */
+    fun onWriteRegister(address: Long, value: Long) {}
 }
 
 /** Diagnostics screen side effects. */

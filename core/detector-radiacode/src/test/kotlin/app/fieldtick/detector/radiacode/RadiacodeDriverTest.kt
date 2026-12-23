@@ -6,6 +6,9 @@ import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DeviceAlarmKind
 import app.fieldtick.detector.DeviceAlarmSettings
+import app.fieldtick.detector.DeviceSettingsSnapshot
+import app.fieldtick.detector.RestoreStatus
+import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DriverEnvironment
@@ -107,8 +110,9 @@ class RadiacodeDriverTest {
         assertThat(written.doseRateLevelsMicroSvH).containsExactly(0.5, 5.0).inOrder()
         assertThat(written.vibrationSources).containsExactly(AlertSource.DOSE_RATE_ALARM_1) // clicks never vibrate
         val after = c.execute(DetectorCommand.ReadSettingsSnapshot)
-        assertThat(before.diff(after).keys).containsAtLeast("reg.DR_LEV1_uR_h", "reg.DR_LEV2_uR_h", "reg.SOUND_CTRL")
-        assertThat(after.values["reg.CHN_TO_keV_A1"]).startsWith("2.34")
+        assertThat(before.diff(after).keys).containsAtLeast("alarm.dose_rate.1", "alarm.dose_rate.2", "sound.sources")
+        assertThat(after.values["calibration.a1"]).startsWith("2.3396")
+        assertThat(after.values["reg.SOUND_VOL"]).isEqualTo("3")
     }
 
     @Test
@@ -153,12 +157,11 @@ class RadiacodeDriverTest {
         d.sim.registers[Vsfr.DR_LEV1_uR_h] = 250
         d.sim.registers[Vsfr.SOUND_CTRL] = 0b1111_1100
         val before = c.execute(DetectorCommand.ReadSettingsSnapshot)
-        assertThat(before.raw["reg.DR_LEV1_uR_h"]).isEqualTo("250")
-        assertThat(before.calibrationKeys).containsExactly("reg.CHN_TO_keV_A0", "reg.CHN_TO_keV_A1", "reg.CHN_TO_keV_A2")
-        assertThat(before.restorableKeys).doesNotContain("reg.DISP_ON")
-        // Persisted as text (files/device-snapshots) and read back after a process death.
-        val parsed = app.fieldtick.detector.DeviceSettingsSnapshot.fromText(before.toText())!!
-        assertThat(parsed.raw).isEqualTo(before.raw)
+        assertThat(before.values[SettingKeys.doseRateAlarm(1)]).isEqualTo("2.5")
+        assertThat(before.calibrationKeys).containsExactly(SettingKeys.calibration(0), SettingKeys.calibration(1), SettingKeys.calibration(2))
+        assertThat(before.restorableKeys).doesNotContain(SettingKeys.DISPLAY_ON)
+        // Persisted as JSON (files/device-snapshots) and read back after a process death.
+        val parsed = DeviceSettingsSnapshot.fromJson(before.toJson(includeSerial = true))
         assertThat(parsed.values).isEqualTo(before.values)
         assertThat(parsed.identity.storageKey).isEqualTo("RC-110-000001")
         assertThat(parsed.identity.applicationFirmware!!.build).isEqualTo("Oct 15 2026 10:18:57")
@@ -169,22 +172,21 @@ class RadiacodeDriverTest {
         d.sim.registers[Vsfr.CHN_TO_keV_A1] = 3.0f.toRawBits()
         val after = c.execute(DetectorCommand.ReadSettingsSnapshot)
         val diff = before.diff(after)
-        assertThat(diff.keys).containsAtLeast("reg.DR_LEV1_uR_h", "reg.SOUND_CTRL", "reg.CHN_TO_keV_A1")
+        assertThat(diff.keys).containsAtLeast(SettingKeys.doseRateAlarm(1), SettingKeys.SOUND_SOURCES, SettingKeys.calibration(1))
 
-        val settingsOnly = diff.keys - parsed.calibrationKeys
-        val r = c.execute(DetectorCommand.RestoreSettings(parsed, settingsOnly))
-        assertThat(r.written).containsExactly("reg.DR_LEV1_uR_h", "reg.SOUND_CTRL").inOrder()
-        assertThat(r.failed).isEmpty()
+        val r = c.execute(DetectorCommand.RestoreSettings(parsed))
+        assertThat(r.results.filter { it.status == RestoreStatus.WRITTEN }.map { it.key })
+            .containsExactly(SettingKeys.doseRateAlarm(1), SettingKeys.SOUND_SOURCES).inOrder()
+        assertThat(r.ok).isTrue()
         assertThat(d.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(250)
         assertThat(d.sim.registers[Vsfr.CHN_TO_keV_A1]).isEqualTo(3.0f.toRawBits()) // untouched without the extra confirm
 
-        val cal = c.execute(DetectorCommand.RestoreSettings(parsed, parsed.calibrationKeys))
-        assertThat(cal.failed).isEmpty()
-        assertThat(cal.written).contains("reg.CHN_TO_keV_A1")
+        val cal = c.execute(DetectorCommand.RestoreSettings(parsed, includeCalibration = true, confirmCalibration = true))
+        assertThat(cal.ok).isTrue()
+        assertThat(cal.results.single { it.key == SettingKeys.calibration(1) }.status).isEqualTo(RestoreStatus.WRITTEN)
         assertThat(c.execute(DetectorCommand.ReadSettingsSnapshot).diff(before)).isEmpty()
-        val again = c.execute(DetectorCommand.RestoreSettings(parsed, parsed.restorableKeys + "reg.UNKNOWN"))
-        assertThat(again.written).isEmpty()
-        assertThat(again.skipped).contains("reg.UNKNOWN")
+        val again = c.execute(DetectorCommand.RestoreSettings(parsed, includeCalibration = true, confirmCalibration = true))
+        assertThat(again.written).isEqualTo(0)
     }
 
     @Test

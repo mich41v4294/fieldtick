@@ -160,7 +160,8 @@ class CapabilityGatingTest {
         assertThat(SpectrumViewModel.isConnected(h.state)).isTrue()
         val ui = mapDeviceUiState(h.state, null, app.fieldtick.ui.device.DeviceLocal(), ScanUiState(), null, true, TextResolver { _, _ -> "" })
         assertThat(ui.features.brightnessLevels).isEqualTo(0..9)
-        assertThat(ui.features.displayOffChoices).containsExactly(5, 10, 15, 30).inOrder()
+        // From the detector's own configuration ([DeviceParams] VSFR_DISP_OFF_TIME), not a hard-coded list.
+        assertThat(ui.features.displayOffChoices).containsExactly(5, 10, 15, 30, 120, 300).inOrder()
         assertThat(ui.features.deviceAlarms).isTrue()
         assertThat(h.engine.readSpectrum().isSuccess).isTrue()
     }

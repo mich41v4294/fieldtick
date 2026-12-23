@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_orientation">Orientace displeje</string>
+    <string name="device_orientation_auto">Automaticky</string>
+    <string name="device_orientation_right">Vpravo</string>
+    <string name="device_orientation_left">Vlevo</string>
+    <string name="device_screen_on">Displej zapnutý</string>
+    <string name="device_backlight">Podsvícení</string>
+    <string name="device_screen_on_summary">Přepne hned; automatické vypnutí detektoru platí dál</string>
+
+    <string name="device_clicks">Cvakání</string>
+    <string name="device_clicks_summary">Cvaknutí za každou zachycenou částici</string>
+    <string name="device_button_sounds">Zvuk tlačítek</string>
+    <string name="device_alarm_beeps">Zvuk alarmů</string>
+    <string name="device_alarm_vibration">Vibrace alarmů</string>
+    <string name="device_masks_recommend">Doporučeno v terénu: cvakání vypnuto, alarmy zapnuty, aby byl detektor zticha, dokud nejde o něco důležitého.</string>
+    <string name="device_sound_sources">Co pípá</string>
+    <string name="device_vibration_sources">Co vibruje</string>
+    <string name="device_sources_count">%1$d z 8 událostí</string>
+
+    <string name="device_alarms_header">Alarmy v detektoru</string>
+    <string name="device_alarms_footer">Uložené v detektoru: pípá při nich sám, i když telefon není poblíž. Alarmy FieldTicku se nastavují v části Alarmy.</string>
+    <string name="device_alarm_level">%1$s · úroveň %2$d</string>
+    <string name="device_q_dose_rate">Dávkový příkon</string>
+    <string name="device_q_dose">Dávka</string>
+    <string name="device_q_count_rate">Četnost impulzů</string>
+    <string name="device_alarms_managed">Nastavuje se z prahů alarmů FieldTicku při každém připojení</string>
+    <string name="device_alarm_dialog_text">V jednotce, kterou ukazuje detektor. Úroveň 1 nesmí být nad úrovní 2.</string>
+    <string name="device_alarm_range">Detektor přijímá %1$s až %2$s %3$s</string>
+    <string name="device_alarm_positive">Musí být větší než nula</string>
+    <string name="device_alarm_above_l2">Vyšší než úroveň 2</string>
+    <string name="device_alarm_below_l1">Nižší než úroveň 1</string>
+
+    <string name="device_units_header">Jednotky a jazyk detektoru</string>
+    <string name="device_units_footer">Mění jen to, co detektor ukazuje na svém displeji. FieldTick ani uložené úrovně alarmů to neovlivní.</string>
+    <string name="device_dose_unit">Jednotka dávky</string>
+    <string name="device_count_unit">Jednotka četnosti</string>
+    <string name="device_language">Jazyk menu</string>
+
+    <string name="device_measurement_header">Měření</string>
+    <string name="device_vendor_footer">Význam těchto hodnot není zdokumentovaný, proto je FieldTick jen ukazuje, jak je přečte, a nikdy je nemění.</string>
+    <string name="device_vendor_value">Surová hodnota · jen ke čtení</string>
+    <string name="device_vendor_volume">Hlasitost</string>
+    <string name="device_vendor_leds">LED diody</string>
+    <string name="device_vendor_contrast">Kontrast</string>
+    <string name="device_vendor_cps_filter">Filtr četnosti</string>
+    <string name="device_vendor_raw_filter">Surový filtr</string>
+    <string name="device_vendor_alarm_mode">Režim alarmu</string>
+    <string name="device_vendor_nsv">Zobrazit nSv/h</string>
+    <string name="device_calibration_coef">Energetická kalibrace %1$s</string>
+
+    <string name="device_backup_header">Záloha nastavení detektoru</string>
+    <string name="device_backup_footer">Hodí se před aktualizací firmwaru, která může detektor vynulovat. Uloží se i energetická kalibrace, obnoví se ale jen na vaši žádost.</string>
+    <string name="device_backup_export">Uložit nastavení do souboru</string>
+    <string name="device_backup_export_summary">Displej, zvuk, alarmy, jednotky a kalibrace</string>
+    <string name="device_backup_restore">Obnovit ze souboru…</string>
+    <string name="device_backup_restore_summary">Každou změnu uvidíte dřív, než se cokoli zapíše</string>
+    <string name="device_restore_q">Obnovit nastavení detektoru?</string>
+    <string name="device_restore_source">Z %1$s, uloženo %2$s</string>
+    <string name="device_restore_skip">Přeskočeno</string>
+    <string name="device_restore_calibration">Obnovit i energetickou kalibraci</string>
+    <string name="device_restore_calibration_warning">Jen pokud detektor o kalibraci přišel. Špatná kalibrace posune všechny píky, takže izotopy budou určené chybně, dokud se detektor znovu nezkalibruje.</string>
+    <string name="device_restore_action">Obnovit (%1$d)</string>
+    <string name="device_restore_nothing">Není co měnit</string>
+    <string name="device_restore_done_title">Obnovená nastavení: %1$d</string>
+    <string name="device_restore_done_ok">Každá hodnota byla z detektoru přečtena zpět a sedí.</string>
+    <string name="device_restore_done_problems">Problémy: %1$d</string>
+    <string name="device_restore_failed">detektor ji odmítl</string>
+    <string name="device_restore_mismatch">přečte se zpět jinak</string>
+    <string name="device_restore_skipped">Neobnoveno (mimo rozsah nebo na tomto detektoru nelze): %1$d</string>
+
+    <string name="device_power_header">Napájení</string>
+    <string name="device_power_off">Vypnout detektor</string>
+    <string name="device_power_off_summary">Znovu zapnout ho jde jen jeho vlastním tlačítkem</string>
+    <string name="device_power_off_q">Vypnout detektor?</string>
+    <string name="device_power_off_text">Detektor se vypne a přestane měřit. FieldTick ani hodinky kvůli tomu nespustí alarm ztráty spojení a znovu se nepřipojí, dokud to neuděláte vy. Zapnout ho jde jen tlačítkem na detektoru.</string>
+    <string name="device_power_off_confirm">Vypnout</string>
+
+    <string name="device_developer_header">Pro vývojáře</string>
+    <string name="device_register_footer">Zapsat lze jen registry nastavení, které uvádí sám detektor; akce, kalibrace a systémové registry se odmítnou. Každý zápis se přečte zpět.</string>
+    <string name="device_register_write">Zapsat registr</string>
+    <string name="device_register_write_summary">Surová hodnota, pro zkoušení nezdokumentovaných nastavení</string>
+    <string name="device_register_dialog_text">Špatná hodnota může detektor rozladit, dokud ho neresetujete v oficiální aplikaci. Adresa šestnáctkově (0x0521), hodnota desítkově nebo šestnáctkově.</string>
+    <string name="device_register_address">Adresa</string>
+    <string name="device_register_value">Hodnota</string>
+    <string name="device_register_understand">Rozumím riziku</string>
+    <string name="device_register_write_action">Zapsat</string>
+    <string name="device_register_result">Předtím %1$s · zapsáno %2$s · čte se %3$s</string>
+    <string name="device_register_verified">Uloženo</string>
+    <string name="device_register_not_kept">Neuloženo</string>
+</resources>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Display -->
+    <string name="device_orientation">Screen orientation</string>
+    <string name="device_orientation_auto">Auto</string>
+    <string name="device_orientation_right">Right</string>
+    <string name="device_orientation_left">Left</string>
+    <string name="device_screen_on">Screen on</string>
+    <string name="device_backlight">Backlight</string>
+    <string name="device_screen_on_summary">Switches it now; the detector\'s own auto-off still applies</string>
+
+    <!-- Sound -->
+    <string name="device_clicks">Clicks</string>
+    <string name="device_clicks_summary">A tick for every detected particle</string>
+    <string name="device_button_sounds">Button sounds</string>
+    <string name="device_alarm_beeps">Alarm sounds</string>
+    <string name="device_alarm_vibration">Alarm vibration</string>
+    <string name="device_masks_recommend">Recommended in the field: clicks off, alarms on, so the detector stays quiet until it matters.</string>
+    <string name="device_sound_sources">What beeps</string>
+    <string name="device_vibration_sources">What vibrates</string>
+    <string name="device_sources_count">%1$d of 8 events</string>
+
+    <!-- Alarms on the detector -->
+    <string name="device_alarms_header">Alarms on the detector</string>
+    <string name="device_alarms_footer">Stored in the detector: it beeps at these on its own, even when the phone is away. FieldTick\'s alarms are set under Alarms.</string>
+    <string name="device_alarm_level">%1$s · level %2$d</string>
+    <string name="device_q_dose_rate">Dose rate</string>
+    <string name="device_q_dose">Dose</string>
+    <string name="device_q_count_rate">Count rate</string>
+    <string name="device_alarms_managed">Set from FieldTick\'s alarm thresholds on every connect</string>
+    <string name="device_alarm_dialog_text">In the unit the detector shows. Level 1 must not be above level 2.</string>
+    <string name="device_alarm_range">The detector accepts %1$s to %2$s %3$s</string>
+    <string name="device_alarm_positive">Must be above zero</string>
+    <string name="device_alarm_above_l2">Higher than level 2</string>
+    <string name="device_alarm_below_l1">Lower than level 1</string>
+
+    <!-- Units & language -->
+    <string name="device_units_header">Units and language on the detector</string>
+    <string name="device_units_footer">Only changes what the detector shows on its own screen. FieldTick and the stored alarm levels are not affected.</string>
+    <string name="device_dose_unit">Dose unit</string>
+    <string name="device_count_unit">Count-rate unit</string>
+    <string name="device_language">Menu language</string>
+
+    <!-- Measurement / vendor values -->
+    <string name="device_measurement_header">Measurement</string>
+    <string name="device_vendor_footer">The meaning of these values isn\'t documented, so FieldTick shows them as read but never changes them.</string>
+    <string name="device_vendor_value">Raw value · read only</string>
+    <string name="device_vendor_volume">Volume</string>
+    <string name="device_vendor_leds">LEDs</string>
+    <string name="device_vendor_contrast">Contrast</string>
+    <string name="device_vendor_cps_filter">Count-rate filter</string>
+    <string name="device_vendor_raw_filter">Raw filter</string>
+    <string name="device_vendor_alarm_mode">Alarm mode</string>
+    <string name="device_vendor_nsv">Show nSv/h</string>
+    <string name="device_calibration_coef">Energy calibration %1$s</string>
+
+    <!-- Backup & restore -->
+    <string name="device_backup_header">Back up detector settings</string>
+    <string name="device_backup_footer">Handy before a firmware update, which may reset the detector. The energy calibration is saved too, but only restored if you ask for it.</string>
+    <string name="device_backup_export">Save settings to a file</string>
+    <string name="device_backup_export_summary">Screen, sound, alarms, units and calibration</string>
+    <string name="device_backup_restore">Restore from a file…</string>
+    <string name="device_backup_restore_summary">You see every change before anything is written</string>
+    <string name="device_restore_q">Restore detector settings?</string>
+    <string name="device_restore_source">From %1$s, saved %2$s</string>
+    <string name="device_restore_skip">Skipped</string>
+    <string name="device_restore_calibration">Also restore the energy calibration</string>
+    <string name="device_restore_calibration_warning">Only if the detector lost its calibration. A wrong calibration shifts every peak, so isotopes are misidentified until the detector is recalibrated.</string>
+    <string name="device_restore_action">Restore (%1$d)</string>
+    <string name="device_restore_nothing">Nothing to change</string>
+    <string name="device_restore_done_title">Settings restored: %1$d</string>
+    <string name="device_restore_done_ok">Every value was read back from the detector and matches.</string>
+    <string name="device_restore_done_problems">Problems: %1$d</string>
+    <string name="device_restore_failed">the detector refused it</string>
+    <string name="device_restore_mismatch">reads back differently</string>
+    <string name="device_restore_skipped">Not restored (out of range or not on this detector): %1$d</string>
+
+    <!-- Power -->
+    <string name="device_power_header">Power</string>
+    <string name="device_power_off">Turn the detector off</string>
+    <string name="device_power_off_summary">It can only be turned on again with its own button</string>
+    <string name="device_power_off_q">Turn the detector off?</string>
+    <string name="device_power_off_text">The detector switches off and stops measuring. FieldTick and the watch will not raise a lost-connection alarm for this, and won\'t reconnect until you do. Turning it back on is only possible with the button on the detector.</string>
+    <string name="device_power_off_confirm">Turn off</string>
+
+    <!-- Developer -->
+    <string name="device_developer_header">Developer</string>
+    <string name="device_register_footer">Only settings registers listed by the detector itself can be written; actions, calibration and system registers are refused. Every write is read back.</string>
+    <string name="device_register_write">Write a register</string>
+    <string name="device_register_write_summary">Raw value, for testing undocumented settings</string>
+    <string name="device_register_dialog_text">A wrong value can misconfigure the detector until it is reset in the official app. Address in hex (0x0521), value in decimal or hex.</string>
+    <string name="device_register_address">Address</string>
+    <string name="device_register_value">Value</string>
+    <string name="device_register_understand">I understand the risk</string>
+    <string name="device_register_write_action">Write</string>
+    <string name="device_register_result">Before %1$s · wrote %2$s · reads %3$s</string>
+    <string name="device_register_verified">Kept</string>
+    <string name="device_register_not_kept">Not kept</string>
+</resources>

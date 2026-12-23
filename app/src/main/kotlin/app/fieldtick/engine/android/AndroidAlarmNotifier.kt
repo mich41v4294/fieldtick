@@ -24,7 +24,7 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
         )
         val n = NotificationCompat.Builder(context, FieldTickApp.CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_stat_radiation)
-            .setContentTitle(localizedTitle(level, title))
+            .setContentTitle(title) // already localised (EngineTexts)
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -37,19 +37,6 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
             .build()
         notifySafely(context, ALARM_NOTIF_ID, n)
     }
-
-    /** The engine's titles are English; the level decides the localised headline. */
-    private fun localizedTitle(level: AlarmLevel, fallback: String): String = runCatching {
-        context.getString(
-            when (level) {
-                AlarmLevel.CONNECTION_LOST -> R.string.ft_notif_alarm_lost
-                AlarmLevel.DANGER -> R.string.ft_notif_alarm_danger
-                AlarmLevel.WARNING -> R.string.ft_notif_alarm_warning
-                AlarmLevel.NOTICE -> R.string.ft_notif_alarm_notice
-                AlarmLevel.NONE -> R.string.ft_notif_alarm_normal
-            },
-        )
-    }.getOrDefault(fallback)
 
     override fun cancel() {
         NotificationManagerCompat.from(context).cancel(ALARM_NOTIF_ID)

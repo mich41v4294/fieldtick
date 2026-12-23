@@ -14,7 +14,7 @@ The simulator's walk scenario raises a hotspot roughly every 75 s. That is why m
 | `phone-02-onboarding-safety.png` | One-time safety note |
 | `phone-03-onboarding-checklist.png` | Setup checklist after granting Bluetooth, notification, location and battery permissions through the real system dialogs |
 | `phone-04-live-simulator.png` | Live screen right after "Try with simulator": hero reading, tiles, 5-min chart, floating toolbar |
-| `phone-05-live-hotspot-banner.png` | Hotspot: spiky hero, "Hot spot" alarm banner with Acknowledge, ×bg/σ tiles highlighted |
+| `phone-05-live-hotspot-banner.png` | Live screen scrolled down: the 5-min chart with three simulator hotspots crossing the ×10 and 1 µSv/h lines, and the Recording card with Stop. The file name is historical: the alarm banner itself is in `phone-24-czech-live.png` and `phone-25-sunlight-glove-mode.png`
 | `phone-06-live-background-capture.png` | "Set background" 60 s capture with countdown and running mean |
 | `phone-07-rock-measurement-result.png` | Rock measurement sheet result: ×bg, net cps, contact µSv/h, rank |
 | `phone-08-finds-list.png` | Finds leaderboard with sort chips; one rock find with a photo |

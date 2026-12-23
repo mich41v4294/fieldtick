@@ -22,8 +22,8 @@
     <string name="ft_settings_msg_restore_failed">Obnovení selhalo: %1$s</string>
     <string name="ft_settings_msg_schedule_failed">Automatické zálohy se nepodařilo změnit: %1$s</string>
     <string name="ft_settings_msg_export_done">Záloha uložena: měření %1$d, nálezy %2$d</string>
-    <string name="ft_settings_msg_export_failed">Export selhal: %1$s</string>
-    <string name="ft_settings_msg_import_failed">Import selhal: %1$s</string>
+    <string name="ft_settings_msg_export_failed">Uložení zálohy selhalo: %1$s</string>
+    <string name="ft_settings_msg_import_failed">Obnovení selhalo: %1$s</string>
 
     <string name="ft_settings_restart_title">Obnovení je připravené</string>
     <string name="ft_settings_restart_body">Záloha je zkontrolovaná a rozbalená. Aby se použila, musí se FieldTick restartovat; probíhající měření se ukončí. Když zvolíte Později, použije se při příštím spuštění aplikace.</string>
@@ -34,4 +34,10 @@
     <string name="ft_settings_watch_install_body">FieldTick není na Google Play, takže se aplikace pro hodinky instaluje z počítače:\n\n1. V hodinkách zapněte Možnosti pro vývojáře → Ladění ADB a Bezdrátové ladění.\n2. Bezdrátové ladění → Spárovat nové zařízení, pak v počítači: adb pair &lt;IP&gt;:&lt;port pro párování&gt; &lt;kód&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (port uvedený na obrazovce Bezdrátové ladění)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nAplikace v telefonu a v hodinkách musí být podepsané stejným klíčem, jinak spolu nemohou komunikovat.</string>
     <string name="ft_settings_ok">OK</string>
     <string name="ft_settings_test_alarm_watch">Zkušební alarm z FieldTicku</string>
+    <string name="ft_settings_msg_backup_cancelled">Zálohování zrušeno</string>
+    <string name="ft_settings_msg_share_failed">Zálohu se nepodařilo připravit: %1$s</string>
+    <string name="ft_settings_msg_folder_ready">Automatická záloha je nastavená. První záloha běží právě teď.</string>
+    <string name="ft_settings_msg_folder_backup_started">Zálohuje se do složky…</string>
+    <string name="ft_settings_share_title">Zálohovat FieldTick do…</string>
+    <string name="ft_settings_share_subject">Záloha FieldTick</string>
 </resources>

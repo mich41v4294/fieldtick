@@ -60,6 +60,11 @@
             </intent-filter>
         </service>
 
+        <!-- Share-sheet callback: records which app a backup ZIP was shared to (PendingIntent, not exported). -->
+        <receiver
+            android:name=".backup.BackupShareReceiver"
+            android:exported="false" />
+
         <service
             android:name=".wear.PhoneMessageService"
             android:exported="true">

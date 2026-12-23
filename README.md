@@ -47,7 +47,11 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - RadiaCode `.rctrk` track and spectrum XML, N42, CSV, GPX, KML, GeoJSON;
   - shareable "find cards";
   - coordinate blurring for public sharing.
-- **Backup:** to your own Google Drive (needs your own OAuth client, see below) or a local ZIP.
+- **Backup, no account setup:** one ZIP with sessions, finds, photos and settings.
+  - *Share backup…* hands it to any app: Google Drive, Nextcloud, e-mail.
+  - *Save to…* writes it to a file you pick (local storage or a cloud provider's folder).
+  - *Automatic backup* drops a new ZIP into a folder you pick, daily and/or after each session, and keeps the newest ones.
+  - A reminder appears when the last backup is getting old. *Restore from file…* works with files in Google Drive too.
 
 ## Safety notice
 
@@ -84,13 +88,15 @@ Steps:
 
 The app includes a **detector simulator**: during onboarding choose "Try with simulator", or enable it in Settings › Diagnostics. It works without hardware.
 
-### Optional: Google Drive backup
+### Optional: direct Google Drive sync (advanced)
 
-Create an OAuth client of type *Android* in your own Google Cloud project. Then add its client ID to `local.properties`:
+Backup works out of the box: Settings › Backup › *Share backup…* or *Save to…* lets you pick the Google Drive app (or any other), with no Google Cloud project or API setup.
+
+If you want FieldTick to upload to Drive by itself in the background, you can build it with your own OAuth client. Create an OAuth client of type *Android* in your own Google Cloud project. Then add its client ID to `local.properties`:
 ```properties
 fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 ```
-[`core/drive/src/main/res/raw/drive_setup_guide.md`](core/drive/src/main/res/raw/drive_setup_guide.md) has the step-by-step guide. Without a client ID the app builds normally and Drive backup shows as not configured.
+[`core/drive/src/main/res/raw/drive_setup_guide.md`](core/drive/src/main/res/raw/drive_setup_guide.md) has the step-by-step guide. Only builds with a client ID show the *Advanced: direct Google Drive sync* section in Settings › Backup; without one it is hidden and nothing else changes.
 
 ## Project layout
 
@@ -98,7 +104,7 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 |---|---|
 | `core/protocol` | RadiaCode BLE protocol, data decoding, simulator |
 | `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints) and the alarm engine |
-| `core/audio`, `core/data`, `core/location`, `core/export`, `core/drive` | Audio and speech, database and settings, GNSS, file formats, Drive backup |
+| `core/audio`, `core/data`, `core/location`, `core/export`, `core/drive` | Audio and speech, database and settings, GNSS, file formats, optional Drive sync |
 | `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
 | `feature/*` | Live, map, Žhavá místa viewer, sessions and finds, spectrum, settings |
 | `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |

@@ -97,9 +97,63 @@ enum class BackupStatus { IDLE, RUNNING, SUCCEEDED, FAILED }
 @Immutable
 data class BackupEntry(val id: String, val name: String, val createdWallMs: Long, val sizeBytes: Long)
 
+/** Where the last backup went. */
+enum class BackupTargetKind { SHARE, FILE, FOLDER, DRIVE }
+
+@Immutable
+data class LastBackupUi(
+    val wallMs: Long,
+    val sizeBytes: Long? = null,
+    val kind: BackupTargetKind,
+    /** App shared to ("Drive"), file or folder name; null = unknown. */
+    val label: String? = null,
+)
+
+/** A local backup task in progress (share, save, restore). */
+enum class LocalBackupTask { SHARE, SAVE, RESTORE }
+
+@Immutable
+data class BackupProgressUi(
+    val task: LocalBackupTask,
+    /** 0..1, null = indeterminate (building the ZIP). */
+    val progress: Float? = null,
+)
+
+/** Why automatic folder backup can't run. */
+enum class FolderIssue {
+    /** The picked folder's app doesn't let FieldTick create files there (typical for Google Drive). */
+    UNSUPPORTED,
+    ACCESS_LOST,
+    FAILED,
+}
+
+@Immutable
+data class FolderBackupUi(
+    val folderName: String,
+    val daily: Boolean = true,
+    val afterSession: Boolean = false,
+    val chargingOnly: Boolean = false,
+    val keep: Int = 10,
+    val lastRunWallMs: Long? = null,
+)
+
 @Immutable
 data class BackupUiState(
-    /** An OAuth client id is configured in this build; without it Drive can't be used. */
+    /** Most recent backup over all routes (share, file, folder, Drive). */
+    val last: LastBackupUi? = null,
+    /** Days since the last backup when a reminder is due; [REMINDER_NEVER] = no backup yet; null = no reminder. */
+    val reminderDays: Int? = null,
+    /** Remind after this many days without a backup (0 = off). */
+    val reminderAfterDays: Int = 7,
+    val progress: BackupProgressUi? = null,
+    /** Automatic folder backup; null = not set up. */
+    val folder: FolderBackupUi? = null,
+    /** Problem of the automatic folder backup (or of the folder just picked); null = fine. */
+    val folderIssue: FolderIssue? = null,
+    /** Name of the folder [folderIssue] is about (picked but refused), if known. */
+    val folderIssueName: String? = null,
+    val folderIssueDetail: String? = null,
+    /** An OAuth client id is configured in this build; only then the advanced Drive sync is offered. */
     val driveConfigured: Boolean = false,
     /** Connected Google account (email), null = not connected. */
     val account: String? = null,
@@ -108,10 +162,16 @@ data class BackupUiState(
     val lastError: String? = null,
     val backups: List<BackupEntry> = emptyList(),
     val loadingList: Boolean = false,
-    /** Local SAF export/import in progress. */
-    val localBusy: Boolean = false,
+    /** Drive: periodic backup enabled. */
     val autoBackup: Boolean = false,
-)
+) {
+    /** A local share/save/restore is running. */
+    val localBusy: Boolean get() = progress != null
+
+    companion object {
+        const val REMINDER_NEVER = -1
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Device

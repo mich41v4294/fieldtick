@@ -5,6 +5,9 @@ import android.net.Uri
 import app.fieldtick.audio.AnnouncerState
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.TtsEngineInfo
+import app.fieldtick.backup.FolderBackupConfig
+import app.fieldtick.backup.FolderCheck
+import app.fieldtick.backup.ShareableBackup
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.backup.BackupState
 import app.fieldtick.data.backup.RemoteBackup
@@ -72,6 +75,37 @@ class FakeLocalBackup : LocalBackupPort {
     val exported = mutableListOf<Uri>()
     val staged = mutableListOf<Uri>()
     var failure: Exception? = null
-    override suspend fun exportTo(uri: Uri): BackupManifest { failure?.let { throw it }; exported += uri; return TestManifest }
-    override suspend fun stageFrom(uri: Uri): BackupManifest { failure?.let { throw it }; staged += uri; return TestManifest }
+    var shares = 0
+    /** When set, share/save suspend here until completed (lets tests observe progress and cancel). */
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var folderCheck: FolderCheck = FolderCheck.Ok("Backups")
+    val released = mutableListOf<Uri>()
+    val schedules = mutableListOf<FolderBackupConfig>()
+    var runNowCalls = 0
+
+    override suspend fun exportTo(uri: Uri, onProgress: (Float?) -> Unit): BackupManifest {
+        failure?.let { throw it }
+        onProgress(0.5f)
+        gate?.await()
+        exported += uri
+        return TestManifest
+    }
+
+    override suspend fun stageFrom(uri: Uri, onProgress: (Float?) -> Unit): BackupManifest {
+        failure?.let { throw it }
+        staged += uri
+        return TestManifest
+    }
+
+    override suspend fun prepareShare(): ShareableBackup {
+        failure?.let { throw it }
+        gate?.await()
+        shares++
+        return ShareableBackup(java.io.File("FieldTick-backup-2026-12-23_1405-v0.1.0.zip"), 1234, TestManifest)
+    }
+
+    override suspend fun checkFolder(tree: Uri): FolderCheck = folderCheck
+    override fun releaseFolder(tree: Uri) { released += tree }
+    override fun applyFolderSchedule(config: FolderBackupConfig) { schedules += config }
+    override fun runFolderBackupNow() { runNowCalls++ }
 }

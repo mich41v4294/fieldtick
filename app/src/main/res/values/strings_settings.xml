@@ -26,8 +26,8 @@
     <string name="ft_settings_msg_restore_failed">Restore failed: %1$s</string>
     <string name="ft_settings_msg_schedule_failed">Could not change automatic backups: %1$s</string>
     <string name="ft_settings_msg_export_done">Backup saved: %1$d sessions, %2$d finds</string>
-    <string name="ft_settings_msg_export_failed">Export failed: %1$s</string>
-    <string name="ft_settings_msg_import_failed">Import failed: %1$s</string>
+    <string name="ft_settings_msg_export_failed">Saving the backup failed: %1$s</string>
+    <string name="ft_settings_msg_import_failed">Restore failed: %1$s</string>
 
     <!-- Restart after a restore -->
     <string name="ft_settings_restart_title">Restore ready</string>
@@ -40,4 +40,10 @@
     <string name="ft_settings_watch_install_body">FieldTick is not on Google Play, so the watch app is installed from a computer:\n\n1. On the watch, turn on Developer options → ADB debugging and Wireless debugging.\n2. Wireless debugging → Pair new device, then on the computer: adb pair &lt;IP&gt;:&lt;pairing port&gt; &lt;code&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (the port shown on the Wireless debugging screen)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nThe phone and watch apps must be signed with the same key, otherwise they cannot talk to each other.</string>
     <string name="ft_settings_ok">OK</string>
     <string name="ft_settings_test_alarm_watch">Test alarm from FieldTick</string>
+    <string name="ft_settings_msg_backup_cancelled">Backup cancelled</string>
+    <string name="ft_settings_msg_share_failed">Couldn\'t prepare the backup: %1$s</string>
+    <string name="ft_settings_msg_folder_ready">Automatic backup is set up. The first backup runs now.</string>
+    <string name="ft_settings_msg_folder_backup_started">Backing up to the folder…</string>
+    <string name="ft_settings_share_title">Back up FieldTick to…</string>
+    <string name="ft_settings_share_subject">FieldTick backup</string>
 </resources>

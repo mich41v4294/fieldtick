@@ -33,7 +33,23 @@ import app.fieldtick.model.AppSettings
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.SoundMode
 import app.fieldtick.session.Target
+import app.fieldtick.backup.BackupKind
+import app.fieldtick.backup.BackupPrefs
+import app.fieldtick.backup.BackupPrefsStore
+import app.fieldtick.backup.BackupReminders
+import app.fieldtick.backup.FolderBackupConfig
+import app.fieldtick.backup.FolderCheck
+import app.fieldtick.backup.FolderProblem
+import app.fieldtick.backup.ShareableBackup
+import app.fieldtick.drive.DriveClientConfig
+import app.fieldtick.drive.DriveConfig
 import app.fieldtick.settings.BackupEntry
+import app.fieldtick.settings.BackupProgressUi
+import app.fieldtick.settings.BackupTargetKind
+import app.fieldtick.settings.FolderBackupUi
+import app.fieldtick.settings.FolderIssue
+import app.fieldtick.settings.LastBackupUi
+import app.fieldtick.settings.LocalBackupTask
 import app.fieldtick.settings.BackupStatus
 import app.fieldtick.settings.BackupUiState
 import app.fieldtick.settings.DetectorSummary
@@ -57,6 +73,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -98,7 +115,10 @@ class SettingsViewModel(
         val probe: WatchProbeResult? = null,
         val backups: List<BackupEntry> = emptyList(),
         val loadingList: Boolean = false,
-        val localBusy: Boolean = false,
+        val progress: BackupProgressUi? = null,
+        /** A folder just picked for automatic backup that FieldTick can't write to. */
+        val folderPick: FolderCheck.Unsupported? = null,
+        val hasBackupData: Boolean = false,
         val setupIssues: Int = 0,
         val savedTarget: Target? = null,
         val engines: List<TtsEngineInfo> = emptyList(),
@@ -124,6 +144,14 @@ class SettingsViewModel(
     } ?: flowOf(null)
 
     private val ttsPort: TtsPort? by lazy { deps.tts?.invoke() }
+
+    private val _shareRequests = Channel<ShareableBackup>(Channel.BUFFERED)
+    /** A backup ZIP is ready: the route opens the share sheet. */
+    val shareRequests: Flow<ShareableBackup> = _shareRequests.receiveAsFlow()
+
+    /** Running share/save/restore; cancellable from the UI. */
+    private var localTask: kotlinx.coroutines.Job? = null
+    private var localTaskCancelled = false
     private var auditionStarted = false
 
     init {
@@ -179,6 +207,9 @@ class SettingsViewModel(
         }
     }
 
+    private val backupPrefsView: Flow<BackupPrefs?> =
+        deps.backupPrefs?.let { f -> f.map<BackupPrefs, BackupPrefs?> { it }.onStart { emit(null) }.catch { emit(null) } } ?: flowOf(null)
+
     private val offline: Flow<OfflineMapsSummary?> = deps.offlineMaps.onStart { emit(null) }.catch { emit(null) }
 
     private val ttsEngineSelected: Flow<String?> = deps.ttsEngine.onStart { emit(null) }.distinctUntilChanged()
@@ -187,14 +218,18 @@ class SettingsViewModel(
     val state: StateFlow<SettingsUiState?> = combine(
         combine(settingsView, surveyBits, local) { s, b, l -> Triple(s, b, l) },
         combine(announcerState, ttsEngineSelected) { a, e -> a to e },
-        backupView,
+        combine(backupView, backupPrefsView) { v, p -> v to p },
         offline,
-    ) { (settings, bits, l), (announcer, engine), backup, maps ->
+    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), maps ->
         SettingsUiState(
             settings = settings,
             tts = mapTts(announcer, l.engines, l.voices, engine, bits.audio, deps.canOpenRhVoice, deps.strings(R.string.ft_settings_tts_failed)),
             watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running),
-            backup = mapBackup(backup, deps.strings(R.string.ft_settings_google_account), LocalBits(l.backups, l.loadingList, l.localBusy)),
+            backup = mapBackup(
+                backup, deps.strings(R.string.ft_settings_google_account),
+                LocalBits(l.backups, l.loadingList, l.progress, l.folderPick, l.hasBackupData),
+                backupPrefs, deps.nowWallMs(),
+            ),
             detectorSummary = detectorSummary(bits.detector, l.savedTarget, deps.strings(R.string.ft_settings_detector_simulator)),
             setupIssues = l.setupIssues,
             offlineMaps = maps,
@@ -216,7 +251,8 @@ class SettingsViewModel(
         viewModelScope.launch {
             val missing = withContext(deps.io) { runCatching { deps.missingPermissions() }.getOrDefault(0) }
             val saved = withContext(deps.io) { runCatching { deps.savedTarget() }.getOrNull() }
-            local.update { it.copy(setupIssues = missing, savedTarget = saved) }
+            val hasData = deps.backupPrefs != null && withContext(deps.io) { runCatching { deps.hasBackupData() }.getOrDefault(false) }
+            local.update { it.copy(setupIssues = missing, savedTarget = saved, hasBackupData = hasData) }
         }
         probeWatch()
         if (deps.tts != null && ttsPort?.state?.value?.ready == true) queryTts()
@@ -438,38 +474,149 @@ class SettingsViewModel(
         }
     }
 
-    // ---- local backup ------------------------------------------------------------------------
+    // ---- local backup (share / save / folder / restore; no account) ----------------------------
 
-    fun exportLocal(uri: Uri) {
+    /** "Share backup…": builds the ZIP, then the route opens the share sheet ([shareRequests]). */
+    fun shareBackup() = runLocalTask(LocalBackupTask.SHARE) { port ->
+        val backup = port.prepareShare()
+        _shareRequests.send(backup)
+    }
+
+    /** "Save to…": [uri] from ACTION_CREATE_DOCUMENT. */
+    fun exportLocal(uri: Uri) = runLocalTask(LocalBackupTask.SAVE) { port ->
+        val m = port.exportTo(uri) { p -> setProgress(LocalBackupTask.SAVE, p) }
+        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_export_done, listOf(m.sessions, m.finds)))
+    }
+
+    /** "Restore from file…": [uri] from ACTION_OPEN_DOCUMENT; on success the restart dialog asks to restart. */
+    fun importLocal(uri: Uri) = runLocalTask(LocalBackupTask.RESTORE) { port ->
+        port.stageFrom(uri) { p -> setProgress(LocalBackupTask.RESTORE, p) }
+        _restartPending.value = true
+    }
+
+    /** Cancels the running share/save/restore preparation (a half-written document is deleted). */
+    fun cancelLocalTask() {
+        val job = localTask ?: return
+        localTaskCancelled = true
+        job.cancel()
+    }
+
+    private fun setProgress(task: LocalBackupTask, p: Float?) {
+        local.update { l -> if (l.progress?.task == task) l.copy(progress = BackupProgressUi(task, p)) else l }
+    }
+
+    private fun runLocalTask(task: LocalBackupTask, block: suspend (LocalBackupPort) -> Unit) {
         val port = deps.localBackup ?: return
-        local.update { it.copy(localBusy = true) }
-        viewModelScope.launch {
+        if (local.value.progress != null) return
+        local.update { it.copy(progress = BackupProgressUi(task, null)) }
+        localTaskCancelled = false
+        localTask = viewModelScope.launch {
             try {
-                val m = port.exportTo(uri)
-                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_export_done, listOf(m.sessions, m.finds)))
+                block(port)
+            } catch (e: CancellationException) {
+                if (localTaskCancelled) _messages.trySend(SettingsMessage(R.string.ft_settings_msg_backup_cancelled))
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_export_failed, listOf(e.message ?: e.javaClass.simpleName)))
+                val detail = e.message ?: e.javaClass.simpleName
+                _messages.trySend(
+                    when (task) {
+                        LocalBackupTask.SHARE -> SettingsMessage(R.string.ft_settings_msg_share_failed, listOf(detail))
+                        LocalBackupTask.SAVE -> SettingsMessage(R.string.ft_settings_msg_export_failed, listOf(detail))
+                        LocalBackupTask.RESTORE -> SettingsMessage(R.string.ft_settings_msg_import_failed, listOf(detail))
+                    },
+                )
             } finally {
-                local.update { it.copy(localBusy = false) }
+                local.update { it.copy(progress = null) }
+                localTask = null
             }
         }
     }
 
-    fun importLocal(uri: Uri) {
+    /** A folder picked with ACTION_OPEN_DOCUMENT_TREE for automatic backups. */
+    fun onBackupFolderPicked(tree: Uri) {
         val port = deps.localBackup ?: return
-        local.update { it.copy(localBusy = true) }
         viewModelScope.launch {
-            try {
-                port.stageFrom(uri)
-                _restartPending.value = true
+            val check = try {
+                port.checkFolder(tree)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_import_failed, listOf(e.message ?: e.javaClass.simpleName)))
-            } finally {
-                local.update { it.copy(localBusy = false) }
+                FolderCheck.Unsupported(null, e.message ?: e.javaClass.simpleName)
+            }
+            when (check) {
+                is FolderCheck.Ok -> {
+                    var previous: String? = null
+                    var config: FolderBackupConfig? = null
+                    runCatching {
+                        deps.updateBackupPrefs { p ->
+                            previous = p.folder.treeUri
+                            val next = p.folder.copy(treeUri = tree.toString(), folderName = check.displayName)
+                            config = next
+                            p.copy(folder = next, folderProblem = null, folderError = null)
+                        }
+                    }.onFailure { e ->
+                        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_schedule_failed, listOf(e.message ?: "?")))
+                        return@launch
+                    }
+                    previous?.takeIf { it != tree.toString() }?.let { runCatching { port.releaseFolder(Uri.parse(it)) } }
+                    local.update { it.copy(folderPick = null) }
+                    config?.let { c -> runCatching { port.applyFolderSchedule(c) } }
+                    runCatching { port.runFolderBackupNow() }
+                    _messages.trySend(SettingsMessage(R.string.ft_settings_msg_folder_ready))
+                }
+                is FolderCheck.Unsupported -> {
+                    // Keep nothing of a folder we can't use (unless it's the one already configured).
+                    val current = runCatching { deps.backupPrefs?.first()?.folder?.treeUri }.getOrNull()
+                    if (current != tree.toString()) runCatching { port.releaseFolder(tree) }
+                    local.update { it.copy(folderPick = check) }
+                }
             }
         }
+    }
+
+    fun removeBackupFolder() {
+        val port = deps.localBackup
+        viewModelScope.launch {
+            var old: String? = null
+            runCatching {
+                deps.updateBackupPrefs { p ->
+                    old = p.folder.treeUri
+                    p.copy(folder = p.folder.copy(treeUri = null, folderName = null), folderProblem = null, folderError = null, folderLastRunWallMs = null)
+                }
+            }
+            local.update { it.copy(folderPick = null) }
+            if (port != null) {
+                old?.let { runCatching { port.releaseFolder(Uri.parse(it)) } }
+                runCatching { port.applyFolderSchedule(FolderBackupConfig()) }
+            }
+        }
+    }
+
+    fun updateFolderBackup(ui: FolderBackupUi) {
+        viewModelScope.launch {
+            var config: FolderBackupConfig? = null
+            runCatching {
+                deps.updateBackupPrefs { p ->
+                    val next = p.folder.copy(daily = ui.daily, afterSession = ui.afterSession, chargingOnly = ui.chargingOnly, keep = ui.keep.coerceIn(1, 100))
+                    config = next
+                    p.copy(folder = next)
+                }
+            }.onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_schedule_failed, listOf(e.message ?: "?"))) }
+            config?.let { c -> runCatching { deps.localBackup?.applyFolderSchedule(c) } }
+        }
+    }
+
+    fun folderBackupNow() {
+        val port = deps.localBackup ?: return
+        viewModelScope.launch {
+            runCatching { deps.updateBackupPrefs { it.copy(folderProblem = null, folderError = null) } }
+            runCatching { port.runFolderBackupNow() }
+                .onSuccess { _messages.trySend(SettingsMessage(R.string.ft_settings_msg_folder_backup_started)) }
+                .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_schedule_failed, listOf(e.message ?: "?"))) }
+        }
+    }
+
+    fun setBackupReminder(days: Int) {
+        viewModelScope.launch { runCatching { deps.updateBackupPrefs { it.copy(reminderDays = days.coerceIn(0, 365)) } } }
     }
 
     fun dismissRestart() {
@@ -501,6 +648,7 @@ class SettingsViewModel(
         /** Real dependencies; only what [destination] renders is wired (no TTS bind or map DB for the root list). */
         internal fun androidDeps(app: FieldTickApp, destination: SettingsDestination): SettingsDeps {
             val g = app.graph
+            val backupShown = destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP
             return SettingsDeps(
                 settings = g.settings,
                 persistSettings = { s -> g.updateSettings { s } },
@@ -509,12 +657,19 @@ class SettingsViewModel(
                 ttsEngine = g.uiPrefs.prefs.map { it.ttsEngine },
                 saveTtsEngine = { pkg -> g.uiPrefs.update { it.copy(ttsEngine = pkg) } },
                 tts = if (destination == SettingsDestination.SOUND) ({ AnnouncerTtsPort(g.audio.announcer()) }) else null,
-                drive = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) ({ g.drive }) else null,
+                // The direct Drive sync (OAuth) only exists in builds with a client ID; everyone else uses share / save / folder.
+                drive = if ((destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) && driveClientConfigured(app)) ({ g.drive }) else null,
                 pingWatch = { g.commands.pingWatch() },
                 watchProbe = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.WATCH) DataLayerWatchProbe(app) else null,
                 audition = if (destination == SettingsDestination.SOUND || destination == SettingsDestination.ALARMS) AudioAuditions(g.audio) else null,
                 testWatchAlarm = if (destination == SettingsDestination.ALARMS) ({ m -> g.wear.sendTestAlarm(m) }) else null,
                 localBackup = if (destination == SettingsDestination.BACKUP) SafLocalBackup(app) { g.dataAsync() } else null,
+                backupPrefs = if (backupShown) BackupPrefsStore.get(app).prefs else null,
+                updateBackupPrefs = { t -> BackupPrefsStore.get(app).update(t) },
+                hasBackupData = {
+                    val d = g.dataAsync()
+                    d.database.sessionDao().count() > 0 || d.database.findDao().count() > 0
+                },
                 stopSurvey = { g.commands.stop() },
                 missingPermissions = { missingRequiredPermissions(app) },
                 savedTarget = { app.savedTarget() },
@@ -532,6 +687,11 @@ class SettingsViewModel(
                 manager.state.map { s -> if (s.regions.isEmpty()) null else OfflineMapsSummary(s.regions.size, s.regionBytes) },
             )
         }
+
+        /** True when this build carries a valid Google OAuth client ID (advanced Drive sync). */
+        internal fun driveClientConfigured(context: Context): Boolean = runCatching {
+            DriveClientConfig.parse(DriveConfig.clientIdFromResources(context)) is DriveClientConfig.ParseResult.Valid
+        }.getOrDefault(false)
 
         private fun canOpen(context: Context, intent: Intent): Boolean =
             runCatching { intent.resolveActivity(context.packageManager) != null }.getOrDefault(true)
@@ -583,12 +743,64 @@ internal fun reduceDrive(memo: DriveMemo, s: DriveBackupState): DriveMemo = when
 
 internal data class BackupView(val memo: DriveMemo = DriveMemo(), val schedule: DriveSchedule? = null)
 
-/** Local list/busy flags that live in the ViewModel. */
-internal data class LocalBits(val backups: List<BackupEntry>, val loadingList: Boolean, val localBusy: Boolean)
+/** Local list/progress flags that live in the ViewModel. */
+internal data class LocalBits(
+    val backups: List<BackupEntry> = emptyList(),
+    val loadingList: Boolean = false,
+    val progress: BackupProgressUi? = null,
+    val folderPick: FolderCheck.Unsupported? = null,
+    val hasData: Boolean = false,
+)
 
-internal fun mapBackup(v: BackupView, accountFallback: String, local: LocalBits = LocalBits(emptyList(), false, false)): BackupUiState {
+internal fun mapBackup(
+    v: BackupView,
+    accountFallback: String,
+    local: LocalBits = LocalBits(),
+    prefs: BackupPrefs? = null,
+    nowWallMs: Long = System.currentTimeMillis(),
+): BackupUiState {
     val s = v.memo.state
+    val driveLast = v.memo.lastBackupAt?.let { LastBackupUi(it, null, BackupTargetKind.DRIVE) }
+    val localLast = prefs?.last?.let { r ->
+        LastBackupUi(
+            r.wallMs, r.sizeBytes,
+            when (r.kind) {
+                BackupKind.SHARE -> BackupTargetKind.SHARE
+                BackupKind.FILE -> BackupTargetKind.FILE
+                BackupKind.FOLDER -> BackupTargetKind.FOLDER
+                BackupKind.DRIVE -> BackupTargetKind.DRIVE
+            },
+            r.label,
+        )
+    }
+    val last = listOfNotNull(localLast, driveLast).maxByOrNull { it.wallMs }
+    val reminder = prefs?.let { p -> BackupReminders.reminder(last?.wallMs, p.firstSeenWallMs, local.hasData, nowWallMs, p.reminderDays) }
+    val folder = prefs?.folder?.takeIf { it.configured }?.let { f ->
+        FolderBackupUi(
+            folderName = f.folderName?.takeIf { it.isNotBlank() } ?: Uri.parse(f.treeUri).lastPathSegment.orEmpty(),
+            daily = f.daily, afterSession = f.afterSession, chargingOnly = f.chargingOnly, keep = f.keep,
+            lastRunWallMs = prefs.folderLastRunWallMs,
+        )
+    }
+    val issue = when {
+        local.folderPick != null -> FolderIssue.UNSUPPORTED
+        folder == null -> null
+        else -> when (prefs.folderProblem) {
+            FolderProblem.UNSUPPORTED -> FolderIssue.UNSUPPORTED
+            FolderProblem.ACCESS_LOST -> FolderIssue.ACCESS_LOST
+            FolderProblem.FAILED -> FolderIssue.FAILED
+            null -> null
+        }
+    }
     return BackupUiState(
+        last = last,
+        reminderDays = reminder?.let { it.daysSinceLast ?: BackupUiState.REMINDER_NEVER },
+        reminderAfterDays = prefs?.reminderDays ?: BackupPrefs.DEFAULT_REMINDER_DAYS,
+        progress = local.progress,
+        folder = folder,
+        folderIssue = issue,
+        folderIssueName = if (local.folderPick != null) local.folderPick.displayName else folder?.folderName,
+        folderIssueDetail = if (local.folderPick != null) local.folderPick.reason else prefs?.folderError,
         driveConfigured = s != null && s !is DriveBackupState.NotConfigured,
         account = v.memo.account?.let { if (it == CONNECTED_UNKNOWN) accountFallback else it },
         status = when (s) {
@@ -605,7 +817,6 @@ internal fun mapBackup(v: BackupView, accountFallback: String, local: LocalBits 
         },
         backups = if (v.memo.account == null) emptyList() else local.backups,
         loadingList = local.loadingList,
-        localBusy = local.localBusy,
         autoBackup = v.schedule?.periodicEnabled ?: false,
     )
 }

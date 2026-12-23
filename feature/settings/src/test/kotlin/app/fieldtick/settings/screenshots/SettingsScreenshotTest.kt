@@ -8,7 +8,10 @@ import androidx.compose.ui.test.onFirst
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.DisplayConfig
+import app.fieldtick.settings.BackupProgressUi
 import app.fieldtick.settings.BackupUiState
+import app.fieldtick.settings.FolderIssue
+import app.fieldtick.settings.LocalBackupTask
 import app.fieldtick.settings.NoAboutActions
 import app.fieldtick.settings.NoDeviceActions
 import app.fieldtick.settings.NoDiagnosticsActions
@@ -135,14 +138,45 @@ class SettingsScreenshotTest {
     // --- Backup -----------------------------------------------------------------------------
     @Test fun backup_en() = rule.shoot("backup_en", curated = true) { BackupSettingsScreen(Samples.settings, NoSettingsActions) }
 
-    @Test fun backup_not_configured() = rule.shoot("backup_not_configured") {
+    @Test fun backup_fresh() = rule.shoot("backup_fresh") {
         BackupSettingsScreen(Samples.settings.copy(backup = BackupUiState()), NoSettingsActions)
+    }
+
+    @Test fun backup_due_en() = rule.shoot("backup_due_en", curated = true) {
+        BackupSettingsScreen(Samples.settings.copy(backup = Samples.backupDue), NoSettingsActions)
+    }
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun backup_due_cs() = rule.shoot("backup_due_cs") {
+        BackupSettingsScreen(Samples.settings.copy(backup = Samples.backupDue), NoSettingsActions)
+    }
+
+    @Config(qualifiers = PHONE)
+    @Test fun backup_saving_glove() = rule.shoot("backup_saving_glove", glove = true) {
+        BackupSettingsScreen(
+            Samples.settings.copy(backup = Samples.backup.copy(progress = BackupProgressUi(LocalBackupTask.SAVE, 0.45f))),
+            NoSettingsActions,
+        )
+    }
+
+    @Test fun backup_folder_lost_dark() = rule.shoot("backup_folder_lost_dark", dark = true) {
+        BackupSettingsScreen(Samples.settings.copy(backup = Samples.backup.copy(folderIssue = FolderIssue.ACCESS_LOST)), NoSettingsActions)
+    }
+
+    @Config(qualifiers = VERY_TALL)
+    @Test fun backup_advanced_drive() = rule.shoot("backup_advanced_drive") {
+        BackupSettingsScreen(Samples.settings.copy(backup = Samples.backupDrive), NoSettingsActions)
     }
 
     @Config(qualifiers = PHONE)
     @Test fun backup_restore_confirm() = rule.shoot("backup_restore_confirm", dialog = true, before = {
-        onAllRestoreButtons(this)
+        clickAfterScroll(this, "Restore from file…")
     }) { BackupSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = ROOT)
+    @Test fun root_backup_reminder() = rule.shoot("settings_root_backup_reminder") {
+        SettingsScreen(Samples.settings.copy(backup = Samples.backupDue), NoSettingsActions, onOpenSessions = {})
+    }
 
     // --- Device -----------------------------------------------------------------------------
     @Config(qualifiers = VERY_TALL)
@@ -184,10 +218,6 @@ class SettingsScreenshotTest {
     // --- About ------------------------------------------------------------------------------
     @Config(qualifiers = VERY_TALL)
     @Test fun about_en() = rule.shoot("about_en") { AboutScreen(Samples.about, NoAboutActions) }
-}
-
-private fun onAllRestoreButtons(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule) {
-    rule.onAllNodes(androidx.compose.ui.test.hasText("Restore")).onFirst().performClick()
 }
 
 private fun clickAfterScroll(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule, text: String) {

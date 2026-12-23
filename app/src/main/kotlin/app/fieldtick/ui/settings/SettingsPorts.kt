@@ -4,6 +4,13 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
 import app.fieldtick.audio.AnnouncerState
+import app.fieldtick.backup.BackupPrefs
+import app.fieldtick.backup.FolderBackupConfig
+import app.fieldtick.backup.FolderBackupWorker
+import app.fieldtick.backup.FolderCheck
+import app.fieldtick.backup.LocalBackups
+import app.fieldtick.backup.SafTreeFolder
+import app.fieldtick.backup.ShareableBackup
 import app.fieldtick.audio.Announcer
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.TtsEngineInfo
@@ -30,8 +37,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.io.IOException
 import java.util.Locale
 
 /** A transient message for the snackbar, resolved from string resources by the route. */
@@ -68,12 +73,20 @@ fun interface WatchProbe {
     suspend fun probe(): WatchProbeResult
 }
 
-/** Local (SAF) backup export / import. */
+/** Backups without an account: share sheet, SAF document, SAF folder; restore from a SAF document. */
 interface LocalBackupPort {
-    /** Writes a full backup ZIP to [uri]. */
-    suspend fun exportTo(uri: Uri): BackupManifest
-    /** Validates the ZIP at [uri] and stages it for restore on the next process start. */
-    suspend fun stageFrom(uri: Uri): BackupManifest
+    /** "Save to…": writes a full backup ZIP to [uri]; progress null while building, then 0..1. */
+    suspend fun exportTo(uri: Uri, onProgress: (Float?) -> Unit = {}): BackupManifest
+    /** "Restore from file…": copies [uri] to the cache, validates and stages it for the next process start. */
+    suspend fun stageFrom(uri: Uri, onProgress: (Float?) -> Unit = {}): BackupManifest
+    /** Builds a ZIP in the FileProvider's backups directory for the share sheet. */
+    suspend fun prepareShare(): ShareableBackup
+    /** Takes the persistable permission of a picked folder and checks FieldTick can create files there. */
+    suspend fun checkFolder(tree: Uri): FolderCheck
+    fun releaseFolder(tree: Uri)
+    /** (Re)schedules the automatic folder backup for [config]. */
+    fun applyFolderSchedule(config: FolderBackupConfig)
+    fun runFolderBackupNow()
 }
 
 /**
@@ -101,6 +114,12 @@ class SettingsDeps(
     /** Sends a test alarm to the watch (vibration + short notification, no alarm state). Null = not offered. */
     val testWatchAlarm: (suspend (AlarmMessage) -> Boolean)? = null,
     val localBackup: LocalBackupPort? = null,
+    /** Backup bookkeeping (last backup, folder, reminder). Null = section doesn't show backup status. */
+    val backupPrefs: Flow<BackupPrefs>? = null,
+    val updateBackupPrefs: suspend ((BackupPrefs) -> BackupPrefs) -> Unit = {},
+    /** True when there is something worth backing up (sessions or finds); called off the main thread. */
+    val hasBackupData: suspend () -> Boolean = { false },
+    val nowWallMs: () -> Long = System::currentTimeMillis,
     /** Stops a running survey (before a restore restart). */
     val stopSurvey: () -> Unit = {},
     /** Number of missing runtime permissions the app can't work without. */
@@ -166,25 +185,36 @@ internal class DataLayerWatchProbe(context: Context) : WatchProbe {
 
 internal class SafLocalBackup(
     context: Context,
-    private val data: suspend () -> FieldTickData,
+    data: suspend () -> FieldTickData,
 ) : LocalBackupPort {
     private val appContext = context.applicationContext
+    private val backups = LocalBackups.create(appContext, data, LocalBackups.appVersion(appContext))
 
-    override suspend fun exportTo(uri: Uri): BackupManifest = withContext(Dispatchers.IO) {
-        val dir = File(appContext.cacheDir, "export").apply { mkdirs() }
-        val tmp = File(dir, "fieldtick-export-${System.nanoTime()}.zip")
-        try {
-            val archive = data().backupSource.createBackup(tmp)
-            val out = appContext.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open the chosen file")
-            out.use { o -> archive.file.inputStream().use { it.copyTo(o) } }
-            archive.manifest
-        } finally {
-            tmp.delete()
+    override suspend fun exportTo(uri: Uri, onProgress: (Float?) -> Unit): BackupManifest =
+        backups.saveTo(uri, providerLabel(uri), onProgress)
+
+    override suspend fun stageFrom(uri: Uri, onProgress: (Float?) -> Unit): BackupManifest = backups.restoreFrom(uri, onProgress)
+
+    override suspend fun prepareShare(): ShareableBackup = backups.prepareShare()
+
+    override suspend fun checkFolder(tree: Uri): FolderCheck = withContext(Dispatchers.IO) {
+        if (!SafTreeFolder.takePermission(appContext, tree)) {
+            return@withContext FolderCheck.Unsupported(null, "The folder's app didn't grant lasting access")
         }
+        SafTreeFolder(appContext.contentResolver, tree).check()
     }
 
-    override suspend fun stageFrom(uri: Uri): BackupManifest = withContext(Dispatchers.IO) {
-        val input = appContext.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open the chosen file")
-        input.use { data().backupSource.stageRestore(it) }
+    override fun releaseFolder(tree: Uri) = SafTreeFolder.releasePermission(appContext, tree)
+
+    override fun applyFolderSchedule(config: FolderBackupConfig) = FolderBackupWorker.apply(appContext, config)
+
+    override fun runFolderBackupNow() = FolderBackupWorker.runNow(appContext)
+
+    /** The app behind the picked document ("Drive", "Files" …), shown as "saved to Drive". */
+    private suspend fun providerLabel(uri: Uri): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val pm = appContext.packageManager
+            pm.resolveContentProvider(uri.authority ?: return@runCatching null, 0)?.applicationInfo?.loadLabel(pm)?.toString()
+        }.getOrNull()
     }
 }

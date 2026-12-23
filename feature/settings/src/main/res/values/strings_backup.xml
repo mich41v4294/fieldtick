@@ -1,8 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_title">Backup</string>
-    <string name="backup_not_configured_title">Google Drive isn\'t set up in this build</string>
-    <string name="backup_not_configured_body">Drive backup needs the app\'s own Google Cloud OAuth client ID (Android type, consent screen set to “In production”). Until that is configured, use the ZIP export below.</string>
+
+    <!-- Status + share / save (no account setup needed) -->
+    <string name="backup_last">Last backup %1$s</string>
+    <plurals name="backup_last_days">
+        <item quantity="one">Last backup %d day ago</item>
+        <item quantity="other">Last backup %d days ago</item>
+    </plurals>
+    <string name="backup_never">No backup yet</string>
+    <string name="backup_never_detail">Your sessions, finds, photos and settings exist only on this phone.</string>
+    <string name="backup_via_share">shared</string>
+    <string name="backup_via_share_named">shared to %1$s</string>
+    <string name="backup_via_file">saved to a file</string>
+    <string name="backup_via_file_named">saved to %1$s</string>
+    <string name="backup_via_folder">automatic</string>
+    <string name="backup_via_folder_named">automatic, to %1$s</string>
+    <string name="backup_via_drive">Google Drive sync</string>
+    <string name="backup_share">Share backup…</string>
+    <string name="backup_save">Save to…</string>
+    <string name="backup_share_hint">Share sends one ZIP with everything to any app: pick Google Drive, Nextcloud or e-mail. Save to… puts it in a folder you choose. No account setup needed.</string>
+    <string name="backup_reminder_body">Back up now, so a lost or reset phone doesn\'t take your sessions, finds and photos with it.</string>
+    <string name="backup_progress_preparing">Preparing backup…</string>
+    <string name="backup_progress_saving">Saving… %1$s</string>
+    <string name="backup_progress_checking">Checking the backup…</string>
+    <string name="backup_progress_reading">Reading the file… %1$s</string>
+
+    <!-- Automatic backup into a folder (SAF tree) -->
+    <string name="backup_auto_header">Automatic backup</string>
+    <string name="backup_auto_footer">FieldTick writes a new ZIP into the folder and keeps the newest ones. Works with phone storage, SD cards and folder-sync apps such as Nextcloud or Syncthing. Google Drive usually can\'t be picked here; use Share instead, and FieldTick reminds you when a backup is due.</string>
+    <string name="backup_folder_choose">Choose a folder…</string>
+    <string name="backup_folder_choose_summary">A fresh backup every day, without you doing anything</string>
+    <string name="backup_folder_change">Change</string>
+    <string name="backup_folder_last_run">Last automatic backup %1$s</string>
+    <string name="backup_folder_not_run">Not run yet</string>
+    <string name="backup_folder_daily">Every day</string>
+    <string name="backup_folder_after_session">After each session</string>
+    <string name="backup_folder_after_session_summary">A couple of minutes after you stop recording</string>
+    <string name="backup_folder_charging">Only while charging</string>
+    <string name="backup_folder_keep">Backups to keep</string>
+    <string name="backup_folder_keep_summary">Older FieldTick backups in the folder are deleted. Other files are never touched.</string>
+    <string name="backup_folder_now">Back up to the folder now</string>
+    <string name="backup_folder_remove">Turn off automatic backup</string>
+    <string name="backup_folder_remove_summary">Backups already in the folder stay there.</string>
+    <string name="backup_folder_remove_title">Turn off automatic backup?</string>
+    <string name="backup_folder_remove_confirm">Turn off</string>
+    <string name="backup_folder_unsupported_title">This folder can\'t take automatic backups</string>
+    <string name="backup_folder_unsupported_title_named">“%1$s” can\'t take automatic backups</string>
+    <string name="backup_folder_unsupported_body">The app behind this folder (Google Drive, for example) doesn\'t let other apps create files in it. Use Share backup… or Save to… instead; FieldTick reminds you when a backup is due.</string>
+    <string name="backup_folder_lost_title">FieldTick lost access to the backup folder</string>
+    <string name="backup_folder_lost_body">The folder was removed or its permission was revoked. Choose it again to keep automatic backups running.</string>
+    <string name="backup_folder_failed_title">The last automatic backup failed</string>
+    <string name="backup_folder_failed_body">%1$s. FieldTick tries again at the next run.</string>
+    <string name="backup_folder_failed_body_generic">FieldTick tries again at the next run.</string>
+    <string name="backup_folder_choose_other">Choose another folder</string>
+
+    <!-- Reminder -->
+    <string name="backup_reminder_header">Reminder</string>
+    <string name="backup_reminder_title">Remind me to back up</string>
+    <string name="backup_reminder_summary">A note here and in Settings when the last backup is older than this</string>
+    <string name="backup_reminder_off">Off</string>
+    <plurals name="backup_reminder_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
+    <!-- Restore -->
+    <string name="backup_restore_header">Restore</string>
+    <string name="backup_restore_footer">Restoring replaces the data on this phone. FieldTick restarts to finish.</string>
+    <string name="backup_import">Restore from file…</string>
+    <string name="backup_import_summary">Pick a FieldTick backup ZIP from Google Drive, Downloads or anywhere else</string>
+    <string name="backup_import_title">Restore from a backup file?</string>
+    <string name="backup_import_text">The data in the file you choose replaces the settings, sessions and finds on this phone.</string>
+    <string name="backup_import_choose">Choose file</string>
+
+    <!-- Advanced: direct Google Drive sync (OAuth; only when the build has a client ID) -->
+    <string name="backup_advanced_title">Advanced: direct Google Drive sync</string>
+    <string name="backup_advanced_summary">Background uploads through this build\'s Google Cloud OAuth client</string>
     <string name="backup_drive_header">Google Drive</string>
     <string name="backup_drive_footer">Settings, sessions, finds and photos go to a private FieldTick folder. The app can only see files it created, nothing else in your Drive.</string>
     <string name="backup_not_connected">Not connected</string>
@@ -15,8 +89,6 @@
     <string name="backup_status">Status</string>
     <string name="backup_running">Backing up…</string>
     <string name="backup_failed">Last backup failed: %1$s</string>
-    <string name="backup_last">Last backup %1$s</string>
-    <string name="backup_never">No backup yet</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_auto">Automatic backup</string>
     <string name="backup_auto_summary">Once a day when on Wi-Fi and charging</string>
@@ -28,13 +100,4 @@
     <string name="backup_refresh">Refresh list</string>
     <string name="backup_restore_title">Restore this backup?</string>
     <string name="backup_restore_text">Settings, sessions and finds on this phone will be replaced by the backup from %1$s. This can\'t be undone.</string>
-    <string name="backup_local_header">On this phone</string>
-    <string name="backup_local_footer">Works offline. Keep the ZIP somewhere safe, for example on a USB stick or your computer.</string>
-    <string name="backup_export">Export to ZIP</string>
-    <string name="backup_export_summary">Save everything to a file you choose</string>
-    <string name="backup_import">Import from ZIP</string>
-    <string name="backup_import_summary">Restore from a FieldTick ZIP file</string>
-    <string name="backup_import_title">Import a backup ZIP?</string>
-    <string name="backup_import_text">The data in the file you choose replaces the settings, sessions and finds on this phone.</string>
-    <string name="backup_import_choose">Choose file</string>
 </resources>

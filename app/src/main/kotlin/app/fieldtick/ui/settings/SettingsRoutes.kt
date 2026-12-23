@@ -44,14 +44,16 @@ import app.fieldtick.model.SoundMode
 import app.fieldtick.settings.AboutActions
 import app.fieldtick.settings.AboutUiState
 import app.fieldtick.settings.SettingsActions
+import app.fieldtick.settings.FolderBackupUi
+import app.fieldtick.backup.BackupNaming
+import app.fieldtick.backup.BackupShare
+import androidx.core.content.FileProvider
+import androidx.lifecycle.repeatOnLifecycle
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.ui.AboutScreen
 import app.fieldtick.settings.ui.SettingsSection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Settings root and sections (ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP).
@@ -94,6 +96,26 @@ fun SettingsRoute(
     }
     val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importLocal(uri)
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) vm.onBackupFolderPicked(uri)
+    }
+
+    // A backup ZIP is ready: open the share sheet (only while started; the channel keeps the request).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            vm.shareRequests.collect { b ->
+                val ok = runCatching {
+                    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", b.file)
+                    val send = BackupShare.sendIntent(uri, b.file.name, resources.getString(R.string.ft_settings_share_subject))
+                    context.startActivity(
+                        BackupShare.chooser(context, send, resources.getString(R.string.ft_settings_share_title), b.sizeBytes, b.manifest.createdAt),
+                    )
+                }.onFailure { android.util.Log.w("Settings", "backup share failed", it) }.isSuccess
+                if (!ok) vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+            }
+        }
     }
 
     val navigate by rememberUpdatedState(onNavigate)
@@ -154,9 +176,24 @@ fun SettingsRoute(
             override fun onRestoreBackup(id: String) = vm.restoreBackup(id)
             override fun onAutoBackupChange(enabled: Boolean) = vm.setAutoBackup(enabled)
 
+            override fun onShareBackup() = vm.shareBackup()
+            override fun onCancelBackupTask() = vm.cancelLocalTask()
+            override fun onChooseBackupFolder() {
+                try {
+                    pickFolder.launch(null)
+                } catch (_: ActivityNotFoundException) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
+            }
+
+            override fun onRemoveBackupFolder() = vm.removeBackupFolder()
+            override fun onFolderBackupChange(folder: FolderBackupUi) = vm.updateFolderBackup(folder)
+            override fun onFolderBackupNow() = vm.folderBackupNow()
+            override fun onBackupReminderChange(days: Int) = vm.setBackupReminder(days)
+
             override fun onExportLocal() {
                 try {
-                    exportDoc.launch(exportFileName())
+                    exportDoc.launch(BackupNaming.fileName(System.currentTimeMillis(), current?.appVersion))
                 } catch (_: ActivityNotFoundException) {
                     vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
                 }
@@ -164,7 +201,8 @@ fun SettingsRoute(
 
             override fun onImportLocal() {
                 try {
-                    importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                    // Drive and other providers label ZIPs inconsistently; */* keeps every backup pickable (validated on restore).
+                    importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*"))
                 } catch (_: ActivityNotFoundException) {
                     vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
                 }
@@ -265,9 +303,6 @@ internal fun Context.startSafely(intent: Intent): Boolean = try {
 } catch (_: SecurityException) {
     false
 }
-
-private fun exportFileName(): String =
-    "fieldtick-backup-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(Date()) + ".zip"
 
 /**
  * Restarts the app so a staged restore is applied before the database opens: relaunch the launcher

@@ -44,16 +44,30 @@ interface SettingsActions {
     // Map
     fun onOpenOfflineMaps() {}
 
-    // Backup
+    // Backup (no account needed)
+    /** Build a backup ZIP and open the share sheet (Google Drive, Nextcloud, e-mail …). */
+    fun onShareBackup() {}
+    /** Cancel the running share/save/restore preparation. */
+    fun onCancelBackupTask() {}
+    /** Pick a folder (`ACTION_OPEN_DOCUMENT_TREE`) for automatic backups. */
+    fun onChooseBackupFolder() {}
+    fun onRemoveBackupFolder() {}
+    fun onFolderBackupChange(folder: FolderBackupUi) {}
+    /** Run the automatic folder backup now. */
+    fun onFolderBackupNow() {}
+    /** 0 = no reminders. */
+    fun onBackupReminderChange(days: Int) {}
+
+    // Backup: advanced direct Google Drive sync (only when an OAuth client is configured)
     fun onDriveConnect() {}
     fun onDriveDisconnect() {}
     fun onBackupNow() {}
     fun onRefreshBackups() {}
     fun onRestoreBackup(id: String) {}
     fun onAutoBackupChange(enabled: Boolean) {}
-    /** Launch SAF CreateDocument for a ZIP export. */
+    /** "Save to…": launch SAF CreateDocument for a backup ZIP. */
     fun onExportLocal() {}
-    /** Launch SAF OpenDocument for a ZIP import (the host confirms nothing more; the UI already did). */
+    /** "Restore from file…": launch SAF OpenDocument for a ZIP (the host confirms nothing more; the UI already did). */
     fun onImportLocal() {}
 }
 

@@ -5,7 +5,11 @@ import app.fieldtick.model.LinkState
 import app.fieldtick.settings.AboutUiState
 import app.fieldtick.settings.BackupEntry
 import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.BackupTargetKind
 import app.fieldtick.settings.BackupUiState
+import app.fieldtick.settings.FolderBackupUi
+import app.fieldtick.settings.FolderIssue
+import app.fieldtick.settings.LastBackupUi
 import app.fieldtick.settings.CaptureFile
 import app.fieldtick.settings.DetectorIdentityUi
 import app.fieldtick.settings.DetectorSummary
@@ -58,7 +62,15 @@ object Samples {
         framesSent = 4210,
     )
 
+    /** Default build: no OAuth client, backups go through the share sheet / a folder. */
     val backup = BackupUiState(
+        last = LastBackupUi(NOW - 3 * HOUR, 48_200_000, BackupTargetKind.SHARE, "Drive"),
+        folder = FolderBackupUi(folderName = "FieldTick backups", daily = true, afterSession = true, keep = 10, lastRunWallMs = NOW - 11 * HOUR),
+    )
+
+    /** A build with an OAuth client and a connected account (advanced Drive sync). */
+    val backupDrive = BackupUiState(
+        last = LastBackupUi(NOW - 3 * HOUR, 48_200_000, BackupTargetKind.DRIVE),
         driveConfigured = true,
         account = "prospector@example.com",
         status = BackupStatus.SUCCEEDED,
@@ -69,6 +81,14 @@ object Samples {
             BackupEntry("3", "fieldtick-2026-12-13.zip", NOW - 243 * HOUR, 36_400_000),
         ),
         autoBackup = true,
+    )
+
+    /** Last backup 9 days ago, and the folder just picked was Google Drive (can't take automatic backups). */
+    val backupDue = BackupUiState(
+        last = LastBackupUi(NOW - 9 * 24 * HOUR, 41_900_000, BackupTargetKind.FILE, "Drive"),
+        reminderDays = 9,
+        folderIssue = FolderIssue.UNSUPPORTED,
+        folderIssueName = "My Drive",
     )
 
     val settings = SettingsUiState(

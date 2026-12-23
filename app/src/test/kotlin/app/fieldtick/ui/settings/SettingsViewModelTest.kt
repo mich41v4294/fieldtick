@@ -18,7 +18,18 @@ import app.fieldtick.model.AppSettings
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.SoundMode
 import app.fieldtick.session.Target
+import app.fieldtick.backup.BackupKind
+import app.fieldtick.backup.BackupPrefs
+import app.fieldtick.backup.BackupRecord
+import app.fieldtick.backup.FolderBackupConfig
+import app.fieldtick.backup.FolderCheck
+import app.fieldtick.backup.FolderProblem
 import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.BackupTargetKind
+import app.fieldtick.settings.BackupUiState
+import app.fieldtick.settings.FolderBackupUi
+import app.fieldtick.settings.FolderIssue
+import app.fieldtick.settings.LocalBackupTask
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.WatchLinkStatus
@@ -81,6 +92,8 @@ class SettingsViewModelTest {
         saved: Target? = null,
         stopSurvey: () -> Unit = {},
         watchTest: (suspend (app.fieldtick.wearbridge.AlarmMessage) -> Boolean)? = null,
+        backupPrefs: MutableStateFlow<BackupPrefs>? = null,
+        hasData: Boolean = true,
     ): SettingsViewModel {
         val vm = SettingsViewModel(
             destination,
@@ -97,6 +110,10 @@ class SettingsViewModelTest {
                 audition = audition,
                 testWatchAlarm = watchTest,
                 localBackup = localBackup,
+                backupPrefs = backupPrefs,
+                updateBackupPrefs = { t -> backupPrefs?.let { it.value = t(it.value) } },
+                hasBackupData = { hasData },
+                nowWallMs = { NOW },
                 stopSurvey = stopSurvey,
                 missingPermissions = { missing },
                 savedTarget = { saved },
@@ -267,6 +284,117 @@ class SettingsViewModelTest {
         assertThat(vm.restartPending.value).isFalse()
         assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_import_failed)
         assertThat(messages.last().args).containsExactly("Not a FieldTick backup (no manifest)")
+    }
+
+    @Test fun shareBuildsTheZipThenAsksTheRouteToShare() = runTest(dispatcher) {
+        val local = FakeLocalBackup().apply { gate = CompletableDeferred() }
+        val vm = vm(destination = SettingsDestination.BACKUP, localBackup = local)
+        val shared = mutableListOf<app.fieldtick.backup.ShareableBackup>()
+        backgroundScope.launch { vm.shareRequests.collect { shared += it } }
+        vm.shareBackup()
+        assertThat(vm.ui.backup.progress?.task).isEqualTo(LocalBackupTask.SHARE)
+        assertThat(vm.ui.backup.progress?.progress).isNull()
+        vm.shareBackup() // ignored while busy
+        local.gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertThat(local.shares).isEqualTo(1)
+        assertThat(shared.single().file.name).isEqualTo("FieldTick-backup-2026-12-23_1405-v0.1.0.zip")
+        assertThat(vm.ui.backup.progress).isNull()
+    }
+
+    @Test fun saveShowsProgressAndCanBeCancelled() = runTest(dispatcher) {
+        val local = FakeLocalBackup().apply { gate = CompletableDeferred() }
+        val vm = vm(destination = SettingsDestination.BACKUP, localBackup = local)
+        vm.exportLocal(Uri.parse("content://docs/a.zip"))
+        assertThat(vm.ui.backup.progress?.task).isEqualTo(LocalBackupTask.SAVE)
+        assertThat(vm.ui.backup.progress?.progress).isEqualTo(0.5f)
+        vm.cancelLocalTask()
+        advanceUntilIdle()
+        assertThat(local.exported).isEmpty()
+        assertThat(vm.ui.backup.progress).isNull()
+        assertThat(messages.last()).isEqualTo(SettingsMessage(R.string.ft_settings_msg_backup_cancelled))
+    }
+
+    @Test fun pickingAFolderThatWorksSetsUpAutomaticBackup() = runTest(dispatcher) {
+        val prefs = MutableStateFlow(BackupPrefs(folder = FolderBackupConfig(treeUri = "content://old/tree/x", folderName = "Old")))
+        val local = FakeLocalBackup().apply { folderCheck = FolderCheck.Ok("FieldTick") }
+        val vm = vm(destination = SettingsDestination.BACKUP, localBackup = local, backupPrefs = prefs)
+        val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ABackups")
+        vm.onBackupFolderPicked(tree)
+        advanceUntilIdle()
+        assertThat(prefs.value.folder.treeUri).isEqualTo(tree.toString())
+        assertThat(vm.ui.backup.folder?.folderName).isEqualTo("FieldTick")
+        assertThat(local.released).containsExactly(Uri.parse("content://old/tree/x"))
+        assertThat(local.schedules.last().treeUri).isEqualTo(tree.toString())
+        assertThat(local.runNowCalls).isEqualTo(1)
+        assertThat(messages.last()).isEqualTo(SettingsMessage(R.string.ft_settings_msg_folder_ready))
+
+        vm.updateFolderBackup(vm.ui.backup.folder!!.copy(afterSession = true, keep = 3))
+        advanceUntilIdle()
+        assertThat(prefs.value.folder.afterSession).isTrue()
+        assertThat(prefs.value.folder.keep).isEqualTo(3)
+        assertThat(local.schedules.last().keep).isEqualTo(3)
+
+        vm.removeBackupFolder()
+        advanceUntilIdle()
+        assertThat(prefs.value.folder.configured).isFalse()
+        assertThat(vm.ui.backup.folder).isNull()
+        assertThat(local.released).contains(tree)
+    }
+
+    @Test fun pickingAnUnsupportedFolderExplainsAndKeepsNothing() = runTest(dispatcher) {
+        val prefs = MutableStateFlow(BackupPrefs())
+        val local = FakeLocalBackup().apply { folderCheck = FolderCheck.Unsupported("My Drive", "The folder doesn't allow new files") }
+        val vm = vm(destination = SettingsDestination.BACKUP, localBackup = local, backupPrefs = prefs)
+        val tree = Uri.parse("content://com.google.android.apps.docs.storage/tree/root")
+        vm.onBackupFolderPicked(tree)
+        advanceUntilIdle()
+        assertThat(prefs.value.folder.configured).isFalse()
+        assertThat(local.released).containsExactly(tree)
+        assertThat(local.runNowCalls).isEqualTo(0)
+        assertThat(vm.ui.backup.folderIssue).isEqualTo(FolderIssue.UNSUPPORTED)
+        assertThat(vm.ui.backup.folderIssueName).isEqualTo("My Drive")
+    }
+
+    @Test fun lastBackupAndReminderComeFromTheBackupPrefs() = runTest(dispatcher) {
+        val day = 24 * 60 * 60_000L
+        val prefs = MutableStateFlow(BackupPrefs(last = BackupRecord(NOW - 9 * day, 12_000_000, BackupKind.SHARE, "Drive"), firstSeenWallMs = NOW - 100 * day))
+        val vm = vm(destination = SettingsDestination.ROOT, backupPrefs = prefs)
+        advanceUntilIdle()
+        assertThat(vm.ui.backup.last?.kind).isEqualTo(BackupTargetKind.SHARE)
+        assertThat(vm.ui.backup.last?.label).isEqualTo("Drive")
+        assertThat(vm.ui.backup.reminderDays).isEqualTo(9)
+
+        prefs.value = prefs.value.copy(last = BackupRecord(NOW - day, null, BackupKind.FOLDER, "Backups"))
+        advanceUntilIdle()
+        assertThat(vm.ui.backup.reminderDays).isNull()
+
+        vm.setBackupReminder(0)
+        prefs.value = prefs.value.copy(last = null)
+        advanceUntilIdle()
+        assertThat(vm.ui.backup.reminderDays).isNull()
+        vm.setBackupReminder(7)
+        advanceUntilIdle()
+        assertThat(vm.ui.backup.reminderDays).isEqualTo(BackupUiState.REMINDER_NEVER)
+    }
+
+    @Test fun noReminderWhileThereIsNothingToBackUp() = runTest(dispatcher) {
+        val prefs = MutableStateFlow(BackupPrefs(firstSeenWallMs = NOW - 400L * 24 * 60 * 60_000L))
+        val vm = vm(destination = SettingsDestination.ROOT, backupPrefs = prefs, hasData = false)
+        advanceUntilIdle()
+        assertThat(vm.ui.backup.reminderDays).isNull()
+    }
+
+    @Test fun folderProblemsFromTheWorkerAreShown() = runTest(dispatcher) {
+        val prefs = MutableStateFlow(
+            BackupPrefs(folder = FolderBackupConfig(treeUri = "content://t/tree/a", folderName = "SD"), folderProblem = FolderProblem.ACCESS_LOST),
+        )
+        val vm = vm(destination = SettingsDestination.BACKUP, localBackup = FakeLocalBackup(), backupPrefs = prefs)
+        advanceUntilIdle()
+        assertThat(vm.ui.backup.folderIssue).isEqualTo(FolderIssue.ACCESS_LOST)
+        vm.folderBackupNow()
+        advanceUntilIdle()
+        assertThat(prefs.value.folderProblem).isNull()
     }
 
     @Test fun restartStopsARunningSurvey() = runTest(dispatcher) {
@@ -466,3 +594,5 @@ class SettingsViewModelTest {
         assertThat(audition.cancels).isEqualTo(1)
     }
 }
+
+private const val NOW = 1_798_034_400_000L

@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.graphics.shapes.RoundedPolygon
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.MapStyle
-import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.FolderIssue
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsDestination
@@ -39,6 +39,7 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.ProvideGloveMode
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.AlarmValidation
 import app.fieldtick.settings.logic.Fmt
@@ -66,6 +67,11 @@ fun SettingsScreen(
             onBack = if (showBack) actions::onBack else null,
             modifier = modifier,
         ) {
+            if (state.backup.reminderDays != null) {
+                block("backup_reminder", topPadding = false) {
+                    BackupReminderCard(state.backup) { actions.onNavigate(SettingsDestination.BACKUP) }
+                }
+            }
             group("detect", header = { stringResource(R.string.settings_group_field) }) {
                 row {
                     val a = s.alarm
@@ -139,12 +145,9 @@ fun SettingsScreen(
                 }
                 row {
                     val b = state.backup
-                    val summary = when {
-                        b.account == null -> stringResource(R.string.backup_not_connected)
-                        b.status == BackupStatus.RUNNING -> stringResource(R.string.backup_running)
-                        b.status == BackupStatus.FAILED -> stringResource(R.string.settings_backup_failed)
-                        b.lastBackupWallMs != null -> stringResource(R.string.backup_last, relativeTime(b.lastBackupWallMs))
-                        else -> stringResource(R.string.backup_never)
+                    val summary = when (b.folderIssue) {
+                        FolderIssue.ACCESS_LOST, FolderIssue.FAILED -> stringResource(R.string.settings_backup_failed)
+                        else -> backupRowSummary(b)
                     }
                     TopRow(it, SettingsDestination.BACKUP, actions, Icons.Outlined.Backup, MaterialShapes.Cookie4Sided, stringResource(R.string.backup_title), summary, tone = 0)
                 }

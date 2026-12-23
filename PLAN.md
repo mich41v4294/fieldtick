@@ -669,7 +669,7 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 | `:core:audio` | Ticks and the pitch accent, earcons, TTS phrases (en/cs/sk), earbud buttons |
 | `:core:data` | Room v2 (`rock_measurements.backgroundKnown`), DataStore settings (backgrounds store σ and capture length), backup and restore |
 | `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
-| `:core:drive` | Google Drive backup (AppAuth, `drive.file`) |
+| `:core:drive` | Optional direct Google Drive sync (AppAuth, `drive.file`); shown only in builds with an OAuth client ID |
 | `:core:location`, `:core:designsystem`, `:core:model`, `:core:wearbridge` | GNSS, the shared theme (including sunlight mode), models, and the pinned phone↔watch wire contract |
 | `:feature:*` | live, map, sessions (rock ranking), spectrum (live and snapshot modes), settings |
 | `:app` | Engine (`SurveyEngine`), foreground service, BLE, CompanionDeviceManager presence, and the routes. User-visible engine texts follow the app locale (`ResourceEngineTexts`). |
@@ -681,6 +681,12 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - Background-spectrum edits made anywhere apply to isotope hints at once.
 - Settings › Alarms › Test also vibrates the watch, over `/fieldtick/alarm_test`, without touching its alarm state.
 - The Live screen warns, with a deep link to fix it, when alarm notifications are blocked.
+- **Backup needs no account.** Settings › Backup builds one ZIP (`FieldTick-backup-<local date_time>-v<version>.zip`) and offers:
+  - the share sheet (Drive, Nextcloud, e-mail …);
+  - *Save to…* (`ACTION_CREATE_DOCUMENT`, with progress and cancel; a half-written document is deleted);
+  - an automatic folder backup (`ACTION_OPEN_DOCUMENT_TREE` plus WorkManager: daily and/or after a session, keeps the newest N, never touches other files). A picked folder is probed first (create, list, delete); a provider that refuses is explained in the UI.
+  - Restore copies the picked file to the cache, then stages it.
+  - Backup bookkeeping (last backup, folder, reminder) lives in its own DataStore, not in `AppSettings`, so a restore can't bring back stale values. A reminder shows on the Backup screen and the Settings root when the last backup is older than N days (default 7), and only once there are sessions or finds.
 
 **Needs on-device verification** (phone, RC-110 and watch)
 - **Protocol and units:** µSv/h matches the detector screen. Measure the DATA_BUF record mix and rate, and collect captures as fixtures.
@@ -695,5 +701,10 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
   - the guard-arming chain above;
   - alarm haptics with the screen off;
   - the bridged-notification fallback.
-- **Drive backup:** needs your OAuth client (see §15.2).
+- **Backup without an account** (share sheet, Save to…, automatic folder backup):
+  - that the Google Drive app appears as a share target and in the `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT` pickers on GrapheneOS with sandboxed Play;
+  - whether Drive's folders can be picked for automatic backup (`ACTION_OPEN_DOCUMENT_TREE`); expected: no. FieldTick then explains this and falls back to reminders;
+  - that the chooser reports the picked app, so "Last backup … shared to Drive" is recorded;
+  - restore of a ZIP opened straight from Drive.
+- **Direct Drive sync** (optional): needs your OAuth client (see §15.2).
 - **Soak:** a 30-minute screen-off run, then a 4-hour field session (battery, reconnects, recording flushes).

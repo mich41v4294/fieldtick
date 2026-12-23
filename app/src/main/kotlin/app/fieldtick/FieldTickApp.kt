@@ -13,6 +13,8 @@ import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.StrictMode
 import androidx.annotation.VisibleForTesting
+import app.fieldtick.backup.BackupPrefsStore
+import app.fieldtick.backup.FolderBackupWorker
 import app.fieldtick.drive.DriveBackupManager
 import kotlinx.coroutines.Dispatchers
 import app.fieldtick.map.FieldTickMaps
@@ -50,11 +52,20 @@ class FieldTickApp : Application() {
             runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
             runCatching { graph.engine }.onFailure { Log.e(TAG, "engine init failed", it) }
-            // After-session Drive backup, whichever way the recording ended (button, watch, notification, release).
+            // Backup bookkeeping: start the "never backed up" reminder clock once.
+            runCatching { BackupPrefsStore.get(this@FieldTickApp).ensureFirstSeen(System.currentTimeMillis()) }
+            // After-session backups (Drive sync, automatic folder), whichever way the recording ended
+            // (button, watch, notification, release).
             launch {
                 var wasRecording = false
                 graph.state.collect { s ->
-                    if (wasRecording && !s.recording.active) runCatching { graph.drive.onSessionEnded() }
+                    if (wasRecording && !s.recording.active) {
+                        runCatching { graph.drive.onSessionEnded() }
+                        runCatching {
+                            val folder = BackupPrefsStore.get(this@FieldTickApp).current().folder
+                            FolderBackupWorker.onSessionEnded(this@FieldTickApp, folder)
+                        }.onFailure { Log.w(TAG, "after-session folder backup", it) }
+                    }
                     wasRecording = s.recording.active
                 }
             }

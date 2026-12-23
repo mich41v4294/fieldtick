@@ -22,8 +22,8 @@
     <string name="ft_settings_msg_restore_failed">Obnovenie zlyhalo: %1$s</string>
     <string name="ft_settings_msg_schedule_failed">Automatické zálohy sa nepodarilo zmeniť: %1$s</string>
     <string name="ft_settings_msg_export_done">Záloha uložená: merania %1$d, nálezy %2$d</string>
-    <string name="ft_settings_msg_export_failed">Export zlyhal: %1$s</string>
-    <string name="ft_settings_msg_import_failed">Import zlyhal: %1$s</string>
+    <string name="ft_settings_msg_export_failed">Uloženie zálohy zlyhalo: %1$s</string>
+    <string name="ft_settings_msg_import_failed">Obnovenie zlyhalo: %1$s</string>
 
     <string name="ft_settings_restart_title">Obnovenie je pripravené</string>
     <string name="ft_settings_restart_body">Záloha je skontrolovaná a rozbalená. Aby sa použila, musí sa FieldTick reštartovať; prebiehajúce meranie sa ukončí. Keď zvolíte Neskôr, použije sa pri ďalšom spustení aplikácie.</string>
@@ -34,4 +34,10 @@
     <string name="ft_settings_watch_install_body">FieldTick nie je na Google Play, takže sa aplikácia pre hodinky inštaluje z počítača:\n\n1. V hodinkách zapnite Možnosti pre vývojárov → Ladenie ADB a Bezdrôtové ladenie.\n2. Bezdrôtové ladenie → Spárovať nové zariadenie, potom v počítači: adb pair &lt;IP&gt;:&lt;port na párovanie&gt; &lt;kód&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (port uvedený na obrazovke Bezdrôtové ladenie)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nAplikácie v telefóne a v hodinkách musia byť podpísané rovnakým kľúčom, inak spolu nemôžu komunikovať.</string>
     <string name="ft_settings_ok">OK</string>
     <string name="ft_settings_test_alarm_watch">Skúšobný alarm z FieldTicku</string>
+    <string name="ft_settings_msg_backup_cancelled">Zálohovanie zrušené</string>
+    <string name="ft_settings_msg_share_failed">Zálohu sa nepodarilo pripraviť: %1$s</string>
+    <string name="ft_settings_msg_folder_ready">Automatická záloha je nastavená. Prvá záloha beží práve teraz.</string>
+    <string name="ft_settings_msg_folder_backup_started">Zálohuje sa do priečinka…</string>
+    <string name="ft_settings_share_title">Zálohovať FieldTick do…</string>
+    <string name="ft_settings_share_subject">Záloha FieldTick</string>
 </resources>

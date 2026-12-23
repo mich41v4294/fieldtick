@@ -86,7 +86,7 @@ object SafecastJson {
     fun pointDetail(p: CommunityPoint): CommunityPointDetail = CommunityPointDetail(
         id = p.id, title = p.title, reading = p.reading, createdMs = p.createdMs, comment = null,
         lat = p.lat, lon = p.lon, elevationM = null, device = p.device, radiation = null, measureLength = null,
-        locationName = p.title, authorNick = p.author?.let { "user $it" }, labels = emptyList(), photos = emptyList(),
+        locationName = p.title, authorNick = p.author, labels = emptyList(), photos = emptyList(),
         temporary = false, obsolete = false, routeId = p.routeId,
     )
 

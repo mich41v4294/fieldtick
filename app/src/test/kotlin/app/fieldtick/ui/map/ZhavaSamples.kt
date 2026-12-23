@@ -34,6 +34,8 @@ import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapPosition
 import app.fieldtick.safecast.SafecastSourceInfo
 import app.fieldtick.zhava.ZhavaSourceInfo
+import app.fieldtick.safecast.data.SafecastJson
+import app.fieldtick.safecast.data.SafecastUnits
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -193,6 +195,63 @@ object ZhavaSamples {
     fun heatmap() = overview().zm { it.copy(filter = it.filter.copy(heatmap = true)) }
 
     fun intro() = overview().zm { it.copy(showIntro = true) }
+
+    // ---- Safecast (second source) ------------------------------------------------------------------
+
+    private const val SC = SafecastSourceInfo.ID
+
+    /** An invented bGeigie drive along a road through the area (cpm, converted with 334) + 3 raw readings. */
+    val safecastPoints: List<ZhavaPoint> = (0 until 36).map { i ->
+        val t = i / 35.0
+        val cpm = 38.0 + 560.0 * exp(-((t - 0.55) * 7).let { it * it }) + (i % 4) * 3
+        ZhavaPoint(
+            id = 900_000L + i, lat = 49.6905 + t * 0.022, lon = 13.928 + t * 0.03 + sin(t * 7) * 0.0025,
+            reading = SafecastUnits.reading(cpm, "cpm", null)!!, title = null, imageUrl = null, thumbUrl = null,
+            createdMs = NOW - 400 * 24 * H + i * 5_000L, device = "bGeigie", temporary = false, obsolete = false,
+            routeId = 51001, author = "#101",
+        )
+    } + listOf(
+        ZhavaPoint(900_100, 49.7085, 13.9395, SafecastUnits.reading(64.0, "cpm", 999)!!, null, null, null, NOW - 900 * 24 * H, "Device #999", false, false, null, "#104"),
+        ZhavaPoint(900_101, 49.7100, 13.9440, SafecastUnits.reading(0.13, "usv", null)!!, "Fictional meadow", null, null, NOW - 700 * 24 * H, null, false, false, null, "#102"),
+    )
+
+    fun safecastLayer() = LayerState(
+        info = SafecastSourceInfo.INFO, enabled = true,
+        status = DataStatus(fetchedAtMs = NOW - 20 * 60_000L, fromCache = false),
+        allPoints = safecastPoints, points = safecastPoints, capabilities = FilterCapabilities.of(safecastPoints),
+    )
+
+    /** Both sources on (Safecast below, Žhavá místa on top). */
+    fun both() = state(zhavaLayer(), safecastLayer())
+
+    fun bothLayersSheet() = both()
+
+    fun safecastPointSelected(): CommunityUiState {
+        val p = safecastPoints[19]
+        return both().copy(selection = Selection.Point(SC, p, p.id, Remote.Ready(Loaded(SafecastJson.pointDetail(p), NOW, true, false))))
+    }
+
+    fun safecastDriveSelected(): CommunityUiState {
+        val samples = safecastPoints.filter { it.routeId == 51001L }.map { RouteSample(it.lat, it.lon, it.reading.microSvH!!, it.createdMs) }
+        val vals = samples.map { it.microSvH }
+        val d = ZhavaRouteDetail(
+            id = 51001, name = "Fictional valley drive", description = "Bike, sensor on the handlebar", createdMs = samples.first().timeMs,
+            authorNick = "Test Rider", device = "bGeigie", locationName = "Fictional Town", minMicroSvH = vals.min(), maxMicroSvH = vals.max(),
+            avgMicroSvH = vals.average(), durationS = 175.0, pointsCount = samples.size, samples = samples,
+        )
+        return both().copy(selection = Selection.Route(SC, ZhavaRouteSummary(51001, "#51001", null, null, null, "bGeigie", null, null), 51001, Remote.Ready(Loaded(d, NOW, false, false))))
+    }
+
+    fun nearMeBoth(): CommunityUiState {
+        val from = LatLon(position.lat, position.lon)
+        val items = NearMe.nearestAcross(from, listOf(NearbyCandidates(SC, safecastPoints, emptyList()), NearbyCandidates(ZM, points, stations)), limit = 10)
+        return both().copy(panel = Panel.NEAR_ME, nearMe = NearMeState.Ready(from, true, items))
+    }
+
+    fun legendBoth() = both().copy(panel = Panel.LEGEND)
+
+    /** Safecast on but zoomed out: nothing asked yet. */
+    fun safecastNeedZoom() = state(zhavaLayer(), LayerState(info = SafecastSourceInfo.INFO, enabled = true, status = DataStatus(), needZoom = true))
 
     @Suppress("unused")
     fun loadedForVm() = loaded()

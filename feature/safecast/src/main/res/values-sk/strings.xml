@@ -7,4 +7,5 @@
     <string name="sc_intro_body">Safecast je dobrovoľnícka sieť merania radiácie. Väčšina meraní tu pochádza z jázd s bGeigie: detektor na aute alebo bicykli asi 1 m nad cestou, záznam každých pár sekúnd. Dáta sú voľné dielo (CC0); FieldTick ich len zobrazuje a odkazuje na každý pôvodný záznam.</string>
     <string name="sc_intro_rules">Jazda meria okolie, nie kameň v ruke: porovnávajte opatrne. Impulzy za minútu sa na µSv/h prevádzajú len faktorom, ktorý pre daný detektor používa sám Safecast; inak zostávajú v cpm.</string>
     <string name="sc_credit_note">Zobrazené len na čítanie zo Safecastu (api.safecast.org). Merania dobrovoľníkov Safecastu, zverejnené ako CC0. Bez väzby na Safecast a bez jeho podpory.</string>
+    <string name="sc_point_kind">Meranie</string>
 </resources>

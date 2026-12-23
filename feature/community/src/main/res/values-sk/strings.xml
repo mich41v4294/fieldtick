@@ -161,4 +161,5 @@
         <item quantity="many">%1$d merania</item>
         <item quantity="other">%1$d meraní</item>
     </plurals>
+    <string name="cm_zoom_in_load">priblížte na načítanie</string>
 </resources>

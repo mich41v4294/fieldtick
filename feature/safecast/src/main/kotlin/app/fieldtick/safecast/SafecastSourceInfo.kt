@@ -40,6 +40,7 @@ object SafecastSourceInfo {
             introBody = R.string.sc_intro_body,
             introRules = R.string.sc_intro_rules,
             filterNote = R.string.sc_filter_note,
+            pointKind = R.string.sc_point_kind,
         ),
         // No published rate limit, but "the servers … have finite capacity … please be courteous".
         gate = GateConfig(maxConcurrent = 1, minIntervalMs = 1_000),

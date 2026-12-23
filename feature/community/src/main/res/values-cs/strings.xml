@@ -161,4 +161,5 @@
         <item quantity="many">%1$d měření</item>
         <item quantity="other">%1$d měření</item>
     </plurals>
+    <string name="cm_zoom_in_load">přibližte pro načtení</string>
 </resources>

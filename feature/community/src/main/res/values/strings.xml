@@ -149,4 +149,5 @@
         <item quantity="one">%1$d reading</item>
         <item quantity="other">%1$d readings</item>
     </plurals>
+    <string name="cm_zoom_in_load">zoom in to load</string>
 </resources>

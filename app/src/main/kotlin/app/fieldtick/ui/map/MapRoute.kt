@@ -250,7 +250,8 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
             community = community,
             communityActions = communityActions,
             communityCamera = cvm.camera,
-            onCommunityFocus = { at -> cvm.showNearAt(at) },
+            // The entry point is labelled "Žhavá místa nearby": switch that layer on if none is.
+            onCommunityFocus = { at -> cvm.showNearAt(at, app.fieldtick.zhava.ZhavaSourceInfo.ID) },
             onMapClick = { if (community.selection != null) cvm.clearSelection() },
         )
     }

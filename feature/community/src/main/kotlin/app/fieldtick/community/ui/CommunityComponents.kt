@@ -179,11 +179,14 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
                     val count = if (l.isViewport) pluralStringResource(R.plurals.cm_readings_count, n, n) else pluralStringResource(R.plurals.cm_places_count, n, n)
                     val ageText = st.fetchedAtMs?.let { ago(it, nowMs) }
                     val text = when {
-                        l.isViewport && l.needZoom && l.allPoints.isEmpty() -> stringResource(R.string.cm_zoom_in_for, l.info.displayName)
+                        // With several sources the badge already names it: keep chips short so all fit.
+                        l.isViewport && l.needZoom && l.allPoints.isEmpty() ->
+                            if (multi) stringResource(R.string.cm_zoom_in_load) else stringResource(R.string.cm_zoom_in_for, l.info.displayName)
                         st.loading && st.fetchedAtMs == null -> stringResource(R.string.cm_status_loading, l.info.displayName)
                         st.error != null && ageText != null -> stringResource(R.string.cm_status_offline_cached, count, ageText)
                         st.error != null -> stringResource(R.string.cm_status_offline)
                         l.isViewport && l.needZoom -> stringResource(R.string.cm_status_zoom_more, count)
+                        multi -> count
                         ageText != null && st.fromCache -> stringResource(R.string.cm_status_cached, count, ageText)
                         ageText != null -> stringResource(R.string.cm_status_fresh, count)
                         else -> count

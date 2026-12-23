@@ -144,9 +144,12 @@ class CommunityViewModel(
         updateLayer(sourceId) { it.copy(showIntro = false) }
     }
 
-    /** Opens "near" a given place (from a find or a session): layers on, near-me sheet anchored there. */
-    fun showNearAt(at: LatLon) {
-        if (!_state.value.enabled) sources.firstOrNull()?.let { setEnabled(it.info.id, true) }
+    /**
+     * Opens "near" a given place (from a find or a session), near-me sheet anchored there. When no
+     * layer is on, [preferredSource] (else the top-most source) is switched on.
+     */
+    fun showNearAt(at: LatLon, preferredSource: String? = null) {
+        if (!_state.value.enabled) (preferredSource?.takeIf { it in byId } ?: sources.lastOrNull()?.info?.id)?.let { setEnabled(it, true) }
         // The host map flies there itself (it knows when its camera is ready).
         _state.update { it.copy(nearAnchor = at, panel = Panel.NEAR_ME, selection = null, search = it.search.copy(active = false)) }
         recomputeNearMe()

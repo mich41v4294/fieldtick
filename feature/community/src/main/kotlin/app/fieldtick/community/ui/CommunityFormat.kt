@@ -35,6 +35,13 @@ object CommunityFormat {
     fun raw(v: Double, locale: Locale = Locale.getDefault()): String =
         if (v == v.roundToInt().toDouble() && abs(v) < 1e6) v.roundToInt().toString() else String.format(locale, "%.2f", v)
 
+    /** A count rate as published: whole numbers from 100 up, one decimal below. */
+    fun count(v: Double, locale: Locale = Locale.getDefault()): String = when {
+        !v.isFinite() -> "–"
+        abs(v) >= 100 || v == v.roundToInt().toDouble() -> v.roundToInt().toString()
+        else -> String.format(locale, "%.1f", v)
+    }
+
     /** Value in µSv/h when convertible, else the raw value with its own unit. */
     fun reading(r: Reading, locale: Locale = Locale.getDefault()): Pair<String, String> =
         r.microSvH?.let { dose(it, locale) to "µSv/h" } ?: (raw(r.value, locale) to r.unit)

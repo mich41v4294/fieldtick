@@ -103,14 +103,14 @@ internal fun DetailContent(sel: Selection, state: CommunityUiState, colors: Comm
 }
 
 @Composable
-private fun KindHeader(kind: RecordKind, extra: String? = null, badge: SourceInfo? = null) {
+private fun KindHeader(kind: RecordKind, extra: String? = null, badge: SourceInfo? = null, label: Int? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 40.dp)) {
         if (badge != null) {
             SourceBadge(badge)
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            kindLabel(kind).uppercase(),
+            (label?.let { stringResource(it) } ?: kindLabel(kind)).uppercase(),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
@@ -171,7 +171,7 @@ private fun BigValue(reading: Reading, colors: CommunityColors, extraStats: List
                 for ((label, value) in extraStats) Stat(label, value)
             }
             reading.conversion?.let { c ->
-                Text(stringResource(R.string.cm_converted_from, CommunityFormat.raw(reading.value), reading.unit, c), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.cm_converted_from, CommunityFormat.count(reading.value), reading.unit, c), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
             if (v == null) {
                 Text(stringResource(R.string.cm_unit_not_convertible), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
@@ -245,7 +245,7 @@ private fun Actions(
 private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInfo?, state: CommunityUiState, colors: CommunityColors, actions: CommunityActions) {
     val d = (sel.detail as? Remote.Ready)?.value?.data
     val p = sel.point
-    KindHeader(RecordKind.POINT, "#${sel.id}", badge)
+    KindHeader(RecordKind.POINT, "#${sel.id}", badge, info.texts.pointKind)
     val title = d?.title ?: p?.title ?: stringResource(R.string.cm_untitled_point)
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     val meta = listOfNotNull(

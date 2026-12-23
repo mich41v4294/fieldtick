@@ -5,7 +5,7 @@
     <string name="zm_layer_desc">Komunitná mapa radiácie (zhavamista.cz), len na čítanie</string>
     <string name="zm_nearby_link">Žhavé miesta v okolí</string>
     <string name="zm_filter_spectra_note">Spektrá nemajú na Žhavých miestach mapovú vrstvu; nájdete ich vo výsledkoch hľadania.</string>
-    <string name="zm_legend_point">Komunitné miesto (kosoštvorec)</string>
+    <string name="zm_legend_point">Miesto zo Žhavých miest (kosoštvorec)</string>
     <string name="zm_intro_title">Krajšie okno do Žhavých miest</string>
     <string name="zm_intro_body">Toto je prehliadač verejných dát zo zhavamista.cz, českej občianskej mapy. Dáta iba zobrazuje. Miesta, trasy a fotky patria autorom a komunite Žhavých miest (CC BY-NC). FieldTick ich nikde znova nezverejňuje; každý detail odkazuje na originál.</string>
     <string name="zm_intro_rules">Dodržiavajte prosím ich pravidlá: rešpektujte súkromné pozemky, zákazy vstupu a chránené územia a nelezte do starých banských diel. Vlastné nálezy pridávajte na ich webe alebo v aplikácii.</string>

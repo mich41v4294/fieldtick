@@ -63,6 +63,8 @@ data class SourceTexts(
     val introRules: Int? = null,
     /** Extra note in the filter section (e.g. what the data does not carry). */
     val filterNote: Int? = null,
+    /** What one point is called in the detail header ("Reading"); null = the generic "Place". */
+    val pointKind: Int? = null,
 )
 
 /**

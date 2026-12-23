@@ -126,6 +126,8 @@ object Vsfr {
     val SYS_MCU_VREF: Int = 0xFFFF000CL.toInt()
     /** MCU temperature, centi-°C (signed 32-bit). */
     val SYS_MCU_TEMP: Int = 0xFFFF000DL.toInt()
+    /** Bluetooth module firmware version (read by the official app; encoding unverified). cdump lists 0xFFFF010. */
+    val SYS_FW_VER_BT: Int = 0xFFFF0010L.toInt()
 }
 
 /** Bit masks for SOUND_CTRL / VIBRO_CTRL. CLICKS is not allowed for vibration. */

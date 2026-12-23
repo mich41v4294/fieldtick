@@ -183,7 +183,7 @@ object VsfrCatalog {
         u(0xFFFF000BL.toInt(), "SYS_STATUS"),
         i(0xFFFF000CL.toInt(), "SYS_MCU_VREF", unit = "mV"),
         i(0xFFFF000DL.toInt(), "SYS_MCU_TEMP", unit = "°C", scale = 0.01, note = "centi-°C on the wire"),
-        u(0xFFFF0010L.toInt(), "SYS_FW_VER_BT", note = "address uncertain: cdump lists 0xFFFF010"),
+        u(0xFFFF0010L.toInt(), "SYS_FW_VER_BT", note = "Bluetooth module firmware; encoding unverified"),
     )
 
     private val index = entries.associateBy { it.address }

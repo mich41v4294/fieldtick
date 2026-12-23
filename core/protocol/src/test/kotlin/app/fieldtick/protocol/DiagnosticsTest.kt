@@ -112,6 +112,33 @@ class DiagnosticsTest {
     }
 
     @Test
+    fun borlandRandMatchesTheCLibrarySequence() {
+        // LCG state 1 → outputs computed independently: (s·0x015A4E35 + 1) mod 2³², bits 16..30.
+        var s = 1
+        val outs = List(5) { s = BorlandRand.next(s); BorlandRand.output(s) }
+        assertThat(outs).containsExactly(346, 130, 10982, 1090, 11656).inOrder()
+    }
+
+    @Test
+    fun flashPublicAreaRoundTripsAndRejectsBadReplies() {
+        val a = SimulatedRadiacode.FLASH_AREA
+        val enc = FlashPublicArea.encode(a, seed = 0x13572468)
+        // masked: the product name must not be visible in the raw reply
+        assertThat(RawBlob(enc).printableRuns().none { it.contains("RadiaCode") }).isTrue()
+        val d = FlashPublicArea.parse(enc)
+        assertThat(d.copy(decryptedSize = 0)).isEqualTo(a)
+        assertThat(d.decryptedSize).isEqualTo(448)
+        // device error status (InvalidAreaName = 12)
+        val err = assertThrows(DeviceRejectedException::class.java) { FlashPublicArea.parse(ByteWriter().i32(12).toByteArray()) }
+        assertThat(err.message).contains("InvalidAreaName")
+        // truncated / garbage replies never decode silently
+        assertThrows(ProtocolException::class.java) { FlashPublicArea.parse(enc.copyOf(100)) }
+        val rnd = Random(9)
+        repeat(200) { runCatching { FlashPublicArea.parse(ByteWriter().i32(0).bytes(rnd.nextBytes(rnd.nextInt(0, 300))).toByteArray()) }
+            .onFailure { assertThat(it).isInstanceOf(ProtocolException::class.java) } }
+    }
+
+    @Test
     fun rawBlobExtractsPrintableRuns() {
         val b = RawBlob(byteArrayOf(1, 0, *"HELLO".toByteArray(), 0, *"ab".toByteArray(), -1, *"WORLD!".toByteArray()))
         assertThat(b.printableRuns()).containsExactly("HELLO", "WORLD!").inOrder()
@@ -146,8 +173,13 @@ class DiagnosticsTest {
         assertThat(h.mcuTemperatureC).isWithin(1e-9).of(29.71)
         assertThat(h.sipmBiasMv).isEqualTo(26963)
         assertThat(h.detectorTemperatureC).isWithin(1e-6).of(21.5)
-        assertThat(ExperimentalReads.hardwareConfig(c).printableRuns()).contains("SIM-HW-REV-A")
-        assertThat(ExperimentalReads.firmwareImageInfo(c).size).isGreaterThan(0)
+        assertThat(c.readHardwareConfigRaw().printableRuns()).contains("SIM-HW-A")
+        assertThat(c.readFirmwareImageInfoRaw().size).isEqualTo(16)
+        assertThat(c.readBluetoothFirmwareRaw()).isEqualTo(0x00010203L)
+        val flash = c.readFlashPublicArea()
+        assertThat(flash.signatureValid).isTrue()
+        assertThat(flash.productName).isEqualTo("RadiaCode RC-110 (simulated)")
+        assertThat(flash.targetFileName).isEqualTo("rc-110.bin")
         assertThat(ExperimentalReads.firmwareDescriptor(c).printableRuns().single()).startsWith("SIMULATED")
         // live link still fine afterwards
         now += 2_000

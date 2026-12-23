@@ -4,6 +4,7 @@ import app.fieldtick.protocol.ByteReader
 import app.fieldtick.protocol.ByteWriter
 import app.fieldtick.protocol.Cmd
 import app.fieldtick.protocol.DeviceConfig
+import app.fieldtick.protocol.FlashPublicArea
 import app.fieldtick.protocol.Framing
 import app.fieldtick.protocol.RadiacodeTransport
 import app.fieldtick.protocol.ResponseAssembler
@@ -124,15 +125,16 @@ class SimulatedRadiacode(
             if (id == Vsfr.PLAY_SIGNAL) locatorBeeps++
             ok()
         }
-        Cmd.RD_VIRT_SFR -> ByteWriter().i32(1).i32(registers[ByteReader(args).i32()] ?: 0).toByteArray()
+        Cmd.RD_VIRT_SFR -> ByteWriter().i32(1).i32(registerValue(ByteReader(args).i32()) ?: 0).toByteArray()
+        Cmd.RD_FLASH -> if (ByteReader(args).i32() == FlashPublicArea.AREA) FlashPublicArea.encode(FLASH_AREA, 0x2468ACE1) else ByteWriter().i32(12).toByteArray()
         Cmd.RD_VIRT_SFR_BATCH -> batchRead(args)
         Cmd.GET_SERIAL -> ByteWriter().i32(8).i32(0x00350041).i32(0x3133_5009).toByteArray()
         Cmd.GET_STATUS -> ByteWriter().i32(0).toByteArray()
         Cmd.FW_SIGNATURE -> ByteWriter().i32(0x5EED_CAFE)
             .u8(SIG_FILE.length).bytes(SIG_FILE.toByteArray()).u8(SIG_ID.length).bytes(SIG_ID.toByteArray()).toByteArray()
         // Undocumented on real devices: the simulator answers with an obviously fake blob.
-        Cmd.FW_IMAGE_GET_INFO -> ByteWriter().i32(1).i32(0x0004_000F).bytes("SIM-IMAGE".toByteArray()).toByteArray()
-        Cmd.RD_HW_CONFIG -> ByteWriter().i32(1).i32(0x0110).bytes("SIM-HW-REV-A".toByteArray()).toByteArray()
+        Cmd.FW_IMAGE_GET_INFO -> ByteWriter().i32(0x0001_0000).i32(0x0002_C000).i32(0x5EED_CAFE).i32(0).toByteArray()
+        Cmd.RD_HW_CONFIG -> ByteWriter().i32(1).bytes("SIM-HW-A".toByteArray()).u16(0x0110).u8(1).toByteArray()
         Cmd.RD_VIRT_STRING -> virtualString(ByteReader(args).i32())
         Cmd.WR_VIRT_STRING -> {
             if (ByteReader(args).i32() == VS.SPECTRUM) { spectrum.fill(0); spectrumStartMs = clockMs() }
@@ -168,6 +170,7 @@ class SimulatedRadiacode(
         Vsfr.SYS_MCU_VREF -> 2_093
         Vsfr.TEMP_degC -> 21.5f.toRawBits()
         Vsfr.BLE_TX_PWR -> 4
+        Vsfr.SYS_FW_VER_BT -> 0x0001_0203
         Vsfr.CPS -> filteredCps.toInt()
         Vsfr.DR_LEV1_uR_h -> 100
         Vsfr.DR_LEV2_uR_h -> 1000
@@ -316,7 +319,12 @@ class SimulatedRadiacode(
         const val SERIAL = "RC-110-000001"
         const val BUILD = "Oct 15 2026 10:18:57"
         const val BOOT = "Jan 10 2024 12:00:00"
-        const val SIG_FILE = "SIMULATED.BIN"
+        const val SIG_FILE = "rc-110.bin"
+        /** RD_FLASH area 1 of the simulator (obviously fake serial). */
+        val FLASH_AREA = FlashPublicArea(
+            FlashPublicArea.PUBLIC_SIGNATURE, FlashPublicArea.STRUCT_SIZE + 8L, 0x0B007B00, "SIM-0000-0001", "rc-110.bin",
+            "RadiaCode RC-110 (simulated)", 0, 290, 0x0483, 0xF123, "FieldTick", 0x0110, 3000, 0,
+        )
         const val SIG_ID = "FieldTick simulator"
         /** GET_SERIAL reply of the simulator, as displayed. */
         const val HW_SERIAL = "00350041-31335009"

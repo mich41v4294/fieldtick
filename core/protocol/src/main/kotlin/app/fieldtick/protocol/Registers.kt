@@ -223,12 +223,11 @@ object VsfrDecoder {
         return when (info.type) {
             SfrType.FLOAT -> Float.fromBits(r.toInt()).toDouble()
             SfrType.BOOL -> if (r != 0L) 1.0 else 0.0
-            SfrType.INT -> when (info.sizeBytes) {
+            SfrType.INT, SfrType.UINT -> if (info.signed) when (info.sizeBytes) {
                 1 -> r.toInt().toByte().toDouble()
                 2 -> r.toInt().toShort().toDouble()
                 else -> r.toInt().toDouble()
-            }
-            SfrType.UINT -> when (info.sizeBytes) {
+            } else when (info.sizeBytes) {
                 1 -> (r and 0xFF).toDouble()
                 2 -> (r and 0xFFFF).toDouble()
                 else -> r.toDouble()

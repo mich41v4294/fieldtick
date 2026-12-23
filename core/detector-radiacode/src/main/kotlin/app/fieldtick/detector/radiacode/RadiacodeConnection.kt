@@ -377,13 +377,20 @@ class RadiacodeConnection(
         val rows = readings.map { r ->
             RegisterRow(
                 address = r.info.addressHex, name = r.info.name,
-                type = "${r.info.type.name.lowercase()}${r.info.sizeBytes * 8}${if (r.info.signed && r.info.type != app.fieldtick.protocol.SfrType.FLOAT) "s" else ""}",
+                type = typeLabel(r.info),
                 sizeBytes = r.info.sizeBytes, rawHex = r.rawHex, decoded = r.display, valid = r.valid, note = r.info.note,
             )
         } + infos.filter { it.action }.map {
-            RegisterRow(it.addressHex, it.name, it.type.name.lowercase(), it.sizeBytes, null, "—", false, "action register: not read")
+            RegisterRow(it.addressHex, it.name, typeLabel(it), it.sizeBytes, null, "—", false, "action register: not read")
         }
         return RegisterDirectory(if (dir != null) "device" else "catalog", rows, dir?.unparsedLines.orEmpty()) to readings
+    }
+
+    private fun typeLabel(i: app.fieldtick.protocol.SfrInfo): String = when (i.type) {
+        app.fieldtick.protocol.SfrType.FLOAT -> "f${i.sizeBytes * 8}"
+        app.fieldtick.protocol.SfrType.BOOL -> "bool"
+        app.fieldtick.protocol.SfrType.UNKNOWN -> "?${i.sizeBytes * 8}"
+        else -> (if (i.signed) "i" else "u") + (i.sizeBytes * 8)
     }
 
     private suspend fun diagnostics(experimental: Boolean): DetectorDiagnostics {
@@ -446,7 +453,7 @@ class RadiacodeConnection(
             )),
             DiagnosticSection(DiagnosticSectionId.LINK, listOfNotNull(
                 e(K.LINK_MTU, "MTU", "${transport.mtu}"),
-                client.exchange?.let { e(K.LINK_EXCHANGE, "Exchange limits", "tx ${it.txSize} / rx ${it.rxSize}", "target 0x%08X".format(it.targetId)) },
+                client.exchange?.let { e(K.LINK_EXCHANGE, "Exchange limits", "tx ${it.txSize} / rx ${it.rxSize}", note = "target 0x%08X".format(it.targetId)) },
                 e(K.LINK_LAYOUTS, "Record layouts", client.configSource),
                 client.config?.let { e(K.LINK_SPEC_FORMAT, "Spectrum format", "v${it.specFormatVersion}") },
             )),

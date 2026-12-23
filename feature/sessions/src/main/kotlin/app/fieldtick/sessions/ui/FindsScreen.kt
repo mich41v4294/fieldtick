@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -47,6 +48,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -98,6 +100,7 @@ interface FindsActions {
     fun onOpenRocks() {}
     /** "How to measure a rock" (standard rock protocol). */
     fun onOpenRockHelp() {}
+    fun onOpenSessions() {}
 }
 
 /**
@@ -127,6 +130,12 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                 },
                 navigationIcon = { BackButton(if (showBack) actions::onBack else null) },
                 actions = {
+                    // Recorded walks live behind the Finds tab: a labelled entry, not just an icon.
+                    TextButton(onClick = actions::onOpenSessions) {
+                        Icon(Icons.Rounded.Route, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.st_sessions_title))
+                    }
                     IconToggleButton(
                         checked = compareMode,
                         onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
@@ -331,13 +340,13 @@ fun FindCardRow(
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        if (find.hasReading) SessionFormat.doseRate(find.peakDoseRate, locale, display.doseUnit) else "—",
+                        if (find.hasReading) SessionFormat.doseRate(find.headlineDoseRate, locale, display.doseUnit) else "—",
                         style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(find.level),
                     )
                     Spacer(Modifier.size(4.dp))
                     Text(display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
-                    find.ratio?.let {
+                    find.headlineRatio?.let {
                         Spacer(Modifier.size(10.dp))
                         Text(SessionFormat.ratio(it, locale), style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 3.dp))
                     }

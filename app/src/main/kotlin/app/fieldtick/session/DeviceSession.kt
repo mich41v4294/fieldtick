@@ -111,10 +111,15 @@ class DeviceSession(
     private val scope: CoroutineScope,
     private val clock: SurveyClock = SystemSurveyClock,
     private val simulatorTransport: () -> RadiacodeTransport = { SimulatedRadiacode() },
-    /** Raw DATA_BUF capture for decoder fixtures; null disables it. */
-    private val captureDir: File? = File(context.getExternalFilesDir(null) ?: context.filesDir, "captures"),
+    /**
+     * Folder of the raw DATA_BUF captures (decoder fixtures); returning null disables them. Resolved lazily, first
+     * on the IO dispatcher: `getExternalFilesDir` does disk I/O, and the session may be built on the main thread.
+     */
+    captureDir: () -> File? = { File(context.getExternalFilesDir(null) ?: context.filesDir, "captures") },
     private val pollMs: Long = POLL_MS,
 ) {
+
+    private val captureDir: File? by lazy(captureDir)
 
     private val _state = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -180,7 +185,8 @@ class DeviceSession(
 
     init {
         // Off the main thread: the session may be created lazily from UI code.
-        scope.launch(Dispatchers.IO) { runCatching { captureDir?.mkdirs() } }
+        // `this.`: the constructor parameter (the provider) shadows the property here. First access resolves it on IO.
+        scope.launch(Dispatchers.IO) { runCatching { this@DeviceSession.captureDir?.mkdirs() } }
     }
 
     fun log(msg: String) {

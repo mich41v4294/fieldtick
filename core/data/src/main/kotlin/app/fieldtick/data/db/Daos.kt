@@ -35,6 +35,14 @@ interface SessionDao {
     @Query("UPDATE sessions SET endWallMs = :endWallMs WHERE id = :id")
     suspend fun setEnd(id: Long, endWallMs: Long)
 
+    /** Marks a (crash-recovered) session as recording again. */
+    @Query("UPDATE sessions SET endWallMs = NULL WHERE id = :id")
+    suspend fun reopen(id: Long)
+
+    /** The most recently started session. */
+    @Query("SELECT * FROM sessions ORDER BY startWallMs DESC, id DESC LIMIT 1")
+    suspend fun latest(): Session?
+
     @Query(
         """UPDATE sessions SET backgroundCps = :cps, backgroundMicroSvH = :microSvH,
            backgroundCapturedAt = :capturedAt WHERE id = :id""",
@@ -120,6 +128,10 @@ interface EventDao {
 
     @Query("SELECT * FROM events WHERE sessionId = :sessionId ORDER BY wallMs, id")
     suspend fun all(sessionId: Long): List<SessionEvent>
+
+    /** Kind of the last event written to a session (insertion order), or null. */
+    @Query("SELECT kind FROM events WHERE sessionId = :sessionId ORDER BY id DESC LIMIT 1")
+    suspend fun lastKind(sessionId: Long): String?
 }
 
 @Dao
@@ -239,13 +251,13 @@ interface SpectrumDao {
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
-             deviceSerial, deviceModel, name, note, isBackground FROM spectra ORDER BY startWallMs DESC""",
+             deviceSerial, deviceModel, name, note, isBackground FROM spectra ORDER BY endWallMs DESC, id DESC""",
     )
     fun observeSummaries(): Flow<List<SpectrumSummary>>
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
-             deviceSerial, deviceModel, name, note, isBackground FROM spectra WHERE findId = :findId ORDER BY startWallMs DESC""",
+             deviceSerial, deviceModel, name, note, isBackground FROM spectra WHERE findId = :findId ORDER BY endWallMs DESC, id DESC""",
     )
     fun observeSummariesForFind(findId: Long): Flow<List<SpectrumSummary>>
 

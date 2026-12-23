@@ -52,6 +52,7 @@
     <string name="live_status_gps_off">GPS off</string>
     <string name="live_status_watch_on">Watch connected</string>
     <string name="live_status_watch_off">Watch not connected</string>
+    <string name="live_status_watch_none">No watch</string>
     <string name="live_status_watch_problem">Watch link problem</string>
     <string name="live_status_audio_muted">Audio muted</string>
     <string name="live_status_audio_bt">Audio on %1$s</string>
@@ -102,6 +103,10 @@
     <string name="live_cancel">Cancel</string>
     <string name="live_bg_missing_title">No background yet</string>
     <string name="live_bg_missing_hint">Capture 60 s on plain ground to see × background and σ.</string>
+    <string name="live_bg_unsteady_title">Background unsteady – recapture?</string>
+    <string name="live_bg_unsteady_hint">Readings varied more than counting noise during the capture (a hotspot or changing ground). Outliers were left out, but a new capture on plain ground is more reliable.</string>
+    <string name="live_bg_unsteady_recapture">Recapture</string>
+    <string name="live_bg_unsteady_keep">Keep</string>
     <string name="live_bg_set">Background %1$s cps · %2$s ago</string>
 
     <!-- Find my detector -->

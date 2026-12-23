@@ -115,7 +115,7 @@ fun Sparkline(
     val range = SparkRange.of(
         values,
         minAbsSpan = if (useCps) 4f else 0.02f,
-        minRelSpan = 0.3f,
+        minRelSpan = SparkRange.LIVE_MIN_REL_SPAN,
         baseline = baseline,
     )
     Canvas(modifier) {

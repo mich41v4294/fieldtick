@@ -93,6 +93,8 @@ class LiveScreenshotTest {
     @Test fun simulator() = shoot("live_simulator", LiveSamples.simulator())
     @Test fun backgroundCapture() = shoot("live_background_capture", LiveSamples.backgroundCapture())
     @Test fun noBackground() = shoot("live_no_background", LiveSamples.noBackground())
+    @Test fun unsteadyBackground() = shoot("live_background_unsteady", LiveSamples.unsteadyBackground())
+    @Test fun unsteadyBackgroundCs360() = shoot("live_background_unsteady_cs_360", LiveSamples.unsteadyBackground(), qualifiers = "cs-w360dp-h740dp-xxhdpi")
     @Test fun notificationsBlocked() = shoot("live_notifications_blocked", LiveSamples.calm().copy(alarmNotificationsBlocked = true))
     @Test fun rockMeasuring() = shoot("live_rock_measuring", LiveSamples.rockMeasuring(), screen = true)
     @Test fun rockResult() = shoot("live_rock_result", LiveSamples.rockResult(), screen = true)
@@ -100,12 +102,16 @@ class LiveScreenshotTest {
     @Test fun sunlightDark() = shoot("live_sunlight_dark", LiveSamples.calm(DisplayConfig(sunlightMode = true)), dark = true)
     @Test fun glove() = shoot("live_glove", LiveSamples.notice(DisplayConfig(gloveMode = true)))
     @Test fun landscape() = shoot("live_landscape", LiveSamples.notice(), qualifiers = "w880dp-h400dp-land-xxhdpi")
+    @Test fun landscapeCalm() = shoot("live_landscape_calm", LiveSamples.calm(), qualifiers = "w880dp-h400dp-land-xxhdpi")
     @Test fun landscapeLost() = shoot("live_landscape_lost", LiveSamples.connectionLost(), qualifiers = "w880dp-h400dp-land-xxhdpi", dark = true)
     @Test fun tablet() = shoot("live_tablet", LiveSamples.danger(), qualifiers = "w840dp-h900dp-xhdpi")
     @Test fun fontScale150() = shoot("live_font_150", LiveSamples.notice(), fontScale = 1.5f, qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun smallWidth() = shoot("live_small_360", LiveSamples.danger(), qualifiers = "w360dp-h740dp-xxhdpi")
 
     // Czech locale: checks that the longer translations fit (sample alarm/device texts stay English).
+    /** large phone width: the banner takes its space from the hero, so tiles/chart don't move (compare live_calm_448). */
+    @Test fun calm448() = shoot("live_calm_448", LiveSamples.calm(), qualifiers = "w448dp-h997dp-xxhdpi")
+    @Test fun notice448() = shoot("live_notice_448", LiveSamples.notice(), qualifiers = "w448dp-h997dp-xxhdpi")
     @Test fun noticeCs() = shoot("live_notice_hotspot_cs", LiveSamples.notice(), qualifiers = "+cs")
     @Test fun noticeCs360() = shoot("live_notice_cs_360", LiveSamples.notice(), qualifiers = "cs-w360dp-h740dp-xxhdpi")
     @Test fun reconnectingCs() = shoot("live_reconnecting_cs", LiveSamples.reconnecting(), qualifiers = "+cs")

@@ -93,6 +93,7 @@
     <string name="st_ev_disconnected">Detektor odpojen</string>
     <string name="st_ev_note">Poznámka</string>
     <string name="st_ev_recovered">Nahrávání obnoveno po pádu</string>
+    <string name="st_ev_resumed">Nahrávání pokračuje</string>
     <string name="st_ev_rock">Kámen změřen</string>
     <string name="st_ev_other">Událost</string>
     <string name="st_share_zhava">Sdílet na Žhavá místa</string>

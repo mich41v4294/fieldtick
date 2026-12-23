@@ -59,6 +59,46 @@ class BackgroundTest {
     }
 
     @Test
+    fun captureIsRobustToAHotspotInsideTheWindowAndFlagsIt() {
+        val values = ArrayList<Double>()
+        for (seed in 1L..30L) {
+            val est = BackgroundEstimator(rc110, cfg)
+            val sim = DeviceSim(seed)
+            est.feed(sim, 20.0, 40)
+            est.startCapture(sim.next(20.0).elapsedMs)
+            // Walked over a 10× spot for 12 s in the middle of the 60 s window (a plain mean gives ≈ 56 cps).
+            est.feed(sim, 20.0, 20)
+            est.feed(sim, 200.0, 12)
+            val state = est.feed(sim, 20.0, 29)
+            assertThat(state).isNotNull()
+            assertThat(state!!.unsteady).isTrue()
+            assertThat(state.chi2PerDof).isGreaterThan(5.0)
+            assertThat(state.cps).isWithin(3.0).of(20.0)
+            assertThat(state.doseRateMicroSvH).isWithin(0.04).of(20.0 / 77.0)
+            values += state.cps
+        }
+        // Nearly unbiased on average (the clipping doesn't leave a systematic tail of the hotspot).
+        assertThat(values.average()).isWithin(1.0).of(20.0)
+    }
+
+    @Test
+    fun steadyCaptureIsAlmostNeverFlaggedUnsteady() {
+        var flagged = 0
+        val chi2 = ArrayList<Double>()
+        for (seed in 100L..299L) {
+            val est = BackgroundEstimator(rc110, cfg)
+            val sim = DeviceSim(seed)
+            est.feed(sim, 20.0, 40)
+            est.startCapture(sim.next(20.0).elapsedMs)
+            val state = est.feed(sim, 20.0, 61)!!
+            if (state.unsteady) flagged++
+            chi2 += state.chi2PerDof
+        }
+        assertThat(flagged).isAtMost(4) // ≤ 2 % false "unsteady" prompts
+        assertThat(Stats.median(chi2.toDoubleArray())).isWithin(0.6).of(1.0)
+    }
+
+    @Test
     fun captureProgressAndEarlyFinish() {
         val est = BackgroundEstimator(rc110, cfg)
         val sim = DeviceSim(5)

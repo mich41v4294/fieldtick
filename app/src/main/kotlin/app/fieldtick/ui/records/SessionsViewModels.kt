@@ -50,6 +50,8 @@ class SessionsViewModel(
     dispatchers: RecordsDispatchers = RecordsDispatchers(),
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The in-app title of an unnamed session ("Walk Wed 23 Dec"), by start time: exports are named like the list. */
+    private val untitled: (Long) -> String = SessionExportJob.defaultUntitled(zone),
 ) : RecordsViewModel(appScope, dispatchers), SessionsActions {
     private val query = MutableStateFlow("")
     private val filter = MutableStateFlow(SessionFilter.ALL)
@@ -100,7 +102,7 @@ class SessionsViewModel(
         _exporting.value = format
         launchApp(R.string.rec_error_export) {
             try {
-                val effect = SessionExportJob(store, files, dispatchers, zone, clock).export(id, format, target, blurMeters = 0, publish = false)
+                val effect = SessionExportJob(store, files, dispatchers, zone, clock, untitled).export(id, format, target, blurMeters = 0, publish = false)
                 emit(effect)
                 _exportFor.value = null
             } finally {
@@ -117,6 +119,7 @@ internal class SessionExportJob(
     private val dispatchers: RecordsDispatchers,
     private val zone: ZoneId,
     private val clock: () -> Long,
+    private val untitled: (Long) -> String = defaultUntitled(zone),
 ) {
     suspend fun export(
         id: Long,
@@ -132,18 +135,25 @@ internal class SessionExportJob(
         val file = withContext(dispatchers.io) {
             val samples = store.samples(id)
             if (format != SessionExportFormat.CSV && RecordsExports.trackPoints(samples).isEmpty()) return@withContext null
-            RecordsExports.writeSession(files, format, session, title(session, zone), samples, finds, blurMeters, zone, publish, exactConfirmed)
+            RecordsExports.writeSession(files, format, session, title(session, untitled), samples, finds, blurMeters, zone, publish, exactConfirmed)
         } ?: return RecordsEffect.Message(R.string.rec_export_no_gps)
         return when (target) {
-            ExportTarget.SHARE -> RecordsEffect.ShareFile(file, format.mime, subject = title(session, zone))
+            ExportTarget.SHARE -> RecordsEffect.ShareFile(file, format.mime, subject = title(session, untitled))
             ExportTarget.SAVE -> RecordsEffect.SaveFile(file, RecordsExports.sessionMime(format, forSaf = true))
         }
     }
 
     companion object {
-        /** Name used inside exported files; falls back to the start date. */
-        fun title(s: Session, zone: ZoneId): String =
-            s.name.trim().ifEmpty { "FieldTick " + app.fieldtick.export.ExportFormat.pattern(s.startWallMs, "yyyy-MM-dd HH:mm", zone) }
+        /**
+         * Name used for exported files and inside them: the session's name, else the same fallback the sessions list
+         * shows ([untitled], "Walk Wed 23 Dec"), so a file can be matched to its session in the app.
+         */
+        fun title(s: Session, untitled: (Long) -> String): String = s.name.trim().ifEmpty { untitled(s.startWallMs) }
+
+        /** English fallback matching the list's "Walk %s" (the routes pass the localized one). */
+        fun defaultUntitled(zone: ZoneId): (Long) -> String = { ms ->
+            "Walk " + app.fieldtick.sessions.format.SessionFormat.shortDay(ms, java.util.Locale.ENGLISH, zone)
+        }
     }
 }
 
@@ -177,6 +187,8 @@ class SessionDetailViewModel(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Re-read interval of chart/track while the session is still recording. */
     private val activeRefreshMs: Long = 15_000,
+    /** See [SessionsViewModel]: the in-app title of an unnamed session. */
+    private val untitled: (Long) -> String = SessionExportJob.defaultUntitled(zone),
 ) : RecordsViewModel(appScope, dispatchers), SessionDetailActions {
     private val exporting = MutableStateFlow<SessionExportFormat?>(null)
     private val blurOverride = MutableStateFlow<Int?>(null)
@@ -283,7 +295,7 @@ class SessionDetailViewModel(
         if (!exporting.compareAndSet(null, format)) return
         launchApp(R.string.rec_error_export) {
             try {
-                emit(SessionExportJob(store, files, dispatchers, zone, clock).export(sessionId, format, target, blurMeters, publish, exactConfirmed))
+                emit(SessionExportJob(store, files, dispatchers, zone, clock, untitled).export(sessionId, format, target, blurMeters, publish, exactConfirmed))
             } finally {
                 exporting.value = null
             }

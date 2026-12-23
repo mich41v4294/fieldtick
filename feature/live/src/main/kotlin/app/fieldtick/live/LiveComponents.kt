@@ -150,6 +150,7 @@ private fun StatusIcons(state: LiveUiState) {
         when (state.watch) {
             WatchLinkUi.CONNECTED -> StatusChip(Icons.Rounded.Watch, null, stringResource(R.string.live_status_watch_on))
             WatchLinkUi.NOT_CONNECTED -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_off), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            WatchLinkUi.NONE -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_none), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             WatchLinkUi.PROBLEM -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error)
         }
         val a = state.audio

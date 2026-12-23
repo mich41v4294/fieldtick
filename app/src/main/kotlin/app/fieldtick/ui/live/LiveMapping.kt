@@ -67,6 +67,8 @@ data class LiveExtras(
     val rockRank: Pair<Int, Int>? = null,
     /** Alarm notifications are blocked (permission, app switch or channel). */
     val alarmNotificationsBlocked: Boolean = false,
+    /** The user kept the unsteady background captured at this wall time ("Keep" on the prompt). */
+    val dismissedUnsteadyBackgroundWallMs: Long? = null,
 )
 
 /**
@@ -117,7 +119,7 @@ object LiveMapping {
             reading = readingUi,
             level = if (running) s.alarms.level else AlarmLevel.NONE,
             alarms = if (running) alarms(s, x, strings) else AlarmsUiState(),
-            background = background(s),
+            background = background(s, x),
             detector = if (running) {
                 DetectorUiState(
                     batteryPct = s.device?.batteryPct,
@@ -153,7 +155,11 @@ object LiveMapping {
             ),
             watch = when {
                 s.watch.reachable -> WatchLinkUi.CONNECTED
-                s.watch.lastError != null || (running && s.watch.nodes.isNotEmpty()) -> WatchLinkUi.PROBLEM
+                // An expected watch that stopped receiving (it may have dropped off the node list) is a problem.
+                s.health.watch != null -> WatchLinkUi.PROBLEM
+                // Nothing paired and none expected: the send "error" is just "no nodes" — neutral, not red.
+                s.watch.nodes.isEmpty() -> WatchLinkUi.NONE
+                s.watch.lastError != null || running -> WatchLinkUi.PROBLEM
                 else -> WatchLinkUi.NOT_CONNECTED
             },
             findDetector = findDetector(s, x, linkState, dataStale, readingUi?.wallMs),
@@ -209,7 +215,7 @@ object LiveMapping {
         )
     }
 
-    private fun background(s: SurveyState): BackgroundUiState {
+    private fun background(s: SurveyState, x: LiveExtras): BackgroundUiState {
         val b = s.background
         return when {
             b.captureProgress != null -> BackgroundUiState(
@@ -223,6 +229,7 @@ object LiveMapping {
                 cps = b.cps,
                 doseRateMicroSvH = b.doseRateMicroSvH,
                 capturedWallMs = b.capturedAtWallMs,
+                unsteady = b.unsteady && b.capturedAtWallMs != x.dismissedUnsteadyBackgroundWallMs,
             )
             else -> BackgroundUiState()
         }

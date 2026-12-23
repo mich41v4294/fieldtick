@@ -4,6 +4,7 @@ import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.Session
 import app.fieldtick.model.AlarmLevel
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -104,6 +105,101 @@ class SessionRecorderTest {
         assertThat(g.db.sessionDao().get(a.sessionId)!!.endWallMs).isNotNull()
         assertThat(g.sessions.activeRecorder.value).isSameInstanceAs(b)
         b.finish()
+    }
+
+    // ---- resuming an interrupted session ---------------------------------------------------------------
+
+    private val window = 30 * 60_000L
+
+    /** Records [n] samples (walking north, cps rising to [peakCps]) and "kills the process": nothing finishes it. */
+    private suspend fun crashAfterRecording(serial: String = "RC-110-123", n: Int = 100, peakCps: Double = 150.0): Long {
+        val rec = g.sessions.startSession(serial, "RC-110", "4.15")
+        repeat(n) { i ->
+            val cps = if (i == n / 2) peakCps else 20.0
+            rec.append(sample(i * 1.0, cps = cps, dose = cps / 77.0), fix(i * 1.0, northM = i * 1.0))
+        }
+        rec.event(EventKinds.CONNECTED, wallMs = sample(1.0).wallMs)
+        rec.flush()
+        // Process death: the recorder's coroutines die with the process, the row stays open.
+        g.scope.cancel()
+        g = TestGraph(db = g.db, recorderConfig = RecorderConfig(flushIntervalMs = 60_000, flushBatchSize = 50), now = sample(n - 1.0).wallMs)
+        return rec.sessionId
+    }
+
+    @Test fun restartWithinWindowContinuesTheInterruptedSession() = runBlocking<Unit> {
+        val sid = crashAfterRecording()
+        val before = g.db.sessionDao().get(sid)!!
+        g.now += 5 * 60_000 // back 5 min later
+        g.sessions.recoverUnfinished() // app start (closes it as RECOVERED)
+        val rec = g.sessions.startSession("RC-110-123", "RC-110", "4.15", resumeWithinMs = window)
+        assertThat(rec.sessionId).isEqualTo(sid)
+        assertThat(rec.resumed).isTrue()
+        assertThat(g.db.sessionDao().get(sid)!!.endWallMs).isNull()
+        assertThat(rec.stats.value.sampleCount).isEqualTo(100)
+        assertThat(rec.stats.value.maxCps).isEqualTo(150.0)
+        // New samples after the gap: the first flush must not wipe the stored part's stats.
+        repeat(60) { i -> rec.append(sample(400.0 + i, cps = 30.0, dose = 30.0 / 77.0), fix(400.0 + i, northM = 100.0 + i)) }
+        rec.flush()
+        val mid = g.db.sessionDao().get(sid)!!
+        assertThat(mid.sampleCount).isEqualTo(160)
+        assertThat(mid.maxCps).isEqualTo(150.0)
+        assertThat(mid.sessionDoseMicroSv).isGreaterThan(before.sessionDoseMicroSv)
+        assertThat(mid.distanceM).isGreaterThan(before.distanceM.coerceAtLeast(90.0))
+        rec.finish()
+        val s = g.db.sessionDao().get(sid)!!
+        assertThat(s.endWallMs).isEqualTo(sample(459.0).wallMs)
+        assertThat(g.db.sampleDao().count(sid)).isEqualTo(160)
+        assertThat(g.db.eventDao().all(sid).map { it.kind }).containsAtLeast(EventKinds.RECOVERED, EventKinds.RESUMED).inOrder()
+        assertThat(g.db.sessionDao().count()).isEqualTo(1)
+    }
+
+    @Test fun resumeWorksWhetherOrNotStartUpRecoveryRanFirst() = runBlocking<Unit> {
+        val sid = crashAfterRecording()
+        g.now += 60_000
+        // The engine may start recording before onAppStart's recovery: the open row is recovered, then reopened.
+        val rec = g.sessions.startSession("RC-110-123", "RC-110", "4.15", resumeWithinMs = window)
+        assertThat(rec.sessionId).isEqualTo(sid)
+        assertThat(rec.stats.value.sampleCount).isEqualTo(100)
+        // Recovery running afterwards leaves the now-active session alone.
+        assertThat(g.sessions.recoverUnfinished()).isEmpty()
+        assertThat(g.db.sessionDao().get(sid)!!.endWallMs).isNull()
+        rec.finish()
+    }
+
+    @Test fun tooOldOtherDetectorOrStoppedByTheUserStartsANewSession() = runBlocking<Unit> {
+        // 31 min later.
+        var sid = crashAfterRecording()
+        g.now += 31 * 60_000
+        g.sessions.recoverUnfinished()
+        var rec = g.sessions.startSession("RC-110-123", "RC-110", "4.15", resumeWithinMs = window)
+        assertThat(rec.sessionId).isNotEqualTo(sid)
+        assertThat(rec.resumed).isFalse()
+        rec.finish()
+
+        // Another detector.
+        sid = crashAfterRecording(serial = "RC-110-999")
+        g.now += 60_000
+        g.sessions.recoverUnfinished()
+        rec = g.sessions.startSession("RC-110-123", "RC-110", "4.15", resumeWithinMs = window)
+        assertThat(rec.sessionId).isNotEqualTo(sid)
+        rec.finish()
+        assertThat(g.db.sessionDao().get(sid)!!.endWallMs).isNotNull()
+
+        // Stopped by the user a minute ago: never reopened.
+        val stopped = g.sessions.startSession("RC-110-123", "RC-110", "4.15")
+        stopped.append(sample(1_000.0), null)
+        stopped.finish()
+        g.now = sample(1_060.0).wallMs
+        rec = g.sessions.startSession("RC-110-123", "RC-110", "4.15", resumeWithinMs = window)
+        assertThat(rec.sessionId).isNotEqualTo(stopped.sessionId)
+        rec.finish()
+
+        // Resume off (default): always new.
+        sid = crashAfterRecording()
+        g.now += 60_000
+        rec = g.sessions.startSession("RC-110-123", "RC-110", "4.15")
+        assertThat(rec.sessionId).isNotEqualTo(sid)
+        rec.finish()
     }
 
     @Test fun recoverClosesCrashedSessionsWithRecomputedStats() = runBlocking<Unit> {

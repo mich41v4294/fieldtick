@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Schedule
@@ -488,6 +489,7 @@ private fun timelineIcon(k: TimelineKind): ImageVector = when (k) {
     TimelineKind.DISCONNECTED -> Icons.Rounded.BluetoothDisabled
     TimelineKind.NOTE -> Icons.Rounded.StickyNote2
     TimelineKind.RECOVERED -> Icons.Rounded.Healing
+    TimelineKind.RESUMED -> Icons.Rounded.PlayArrow
     TimelineKind.ROCK -> Icons.Rounded.Diamond
     TimelineKind.OTHER -> Icons.Rounded.Event
 }
@@ -504,6 +506,7 @@ private fun timelineLabel(k: TimelineKind): String = stringResource(
         TimelineKind.DISCONNECTED -> R.string.st_ev_disconnected
         TimelineKind.NOTE -> R.string.st_ev_note
         TimelineKind.RECOVERED -> R.string.st_ev_recovered
+        TimelineKind.RESUMED -> R.string.st_ev_resumed
         TimelineKind.ROCK -> R.string.st_ev_rock
         TimelineKind.OTHER -> R.string.st_ev_other
     },

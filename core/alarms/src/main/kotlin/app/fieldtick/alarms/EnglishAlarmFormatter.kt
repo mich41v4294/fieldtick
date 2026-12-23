@@ -12,6 +12,9 @@ import kotlin.math.abs
  * - [display]: compact text for notifications / watch ("Dose rate 120 µSv/h ≥ 100").
  */
 object EnglishAlarmFormatter {
+    /** Keeps a value with its unit / comparison on narrow screens (watch). */
+    private const val NBSP = "\u00A0"
+
 
     /** Phrase for an event, or null when the event should not be spoken (`announce = false`). */
     fun spoken(event: AlarmEvent): String? {
@@ -36,8 +39,9 @@ object EnglishAlarmFormatter {
         val base = body(alarm.kind, alarm.level, alarm.value, alarm.deviceAlarm, spoken = false)
         val t = alarm.threshold
         return when (alarm.kind) {
-            AlarmKind.DOSE_RATE -> if (t != null) "$base ≥ ${number(t)}" else base
-            AlarmKind.RELATIVE -> if (t != null) "$base (≥ ×${number(t)})" else base
+            // No-break spaces: a narrow watch screen must not wrap "≥" away from its value ("(≥" / "×10)").
+            AlarmKind.DOSE_RATE -> if (t != null) "$base$NBSP≥$NBSP${number(t)}" else base
+            AlarmKind.RELATIVE -> if (t != null) "$base (≥$NBSP×${number(t)})" else base
             else -> base
         }
     }
@@ -58,13 +62,13 @@ object EnglishAlarmFormatter {
         return when (kind) {
             AlarmKind.CONNECTION ->
                 if (level == AlarmLevel.CONNECTION_LOST) "Connection lost. Check the detector." else "No data from the detector."
-            AlarmKind.DOSE_RATE -> "Dose rate${n?.let { " $it $uSvH" } ?: ""}."
+            AlarmKind.DOSE_RATE -> "Dose rate${n?.let { " $it${if (spoken) " " else NBSP}$uSvH" } ?: ""}."
             AlarmKind.RELATIVE -> {
                 val what = if (level >= AlarmLevel.WARNING) "Hot" else "Interesting"
                 if (spoken) "$what. ${n ?: "Several"} times background." else "$what: ×${n ?: "?"} background"
             }
             AlarmKind.HOTSPOT -> if (spoken) "Hotspot${n?.let { ", $it sigma" } ?: ""}." else "Hotspot${n?.let { " ${it}σ" } ?: ""}"
-            AlarmKind.SESSION_DOSE -> "Session dose${n?.let { " $it $uSv" } ?: ""}."
+            AlarmKind.SESSION_DOSE -> "Session dose${n?.let { " $it${if (spoken) " " else NBSP}$uSv" } ?: ""}."
             AlarmKind.DETECTOR_BATTERY -> "Detector battery${v?.let { " ${it.toInt()} percent" } ?: " low"}."
             AlarmKind.PHONE_BATTERY -> "Phone battery${v?.let { " ${it.toInt()} percent" } ?: " low"}."
             AlarmKind.DEVICE_DOSE_RATE -> "Detector alarm: dose rate${device?.let { levelSuffix(it) } ?: ""}."

@@ -55,34 +55,38 @@ import kotlin.math.max
 
 /** "Measure longer" advice derived from the hint; pure so it can be unit-tested. */
 internal object HintAdvice {
+    /** What the classifier needs for MEDIUM confidence (lead significance and share uncertainty). */
+    private const val TARGET_SIGMA = 4.0
+    private const val TARGET_SHARE_SIGMA = 0.2
+
     /**
-     * Extra live time (s) until the leading (largest-share) component reaches [targetSigma], assuming significance grows as
-     * √t; null when nothing is significant enough to extrapolate from (then: "a few minutes at least").
+     * Extra live time (s) until the leading (largest-share) component reaches [targetSigma] significance and
+     * a share uncertainty ≤ [targetShareSigma], assuming significance grows as √t and σ shrinks as 1/√t;
+     * null when nothing is significant enough to extrapolate from.
      */
-    fun extraTimeS(hint: IsotopeHint, liveTimeS: Double, targetSigma: Double): Double? {
-        // The leading source (largest share) decides whether the hint holds up.
-        val lead = hint.components.maxByOrNull { it.share }?.takeIf { it.share > 0 }?.significance
-            ?: hint.components.maxOfOrNull { it.significance } ?: return null
-        if (!(lead > 0.7) || liveTimeS <= 0) return null
-        val ratio = targetSigma / lead
+    fun extraTimeS(hint: IsotopeHint, liveTimeS: Double, targetSigma: Double, targetShareSigma: Double = Double.MAX_VALUE): Double? {
+        if (liveTimeS <= 0) return null
+        val leadComp = hint.components.maxByOrNull { it.share }?.takeIf { it.share > 0 }
+        val lead = leadComp?.significance ?: hint.components.maxOfOrNull { it.significance } ?: return null
+        if (!(lead > 0.7)) return null
+        val r1 = targetSigma / lead
+        val r2 = if (leadComp != null && leadComp.shareSigma > targetShareSigma) leadComp.shareSigma / targetShareSigma else 0.0
+        val ratio = max(r1, r2)
         return max(0.0, liveTimeS * (ratio * ratio - 1))
     }
 
     fun message(hint: IsotopeHint?, liveTimeS: Double, totalCounts: Double): String? {
         if (hint == null) return null
-        val target = when (hint.confidence) {
-            HintConfidence.INSUFFICIENT -> 4.0
-            HintConfidence.LOW -> 6.0
-            else -> return null
-        }
+        if (hint.confidence != HintConfidence.INSUFFICIENT && hint.confidence != HintConfidence.LOW) return null
         if (totalCounts < 2_000) return "Measure longer for a reliable hint: hold the detector on the sample for a few minutes."
-        val extra = extraTimeS(hint, liveTimeS, target)
+        val extra = extraTimeS(hint, liveTimeS, TARGET_SIGMA, TARGET_SHARE_SIGMA)
+        val lead = hint.components.maxByOrNull { it.share }
         return when {
-            hint.confidence == HintConfidence.LOW && extra != null && extra < 60 ->
-                "Lines are visible but the shares are still uncertain: a few more minutes will firm up the hint."
             extra == null -> "Measure longer for a reliable hint: no line stands out yet."
+            // Statistics are already good enough: what's left is a genuine mix or model mismatch.
+            extra < 60 && lead != null && lead.share < 0.5 -> "No single source dominates: probably a mix. Longer measuring won't change that much."
+            extra < 60 -> "Measure a little longer for a reliable hint: about a minute more."
             extra > 2 * 3600 -> "Measure longer for a reliable hint, or move closer: this would take hours at the current rate."
-            extra < 60 -> "Measure longer for a reliable hint: about a minute more."
             else -> "Measure longer for a reliable hint: about ${roundMinutes(extra)} more."
         }
     }

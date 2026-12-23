@@ -223,21 +223,27 @@ private fun PlotCard(
     }
     val markers = remember(v.markers) { markerLinesFor(v.markers, resolution) }
     val analysis = state.analysis
-    val content = PlotContent(
-        model = model,
-        log = v.yScale == YScale.LOG,
-        markers = markers,
-        peaks = remember(analysis) {
-            // Unmatched "peaks" at the electronic threshold are artefacts, not lines.
-            analysis?.peaks.orEmpty().filter { it.bestMatch != null || it.energyKeV >= 45.0 }
-        },
-        showPeaks = v.showPeaks,
-        rois = analysis?.hint?.windows,
-        showRois = v.showRois,
-        showBackground = v.showBackground,
-        showCompare = v.showCompare,
-        resolution = resolution,
-    )
+    val hint = analysis?.hint
+    val peaks = remember(analysis) {
+        // Unmatched "peaks" at the electronic threshold are artefacts, not lines.
+        analysis?.peaks.orEmpty().filter { it.bestMatch != null || it.energyKeV >= 45.0 }
+    }
+    val log = v.yScale == YScale.LOG
+    val content = remember(model, log, markers, peaks, v.showPeaks, v.showRois, v.showBackground, v.showCompare, hint) {
+        PlotContent(
+            model = model,
+            log = log,
+            markers = markers,
+            peaks = peaks,
+            showPeaks = v.showPeaks,
+            rois = hint?.windows,
+            showRois = v.showRois,
+            showBackground = v.showBackground,
+            showCompare = v.showCompare,
+            resolution = resolution,
+            hint = hint,
+        )
+    }
     Surface(modifier = modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
         Column(Modifier.padding(top = 12.dp, bottom = 12.dp)) {
             Legend(state, model.subtracted, plotState, colors, actions, Modifier.padding(horizontal = 16.dp))

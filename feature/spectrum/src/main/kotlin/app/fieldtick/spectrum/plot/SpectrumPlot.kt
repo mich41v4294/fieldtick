@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.GammaLine
+import app.fieldtick.signal.spectrum.HintConfidence
+import app.fieldtick.signal.spectrum.IsotopeHint
 import app.fieldtick.signal.spectrum.IsotopeLibrary
 import app.fieldtick.signal.spectrum.Peak
 import app.fieldtick.signal.spectrum.Series
@@ -74,27 +76,52 @@ internal fun markerLinesFor(series: Set<Series>, resolution: EnergyResolution): 
         MarkerLine(it, markerLabel(it), key + it.intensity.toFloat(), resolution.fwhmKeV(it.energyKeV))
     }
 
-internal fun peakLabel(p: Peak): String = p.bestMatch?.let { markerLabel(it) } ?: "${p.energyKeV.roundToInt()} keV"
+internal fun peakLabel(p: Peak, line: GammaLine?): String = line?.let { markerLabel(it) } ?: "${p.energyKeV.roundToInt()} keV"
+
+/**
+ * Series the isotope hint supports: components fitted with ≥ 3σ (plus U-235 with U-238, and Am-241, which
+ * the hint does not model). Null when there is no hint (then peaks are labelled by plain library match);
+ * empty (except Am-241) when the hint says there is not enough data.
+ */
+internal fun supportedSeries(hint: IsotopeHint?): Set<Series>? {
+    if (hint == null) return null
+    val out = HashSet<Series>()
+    out += Series.AM241
+    if (hint.confidence == HintConfidence.INSUFFICIENT) return out
+    for (c in hint.components) if (c.amplitude > 0 && c.significance >= 3.0) out += c.series
+    if (Series.U238 in out) out += Series.U235
+    return out
+}
+
+/**
+ * Which library line a peak is attributed to. Peaks often match several lines (CsI resolution: 911/934,
+ * 583/609, 338/352); the first match whose series the fitted hint supports wins, so a uranium ore's
+ * Bi-214 934 peak isn't shown as thorium's Ac-228 911. No supported match → no attribution.
+ */
+internal fun resolvePeakLine(p: Peak, supported: Set<Series>?): GammaLine? =
+    if (supported == null) p.bestMatch else p.matches.firstOrNull { it.series in supported }
 
 /**
  * Which markers are confirmed by a found peak, and which peaks still need their own label.
- * A peak whose best library match is a shown marker line "lights up" that marker instead of getting a
- * duplicate label; other peaks (unmatched, or matched to a line that isn't shown) keep their label.
+ * A peak attributed to a shown marker line "lights up" that marker instead of getting a duplicate label;
+ * other peaks (unattributed, or attributed to a line that isn't shown) keep their own label.
  */
-internal class MarkerMatch(val detected: BooleanArray, val peakNeedsLabel: BooleanArray)
+internal class MarkerMatch(val detected: BooleanArray, val peakNeedsLabel: BooleanArray, val peakLine: Array<GammaLine?>)
 
-internal fun matchMarkers(markers: List<MarkerLine>, peaks: List<Peak>): MarkerMatch {
+internal fun matchMarkers(markers: List<MarkerLine>, peaks: List<Peak>, supported: Set<Series>? = null, lightMarkers: Boolean = true): MarkerMatch {
     val detected = BooleanArray(markers.size)
     val needs = BooleanArray(peaks.size) { true }
+    val lines = arrayOfNulls<GammaLine>(peaks.size)
     for ((pi, p) in peaks.withIndex()) {
-        val best = p.bestMatch ?: continue
-        val mi = markers.indexOfFirst { it.line == best }
+        val best = resolvePeakLine(p, supported) ?: continue
+        lines[pi] = best
+        val mi = if (lightMarkers) markers.indexOfFirst { it.line == best } else -1
         if (mi >= 0) {
             detected[mi] = true
             needs[pi] = false
         }
     }
-    return MarkerMatch(detected, needs)
+    return MarkerMatch(detected, needs, lines)
 }
 
 /** Nearest library line within 1.5 FWHM of [keV] (primary lines preferred), or null. */
@@ -113,9 +140,12 @@ internal class PlotContent(
     val showBackground: Boolean,
     val showCompare: Boolean,
     val resolution: EnergyResolution,
+    /** The isotope hint, used to attribute ambiguous peaks (see [resolvePeakLine]). */
+    val hint: IsotopeHint? = null,
+) {
     /** Markers light up only when peaks are shown, so hiding peaks hides every peak-derived cue. */
-    val match: MarkerMatch = matchMarkers(markers, if (showPeaks) peaks else emptyList()),
-)
+    val match: MarkerMatch = matchMarkers(markers, peaks, supportedSeries(hint), lightMarkers = showPeaks)
+}
 
 /**
  * Spectrum plot: filled trace + overlays, isotope markers with resolution bands, peak labels, ROI shading,
@@ -147,10 +177,11 @@ internal fun SpectrumPlot(
             measurer.measure(m.label, tickStyle.copy(color = colors.series(m.line.series), fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Clip)
         }
     }
-    val peakLayouts = remember(content.peaks, tickStyle, colors) {
-        content.peaks.map { p ->
-            val c = p.bestMatch?.let { colors.series(it.series) } ?: colors.text
-            measurer.measure(peakLabel(p), tickStyle.copy(color = c, fontWeight = FontWeight.SemiBold), maxLines = 1)
+    val peakLayouts = remember(content, tickStyle, colors) {
+        content.peaks.mapIndexed { i, p ->
+            val line = content.match.peakLine[i]
+            val c = line?.let { colors.series(it.series) } ?: colors.text
+            measurer.measure(peakLabel(p, line), tickStyle.copy(color = c, fontWeight = FontWeight.SemiBold), maxLines = 1)
         }
     }
     val roiLayouts = remember(content.rois, tickStyle, colors, content.model.liveTimeS) {
@@ -160,7 +191,12 @@ internal fun SpectrumPlot(
                 Series.U238 -> content.rois?.uranium
                 else -> content.rois?.thorium
             }
-            val txt = if (res != null && res.available) "${r.name} ${PlotMath.compactNumber(res.netCps(content.model.liveTimeS))} cps" else r.name
+            // Below 2σ the net rate is noise (and may be negative): say "≈ 0" rather than "-0.19 cps".
+            val txt = when {
+                res == null || !res.available -> r.name
+                res.significance < 2.0 -> "${r.name} ≈ 0"
+                else -> "${r.name} ${PlotMath.compactNumber(res.netCps(content.model.liveTimeS))} cps"
+            }
             measurer.measure(txt, tickStyle.copy(color = colors.series(r.series), fontWeight = FontWeight.SemiBold), maxLines = 1)
         }
     }
@@ -250,6 +286,24 @@ internal class PlotPainter {
     private var dash: PathEffect? = null
     private var dashDensity = 0f
 
+    // Per-style text metrics (measured once per style, not per frame).
+    private var metricsStyle: TextStyle? = null
+    private var labelH = 0f
+    private var digitsW = 0f
+    private var unitLay: TextLayoutResult? = null
+
+    // Tick caches: recomputed only when the axis range changes (zoom/pan), reused while scrubbing.
+    private val yTickCache = TickCache()
+    private val xTickCache = TickCache()
+
+    // Fill gradient and strokes, rebuilt only when geometry/colours change.
+    private var fillBrush: Brush? = null
+    private var fillKey = 0L
+    private var strokeKey = 0f
+    private var strokeMain = Stroke(1f)
+    private var strokeOverlay = Stroke(1f)
+    private var strokeBg = Stroke(1f)
+
     // Last frame geometry (plain fields: read by gesture handlers, never trigger recomposition).
     private var plotLeft = 0f
     private var plotRight = 1f
@@ -318,7 +372,14 @@ internal class PlotPainter {
         }
 
         // ---- Layout ----------------------------------------------------------------------------
-        val labelH = measurer.measure("0", tickStyle).size.height.toFloat()
+        if (metricsStyle !== tickStyle) {
+            labelH = measurer.measure("0", tickStyle).size.height.toFloat()
+            digitsW = measurer.measure("0000", tickStyle).size.width.toFloat()
+            unitLay = measurer.measure("keV", tickStyle)
+            metricsStyle = tickStyle
+            yTickCache.invalidate(); xTickCache.invalidate()
+        }
+        val labelH = labelH
         val laneGap = 2.dp.toPx()
         val laneH = labelH + 4.dp.toPx()
         val lanes = if (c.markers.isEmpty()) 0 else 3
@@ -327,10 +388,12 @@ internal class PlotPainter {
         val xLabelGap = 4.dp.toPx()
         val plotBottom = size.height - labelH - xLabelGap - 2.dp.toPx()
         // y ticks first: the gutter width depends on their labels.
-        val yTicks = if (c.log) PlotMath.logTicks(10.0.pow(yLo), 10.0.pow(yHi), maxMajor = max(2, ((plotBottom - plotTop) / (labelH * 2.6f)).toInt()))
-        else PlotMath.linearTicks(yLo, yHi, targetMajor = max(2, ((plotBottom - plotTop) / (labelH * 3.2f)).toInt()))
+        val yTicks = yTickCache.get(yLo, yHi, if (c.log) 1 else 0, if (c.log) max(2, ((plotBottom - plotTop) / (labelH * 2.6f)).toInt()) else max(2, ((plotBottom - plotTop) / (labelH * 3.2f)).toInt())) { lo, hi, mode, n ->
+            val ticks = if (mode == 1) PlotMath.logTicks(10.0.pow(lo), 10.0.pow(hi), maxMajor = n) else PlotMath.linearTicks(lo, hi, targetMajor = n)
+            ticks to ticks.map { if (it.major) measurer.measure(PlotMath.compactNumber(it.value), tickStyle) else null }
+        }
         var gutter = 0f
-        for (t in yTicks) if (t.major) gutter = max(gutter, measurer.measure(PlotMath.compactNumber(t.value), tickStyle).size.width.toFloat())
+        for (lay in yTicks.second) if (lay != null) gutter = max(gutter, lay.size.width.toFloat())
         val plotLeft = gutter + 6.dp.toPx()
         val plotRight = size.width - 6.dp.toPx()
         if (plotRight - plotLeft < 40f || plotBottom - plotTop < 40f) return
@@ -349,28 +412,31 @@ internal class PlotPainter {
 
         // ---- Grid & y labels -------------------------------------------------------------------
         val gridStroke = if (hc) px1 else px1 * 0.75f
-        for (t in yTicks) {
+        for ((ti, t) in yTicks.first.withIndex()) {
             val tv = if (c.log) log10(t.value) else t.value
             val y = yOfT(tv)
             if (y < plotTop - 0.5f || y > plotBottom + 0.5f) continue
             if (t.major) {
                 drawLine(colors.grid, Offset(plotLeft, y), Offset(plotRight, y), gridStroke)
-                val lay = measurer.measure(PlotMath.compactNumber(t.value), tickStyle)
+                val lay = yTicks.second[ti]!!
                 drawText(lay, topLeft = Offset(plotLeft - 4.dp.toPx() - lay.size.width, (y - lay.size.height / 2f).coerceIn(plotTop - lay.size.height / 2f, plotBottom - lay.size.height / 2f)))
             } else {
                 drawLine(colors.grid, Offset(plotLeft, y), Offset(plotLeft + 4.dp.toPx(), y), gridStroke)
             }
         }
-        val xTicks = PlotMath.linearTicks(wMin, wMax, targetMajor = max(2, ((plotRight - plotLeft) / (measurer.measure("0000", tickStyle).size.width * 1.7f)).toInt()))
-        val xStep = xTicks.zipWithNext().firstOrNull { it.first.major }?.let { (it.second.value - it.first.value) * 2 } ?: 100.0
+        val xTicks = xTickCache.get(wMin, wMax, 0, max(2, ((plotRight - plotLeft) / (digitsW * 1.7f)).toInt())) { lo, hi, _, n ->
+            val ticks = PlotMath.linearTicks(lo, hi, targetMajor = n)
+            val step = if (ticks.size >= 2) (ticks[1].value - ticks[0].value) * 2 else 100.0
+            ticks to ticks.map { if (it.major) measurer.measure(PlotMath.energyLabel(it.value, step), tickStyle) else null }
+        }
         var lastLabelRight = -Float.MAX_VALUE
-        val unitLay = measurer.measure("keV", tickStyle)
-        for (t in xTicks) {
+        val unitLay = unitLay!!
+        for ((ti, t) in xTicks.first.withIndex()) {
             val x = xOf(t.value)
             if (x < plotLeft - 0.5f || x > plotRight + 0.5f) continue
             if (t.major) {
                 drawLine(colors.grid, Offset(x, plotTop), Offset(x, plotBottom), gridStroke)
-                val lay = measurer.measure(PlotMath.energyLabel(t.value, xStep), tickStyle)
+                val lay = xTicks.second[ti]!!
                 val lx = (x - lay.size.width / 2f).coerceIn(plotLeft, size.width - lay.size.width)
                 if (lx > lastLabelRight + 6.dp.toPx()) {
                     drawText(lay, topLeft = Offset(lx, plotBottom + xLabelGap))
@@ -400,29 +466,41 @@ internal class PlotPainter {
             }
 
             // ---- Marker resolution bands ----------------------------------------------------
+            // ±½ FWHM band: where the line's peak would sit. Faint for expected lines, stronger when confirmed.
             for ((mi, mk) in c.markers.withIndex()) {
-                if (!c.match.detected[mi]) continue
                 val e = mk.line.energyKeV
                 if (e < wMin - mk.fwhmKeV || e > wMax + mk.fwhmKeV) continue
                 val x0 = xOf(e - mk.fwhmKeV / 2)
                 val x1 = xOf(e + mk.fwhmKeV / 2)
-                drawRect(colors.seriesBand(mk.line.series), Offset(x0, plotTop), Size(max(x1 - x0, px1), plotBottom - plotTop))
+                val band = colors.seriesBand(mk.line.series)
+                drawRect(if (c.match.detected[mi]) band else band.copy(alpha = band.alpha * 0.4f), Offset(x0, plotTop), Size(max(x1 - x0, px1), plotBottom - plotTop))
             }
 
             // ---- Overlays & main trace ------------------------------------------------------------
-            val strokeMain = if (hc) 2.5.dp.toPx() else 1.6.dp.toPx()
-            val strokeOverlay = if (hc) 2.dp.toPx() else 1.25.dp.toPx()
+            val sk = density.density * (if (hc) -1 else 1)
+            if (sk != strokeKey) {
+                strokeKey = sk
+                strokeMain = Stroke(if (hc) 2.5.dp.toPx() else 1.6.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round)
+                strokeOverlay = Stroke(if (hc) 2.dp.toPx() else 1.25.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round)
+                strokeBg = strokeOverlay
+            }
+            val fk = (plotTop.toBits().toLong() shl 32) xor plotBottom.toBits().toLong() xor (colors.traceFillTop.value.toLong() * 31)
+            if (fillBrush == null || fk != fillKey) {
+                fillKey = fk
+                fillBrush = Brush.verticalGradient(listOf(colors.traceFillTop, colors.traceFillBottom), startY = plotTop, endY = plotBottom)
+            }
+            val ax = PlotAxes(wMin, wMax, plotLeft, plotRight, yLo, yHi, plotBottom, plotTop)
             if (c.showCompare && m.compare != null) {
-                buildLine(m.compare, c.log, wMinF, wMaxF, ::xOf, ::yOfT, cmpPath, null, plotBottom)
-                drawPath(cmpPath, colors.compare, style = Stroke(strokeOverlay, join = StrokeJoin.Round, cap = StrokeCap.Round))
+                buildLine(m.compare, c.log, ax, cmpPath, null, plotBottom)
+                drawPath(cmpPath, colors.compare, style = strokeOverlay)
             }
-            buildLine(m.main, c.log, wMinF, wMaxF, ::xOf, ::yOfT, mainPath, fillPath, if (c.log) plotBottom else yOfT(0.0).coerceIn(plotTop, plotBottom))
-            drawPath(fillPath, Brush.verticalGradient(listOf(colors.traceFillTop, colors.traceFillBottom), startY = plotTop, endY = plotBottom))
+            buildLine(m.main, c.log, ax, mainPath, fillPath, if (c.log) plotBottom else yOfT(0.0).coerceIn(plotTop, plotBottom))
+            drawPath(fillPath, fillBrush!!)
             if (c.showBackground && m.background != null) {
-                buildLine(m.background, c.log, wMinF, wMaxF, ::xOf, ::yOfT, bgPath, null, plotBottom)
-                drawPath(bgPath, colors.background, style = Stroke(strokeOverlay, join = StrokeJoin.Round, cap = StrokeCap.Round))
+                buildLine(m.background, c.log, ax, bgPath, null, plotBottom)
+                drawPath(bgPath, colors.background, style = strokeBg)
             }
-            drawPath(mainPath, colors.trace, style = Stroke(strokeMain, join = StrokeJoin.Round, cap = StrokeCap.Round))
+            drawPath(mainPath, colors.trace, style = strokeMain)
             if (!c.log && yLo < 0) {
                 val y0 = yOfT(0.0)
                 drawLine(colors.zeroLine, Offset(plotLeft, y0), Offset(plotRight, y0), px1)
@@ -492,7 +570,7 @@ internal class PlotPainter {
                     if (x < plotLeft || x > plotRight) continue
                     val idx = m.main.nearestIndex(p.energyKeV.toFloat())
                     val apex = if (idx >= 0) yOfT(if (c.log) m.main.logValues[idx].toDouble() else m.main.values[idx].toDouble()) else plotBottom
-                    val col = p.bestMatch?.let { colors.series(it.series) } ?: colors.text
+                    val col = c.match.peakLine[i]?.let { colors.series(it.series) } ?: colors.text
                     // Small downward triangle just above the apex.
                     val ty = max(apex - 3.dp.toPx(), plotTop + tri)
                     val triPath = fillPathScratch
@@ -558,44 +636,49 @@ internal class PlotPainter {
 
     private val fillPathScratch = Path()
 
-    private fun buildLine(
-        line: PlotLine, log: Boolean, wMin: Float, wMax: Float,
-        xOf: (Double) -> Float, yOfT: (Double) -> Float,
-        path: Path, fill: Path?, baseY: Float,
-    ) {
+    /**
+     * Projects the visible bins of [line] into [path] (and the closed area into [fill]). Primitive-only
+     * arithmetic: no lambdas or boxing, so zooming doesn't allocate per bin.
+     */
+    private fun buildLine(line: PlotLine, log: Boolean, ax: PlotAxes, path: Path, fill: Path?, baseY: Float) {
         path.rewind()
         fill?.rewind()
         if (line.size == 0) return
-        val a = max(0, line.lowerIndex(wMin) - 1)
-        val b = min(line.size - 1, line.lowerIndex(wMax))
+        val a = max(0, line.lowerIndex(ax.wMin.toFloat()) - 1)
+        val b = min(line.size - 1, line.lowerIndex(ax.wMax.toFloat()))
         if (b < a) return
         val ys = if (log) line.logValues else line.values
-        val x0 = xOf(line.energies[a].toDouble())
-        val x1 = xOf(line.energies[b].toDouble())
+        val e = line.energies
+        val sx = ((ax.right - ax.left) / (ax.wMax - ax.wMin)).toFloat()
+        val ox = ax.left - (ax.wMin * sx).toFloat()
+        val sy = ((ax.top - ax.bottom) / (ax.yHi - ax.yLo)).toFloat()
+        val oy = ax.bottom - (ax.yLo * sy).toFloat()
+        val x0 = ox + e[a] * sx
+        val x1 = ox + e[b] * sx
         // Steps when zoomed in far enough that individual bins are visible (> 4 px per bin); else a polyline.
-        val pxPerBin = if (b > a) (x1 - x0) / (b - a) else 0f
-        val steps = pxPerBin > 4f
-        var first = true
+        val steps = b > a && (x1 - x0) / (b - a) > 4f
         for (i in a..b) {
-            val x = xOf(line.energies[i].toDouble())
-            val y = yOfT(ys[i].toDouble())
+            val x = ox + e[i] * sx
+            val y = oy + ys[i] * sy
             if (steps) {
-                val half = if (i < b) (xOf(line.energies[i + 1].toDouble()) - x) / 2 else if (i > a) (x - xOf(line.energies[i - 1].toDouble())) / 2 else 0f
-                val halfL = if (i > a) (x - xOf(line.energies[i - 1].toDouble())) / 2 else half
-                if (first) {
-                    path.moveTo(x - halfL, y); fill?.moveTo(x - halfL, baseY); fill?.lineTo(x - halfL, y); first = false
+                val halfR = if (i < b) (e[i + 1] - e[i]) * sx / 2 else (e[i] - e[i - 1]) * sx / 2
+                val halfL = if (i > a) (e[i] - e[i - 1]) * sx / 2 else halfR
+                if (i == a) {
+                    path.moveTo(x - halfL, y)
+                    fill?.moveTo(x - halfL, baseY); fill?.lineTo(x - halfL, y)
                 } else {
                     path.lineTo(x - halfL, y); fill?.lineTo(x - halfL, y)
                 }
-                path.lineTo(x + half, y); fill?.lineTo(x + half, y)
-            } else if (first) {
-                path.moveTo(x, y); fill?.moveTo(x, baseY); fill?.lineTo(x, y); first = false
+                path.lineTo(x + halfR, y); fill?.lineTo(x + halfR, y)
+            } else if (i == a) {
+                path.moveTo(x, y)
+                fill?.moveTo(x, baseY); fill?.lineTo(x, y)
             } else {
                 path.lineTo(x, y); fill?.lineTo(x, y)
             }
         }
         if (fill != null) {
-            val lastX = if (steps && b > a) x1 + (x1 - xOf(line.energies[b - 1].toDouble())) / 2 else x1
+            val lastX = if (steps) x1 + (e[b] - e[b - 1]) * sx / 2 else x1
             fill.lineTo(lastX, baseY)
             fill.close()
         }
@@ -646,5 +729,37 @@ internal class PlotPainter {
         drawText(l1, topLeft = Offset(bx + pad, ty)); ty += l1.size.height
         drawText(l2, topLeft = Offset(bx + pad, ty)); ty += l2.size.height
         if (l3 != null) drawText(l3, topLeft = Offset(bx + pad, ty))
+    }
+}
+
+/** Data → pixel mapping of one frame (x: energy window → [left, right]; y: transformed value → [bottom, top]). */
+internal class PlotAxes(
+    val wMin: Double, val wMax: Double, val left: Float, val right: Float,
+    val yLo: Double, val yHi: Double, val bottom: Float, val top: Float,
+)
+
+/** Memoises ticks and their label layouts for one axis until its range or density changes. */
+internal class TickCache {
+    private var lo = Double.NaN
+    private var hi = Double.NaN
+    private var mode = -1
+    private var n = -1
+    private var value: Pair<List<Tick>, List<TextLayoutResult?>>? = null
+
+    fun invalidate() { value = null }
+
+    inline fun get(
+        lo: Double, hi: Double, mode: Int, n: Int,
+        compute: (Double, Double, Int, Int) -> Pair<List<Tick>, List<TextLayoutResult?>>,
+    ): Pair<List<Tick>, List<TextLayoutResult?>> {
+        val v = value
+        if (v != null && lo == this.lo && hi == this.hi && mode == this.mode && n == this.n) return v
+        val r = compute(lo, hi, mode, n)
+        set(lo, hi, mode, n, r)
+        return r
+    }
+
+    @PublishedApi internal fun set(lo: Double, hi: Double, mode: Int, n: Int, r: Pair<List<Tick>, List<TextLayoutResult?>>) {
+        this.lo = lo; this.hi = hi; this.mode = mode; this.n = n; value = r
     }
 }

@@ -9,6 +9,7 @@ import app.fieldtick.signal.spectrum.SourceHint
 import app.fieldtick.spectrum.plot.markerLinesFor
 import app.fieldtick.spectrum.plot.matchMarkers
 import app.fieldtick.spectrum.plot.peakLabel
+import app.fieldtick.spectrum.plot.supportedSeries
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -84,8 +85,53 @@ class AnalysisAndAdviceTest {
         assertThat(m.detected[markers.indexOfFirst { it.line == bi609 }]).isTrue()
         assertThat(m.detected.count { it }).isEqualTo(1)
         assertThat(m.peakNeedsLabel.toList()).containsExactly(false, true, true).inOrder()
-        assertThat(peakLabel(peaks[1])).isEqualTo("Tl-208 583")
-        assertThat(peakLabel(peaks[2])).isEqualTo("1001 keV")
+        assertThat(peakLabel(peaks[1], m.peakLine[1])).isEqualTo("Tl-208 583")
+        assertThat(peakLabel(peaks[2], m.peakLine[2])).isEqualTo("1001 keV")
+    }
+
+    private val allMarkers = markerLinesFor(MarkerSeries.toSet(), EnergyResolution())
+
+    @Test fun uraniniteLightsNoThoriumMarker() {
+        // The ~925 keV peak matches Ac-228 911 (primary) and Bi-214 934; the U hint must attribute it to Bi-214.
+        val r = analyze(SyntheticSpectra.uraninite())
+        val m = matchMarkers(allMarkers, r.peaks, supportedSeries(r.hint))
+        val lit = allMarkers.filterIndexed { i, _ -> m.detected[i] }.map { it.line.series }.toSet()
+        assertThat(lit).doesNotContain(Series.TH232)
+        assertThat(lit).contains(Series.U238)
+        assertThat(m.peakLine.filterNotNull().map { it.energyKeV }).contains(934.1)
+        // Without the hint, the plain library match would have said thorium.
+        val naive = matchMarkers(allMarkers, r.peaks, null)
+        assertThat(allMarkers.filterIndexed { i, _ -> naive.detected[i] }.map { it.line.series }).contains(Series.TH232)
+    }
+
+    @Test fun monaziteKeepsThoriumAttribution() {
+        val r = analyze(SyntheticSpectra.monazite())
+        val m = matchMarkers(allMarkers, r.peaks, supportedSeries(r.hint))
+        val lit = allMarkers.filterIndexed { i, _ -> m.detected[i] }.map { it.line.energyKeV }
+        assertThat(lit).containsAtLeast(238.6, 583.2, 2614.5)
+    }
+
+    @Test fun hiddenPeaksLightNothingButKeepArraysAligned() {
+        val r = analyze(SyntheticSpectra.monazite())
+        val m = matchMarkers(allMarkers, r.peaks, supportedSeries(r.hint), lightMarkers = false)
+        assertThat(m.detected.none { it }).isTrue()
+        assertThat(m.peakLine.size).isEqualTo(r.peaks.size)
+        assertThat(m.peakNeedsLabel.size).isEqualTo(r.peaks.size)
+    }
+
+    @Test fun insufficientDataLightsNothing() {
+        val r = analyze(SyntheticSpectra.lowCount())
+        val m = matchMarkers(allMarkers, r.peaks, supportedSeries(r.hint))
+        assertThat(m.detected.none { it }).isTrue()
+        assertThat(m.peakNeedsLabel.all { it }).isTrue()
+    }
+
+    @Test fun lowConfidenceAdviceEstimatesFromShareUncertainty() {
+        val data = SyntheticSpectra.kFeldspar()
+        val r = analyze(data)
+        if (r.hint!!.confidence == HintConfidence.LOW) {
+            assertThat(HintAdvice.message(r.hint, data.liveTimeS, data.totalCounts)).contains("min more")
+        }
     }
 
     @Test fun markerLinesArePrimaryLinesOfSelectedSeries() {

@@ -39,8 +39,36 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
         get() = sp.getString(K_FOLDER, null)
         set(v) = sp.edit { if (v == null) remove(K_FOLDER) else putString(K_FOLDER, v) }
 
+    /** An interrupted upload that the next run resumes instead of building a new archive. */
+    data class PendingUpload(val path: String, val sessionUrl: String?, val size: Long, val md5: String, val startedAt: Long, val propsJson: String)
+
+    var pendingUpload: PendingUpload?
+        get() {
+            val path = sp.getString(K_PENDING_PATH, null) ?: return null
+            return PendingUpload(
+                path, sp.getString(K_PENDING_URL, null), sp.getLong(K_PENDING_SIZE, -1),
+                sp.getString(K_PENDING_MD5, null) ?: return null, sp.getLong(K_PENDING_AT, 0),
+                sp.getString(K_PENDING_PROPS, null) ?: "{}",
+            )
+        }
+        set(v) = sp.edit {
+            if (v == null) {
+                PENDING_KEYS.forEach(::remove)
+            } else {
+                putString(K_PENDING_PATH, v.path)
+                if (v.sessionUrl == null) remove(K_PENDING_URL) else putString(K_PENDING_URL, v.sessionUrl)
+                putLong(K_PENDING_SIZE, v.size)
+                putString(K_PENDING_MD5, v.md5)
+                putLong(K_PENDING_AT, v.startedAt)
+                putString(K_PENDING_PROPS, v.propsJson)
+            }
+        }
+
     /** Forgets account-specific data (keeps the schedule). */
-    fun clearAccount() = sp.edit { remove(K_EMAIL); remove(K_FOLDER); remove(K_LAST_AT); remove(K_LAST_SIZE) }
+    fun clearAccount() = sp.edit {
+        remove(K_EMAIL); remove(K_FOLDER); remove(K_LAST_AT); remove(K_LAST_SIZE)
+        PENDING_KEYS.forEach(::remove)
+    }
 
     companion object {
         const val FILE = "fieldtick_drive"
@@ -55,5 +83,12 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
         private const val K_LAST_SIZE = "last_size"
         private const val K_EMAIL = "email"
         private const val K_FOLDER = "folder"
+        private const val K_PENDING_PATH = "pending_path"
+        private const val K_PENDING_URL = "pending_url"
+        private const val K_PENDING_SIZE = "pending_size"
+        private const val K_PENDING_MD5 = "pending_md5"
+        private const val K_PENDING_AT = "pending_at"
+        private const val K_PENDING_PROPS = "pending_props"
+        private val PENDING_KEYS = listOf(K_PENDING_PATH, K_PENDING_URL, K_PENDING_SIZE, K_PENDING_MD5, K_PENDING_AT, K_PENDING_PROPS)
     }
 }

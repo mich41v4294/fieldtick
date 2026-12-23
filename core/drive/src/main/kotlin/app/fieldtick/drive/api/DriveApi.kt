@@ -2,6 +2,10 @@ package app.fieldtick.drive.api
 
 import app.fieldtick.drive.DriveConfig
 import app.fieldtick.drive.auth.AccessTokenSource
+import app.fieldtick.drive.auth.DriveAuthException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -16,6 +20,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -70,6 +75,8 @@ class DriveApi(
     private val maxAttempts: Int = 8,
     private val backoffBaseMs: Long = 1_000,
     private val sleeper: suspend (Long) -> Unit = { delay(it) },
+    /** All network and file I/O runs here, whatever dispatcher the caller uses (e.g. Main from a ViewModel). */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     init {
         require(chunkSize > 0 && chunkSize % CHUNK_GRANULARITY == 0L) { "chunkSize must be a multiple of 256 KiB" }
@@ -86,39 +93,42 @@ class DriveApi(
 
     // ---------------------------------------------------------------- folders
 
-    /** Id of the (non-trashed) folder [name] in the Drive root that this app can see, or null. */
-    suspend fun findFolder(name: String = DriveConfig.FOLDER_NAME): String? {
-        val q = "name = '${escapeQuery(name)}' and mimeType = '$FOLDER_MIME' and trashed = false and 'root' in parents"
+    /** Id of the oldest non-trashed folder [name] this app created (anywhere in My Drive), or null. */
+    suspend fun findFolder(name: String = DriveConfig.FOLDER_NAME): String? = withContext(io) {
+        // No "'root' in parents": drive.file only shows our own files, and the user may have moved the folder.
+        val q = "name = '${escapeQuery(name)}' and mimeType = '$FOLDER_MIME' and trashed = false"
         val url = filesUrl().addQueryParameter("q", q).addQueryParameter("spaces", "drive")
             .addQueryParameter("orderBy", "createdTime").addQueryParameter("pageSize", "10")
             .addQueryParameter("fields", "files(id,name,createdTime)").build()
         val json = requestJson(retry = true) { Request.Builder().url(url).get() }
-        return json["files"]?.jsonArray?.firstOrNull()?.jsonObject?.str("id")
+        json["files"]?.jsonArray?.firstOrNull()?.jsonObject?.str("id")
     }
 
     /** Finds [name] or creates it in the Drive root. */
-    suspend fun findOrCreateFolder(name: String = DriveConfig.FOLDER_NAME): String {
-        findFolder(name)?.let { return it }
+    suspend fun findOrCreateFolder(name: String = DriveConfig.FOLDER_NAME): String = withContext(io) {
+        findFolder(name)?.let { return@withContext it }
         val meta = JsonObject(mapOf("name" to JsonPrimitive(name), "mimeType" to JsonPrimitive(FOLDER_MIME)))
         val url = filesUrl().addQueryParameter("fields", "id").build()
         // Not retried blindly (POST would create duplicates); a later run finds the folder instead.
         val json = requestJson(retry = false) { Request.Builder().url(url).post(meta.toString().toRequestBody(JSON)) }
-        return json.str("id") ?: throw DriveApiException("Drive did not return a folder id", 200, retryable = true)
+        json.str("id") ?: throw DriveApiException("Drive did not return a folder id", 200, retryable = true)
     }
 
     /** Checks that [folderId] still exists and isn't trashed. */
-    suspend fun folderExists(folderId: String): Boolean = try {
-        val url = filesUrl(folderId).addQueryParameter("fields", "id,trashed").build()
-        val json = requestJson(retry = true) { Request.Builder().url(url).get() }
-        json["trashed"]?.jsonPrimitive?.contentOrNull != "true"
-    } catch (e: DriveApiException) {
-        if (e.code == 404) false else throw e
+    suspend fun folderExists(folderId: String): Boolean = withContext(io) {
+        try {
+            val url = filesUrl(folderId).addQueryParameter("fields", "id,trashed").build()
+            val json = requestJson(retry = true) { Request.Builder().url(url).get() }
+            json["trashed"]?.jsonPrimitive?.contentOrNull != "true"
+        } catch (e: DriveApiException) {
+            if (e.code == 404) false else throw e
+        }
     }
 
     // ---------------------------------------------------------------- listing / delete
 
     /** All non-trashed files directly inside [folderId], newest first (follows pagination). */
-    suspend fun listFolder(folderId: String): List<DriveFile> {
+    suspend fun listFolder(folderId: String): List<DriveFile> = withContext(io) {
         val out = mutableListOf<DriveFile>()
         var pageToken: String? = null
         do {
@@ -134,16 +144,16 @@ class DriveApi(
             json["files"]?.jsonArray?.forEach { out += parseFile(it.jsonObject) }
             pageToken = json.str("nextPageToken")
         } while (pageToken != null)
-        return out.sortedByDescending { it.createdAt }
+        out.sortedByDescending { it.createdAt }
     }
 
-    suspend fun getFile(fileId: String): DriveFile {
+    suspend fun getFile(fileId: String): DriveFile = withContext(io) {
         val url = filesUrl(fileId).addQueryParameter("fields", FILE_FIELDS).build()
-        return parseFile(requestJson(retry = true) { Request.Builder().url(url).get() })
+        parseFile(requestJson(retry = true) { Request.Builder().url(url).get() })
     }
 
     /** Permanently deletes [fileId]. Already-deleted files count as success. */
-    suspend fun delete(fileId: String) {
+    suspend fun delete(fileId: String): Unit = withContext(io) {
         val url = filesUrl(fileId).build()
         try {
             execute(retry = true) { Request.Builder().url(url).delete() }.close()
@@ -158,7 +168,7 @@ class DriveApi(
      * Downloads [fileId] into [dest] (via `dest.part`, resuming with a Range request after network errors).
      * [onProgress] receives (bytesSoFar, totalOrMinus1).
      */
-    suspend fun download(fileId: String, dest: File, expectedSize: Long = -1, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+    suspend fun download(fileId: String, dest: File, expectedSize: Long = -1, onProgress: (Long, Long) -> Unit = { _, _ -> }): Unit = withContext(io) {
         val part = File(dest.path + ".part")
         part.delete()
         dest.parentFile?.mkdirs()
@@ -198,6 +208,7 @@ class DriveApi(
                 throw e
             } catch (e: IOException) {
                 if (e is DriveApiException && !e.retryable) throw e
+                if (part.length() > have) failures = 0 // progress was made: only count consecutive dead attempts
                 if (++failures >= maxAttempts) throw asRetryable(e)
                 backoff(failures)
             }
@@ -222,15 +233,40 @@ class DriveApi(
         parentId: String,
         appProperties: Map<String, String> = emptyMap(),
         mimeType: String = "application/zip",
+        /** Session URL of an earlier, interrupted upload of the same [file] (e.g. from a stopped worker). */
+        resumeSessionUrl: String? = null,
+        /** Called with the session URL as soon as a session exists, so the caller can persist it. */
+        onSession: (String) -> Unit = {},
         onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): DriveFile = withContext(io) {
+        uploadLoop(file, name, parentId, appProperties, mimeType, resumeSessionUrl, onSession, onProgress)
+    }
+
+    private suspend fun uploadLoop(
+        file: File,
+        name: String,
+        parentId: String,
+        appProperties: Map<String, String>,
+        mimeType: String,
+        resumeSessionUrl: String?,
+        onSession: (String) -> Unit,
+        onProgress: (Long, Long) -> Unit,
     ): DriveFile {
         val total = file.length()
         require(total > 0) { "Refusing to upload an empty file" }
-        var session: HttpUrl? = null
+        var session: HttpUrl? = resumeSessionUrl?.toHttpUrlOrNull()
         var offset = 0L
-        var needStatus = false
+        var needStatus = session != null // resuming: first ask Drive how much it already has
         var failures = 0
+        var highWater = 0L // failures reset only when Drive acknowledges bytes it never had before
         var forceRefresh = false
+
+        fun progressed(newOffset: Long) {
+            if (newOffset > highWater) {
+                highWater = newOffset
+                failures = 0
+            }
+        }
 
         suspend fun fail(e: Exception, retryableCause: Boolean = true) {
             if (!retryableCause) throw e
@@ -241,10 +277,12 @@ class DriveApi(
         while (true) {
             currentCoroutineContext().ensureActive()
             try {
+                if (file.length() != total) throw localFileError(file, null)
                 val currentSession = session ?: initiateUpload(name, parentId, appProperties, mimeType, total).also {
                     session = it
                     offset = 0
                     needStatus = false
+                    onSession(it.toString())
                 }
                 if (needStatus) {
                     val token = tokens.accessToken(forceRefresh).also { forceRefresh = false }
@@ -257,7 +295,7 @@ class DriveApi(
                     when (handled) {
                         is UploadStep.Done -> return handled.file.also { onProgress(total, total) }
                         is UploadStep.Continue -> {
-                            if (handled.nextOffset > offset) failures = 0
+                            progressed(handled.nextOffset)
                             offset = handled.nextOffset
                             needStatus = false
                             onProgress(offset, total)
@@ -285,9 +323,11 @@ class DriveApi(
                 when (step) {
                     is UploadStep.Done -> return step.file.also { onProgress(total, total) }
                     is UploadStep.Continue -> {
-                        if (step.nextOffset > offset) failures = 0
+                        val advanced = step.nextOffset > offset
                         offset = step.nextOffset
                         onProgress(offset, total)
+                        // A 308 that doesn't advance (e.g. no Range header → back to 0) must back off, not spin.
+                        if (advanced) progressed(offset) else fail(DriveApiException("Drive accepted no data", 308, retryable = true))
                     }
                     UploadStep.Unauthorized -> { forceRefresh = true; needStatus = true; fail(DriveApiException("Unauthorized", 401, retryable = true)) }
                     UploadStep.SessionExpired -> { session = null; fail(DriveApiException("Upload session expired", 404, retryable = true)) }
@@ -297,6 +337,13 @@ class DriveApi(
                 throw e
             } catch (e: DriveApiException) {
                 throw e // from fail(): non-retryable or out of attempts
+            } catch (e: LocalFileException) {
+                throw localFileError(file, e)
+            } catch (e: DriveAuthException) {
+                // A failed token refresh (e.g. network blip) keeps the session; only a lost grant aborts.
+                if (!e.retryable) throw e
+                needStatus = session != null
+                fail(DriveApiException(e.message ?: "Token refresh failed", 0, retryable = true, cause = e))
             } catch (e: IOException) {
                 // Network error mid-chunk: find out what Drive actually received before continuing.
                 needStatus = session != null
@@ -460,6 +507,13 @@ class DriveApi(
             is InterruptedIOException -> DriveApiException("Connection to Google Drive timed out.", 0, retryable = true, cause = e)
             else -> DriveApiException("Network error talking to Google Drive: ${e.message ?: e.javaClass.simpleName}", 0, retryable = true, cause = e)
         }
+
+        /**
+         * The local archive vanished or changed mid-upload (e.g. cache cleared). Not worth retrying this
+         * upload, but a fresh backup may succeed, hence retryable.
+         */
+        private fun localFileError(file: File, cause: Throwable?) =
+            DriveApiException("The local backup file ${file.name} changed or disappeared during upload.", 0, "localFile", retryable = true, cause = cause)
 
         private fun asRetryable(e: Exception): DriveApiException = when (e) {
             is DriveApiException -> e

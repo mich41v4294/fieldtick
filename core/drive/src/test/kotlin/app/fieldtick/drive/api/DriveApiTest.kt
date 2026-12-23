@@ -2,6 +2,7 @@ package app.fieldtick.drive.api
 
 import app.fieldtick.drive.auth.AccessTokenSource
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -256,6 +257,7 @@ class DriveApiTest {
         server.enqueue(MockResponse().setResponseCode(308)) // nothing persisted
         server.enqueue(json(fileJson("f", "b.zip", 500, "2026-12-23T01:00:00Z"), 201))
         api.uploadResumable(f, "b.zip", "folder")
+        assertThat(sleeps).hasSize(1) // a non-advancing 308 backs off before resending
         take()
         assertThat(take().getHeader("Content-Range")).isEqualTo("bytes 0-499/500")
         assertThat(take().getHeader("Content-Range")).isEqualTo("bytes 0-499/500")
@@ -312,6 +314,96 @@ class DriveApiTest {
         val e = assertThrows(DriveApiException::class.java) { runBlocking { api.uploadResumable(f, "b.zip", "folder") } }
         assertThat(e.retryable).isFalse()
         assertThat(server.requestCount).isEqualTo(2)
+    }
+
+    @Test fun upload_resumesGivenSessionWithStatusQueryFirst() = runBlocking<Unit> {
+        val f = randomFile(1000)
+        val session = server.url("/upload/session?upload_id=old").toString()
+        server.enqueue(MockResponse().setResponseCode(308).setHeader("Range", "bytes=0-399"))
+        server.enqueue(json(fileJson("f", "b.zip", 1000, "2026-12-23T01:00:00Z"), 201))
+        val seen = mutableListOf<String>()
+        api.uploadResumable(f, "b.zip", "folder", resumeSessionUrl = session, onSession = { seen += it })
+        val status = take()
+        assertThat(status.path).isEqualTo("/upload/session?upload_id=old")
+        assertThat(status.getHeader("Content-Range")).isEqualTo("bytes */1000")
+        val rest = take()
+        assertThat(rest.getHeader("Content-Range")).isEqualTo("bytes 400-999/1000")
+        assertThat(rest.body.readByteArray()).isEqualTo(f.readBytes().copyOfRange(400, 1000))
+        assertThat(seen).isEmpty() // no new session
+    }
+
+    @Test fun upload_expiredResumeSessionStartsOver() = runBlocking<Unit> {
+        val f = randomFile(100)
+        server.enqueue(MockResponse().setResponseCode(404)) // status query on the old session
+        server.enqueue(sessionStart())
+        server.enqueue(json(fileJson("f", "b.zip", 100, "2026-12-23T01:00:00Z"), 201))
+        val seen = mutableListOf<String>()
+        api.uploadResumable(f, "b.zip", "folder", resumeSessionUrl = server.url("/upload/old").toString(), onSession = { seen += it })
+        assertThat(seen).containsExactly(server.url("/upload/session?upload_id=xyz").toString())
+    }
+
+    @Test fun upload_nonAdvancing308BacksOffAndGivesUp() {
+        val f = randomFile(100)
+        server.enqueue(sessionStart())
+        repeat(10) { server.enqueue(MockResponse().setResponseCode(308)) }
+        val e = assertThrows(DriveApiException::class.java) { runBlocking { api.uploadResumable(f, "b.zip", "folder") } }
+        assertThat(e.retryable).isTrue()
+        assertThat(sleeps).isNotEmpty()
+        assertThat(server.requestCount).isEqualTo(1 + 4) // maxAttempts = 4
+    }
+
+    @Test fun upload_fileDeletedMidUploadIsLocalError() {
+        val f = randomFile((chunk + 10).toInt())
+        server.enqueue(sessionStart())
+        server.enqueue(MockResponse().setResponseCode(308).setHeader("Range", "bytes=0-${chunk - 1}"))
+        val e = assertThrows(DriveApiException::class.java) {
+            runBlocking { api.uploadResumable(f, "b.zip", "folder") { sent, _ -> if (sent >= chunk) f.delete() } }
+        }
+        assertThat(e.reason).isEqualTo("localFile")
+        assertThat(server.requestCount).isEqualTo(2) // no retries against Drive
+    }
+
+    @Test fun fileRegionBody_missingFileIsLocalFileException() {
+        val body = FileRegionBody(File(tmp.root, "missing.zip"), 0, 10)
+        assertThrows(LocalFileException::class.java) { body.writeTo(okio.Buffer()) }
+    }
+
+    @Test fun upload_transientTokenFailureKeepsSession() = runBlocking<Unit> {
+        val f = randomFile(300)
+        var calls = 0
+        val flaky = object : AccessTokenSource {
+            override suspend fun accessToken(forceRefresh: Boolean): String {
+                calls++
+                if (calls == 2) throw app.fieldtick.drive.auth.DriveAuthException("blip", signedOut = false, retryable = true)
+                return "t"
+            }
+        }
+        val api2 = DriveApi(OkHttpClient(), flaky, baseUrl = server.url("/").toString(), chunkSize = chunk, maxAttempts = 4, sleeper = {})
+        server.enqueue(sessionStart())
+        server.enqueue(MockResponse().setResponseCode(308)) // status query after the failed refresh: nothing stored
+        server.enqueue(json(fileJson("f", "b.zip", 300, "2026-12-23T01:00:00Z"), 201))
+        assertThat(api2.uploadResumable(f, "b.zip", "folder").id).isEqualTo("f")
+        assertThat(take().method).isEqualTo("POST")
+        assertThat(take().getHeader("Content-Range")).isEqualTo("bytes */300")
+        assertThat(take().getHeader("Content-Range")).isEqualTo("bytes 0-299/300")
+    }
+
+    @Test fun ioRunsOnTheIoDispatcher() = runBlocking<Unit> {
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "drive-io-test") }
+        val threads = mutableListOf<String>()
+        val recording = object : AccessTokenSource {
+            override suspend fun accessToken(forceRefresh: Boolean): String { threads += Thread.currentThread().name.substringBefore(" @"); return "t" }
+        }
+        try {
+            val api2 = DriveApi(OkHttpClient(), recording, baseUrl = server.url("/").toString(), io = pool.asCoroutineDispatcher())
+            server.enqueue(json("""{"files":[]}"""))
+            server.enqueue(MockResponse().setBody("abc"))
+            api2.findFolder()
+            api2.download("x", File(tmp.root, "d.bin"))
+            assertThat(threads).containsExactly("drive-io-test", "drive-io-test")
+        } finally {
+            pool.shutdown()
+        }
     }
 
     @Test fun nextOffsetFromRange() {

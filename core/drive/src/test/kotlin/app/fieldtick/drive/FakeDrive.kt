@@ -41,6 +41,10 @@ class FakeDrive : Dispatcher() {
     private var nextId = 1
     private var clock = 1_766_000_000_000L
     var corruptMd5 = false
+    /** Number of upload chunk PUTs that succeed; afterwards every session PUT gets 503. */
+    var chunkBudget = Int.MAX_VALUE
+    /** Answer upload initiation with 403 storageQuotaExceeded. */
+    var quotaExceeded = false
     private fun tick(): Long { clock += 1000; return clock }
     val requests = mutableListOf<String>()
 
@@ -77,6 +81,8 @@ class FakeDrive : Dispatcher() {
                 files[f.id] = f
                 json("""{"id":"${f.id}"}""")
             }
+            request.method == "POST" && path == "/upload/drive/v3/files" && quotaExceeded ->
+                json("""{"error":{"code":403,"errors":[{"reason":"storageQuotaExceeded"}]}}""", 403)
             request.method == "POST" && path == "/upload/drive/v3/files" -> {
                 val sid = "s${nextId++}"
                 sessions[sid] = Session(Json.parseToJsonElement(request.body.readUtf8()).jsonObject, request.getHeader("X-Upload-Content-Length")!!.toLong())
@@ -91,6 +97,8 @@ class FakeDrive : Dispatcher() {
 
     private fun upload(s: Session, request: RecordedRequest): MockResponse {
         val range = request.getHeader("Content-Range")!!.removePrefix("bytes ")
+        if (chunkBudget <= 0) return MockResponse().setResponseCode(503)
+        if (!range.startsWith("*")) chunkBudget--
         if (!range.startsWith("*")) {
             val start = range.substringBefore('-').toLong()
             check(start == s.data.size().toLong()) { "non-contiguous upload: $range after ${s.data.size()}" }

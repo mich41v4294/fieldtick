@@ -23,6 +23,16 @@ import app.fieldtick.drive.work.BackupScheduler
 import app.fieldtick.drive.work.WorkManagerBackupScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +55,13 @@ interface ArchiveSource {
 }
 
 /** Thrown by [DriveBackupManager] operations; [retryable] = may succeed later without user action. */
-class DriveBackupException(message: String, val retryable: Boolean, cause: Throwable? = null) : Exception(message, cause)
+class DriveBackupException(
+    message: String,
+    val retryable: Boolean,
+    cause: Throwable? = null,
+    /** The user cancelled the operation ([DriveBackup.cancelRunning]). */
+    val cancelled: Boolean = false,
+) : Exception(message, cause)
 
 /**
  * Google Drive implementation of [app.fieldtick.data.backup.BackupManager].
@@ -85,7 +101,11 @@ class DriveBackupManager internal constructor(
 
     val isSignedIn: Boolean get() = isConfigured && auth!!.isSignedIn
 
-    override val isAvailable: Boolean get() = isSignedIn
+    /**
+     * True when this build can do Drive backups (valid client id), even if no account is connected yet,
+     * so generic UI shows the backup section; [state] then reports why a backup can't run.
+     */
+    override val isAvailable: Boolean get() = isConfigured
 
     /** Re-applies the periodic schedule (idempotent). Called on start-up so app updates keep it. */
     fun ensureScheduled() {
@@ -122,7 +142,9 @@ class DriveBackupManager internal constructor(
     override suspend fun disconnect() {
         if (!isConfigured) return
         try { scheduler.cancelAll() } catch (e: Exception) { Log.w(TAG, "Cancelling scheduled backups failed", e) }
+        activeJob?.cancel()
         auth!!.signOut()
+        withContext(Dispatchers.IO) { discardPendingFiles() }
         prefs.clearAccount()
         _driveState.value = DriveBackupState.SignedOut(null)
     }
@@ -143,49 +165,134 @@ class DriveBackupManager internal constructor(
         } else {
             mutex.lock()
         }
-        var archive: BackupArchive? = null
+        var file: File? = null
+        var keepForResume = false
         try {
             _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.PREPARING, null)
-            archive = withContext(Dispatchers.IO) { archives.createArchive(workDir) }
-            val file = archive.file
-            val md5 = withContext(Dispatchers.IO) { md5Hex(file) }
-            val folder = folderId()
-            val props = buildMap {
-                putAll(appProperties())
-                put(PROP_MARKER, "1")
-                put(PROP_SCHEMA, archive.manifest.dbVersion.toString())
-                put(PROP_FORMAT, archive.manifest.format.toString())
-                put(PROP_CREATED, archive.manifest.createdAt.toString())
-                put(PROP_SESSIONS, archive.manifest.sessions.toString())
-                put(PROP_FINDS, archive.manifest.finds.toString())
-            }.mapValues { (k, v) -> fitProperty(k, v) }
-            _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, 0f)
-            var lastReported = -1f
-            val uploaded = drive.uploadResumable(file, file.name, folder, props) { sent, total ->
-                val p = (sent.toFloat() / total).coerceIn(0f, 1f)
-                if (p - lastReported >= 0.01f || p >= 1f) {
-                    lastReported = p
-                    _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, p)
+            return userCancellable {
+                val resumable = resumablePending()
+                val md5: String
+                val props: Map<String, String>
+                val sessionUrl: String?
+                if (resumable != null) {
+                    file = File(resumable.path)
+                    md5 = resumable.md5
+                    props = decodeProps(resumable.propsJson)
+                    sessionUrl = resumable.sessionUrl
+                    Log.i(TAG, "Resuming interrupted upload of ${file!!.name}")
+                } else {
+                    discardPending()
+                    val archive = archives.createArchive(workDir)
+                    file = archive.file
+                    md5 = withContext(Dispatchers.IO) { md5Hex(archive.file) }
+                    props = buildMap {
+                        putAll(appProperties())
+                        put(PROP_MARKER, "1")
+                        put(PROP_SCHEMA, archive.manifest.dbVersion.toString())
+                        put(PROP_FORMAT, archive.manifest.format.toString())
+                        put(PROP_CREATED, archive.manifest.createdAt.toString())
+                        put(PROP_SESSIONS, archive.manifest.sessions.toString())
+                        put(PROP_FINDS, archive.manifest.finds.toString())
+                    }.mapValues { (k, v) -> fitProperty(k, v) }
+                    sessionUrl = null
                 }
+                val upload: File = file
+                val folder = folderId()
+                _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, 0f)
+                var lastReported = -1f
+                val uploaded = try {
+                    drive.uploadResumable(
+                        upload, upload.name, folder, props,
+                        resumeSessionUrl = sessionUrl,
+                        onSession = { url ->
+                            // Persisted so a run stopped by the system (or a retry) continues where it left off.
+                            prefs.pendingUpload = DrivePrefs.PendingUpload(upload.path, url, upload.length(), md5, clock(), encodeProps(props))
+                            keepForResume = true
+                        },
+                    ) { sent, total ->
+                        val p = (sent.toFloat() / total).coerceIn(0f, 1f)
+                        if (p - lastReported >= 0.01f || p >= 1f) {
+                            lastReported = p
+                            _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, p)
+                        }
+                    }
+                } catch (e: DriveApiException) {
+                    // Only a retryable network/server problem is worth resuming; anything else starts over.
+                    if (!e.retryable || e.reason == "localFile") keepForResume = false
+                    throw e
+                } catch (e: DriveAuthException) {
+                    if (!e.retryable) keepForResume = false
+                    throw e
+                }
+                keepForResume = false
+                if (uploaded.md5 != null && !uploaded.md5.equals(md5, ignoreCase = true)) {
+                    try { drive.delete(uploaded.id) } catch (e: Exception) { Log.w(TAG, "Could not delete corrupt upload", e) }
+                    throw DriveBackupException("The uploaded backup was corrupted in transit; it will be retried.", retryable = true)
+                }
+                _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.CLEANING_UP, null)
+                prune(folder, keepId = uploaded.id)
+                val size = if (uploaded.sizeBytes >= 0) uploaded.sizeBytes else upload.length()
+                prefs.recordBackup(clock(), size)
+                _driveState.value = restingState()
+                Result.success(uploaded.toInfo())
             }
-            if (uploaded.md5 != null && !uploaded.md5.equals(md5, ignoreCase = true)) {
-                try { drive.delete(uploaded.id) } catch (e: Exception) { Log.w(TAG, "Could not delete corrupt upload", e) }
-                throw DriveBackupException("The uploaded backup was corrupted in transit; it will be retried.", retryable = true)
-            }
-            _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.CLEANING_UP, null)
-            prune(folder, keepId = uploaded.id)
-            val size = if (uploaded.sizeBytes >= 0) uploaded.sizeBytes else file.length()
-            prefs.recordBackup(clock(), size)
+        } catch (e: UserCancelledException) {
+            keepForResume = false
             _driveState.value = restingState()
-            return Result.success(uploaded.toInfo())
+            return Result.failure(DriveBackupException("Backup cancelled.", retryable = false, cause = e, cancelled = true))
         } catch (e: CancellationException) {
+            // Stopped by the system (e.g. JobScheduler time limit): keep the archive + session for the next run.
             _driveState.value = restingState()
             throw e
         } catch (e: Exception) {
             return Result.failure(fail(e, "Backup failed"))
         } finally {
-            archive?.file?.delete()
+            if (!keepForResume) {
+                file?.delete()
+                if (prefs.pendingUpload != null) prefs.pendingUpload = null
+            }
             mutex.unlock()
+        }
+    }
+
+    /** The persisted interrupted upload, if its archive is intact and its session is still young enough. */
+    private fun resumablePending(): DrivePrefs.PendingUpload? {
+        val p = prefs.pendingUpload ?: return null
+        val f = File(p.path)
+        val fresh = clock() - p.startedAt in 0..PENDING_MAX_AGE_MS
+        return p.takeIf { fresh && p.sessionUrl != null && f.isFile && f.length() == p.size && f.parentFile == workDir }
+    }
+
+    private fun discardPendingFiles() {
+        prefs.pendingUpload?.let { File(it.path).delete() }
+        prefs.pendingUpload = null
+    }
+
+    /** Deletes a stale pending upload and any leftovers in [workDir]. */
+    private fun discardPending() {
+        prefs.pendingUpload?.let { File(it.path).delete() }
+        prefs.pendingUpload = null
+        workDir.listFiles()?.forEach { it.deleteRecursively() }
+    }
+
+    /** Thrown inside [userCancellable] when [cancelRunning] cancelled the operation. */
+    private class UserCancelledException : Exception("Cancelled by the user")
+
+    @Volatile private var activeJob: Job? = null
+
+    /**
+     * Runs [block] in a child job that [cancelRunning] can cancel. A user cancel surfaces as
+     * [UserCancelledException]; cancellation of the caller (e.g. WorkManager stopping the worker) propagates.
+     */
+    private suspend fun <T> userCancellable(block: suspend CoroutineScope.() -> T): T = coroutineScope {
+        val job = async { block() }
+        activeJob = job
+        try {
+            job.await()
+        } catch (e: CancellationException) {
+            if (isActive) throw UserCancelledException() else throw e
+        } finally {
+            activeJob = null
         }
     }
 
@@ -229,35 +336,42 @@ class DriveBackupManager internal constructor(
         val tmp = File(workDir, "drive-restore-${clock()}.zip")
         try {
             _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.DOWNLOADING, null)
-            val meta = drive.getFile(backupId)
-            var lastReported = -1f
-            drive.download(backupId, tmp, meta.sizeBytes) { done, total ->
-                if (total > 0) {
-                    val p = (done.toFloat() / total).coerceIn(0f, 1f)
-                    if (p - lastReported >= 0.01f || p >= 1f) {
-                        lastReported = p
-                        _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.DOWNLOADING, p)
+            return userCancellable {
+                val meta = drive.getFile(backupId)
+                var lastReported = -1f
+                drive.download(backupId, tmp, meta.sizeBytes) { done, total ->
+                    if (total > 0) {
+                        val p = (done.toFloat() / total).coerceIn(0f, 1f)
+                        if (p - lastReported >= 0.01f || p >= 1f) {
+                            lastReported = p
+                            _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.DOWNLOADING, p)
+                        }
                     }
                 }
-            }
-            if (meta.md5 != null) {
-                val local = withContext(Dispatchers.IO) { md5Hex(tmp) }
-                if (!local.equals(meta.md5, ignoreCase = true)) {
-                    throw DriveBackupException("The downloaded backup is corrupted (checksum mismatch). Try again.", retryable = true)
+                if (meta.md5 != null) {
+                    val local = withContext(Dispatchers.IO) { md5Hex(tmp) }
+                    if (!local.equals(meta.md5, ignoreCase = true)) {
+                        throw DriveBackupException("The downloaded backup is corrupted (checksum mismatch). Try again.", retryable = true)
+                    }
                 }
+                _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.RESTORING, null)
+                val manifest = archives.stageRestore(tmp)
+                _driveState.value = restingState()
+                Result.success(manifest)
             }
-            _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.RESTORING, null)
-            val manifest = archives.stageRestore(tmp)
+        } catch (e: UserCancelledException) {
             _driveState.value = restingState()
-            return Result.success(manifest)
+            return Result.failure(DriveBackupException("Restore cancelled.", retryable = false, cause = e, cancelled = true))
         } catch (e: CancellationException) {
             _driveState.value = restingState()
             throw e
         } catch (e: Exception) {
             return Result.failure(fail(e, "Restore failed"))
         } finally {
-            tmp.delete()
-            File(tmp.path + ".part").delete()
+            withContext(NonCancellable + Dispatchers.IO) {
+                tmp.delete()
+                File(tmp.path + ".part").delete()
+            }
             mutex.unlock()
         }
     }
@@ -282,13 +396,17 @@ class DriveBackupManager internal constructor(
         }
     }
 
-    override fun cancelRunning() = scheduler.cancelOneOff()
+    /** Cancels queued one-off runs and the backup/restore running in this process (periodic schedule stays). */
+    override fun cancelRunning() {
+        scheduler.cancelOneOff()
+        activeJob?.cancel()
+    }
 
     // ------------------------------------------------------------------ internals
 
     private fun precondition(): DriveBackupException? = when {
         !isConfigured -> notConfigured()
-        !auth!!.isSignedIn -> DriveBackupException("Not connected to Google Drive. Connect an account in Settings → Backup.", retryable = false)
+        !auth!!.isSignedIn -> DriveBackupException(NOT_CONNECTED, retryable = false)
         else -> null
     }
 
@@ -364,6 +482,16 @@ class DriveBackupManager internal constructor(
 
     companion object {
         private const val TAG = "DriveBackup"
+        const val NOT_CONNECTED = "Not connected to Google Drive. Connect an account in Settings → Backup."
+
+        /** Drive keeps resumable sessions for about a week; stay well inside that. */
+        const val PENDING_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000
+
+        internal fun encodeProps(props: Map<String, String>): String = JsonObject(props.mapValues { JsonPrimitive(it.value) }).toString()
+
+        internal fun decodeProps(json: String): Map<String, String> = runCatching {
+            Json.parseToJsonElement(json).jsonObject.mapValues { it.value.jsonPrimitive.content }
+        }.getOrDefault(mapOf(PROP_MARKER to "1"))
         const val PROP_MARKER = "fieldtick"
         const val PROP_DEVICE = "deviceModel"
         const val PROP_APP_VERSION = "appVersion"
@@ -386,7 +514,8 @@ class DriveBackupManager internal constructor(
             f.appProperties[PROP_MARKER] == "1" && f.mimeType != DriveApi.FOLDER_MIME
 
         internal fun toBackupState(s: DriveBackupState): BackupState = when (s) {
-            is DriveBackupState.NotConfigured, is DriveBackupState.SignedOut -> BackupState.NotConfigured
+            is DriveBackupState.NotConfigured -> BackupState.NotConfigured
+            is DriveBackupState.SignedOut -> BackupState.Failed(s.reason ?: NOT_CONNECTED)
             DriveBackupState.Connecting -> BackupState.Running(null)
             is DriveBackupState.Idle -> if (s.lastBackupAt != null) BackupState.LastSuccess(s.lastBackupAt, s.lastBackupSize ?: 0) else BackupState.Idle
             is DriveBackupState.Running -> BackupState.Running(s.progress)
@@ -405,6 +534,9 @@ class DriveBackupManager internal constructor(
             }
             return md.digest().joinToString("") { "%02x".format(it) }
         }
+
+        private fun stamp(ms: Long): String = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
 
         @Volatile private var instance: DriveBackupManager? = null
 
@@ -468,12 +600,14 @@ class DriveBackupManager internal constructor(
                 auth = auth,
                 api = auth?.let { DriveApi(http, it) },
                 archives = object : ArchiveSource {
-                    override suspend fun createArchive(dir: File) = data.backupSource.createBackup()
+                    override suspend fun createArchive(dir: File) =
+                        data.backupSource.createBackup(File(dir, "fieldtick-backup-${stamp(System.currentTimeMillis())}.zip"))
                     override suspend fun stageRestore(zip: File) = data.backupSource.stageRestore(zip)
                 },
                 prefs = DrivePrefs(context),
                 scheduler = WorkManagerBackupScheduler(context),
-                workDir = data.files.backupsDir.also { it.mkdirs() },
+                // Not cacheDir: an interrupted upload's archive must survive until the next run resumes it.
+                workDir = File(context.noBackupFilesDir, "drive/staging").also { it.mkdirs() },
                 appProperties = {
                     buildMap {
                         put(PROP_DEVICE, "${Build.MANUFACTURER} ${Build.MODEL}".trim())

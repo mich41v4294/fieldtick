@@ -8,9 +8,12 @@ import app.fieldtick.drive.DriveClientConfig
 import app.fieldtick.drive.DriveConfig
 import app.fieldtick.drive.api.await
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import net.openid.appauth.AppAuthConfiguration
 import net.openid.appauth.AuthState
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationRequest
@@ -71,16 +74,38 @@ class GoogleAuth(
         DriveConfig.TOKEN_ENDPOINT.toUri(),
     )
 
-    /** Cached (signedIn, email) so frequent state checks don't decrypt the store each time. */
-    @Volatile private var snapshot: Pair<Boolean, String?>? = null
+    /**
+     * In-memory copy of the stored [AuthState]; loaded once, then kept in sync with the store. Mutated only
+     * under [mutex]. Avoids a Keystore decrypt and file rewrite for every Drive request / upload chunk.
+     */
+    @Volatile private var cached: AuthState? = null
+    @Volatile private var loaded = false
 
-    private fun snapshot(): Pair<Boolean, String?> = snapshot
-        ?: store.load().let { (it?.refreshToken != null) to it?.let(::emailOf) }.also { snapshot = it }
+    private fun current(): AuthState? {
+        if (!loaded) {
+            cached = try {
+                store.load()
+            } catch (e: CredentialStoreUnavailableException) {
+                throw DriveAuthException("Google credentials are temporarily unavailable; will retry.", signedOut = false, retryable = true, cause = e)
+            }
+            loaded = true
+        }
+        return cached
+    }
 
-    override val isSignedIn: Boolean get() = snapshot().first
+    private fun remember(state: AuthState?) {
+        cached = state
+        loaded = true
+    }
 
-    /** E-mail from the stored ID token (scope `email`), if any. */
-    override fun accountEmail(): String? = snapshot().second
+    /** Only states holding a refresh token are ever saved, so the file's presence means "signed in". */
+    override val isSignedIn: Boolean get() = if (loaded) cached != null else store.exists
+
+    /** E-mail from the ID token (scope `email`), if the state has been loaded in this process. */
+    override fun accountEmail(): String? = cached?.let(::emailOf)
+
+    /** Service for token-endpoint calls only: no browser lookup, no Custom Tabs binding (background-safe). */
+    private fun tokenService() = AuthorizationService(appContext, AppAuthConfiguration.Builder().setBrowserMatcher { false }.build())
 
     override fun createSignInIntent(): Intent {
         val request = AuthorizationRequest.Builder(serviceConfig, config.clientId, ResponseTypeValues.CODE, config.redirectUri)
@@ -95,7 +120,7 @@ class GoogleAuth(
     }
 
     /** Exchanges the authorization code from the sign-in result and stores the tokens. Returns the e-mail. */
-    override suspend fun completeSignIn(data: Intent?): String? = mutex.withLock {
+    override suspend fun completeSignIn(data: Intent?): String? = withContext(Dispatchers.IO) { mutex.withLock {
         val response = data?.let { AuthorizationResponse.fromIntent(it) }
         val error = data?.let { AuthorizationException.fromIntent(it) }
         if (response == null) {
@@ -108,7 +133,7 @@ class GoogleAuth(
             throw DriveAuthException(msg, signedOut = true, retryable = false, cause = error)
         }
         val state = AuthState(response, error)
-        val service = signInService ?: AuthorizationService(appContext)
+        val service = signInService ?: tokenService()
         try {
             val (tokenResponse, ex) = suspendCancellableCoroutine { cont ->
                 service.performTokenRequest(response.createTokenExchangeRequest()) { r, e -> cont.resume(r to e) }
@@ -116,6 +141,14 @@ class GoogleAuth(
             state.update(tokenResponse, ex)
             if (ex != null || tokenResponse == null) {
                 throw DriveAuthException(describe(ex), signedOut = true, retryable = ex?.let(::isNetworkError) == true, cause = ex)
+            }
+            val granted = (tokenResponse.scope ?: state.scope)?.split(' ')?.toSet()
+            if (granted != null && DriveConfig.SCOPE_DRIVE_FILE !in granted) {
+                throw DriveAuthException(
+                    "FieldTick was not allowed to store files in your Google Drive. Sign in again and tick the " +
+                        "Google Drive checkbox on the consent screen.",
+                    signedOut = true, retryable = false,
+                )
             }
             if (state.refreshToken == null) {
                 throw DriveAuthException(
@@ -125,22 +158,22 @@ class GoogleAuth(
                 )
             }
             store.save(state)
-            snapshot = null
+            remember(state)
             emailOf(state)
         } finally {
             service.dispose()
             if (service === signInService) signInService = null
         }
-    }
+    } }
 
-    override suspend fun accessToken(forceRefresh: Boolean): String = mutex.withLock {
-        val state = store.load()
-            ?: run {
-                snapshot = null
-                throw DriveAuthException("Not connected to Google Drive.", signedOut = true, retryable = false)
-            }
-        if (forceRefresh) state.needsTokenRefresh = true
-        val service = AuthorizationService(appContext)
+    override suspend fun accessToken(forceRefresh: Boolean): String = withContext(Dispatchers.IO) { mutex.withLock {
+        val state = current()
+            ?: throw DriveAuthException("Not connected to Google Drive.", signedOut = true, retryable = false)
+        val current = state.accessToken
+        // needsTokenRefresh includes AppAuth's 60 s expiry tolerance.
+        if (!forceRefresh && current != null && !state.needsTokenRefresh) return@withLock current
+        state.needsTokenRefresh = true
+        val service = tokenService()
         try {
             val (token, ex) = suspendCancellableCoroutine { cont ->
                 state.performActionWithFreshTokens(service) { access, _, e -> cont.resume(access to e) }
@@ -149,24 +182,23 @@ class GoogleAuth(
                 val kind = classify(ex)
                 if (kind == AuthErrorKind.GRANT_INVALID) {
                     store.clear()
-                    snapshot = null
-                } else {
-                    try { store.save(state) } catch (_: Exception) { }
+                    remember(null)
                 }
                 throw DriveAuthException(describe(ex), signedOut = kind == AuthErrorKind.GRANT_INVALID, retryable = kind == AuthErrorKind.TRANSIENT, cause = ex)
             }
-            store.save(state) // refresh updates access token / expiry (and possibly a rotated refresh token)
+            // A refresh updates the access token / expiry (and keeps or rotates the refresh token).
+            store.save(state)
             token ?: throw DriveAuthException("Google returned no access token.", signedOut = false, retryable = true)
         } finally {
             service.dispose()
         }
-    }
+    } }
 
     /** Revokes the refresh token at Google (best effort) and forgets it locally. */
-    override suspend fun signOut(): Unit = mutex.withLock {
-        val token = store.load()?.let { it.refreshToken ?: it.accessToken }
+    override suspend fun signOut(): Unit = withContext(Dispatchers.IO) { mutex.withLock {
+        val token = runCatching { current() }.getOrNull()?.let { it.refreshToken ?: it.accessToken }
         store.clear()
-        snapshot = null
+        remember(null)
         disposeSignInService()
         if (token != null) {
             try {
@@ -178,7 +210,7 @@ class GoogleAuth(
                 Log.w(TAG, "Token revocation failed (tokens are deleted locally anyway)", e)
             }
         }
-    }
+    } }
 
     private fun disposeSignInService() {
         signInService?.dispose()

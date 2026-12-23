@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
+import javax.crypto.AEADBadTagException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -14,7 +15,10 @@ import javax.crypto.spec.GCMParameterSpec
 interface SecretCipher {
     fun encrypt(plain: ByteArray): ByteArray
 
-    /** Throws [GeneralSecurityException] if the blob is corrupt or the key changed. */
+    /**
+     * Throws [AEADBadTagException] if the blob is corrupt or was made with another key; other
+     * [GeneralSecurityException]s / [java.security.ProviderException] mean the key store had a problem.
+     */
     fun decrypt(blob: ByteArray): ByteArray
 }
 
@@ -39,9 +43,10 @@ class AesGcmCipher(private val keys: SecretKeyProvider, private val aad: ByteArr
     }
 
     override fun decrypt(blob: ByteArray): ByteArray {
-        if (blob.size < 2 + 12 + 16 || blob[0] != VERSION) throw GeneralSecurityException("Unknown secret format")
+        // Format problems are reported like a failed tag check: the blob is unusable, not the Keystore.
+        if (blob.size < 2 + 12 + 16 || blob[0] != VERSION) throw AEADBadTagException("Unknown secret format")
         val ivLen = blob[1].toInt() and 0xFF
-        if (ivLen !in 12..16 || blob.size < 2 + ivLen + 16) throw GeneralSecurityException("Corrupt secret")
+        if (ivLen !in 12..16 || blob.size < 2 + ivLen + 16) throw AEADBadTagException("Corrupt secret")
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, keys.key(), GCMParameterSpec(TAG_BITS, blob, 2, ivLen))
         cipher.updateAAD(aad)

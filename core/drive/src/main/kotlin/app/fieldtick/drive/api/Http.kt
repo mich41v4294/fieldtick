@@ -27,6 +27,9 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     cont.invokeOnCancellation { cancel() }
 }
 
+/** A problem with the local file being uploaded (as opposed to the network). */
+class LocalFileException(message: String, cause: Throwable?) : IOException(message, cause)
+
 /** Streams `[offset, offset+length)` of [file], reporting bytes written via [onProgress]. */
 internal class FileRegionBody(
     private val file: File,
@@ -39,14 +42,23 @@ internal class FileRegionBody(
     override fun contentLength(): Long = length
 
     override fun writeTo(sink: BufferedSink) {
-        RandomAccessFile(file, "r").use { raf ->
+        val raf = try {
+            RandomAccessFile(file, "r")
+        } catch (e: IOException) {
+            throw LocalFileException("Cannot open ${file.name}", e)
+        }
+        raf.use { raf ->
             raf.seek(offset)
             val buf = ByteArray(64 * 1024)
             var remaining = length
             var written = 0L
             while (remaining > 0) {
-                val n = raf.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
-                if (n < 0) throw IOException("Backup file shrank during upload")
+                val n = try {
+                    raf.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
+                } catch (e: IOException) {
+                    throw LocalFileException("Cannot read ${file.name}", e)
+                }
+                if (n < 0) throw LocalFileException("Backup file shrank during upload", null)
                 sink.write(buf, 0, n)
                 remaining -= n
                 written += n

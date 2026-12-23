@@ -76,6 +76,18 @@ class AuthStateStoreTest {
         assertThat(file.exists()).isFalse()
     }
 
+    @Test fun transientKeystoreFailureKeepsCredentials() {
+        val file = File(tmp.root, "d.bin")
+        store(file).save(signedInState())
+        val broken = object : SecretCipher {
+            override fun encrypt(plain: ByteArray) = throw java.security.ProviderException("Keystore busy")
+            override fun decrypt(blob: ByteArray) = throw java.security.ProviderException("Keystore busy")
+        }
+        org.junit.Assert.assertThrows(CredentialStoreUnavailableException::class.java) { store(file, broken).load() }
+        assertThat(file.exists()).isTrue()
+        assertThat(store(file).load()!!.refreshToken).isEqualTo("1//refresh-secret")
+    }
+
     @Test fun clearDeletes() {
         val s = store()
         s.save(signedInState())

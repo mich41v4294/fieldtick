@@ -67,10 +67,11 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
                     onSuccess = { Result.success() },
                     onFailure = { e ->
                         val retryable = (e as? DriveBackupException)?.retryable == true
+                        val cancelled = (e as? DriveBackupException)?.cancelled == true
                         if (retryable && runAttemptCount < MAX_ATTEMPTS) {
                             Result.retry()
                         } else {
-                            if (trigger != TRIGGER_NOW) notifyFailure(applicationContext, e.message ?: "Backup failed")
+                            if (trigger != TRIGGER_NOW && !cancelled) notifyFailure(applicationContext, e.message ?: "Backup failed")
                             Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Backup failed")))
                         }
                     },

@@ -21,7 +21,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.security.MessageDigest
 
 @RunWith(RobolectricTestRunner::class)
 class DriveBackupManagerTest {
@@ -57,7 +56,6 @@ class DriveBackupManagerTest {
         scope = CoroutineScope(Dispatchers.Unconfined),
     )
 
-    private fun md5(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b).joinToString("") { "%02x".format(it) }
 
     @Test fun backupNow_createsFolderUploadsAndRecords() = runBlocking<Unit> {
         val m = manager()
@@ -136,8 +134,9 @@ class DriveBackupManagerTest {
         val s = m.driveState.value
         assertThat(s).isInstanceOf(DriveBackupState.SignedOut::class.java)
         assertThat((s as DriveBackupState.SignedOut).reason).contains("revoked")
-        assertThat(m.isAvailable).isFalse()
-        assertThat(m.state.value).isEqualTo(BackupState.NotConfigured)
+        assertThat(m.isAvailable).isTrue() // configured: the UI can offer "Connect"
+        assertThat(m.isSignedIn).isFalse()
+        assertThat((m.state.value as BackupState.Failed).message).contains("revoked")
     }
 
     @Test fun notConfigured() = runBlocking<Unit> {
@@ -154,6 +153,8 @@ class DriveBackupManagerTest {
         auth.signedIn = false
         val m = manager()
         assertThat(m.driveState.value).isEqualTo(DriveBackupState.SignedOut(null))
+        assertThat(m.isAvailable).isTrue()
+        assertThat(m.state.value).isEqualTo(BackupState.Failed(DriveBackupManager.NOT_CONNECTED))
         assertThat(m.backupNow().exceptionOrNull()!!.message).contains("Not connected")
         m.scheduleBackupNow()
         m.onSessionEnded()
@@ -194,12 +195,12 @@ class DriveBackupManagerTest {
         val m = manager()
         assertThat(m.listDetailed().getOrThrow()).isEmpty() // no folder yet: no request creates one
         assertThat(drive.folders()).isEmpty()
-        m.backupNow().getOrThrow()
+        val older = m.backupNow().getOrThrow()
         now += 1000
-        m.backupNow().getOrThrow()
+        val newer = m.backupNow().getOrThrow()
         drive.put("foreign.zip", drive.folders().single().id)
         val list = m.listDetailed().getOrThrow()
-        assertThat(list).hasSize(2)
+        assertThat(list.map { it.id }).containsExactly(newer.id, older.id).inOrder()
         val first = list.first()
         assertThat(first.deviceModel).isEqualTo("Example Phone")
         assertThat(first.appVersion).isEqualTo("0.1.0")
@@ -221,7 +222,6 @@ class DriveBackupManagerTest {
         assertThat(archives.staged).isEqualTo(payload)
         assertThat(m.driveState.value).isInstanceOf(DriveBackupState.Idle::class.java)
         assertThat(tmp.root.resolve("work").listFiles()!!.toList()).isEmpty() // temp download removed
-        assertThat(md5(payload)).hasLength(32)
     }
 
     @Test fun restore_checksumMismatchDoesNotStage() = runBlocking<Unit> {
@@ -271,6 +271,63 @@ class DriveBackupManagerTest {
         archives.gate!!.complete(Unit)
         assertThat(first.await().isSuccess).isTrue()
         assertThat(archives.created).hasSize(1)
+    }
+
+    @Test fun interruptedUploadResumesOnNextRunWithoutNewArchive() = runBlocking<Unit> {
+        val m = manager()
+        drive.chunkBudget = 1 // first chunk lands, then Drive "goes down"
+        val r1 = m.backupNow()
+        assertThat((r1.exceptionOrNull() as DriveBackupException).retryable).isTrue()
+        val pending = prefs.pendingUpload!!
+        assertThat(java.io.File(pending.path).exists()).isTrue()
+        assertThat(m.driveState.value).isInstanceOf(DriveBackupState.Error::class.java)
+
+        drive.chunkBudget = Int.MAX_VALUE
+        drive.requests.clear()
+        val r2 = m.backupNow().getOrThrow()
+        assertThat(archives.created).hasSize(1) // no second archive
+        assertThat(drive.requests.count { it == "POST /upload/drive/v3/files" }).isEqualTo(0) // same session
+        assertThat(drive.files[r2.id]!!.bytes).isEqualTo(archives.createdBytes.single())
+        assertThat(prefs.pendingUpload).isNull()
+        assertThat(java.io.File(pending.path).exists()).isFalse()
+        assertThat(drive.files[r2.id]!!.appProperties).containsEntry("schema", "3")
+    }
+
+    @Test fun stalePendingUploadIsDiscarded() = runBlocking<Unit> {
+        val m = manager()
+        drive.chunkBudget = 1
+        m.backupNow()
+        val stale = prefs.pendingUpload!!
+        now += DriveBackupManager.PENDING_MAX_AGE_MS + 1
+        drive.chunkBudget = Int.MAX_VALUE
+        m.backupNow().getOrThrow()
+        assertThat(archives.created).hasSize(2)
+        assertThat(java.io.File(stale.path).exists()).isFalse()
+    }
+
+    @Test fun nonRetryableFailureDiscardsArchive() = runBlocking<Unit> {
+        val m = manager()
+        drive.quotaExceeded = true
+        val r = m.backupNow()
+        assertThat((r.exceptionOrNull() as DriveBackupException).retryable).isFalse()
+        assertThat(r.exceptionOrNull()!!.message).contains("Drive is full")
+        assertThat(prefs.pendingUpload).isNull()
+        assertThat(archives.created.single().exists()).isFalse()
+    }
+
+    @Test fun cancelRunning_cancelsInProcessBackup() = runBlocking<Unit> {
+        val m = manager()
+        archives.gate = CompletableDeferred()
+        val run = async(Dispatchers.IO) { m.backupNow() }
+        archives.entered.await()
+        m.cancelRunning()
+        val e = run.await().exceptionOrNull() as DriveBackupException
+        assertThat(e.cancelled).isTrue()
+        assertThat(scheduler.calls).contains("cancelOneOff")
+        assertThat(m.driveState.value).isInstanceOf(DriveBackupState.Idle::class.java)
+        // The lock was released: another backup can run.
+        archives.gate = null
+        assertThat(m.backupNow().isSuccess).isTrue()
     }
 
     @Test fun appPropertiesAreTruncatedToDriveLimit() {

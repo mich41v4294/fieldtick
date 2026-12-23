@@ -378,12 +378,13 @@ object RegisterWritePolicy {
     private val DENIED = setOf(
         Vsfr.DEVICE_ON, Vsfr.DEVICE_TIME, Vsfr.PLAY_SIGNAL, 0x0603 /* MS_RUN */, Vsfr.DOSE_RESET,
         Vsfr.CHN_TO_keV_A0, Vsfr.CHN_TO_keV_A1, Vsfr.CHN_TO_keV_A2,
+        Vsfr.DEVICE_CTRL, Vsfr.DISP_CTRL, Vsfr.LEDS_CTRL, 0x0600 /* MS_CTRL */, 0x0601 /* MS_MODE */, 0x0602 /* MS_SUB_MODE */,
     ).map { it.toLong() }.toSet()
 
     /** Why [address] may not be written, or null if it may. */
     fun refusal(address: Long): String? = when {
         address >= 0xC000L -> "${hex32(address.toInt())}: hardware/system registers are never written"
-        address in DENIED -> "${VsfrCatalog.byAddress(address.toInt())?.name ?: hex32(address.toInt())} has its own command (or is an action)"
+        address in DENIED -> "${VsfrCatalog.byAddress(address.toInt())?.name ?: hex32(address.toInt())} is an action, control or calibration register"
         VsfrCatalog.byAddress(address.toInt())?.action == true -> "action register"
         address in 0x0500L..0x06FFL || address in 0x8000L..0x801FL -> null
         address == Vsfr.BLE_TX_PWR.toLong() -> "BLE_TX_PWR could cut the Bluetooth link"

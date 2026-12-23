@@ -171,50 +171,61 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
             val sound = c.soundSignals
             val vib = c.vibrationSignals
             fun toggle(set: Set<DeviceSignal>, bits: Set<DeviceSignal>, on: Boolean) = if (on) set + bits else set - bits
-            row {
-                SwitchRow(
-                    it, stringResource(R.string.device_clicks), sound?.contains(DeviceSignal.CLICKS) == true,
-                    { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), setOf(DeviceSignal.CLICKS), on), null) },
-                    summary = stringResource(R.string.device_clicks_summary),
-                    enabled = idle && sound != null, leading = { RowIcon(Icons.Outlined.GraphicEq) },
-                )
-            }
-            row {
-                SwitchRow(
-                    it, stringResource(R.string.device_button_sounds), sound?.contains(DeviceSignal.BUTTONS) == true,
-                    { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), setOf(DeviceSignal.BUTTONS), on), null) },
-                    enabled = idle && sound != null, leading = { RowIcon(Icons.Outlined.TouchApp) },
-                )
-            }
-            row {
-                val all = sound != null && sound.containsAll(ALARM_BITS)
-                SwitchRow(
-                    it, stringResource(R.string.device_alarm_beeps), all,
-                    { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), ALARM_BITS, on), null) },
-                    summary = alarmBitsSummary(sound),
-                    enabled = idle && sound != null, leading = { RowIcon(Icons.Outlined.NotificationsActive) },
-                )
-            }
-            row {
-                val all = vib != null && vib.containsAll(ALARM_BITS)
-                SwitchRow(
-                    it, stringResource(R.string.device_alarm_vibration), all,
-                    { on -> actions.onDeviceSignalsChange(null, toggle(vib.orEmpty(), ALARM_BITS, on)) },
-                    summary = alarmBitsSummary(vib),
-                    enabled = idle && vib != null, leading = { RowIcon(Icons.Outlined.Vibration) },
-                )
+            if (f.alertSourceToggles) {
+                row {
+                    SwitchRow(
+                        it, stringResource(R.string.device_clicks), sound?.contains(DeviceSignal.CLICKS) == true,
+                        { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), setOf(DeviceSignal.CLICKS), on), null) },
+                        summary = stringResource(R.string.device_clicks_summary),
+                        enabled = idle && sound != null, leading = { RowIcon(Icons.Outlined.GraphicEq) },
+                    )
+                }
+                row {
+                    SwitchRow(
+                        it, stringResource(R.string.device_button_sounds), sound?.contains(DeviceSignal.BUTTONS) == true,
+                        { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), setOf(DeviceSignal.BUTTONS), on), null) },
+                        enabled = idle && sound != null, leading = { RowIcon(Icons.Outlined.TouchApp) },
+                    )
+                }
+                row {
+                    val all = sound != null && sound.containsAll(ALARM_BITS)
+                    SwitchRow(
+                        it, stringResource(R.string.device_alarm_beeps), all,
+                        { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), ALARM_BITS, on), null) },
+                        summary = alarmBitsSummary(sound),
+                        enabled = idle && sound != null, leading = { RowIcon(Icons.Outlined.NotificationsActive) },
+                    )
+                }
+                row {
+                    val all = vib != null && vib.containsAll(ALARM_BITS)
+                    SwitchRow(
+                        it, stringResource(R.string.device_alarm_vibration), all,
+                        { on -> actions.onDeviceSignalsChange(null, toggle(vib.orEmpty(), ALARM_BITS, on)) },
+                        summary = alarmBitsSummary(vib),
+                        enabled = idle && vib != null, leading = { RowIcon(Icons.Outlined.Vibration) },
+                    )
+                }
             }
             val recommended = c.soundSignals == DeviceSignal.ALARMS_ONLY && (c.vibrationSignals == null || c.vibrationSignals == DeviceSignal.ALARMS_ONLY)
-            if (!recommended && sound != null) row {
+            if (!f.alertSourceToggles || (!recommended && sound != null)) row {
                 ContentRow(
                     it,
                     leading = { RowIcon(Icons.Outlined.Campaign) },
                     supporting = {
                         Column {
-                            Text(stringResource(R.string.device_masks_recommend))
+                            if (f.alertSourceToggles) {
+                                Text(stringResource(R.string.device_masks_recommend))
+                            } else {
+                                Text(stringResource(R.string.device_masks_sound, signalsSummary(c.soundSignals)))
+                                Text(stringResource(R.string.device_masks_vibration, signalsSummary(c.vibrationSignals)))
+                            }
                             Spacer(Modifier.size(8.dp))
-                            FilledTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
-                                Text(stringResource(R.string.device_masks_apply))
+                            if (recommended) {
+                                Text(stringResource(R.string.device_masks_ok), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                            } else {
+                                FilledTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
+                                    Text(stringResource(R.string.device_masks_apply))
+                                }
                             }
                         }
                     },
@@ -455,6 +466,25 @@ private fun quantityIcon(q: DeviceAlarmQuantity): ImageVector = when (q) {
     DeviceAlarmQuantity.DOSE_RATE -> Icons.Outlined.NotificationsActive
     DeviceAlarmQuantity.DOSE -> Icons.Outlined.WarningAmber
     DeviceAlarmQuantity.COUNT_RATE -> Icons.Outlined.Speed
+}
+
+@Composable
+private fun signalsSummary(signals: Set<DeviceSignal>?): String = when {
+    signals == null -> stringResource(R.string.device_not_read)
+    signals.isEmpty() -> stringResource(R.string.device_masks_nothing)
+    signals == DeviceSignal.ALARMS_ONLY -> stringResource(R.string.device_masks_alarms_only)
+    else -> buildList {
+        if (DeviceSignal.CLICKS in signals) add(stringResource(R.string.device_signal_clicks))
+        if (DeviceSignal.BUTTONS in signals) add(stringResource(R.string.device_signal_buttons))
+        val alarms = signals.count { it.isAlarm }
+        add(
+            when (alarms) {
+                ALARM_BITS.size -> stringResource(R.string.device_signal_all_alarms)
+                0 -> stringResource(R.string.device_signal_no_alarms)
+                else -> stringResource(R.string.device_signal_some_alarms, alarms, ALARM_BITS.size)
+            },
+        )
+    }.joinToString(", ")
 }
 
 @Composable

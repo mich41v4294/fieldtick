@@ -256,6 +256,9 @@ class RadiacodeSettingsTest {
         refused(Vsfr.BLE_TX_PWR.toLong())
         refused(Vsfr.VBIAS_mV.toLong())
         refused(0xFFFF000DL)
+        refused(Vsfr.DEVICE_CTRL.toLong())
+        refused(Vsfr.DISP_CTRL.toLong())
+        refused(0x0601) // MS_MODE
         refused(0x05FF) // in range but not in the device's directory
         refused(Vsfr.SOUND_VOL.toLong(), 256) // 1-byte register
         assertThat(d.writes()).isEmpty()

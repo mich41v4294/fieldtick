@@ -149,7 +149,7 @@ object Samples {
         companionAssociated = false,
         features = DeviceFeaturesUi(
             autoOffChoicesS = listOf(5, 10, 15, 30, 120, 300),
-            orientation = true, screenSwitch = true, backlightSwitch = true,
+            orientation = true, screenSwitch = true, backlightSwitch = true, alertSourceToggles = true,
             alarmLevels = mapOf(
                 DeviceAlarmQuantity.DOSE_RATE to DeviceAlarmRangeUi(0.01, 400.0, 0.01),
                 DeviceAlarmQuantity.DOSE to DeviceAlarmRangeUi(0.01, 1e7, 0.01),

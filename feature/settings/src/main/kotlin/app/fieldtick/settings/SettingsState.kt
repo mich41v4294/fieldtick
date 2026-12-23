@@ -267,6 +267,11 @@ data class DeviceFeaturesUi(
     val sound: Boolean = true,
     val vibration: Boolean = true,
     val alertSources: Boolean = true,
+    /**
+     * Per-event switches (clicks, button sounds, alarm sounds/vibration) through
+     * [DeviceActions.onDeviceSignalsChange]. Off: the summary + "clicks off, alarms on" button only.
+     */
+    val alertSourceToggles: Boolean = false,
     /** Quantities whose detector alarm levels can be edited. */
     val alarmLevels: Map<DeviceAlarmQuantity, DeviceAlarmRangeUi> = emptyMap(),
     /**

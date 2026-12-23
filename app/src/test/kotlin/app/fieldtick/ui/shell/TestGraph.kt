@@ -3,13 +3,13 @@ package app.fieldtick.ui.shell
 import app.fieldtick.AppGraph
 import app.fieldtick.FieldTickApp
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.engine.DeviceAlarmRegisters
+import app.fieldtick.engine.DeviceAlarmState
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AppSettings
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.prefs.UiPrefsStore
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.engine.Spectrum
 import app.fieldtick.session.Target
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +56,7 @@ class FakeCommands(private val state: MutableStateFlow<SurveyState>? = null) : S
     override suspend fun setDeviceDisplay(brightness: Int?, autoOffS: Int?): Result<Unit> { c("display"); return Result.success(Unit) }
     override suspend fun setDeviceSound(on: Boolean): Result<Unit> { c("sound:$on"); return Result.success(Unit) }
     override suspend fun setDeviceVibration(on: Boolean): Result<Unit> { c("vibration:$on"); return Result.success(Unit) }
-    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmRegisters> { c("writeAlarms"); return Result.success(DeviceAlarmRegisters()) }
+    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmState> { c("writeAlarms"); return Result.success(DeviceAlarmState()) }
     override suspend fun pingWatch(): Long? { c("ping"); return null }
 }
 

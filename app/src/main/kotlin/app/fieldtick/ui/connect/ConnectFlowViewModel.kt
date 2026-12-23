@@ -35,11 +35,20 @@ data class ConnectUiState(
     /** A scan ran (or runs) since the sheet opened: distinguishes "nothing found" from "not searched yet". */
     val searched: Boolean = false,
     val showSimulator: Boolean = false,
+    /** Developer mode: other drivers' simulators (driver id → label). */
+    val driverSimulators: List<Pair<String, String>> = emptyList(),
 ) {
     fun isCurrent(t: Target): Boolean = running && runningTarget == t
 }
 
-internal fun mapConnectUiState(s: SurveyState, saved: Target?, scan: ScanUiState, prefs: UiPrefs, searched: Boolean): ConnectUiState {
+internal fun mapConnectUiState(
+    s: SurveyState,
+    saved: Target?,
+    scan: ScanUiState,
+    prefs: UiPrefs,
+    searched: Boolean,
+    driverSimulators: List<Pair<String, String>> = emptyList(),
+): ConnectUiState {
     val remembered = saved as? Target.Ble
     val seen = remembered?.let { r -> scan.devices.firstOrNull { it.address.equals(r.address, ignoreCase = true) } }
     return ConnectUiState(
@@ -51,6 +60,7 @@ internal fun mapConnectUiState(s: SurveyState, saved: Target?, scan: ScanUiState
         scan = scan.copy(devices = scan.devices.filterNot { it.address.equals(remembered?.address, ignoreCase = true) }),
         searched = searched,
         showSimulator = prefs.simulatorEnabled || prefs.developerMode || (s.isRunning && s.target == Target.Simulator),
+        driverSimulators = if (prefs.developerMode) driverSimulators.filter { it.first != Target.SIMULATOR_DRIVER } else emptyList(),
     )
 }
 
@@ -61,6 +71,8 @@ class ConnectFlowViewModel(
     prefs: Flow<UiPrefs>,
     private val memory: DetectorMemory,
     text: TextResolver,
+    /** Built-in simulators (driver id → label). */
+    private val driverSimulators: List<Pair<String, String>> = emptyList(),
     scanSource: () -> Flow<FoundDevice> = commands::scan,
 ) : ViewModel() {
     val scan = ScanController(scanSource, viewModelScope, describeError = { scanErrorText(text, it) })
@@ -68,7 +80,7 @@ class ConnectFlowViewModel(
     private val searched = MutableStateFlow(false)
 
     val state: StateFlow<ConnectUiState> = combine(survey, saved, scan.state, prefs, searched) { s, sv, sc, p, se ->
-        mapConnectUiState(s, sv, sc, p, se)
+        mapConnectUiState(s, sv, sc, p, se, driverSimulators)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectUiState())
 
     /** The sheet opened: reload the remembered detector. */
@@ -94,7 +106,7 @@ class ConnectFlowViewModel(
     fun prepareConnect(address: String): Target.Ble {
         scan.stop()
         scan.setConnecting(address)
-        return Target.Ble(address, scan.nameOf(address) ?: address)
+        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: Target.DEFAULT_DRIVER)
     }
 
     fun cancelConnect() = scan.setConnecting(null)
@@ -114,7 +126,10 @@ class ConnectFlowViewModel(
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val g = app.graph
-                ConnectFlowViewModel(g.state, g.commands, g.uiPrefs.prefs, AppDetectorMemory(app), TextResolver.of(app.resources))
+                ConnectFlowViewModel(
+                    g.state, g.commands, g.uiPrefs.prefs, AppDetectorMemory(app), TextResolver.of(app.resources),
+                    driverSimulators = g.drivers.simulators.map { it.id to it.displayName },
+                )
             }
         }
     }

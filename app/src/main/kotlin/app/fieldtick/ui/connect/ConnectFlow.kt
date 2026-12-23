@@ -65,6 +65,7 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.Target
+import app.fieldtick.session.isSimulated
 import app.fieldtick.settings.FoundDetector
 import app.fieldtick.settings.components.ShapeIcon
 import kotlinx.coroutines.launch
@@ -148,12 +149,12 @@ fun ConnectFlowHost(flow: ConnectFlow) {
             onOpenSettings = { SurveyPermissions.openAppSettings(context) },
             onSearch = { search() },
             onStop = vm::stopScan,
-            onReconnect = { t -> gate.run(requireAdapter = t != Target.Simulator) { connected(t) } },
+            onReconnect = { t -> gate.run(requireAdapter = !t.isSimulated) { connected(t) } },
             onPick = { d ->
                 val t = vm.prepareConnect(d.address)
                 gate.run { linker.associateThenConnect(t) { connected(it) } }
             },
-            onSimulator = { gate.run(requireAdapter = false) { connected(Target.Simulator) } },
+            onSimulator = { id -> gate.run(requireAdapter = false) { connected(Target.simulatorFor(id)) } },
             onDone = { dismiss() },
         )
     }
@@ -170,7 +171,8 @@ internal fun ConnectSheetContent(
     onStop: () -> Unit,
     onReconnect: (Target) -> Unit,
     onPick: (FoundDetector) -> Unit,
-    onSimulator: () -> Unit,
+    /** Starts the simulator of the given driver id ("simulator" = the RadiaCode demo). */
+    onSimulator: (String) -> Unit,
     onDone: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -283,7 +285,7 @@ internal fun ConnectSheetContent(
                 SheetRow(
                     icon = signalIcon(d.rssiDbm),
                     title = d.name,
-                    subtitle = d.address,
+                    subtitle = listOfNotNull(d.vendorLabel, d.address).joinToString(" · "),
                     trailing = {
                         if (connecting) LoadingIndicator(Modifier.size(32.dp))
                         else d.rssiDbm?.let { Text(stringResource(R.string.ft_setup_connect_rssi, it), style = MaterialTheme.typography.labelLarge, color = cs.primary) }
@@ -300,7 +302,19 @@ internal fun ConnectSheetContent(
                     subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
                     trailing = { if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary) },
                     enabled = !busy && !current,
-                    onClick = onSimulator,
+                    onClick = { onSimulator(Target.SIMULATOR_DRIVER) },
+                )
+            }
+            // Developer mode: simulators of the other drivers (capability-gated paths: no spectrum, derived dose …).
+            state.driverSimulators.forEach { (id, label) ->
+                val current = state.isCurrent(Target.DriverSimulator(id))
+                SheetRow(
+                    icon = Icons.Outlined.Science,
+                    title = label,
+                    subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
+                    trailing = { if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary) },
+                    enabled = !busy && !current,
+                    onClick = { onSimulator(id) },
                 )
             }
         }

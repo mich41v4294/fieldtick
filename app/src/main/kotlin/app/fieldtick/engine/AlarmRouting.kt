@@ -10,9 +10,9 @@ import app.fieldtick.alarms.EnglishAlarmFormatter
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.model.AlarmLevel
-import app.fieldtick.protocol.ChannelId
-import app.fieldtick.protocol.DataRecord
-import app.fieldtick.protocol.Units
+import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.NoticeKind
+import app.fieldtick.detector.DeviceAlarmKind as DetectorAlarmKind
 
 /**
  * Pure mapping from alarm-engine output to the output channels (earbuds, watch, notification).
@@ -87,21 +87,45 @@ object AlarmRouting {
         else -> "FieldTick: " + EnglishAlarmFormatter.levelLabel(level)
     }
 
-    /** Maps the detector's own alarm events (others — charging, power … — are dropped). */
-    fun deviceAlarm(e: DataRecord.Event): DeviceAlarmEvent? {
-        val kind = DeviceAlarmKind.fromCode(e.code) ?: return null
-        val value = when (kind.alarmKind) {
-            AlarmKind.DEVICE_DOSE_RATE -> e.values[ChannelId.DOSE_RATE]?.let { Units.doseRateToMicroSvH(it) }
-            AlarmKind.DEVICE_COUNT_RATE -> e.values[ChannelId.COUNT_RATE]
+    /**
+     * Maps the detector's own alarm events (driver-neutral [DetectorEvent.DeviceAlarm] kind + level) to the alarm
+     * engine's kinds. A low-battery shutdown notice is an alarm too; other notices (charging, power …) are dropped.
+     */
+    fun deviceAlarm(e: DetectorEvent): DeviceAlarmEvent? {
+        val kind = when (e) {
+            is DetectorEvent.DeviceAlarm -> fromDetector(e.kind, e.level)
+            is DetectorEvent.DeviceNotice -> if (e.kind == NoticeKind.LOW_BATTERY_SHUTDOWN) DeviceAlarmKind.LOW_BATTERY_SHUTDOWN else null
             else -> null
-        }?.takeIf { it.isFinite() }
+        } ?: return null
+        val value = (e as? DetectorEvent.DeviceAlarm)?.value?.takeIf {
+            it.isFinite() && (kind.alarmKind == AlarmKind.DEVICE_DOSE_RATE || kind.alarmKind == AlarmKind.DEVICE_COUNT_RATE)
+        }
         return DeviceAlarmEvent(kind, value)
+    }
+
+    /** The alarm engine's kind for a detector alarm of [kind] at [level] (1, 2, or off scale). */
+    fun fromDetector(kind: DetectorAlarmKind, level: Int): DeviceAlarmKind? {
+        fun ladder(l1: DeviceAlarmKind, l2: DeviceAlarmKind, off: DeviceAlarmKind) = when (level) {
+            1 -> l1
+            2 -> l2
+            DetectorEvent.DeviceAlarm.OUT_OF_SCALE -> off
+            else -> null
+        }
+        return when (kind) {
+            DetectorAlarmKind.DOSE_RATE -> ladder(DeviceAlarmKind.DOSE_RATE_ALARM1, DeviceAlarmKind.DOSE_RATE_ALARM2, DeviceAlarmKind.DOSE_RATE_OFFSCALE)
+            DetectorAlarmKind.DOSE -> ladder(DeviceAlarmKind.DOSE_ALARM1, DeviceAlarmKind.DOSE_ALARM2, DeviceAlarmKind.DOSE_OFFSCALE)
+            DetectorAlarmKind.COUNT_RATE -> ladder(DeviceAlarmKind.COUNT_RATE_ALARM1, DeviceAlarmKind.COUNT_RATE_ALARM2, DeviceAlarmKind.COUNT_RATE_OFFSCALE)
+            DetectorAlarmKind.TEMPERATURE_LOW -> DeviceAlarmKind.TEMPERATURE_TOO_LOW
+            DetectorAlarmKind.TEMPERATURE_HIGH -> DeviceAlarmKind.TEMPERATURE_TOO_HIGH
+            DetectorAlarmKind.BATTERY -> DeviceAlarmKind.BATTERY_EMPTY_ALARM
+            DetectorAlarmKind.OTHER -> null
+        }
     }
 
     /**
      * Whether a detector alarm event is mirrored into the app's alarm engine.
      *
-     * DOSE_RATE_ALARM1/2 fire when the detector's own reading crosses its DR_LEV1/DR_LEV2 registers. With the
+     * DOSE_RATE_ALARM1/2 fire when the detector's own reading crosses its first/second dose-rate level. With the
      * backup alarms written those hold the app's NOTICE / WARNING thresholds, so while the app's readings are
      * fresh its DOSE_RATE ladder already raises the same alarm from the same data — mirroring would show two
      * alarms (and buzz twice) for one event. They are therefore mirrored only when [appDataDegraded]: the link

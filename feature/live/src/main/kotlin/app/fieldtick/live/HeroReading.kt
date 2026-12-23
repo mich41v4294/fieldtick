@@ -309,7 +309,8 @@ private fun levelText(level: AlarmLevel): Int = when (level) {
 private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Color, size: Dp) {
     val cpsHero = state.display.hero == HeroValue.CPS
     val unit = state.display.doseRateUnit
-    val value = if (cpsHero) LiveFormat.cps(r.cps) else LiveFormat.doseRate(r.doseRateMicroSvH, unit)
+    // "≈": the detector has no dose rate of its own, FieldTick estimates it from the count rate.
+    val value = if (cpsHero) LiveFormat.cps(r.cps) else (if (r.doseRateEstimated) "≈" else "") + LiveFormat.doseRate(r.doseRateMicroSvH, unit)
     val err = if (cpsHero) r.cpsErrPct else r.doseRateErrPct
     Text(
         stringResource(if (cpsHero) R.string.live_count_rate else R.string.live_dose_rate).uppercase(),

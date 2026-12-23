@@ -327,8 +327,19 @@ private fun appEntryProvider(
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
                 )
             }
-            entry<Route.Device> { DeviceRoute(onBack = back, onOpenDiagnostics = { nav.navigate(Route.Diagnostics) }) }
-            entry<Route.Diagnostics> { DiagnosticsRoute(onBack = back, onOpenDebug = { nav.navigate(Route.Debug) }) }
+            entry<Route.Device> {
+                DeviceRoute(
+                    onBack = back, onOpenDiagnostics = { nav.navigate(Route.Diagnostics) },
+                    onOpenDetectorDetails = { nav.navigate(Route.DetectorDetails) },
+                )
+            }
+            entry<Route.Diagnostics> {
+                DiagnosticsRoute(
+                    onBack = back, onOpenDebug = { nav.navigate(Route.Debug) },
+                    onOpenDetectorDetails = { nav.navigate(Route.DetectorDetails) },
+                )
+            }
+            entry<Route.DetectorDetails> { app.fieldtick.ui.detectorinfo.DetectorInfoRoute(onBack = back) }
             entry<Route.Debug> { DebugRoute(onBack = back) }
             entry<Route.Permissions> { PermissionsRoute(onBack = back) }
             entry<Route.About> { AboutRoute(onBack = back, onOpenSafety = { nav.navigate(Route.Safety) }) }

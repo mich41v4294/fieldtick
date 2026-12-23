@@ -1,7 +1,7 @@
 package app.fieldtick.ui.device
 
 import app.fieldtick.R
-import app.fieldtick.engine.DeviceAlarmRegisters
+import app.fieldtick.engine.DeviceAlarmState
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.LinkInfo
 import app.fieldtick.engine.SurveyPhase
@@ -31,14 +31,17 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceViewModelTest {
     private val ble = Target.Ble("AA:BB:CC:DD:EE:FF", "RC-110-001234")
-    private val regs = DeviceAlarmRegisters(
-        soundCtrl = DeviceSignal.toMask(DeviceSignal.ALARMS_ONLY).toLong(),
-        vibroCtrl = DeviceSignal.toMask(setOf(DeviceSignal.CLICKS, DeviceSignal.DOSE_RATE_ALARM_1)).toLong(),
-        soundOn = 1, vibroOn = 0, doseRateLevel1MicroRH = 100, doseRateLevel2MicroRH = 1000,
+    private val regs = DeviceAlarmState(
+        app.fieldtick.detector.DeviceAlarmSettings(
+            doseRateLevelsMicroSvH = listOf(1.0, 10.0), soundOn = true, vibrationOn = false,
+            soundSources = app.fieldtick.engine.SurveyEngine.ALARMS_ONLY,
+            vibrationSources = setOf(app.fieldtick.detector.AlertSource.CLICKS, app.fieldtick.detector.AlertSource.DOSE_RATE_ALARM_1),
+        ),
     )
     private val device = DeviceInfo(
         serial = "RC-110-001234", model = "RC-110", firmware = "4.15", firmwareBuild = "Dec 1 2025", cpsPerMicroSvH = 77.0,
         batteryPct = 80, charging = false, temperatureC = 21.5, configSource = "device", incompleteBuffers = 2, alarmRegisters = regs,
+        capabilities = app.fieldtick.detector.radiacode.RadiacodeConnection.CAPABILITIES,
     )
     private val connected = SurveyState(
         phase = SurveyPhase.RUNNING, target = ble, device = device,
@@ -126,7 +129,8 @@ class DeviceViewModelTest {
 
     @Test fun `model from advertised name`() {
         assertThat(modelFromName("RC-103G-000001")).isEqualTo("RC-103G")
-        assertThat(modelFromName("Detector")).isEqualTo("RadiaCode")
+        // Other detector families: the advertised name as is.
+        assertThat(modelFromName("ScintiCore-42")).isEqualTo("ScintiCore-42")
     }
 
     // ---- ViewModel ---------------------------------------------------------------------------------------

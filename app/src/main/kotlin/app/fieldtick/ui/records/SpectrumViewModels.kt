@@ -5,10 +5,11 @@ import app.fieldtick.R
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.SpectrumSummary
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.detector.Capability
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.export.ExportSpectrum
 import app.fieldtick.model.LinkState
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.engine.Spectrum
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.signal.spectrum.IsotopeHint
 import app.fieldtick.signal.spectrum.SpectrumData
@@ -131,9 +132,10 @@ class SpectrumViewModel(
     private val connected: Flow<Boolean> = device.state.map { isConnected(it) }.distinctUntilChanged()
 
     private val serial: Flow<String?> = if (snapshotId == null) {
-        device.state.map { it.device?.serial?.ifBlank { null } }.distinctUntilChanged()
+        // The detector's storage key: backgrounds are per unit (and per driver), never shared across detectors.
+        device.state.map { it.device?.storageKey?.ifBlank { null } }.distinctUntilChanged()
     } else {
-        snapshot.map { it?.deviceSerial?.ifBlank { null } }.distinctUntilChanged()
+        snapshot.map { it?.deviceKey?.ifBlank { null } ?: it?.deviceSerial?.ifBlank { null } }.distinctUntilChanged()
     }
 
     private val currentSeries: StateFlow<SpectrumSeries?> = combine(live, snapshot) { l, s ->
@@ -159,11 +161,20 @@ class SpectrumViewModel(
         c?.let { SpectrumSeriesFactory.series("cmp", it, it.name.ifBlank { labels.snapshotPrefix }) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private data class Chrome(val live: Boolean, val deviceLabel: String?, val highContrast: Boolean, val snapshotWallMs: Long? = null)
+    private data class Chrome(
+        val live: Boolean,
+        val deviceLabel: String?,
+        val highContrast: Boolean,
+        val snapshotWallMs: Long? = null,
+        val noSpectrometer: Boolean = false,
+    )
 
     private val chrome: Flow<Chrome> = combine(device.state, snapshot, store.settings) { st, snap, settings ->
         if (snapshotId == null) {
-            Chrome(isConnected(st), st.device?.let { SpectrumSeriesFactory.deviceLabel(it.model, it.serial) }, settings.display.sunlightMode)
+            Chrome(
+                isConnected(st), st.device?.let { SpectrumSeriesFactory.deviceLabel(it.model, it.serial) }, settings.display.sunlightMode,
+                noSpectrometer = st.isRunning && st.device?.capabilities?.let { Capability.SPECTRUM !in it } == true,
+            )
         } else {
             Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode, snap?.endWallMs)
         }
@@ -201,6 +212,7 @@ class SpectrumViewModel(
             defaultSnapshotName = SpectrumSeriesFactory.defaultName(labels, clock(), zone),
             mode = if (snapshotId == null) SpectrumMode.LIVE else SpectrumMode.SNAPSHOT,
             snapshotWallMs = c.snapshotWallMs,
+            noSpectrometer = c.noSpectrometer,
         )
     }.stateIn(
         viewModelScope, SharingStarted.Eagerly,
@@ -344,6 +356,8 @@ class SpectrumViewModel(
             counts = sp.counts,
             deviceSerial = st.device?.serial.orEmpty(),
             deviceModel = st.device?.model.orEmpty(),
+            deviceDriver = st.device?.driverId ?: "radiacode",
+            deviceKey = st.device?.storageKey.orEmpty(),
             name = name,
             isBackground = isBackground,
         )
@@ -376,12 +390,14 @@ class SpectrumViewModel(
     }
 
     internal companion object {
-        fun isConnected(s: SurveyState): Boolean = s.isRunning && s.link.state == LinkState.CONNECTED && s.device != null
+        /** A detector that reads spectra is connected (gated on the SPECTRUM capability, never on the brand). */
+        fun isConnected(s: SurveyState): Boolean = s.isRunning && s.link.state == LinkState.CONNECTED &&
+            s.device?.has(Capability.SPECTRUM) == true
 
-        /** Latest background of detector [serial]; none when the detector is unknown (another unit's calibration differs). */
-        fun latestBackgroundId(list: List<SpectrumSummary>, serial: String?): Long? =
-            if (serial.isNullOrBlank()) null
-            else list.filter { it.isBackground && it.deviceSerial == serial }.maxByOrNull { it.endWallMs }?.id
+        /** Latest background of the detector with storage key [key]; none when unknown (another unit's calibration differs). */
+        fun latestBackgroundId(list: List<SpectrumSummary>, key: String?): Long? =
+            if (key.isNullOrBlank()) null
+            else list.filter { it.isBackground && it.keyOrSerial == key }.maxByOrNull { it.endWallMs }?.id
     }
 }
 
@@ -406,7 +422,7 @@ class SpectrumListViewModel(
     private val hints = MutableStateFlow<Map<Pair<Long, Long?>, IsotopeHint?>>(emptyMap())
 
     private fun hintKey(s: SpectrumSummary, list: List<SpectrumSummary>): Pair<Long, Long?> =
-        s.id to (if (s.isBackground) null else SpectrumViewModel.latestBackgroundId(list, s.deviceSerial))
+        s.id to (if (s.isBackground) null else SpectrumViewModel.latestBackgroundId(list, s.keyOrSerial))
 
     val state: StateFlow<SpectrumListUiState> = combine(
         store.observeSpectra(), prefs.spectrum.map { it.compareId }.distinctUntilChanged(), hints,
@@ -485,7 +501,7 @@ class SpectrumListViewModel(
         val n = idOf(id) ?: return
         launchApp(R.string.rec_error_export) {
             val sp = store.spectrum(n) ?: return@launchApp message(R.string.rec_spectrum_not_found)
-            val bg = if (sp.isBackground) null else sp.deviceSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
+            val bg = if (sp.isBackground) null else sp.keyOrSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
             val export = RecordsExports.exportSpectrum(
                 if (sp.name.isBlank()) sp.copy(name = SpectrumSeriesFactory.defaultName(labels, sp.endWallMs, zone)) else sp,
                 bg,

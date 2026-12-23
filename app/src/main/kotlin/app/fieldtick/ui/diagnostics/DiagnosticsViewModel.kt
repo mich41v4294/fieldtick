@@ -195,7 +195,9 @@ class DiagnosticsViewModel(
         if (d == null) {
             appendLine("no detector info")
         } else {
+            appendLine("driver=${d.driverId} vendor=${d.vendor} simulated=${d.simulated} doseRateDerived=${d.doseRateDerived}")
             appendLine("model=${d.model} serial=${r.serial(d.serial)} firmware=${d.firmware} (${d.firmwareBuild})")
+            appendLine("capabilities=${d.capabilities?.supported?.sorted()?.joinToString(",")}")
             appendLine("cpsPerMicroSvH=${d.cpsPerMicroSvH} configSource=${d.configSource}")
             appendLine("battery=${d.batteryPct} charging=${d.charging} temperatureC=${d.temperatureC} deviceDoseMicroSv=${d.deviceDoseMicroSv}")
             appendLine("incompleteBuffers=${d.incompleteBuffers}")
@@ -204,9 +206,10 @@ class DiagnosticsViewModel(
             if (r == null) {
                 appendLine("registers: not read")
             } else {
-                appendLine("SOUND_CTRL=${r.soundCtrl?.let { "0x" + it.toString(16) }} VIBRO_CTRL=${r.vibroCtrl?.let { "0x" + it.toString(16) }}")
-                appendLine("SOUND_ON=${r.soundOn} VIBRO_ON=${r.vibroOn}")
-                appendLine("DR_LEV1=${r.doseRateLevel1MicroRH} µR/h DR_LEV2=${r.doseRateLevel2MicroRH} µR/h")
+                val a = r.settings
+                appendLine("soundSources=${a?.soundSources} vibrationSources=${a?.vibrationSources}")
+                appendLine("soundOn=${a?.soundOn} vibrationOn=${a?.vibrationOn}")
+                appendLine("doseRateLevels=${a?.doseRateLevelsMicroSvH} µSv/h")
                 appendLine("backupAlarmsWritten=${r.backupAlarmsWritten} error=${r.error}")
             }
         }

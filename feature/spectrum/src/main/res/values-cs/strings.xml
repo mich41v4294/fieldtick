@@ -16,6 +16,7 @@
     <!-- Spectrum screen: top bar -->
     <string name="sp_title">Spektrum</string>
     <string name="sp_share">Sdílet spektrum</string>
+    <string name="sp_status_no_spectrometer">tento detektor nemá spektrometr</string>
     <string name="sp_status_not_connected">nepřipojeno</string>
     <string name="sp_status_paused">pozastaveno</string>
     <string name="sp_status_live">živě · každých %1$d s</string>

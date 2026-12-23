@@ -132,6 +132,7 @@ interface AlarmNotifier {
 /** Persistence used by the engine. Production: `core:data` FieldTickData. */
 interface SurveyStore {
     val settings: Flow<AppSettings>
+    /** Per-device background, keyed by the detector's storage key (the bare serial for RadiaCode). */
     suspend fun loadBackground(serial: String): DeviceBackground?
     suspend fun saveBackground(serial: String, background: DeviceBackground)
     suspend fun clearBackground(serial: String)
@@ -143,13 +144,18 @@ interface SurveyStore {
         backgroundCps: Double?,
         backgroundMicroSvH: Double?,
         backgroundCapturedAt: Long?,
+        deviceDriver: String = "radiacode",
+        /** Storage key of the detector (blank = [serial]). */
+        deviceKey: String = "",
+        firmwareBuild: String? = null,
     ): RecorderPort
     suspend fun createFind(find: Find): Long
     suspend fun saveRock(rock: RockMeasurement): Long
     /** Updates a saved rock measurement (protocol metadata once its spectrum is stored). */
     suspend fun updateRock(rock: RockMeasurement) {}
     suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long
-    suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot?
+    /** The detector's latest background spectrum, by storage key. */
+    suspend fun latestBackgroundSpectrum(deviceKey: String): SpectrumSnapshot?
 
     /**
      * Emits whenever the set of background spectra may have changed (saved, flagged, unflagged, deleted,

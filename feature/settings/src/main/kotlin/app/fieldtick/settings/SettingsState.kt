@@ -220,8 +220,43 @@ data class DeviceControlsUi(
     val deviceAlarm2MicroSvH: Double? = null,
 )
 
+/**
+ * Which detector controls exist (from the driver's capabilities; never from the detector brand). Default: all,
+ * as for a RadiaCode, so previews and screens without a connected detector look as before.
+ */
 @Immutable
-data class FoundDetector(val address: String, val name: String, val rssiDbm: Int?)
+data class DeviceFeatures(
+    /** Display brightness levels; null = no brightness control. */
+    val brightnessLevels: IntRange? = 0..9,
+    /** Display auto-off choices, seconds; empty = no auto-off control. */
+    val displayOffChoices: List<Int> = listOf(5, 10, 15, 30),
+    val sound: Boolean = true,
+    val vibration: Boolean = true,
+    /** Per-event sound/vibration sources (clicks, alarms …). */
+    val alertSources: Boolean = true,
+    /** The detector's own alarm levels (backup alarms). */
+    val deviceAlarms: Boolean = true,
+    val locator: Boolean = true,
+    val timeSync: Boolean = true,
+    val doseReset: Boolean = true,
+    val spectrumReset: Boolean = true,
+    /** "Detector details" (diagnostics, firmware) is available. */
+    val details: Boolean = true,
+) {
+    val display: Boolean get() = brightnessLevels != null || displayOffChoices.isNotEmpty()
+
+    companion object {
+        /** A detector with none of the optional controls. */
+        val NONE = DeviceFeatures(
+            brightnessLevels = null, displayOffChoices = emptyList(), sound = false, vibration = false, alertSources = false,
+            deviceAlarms = false, locator = false, timeSync = false, doseReset = false, spectrumReset = false, details = false,
+        )
+    }
+}
+
+/** [vendorLabel]: the driver's display name, shown as a chip (several detector families can be in range). */
+@Immutable
+data class FoundDetector(val address: String, val name: String, val rssiDbm: Int?, val vendorLabel: String? = null, val driverId: String? = null)
 
 @Immutable
 data class ScanUiState(
@@ -249,6 +284,14 @@ data class DeviceUiState(
     /** Age of the last reading, ms; null = none yet. */
     val lastDataAgeMs: Long? = null,
     val controls: DeviceControlsUi = DeviceControlsUi(),
+    /** Controls this detector offers (capability-gated). */
+    val features: DeviceFeatures = DeviceFeatures(),
+    /** Vendor / driver name for display, e.g. "RadiaCode". */
+    val vendor: String? = null,
+    /** The detector reports no dose rate: µSv/h is estimated from the count rate. */
+    val doseRateDerived: Boolean = false,
+    /** Back from the vendor app with changed settings or firmware: offer the review in Detector details. */
+    val handOffReview: Boolean = false,
     /** Command currently executing (shows a progress indicator on that row). */
     val busy: DeviceCommand? = null,
     /** Result line of the last command, e.g. "Time synchronised". */

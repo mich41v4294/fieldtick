@@ -17,7 +17,7 @@
     <string name="diag_developer">Developer options</string>
     <string name="diag_developer_summary">Show tools for testing without a detector</string>
     <string name="diag_simulator">Simulated detector</string>
-    <string name="diag_simulator_summary">A fake RC-110 with random counts and scripted hotspots. Readings are not real!</string>
+    <string name="diag_simulator_summary">A fake detector with random counts and scripted hotspots. Readings are not real!</string>
     <string name="diag_log_header">Connection log</string>
     <string name="diag_log_filter">Filter log</string>
     <string name="diag_log_count">Lines: %1$d/%2$d · newest first</string>

@@ -23,14 +23,18 @@ import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
-import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
-import app.fieldtick.protocol.DeviceIdentity
-import app.fieldtick.protocol.ProtocolException
-import app.fieldtick.protocol.Spectrum
-import app.fieldtick.protocol.Units
+import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorStateException
+import app.fieldtick.detector.DeviceAlarmSettings
+import app.fieldtick.detector.AlertSource
+import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.DeviceUpdate
 import app.fieldtick.session.SessionState
@@ -173,7 +177,10 @@ class SurveyEngine(
     private var settingsLoaded = false
     private val alarms = AlarmEngine()
     private var processor: SignalProcessor? = null
-    private var identity: DeviceIdentity? = null
+    private var identity: DetectorIdentity? = null
+    private var handshake: HandshakeResult? = null
+    /** The connected detector reports no dose rate: µSv/h comes from cps / sensitivity. */
+    private var doseRateDerived = false
     /** The last snapshot of *this* survey (null until its first sample). */
     private var currentSnap: SignalSnapshot? = null
     private var surveyStartElapsed = 0L
@@ -206,7 +213,7 @@ class SurveyEngine(
     private var backgroundSpectrum: Pair<String, SpectrumSnapshot?>? = null
     /** Bumped by [invalidateBackgroundSpectrum]; a lookup that raced an invalidation doesn't cache its result. */
     private var backgroundSpectrumGen = 0
-    private var alarmRegisters: DeviceAlarmRegisters? = null
+    private var alarmRegisters: DeviceAlarmState? = null
     private var phoneBatteryNow: PhoneBattery? = null
     // ---- output health (see checkHealth) ----
     /** Result of this survey's openWatchApp() (null = still trying). */
@@ -298,6 +305,8 @@ class SurveyEngine(
         running = true
         this.target = target
         identity = null
+        handshake = null
+        doseRateDerived = false
         currentSnap = null
         surveyStartElapsed = clock.elapsedMs()
         lastDataElapsed = 0
@@ -467,38 +476,45 @@ class SurveyEngine(
     private suspend fun handleDeviceUpdate(u: DeviceUpdate) {
         if (!running) return
         when (u) {
-            is DeviceUpdate.Connected -> onConnected(u.identity, u.reconnect)
-            is DeviceUpdate.Samples -> onSamples(u.samples)
-            is DeviceUpdate.Events -> onDeviceEvents(u)
+            is DeviceUpdate.Connected -> onConnected(u.handshake, u.reconnect)
+            is DeviceUpdate.Samples -> {
+                doseRateDerived = u.doseRateDerived
+                onSamples(u.samples)
+            }
+            is DeviceUpdate.DeviceEvents -> onDeviceEvents(u)
             is DeviceUpdate.LinkLost -> {
                 recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", u.reason ?: ""), wallMs = clock.wallMs())
             }
         }
     }
 
-    private suspend fun onConnected(id: DeviceIdentity, reconnect: Boolean) {
+    private suspend fun onConnected(hs: HandshakeResult, reconnect: Boolean) {
+        val id = hs.identity
         identity = id
+        handshake = hs
+        doseRateDerived = Capability.DOSE_RATE !in hs.capabilities
         val p = processor
-        if (p == null || p.profile.serial != id.serial) {
-            val np = SignalProcessor(DetectorProfile(id.model, id.serial, id.cpsPerMicroSvH), SignalConfig(), settings.alarm)
+        // Keyed by the storage key (bare serial for RadiaCode, so existing backgrounds keep working).
+        if (p == null || p.profile.serial != id.storageKey) {
+            val np = SignalProcessor(hs.profile.toModelProfile(id), SignalConfig(), settings.alarm)
             processor = np
-            val saved = runSafe { store.loadBackground(id.serial) }.getOrNull()
+            val saved = runSafe { store.loadBackground(id.storageKey) }.getOrNull()
             if (saved != null && np.restoreBackground(restoredState(id, saved))) {
-                log("background restored for ${id.serial}: ${fmt(saved.cps)} cps")
+                log("background restored for ${id.storageKey}: ${fmt(saved.cps)} cps")
             }
         }
         recorder?.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
         publishBackground()
         publishDevice(device.state.value)
         maybeStartRecording()
-        if (!reconnect) {
-            // The registers tell which app level the detector's own dose-rate alarms correspond to.
+        if (!reconnect && Capability.DEVICE_ALARM_LEVELS in hs.capabilities) {
+            // The detector's levels tell which app level its own dose-rate alarms correspond to.
             if (settings.alarm.writeDeviceAlarms) post { writeDeviceAlarmsInternal() } else post { readDeviceAlarmsInternal() }
         }
     }
 
-    private fun restoredState(id: DeviceIdentity, b: DeviceBackground): BackgroundState =
-        restoredBackground(id.serial, id.model, b, tuning.restoredBackgroundCaptureMs)
+    private fun restoredState(id: DetectorIdentity, b: DeviceBackground): BackgroundState =
+        restoredBackground(id.storageKey, id.model, b, tuning.restoredBackgroundCaptureMs)
 
     private fun onSamples(samples: List<Sample>) {
         val p = processor ?: return
@@ -566,11 +582,19 @@ class SurveyEngine(
         if (d.isFinite() && d > 0) sessionDose += d
     }
 
-    private fun onDeviceEvents(u: DeviceUpdate.Events) {
+    private fun onDeviceEvents(u: DeviceUpdate.DeviceEvents) {
         val degraded = appDataDegraded(clock.elapsedMs())
         for (e in u.events) {
-            AlarmRouting.deviceAlarm(e)?.takeIf { AlarmRouting.shouldMirror(it.kind, degraded) }?.let { pendingDeviceAlarms += it }
-            recorder?.event("device_event", AlarmLevel.NONE, "{\"code\":${e.code},\"name\":\"${e.kind?.name ?: "?"}\"}", u.wallMs)
+            val alarm = AlarmRouting.deviceAlarm(e)
+            alarm?.takeIf { AlarmRouting.shouldMirror(it.kind, degraded) }?.let { pendingDeviceAlarms += it }
+            val name = alarm?.kind?.name ?: when (e) {
+                is DetectorEvent.DeviceAlarm -> "${e.kind}_${e.level}"
+                is DetectorEvent.DeviceNotice -> e.kind.name
+                else -> "?"
+            }
+            val code = (e as? DetectorEvent.DeviceAlarm)?.vendorCode ?: (e as? DetectorEvent.DeviceNotice)?.vendorCode ?: -1
+            if (alarm != null) log("device event $name${if (AlarmRouting.shouldMirror(alarm.kind, degraded)) " (mirrored)" else ""}")
+            recorder?.event("device_event", AlarmLevel.NONE, "{\"code\":$code,\"name\":\"$name\"}", u.wallMs)
         }
         if (pendingDeviceAlarms.isNotEmpty()) runAlarms(clock.elapsedMs())
     }
@@ -902,14 +926,19 @@ class SurveyEngine(
     }
 
     private fun publishDevice(s: SessionState) {
-        val id = s.identity ?: identity ?: return
+        val hs = s.handshake ?: handshake ?: return
+        val id = hs.identity
         _state.update {
             it.copy(
                 device = DeviceInfo(
-                    serial = id.serial, model = id.model, firmware = id.firmware.display, firmwareBuild = id.firmware.build,
-                    cpsPerMicroSvH = id.cpsPerMicroSvH, batteryPct = s.batteryPct.takeIf { b -> b >= 0 }, charging = s.charging,
-                    temperatureC = s.temperatureC, deviceDoseMicroSv = s.deviceDoseMicroSv, configSource = s.configSource,
+                    serial = id.serial, model = id.model, firmware = id.applicationFirmware?.version.orEmpty(),
+                    firmwareBuild = id.applicationFirmware?.build.orEmpty(),
+                    cpsPerMicroSvH = hs.profile.cpsPerMicroSvH, batteryPct = s.batteryPct.takeIf { b -> b >= 0 }, charging = s.charging,
+                    temperatureC = s.temperatureC, deviceDoseMicroSv = s.deviceDoseMicroSv, configSource = id.extra["layouts"],
                     recordCounts = s.recordCounts, incompleteBuffers = s.incompleteBuffers, alarmRegisters = alarmRegisters,
+                    driverId = id.driverId, vendor = id.vendor, storageKey = id.storageKey, capabilities = hs.capabilities,
+                    doseRateDerived = Capability.DOSE_RATE !in hs.capabilities, simulated = id.simulated,
+                    bootloader = id.firmware.firstOrNull { f -> f.id == DetectorIdentity.FW_BOOTLOADER }?.version,
                 ),
             )
         }
@@ -1078,8 +1107,9 @@ class SurveyEngine(
             try {
                 val bg = processor?.capturedBackground
                 val r = store.startRecording(
-                    id.serial, id.model, id.firmware.display, settings.sharing.privateByDefault,
+                    id.serial, id.model, id.applicationFirmware?.version.orEmpty(), settings.sharing.privateByDefault,
                     bg?.cps, bg?.doseRateMicroSvH, bg?.capturedWallMs,
+                    deviceDriver = id.driverId, deviceKey = id.storageKey, firmwareBuild = id.applicationFirmware?.build,
                 )
                 if (!running || !wantRecording) {
                     r.finish()
@@ -1209,10 +1239,10 @@ class SurveyEngine(
             log(if (protocol != null) "standard rock measurement started (${RockProtocol.NAME})" else "rock measurement started")
             if (protocol != null) runCatching { audio.onRockPrompt(RockPrompt.COUNTING) }
             // A detector without spectra (driver capability SPECTRUM) has no baseline to read.
-            if (protocol?.supportsSpectrum == false) return
+            if (protocol?.supportsSpectrum == false || !hasSpectrum()) return
             // Spectrum at the start, so the saved spectrum covers the rock only (difference end − start).
             surveyJobs += scope.launch {
-                val sp = runSafe { device.call("rock baseline spectrum", bulk = true) { it.readSpectrum() } }.getOrNull()
+                val sp = runSafe { readDeviceSpectrum("rock baseline spectrum", false) }.getOrNull()
                 if (token == rockToken) rockBaseline = sp
             }
         }
@@ -1280,7 +1310,7 @@ class SurveyEngine(
             it.copy(
                 rock = it.rock.copy(
                     running = false, phase = RockPhase.SETTLED, progress = 1f, result = final, assessment = firstAssessment,
-                    spectrumPending = protocol?.supportsSpectrum != false,
+                    spectrumPending = protocol?.supportsSpectrum != false && hasSpectrum(),
                 ),
             )
         }
@@ -1302,8 +1332,10 @@ class SurveyEngine(
                     ratio = finite(final.ratio ?: 0.0),
                     contactMicroSvH = finite(final.grossMicroSvH),
                     peakCps = finite(final.peakCps),
-                    deviceSerial = final.detectorSerial,
+                    deviceSerial = identity?.takeIf { it.storageKey == final.detectorSerial }?.serial ?: final.detectorSerial,
                     deviceModel = final.detectorModel,
+                    deviceDriver = identity?.takeIf { it.storageKey == final.detectorSerial }?.driverId ?: Target.DEFAULT_DRIVER,
+                    deviceKey = final.detectorSerial,
                     cpsPerMicroSvH = finite(final.cpsPerMicroSvH),
                     settled = final.settled,
                     // Without a known background "net" is really gross: score 0 ranks it after every subtracted
@@ -1315,7 +1347,7 @@ class SurveyEngine(
                 recorder?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.wallMs())
                 if (current()) _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId, savedFindCreated = findCreated)) }
                 log("rock measurement saved (id $rockId, find $findId)")
-                val rockSpectrum = if (protocol?.supportsSpectrum == false) null else saveRockSpectrum(final, findId, baseline)
+                val rockSpectrum = if (protocol?.supportsSpectrum == false || !hasSpectrum()) null else saveRockSpectrum(final, findId, baseline)
                 val spectrumId = rockSpectrum?.id
                 if (current()) _state.update { it.copy(rock = it.rock.copy(savedSpectrumId = spectrumId)) }
                 if (protocol != null) {
@@ -1418,7 +1450,7 @@ class SurveyEngine(
     private class RockSpectrum(val id: Long?, val spectrum: Spectrum, val rockOnly: Boolean)
 
     private suspend fun saveRockSpectrum(r: RockResult, findId: Long?, base: Spectrum?): RockSpectrum? {
-        val end = runSafe { device.call("rock spectrum", bulk = true) { it.readSpectrum() } }
+        val end = runSafe { readDeviceSpectrum("rock spectrum", false) }
             .onFailure { log("rock spectrum not read: ${it.message}") }.getOrNull() ?: return null
         val sp = spectrumDiff(end, base)
         // Without a usable baseline this is everything since the detector's last spectrum reset.
@@ -1432,6 +1464,7 @@ class SurveyEngine(
                     startWallMs = now - sp.durationS * 1000, endWallMs = now, realTimeS = sp.durationS.toDouble(),
                     a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
                     deviceSerial = id?.serial ?: r.detectorSerial, deviceModel = id?.model ?: r.detectorModel,
+                    deviceDriver = id?.driverId ?: Target.DEFAULT_DRIVER, deviceKey = id?.storageKey ?: r.detectorSerial,
                     name = texts.rockSpectrumName(rockOnly),
                 ),
             )
@@ -1445,7 +1478,7 @@ class SurveyEngine(
 
     override suspend fun readSpectrum(accumulated: Boolean): Result<Spectrum> = onEngine {
         _state.update { it.copy(spectrum = it.spectrum.copy(busy = true, error = null)) }
-        val r = runSafe { device.call(if (accumulated) "accumulated spectrum" else "spectrum", bulk = true) { it.readSpectrum(accumulated) } }
+        val r = runSafe { readDeviceSpectrum(if (accumulated) "accumulated spectrum" else "spectrum", accumulated) }
         r.onSuccess { sp ->
             val (hint, subtracted) = classify(sp)
             _state.update {
@@ -1458,26 +1491,25 @@ class SurveyEngine(
     }
 
     override suspend fun resetSpectrum(): Result<Unit> = onEngine {
-        runSafe { device.call("spectrum reset") { it.resetSpectrum() } }
+        runSafe { device.execute(DetectorCommand.ResetSpectrum, "spectrum reset") }
             .onSuccess { _state.update { it.copy(spectrum = SpectrumInfo()) } }
     }
 
     override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long> = onEngine {
         runSafe {
-            val sp = device.call(if (accumulated) "accumulated spectrum snapshot" else "spectrum snapshot", bulk = true) {
-                it.readSpectrum(accumulated)
-            }
-            val id = identity ?: throw ProtocolException("not connected")
+            val sp = readDeviceSpectrum(if (accumulated) "accumulated spectrum snapshot" else "spectrum snapshot", accumulated)
+            val id = identity ?: throw DetectorStateException("not connected")
             val now = clock.wallMs()
             val snap = SpectrumSnapshot(
                 sessionId = recorder?.sessionId, startWallMs = now - sp.durationS * 1000, endWallMs = now,
                 realTimeS = sp.durationS.toDouble(), a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
                 deviceSerial = id.serial, deviceModel = id.model, name = name, isBackground = isBackground,
+                deviceDriver = id.driverId, deviceKey = id.storageKey,
             )
             val sid = store.saveSpectrum(snap)
             if (isBackground) {
                 backgroundSpectrumGen++
-                backgroundSpectrum = id.serial to snap.copy(id = sid)
+                backgroundSpectrum = id.storageKey to snap.copy(id = sid)
             }
             log("spectrum saved (id $sid${if (accumulated) ", accumulated" else ""}${if (isBackground) ", background" else ""})")
             sid
@@ -1506,7 +1538,7 @@ class SurveyEngine(
     }
 
     private suspend fun classify(sp: Spectrum): Pair<IsotopeHint?, Boolean> {
-        val serial = identity?.serial
+        val serial = identity?.storageKey
         val bg = serial?.let { backgroundSpectrumFor(it) }
         return withContext(computeDispatcher) {
             runCatching {
@@ -1525,44 +1557,66 @@ class SurveyEngine(
     // Detector controls
     // =============================================================================================
 
+    /** The connected detector reads spectra ([Capability.SPECTRUM]). */
+    private fun hasSpectrum(): Boolean = handshake?.capabilities?.contains(Capability.SPECTRUM) == true
+
+    /** Reads a spectrum through the driver (bulk). Fails without [Capability.SPECTRUM], or on a truncated read. */
+    private suspend fun readDeviceSpectrum(name: String, accumulated: Boolean): Spectrum {
+        val d = device.execute(DetectorCommand.ReadSpectrum(accumulated), name)
+        val sp = Spectrum.of(d, handshake?.capabilities?.spectrum?.channels)
+        if (sp.truncated) throw DetectorStateException("$name: incomplete (${sp.channels} channels)")
+        return sp
+    }
+
+    /** Runs [command] if the connected detector supports it; otherwise fails at once without touching the link. */
+    private suspend fun <R> gated(command: DetectorCommand<R>, name: String = command.name): R {
+        val caps = device.capabilities ?: throw DetectorStateException("$name: not connected")
+        if (!caps.supports(command)) throw UnsupportedCapabilityException(command.name, command.requires - caps.supported)
+        return device.execute(command, name)
+    }
+
+    override suspend fun <R> executeDetector(command: DetectorCommand<R>): Result<R> = runSafe { gated(command) }
+
     override fun locatorBeep() {
-        post { runSafe { device.call("locator beep") { it.playLocatorSignal() } } }
+        post { runSafe { gated(DetectorCommand.LocatorBeep, "locator beep") } }
     }
 
     override suspend fun syncDeviceTime(): Result<Unit> =
-        runSafe { device.call("time sync") { it.setLocalTime(LocalDateTime.now()) } }
+        runSafe { gated(DetectorCommand.SyncTime(LocalDateTime.now()), "time sync") }
 
     override suspend fun resetDeviceDose(): Result<Unit> =
-        runSafe { device.call("dose reset") { DeviceControls.resetDose(it) } }
+        runSafe { gated(DetectorCommand.ResetDose, "dose reset") }
 
-    override suspend fun setDeviceDisplay(brightness: Int?, autoOffS: Int?): Result<Unit> = runSafe {
-        device.call("display settings") { c ->
-            brightness?.let { DeviceControls.setBrightness(c, it) }
-            autoOffS?.let { DeviceControls.setAutoOff(c, it) }
-        }
-    }
+    override suspend fun setDeviceDisplay(brightness: Int?, autoOffS: Int?): Result<Unit> =
+        runSafe { gated(DetectorCommand.SetDisplay(brightness, autoOffS), "display settings") }
 
     override suspend fun setDeviceSound(on: Boolean): Result<Unit> =
-        runSafe { device.call("device sound ${if (on) "on" else "off"}") { it.setSoundEnabled(on) } }
+        runSafe { gated(DetectorCommand.SetSoundEnabled(on), "device sound ${if (on) "on" else "off"}") }
 
     override suspend fun setDeviceVibration(on: Boolean): Result<Unit> =
-        runSafe { device.call("device vibration ${if (on) "on" else "off"}") { it.setVibrationEnabled(on) } }
+        runSafe { gated(DetectorCommand.SetVibrationEnabled(on), "device vibration ${if (on) "on" else "off"}") }
 
-    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmRegisters> = onEngine { writeDeviceAlarmsInternal() }
+    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmState> = onEngine { writeDeviceAlarmsInternal() }
 
-    /** Reads (never writes) the backup-alarm registers, so mirrored device alarms map to the right level. */
+    /** Reads (never writes) the detector's alarm levels, so mirrored device alarms map to the right level. */
     private suspend fun readDeviceAlarmsInternal() {
-        runSafe { device.call("device alarm registers") { DeviceControls.readAlarmRegisters(it, ::log) } }
-            .onSuccess { alarmRegisters = it }
+        runSafe { gated(DetectorCommand.ReadDeviceAlarms, "device alarm registers") }
+            .onSuccess {
+                alarmRegisters = DeviceAlarmState(it)
+                log("device alarm settings: $it")
+            }
             .onFailure { e -> log("device alarm registers not read: ${e.message}") }
         publishDevice(device.state.value)
     }
 
-    private suspend fun writeDeviceAlarmsInternal(): Result<DeviceAlarmRegisters> {
-        val cfg = settings.alarm
-        val r = runSafe { device.call("device backup alarms") { DeviceControls.writeBackupAlarms(it, cfg, ::log) } }
-        r.onSuccess { alarmRegisters = it }
-            .onFailure { e -> alarmRegisters = (alarmRegisters ?: DeviceAlarmRegisters()).copy(error = e.message) }
+    private suspend fun writeDeviceAlarmsInternal(): Result<DeviceAlarmState> {
+        val target = backupAlarmSettings(settings.alarm, device.capabilities?.deviceAlarmLevels ?: 2)
+        val r = runSafe { gated(DetectorCommand.WriteDeviceAlarms(target), "device backup alarms") }
+            .map { DeviceAlarmState(it, backupAlarmsWritten = true) }
+        r.onSuccess {
+            alarmRegisters = it
+            log("device backup alarms: ${it.settings}")
+        }.onFailure { e -> alarmRegisters = (alarmRegisters ?: DeviceAlarmState()).copy(error = e.message) }
         publishDevice(device.state.value)
         return r
     }
@@ -1609,8 +1663,9 @@ class SurveyEngine(
     )
 
     private fun describe(t: Target) = when (t) {
-        is Target.Ble -> "${t.name} ${t.address}"
+        is Target.Ble -> "${t.name} ${t.address} [${t.driverId}]"
         Target.Simulator -> "simulator"
+        is Target.DriverSimulator -> "${t.driverId} simulator"
     }
 
     companion object {
@@ -1633,15 +1688,30 @@ class SurveyEngine(
         internal fun Double.knownOrNull(): Double? = takeIf { it.isFinite() && it >= 0.0 }
 
         /**
-         * App levels of the detector's DR_LEV1/2 alarms from the register values read back / written (µR/h);
-         * null (= the alarm engine's default mapping) when neither register is known.
+         * App levels of the detector's dose-rate alarm levels 1/2 as read back / written (µSv/h);
+         * null (= the alarm engine's default mapping) when neither level is known.
          */
-        internal fun deviceAlarmLevelsFor(r: DeviceAlarmRegisters?, config: AlarmConfig): Map<DeviceAlarmKind, AlarmLevel>? {
-            val l1 = r?.doseRateLevel1MicroRH?.let { Units.microRHToMicroSvH(it.toDouble()) }
-            val l2 = r?.doseRateLevel2MicroRH?.let { Units.microRHToMicroSvH(it.toDouble()) }
+        internal fun deviceAlarmLevelsFor(r: DeviceAlarmState?, config: AlarmConfig): Map<DeviceAlarmKind, AlarmLevel>? {
+            val l1 = r?.doseRateLevel1MicroSvH
+            val l2 = r?.doseRateLevel2MicroSvH
             if (l1 == null && l2 == null) return null
             return DeviceAlarmLevels.forDoseRateRegisters(l1, l2, config)
         }
+
+        /** Every alarm source the detector can beep/vibrate for, without clicks and button beeps. */
+        val ALARMS_ONLY: Set<AlertSource> = AlertSource.entries.filterTo(LinkedHashSet()) { it != AlertSource.BUTTONS && it != AlertSource.CLICKS }
+
+        /**
+         * The detector's backup alarm configuration: its dose-rate levels = the app's NOTICE / WARNING thresholds,
+         * clicks off, alarm sound + vibration on, so a detector whose phone link died still beeps at the first
+         * safety level. The engine mirrors the resulting device alarms only while its own data is stale (see
+         * `AlarmRouting.shouldMirror`), at the app level the levels correspond to.
+         */
+        internal fun backupAlarmSettings(config: AlarmConfig, levels: Int): DeviceAlarmSettings = DeviceAlarmSettings(
+            doseRateLevelsMicroSvH = listOf(config.doseRateNotice, config.doseRateWarning).take(levels.coerceAtLeast(1)),
+            soundSources = ALARMS_ONLY, vibrationSources = ALARMS_ONLY - AlertSource.CLICKS,
+            soundOn = true, vibrationOn = true,
+        )
 
         /** What is persisted for a captured background (σ and capture length too, so a restore keeps its precision). */
         internal fun persistedBackground(b: BackgroundState) = DeviceBackground(

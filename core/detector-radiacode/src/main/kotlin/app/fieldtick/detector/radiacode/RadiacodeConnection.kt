@@ -176,7 +176,12 @@ class RadiacodeConnection(
                 throw e
             } catch (e: LinkLostException) {
                 throw translate(e)
-            } catch (e: ProtocolException) {
+            } catch (e: DetectorLinkLostException) {
+                throw e
+            } catch (e: Exception) {
+                // ProtocolException from the client, or a transport-level DetectorException (a GATT write that
+                // failed while the link stayed up): tolerated like before, until it repeats.
+                if (e !is ProtocolException && e !is app.fieldtick.detector.DetectorException) throw translate(e)
                 checkUsable()
                 failures++
                 emit(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED, "poll $failures failed: ${e.message}"))

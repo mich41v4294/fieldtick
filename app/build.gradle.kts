@@ -49,6 +49,11 @@ kotlin {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:protocol"))
+    // Detector drivers (registry in AppGraph): one line per detector family.
+    implementation(project(":core:detector"))
+    implementation(project(":core:detector-radiacode"))
+    implementation(project(":core:detector-scinticore"))
+    implementation(project(":feature:detectorinfo"))
     implementation(project(":core:signal"))
     implementation(project(":core:alarms"))
     implementation(project(":core:audio"))

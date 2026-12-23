@@ -38,6 +38,8 @@ sealed interface Route : NavKey {
     /** A settings section other than ROOT/DEVICE/DIAGNOSTICS/PERMISSIONS/ABOUT (those have own routes). */
     @Serializable data class SettingsSection(val destination: SettingsDestination) : Route
     @Serializable data object Device : Route
+    /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
+    @Serializable data object DetectorDetails : Route
     @Serializable data object Diagnostics : Route
     @Serializable data object Permissions : Route
     @Serializable data object About : Route

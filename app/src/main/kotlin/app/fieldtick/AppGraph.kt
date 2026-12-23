@@ -1,6 +1,11 @@
 package app.fieldtick
 
 import app.fieldtick.data.FieldTickData
+import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.radiacode.RadiacodeDriver
+import app.fieldtick.detector.radiacode.SimulatorDriver
+import app.fieldtick.detector.scinticore.ScintiCoreDriver
+import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
 import app.fieldtick.engine.EngineTexts
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyEngine
@@ -73,7 +78,23 @@ open class AppGraph(private val app: FieldTickApp) {
     /** Google Drive backup (installed off the main thread in [FieldTickApp.onCreate]). */
     open val drive: DriveBackup by lazy { DriveBackupManager.get(app) }
 
-    val session: DeviceSession by lazy { DeviceSession(app, appScope) }
+    /**
+     * Every detector driver the app knows, in priority order (first wins a tie between matchers). Adding a
+     * detector = one line here (plus its module in settings.gradle.kts and app/build.gradle.kts).
+     * Experimental drivers (placeholder protocols) appear in scans and as simulators only in developer mode.
+     */
+    val drivers: DriverRegistry by lazy { DriverRegistry(DRIVERS()) }
+
+    /** Mirrors the developer-mode switch (UiPrefs), for scan filtering. */
+    @Volatile var developerMode: Boolean = false
+
+    /** The drivers the user can pick right now (experimental ones only in developer mode). */
+    fun visibleDrivers(): DriverRegistry = if (developerMode) drivers else drivers.withoutExperimental()
+
+    val session: DeviceSession by lazy { DeviceSession(app, appScope, drivers = drivers) }
+
+    /** Saves a settings snapshot, releases the detector for its vendor's app and compares on return. */
+    val handOff: HandOffCoordinator by lazy { HandOffCoordinator(app, appScope) }
     val wear: WearBridge by lazy { WearBridge(app) }
     val location: LocationTracker by lazy { LocationTracker(app) }
 
@@ -104,4 +125,11 @@ open class AppGraph(private val app: FieldTickApp) {
     open val commands: SurveyCommands by lazy { SurveyController(app, engine) }
 
     open val state: StateFlow<SurveyState> get() = engine.state
+
+    companion object {
+        /** The driver list (a function so tests and previews can build their own registry). */
+        val DRIVERS: () -> List<app.fieldtick.detector.DetectorDriver> = {
+            listOf(RadiacodeDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver())
+        }
+    }
 }

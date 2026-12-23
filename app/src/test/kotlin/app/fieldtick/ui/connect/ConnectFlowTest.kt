@@ -44,7 +44,7 @@ class ConnectFlowTest {
         runCurrent()
         source.emit(FoundDevice("11:22", "RC-103-1", -80))
         source.emit(FoundDevice("11:22", "RC-103-1", -75))
-        assertThat(c.state.value.devices).containsExactly(FoundDetector("11:22", "RC-103-1", -75))
+        assertThat(c.state.value.devices).containsExactly(FoundDetector("11:22", "RC-103-1", -75, vendorLabel = "RadiaCode", driverId = "radiacode"))
         assertThat(c.lastRssi("11:22")).isEqualTo(-75)
         advanceTimeBy(15_001)
         runCurrent()

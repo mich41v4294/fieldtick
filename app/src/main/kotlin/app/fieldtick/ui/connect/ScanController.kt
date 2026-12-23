@@ -26,7 +26,7 @@ fun interface TextResolver {
 }
 
 /**
- * One BLE scan for RadiaCode detectors at a time (shared by the Connect sheet, the Detector screen and the
+ * One BLE scan for detectors (every registered driver) at a time (shared by the Connect sheet, the Detector screen and the
  * debug screen). Android throttles apps that start more than ~5 scans per 30 s, so a new scan from any
  * owner cancels the one already running instead of adding a second.
  *
@@ -89,12 +89,21 @@ class ScanController(
     /** The name a scan reported for [address] (for connect requests that only carry the address). */
     fun nameOf(address: String): String? = _state.value.devices.firstOrNull { it.address.equals(address, true) }?.name
 
+    /** The driver that claimed [address] in the scan. */
+    fun driverOf(address: String): String? = _state.value.devices.firstOrNull { it.address.equals(address, true) }?.driverId
+
+    /** Match confidence per address (most confident first in the list, then the strongest signal). */
+    private val confidence = HashMap<String, Int>()
+
     private fun onFound(d: FoundDevice) {
         synchronized(rssi) { rssi[d.address.uppercase()] = d.rssi }
         _state.update { s ->
-            val found = FoundDetector(d.address, d.name, d.rssi)
+            val key = d.address.uppercase()
+            confidence[key] = d.confidence.ordinal
+            val found = FoundDetector(d.address, d.name, d.rssi, d.vendorLabel, d.driverId)
             val i = s.devices.indexOfFirst { it.address.equals(d.address, ignoreCase = true) }
-            s.copy(devices = if (i >= 0) s.devices.toMutableList().also { it[i] = found } else s.devices + found)
+            val list = if (i >= 0) s.devices.toMutableList().also { it[i] = found } else s.devices + found
+            s.copy(devices = list.sortedWith(compareByDescending<FoundDetector> { confidence[it.address.uppercase()] ?: 0 }.thenByDescending { it.rssiDbm ?: -127 }))
         }
     }
 

@@ -27,17 +27,6 @@ class DeviceRegistersTest {
         assertThat(DeviceSignal.ALARMS_ONLY).doesNotContain(DeviceSignal.CLICKS)
     }
 
-    @Test fun displayOffTime() {
-        assertThat(DisplayOffTime.choicesSeconds.map(DisplayOffTime::toRegister)).containsExactly(0, 1, 2, 3).inOrder()
-        assertThat(DisplayOffTime.fromRegister(3)).isEqualTo(30)
-        assertThat(DisplayOffTime.fromRegister(7)).isNull()
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun displayOffRejectsUnsupported() {
-        DisplayOffTime.toRegister(20)
-    }
-
     @Test fun signalQuality() {
         assertThat(SignalQuality.of(-50)).isEqualTo(SignalQuality.EXCELLENT)
         assertThat(SignalQuality.of(-60)).isEqualTo(SignalQuality.EXCELLENT)

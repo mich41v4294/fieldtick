@@ -89,6 +89,8 @@ data class ReadingUiState(
     val intensity: Float? = null,
     /** The significance detector currently reports a hotspot. */
     val hotspot: Boolean = false,
+    /** The detector has no dose rate: [doseRateMicroSvH] is estimated from cps / sensitivity ("≈" marker). */
+    val doseRateEstimated: Boolean = false,
 )
 
 @Immutable

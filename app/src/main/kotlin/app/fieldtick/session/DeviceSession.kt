@@ -5,19 +5,28 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DetectorClock
+import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorConnection
+import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DetectorException
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorStateException
+import app.fieldtick.detector.DetectorTimeoutException
+import app.fieldtick.detector.DetectorTransport
+import app.fieldtick.detector.DriverEnvironment
+import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.RawFrame
+import app.fieldtick.detector.SimulatedDetectorDriver
+import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.detector.UnsupportedFirmwareException
 import app.fieldtick.engine.SurveyClock
 import app.fieldtick.engine.SystemSurveyClock
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
-import app.fieldtick.protocol.DataRecord
-import app.fieldtick.protocol.DeviceEventCode
-import app.fieldtick.protocol.DeviceIdentity
-import app.fieldtick.protocol.ProtocolException
-import app.fieldtick.protocol.RadiacodeClient
-import app.fieldtick.protocol.RadiacodeTransport
-import app.fieldtick.protocol.Units
-import app.fieldtick.protocol.sim.SimulatedRadiacode
-import app.fieldtick.protocol.toHex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +35,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,31 +44,53 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.sqrt
 
+/** What the session connects to. [driverId] picks the driver in the [DriverRegistry]. */
 sealed interface Target {
-    data class Ble(val address: String, val name: String) : Target
-    data object Simulator : Target
+    val driverId: String
+
+    /** A real detector over Bluetooth LE. Missing driver ids (targets remembered before the driver layer) mean RadiaCode. */
+    data class Ble(val address: String, val name: String, override val driverId: String = DEFAULT_DRIVER) : Target
+
+    /** The built-in simulated RadiaCode (demo mode). */
+    data object Simulator : Target {
+        override val driverId: String get() = SIMULATOR_DRIVER
+    }
+
+    /** Another driver's built-in simulator (developer mode), e.g. the ScintiCore placeholder. */
+    data class DriverSimulator(override val driverId: String) : Target
+
+    companion object {
+        const val DEFAULT_DRIVER = "radiacode"
+        const val SIMULATOR_DRIVER = "simulator"
+
+        /** The simulator target for a simulator driver id. */
+        fun simulatorFor(driverId: String): Target = if (driverId == SIMULATOR_DRIVER) Simulator else DriverSimulator(driverId)
+    }
 }
+
+/** True for any simulated target. */
+val Target.isSimulated: Boolean get() = this !is Target.Ble
 
 /** Link + device telemetry of the current connection target. Readings flow through [DeviceUpdate]s. */
 data class SessionState(
     val target: Target? = null,
     val link: LinkState = LinkState.DISCONNECTED,
-    val identity: DeviceIdentity? = null,
-    val configSource: String? = null,
+    /** The last successful handshake of this session (identity, capabilities, physics). */
+    val handshake: HandshakeResult? = null,
     /** Monotonic time of the last fresh real-time record (0 = none yet this session). */
     val lastDataElapsed: Long = 0,
     /** When the current session was started (the watchdog ages against this until data arrives). */
     val armedElapsed: Long = 0,
     val batteryPct: Int = -1,
-    /** From device CHARGE_START / CHARGE_STOP events; null = unknown. */
+    /** From device charge events / status; null = unknown. */
     val charging: Boolean? = null,
     val temperatureC: Double? = null,
     /** The detector's own accumulated dose since its last dose reset, µSv (not this session's dose). */
@@ -70,28 +102,42 @@ data class SessionState(
     val autoConnect: Boolean = false,
     val bluetoothOn: Boolean = true,
     val lastError: String? = null,
+    /** Events received per kind ("Reading", "Status", "DeviceAlarm" …) this session. */
     val recordCounts: Map<String, Int> = emptyMap(),
     val incompleteBuffers: Int = 0,
-)
+) {
+    val identity: DetectorIdentity? get() = handshake?.identity
+}
 
-/** What the session produces, delivered in order on the polling coroutine via [DeviceSession.sink]. */
+/** What the session produces, delivered in order on the acquisition coroutine via [DeviceSession.sink]. */
 sealed interface DeviceUpdate {
     /** Handshake completed. [reconnect] is false for the first connection of a session. */
-    data class Connected(val identity: DeviceIdentity, val reconnect: Boolean) : DeviceUpdate
+    data class Connected(val handshake: HandshakeResult, val reconnect: Boolean) : DeviceUpdate {
+        val identity: DetectorIdentity get() = handshake.identity
+    }
 
-    /** Real-time readings, oldest first, with strictly increasing receive times. */
-    data class Samples(val samples: List<Sample>) : DeviceUpdate
+    /**
+     * Real-time readings, oldest first, with strictly increasing receive times. [doseRateDerived]: the
+     * detector has no dose rate ([Capability.DOSE_RATE]); µSv/h was derived from cps / sensitivity.
+     */
+    data class Samples(val samples: List<Sample>, val doseRateDerived: Boolean = false) : DeviceUpdate
 
-    /** The detector's own events (alarms, charging, dose reset …) of one poll. */
-    data class Events(val events: List<DataRecord.Event>, val wallMs: Long) : DeviceUpdate
+    /** The detector's own alarms and notices ([DetectorEvent.DeviceAlarm] / [DetectorEvent.DeviceNotice]). */
+    data class DeviceEvents(val events: List<DetectorEvent>, val wallMs: Long) : DeviceUpdate
 
     /** The link dropped (the session keeps reconnecting until stopped). */
     data class LinkLost(val reason: String?) : DeviceUpdate
 }
 
+/** [SurveyClock] as the drivers' [DetectorClock]. */
+private class SessionDetectorClock(private val clock: SurveyClock) : DetectorClock {
+    override fun elapsedMs() = clock.elapsedMs()
+    override fun wallMs() = clock.wallMs()
+}
+
 /**
- * Owns the connection to one detector: connect → handshake → poll DATA_BUF every 500 ms, reconnecting
- * with backoff until [stop].
+ * Owns the connection to one detector through its driver ([DriverRegistry]): connect → handshake → collect
+ * the driver's events (the driver polls or receives pushes), reconnecting with backoff until [stop].
  *
  * Reliability features:
  * - backoff 1, 2, 4, 8 s capped at 15 s, cut short by [kick] (Bluetooth turned back on, the detector
@@ -99,21 +145,23 @@ sealed interface DeviceUpdate {
  * - after [DIRECT_FAILURES_BEFORE_AUTOCONNECT] failed direct connects the next attempt uses
  *   `autoConnect = true` (the stack keeps listening for the detector's advertisements);
  * - a data watchdog marks the link [LinkState.NO_DATA] after 5 s and forces a reconnect after
- *   [FORCE_RECONNECT_MS] without real-time records (a link that polls fine but delivers nothing).
+ *   [forceReconnectMs] without accepted readings (a link that works but delivers nothing).
  *
  * Alarms are not raised here: the engine's `AlarmEngine` owns the connection-lost alarm, aged from the
- * last delivered sample. Bulk commands ([call] with `bulk = true`) block polling; [pausedMsSince] lets
- * the engine exclude the time of *successful* bulk transfers from the no-data age (a failed one counts,
- * so a link that dies during a spectrum read still alarms on time).
+ * last delivered sample. Bulk commands ([DetectorCommand.bulk]) hold the link; [pausedMsSince] lets the
+ * engine exclude the time of *successful* bulk transfers from the no-data age (a failed one counts, so a
+ * link that dies during a spectrum read still alarms on time).
  */
 class DeviceSession(
     private val context: Context,
     private val scope: CoroutineScope,
     private val clock: SurveyClock = SystemSurveyClock,
-    private val simulatorTransport: () -> RadiacodeTransport = { SimulatedRadiacode() },
-    /** Raw DATA_BUF capture for decoder fixtures; null disables it. */
+    /** Every known driver; a [Target] names its driver by id. */
+    private val drivers: DriverRegistry,
+    /** Link to a simulated device (tests inject a controllable one); default: the driver's own loopback. */
+    private val simulatorTransport: ((SimulatedDetectorDriver) -> DetectorTransport)? = null,
+    /** Raw frame capture for decoder fixtures; null disables it. */
     private val captureDir: File? = File(context.getExternalFilesDir(null) ?: context.filesDir, "captures"),
-    private val pollMs: Long = POLL_MS,
 ) {
 
     private val _state = MutableStateFlow(SessionState())
@@ -123,17 +171,18 @@ class DeviceSession(
     private val _log = MutableStateFlow<List<String>>(emptyList())
     val log: StateFlow<List<String>> = _log.asStateFlow()
 
-    /** Receives readings and connection events. Called on the polling coroutine; must not block. */
+    /** Receives readings and connection events. Called on the acquisition coroutine; must not block. */
     @Volatile var sink: ((DeviceUpdate) -> Unit)? = null
 
     private var job: Job? = null
     /** The last cancelled run; the next start waits for it so the old GATT is closed first. */
     private var lastJob: Job? = null
     @Volatile private var generation = 0
-    @Volatile private var client: RadiacodeClient? = null
+    @Volatile private var connection: DetectorConnection? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var lastSampleElapsed: Long? = null
     @Volatile private var capturedLines = 0
+    private val detectorClock = SessionDetectorClock(clock)
 
     private val bulkLock = Any()
     /** Start times of bulk commands in progress. */
@@ -141,7 +190,7 @@ class DeviceSession(
     /** Completed, successful bulk intervals (most recent last). */
     private val pauses = ArrayDeque<LongArray>()
 
-    /** True while a bulk command (spectrum, configuration) holds the link and polling is paused. */
+    /** True while a bulk command (spectrum, configuration) holds the link and acquisition is paused. */
     val bulkActive: Boolean get() = synchronized(bulkLock) { activeBulk.isNotEmpty() }
 
     /**
@@ -172,11 +221,14 @@ class DeviceSession(
         total
     }
 
-    /** Write raw DATA_BUF frames to [captureDir] (Diagnostics → raw capture; on by default for Phase 0). */
+    /** Write raw frames to [captureDir] (Diagnostics → raw capture; on by default for Phase 0). */
     @Volatile var rawCapture: Boolean = true
 
     /** Folder of the raw captures (Diagnostics lists and shares them). */
     val capturesDir: File? get() = captureDir
+
+    /** The connected detector's capabilities (null while not connected). */
+    val capabilities get() = _state.value.handshake?.capabilities
 
     init {
         // Off the main thread: the session may be created lazily from UI code.
@@ -217,7 +269,7 @@ class DeviceSession(
         job?.cancel()
         lastJob = job ?: lastJob
         job = null
-        client = null
+        connection = null
         _state.update { it.copy(link = LinkState.DISCONNECTED) }
     }
 
@@ -236,30 +288,35 @@ class DeviceSession(
             kick()
         } else {
             log("Bluetooth off")
-            client?.abort("Bluetooth turned off")
+            connection?.abort("Bluetooth turned off")
         }
     }
 
     /**
-     * Runs [block] against the live client in the caller's coroutine and returns its result.
-     * Bulk commands pause polling (the client is serialised); the engine excludes that time from the
-     * no-data watchdog. Throws [ProtocolException] when not connected or the command fails.
+     * Runs [command] on the live connection in the caller's coroutine and returns its result. Bulk commands
+     * hold the link; the engine excludes that time from the no-data watchdog. Throws [DetectorStateException]
+     * when not connected and [UnsupportedCapabilityException] when the detector lacks a capability (a UI
+     * gating bug: logged, never a reason to reconnect).
      */
-    suspend fun <T> call(name: String, bulk: Boolean = false, block: suspend (RadiacodeClient) -> T): T {
-        val c = client ?: throw ProtocolException("$name: not connected")
+    suspend fun <R> execute(command: DetectorCommand<R>, name: String = command.name): R {
+        val c = connection ?: throw DetectorStateException("$name: not connected")
         val started = clock.elapsedMs()
-        if (bulk) synchronized(bulkLock) { activeBulk += started }
+        if (command.bulk) synchronized(bulkLock) { activeBulk += started }
         var ok = false
         try {
-            val r = block(c)
+            val r = c.execute(command)
             ok = true
             log("$name: ok")
             return r
         } catch (e: Exception) {
-            if (e !is CancellationException) log("$name failed: ${e.message}")
+            when (e) {
+                is CancellationException -> Unit
+                is UnsupportedCapabilityException -> log("$name refused: the detector has no ${e.missing.joinToString()} (UI should not offer it)")
+                else -> log("$name failed: ${e.message}")
+            }
             throw e
         } finally {
-            if (bulk) synchronized(bulkLock) {
+            if (command.bulk) synchronized(bulkLock) {
                 activeBulk.remove(started)
                 if (ok) {
                     pauses.addLast(longArrayOf(started, clock.elapsedMs()))
@@ -269,11 +326,11 @@ class DeviceSession(
         }
     }
 
-    /** Fire-and-forget variant of [call] (errors are logged). */
-    fun withClient(name: String, bulk: Boolean = false, block: suspend (RadiacodeClient) -> Unit) {
+    /** Fire-and-forget variant of [execute] (errors are logged). */
+    fun executeAsync(command: DetectorCommand<*>, name: String = command.name) {
         val parent = job ?: run { log("$name: not connected"); return }
-        if (client == null) { log("$name: not connected"); return }
-        CoroutineScope(scope.coroutineContext + parent).launch { runCatching { call(name, bulk, block) } }
+        if (connection == null) { log("$name: not connected"); return }
+        CoroutineScope(scope.coroutineContext + parent).launch { runCatching { execute(command, name) } }
     }
 
     /** Updates state only if [gen] is still the current session (stale runs must not write). */
@@ -294,6 +351,29 @@ class DeviceSession(
         withTimeoutOrNull(ms) { wake.receive() }
     }
 
+    private fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): Pair<DetectorTransport, GattTransport?> =
+        when (target) {
+            is Target.Simulator, is Target.DriverSimulator -> {
+                val sim = driver as? SimulatedDetectorDriver ?: throw DetectorStateException("${driver.id} has no simulator")
+                (simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope)) to null
+            }
+            is Target.Ble -> {
+                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                    throw DetectorStateException("Bluetooth permission missing")
+                }
+                val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+                    ?: throw DetectorStateException("no Bluetooth adapter")
+                if (!adapter.isEnabled) {
+                    updateIf(gen) { it.copy(bluetoothOn = false) }
+                    throw BluetoothOffException()
+                }
+                updateIf(gen) { it.copy(bluetoothOn = true) }
+                log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
+                val g = GattTransport(context, adapter.getRemoteDevice(target.address), driver.gattProfile) { log(it) }
+                g to g
+            }
+        }
+
     private suspend fun runLoop(target: Target, gen: Int) {
         var backoffMs = 1_000L
         var attempt = 0
@@ -302,8 +382,9 @@ class DeviceSession(
         while (currentCoroutineContext().isActive) {
             attempt++
             var gatt: GattTransport? = null
-            var c: RadiacodeClient? = null
+            var c: DetectorConnection? = null
             var handshakeDone = false
+            var unsupportedFirmware = false
             val useAuto = target is Target.Ble && directFailures >= DIRECT_FAILURES_BEFORE_AUTOCONNECT
             try {
                 updateIf(gen) {
@@ -312,164 +393,155 @@ class DeviceSession(
                         attempt = attempt, autoConnect = useAuto,
                     )
                 }
-                when (target) {
-                    is Target.Simulator -> c = RadiacodeClient(simulatorTransport()) { log(it) }
-                    is Target.Ble -> {
-                        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                            throw ProtocolException("Bluetooth permission missing")
-                        }
-                        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-                            ?: throw ProtocolException("no Bluetooth adapter")
-                        if (!adapter.isEnabled) {
-                            updateIf(gen) { it.copy(bluetoothOn = false) }
-                            throw BluetoothOffException()
-                        }
-                        updateIf(gen) { it.copy(bluetoothOn = true) }
-                        log("connecting to ${target.name} (${target.address}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
-                        val g = GattTransport(context, adapter.getRemoteDevice(target.address)) { log(it) }
-                        gatt = g
-                        val cl = RadiacodeClient(g) { log(it) }
-                        c = cl
-                        // Fail the in-flight command immediately when the link drops.
-                        CoroutineScope(currentCoroutineContext()).launch {
-                            val st = g.disconnected.await()
-                            cl.abort("GATT disconnected (status $st)")
-                        }
-                        try {
-                            g.open(timeoutMs = if (useAuto) AUTOCONNECT_TIMEOUT_MS else 20_000, autoConnect = useAuto)
-                        } catch (e: ProtocolException) {
-                            // Two failed direct connects → one background connect → two direct again …
-                            directFailures = if (useAuto) 0 else directFailures + 1
-                            throw e
-                        }
+                val driver = drivers.byId(target.driverId) ?: throw DetectorStateException("unknown detector driver '${target.driverId}'")
+                val (transport, g) = transportFor(target, driver, useAuto, attempt, gen)
+                gatt = g
+                // Before open(): the connection installs its inbound handler and link listener, so a push device's
+                // first notification and a drop during setup both reach it.
+                val env = DriverEnvironment(detectorClock, log = { log(it) }, rawFrames = { capture(it) })
+                val conn = driver.create(transport, env)
+                c = conn
+                if (g != null) {
+                    try {
+                        g.open(timeoutMs = if (useAuto) AUTOCONNECT_TIMEOUT_MS else 20_000, autoConnect = useAuto)
+                    } catch (e: Exception) {
+                        // Two failed direct connects → one background connect → two direct again …
+                        if (e !is CancellationException) directFailures = if (useAuto) 0 else directFailures + 1
+                        throw e
                     }
                 }
-                val id = c.handshake()
+                val hs = conn.handshake()
                 handshakeDone = true
-                log("connected: ${id.serial} fw ${id.firmware.display} (${id.firmware.build}); layouts: ${c.configSource}")
-                saveConfig(id, c)
-                client = c
+                val id = hs.identity
+                log(
+                    "connected: ${id.model} ${id.serial} fw ${id.applicationFirmware?.version ?: "?"}" +
+                        (id.applicationFirmware?.build?.let { " ($it)" } ?: "") +
+                        (id.extra["layouts"]?.let { "; layouts: $it" } ?: "") + " [${driver.id}]",
+                )
+                connection = conn
                 backoffMs = 1_000L
                 directFailures = 0
                 val reconnected = everConnected
                 everConnected = true
                 updateIf(gen) {
                     it.copy(
-                        link = LinkState.CONNECTED, identity = id, configSource = c.configSource, lastError = null,
+                        link = LinkState.CONNECTED, handshake = hs, lastError = null,
                         reconnects = if (reconnected) it.reconnects + 1 else it.reconnects,
                         attempt = 0, autoConnect = false,
                     )
                 }
                 attempt = 0
                 lastConnectedElapsed = clock.elapsedMs()
-                emit(gen, DeviceUpdate.Connected(id, reconnected))
-                poll(c, gatt, gen)
+                emit(gen, DeviceUpdate.Connected(hs, reconnected))
+                acquire(conn, hs, gen)
             } catch (e: Throwable) {
                 // withTimeout & co. throw CancellationException subclasses: only a real cancel ends the loop.
                 if (e is CancellationException && !currentCoroutineContext().isActive) throw e
-                if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: ${e.message}")
-                updateIf(gen) { it.copy(lastError = e.message, link = LinkState.RECONNECTING) }
+                unsupportedFirmware = e is UnsupportedFirmwareException
+                val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
+                if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
+                updateIf(gen) { it.copy(lastError = msg, link = LinkState.RECONNECTING) }
                 if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
             } finally {
-                if (client === c) client = null
+                if (connection === c) connection = null
+                c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 gatt?.close()
             }
-            if (!_state.value.bluetoothOn && target is Target.Ble) {
-                // Nothing to do until Bluetooth comes back; the state receiver kicks us.
-                waitOrKick(BT_OFF_RECHECK_MS)
-            } else {
-                waitOrKick(backoffMs)
-                backoffMs = (backoffMs * 2).coerceAtMost(15_000L)
+            when {
+                !_state.value.bluetoothOn && target is Target.Ble ->
+                    // Nothing to do until Bluetooth comes back; the state receiver kicks us.
+                    waitOrKick(BT_OFF_RECHECK_MS)
+                // Retrying fast cannot help; the user updates the detector (and taps reconnect / it reappears).
+                unsupportedFirmware -> waitOrKick(UNSUPPORTED_FIRMWARE_RECHECK_MS)
+                else -> {
+                    waitOrKick(backoffMs)
+                    backoffMs = (backoffMs * 2).coerceAtMost(15_000L)
+                }
             }
         }
     }
 
     @Volatile private var lastConnectedElapsed = 0L
 
-    private suspend fun poll(c: RadiacodeClient, gatt: GattTransport?, gen: Int) {
-        var consecutiveFailures = 0
-        while (currentCoroutineContext().isActive) {
-            val started = clock.elapsedMs()
-            if (gatt?.disconnected?.isCompleted == true) throw ProtocolException("link dropped")
-            // Polls succeed but nothing arrives (device stuck, filter wedged): reconnect.
-            val lastData = maxOf(_state.value.lastDataElapsed, lastConnectedElapsed)
-            if (started - lastData - pausedMsSince(lastData, started) > FORCE_RECONNECT_MS) {
-                throw ProtocolException("no data for ${(started - lastData) / 1000} s, forcing reconnect")
+    /** Without accepted readings for this long on a working link, reconnect (push devices may report only every few s). */
+    private fun forceReconnectMs(hs: HandshakeResult) = maxOf(FORCE_RECONNECT_MS, 10 * hs.capabilities.nominalReadingIntervalMs)
+
+    /** Collects the driver's events until the link fails, alongside the forced-reconnect watchdog. */
+    private suspend fun acquire(conn: DetectorConnection, hs: HandshakeResult, gen: Int): Unit = coroutineScope {
+        val limit = forceReconnectMs(hs)
+        val watchdog = launch {
+            while (isActive) {
+                delay(WATCHDOG_TICK_MS)
+                val now = clock.elapsedMs()
+                // Readings arrive but none is usable, or nothing arrives at all (device stuck, filter wedged): reconnect.
+                val lastData = maxOf(_state.value.lastDataElapsed, lastConnectedElapsed)
+                if (now - lastData - pausedMsSince(lastData, now) > limit) {
+                    throw DetectorTimeoutException("no data for ${(now - lastData) / 1000} s, forcing reconnect")
+                }
             }
-            try {
-                val raw = c.readDataBufRaw()
-                val result = c.decodeDataBuf(raw)
-                capture(raw, result.stopReason)
-                apply(result.records, result.complete, gen)
-                consecutiveFailures = 0
-            } catch (e: ProtocolException) {
-                consecutiveFailures++
-                log("poll failed ($consecutiveFailures): ${e.message}")
-                if (consecutiveFailures >= 3 || gatt?.disconnected?.isCompleted == true) throw e
-            }
-            val wait = (pollMs - (clock.elapsedMs() - started)).coerceAtLeast(50)
-            if (gatt != null) {
-                // Wake immediately if the link drops while we wait.
-                withTimeoutOrNull(wait) { select<Unit> { gatt.disconnected.onAwait { } } }
-            } else {
-                delay(wait)
-            }
+        }
+        try {
+            conn.events().collect { onEvent(it, hs, gen) }
+            throw DetectorTimeoutException("event stream ended")
+        } finally {
+            watchdog.cancel()
         }
     }
 
-    private fun apply(records: List<DataRecord>, complete: Boolean, gen: Int) {
-        val nowWall = clock.wallMs()
-        val nowElapsed = clock.elapsedMs()
-        val events = records.filterIsInstance<DataRecord.Event>()
-        val realTimes = records.filterIsInstance<DataRecord.RealTime>()
-        val stamps = SampleSpreader.spread(realTimes.size, nowElapsed, nowWall, lastSampleElapsed, pollMs)
-        val samples = realTimes.mapIndexed { i, rt ->
-            Sample(
-                elapsedMs = stamps[i].elapsedMs, wallMs = stamps[i].wallMs,
-                cps = rt.countRate, cpsErrPct = rt.countRateErrPct,
-                doseRateMicroSvH = Units.doseRateToMicroSvH(rt.doseRate), doseRateErrPct = rt.doseRateErrPct,
-            )
-        }
-        if (samples.isNotEmpty()) lastSampleElapsed = samples.last().elapsedMs
-        updateIf(gen) { s ->
-            var battery = s.batteryPct
-            var temp = s.temperatureC
-            var dose = s.deviceDoseMicroSv
-            var charging = s.charging
-            val counts = s.recordCounts.toMutableMap()
-            for (r in records) {
-                val key = r.javaClass.simpleName + (if (r is DataRecord.Skipped) ":${r.eid}/${r.gid}" else "")
-                counts[key] = (counts[key] ?: 0) + 1
-                when (r) {
-                    is DataRecord.Rare -> {
-                        if (r.chargePct.isFinite()) battery = r.chargePct.toInt().coerceIn(0, 100)
-                        if (r.temperatureC.isFinite()) temp = r.temperatureC
-                        if (r.dose.isFinite()) dose = Units.doseToMicroSv(r.dose)
-                    }
-                    is DataRecord.Event -> when (r.kind) {
-                        DeviceEventCode.CHARGE_START -> charging = true
-                        DeviceEventCode.CHARGE_STOP -> charging = false
-                        DeviceEventCode.DOSE_RESET -> dose = 0.0
-                        else -> Unit
-                    }
-                    else -> Unit
-                }
+    private fun countOf(e: DetectorEvent) = e.javaClass.simpleName
+
+    private fun onEvent(e: DetectorEvent, hs: HandshakeResult, gen: Int) {
+        val key = countOf(e)
+        when (e) {
+            is DetectorEvent.Reading -> onReading(e, hs, gen, key)
+            is DetectorEvent.Status -> updateIf(gen) { s ->
+                s.copy(
+                    batteryPct = e.batteryPct?.coerceIn(0, 100) ?: s.batteryPct,
+                    charging = e.charging ?: s.charging,
+                    temperatureC = e.temperatureC ?: s.temperatureC,
+                    deviceDoseMicroSv = e.accumulatedDoseMicroSv ?: s.deviceDoseMicroSv,
+                    recordCounts = s.recordCounts.inc(key),
+                )
             }
-            // Only a usable count rate is fresh data. Records with a NaN/negative rate keep arriving from a wedged
-            // detector or a decoder mismatch: counting them would hold off NO_DATA and the forced reconnect.
-            val fresh = samples.any { it.cps.isFinite() && it.cps >= 0.0 }
+            is DetectorEvent.DeviceAlarm, is DetectorEvent.DeviceNotice -> {
+                updateIf(gen) { it.copy(recordCounts = it.recordCounts.inc(key)) }
+                emit(gen, DeviceUpdate.DeviceEvents(listOf(e), e.wallMs))
+                log(
+                    when (e) {
+                        is DetectorEvent.DeviceAlarm -> "device alarm ${e.kind} level ${e.level} (code ${e.vendorCode}) ${e.value ?: ""}"
+                        is DetectorEvent.DeviceNotice -> "device event ${e.kind} (code ${e.vendorCode})${e.text?.let { " $it" } ?: ""}"
+                        else -> ""
+                    },
+                )
+            }
+            is DetectorEvent.LinkDiagnostic -> {
+                updateIf(gen) {
+                    it.copy(
+                        recordCounts = it.recordCounts.inc(key),
+                        incompleteBuffers = it.incompleteBuffers + if (e.kind == LinkDiagnosticKind.INCOMPLETE_BUFFER) 1 else 0,
+                    )
+                }
+                log("link: ${e.kind.name.lowercase()}: ${e.message}")
+            }
+            is DetectorEvent.Pulses -> updateIf(gen) { it.copy(recordCounts = it.recordCounts.inc(key)) }
+        }
+    }
+
+    private fun onReading(r: DetectorEvent.Reading, hs: HandshakeResult, gen: Int, key: String) {
+        val sample = toSample(r, hs, lastSampleElapsed)
+        val nowElapsed = clock.elapsedMs()
+        if (sample != null) lastSampleElapsed = sample.elapsedMs
+        // Only a usable count rate is fresh data. Readings without one keep arriving from a wedged detector or a
+        // decoder mismatch: counting them would hold off NO_DATA and the forced reconnect.
+        val fresh = sample != null
+        updateIf(gen) { s ->
             s.copy(
-                batteryPct = battery, temperatureC = temp, deviceDoseMicroSv = dose, charging = charging,
                 lastDataElapsed = if (fresh) nowElapsed else s.lastDataElapsed,
                 link = if (fresh) LinkState.CONNECTED else s.link,
-                recordCounts = counts,
-                incompleteBuffers = s.incompleteBuffers + if (complete) 0 else 1,
+                recordCounts = s.recordCounts.inc(key),
             )
         }
-        if (samples.isNotEmpty()) emit(gen, DeviceUpdate.Samples(samples))
-        if (events.isNotEmpty()) emit(gen, DeviceUpdate.Events(events, nowWall))
-        // Log outside the state update (never nest updates).
-        events.forEach { log("device event ${it.kind ?: it.code} mask=${it.channelMask} ${it.values}") }
+        if (sample != null) emit(gen, DeviceUpdate.Samples(listOf(sample), doseRateDerived = Capability.DOSE_RATE !in hs.capabilities))
     }
 
     /** Marks the link NO_DATA for display; the alarm itself is the engine's. */
@@ -485,40 +557,37 @@ class DeviceSession(
         }
     }
 
-    /** Phase-0 capture of raw DATA_BUF frames, for building decoder fixtures from real hardware. */
-    private fun capture(raw: ByteArray, stopReason: String) {
+    /** Raw frames from the driver ([DriverEnvironment.rawFrames]), for building decoder fixtures from real hardware. */
+    private fun capture(frame: RawFrame) {
         val dir = captureDir ?: return
         if (!rawCapture) return
-        val interesting = stopReason != "complete"
+        if (frame.whole) {
+            val name = "${frame.stream}-${frame.note.replace(Regex("[^A-Za-z0-9._-]"), "_")}.txt"
+            scope.launch(Dispatchers.IO) { runCatching { dir.mkdirs(); File(dir, name).writeBytes(frame.bytes) } }
+            return
+        }
+        val interesting = frame.note != "complete"
         if (capturedLines >= MAX_CAPTURES && !interesting) return
         if (capturedLines >= MAX_CAPTURES * 5) return
         capturedLines++
-        val line = "${clock.wallMs()}\t$stopReason\t${raw.toHex()}\n"
+        val line = "${clock.wallMs()}\t${frame.note}\t${frame.bytes.toHex()}\n"
         scope.launch(Dispatchers.IO) {
-            runCatching { dir.mkdirs(); File(dir, "databuf-${LocalDate.now()}.log").appendText(line) }
+            runCatching { dir.mkdirs(); File(dir, "${frame.stream}-${LocalDate.now()}.log").appendText(line) }
         }
     }
 
-    private fun saveConfig(id: DeviceIdentity, c: RadiacodeClient) {
-        val dir = captureDir ?: return
-        val cfg = c.config?.rawText ?: return
-        if (c.configSource != "device") return
-        scope.launch(Dispatchers.IO) {
-            runCatching { File(dir, "config-${id.serial}-${id.firmware.display}.txt").writeText(cfg) }
-        }
-    }
-
-    private class BluetoothOffException : ProtocolException("Bluetooth is off")
+    private class BluetoothOffException : DetectorException("Bluetooth is off")
 
     companion object {
         private const val TAG = "FieldTick"
-        const val POLL_MS = 500L
         const val NO_DATA_MS = 5_000L
-        /** Without real-time records for this long on a "working" link, reconnect. */
+        /** Without accepted readings for this long on a "working" link, reconnect (at least; see [forceReconnectMs]). */
         const val FORCE_RECONNECT_MS = 20_000L
+        const val WATCHDOG_TICK_MS = 500L
         const val DIRECT_FAILURES_BEFORE_AUTOCONNECT = 2
         const val AUTOCONNECT_TIMEOUT_MS = 45_000L
         const val BT_OFF_RECHECK_MS = 30_000L
+        const val UNSUPPORTED_FIRMWARE_RECHECK_MS = 60_000L
         /**
          * A bulk command never pauses the watchdogs for longer than this (running or completed — capping only the
          * running ones would let a slow read that finally succeeds retroactively un-raise a no-data alarm).
@@ -526,5 +595,41 @@ class DeviceSession(
         const val BULK_MAX_MS = 10_000L
         const val MAX_CAPTURES = 400
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
+
+        private fun Map<String, Int>.inc(key: String): Map<String, Int> = toMutableMap().also { it[key] = (it[key] ?: 0) + 1 }
+
+        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+        /**
+         * A driver reading as a [Sample], or null when it has no usable count rate. Fields the detector doesn't
+         * provide are derived, never invented when it does provide them:
+         * - dose rate: with [Capability.DOSE_RATE] a missing value stays unknown (NaN, the alarm rules freeze);
+         *   without it, cps / Cs-137 sensitivity (flagged as derived by the caller);
+         * - relative errors: with [Capability.DEVICE_UNCERTAINTY] missing = NaN; without it the Poisson estimate
+         *   `100 / √N` from the interval counts, else from cps × the interval (100 % when nothing was counted).
+         * Elapsed times are kept strictly increasing after [prevElapsed] (across reconnects too).
+         */
+        internal fun toSample(r: DetectorEvent.Reading, hs: HandshakeResult, prevElapsed: Long?): Sample? {
+            val cps = r.cps?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+            val caps = hs.capabilities
+            val windowS = ((r.intervalMs ?: caps.nominalReadingIntervalMs).coerceAtLeast(1)) / 1000.0
+            val poisson = run {
+                val n = r.counts?.toDouble() ?: (cps * windowS)
+                if (n > 0) 100.0 / sqrt(n) else 100.0
+            }
+            val deviceErrors = Capability.DEVICE_UNCERTAINTY in caps
+            val cpsErr = r.cpsErrPct?.takeIf { it.isFinite() && it >= 0 } ?: if (deviceErrors) Double.NaN else poisson
+            val (dose, doseErr) = if (Capability.DOSE_RATE in caps) {
+                (r.doseRateMicroSvH?.takeIf { it.isFinite() && it >= 0 } ?: Double.NaN) to
+                    (r.doseRateErrPct?.takeIf { it.isFinite() && it >= 0 } ?: if (deviceErrors) Double.NaN else poisson)
+            } else {
+                cps / hs.profile.cpsPerMicroSvH to cpsErr
+            }
+            val elapsed = if (prevElapsed != null && r.elapsedMs <= prevElapsed) prevElapsed + 1 else r.elapsedMs
+            return Sample(
+                elapsedMs = elapsed, wallMs = r.wallMs - (r.elapsedMs - elapsed),
+                cps = cps, cpsErrPct = cpsErr, doseRateMicroSvH = dose, doseRateErrPct = doseErr,
+            )
+        }
     }
 }

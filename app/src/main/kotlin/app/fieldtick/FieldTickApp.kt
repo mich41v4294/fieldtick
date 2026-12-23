@@ -55,6 +55,8 @@ class FieldTickApp : Application() {
             runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
             runCatching { graph.engine }.onFailure { Log.e(TAG, "engine init failed", it) }
+            // A hand-off to the vendor app that was pending when the process died.
+            runCatching { graph.handOff.load() }.onFailure { Log.w(TAG, "hand-off state", it) }
             // Backup bookkeeping: start the "never backed up" reminder clock once.
             runCatching { BackupPrefsStore.get(this@FieldTickApp).ensureFirstSeen(System.currentTimeMillis()) }
             // After-session backups (Drive sync, automatic folder), whichever way the recording ended
@@ -72,7 +74,7 @@ class FieldTickApp : Application() {
                     wasRecording = s.recording.active
                 }
             }
-            runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.audio.setTtsEngine(p.ttsEngine) } }
+            runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.developerMode = p.developerMode; graph.audio.setTtsEngine(p.ttsEngine) } }
                 .onFailure { Log.w(TAG, "ui prefs", it) }
         }
         // The map engine (MapLibre native library, ~0.5 s of main-thread disk reads) is initialised lazily by
@@ -151,9 +153,11 @@ class FieldTickApp : Application() {
 
     fun savedTarget(): Target? {
         val p = getSharedPreferences("device", Context.MODE_PRIVATE)
-        if (p.getBoolean("sim", false)) return Target.Simulator
+        // "simDriver": which simulator (missing = the RadiaCode one, as stored before the driver layer).
+        if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
         val addr = p.getString("address", null) ?: return null
-        return Target.Ble(addr, p.getString("name", addr) ?: addr)
+        // "driver" missing = RadiaCode (targets remembered before the driver layer).
+        return Target.Ble(addr, p.getString("name", addr) ?: addr, p.getString("driver", null) ?: Target.DEFAULT_DRIVER)
     }
 
     /** False after "Release detector": don't grab the detector again just because the app opened. */
@@ -164,11 +168,11 @@ class FieldTickApp : Application() {
     fun saveTarget(t: Target) {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit().apply {
             when (t) {
-                is Target.Ble -> putBoolean("sim", false).putString("address", t.address).putString("name", t.name)
-                Target.Simulator -> putBoolean("sim", true)
+                is Target.Ble -> putBoolean("sim", false).putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
+                Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId)
             }
         }.apply()
-        if (t is Target.Ble) graph.appScope.launch { runCatching { graph.data.settings.rememberDevice(t.address, t.name) } }
+        if (t is Target.Ble) graph.appScope.launch { runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) } }
     }
 
     /**
@@ -177,7 +181,7 @@ class FieldTickApp : Application() {
      */
     fun forgetTarget() {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit()
-            .remove("address").remove("name").putBoolean("sim", false).putBoolean("autoResume", false)
+            .remove("address").remove("name").remove("driver").putBoolean("sim", false).putBoolean("autoResume", false)
             .commit()
     }
 

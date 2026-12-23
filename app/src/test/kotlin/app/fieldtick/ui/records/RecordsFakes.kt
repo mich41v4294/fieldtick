@@ -19,7 +19,7 @@ import app.fieldtick.engine.SurveyPhase
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.LinkState
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.engine.Spectrum
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -224,7 +224,10 @@ class FakeSpectrumDevice : SpectrumDevice {
         state.value = SurveyState(
             phase = SurveyPhase.RUNNING,
             link = LinkInfo(state = LinkState.CONNECTED),
-            device = DeviceInfo(serial = serial, model = "RC-110", firmware = "4.15", firmwareBuild = "1", cpsPerMicroSvH = 77.0),
+            device = DeviceInfo(
+                serial = serial, model = "RC-110", firmware = "4.15", firmwareBuild = "1", cpsPerMicroSvH = 77.0,
+                capabilities = app.fieldtick.detector.radiacode.RadiacodeConnection.CAPABILITIES,
+            ),
         )
     }
 

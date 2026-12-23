@@ -2,7 +2,7 @@ package app.fieldtick.engine
 
 import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.session.Target
 import app.fieldtick.signal.RockProtocol
 import app.fieldtick.signal.RockProtocolSetup
@@ -85,7 +85,15 @@ interface EngineCommands {
     suspend fun setDeviceSound(on: Boolean): Result<Unit>
     suspend fun setDeviceVibration(on: Boolean): Result<Unit>
     /** Reads, logs and (re)writes the detector's backup alarm config (clicks off, alarm beep/vibration on, DR levels). */
-    suspend fun writeDeviceAlarms(): Result<DeviceAlarmRegisters>
+    suspend fun writeDeviceAlarms(): Result<DeviceAlarmState>
+
+    /**
+     * Runs any detector command (diagnostics, firmware info, settings snapshot/restore …) on the connected
+     * detector. Fails with [app.fieldtick.detector.UnsupportedCapabilityException] without touching the link when
+     * the detector lacks a capability the command needs, and with a state error when nothing is connected.
+     */
+    suspend fun <R> executeDetector(command: DetectorCommand<R>): Result<R> =
+        Result.failure(UnsupportedOperationException("${command.name}: not available"))
 
     // ---- watch -------------------------------------------------------------------------------
     /** Data Layer round trip test; null when no watch answered. */
@@ -109,7 +117,7 @@ interface SurveyCommands : EngineCommands {
      */
     fun stop()
 
-    /** Ends the survey and disables auto-resume so the official RadiaCode app can connect. */
+    /** Ends the survey and disables auto-resume so another app (e.g. the detector vendor's) can connect. */
     fun releaseDetector()
 
     /** Enables audio for a survey that was started in the background (auto-reconnect/CDM). Call from a visible UI. */

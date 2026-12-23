@@ -212,6 +212,7 @@ private fun StatusLine(state: SurveyState) {
 private fun targetName(s: SurveyState) = when (val t = s.target) {
     is app.fieldtick.session.Target.Ble -> t.name
     app.fieldtick.session.Target.Simulator -> "simulator"
+    is app.fieldtick.session.Target.DriverSimulator -> "${t.driverId} simulator"
     null -> "detector"
 }
 

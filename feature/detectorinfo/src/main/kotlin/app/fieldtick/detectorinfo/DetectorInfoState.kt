@@ -30,7 +30,41 @@ data class DetectorInfoUiState(
     /** The vendor app is installed (launch it) or not (open the store). */
     val officialAppInstalled: Boolean = false,
     val exportIncludesSerials: Boolean = false,
+    /** The vendor-app hand-off in progress or its result (versions + settings diff); null = none. */
+    val handOff: HandOffReview? = null,
 )
+
+/** One setting that changed while the detector was with the vendor app. */
+@Immutable
+data class HandOffChange(
+    val key: String,
+    val before: String?,
+    val after: String?,
+    val restorable: Boolean,
+    /** Energy calibration: restored only after a second confirmation. */
+    val calibration: Boolean,
+)
+
+/** The hand-off card: waiting for the user to return, comparing, or the differences with one-tap restore. */
+@Immutable
+data class HandOffReview(
+    /** The detector is with the vendor app; FieldTick checks when it is opened again. */
+    val pending: Boolean = false,
+    val checking: Boolean = false,
+    val firmwareBefore: String? = null,
+    val firmwareAfter: String? = null,
+    /** Null = not compared yet; empty = nothing changed. */
+    val changes: List<HandOffChange>? = null,
+    val restoring: Boolean = false,
+    /** Settings written by the last restore (null = no restore yet). */
+    val restoredCount: Int? = null,
+    /** Settings the last restore could not write. */
+    val restoreFailures: List<String> = emptyList(),
+    val error: String? = null,
+) {
+    val restorableSettings: Int get() = changes.orEmpty().count { it.restorable && !it.calibration }
+    val restorableCalibration: Int get() = changes.orEmpty().count { it.restorable && it.calibration }
+}
 
 interface DetectorInfoActions {
     fun onBack() {}
@@ -46,6 +80,11 @@ interface DetectorInfoActions {
      */
     fun onHandOffToOfficialApp(path: FirmwareUpdatePath.VendorApp) {}
     fun onOpenUrl(url: String) {}
+    /** Hand-off review: write the changed thresholds/settings back (not the calibration). */
+    fun onRestoreSettings() {}
+    /** Hand-off review: also restore the energy calibration (the screen asked for a second confirmation). */
+    fun onRestoreCalibration() {}
+    fun onDismissHandOff() {}
 }
 
 object NoDetectorInfoActions : DetectorInfoActions

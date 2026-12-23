@@ -48,7 +48,7 @@ class SafetyReviewTest {
         val transport = PausableTransport(sim)
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,
-            simulatorTransport = { transport }, captureDir = null,
+            drivers = testDrivers(), simulatorTransport = { transport }, captureDir = null,
         )
         val store = FakeStore(settings)
         val audio = FakeAudio()

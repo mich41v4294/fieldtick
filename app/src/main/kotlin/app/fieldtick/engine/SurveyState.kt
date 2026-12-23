@@ -6,7 +6,9 @@ import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.SoundMode
 import app.fieldtick.model.Trend
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.detector.Capabilities
+import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.session.Target
 import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.signal.HotspotPeak
@@ -95,12 +97,28 @@ data class LinkInfo(
 )
 
 data class DeviceInfo(
+    /** Vendor serial (display, export). */
     val serial: String,
     val model: String,
+    /** Application firmware version, e.g. "4.15". */
     val firmware: String,
+    /** Application firmware build as reported ("" = unknown). */
     val firmwareBuild: String,
     /** Cs-137 sensitivity used for statistics, cps per µSv/h. */
     val cpsPerMicroSvH: Double,
+    /** Driver of the connected detector ("radiacode", "scinticore" …): persistence and wording only, never feature gates. */
+    val driverId: String = "radiacode",
+    /** Vendor name for display. */
+    val vendor: String = "",
+    /** Key of per-device data (backgrounds, background spectra): the bare serial for RadiaCode, "driver:serial" otherwise. */
+    val storageKey: String = serial,
+    /** What the detector can do; gate every control on this. Null = not known (treated as "nothing"). */
+    val capabilities: Capabilities? = null,
+    /** The detector has no dose rate: µSv/h is cps / sensitivity (shown as an estimate). */
+    val doseRateDerived: Boolean = false,
+    /** A built-in simulator, never mixed with real data. */
+    val simulated: Boolean = false,
+    val bootloader: String? = null,
     val batteryPct: Int? = null,
     val charging: Boolean? = null,
     val temperatureC: Double? = null,
@@ -110,22 +128,24 @@ data class DeviceInfo(
     val configSource: String? = null,
     val recordCounts: Map<String, Int> = emptyMap(),
     val incompleteBuffers: Int = 0,
-    /** Detector alarm/sound registers as last read and written (diagnostics). */
-    val alarmRegisters: DeviceAlarmRegisters? = null,
-)
+    /** The detector's own alarm and sound settings as last read and written (diagnostics). */
+    val alarmRegisters: DeviceAlarmState? = null,
+) {
+    /** True when the connected detector offers [c]. */
+    fun has(c: Capability): Boolean = capabilities?.contains(c) == true
+}
 
-/** Values of the detector's sound/vibration/alarm registers. Null = not read (or the read failed). */
-data class DeviceAlarmRegisters(
-    val soundCtrl: Long? = null,
-    val vibroCtrl: Long? = null,
-    val soundOn: Long? = null,
-    val vibroOn: Long? = null,
-    val doseRateLevel1MicroRH: Long? = null,
-    val doseRateLevel2MicroRH: Long? = null,
+/** The detector's own alarm/sound configuration as last read or written. */
+data class DeviceAlarmState(
+    /** Null = not read (or the read failed). */
+    val settings: DeviceAlarmSettings? = null,
     /** True when the backup-alarm configuration was written (or already matched) this connection. */
     val backupAlarmsWritten: Boolean = false,
     val error: String? = null,
-)
+) {
+    val doseRateLevel1MicroSvH: Double? get() = settings?.doseRateLevelsMicroSvH?.getOrNull(0)
+    val doseRateLevel2MicroSvH: Double? get() = settings?.doseRateLevelsMicroSvH?.getOrNull(1)
+}
 
 data class LiveReading(
     val elapsedMs: Long,

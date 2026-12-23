@@ -202,7 +202,7 @@ class FindDetailViewModel(
 
     private suspend fun loadHint(spectrumId: Long): SpectrumHint? = withContext(dispatchers.compute) {
         val sp = store.spectrum(spectrumId) ?: return@withContext null
-        val bg = if (sp.isBackground) null else sp.deviceSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
+        val bg = if (sp.isBackground) null else sp.keyOrSerial.takeIf { it.isNotBlank() }?.let { store.latestBackground(it) }
         SpectrumHint(spectrumId, classify(sp, bg)?.let(hintText), sp.realTimeS)
     }
 

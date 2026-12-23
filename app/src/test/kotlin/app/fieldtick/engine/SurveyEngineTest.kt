@@ -61,7 +61,7 @@ class SurveyEngineTest {
         val transport = PausableTransport(sim)
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,
-            simulatorTransport = { transport }, captureDir = null,
+            drivers = testDrivers(), simulatorTransport = { transport }, captureDir = null,
         )
         val store = FakeStore(settings)
         val audio = FakeAudio()
@@ -478,8 +478,9 @@ class SurveyEngineTest {
         assertThat(h.sim.registers[Vsfr.VIBRO_CTRL]!! and CtrlBits.CLICKS).isEqualTo(0)
         assertThat(h.sim.registers[Vsfr.SOUND_ON]).isEqualTo(1)
         assertThat(h.sim.registers[Vsfr.VIBRO_ON]).isEqualTo(1)
-        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(100)
-        assertThat(h.sim.registers[Vsfr.DR_LEV2_uR_h]).isEqualTo(1_000)
+        // The simulator already holds 100 / 1000 µR/h (the driver writes only what differs): checked via the read-back.
+        assertThat(h.state.device?.alarmRegisters?.doseRateLevel1MicroSvH).isEqualTo(1.0)
+        assertThat(h.state.device?.alarmRegisters?.doseRateLevel2MicroSvH).isEqualTo(10.0)
         assertThat(h.state.device?.alarmRegisters?.backupAlarmsWritten).isTrue()
 
         // Changing a threshold rewrites the level.
@@ -705,8 +706,8 @@ class SurveyEngineTest {
         h.start()
         h.advance(5_000)
         val regs = h.state.device?.alarmRegisters!!
-        assertThat(regs.doseRateLevel1MicroRH).isEqualTo(1_000)
-        assertThat(regs.doseRateLevel2MicroRH).isEqualTo(10_000)
+        assertThat(regs.doseRateLevel1MicroSvH).isEqualTo(10.0)
+        assertThat(regs.doseRateLevel2MicroSvH).isEqualTo(100.0)
         assertThat(regs.backupAlarmsWritten).isFalse()
         assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(1_000) // untouched
         assertThat(h.sim.registers.containsKey(Vsfr.SOUND_CTRL)).isFalse()
@@ -714,8 +715,10 @@ class SurveyEngineTest {
 
     /** A DOSE_RATE_ALARM1 event as the session delivers it (bypassing the simulator's own alarm logic). */
     private fun Harness.injectDeviceDoseRateAlarm(code: Int = 9) {
-        val e = app.fieldtick.protocol.DataRecord.Event(1, 0, code, 0, 0, mapOf(app.fieldtick.protocol.ChannelId.DOSE_RATE to 2.0e-4))
-        session.sink?.invoke(app.fieldtick.session.DeviceUpdate.Events(listOf(e), clock.wallMs()))
+        val e = app.fieldtick.detector.DetectorEvent.DeviceAlarm(
+            clock.elapsedMs(), clock.wallMs(), app.fieldtick.detector.DeviceAlarmKind.DOSE_RATE, level = code - 8, value = 2.0, vendorCode = code,
+        )
+        session.sink?.invoke(app.fieldtick.session.DeviceUpdate.DeviceEvents(listOf(e), clock.wallMs()))
         ts.runCurrent()
     }
 

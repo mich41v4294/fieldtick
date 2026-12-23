@@ -1,7 +1,7 @@
 package app.fieldtick
 
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.ble.RadiacodeScanner
+import app.fieldtick.ble.DetectorScanner
 import app.fieldtick.engine.EngineCommands
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyEngine
@@ -39,7 +39,7 @@ class SurveyController(private val app: FieldTickApp, private val engine: Survey
         }
     }
 
-    override fun scan(): Flow<FoundDevice> = RadiacodeScanner(app).scan()
+    override fun scan(): Flow<FoundDevice> = DetectorScanner(app) { app.graph.visibleDrivers() }.scan()
 
     override fun savedTarget(): Target? = app.savedTarget()
 }

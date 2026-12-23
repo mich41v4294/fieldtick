@@ -8,19 +8,23 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.engine.DeviceAlarmRegisters
+import app.fieldtick.detector.AlertSource
+import app.fieldtick.detector.Capability
+import app.fieldtick.engine.DeviceAlarmState
+import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.Target
+import app.fieldtick.session.isSimulated
 import app.fieldtick.settings.DetectorIdentityUi
 import app.fieldtick.settings.DeviceCommand
 import app.fieldtick.settings.DeviceControlsUi
 import app.fieldtick.settings.DeviceUiState
 import app.fieldtick.settings.ScanUiState
 import app.fieldtick.settings.logic.DeviceSignal
-import app.fieldtick.settings.logic.DisplayOffTime
+import app.fieldtick.settings.DeviceFeatures
 import app.fieldtick.ui.connect.AppCompanionPort
 import app.fieldtick.ui.connect.AppDetectorMemory
 import app.fieldtick.ui.connect.CompanionPort
@@ -59,7 +63,7 @@ data class DeviceLocal(
     /** Sound/vibration written by the app, valid while the engine still holds [overrideBase] (same instance). */
     val soundOn: Boolean? = null,
     val vibrationOn: Boolean? = null,
-    val overrideBase: DeviceAlarmRegisters? = null,
+    val overrideBase: DeviceAlarmState? = null,
     val companionAssociated: Boolean = false,
 )
 
@@ -82,7 +86,7 @@ internal fun mapDeviceUiState(
     val running = s.isRunning
     val target = if (running) s.target else saved
     val device = s.device?.takeIf { running || (target != null && target == s.target) }
-    val simulated = target == Target.Simulator
+    val simulated = target?.isSimulated == true
     val unknown = text.get(R.string.ft_setup_dev_unknown_value)
     val identity = when {
         target == null -> null
@@ -91,6 +95,7 @@ internal fun mapDeviceUiState(
             serial = device.serial,
             firmware = device.firmware,
             firmwareBuild = device.firmwareBuild.takeIf { it.isNotBlank() },
+            bootloader = device.bootloader,
             configSource = device.configSource,
             address = (target as? Target.Ble)?.address,
         )
@@ -100,20 +105,22 @@ internal fun mapDeviceUiState(
             firmware = unknown,
             address = target.address,
         )
-        else -> DetectorIdentityUi(model = "RC-110", serial = text.get(R.string.ft_setup_dev_simulator_name), firmware = unknown)
+        else -> text.get(R.string.ft_setup_dev_simulator_name).let { DetectorIdentityUi(model = it, serial = it, firmware = unknown) }
     }
     val regs = device?.alarmRegisters
+    val a = regs?.settings
     val overridesValid = local.overrideBase === regs
-    val sameSerial = device != null && device.serial == local.serial
+    val sameSerial = device != null && device.storageKey == local.serial
+    val features = device?.let(::featuresOf) ?: DeviceFeatures()
     val controls = DeviceControlsUi(
-        brightness = if (sameSerial) local.brightness ?: DeviceViewModel.DEFAULT_BRIGHTNESS else null,
-        displayOffSeconds = if (sameSerial) local.autoOffS ?: DeviceViewModel.DEFAULT_AUTO_OFF_S else null,
-        soundOn = (if (overridesValid) local.soundOn else null) ?: regs?.soundOn?.let { it != 0L },
-        vibrationOn = (if (overridesValid) local.vibrationOn else null) ?: regs?.vibroOn?.let { it != 0L },
-        soundSignals = regs?.soundCtrl?.let { DeviceSignal.fromMask(it.toInt()) },
-        vibrationSignals = regs?.vibroCtrl?.let { DeviceSignal.fromMask(it.toInt()) },
-        deviceAlarm1MicroSvH = regs?.doseRateLevel1MicroRH?.let { it / DeviceViewModel.MICRO_R_PER_MICRO_SV },
-        deviceAlarm2MicroSvH = regs?.doseRateLevel2MicroRH?.let { it / DeviceViewModel.MICRO_R_PER_MICRO_SV },
+        brightness = if (sameSerial && features.brightnessLevels != null) local.brightness ?: defaultBrightness(features) else null,
+        displayOffSeconds = if (sameSerial && features.displayOffChoices.isNotEmpty()) local.autoOffS ?: defaultAutoOff(features) else null,
+        soundOn = (if (overridesValid) local.soundOn else null) ?: a?.soundOn,
+        vibrationOn = (if (overridesValid) local.vibrationOn else null) ?: a?.vibrationOn,
+        soundSignals = a?.soundSources?.let(::signalsOf),
+        vibrationSignals = a?.vibrationSources?.let(::signalsOf),
+        deviceAlarm1MicroSvH = regs?.doseRateLevel1MicroSvH,
+        deviceAlarm2MicroSvH = regs?.doseRateLevel2MicroSvH,
     )
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
@@ -127,6 +134,9 @@ internal fun mapDeviceUiState(
         incompleteBuffers = device?.incompleteBuffers ?: 0,
         lastDataAgeMs = if (running) s.link.dataAgeMs else null,
         controls = controls,
+        features = features,
+        vendor = device?.vendor?.takeIf { it.isNotBlank() },
+        doseRateDerived = device?.doseRateDerived == true,
         busy = local.busy,
         lastResult = local.lastResult,
         scan = scan,
@@ -136,7 +146,38 @@ internal fun mapDeviceUiState(
 }
 
 /** "RC-110-001234" → "RC-110"; anything else → "RadiaCode". */
-internal fun modelFromName(name: String): String = Regex("RC-\\d{3}G?").find(name)?.value ?: "RadiaCode"
+internal fun modelFromName(name: String): String = Regex("RC-\\d{3}G?").find(name)?.value ?: name
+
+/** Which controls the connected detector offers, from its capabilities (never from its brand). */
+internal fun featuresOf(d: DeviceInfo): DeviceFeatures {
+    val caps = d.capabilities ?: return DeviceFeatures.NONE
+    val display = caps.display.takeIf { Capability.DISPLAY_CONTROL in caps }
+    return DeviceFeatures(
+        brightnessLevels = display?.brightnessLevels,
+        displayOffChoices = display?.autoOffChoicesS.orEmpty(),
+        sound = Capability.SOUND_CONTROL in caps,
+        vibration = Capability.VIBRATION_CONTROL in caps,
+        alertSources = Capability.ALERT_SOURCES in caps,
+        deviceAlarms = Capability.DEVICE_ALARM_LEVELS in caps,
+        locator = Capability.LOCATOR_BEEP in caps,
+        timeSync = Capability.TIME_SYNC in caps,
+        doseReset = Capability.DOSE_RESET in caps,
+        spectrumReset = Capability.SPECTRUM_RESET in caps,
+        details = Capability.DIAGNOSTICS in caps,
+    )
+}
+
+/** Driver alert sources as the UI's [DeviceSignal]s (same names). */
+internal fun signalsOf(sources: Set<AlertSource>): Set<DeviceSignal> =
+    sources.mapNotNullTo(LinkedHashSet()) { a -> DeviceSignal.entries.firstOrNull { it.name == a.name } }
+
+/** Shown (and used) until the app has written a value: most detectors cannot report their display settings. */
+private fun defaultBrightness(f: DeviceFeatures): Int? = f.brightnessLevels?.let { r ->
+    DeviceViewModel.DEFAULT_BRIGHTNESS.takeIf { it in r } ?: ((r.first + r.last) / 2)
+}
+
+private fun defaultAutoOff(f: DeviceFeatures): Int? =
+    DeviceViewModel.DEFAULT_AUTO_OFF_S.takeIf { it in f.displayOffChoices } ?: f.displayOffChoices.firstOrNull()
 
 /**
  * Detector screen: maps [SurveyState] to [DeviceUiState] and runs the detector commands one at a time.
@@ -150,6 +191,8 @@ class DeviceViewModel(
     private val memory: DetectorMemory,
     private val companion: CompanionPort,
     private val text: TextResolver,
+    /** True while a vendor-app hand-off left changes to review (Detector details). */
+    handOffReview: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false),
     scanSource: () -> Flow<FoundDevice> = commands::scan,
 ) : ViewModel() {
 
@@ -164,16 +207,16 @@ class DeviceViewModel(
     private val writeDeviceAlarms: StateFlow<Boolean> =
         alarmConfig.map { it.writeDeviceAlarms }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, AlarmConfig().writeDeviceAlarms)
 
-    val state: StateFlow<DeviceUiState> = combine(survey, saved, local, scan.state) { s, sv, l, sc ->
+    val state: StateFlow<DeviceUiState> = combine(survey, saved, local, scan.state, handOffReview) { s, sv, l, sc, review ->
         val address = ((if (s.isRunning) s.target else sv) as? Target.Ble)?.address
-        mapDeviceUiState(s, sv, l, sc, scan.lastRssi(address), companion.supported, text)
+        mapDeviceUiState(s, sv, l, sc, scan.lastRssi(address), companion.supported, text).copy(handOffReview = review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeviceUiState())
 
     init {
         viewModelScope.launch { saved.value = memory.savedTarget() }
         // New detector: load what the app last wrote to it, drop overrides of the previous one.
         viewModelScope.launch {
-            survey.map { it.device?.serial }.distinctUntilChanged().collect { serial ->
+            survey.map { it.device?.storageKey }.distinctUntilChanged().collect { serial ->
                 if (serial == null) return@collect
                 val mem = memory.display(serial)
                 local.update { it.copy(serial = serial, brightness = mem.brightness, autoOffS = mem.autoOffS, soundOn = null, vibrationOn = null) }
@@ -250,7 +293,7 @@ class DeviceViewModel(
     }
 
     fun setDisplayOff(seconds: Int) {
-        if (seconds !in DisplayOffTime.choicesSeconds) return
+        if (seconds !in state.value.features.displayOffChoices) return
         run(DeviceCommand.WRITE_SETTINGS) {
             commands.setDeviceDisplay(autoOffS = seconds).map {
                 rememberDisplay { it.copy(autoOffS = seconds) }
@@ -260,7 +303,7 @@ class DeviceViewModel(
     }
 
     private suspend fun rememberDisplay(change: (DisplayMemory) -> DisplayMemory) {
-        val serial = survey.value.device?.serial ?: return
+        val serial = survey.value.device?.storageKey ?: return
         val l = local.value
         val next = change(DisplayMemory(l.brightness, l.autoOffS))
         local.update { it.copy(serial = serial, brightness = next.brightness, autoOffS = next.autoOffS) }
@@ -328,7 +371,7 @@ class DeviceViewModel(
     fun prepareConnect(address: String): Target.Ble {
         scan.stop()
         scan.setConnecting(address)
-        return Target.Ble(address, scan.nameOf(address) ?: address)
+        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: Target.DEFAULT_DRIVER)
     }
 
     /** Starts (or switches) the survey to [target]. */
@@ -340,9 +383,9 @@ class DeviceViewModel(
         local.update { it.copy(lastResult = null) }
         val name = when (target) {
             is Target.Ble -> target.name
-            Target.Simulator -> text.get(R.string.ft_setup_dev_simulator_name)
+            Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
-        emit(if (target == Target.Simulator) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))
+        emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))
     }
 
     /** The connect was abandoned (permission refused …): re-enable the rows. */
@@ -380,7 +423,6 @@ class DeviceViewModel(
         const val DEFAULT_BRIGHTNESS = 5
         const val DEFAULT_AUTO_OFF_S = 15
         const val LOCATOR_BUSY_MS = 1_500L
-        internal const val MICRO_R_PER_MICRO_SV = 100.0
 
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -392,6 +434,7 @@ class DeviceViewModel(
                     memory = AppDetectorMemory(app),
                     companion = AppCompanionPort(app),
                     text = TextResolver.of(app.resources),
+                    handOffReview = g.handOff.state.map { it.changes?.isNotEmpty() == true || it.firmwareChanged },
                 )
             }
         }

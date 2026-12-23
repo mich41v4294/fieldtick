@@ -1,6 +1,5 @@
 package app.fieldtick.ui.records
 
-import androidx.room.withTransaction
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.RockSort
@@ -59,7 +58,8 @@ interface RecordsStore {
     // ---- spectra --------------------------------------------------------------------------------
     fun observeSpectra(): Flow<List<SpectrumSummary>>
     suspend fun spectrum(id: Long): SpectrumSnapshot?
-    suspend fun latestBackground(deviceSerial: String?): SpectrumSnapshot?
+    /** The latest background spectrum of the detector with storage key [deviceKey]. */
+    suspend fun latestBackground(deviceKey: String?): SpectrumSnapshot?
     suspend fun saveSpectrum(s: SpectrumSnapshot): Long
     suspend fun renameSpectrum(id: Long, name: String, note: String)
     suspend fun deleteSpectrum(id: Long): Boolean
@@ -98,28 +98,20 @@ class FieldTickRecordsStore(private val data: FieldTickData) : RecordsStore {
 
     override fun observeSpectra() = data.spectra.observeList()
     override suspend fun spectrum(id: Long) = data.spectra.get(id)
-    override suspend fun latestBackground(deviceSerial: String?) = data.spectra.latestBackground(deviceSerial)
+    override suspend fun latestBackground(deviceKey: String?) = data.spectra.latestBackground(deviceKey)
     override suspend fun saveSpectrum(s: SpectrumSnapshot) = data.spectra.save(s)
     override suspend fun renameSpectrum(id: Long, name: String, note: String) = data.spectra.rename(id, name, note)
     override suspend fun deleteSpectrum(id: Long) = data.spectra.delete(id)
 
-    // SpectrumRepository has no API for this. One UPDATE flips only the flag column (a full-row @Update would
-    // rewrite every counts BLOB); Room's invalidation triggers still refresh the observing flows.
-    override suspend fun setBackgroundSpectrum(id: Long): Boolean = setBackgroundFlag(data.database, id)
+    // One UPDATE flips only the flag column, scoped to the spectrum's detector (storage key).
+    override suspend fun setBackgroundSpectrum(id: Long): Boolean = data.spectra.setOnlyBackground(id)
 }
 
-/**
- * Makes spectrum [id] the only background of its detector. One UPDATE flips just the flag column (a full-row
- * `@Update` would rewrite every counts BLOB); Room's invalidation triggers refresh the observing flows.
- */
+/** The per-detector key of a stored spectrum (rows written before the driver layer: the serial). */
+internal val SpectrumSnapshot.keyOrSerial: String get() = deviceKey.ifBlank { deviceSerial }
+internal val app.fieldtick.data.db.SpectrumSummary.keyOrSerial: String get() = deviceKey.ifBlank { deviceSerial }
+
+/** Makes spectrum [id] the only background of its detector (same storage key); false when it doesn't exist. */
 internal suspend fun setBackgroundFlag(db: FieldTickDatabase, id: Long): Boolean = withContext(Dispatchers.IO) {
-    db.withTransaction {
-        val target = db.spectrumDao().get(id) ?: return@withTransaction false
-        db.openHelper.writableDatabase.execSQL(
-            "UPDATE spectra SET isBackground = CASE WHEN id = ? THEN 1 ELSE 0 END " +
-                "WHERE deviceSerial = ? AND (isBackground = 1 OR id = ?)",
-            arrayOf<Any>(id, target.deviceSerial, id),
-        )
-        true
-    }
+    db.spectrumDao().setOnlyBackground(id) > 0
 }

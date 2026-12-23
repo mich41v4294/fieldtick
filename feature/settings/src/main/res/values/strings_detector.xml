@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detector-neutral texts of the driver layer (capability-gated controls, vendor-app hand-off). -->
+    <string name="device_details">Detector details</string>
+    <string name="device_details_summary">Identity, firmware and updates, diagnostics, registers</string>
+    <string name="device_handoff_title">Back from the vendor app</string>
+    <string name="device_handoff_body">The detector\'s firmware or settings changed. Review them and restore your settings in Detector details.</string>
+    <string name="device_handoff_action">Review</string>
+    <string name="device_dose_derived_title">Estimated dose rate</string>
+    <string name="device_dose_derived_body">This detector reports counts only. FieldTick estimates µSv/h from the count rate and the detector\'s Cs-137 sensitivity, so treat dose rates as approximate.</string>
+</resources>

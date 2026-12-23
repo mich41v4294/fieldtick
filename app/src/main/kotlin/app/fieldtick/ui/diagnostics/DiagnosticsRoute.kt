@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -61,10 +62,11 @@ import kotlinx.coroutines.launch
 
 /** Diagnostics (log, record counts, captures, debug bundle, developer switches). CONTRACT. */
 @Composable
-fun DiagnosticsRoute(onBack: () -> Unit, onOpenDebug: () -> Unit) {
+fun DiagnosticsRoute(onBack: () -> Unit, onOpenDebug: () -> Unit, onOpenDetectorDetails: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: DiagnosticsViewModel = viewModel(factory = DiagnosticsViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
+    val survey by context.app.graph.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
     var exportName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -129,6 +131,14 @@ fun DiagnosticsRoute(onBack: () -> Unit, onOpenDebug: () -> Unit) {
             horizontalAlignment = Alignment.End,
         ) {
             SnackbarHost(snackbar)
+            if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
+                ExtendedFloatingActionButton(
+                    onClick = onOpenDetectorDetails,
+                    icon = { Icon(Icons.Outlined.Memory, null) },
+                    text = { Text(stringResource(app.fieldtick.settings.R.string.device_details)) },
+                    modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
+                )
+            }
             if (state.developerMode) {
                 ExtendedFloatingActionButton(
                     onClick = onOpenDebug,

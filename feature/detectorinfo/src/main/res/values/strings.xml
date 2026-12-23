@@ -111,4 +111,19 @@
     <string name="dinfo_note_manufacturer_spec">manufacturer specification (approximate)</string>
     <string name="dinfo_note_raw_index">raw index</string>
     <string name="dinfo_unit_cps_per_usvh">cps per µSv/h</string>
+    <string name="dinfo_return_title">Back from the vendor app</string>
+    <string name="dinfo_return_waiting_title">Detector handed to the vendor app</string>
+    <string name="dinfo_return_waiting_body">FieldTick saved your settings and released the detector. Update it in the vendor app, then come back: FieldTick reconnects and compares.</string>
+    <string name="dinfo_return_checking">Reconnecting and reading versions and settings…</string>
+    <string name="dinfo_return_fw_changed">Firmware %1$s → %2$s</string>
+    <string name="dinfo_return_fw_same">Firmware unchanged (%1$s)</string>
+    <string name="dinfo_return_no_changes">No setting changed.</string>
+    <string name="dinfo_return_changes">%1$d settings changed:</string>
+    <string name="dinfo_return_restored">%1$d settings restored.</string>
+    <string name="dinfo_return_restore">Restore %1$d settings</string>
+    <string name="dinfo_return_restore_calibration">Restore calibration…</string>
+    <string name="dinfo_return_done">Done</string>
+    <string name="dinfo_return_calibration_q">Restore the energy calibration?</string>
+    <string name="dinfo_return_calibration_text">This overwrites the detector\'s energy calibration with the values saved before the update. Only do this if the update reset it: a wrong calibration shifts every spectrum peak. The write is read back and checked.</string>
+    <string name="dinfo_return_calibration_confirm">Restore calibration</string>
 </resources>

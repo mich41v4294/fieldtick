@@ -131,6 +131,7 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             statusItems(state)
+            state.handOff?.let { h -> item(key = "handoff_review") { HandOffReviewCard(h, actions, labels) } }
             if (d != null) {
                 item(key = "hero") { HeroCard(d) }
                 item(key = "firmware") { FirmwareCard(d, state, onUpdate = { handOff = true }, onOpenUrl = actions::onOpenUrl, labels = labels) }
@@ -451,6 +452,82 @@ private fun SwitchRow(title: String, summary: String, checked: Boolean, onChange
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, labels: (String, String) -> String) {
+    var confirmCalibration by rememberSaveable { mutableStateOf(false) }
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(if (h.pending || h.checking) R.string.dinfo_return_waiting_title else R.string.dinfo_return_title),
+                style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() },
+            )
+            when {
+                h.checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(Modifier.size(32.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.dinfo_return_checking), style = MaterialTheme.typography.bodyMedium)
+                }
+                h.pending -> Text(stringResource(R.string.dinfo_return_waiting_body), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (h.firmwareBefore != null && h.firmwareAfter != null) {
+                Text(
+                    if (h.firmwareBefore == h.firmwareAfter) stringResource(R.string.dinfo_return_fw_same, h.firmwareAfter)
+                    else stringResource(R.string.dinfo_return_fw_changed, h.firmwareBefore, h.firmwareAfter),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            h.changes?.let { changes ->
+                if (changes.isEmpty()) {
+                    Text(stringResource(R.string.dinfo_return_no_changes), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(stringResource(R.string.dinfo_return_changes, changes.size), style = MaterialTheme.typography.bodyMedium)
+                    changes.take(16).forEach { c ->
+                        Text(
+                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: "—"} → ${c.after ?: "—"}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
+                    }
+                }
+            }
+            h.restoredCount?.let { Text(stringResource(R.string.dinfo_return_restored, it), style = MaterialTheme.typography.bodyMedium) }
+            h.restoreFailures.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            h.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (h.restorableSettings > 0) {
+                    Button(onClick = actions::onRestoreSettings, enabled = !h.restoring) {
+                        Text(stringResource(R.string.dinfo_return_restore, h.restorableSettings))
+                    }
+                }
+                if (h.restorableCalibration > 0) {
+                    FilledTonalButton(onClick = { confirmCalibration = true }, enabled = !h.restoring) {
+                        Text(stringResource(R.string.dinfo_return_restore_calibration))
+                    }
+                }
+                if (h.restoring) LoadingIndicator(Modifier.size(32.dp))
+                TextButton(onClick = actions::onDismissHandOff) { Text(stringResource(R.string.dinfo_return_done)) }
+            }
+        }
+    }
+    if (confirmCalibration) {
+        AlertDialog(
+            onDismissRequest = { confirmCalibration = false },
+            icon = { Icon(Icons.Filled.WarningAmber, null) },
+            title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
+            text = { Text(stringResource(R.string.dinfo_return_calibration_text)) },
+            confirmButton = {
+                Button(onClick = { confirmCalibration = false; actions.onRestoreCalibration() }) {
+                    Text(stringResource(R.string.dinfo_return_calibration_confirm))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmCalibration = false }) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
+        )
     }
 }
 

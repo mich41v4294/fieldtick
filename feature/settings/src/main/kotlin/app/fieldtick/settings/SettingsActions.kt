@@ -101,6 +101,8 @@ interface DeviceActions {
     fun onUseSimulator() {}
     fun onAssociateCompanion() {}
     fun onOpenDiagnostics() {}
+    /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
+    fun onOpenDetectorDetails() {}
 }
 
 /** Diagnostics screen side effects. */

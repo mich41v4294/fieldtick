@@ -14,7 +14,13 @@ import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.Sample
-import app.fieldtick.protocol.RadiacodeTransport
+import app.fieldtick.detector.DetectorTransport
+import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.InboundPacket
+import app.fieldtick.detector.TransportEvent
+import app.fieldtick.detector.radiacode.RadiacodeDriver
+import app.fieldtick.detector.radiacode.SimulatorDriver
+import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
@@ -138,12 +144,16 @@ class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
     override suspend fun startRecording(
         serial: String, model: String, firmware: String, isPrivate: Boolean,
         backgroundCps: Double?, backgroundMicroSvH: Double?, backgroundCapturedAt: Long?,
-    ): RecorderPort = FakeRecorder(recorders.size + 1L).also { recorders += it }
+        deviceDriver: String, deviceKey: String, firmwareBuild: String?,
+    ): RecorderPort = FakeRecorder(recorders.size + 1L).also { recorders += it; recordedKeys += deviceKey }
+    /** Storage keys recordings were started with. */
+    val recordedKeys = mutableListOf<String>()
     override suspend fun createFind(find: Find): Long { finds += find.copy(id = finds.size + 1L); return finds.size.toLong() }
     override suspend fun saveRock(rock: RockMeasurement): Long { rocks += rock.copy(id = rocks.size + 1L); return rocks.size.toLong() }
     override suspend fun updateRock(rock: RockMeasurement) { rocks[rocks.indexOfFirst { it.id == rock.id }] = rock }
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long { spectra += spectrum.copy(id = spectra.size + 1L); return spectra.size.toLong() }
-    override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = spectra.lastOrNull { it.isBackground && it.deviceSerial == serial }
+    override suspend fun latestBackgroundSpectrum(deviceKey: String): SpectrumSnapshot? =
+        spectra.lastOrNull { it.isBackground && it.deviceKey.ifBlank { it.deviceSerial } == deviceKey }
     val backgroundChanges = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override val backgroundSpectraChanges: Flow<Any?> get() = backgroundChanges
 }
@@ -158,14 +168,26 @@ class FakeBattery : PhoneBatteryPort {
     override val battery: StateFlow<PhoneBattery?> = MutableStateFlow(PhoneBattery(80, false))
 }
 
-/** A transport that can be "unplugged": requests vanish (no reply), like a detector out of range. */
-class PausableTransport(private val inner: RadiacodeTransport) : RadiacodeTransport {
+/**
+ * A link that can be "unplugged": requests vanish (no reply), like a detector out of range. Wraps the simulator
+ * driver's loopback, so the real driver ([app.fieldtick.detector.radiacode.RadiacodeConnection]) talks the byte
+ * protocol to [SimulatedRadiacode]. Reused across reconnects (its state survives them).
+ */
+class PausableTransport(private val inner: DetectorTransport) : DetectorTransport {
+    constructor(sim: SimulatedRadiacode) : this(SimulatorDriver().newTransport(sim))
     @Volatile var unplugged = false
     /** Delays every request this long (a slow link): a bulk read then starves polling. */
     @Volatile var replyDelayMs = 0L
-    override suspend fun write(chunk: ByteArray) {
+    override val profile get() = inner.profile
+    override val mtu: Int get() = inner.mtu
+    override fun setInboundHandler(handler: (InboundPacket) -> Unit) = inner.setInboundHandler(handler)
+    override fun setLinkListener(listener: (TransportEvent) -> Unit) = inner.setLinkListener(listener)
+    override suspend fun write(data: ByteArray, characteristic: java.util.UUID) {
         if (replyDelayMs > 0) kotlinx.coroutines.delay(replyDelayMs)
-        if (!unplugged) inner.write(chunk)
+        if (!unplugged) inner.write(data, characteristic)
     }
-    override fun setNotificationHandler(handler: (ByteArray) -> Unit) = inner.setNotificationHandler(handler)
+    override suspend fun readRssi(): Int? = inner.readRssi()
 }
+
+/** The drivers the engine tests connect through (the app's registry minus the placeholder ScintiCore). */
+fun testDrivers(): DriverRegistry = DriverRegistry(listOf(RadiacodeDriver(), SimulatorDriver()))

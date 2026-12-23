@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
         if (s.isRunning && (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD)) {
             app.graph.commands.enableAudio()
         }
+        // Back from the detector vendor's app (firmware update): reconnect, re-read versions and settings, show the diff.
+        if (granted(Manifest.permission.BLUETOOTH_CONNECT)) runCatching { app.graph.handOff.onAppResumed() }
     }
 
     override fun onNewIntent(intent: Intent) {

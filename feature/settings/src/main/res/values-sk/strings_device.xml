@@ -7,8 +7,8 @@
     <string name="device_sync_time">Synchronizovať čas</string>
     <string name="device_working">Prebieha…</string>
 
-    <string name="device_pair_title">Spáruj svoj RadiaCode</string>
-    <string name="device_pair_body">Zapni detektor a drž ho blízko telefónu. Najprv zatvor oficiálnu aplikáciu RadiaCode: detektor prijme len jedno spojenie.</string>
+    <string name="device_pair_title">Spáruj svoj detektor</string>
+    <string name="device_pair_body">Zapni detektor a drž ho blízko telefónu. Najprv zatvor oficiálnu aplikáciu výrobcu detektora: detektor prijme len jedno spojenie.</string>
     <string name="device_scanning">Hľadajú sa detektory…</string>
     <string name="device_scan">Hľadať</string>
     <string name="device_stop_scan">Zastaviť</string>
@@ -79,7 +79,7 @@
 
     <string name="device_connection_header">Spojenie</string>
     <string name="device_release">Uvoľniť detektor</string>
-    <string name="device_release_summary">Odpojí sa, aby sa mohla pripojiť oficiálna aplikácia RadiaCode</string>
+    <string name="device_release_summary">Odpojí sa, aby sa mohla pripojiť iná aplikácia (napr. výrobcu)</string>
     <string name="device_release_q">Uvoľniť detektor?</string>
     <string name="device_release_text">FieldTick sa odpojí a zostane odpojený, kým neťukneš na Znova pripojiť. Dovtedy nebudú chodiť žiadne alarmy z telefónu ani hodiniek; vlastné alarmy detektora fungujú ďalej.</string>
     <string name="device_reconnect">Znova pripojiť</string>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_details">Podrobnosti o detektore</string>
+    <string name="device_details_summary">Identita, firmvér a aktualizácie, diagnostika, registre</string>
+    <string name="device_handoff_title">Späť z aplikácie výrobcu</string>
+    <string name="device_handoff_body">Firmvér alebo nastavenia detektora sa zmenili. Skontroluj ich a obnov svoje nastavenia v Podrobnostiach o detektore.</string>
+    <string name="device_handoff_action">Skontrolovať</string>
+    <string name="device_dose_derived_title">Odhadovaný dávkový príkon</string>
+    <string name="device_dose_derived_body">Tento detektor hlási len impulzy. FieldTick odhaduje µSv/h z početnosti a citlivosti detektora na Cs-137, takže dávkové príkony ber ako približné.</string>
+</resources>

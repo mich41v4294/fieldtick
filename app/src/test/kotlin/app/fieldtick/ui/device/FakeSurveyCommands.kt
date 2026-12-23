@@ -1,9 +1,9 @@
 package app.fieldtick.ui.device
 
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.engine.DeviceAlarmRegisters
+import app.fieldtick.engine.DeviceAlarmState
 import app.fieldtick.engine.SurveyCommands
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.engine.Spectrum
 import app.fieldtick.session.Target
 import app.fieldtick.ui.connect.CompanionPort
 import app.fieldtick.ui.connect.DetectorMemory
@@ -17,7 +17,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 class FakeSurveyCommands : SurveyCommands {
     val calls = mutableListOf<String>()
     var result: Result<Unit> = Result.success(Unit)
-    var registers: Result<DeviceAlarmRegisters> = Result.success(DeviceAlarmRegisters(soundOn = 1, vibroOn = 1, backupAlarmsWritten = true))
+    var registers: Result<DeviceAlarmState> = Result.success(
+        DeviceAlarmState(app.fieldtick.detector.DeviceAlarmSettings(soundOn = true, vibrationOn = true), backupAlarmsWritten = true),
+    )
+    /** Answers of [executeDetector] by command class; missing = failure. */
+    val detectorAnswers = mutableMapOf<Class<*>, Any>()
     var gate: CompletableDeferred<Unit>? = null
     var pingRtt: Long? = 42
     var saved: Target? = null
@@ -58,7 +62,13 @@ class FakeSurveyCommands : SurveyCommands {
     override suspend fun setDeviceDisplay(brightness: Int?, autoOffS: Int?): Result<Unit> = answer("display:$brightness:$autoOffS")
     override suspend fun setDeviceSound(on: Boolean): Result<Unit> = answer("sound:$on")
     override suspend fun setDeviceVibration(on: Boolean): Result<Unit> = answer("vibration:$on")
-    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmRegisters> { calls += "writeDeviceAlarms"; gate?.await(); return registers }
+    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmState> { calls += "writeDeviceAlarms"; gate?.await(); return registers }
+    @Suppress("UNCHECKED_CAST")
+    override suspend fun <R> executeDetector(command: app.fieldtick.detector.DetectorCommand<R>): Result<R> {
+        calls += "execute ${command.name}"
+        val a = detectorAnswers[command.javaClass] ?: return Result.failure(IllegalStateException("${command.name}: no answer"))
+        return if (a is Throwable) Result.failure(a) else Result.success(a as R)
+    }
     override suspend fun pingWatch(): Long? { calls += "ping"; return pingRtt }
 }
 

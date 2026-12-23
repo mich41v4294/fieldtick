@@ -77,8 +77,6 @@ import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.DeviceSignal
-import app.fieldtick.settings.logic.DisplayBrightness
-import app.fieldtick.settings.logic.DisplayOffTime
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.SignalQuality
 import kotlin.math.roundToInt
@@ -125,6 +123,27 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
 
         block("hero", topPadding = false) { DeviceHeroCard(state, actions) }
 
+        if (state.handOffReview) {
+            block("handoff") {
+                NoticeCard(
+                    NoticeKind.WARNING,
+                    title = stringResource(R.string.device_handoff_title),
+                    body = stringResource(R.string.device_handoff_body),
+                    icon = Icons.Outlined.SettingsBackupRestore,
+                    actions = { TextButton(onClick = actions::onOpenDetectorDetails) { Text(stringResource(R.string.device_handoff_action)) } },
+                )
+            }
+        }
+        if (state.doseRateDerived) {
+            block("derived") {
+                NoticeCard(
+                    NoticeKind.INFO,
+                    title = stringResource(R.string.device_dose_derived_title),
+                    body = stringResource(R.string.device_dose_derived_body),
+                )
+            }
+        }
+
         if (state.companionSupported && !state.companionAssociated) {
             block("cdm") {
                 NoticeCard(
@@ -167,24 +186,25 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             }
         }
 
-        group("display", header = { stringResource(R.string.device_display_header) }, footer = { stringResource(R.string.device_readback_footer) }) {
+        val f = state.features
+        if (f.display) group("display", header = { stringResource(R.string.device_display_header) }, footer = { stringResource(R.string.device_readback_footer) }) {
             val c = state.controls
-            row {
+            f.brightnessLevels?.let { levels -> row {
                 val unknown = stringResource(R.string.value_unknown)
                 SliderRow(
                     it, stringResource(R.string.device_brightness),
-                    value = (c.brightness ?: 5).toFloat(),
-                    valueRange = DisplayBrightness.MIN.toFloat()..DisplayBrightness.MAX.toFloat(), steps = DisplayBrightness.MAX - DisplayBrightness.MIN - 1,
+                    value = (c.brightness ?: ((levels.first + levels.last) / 2)).toFloat(),
+                    valueRange = levels.first.toFloat()..levels.last.toFloat(), steps = (levels.last - levels.first - 1).coerceAtLeast(0),
                     onValueChangeFinished = { v -> actions.onBrightnessChange(v.roundToInt()) },
-                    valueLabel = { v -> if (c.brightness == null) unknown else "${v.roundToInt()} / ${DisplayBrightness.MAX}" },
+                    valueLabel = { v -> if (c.brightness == null) unknown else "${v.roundToInt()} / ${levels.last}" },
                     enabled = idle && c.brightness != null,
                     leading = { RowIcon(Icons.Outlined.BrightnessMedium) },
                 )
-            }
-            row {
+            } }
+            if (f.displayOffChoices.isNotEmpty()) row {
                 ChoiceRow(
                     it, stringResource(R.string.device_display_off),
-                    options = DisplayOffTime.choicesSeconds,
+                    options = f.displayOffChoices,
                     selected = c.displayOffSeconds ?: -1,
                     onSelect = actions::onDisplayOffChange,
                     label = { s -> stringResource(R.string.unit_seconds_short, s) },
@@ -194,23 +214,23 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             }
         }
 
-        group("sound", header = { stringResource(R.string.device_sound_header) }) {
+        if (f.sound || f.vibration || f.alertSources) group("sound", header = { stringResource(R.string.device_sound_header) }) {
             val c = state.controls
-            row {
+            if (f.sound) row {
                 SwitchRow(
                     it, stringResource(R.string.device_sound), c.soundOn == true, actions::onDeviceSoundChange,
                     summary = if (c.soundOn == null) stringResource(R.string.device_not_read) else null,
                     enabled = idle && c.soundOn != null, leading = { RowIcon(Icons.Outlined.MusicNote) },
                 )
             }
-            row {
+            if (f.vibration) row {
                 SwitchRow(
                     it, stringResource(R.string.device_vibration), c.vibrationOn == true, actions::onDeviceVibrationChange,
                     summary = if (c.vibrationOn == null) stringResource(R.string.device_not_read) else null,
                     enabled = idle && c.vibrationOn != null, leading = { RowIcon(Icons.Outlined.Vibration) },
                 )
             }
-            row {
+            if (f.alertSources && f.deviceAlarms) row {
                 val recommended = c.soundSignals == DeviceSignal.ALARMS_ONLY &&
                     (c.vibrationSignals == null || c.vibrationSignals == DeviceSignal.ALARMS_ONLY)
                 ContentRow(
@@ -233,7 +253,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     trailing = if (state.busy == DeviceCommand.WRITE_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 ) { Text(stringResource(R.string.device_masks)) }
             }
-            row {
+            if (f.deviceAlarms) row {
                 NavRow(
                     it, stringResource(R.string.device_read_settings), onClick = actions::onReadDeviceSettings,
                     summary = stringResource(R.string.device_read_settings_summary),
@@ -243,8 +263,8 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             }
         }
 
-        group("reset", header = { stringResource(R.string.device_reset_header) }) {
-            row {
+        if (f.doseReset || f.spectrumReset) group("reset", header = { stringResource(R.string.device_reset_header) }) {
+            if (f.doseReset) row {
                 NavRow(
                     it, stringResource(R.string.device_reset_dose), onClick = { confirm = DeviceConfirm.RESET_DOSE },
                     summary = stringResource(R.string.device_reset_dose_summary), leading = { RowIcon(Icons.Outlined.RestartAlt) },
@@ -252,7 +272,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 )
             }
-            row {
+            if (f.spectrumReset) row {
                 NavRow(
                     it, stringResource(R.string.device_reset_spectrum), onClick = { confirm = DeviceConfirm.RESET_SPECTRUM },
                     summary = stringResource(R.string.device_reset_spectrum_summary), leading = { RowIcon(Icons.Outlined.Science) },
@@ -271,6 +291,12 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             id.bootloader?.let { boot -> row { StatRow(it, null, stringResource(R.string.device_bootloader), boot) } }
             id.configSource?.let { src -> row { StatRow(it, null, stringResource(R.string.device_config_source), src, stringResource(R.string.device_config_source_summary)) } }
             id.address?.let { addr -> row { StatRow(it, null, stringResource(R.string.device_address), addr) } }
+            if (f.details) row {
+                NavRow(
+                    it, stringResource(R.string.device_details), onClick = actions::onOpenDetectorDetails,
+                    summary = stringResource(R.string.device_details_summary), leading = { RowIcon(Icons.Outlined.Memory) },
+                )
+            }
         }
 
         group("connection", header = { stringResource(R.string.device_connection_header) }) {
@@ -360,7 +386,10 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
                         id.model + if (state.simulated) " · " + stringResource(R.string.device_simulated) else "",
                         style = MaterialTheme.typography.headlineSmall,
                     )
-                    Text(linkStateLabel(state.link), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        listOfNotNull(state.vendor, linkStateLabel(state.link)).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             Spacer(Modifier.size(12.dp))
@@ -377,15 +406,19 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
             }
             Spacer(Modifier.size(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(onClick = actions::onLocator, enabled = connected && state.busy == null) {
-                    Icon(Icons.Outlined.Campaign, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.device_locator))
+                if (state.features.locator) {
+                    Button(onClick = actions::onLocator, enabled = connected && state.busy == null) {
+                        Icon(Icons.Outlined.Campaign, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.device_locator))
+                    }
                 }
-                FilledTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
-                    Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.device_sync_time))
+                if (state.features.timeSync) {
+                    FilledTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
+                        Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.device_sync_time))
+                    }
                 }
             }
             val busy = state.busy

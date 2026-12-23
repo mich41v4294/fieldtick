@@ -8,38 +8,62 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
-import app.fieldtick.protocol.ProtocolException
-import app.fieldtick.protocol.RadiacodeGatt
-import app.fieldtick.protocol.RadiacodeTransport
+import app.fieldtick.detector.Bonding
+import app.fieldtick.detector.CharacteristicRole
+import app.fieldtick.detector.CharacteristicSpec
+import app.fieldtick.detector.DetectorException
+import app.fieldtick.detector.DetectorLinkLostException
+import app.fieldtick.detector.DetectorTransport
+import app.fieldtick.detector.GattProfile
+import app.fieldtick.detector.InboundPacket
+import app.fieldtick.detector.SubscribeMode
+import app.fieldtick.detector.TransportEvent
+import app.fieldtick.detector.WriteType
+import app.fieldtick.detector.splitForWrite
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-class GattException(message: String, val status: Int = -1) : ProtocolException(message)
+/** A GATT operation failed (the link may still be up). */
+open class GattException(message: String, val status: Int = -1) : DetectorException(message)
 
 /**
- * One GATT connection to a RadiaCode. Every GATT operation is serialised and awaited
- * (Android silently drops overlapping operations). Create a new instance per connection attempt;
- * always call [close].
+ * One GATT connection to a detector, driven entirely by the driver's [GattProfile]: service discovery,
+ * required characteristics, bonding, MTU, notify/indicate subscriptions, write type, chunking and pacing.
+ * Every GATT operation is serialised and awaited (Android silently drops overlapping operations); writes
+ * wait for `onCharacteristicWrite` also without response, which paces them like the stack wants.
+ *
+ * Create the [app.fieldtick.detector.DetectorConnection] on this transport *before* [open], so its inbound
+ * handler and link listener are installed when the first notification arrives (push devices notify as soon
+ * as they are subscribed). Create a new instance per connection attempt; always call [close].
  */
 @SuppressLint("MissingPermission") // callers check BLUETOOTH_CONNECT before constructing
 class GattTransport(
     private val context: Context,
     private val device: BluetoothDevice,
+    override val profile: GattProfile,
     private val log: (String) -> Unit,
-) : RadiacodeTransport {
+) : DetectorTransport {
 
     private var gatt: BluetoothGatt? = null
-    private var writeChar: BluetoothGattCharacteristic? = null
+    private val characteristics = HashMap<UUID, BluetoothGattCharacteristic>()
+    private val inboundUuids: Set<UUID> = profile.inboundCharacteristics.mapTo(HashSet()) { it.uuid }
     private val opLock = Mutex()
-    private enum class OpKind { DESCRIPTOR, WRITE, MTU }
+    private enum class OpKind { DESCRIPTOR, WRITE, MTU, READ, RSSI }
     private class PendingOp(val kind: OpKind, val result: CompletableDeferred<Int> = CompletableDeferred())
     private val pendingOp = AtomicReference<PendingOp?>(null)
+    @Volatile private var lastRead: ByteArray? = null
+    @Volatile private var lastRssi: Int? = null
 
     /** Completes the pending op only if it is waiting for this kind of callback. */
     private fun completeOp(kind: OpKind, status: Int) {
@@ -48,15 +72,22 @@ class GattTransport(
     }
     private val connected = CompletableDeferred<Unit>()
     private val servicesDiscovered = CompletableDeferred<Int>()
-    private var notificationHandler: (ByteArray) -> Unit = {}
+    @Volatile private var inbound: (InboundPacket) -> Unit = {}
+    @Volatile private var linkListener: (TransportEvent) -> Unit = {}
+    private val linkReported = AtomicBoolean(false)
 
     /** Completes with the GATT status when the link drops (or [close] is called). */
     val disconnected = CompletableDeferred<Int>()
 
-    @Volatile var mtu: Int = 23
+    @Volatile override var mtu: Int = 23
         private set
 
-    override fun setNotificationHandler(handler: (ByteArray) -> Unit) { notificationHandler = handler }
+    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
+    override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
+
+    private fun reportDisconnected(reason: String, status: Int?) {
+        if (linkReported.compareAndSet(false, true)) runCatching { linkListener(TransportEvent.Disconnected(reason, status)) }
+    }
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
@@ -69,6 +100,7 @@ class GattTransport(
                 servicesDiscovered.completeExceptionally(err)
                 pendingOp.getAndSet(null)?.result?.completeExceptionally(err)
                 disconnected.complete(status)
+                reportDisconnected("GATT disconnected (status $status)", status)
             }
         }
 
@@ -82,71 +114,142 @@ class GattTransport(
             completeOp(OpKind.WRITE, status)
         }
 
+        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            lastRead = value.copyOf()
+            completeOp(OpKind.READ, status)
+        }
+
+        @Deprecated("Pre-API 33 callback")
+        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                lastRead = c.value?.copyOf()
+                completeOp(OpKind.READ, status)
+            }
+        }
+
+        override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) lastRssi = rssi
+            completeOp(OpKind.RSSI, status)
+        }
+
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
-            if (status == BluetoothGatt.GATT_SUCCESS) this@GattTransport.mtu = mtu
+            if (status == BluetoothGatt.GATT_SUCCESS && mtu != this@GattTransport.mtu) {
+                this@GattTransport.mtu = mtu
+                runCatching { linkListener(TransportEvent.MtuChanged(mtu)) }
+            }
             // May also be triggered by the peer/stack (Android 14+ negotiates automatically).
             completeOp(OpKind.MTU, status)
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            if (c.uuid == RadiacodeGatt.NOTIFY_CHAR) notificationHandler(value.copyOf())
+            if (c.uuid in inboundUuids) inbound(InboundPacket(c.uuid, value.copyOf()))
         }
 
         @Deprecated("Pre-API 33 callback")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && c.uuid == RadiacodeGatt.NOTIFY_CHAR) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && c.uuid in inboundUuids) {
                 @Suppress("DEPRECATION")
-                notificationHandler(c.value?.copyOf() ?: return)
+                inbound(InboundPacket(c.uuid, c.value?.copyOf() ?: return))
             }
         }
     }
 
     /**
-     * Connects, discovers the RadiaCode service and enables notifications.
+     * Connects, bonds if the profile demands it, discovers [GattProfile.serviceUuid], resolves the profile's
+     * characteristics, requests the MTU and subscribes to every inbound characteristic.
      *
      * @param autoConnect use the stack's background connection (`autoConnect = true`): slower to
      *   establish but keeps trying while the detector is out of range or not advertising, and
      *   avoids the status-133 storms some stacks produce on repeated direct connects. Used after
      *   repeated direct-connect failures.
      */
-    suspend fun open(timeoutMs: Long = 20_000, requestMtu: Int = 0, autoConnect: Boolean = false) {
+    suspend fun open(timeoutMs: Long = 20_000, autoConnect: Boolean = false) {
         val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
         gatt = g
         withTimeoutOrNull(timeoutMs) { connected.await() }
             ?: throw GattException(if (autoConnect) "background connect timed out" else "connect timed out")
+        if (profile.bonding != Bonding.NONE) ensureBonded()
         // Give the stack a moment before discovery; avoids sporadic status 129/133 on some phones.
         delay(300)
         if (!g.discoverServices()) throw GattException("discoverServices refused")
         val st = withTimeoutOrNull(10_000) { servicesDiscovered.await() } ?: throw GattException("service discovery timed out")
         if (st != BluetoothGatt.GATT_SUCCESS) throw GattException("service discovery failed", st)
-        val service = g.getService(RadiacodeGatt.SERVICE) ?: throw GattException("RadiaCode service not found")
-        writeChar = service.getCharacteristic(RadiacodeGatt.WRITE_CHAR) ?: throw GattException("write characteristic missing")
-        val notify = service.getCharacteristic(RadiacodeGatt.NOTIFY_CHAR) ?: throw GattException("notify characteristic missing")
-
-        if (requestMtu > 23) {
-            val s = op("mtu", OpKind.MTU) { g.requestMtu(requestMtu) }
-            log("MTU request $requestMtu → status $s, mtu=$mtu")
+        val service = g.getService(profile.serviceUuid) ?: throw GattException("${profile.name} service not found")
+        for (spec in profile.characteristics) {
+            val c = service.getCharacteristic(spec.uuid)
+            if (c == null) {
+                if (spec.required) throw GattException("${spec.label.ifBlank { "characteristic" }} ${spec.uuid} missing")
+                continue
+            }
+            characteristics[spec.uuid] = c
         }
-        if (!g.setCharacteristicNotification(notify, true)) throw GattException("setCharacteristicNotification failed")
-        val cccd = notify.getDescriptor(RadiacodeGatt.CCCD) ?: throw GattException("CCCD missing")
-        val enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+        for ((svc, specs) in profile.extraServices) {
+            val s = g.getService(svc) ?: continue
+            specs.forEach { spec -> s.getCharacteristic(spec.uuid)?.let { characteristics[spec.uuid] = it } }
+        }
+
+        if (profile.preferredMtu > 23) {
+            val s = op("mtu", OpKind.MTU) { g.requestMtu(profile.preferredMtu) }
+            log("MTU request ${profile.preferredMtu} → status $s, mtu=$mtu")
+        }
+        for (spec in profile.inboundCharacteristics) {
+            val c = characteristics[spec.uuid] ?: continue
+            subscribe(g, c, spec)
+        }
+        if (profile.highConnectionPriority) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        log("GATT ready (${profile.name}, mtu=$mtu)")
+    }
+
+    private suspend fun subscribe(g: BluetoothGatt, c: BluetoothGattCharacteristic, spec: CharacteristicSpec) {
+        if (!g.setCharacteristicNotification(c, true)) throw GattException("setCharacteristicNotification failed")
+        val cccd = c.getDescriptor(GattProfile.CCCD) ?: throw GattException("CCCD missing on ${spec.uuid}")
+        val value = if (spec.subscribe == SubscribeMode.INDICATE) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+        else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
         val status = op("cccd", OpKind.DESCRIPTOR) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                g.writeDescriptor(cccd, enable) == BluetoothStatusCodes.SUCCESS
+                g.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
             } else {
                 @Suppress("DEPRECATION")
-                run { cccd.value = enable; g.writeDescriptor(cccd) }
+                run { cccd.value = value; g.writeDescriptor(cccd) }
             }
         }
-        if (status != BluetoothGatt.GATT_SUCCESS) throw GattException("enabling notifications failed", status)
-        g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-        log("GATT ready (mtu=$mtu)")
+        if (status != BluetoothGatt.GATT_SUCCESS) throw GattException("enabling ${spec.subscribe?.name?.lowercase()} failed", status)
+    }
+
+    /** Creates the bond the profile requires (the system shows its pairing dialog for passkeys) and waits for it. */
+    private suspend fun ensureBonded() {
+        if (device.bondState == BluetoothDevice.BOND_BONDED) return
+        val bonded = CompletableDeferred<Boolean>()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                if (d?.address != device.address) return
+                when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
+                    BluetoothDevice.BOND_BONDED -> bonded.complete(true)
+                    BluetoothDevice.BOND_NONE -> bonded.complete(false)
+                }
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), Context.RECEIVER_EXPORTED)
+        try {
+            log("bonding (${profile.bonding})")
+            if (device.bondState != BluetoothDevice.BOND_BONDING && !device.createBond()) throw GattException("createBond refused")
+            val ok = withTimeoutOrNull(BOND_TIMEOUT_MS) { bonded.await() } ?: throw GattException("bonding timed out")
+            if (!ok) throw GattException("bonding rejected")
+        } finally {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
     }
 
     /** Runs one GATT operation and waits for its callback status. */
     private suspend fun op(name: String, kind: OpKind, timeoutMs: Long = 5_000, start: () -> Boolean): Int = opLock.withLock {
-        if (disconnected.isCompleted) throw GattException("$name: not connected")
+        if (disconnected.isCompleted) throw DetectorLinkLostException("$name: not connected")
         val p = PendingOp(kind)
         pendingOp.set(p)
         try {
@@ -162,19 +265,43 @@ class GattTransport(
         }
     }
 
-    override suspend fun write(chunk: ByteArray) {
+    override suspend fun write(data: ByteArray, characteristic: UUID) {
+        if (disconnected.isCompleted) throw DetectorLinkLostException("write: link lost")
         val g = gatt ?: throw GattException("not open")
-        val c = writeChar ?: throw GattException("not open")
-        val type = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        val status = op("write", OpKind.WRITE) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                g.writeCharacteristic(c, chunk, type) == BluetoothStatusCodes.SUCCESS
-            } else {
-                @Suppress("DEPRECATION")
-                run { c.writeType = type; c.value = chunk; g.writeCharacteristic(c) }
+        val spec = profile.spec(characteristic)
+        if (spec == null || CharacteristicRole.WRITE !in spec.roles) throw GattException("$characteristic is not writable")
+        val c = characteristics[characteristic] ?: throw GattException("$characteristic not resolved")
+        val type = if (spec.writeType == WriteType.WITH_RESPONSE) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        val chunks = splitForWrite(data, profile.chunking, mtu)
+        chunks.forEachIndexed { i, chunk ->
+            if (i > 0 && profile.interChunkDelayMs > 0) delay(profile.interChunkDelayMs)
+            val status = op("write", OpKind.WRITE) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    g.writeCharacteristic(c, chunk, type) == BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    run { c.writeType = type; c.value = chunk; g.writeCharacteristic(c) }
+                }
             }
+            if (status != BluetoothGatt.GATT_SUCCESS) throw GattException("write failed", status)
         }
-        if (status != BluetoothGatt.GATT_SUCCESS) throw GattException("write failed", status)
+    }
+
+    override suspend fun read(characteristic: UUID): ByteArray {
+        val g = gatt ?: throw GattException("not open")
+        val c = characteristics[characteristic] ?: throw GattException("$characteristic not available")
+        lastRead = null
+        @Suppress("DEPRECATION")
+        val status = op("read", OpKind.READ) { g.readCharacteristic(c) }
+        if (status != BluetoothGatt.GATT_SUCCESS) throw GattException("read failed", status)
+        return lastRead ?: ByteArray(0)
+    }
+
+    override suspend fun readRssi(): Int? {
+        val g = gatt ?: return null
+        return runCatching { op("rssi", OpKind.RSSI, timeoutMs = 2_000) { g.readRemoteRssi() } }
+            .getOrNull()?.takeIf { it == BluetoothGatt.GATT_SUCCESS }?.let { lastRssi }
     }
 
     fun close() {
@@ -184,7 +311,12 @@ class GattTransport(
             runCatching { g.disconnect() }
             runCatching { g.close() }
         }
-        pendingOp.getAndSet(null)?.result?.completeExceptionally(GattException("closed"))
+        pendingOp.getAndSet(null)?.result?.completeExceptionally(DetectorLinkLostException("closed"))
         disconnected.complete(-1)
+        reportDisconnected("closed", null)
+    }
+
+    private companion object {
+        const val BOND_TIMEOUT_MS = 60_000L
     }
 }

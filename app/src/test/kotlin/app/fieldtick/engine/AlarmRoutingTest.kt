@@ -1,14 +1,17 @@
 package app.fieldtick.engine
 
+import app.fieldtick.detector.AlertSource
+import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DeviceAlarmSettings
+import app.fieldtick.detector.NoticeKind
+import app.fieldtick.detector.DeviceAlarmKind as DetectorAlarmKind
 import app.fieldtick.alarms.AlarmEvent
 import app.fieldtick.alarms.AlarmEventType
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.alarms.DeviceAlarmKind
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.model.AlarmLevel
-import app.fieldtick.protocol.ChannelId
 import app.fieldtick.model.AlarmConfig
-import app.fieldtick.protocol.DataRecord
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -65,12 +68,20 @@ class AlarmRoutingTest {
 
     @Test
     fun deviceEventsAreMappedWithUnits() {
-        val e = DataRecord.Event(1, 0, 9, 0b1100, 0, mapOf(ChannelId.DOSE_RATE to 1.5e-4))
+        val e = DetectorEvent.DeviceAlarm(1, 0, DetectorAlarmKind.DOSE_RATE, 1, value = 1.5, vendorCode = 9)
         val d = AlarmRouting.deviceAlarm(e)!!
         assertThat(d.kind).isEqualTo(DeviceAlarmKind.DOSE_RATE_ALARM1)
         assertThat(d.value!!).isWithin(1e-9).of(1.5)
+        assertThat(AlarmRouting.deviceAlarm(e.copy(level = DetectorEvent.DeviceAlarm.OUT_OF_SCALE))!!.kind).isEqualTo(DeviceAlarmKind.DOSE_RATE_OFFSCALE)
+        assertThat(AlarmRouting.deviceAlarm(e.copy(kind = DetectorAlarmKind.COUNT_RATE, level = 2))!!.kind).isEqualTo(DeviceAlarmKind.COUNT_RATE_ALARM2)
+        assertThat(AlarmRouting.deviceAlarm(e.copy(kind = DetectorAlarmKind.BATTERY, level = 0))!!.kind).isEqualTo(DeviceAlarmKind.BATTERY_EMPTY_ALARM)
+        // Dose alarms carry no rate value.
+        assertThat(AlarmRouting.deviceAlarm(e.copy(kind = DetectorAlarmKind.DOSE))!!.value).isNull()
+        // A low-battery shutdown notice is an alarm (DEVICE_BATTERY), as before the driver layer.
+        assertThat(AlarmRouting.deviceAlarm(DetectorEvent.DeviceNotice(1, 0, NoticeKind.LOW_BATTERY_SHUTDOWN, 2))!!.kind)
+            .isEqualTo(DeviceAlarmKind.LOW_BATTERY_SHUTDOWN)
         // Charging is not an alarm.
-        assertThat(AlarmRouting.deviceAlarm(DataRecord.Event(2, 0, 7, 0, 0, emptyMap()))).isNull()
+        assertThat(AlarmRouting.deviceAlarm(DetectorEvent.DeviceNotice(2, 0, NoticeKind.CHARGE_START, 7))).isNull()
     }
 
     @Test
@@ -93,14 +104,30 @@ class AlarmRoutingTest {
     fun deviceAlarmLevelsFollowTheRegisterValues() {
         val cfg = AlarmConfig() // 1 / 10 / 100 µSv/h
         // What the app writes: DR_LEV1 = 100 µR/h (1 µSv/h), DR_LEV2 = 1000 µR/h (10 µSv/h).
-        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmRegisters(doseRateLevel1MicroRH = 100, doseRateLevel2MicroRH = 1_000), cfg))
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(levels(1.0, 10.0), cfg))
             .containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.NOTICE, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.WARNING)
         // Registers set by the user to 10 / 100 µSv/h in the official app.
-        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmRegisters(doseRateLevel1MicroRH = 1_000, doseRateLevel2MicroRH = 10_000), cfg))
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(levels(10.0, 100.0), cfg))
             .containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.WARNING, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.DANGER)
         // Unknown registers: the alarm engine's default mapping.
         assertThat(SurveyEngine.deviceAlarmLevelsFor(null, cfg)).isNull()
-        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmRegisters(), cfg)).isNull()
+        assertThat(SurveyEngine.deviceAlarmLevelsFor(DeviceAlarmState(), cfg)).isNull()
+    }
+
+    private fun levels(l1: Double, l2: Double) = DeviceAlarmState(DeviceAlarmSettings(doseRateLevelsMicroSvH = listOf(l1, l2)))
+
+    @Test
+    fun backupAlarmSettingsAreClicksOffAlarmsOnAtTheAppThresholds() {
+        val t = SurveyEngine.backupAlarmSettings(AlarmConfig(doseRateNotice = 1.0, doseRateWarning = 10.0, doseRateDanger = 100.0), levels = 2)
+        assertThat(t.doseRateLevelsMicroSvH).containsExactly(1.0, 10.0).inOrder()
+        assertThat(t.soundSources).doesNotContain(AlertSource.CLICKS)
+        assertThat(t.soundSources).doesNotContain(AlertSource.BUTTONS)
+        assertThat(t.soundSources).contains(AlertSource.DOSE_RATE_ALARM_1)
+        assertThat(t.vibrationSources).doesNotContain(AlertSource.CLICKS)
+        assertThat(t.soundOn).isTrue()
+        assertThat(t.vibrationOn).isTrue()
+        // A detector with one level gets the NOTICE threshold only.
+        assertThat(SurveyEngine.backupAlarmSettings(AlarmConfig(), levels = 1).doseRateLevelsMicroSvH).hasSize(1)
     }
 
     @Test

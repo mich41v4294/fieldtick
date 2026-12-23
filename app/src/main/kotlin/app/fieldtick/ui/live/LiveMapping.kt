@@ -34,6 +34,7 @@ import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.Target
+import app.fieldtick.session.isSimulated
 import app.fieldtick.signal.RockPhase as SignalRockPhase
 
 /** Localised texts the Live mapping needs (resources in the app; a fake in tests). */
@@ -100,6 +101,7 @@ object LiveMapping {
                 trend = r.trend,
                 intensity = r.intensity.takeIf { it.isFinite() }?.coerceIn(0f, 1f),
                 hotspot = r.hotspotActive,
+                doseRateEstimated = s.device?.doseRateDerived == true,
             )
         }
         val staleAfter = settings.alarm.noDataWarnMs.coerceIn(1_000L, MAX_STALE_MS)
@@ -109,7 +111,7 @@ object LiveMapping {
             link = LinkUiState(
                 state = linkState,
                 deviceName = deviceName(s, strings),
-                simulator = s.target == Target.Simulator,
+                simulator = s.target?.isSimulated == true,
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,
                 lastDataWallMs = readingUi?.wallMs,
@@ -187,7 +189,7 @@ object LiveMapping {
         return when {
             d != null && d.serial.isNotBlank() -> if (d.serial.startsWith(d.model)) d.serial else "${d.model} · ${d.serial}"
             s.target is Target.Ble -> (s.target as Target.Ble).name
-            s.target == Target.Simulator -> strings.simulatorName()
+            s.target?.isSimulated == true -> strings.simulatorName()
             else -> null
         }
     }

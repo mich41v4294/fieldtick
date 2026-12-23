@@ -1,5 +1,6 @@
 package app.fieldtick.ui.rock
 
+import app.fieldtick.detector.Capability
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +63,8 @@ private fun factory(app: FieldTickApp, rankText: (Int, Int) -> String) = viewMod
             },
             rankText = rankText,
             reduceMotion = systemReducedMotion(app),
+            // Spectrum steps only for detectors with a spectrometer (unknown capabilities: assume yes).
+            supportsSpectrum = { s -> s.device?.capabilities?.let { Capability.SPECTRUM in it } ?: true },
         )
     }
 }

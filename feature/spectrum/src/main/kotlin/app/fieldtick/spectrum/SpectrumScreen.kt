@@ -191,6 +191,7 @@ private fun subtitle(s: SpectrumUiState): String {
         s.isSnapshot -> s.snapshotWallMs?.let {
             stringResource(R.string.sp_status_saved, Fmt.date(it, stringResource(R.string.sp_date_pattern), LocalConfiguration.current.locales[0]))
         } ?: stringResource(R.string.sp_status_snapshot)
+        s.noSpectrometer -> stringResource(R.string.sp_status_no_spectrometer)
         !s.live -> stringResource(R.string.sp_status_not_connected)
         s.autoRefreshS <= 0 -> stringResource(R.string.sp_status_paused)
         else -> stringResource(R.string.sp_status_live, s.autoRefreshS)

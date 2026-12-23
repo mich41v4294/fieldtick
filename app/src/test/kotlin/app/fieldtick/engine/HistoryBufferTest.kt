@@ -3,7 +3,7 @@ package app.fieldtick.engine
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.Sample
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.engine.Spectrum
 import app.fieldtick.signal.SignalProcessor
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

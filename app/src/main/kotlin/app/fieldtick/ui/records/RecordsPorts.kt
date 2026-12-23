@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
-import app.fieldtick.protocol.Spectrum
+import app.fieldtick.engine.Spectrum
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.sessions.model.FindOrder
 import app.fieldtick.sessions.model.RockOrder

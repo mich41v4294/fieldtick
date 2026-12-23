@@ -112,6 +112,8 @@ data class SpectrumUiState(
     val mode: SpectrumMode = SpectrumMode.LIVE,
     /** [SpectrumMode.SNAPSHOT]: when the snapshot was taken (end of accumulation), epoch ms; null = unknown. */
     val snapshotWallMs: Long? = null,
+    /** The connected detector has no spectrometer (live view unavailable; stored snapshots still open). */
+    val noSpectrometer: Boolean = false,
 ) {
     val isSnapshot: Boolean get() = mode == SpectrumMode.SNAPSHOT
 

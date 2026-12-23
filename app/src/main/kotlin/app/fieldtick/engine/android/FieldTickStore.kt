@@ -47,10 +47,14 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
         backgroundCps: Double?,
         backgroundMicroSvH: Double?,
         backgroundCapturedAt: Long?,
+        deviceDriver: String,
+        deviceKey: String,
+        firmwareBuild: String?,
     ): RecorderPort = Recorder(
         data().sessions.startSession(
             deviceSerial = serial, deviceModel = model, firmware = firmware, isPrivate = isPrivate,
             backgroundCps = backgroundCps, backgroundMicroSvH = backgroundMicroSvH, backgroundCapturedAt = backgroundCapturedAt,
+            deviceDriver = deviceDriver, deviceKey = deviceKey, firmwareBuild = firmwareBuild,
         ),
     )
 
@@ -58,11 +62,11 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
     override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
     override suspend fun updateRock(rock: RockMeasurement) = data().rocks.update(rock)
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data().spectra.save(spectrum)
-    override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = data().spectra.latestBackground(serial)
+    override suspend fun latestBackgroundSpectrum(deviceKey: String): SpectrumSnapshot? = data().spectra.latestBackground(deviceKey)
 
     // Room re-queries on every spectra write; only a change of the background set (id, detector, end time) emits.
     override val backgroundSpectraChanges: Flow<Any?> = flow { emitAll(data().spectra.observeList()) }
-        .map { list -> list.filter { it.isBackground }.map { Triple(it.id, it.deviceSerial, it.endWallMs) }.toSet() }
+        .map { list -> list.filter { it.isBackground }.map { Triple(it.id, it.deviceKey, it.endWallMs) }.toSet() }
         .distinctUntilChanged()
 
     private class Recorder(private val r: SessionRecorder) : RecorderPort {

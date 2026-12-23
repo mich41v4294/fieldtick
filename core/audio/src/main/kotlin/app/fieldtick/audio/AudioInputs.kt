@@ -53,6 +53,12 @@ enum class AlertKind {
     DETECTOR_TEMPERATURE,
     /** An alarm raised by the detector itself (mirrored). */
     DEVICE_ALARM,
+    /** The watch stopped receiving (it can't vibrate alarms). Spoken once per episode. */
+    WATCH_LOST,
+    /** The watch receives, but its independent "phone silent" guard isn't armed. */
+    WATCH_GUARD_OFF,
+    /** The watch link is back after [WATCH_LOST] / [WATCH_GUARD_OFF]. */
+    WATCH_RESTORED,
     /** All alarm conditions cleared. */
     BACK_TO_NORMAL,
 }

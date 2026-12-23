@@ -35,6 +35,8 @@ data class SurveyState(
     val finds: FindsInfo = FindsInfo(),
     val audio: AudioInfo = AudioInfo(),
     val watch: WatchInfo = WatchInfo(),
+    /** Output paths that silently stopped working (audio, watch): see [HealthInfo]. */
+    val health: HealthInfo = HealthInfo(),
     val gps: GpsInfo = GpsInfo(),
     /** Chart history: 1 s buckets, last 30 min, oldest first. */
     val history: List<HistoryPoint> = emptyList(),
@@ -45,6 +47,31 @@ data class SurveyState(
 }
 
 enum class SurveyPhase { IDLE, RUNNING }
+
+/**
+ * Problems with the channels the user relies on while the phone is in the pocket. Each is reported once per
+ * episode (watch buzz or earbud speech) and listed in the ongoing notification while it lasts.
+ */
+data class HealthInfo(
+    val audio: AudioProblem? = null,
+    val watch: WatchProblem? = null,
+)
+
+enum class AudioProblem {
+    /** Started in the background (Android forbids starting audio there): waiting for "Enable audio". */
+    BLOCKED_IN_BACKGROUND,
+    /** Audio was started but its output isn't running (render thread died, track can't be created). */
+    OUTPUT_DEAD,
+    /** The text-to-speech engine failed: spoken alarms can't be heard. */
+    SPEECH_FAILED,
+}
+
+enum class WatchProblem {
+    /** An expected watch received nothing for a while. */
+    NOT_CONNECTED,
+    /** The watch receives, but its independent "phone silent" guard didn't arm. */
+    GUARD_NOT_ARMED,
+}
 
 data class LinkInfo(
     val state: LinkState = LinkState.DISCONNECTED,
@@ -57,6 +84,11 @@ data class LinkInfo(
     val lastError: String? = null,
     /** Time since the last sample, ms (null before the survey started). */
     val dataAgeMs: Long? = null,
+    /**
+     * The latest reading is older than the no-data warning (by its own sample time, independent of the
+     * link watchdog): it must not be presented as a live value.
+     */
+    val readingStale: Boolean = false,
 )
 
 data class DeviceInfo(

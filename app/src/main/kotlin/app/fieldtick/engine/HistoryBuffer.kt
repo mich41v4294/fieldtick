@@ -18,6 +18,8 @@ class HistoryBuffer(private val bucketMs: Long = 1_000, private val maxBuckets: 
         var sumVar = 0.0
         var maxCps = 0.0
         var sumDose = 0.0
+        /** Samples with a known (finite) dose rate; an unknown dose is left out of the mean, not counted as 0. */
+        var nDose = 0
         var ratio: Double? = null
         var sigma: Double? = null
         var alarm = AlarmLevel.NONE
@@ -47,7 +49,10 @@ class HistoryBuffer(private val bucketMs: Long = 1_000, private val maxBuckets: 
         a.sumCps += s.cps
         a.sumVar += s.cpsSigma * s.cpsSigma
         if (s.cps > a.maxCps) a.maxCps = s.cps
-        a.sumDose += s.doseRateMicroSvH
+        if (s.doseRateMicroSvH.isFinite()) {
+            a.sumDose += s.doseRateMicroSvH
+            a.nDose++
+        }
         a.ratio = s.ratio
         a.sigma = s.sigma
         if (alarm > a.alarm) a.alarm = alarm
@@ -66,7 +71,7 @@ class HistoryBuffer(private val bucketMs: Long = 1_000, private val maxBuckets: 
         // Device readings within a second are strongly correlated (filtered); use the mean σ, not σ/√n.
         cpsSigma = sqrt(sumVar / n),
         maxCps = maxCps,
-        doseRateMicroSvH = sumDose / n,
+        doseRateMicroSvH = if (nDose > 0) sumDose / nDose else Double.NaN,
         ratio = ratio,
         sigma = sigma,
         alarm = alarm,

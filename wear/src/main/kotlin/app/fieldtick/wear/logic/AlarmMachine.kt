@@ -9,6 +9,8 @@ data class AlarmSlot(
     val wallMs: Long,
     val raisedElapsed: Long,
     val acked: Boolean = false,
+    /** Watch monotonic time of the acknowledgement (null = not acknowledged, or unknown). */
+    val ackedElapsed: Long? = null,
 )
 
 /**
@@ -68,6 +70,19 @@ object AlarmMachine {
     const val MISMATCH_FRAMES = 2
     /** A repeated message for the same level within this window only updates the text. */
     const val DUPLICATE_MS = 10_000L
+    /**
+     * An acknowledged "phone silent" alarm is a snooze, not an off switch: while the phone stays silent it alerts
+     * again after this long. It is the watch's only independent alarm — one accidental tap must not end it.
+     */
+    const val LOCAL_SNOOZE_MS = 2 * 60_000L
+    /**
+     * The guard gives up only after the phone has been silent this long (the session probably ended out of range
+     * and its final frame never arrived) — with a final, distinct buzz and a notification ([shouldAutoStop]).
+     */
+    const val AUTO_STOP_SILENT_MS = 2 * 60 * 60_000L
+
+    /** The guard should stop itself: the phone has been silent for [silentMs] (see [AUTO_STOP_SILENT_MS]). */
+    fun shouldAutoStop(silentMs: Long): Boolean = silentMs > AUTO_STOP_SILENT_MS
 
     data class Result(val state: AlarmState, val effects: List<AlarmEffect>)
 
@@ -187,9 +202,17 @@ object AlarmMachine {
         }
     }
 
-    /** The guard decided the phone is lost. One alarm per silent episode. */
+    /**
+     * The guard decided the phone is lost (called every guard tick while it is). One alarm per silent episode;
+     * once acknowledged it is snoozed for [LOCAL_SNOOZE_MS] and then raised again while the phone stays silent.
+     */
     fun onPhoneLost(s: AlarmState, text: String, wallMs: Long, nowElapsed: Long): Result {
-        if (s.local != null) return Result(s, emptyList())
+        val cur = s.local
+        if (cur != null) {
+            if (!cur.acked) return Result(s, emptyList())
+            val since = cur.ackedElapsed ?: cur.raisedElapsed
+            if (nowElapsed - since < LOCAL_SNOOZE_MS) return Result(s, emptyList())
+        }
         val slot = AlarmSlot(AlarmLevel.CONNECTION_LOST, text, wallMs, nowElapsed)
         return Result(
             s.copy(local = slot),
@@ -212,14 +235,17 @@ object AlarmMachine {
         return Result(s.copy(local = null), fx)
     }
 
-    /** User acknowledged everything currently shown. */
-    fun onAck(s: AlarmState): Result {
+    /** User acknowledged everything currently shown at [nowElapsed] (watch monotonic time). */
+    fun onAck(s: AlarmState, nowElapsed: Long): Result {
         val anyUnacked = (s.local != null && !s.local.acked) || (s.phone != null && !s.phone.acked)
-        val ns = s.copy(local = s.local?.copy(acked = true), phone = s.phone?.copy(acked = true))
+        val ns = s.copy(local = s.local?.ackNow(nowElapsed), phone = s.phone?.ackNow(nowElapsed))
         val fx = mutableListOf<AlarmEffect>(AlarmEffect.StopVibration, AlarmEffect.CancelSerious)
         if (anyUnacked) fx += AlarmEffect.SendAck
         return Result(ns, fx)
     }
+
+    /** Keeps the time of the first acknowledgement (a repeated tap doesn't extend the snooze). */
+    private fun AlarmSlot.ackNow(nowElapsed: Long) = if (acked) this else copy(acked = true, ackedElapsed = nowElapsed)
 
     /** The phone ended the session (LinkState.DISCONNECTED): nothing is alarming any more. */
     fun onSessionEnded(s: AlarmState): Result {

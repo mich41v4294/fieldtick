@@ -105,7 +105,8 @@ fun LiveScreen(prefs: WatchPrefs) {
 
     val f = latest?.frame
     val age = latest?.let { now - it.atElapsed } ?: Long.MAX_VALUE
-    val freshness = FreshnessRules.classify(f?.link, age, phoneReachable = reachable)
+    val readingAge = latest?.let { now - it.readingSinceElapsed }
+    val freshness = FreshnessRules.classify(f?.link, age, phoneReachable = reachable, readingAgeMs = readingAge)
     val level = FreshnessRules.displayLevel(freshness, f?.alarm)
     val color = levelColor(level)
     val valueShown = freshness == Freshness.LIVE || freshness == Freshness.LAGGING

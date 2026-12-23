@@ -48,6 +48,18 @@ object Haptics {
         vibrate(context, VibrationEffect.createWaveform(pattern, -1))
     }
 
+    /**
+     * The guard is giving up (very long phone silence): three long, even pulses — unlike every alarm pattern — so
+     * the wearer can tell "the watch stopped watching" from "phone silent".
+     */
+    fun playGuardStopped(context: Context) {
+        val pattern = GUARD_STOPPED_PATTERN
+        alarmPlayingUntil = SystemClock.elapsedRealtime() + AlarmPolicy.patternDurationMs(pattern) + 300
+        vibrate(context, VibrationEffect.createWaveform(pattern, -1))
+    }
+
+    private val GUARD_STOPPED_PATTERN = longArrayOf(0, 1_200, 400, 1_200, 400, 1_200)
+
     /** One short Geiger pulse; skipped while an alarm pattern is playing. */
     fun geigerPulse(context: Context) {
         if (SystemClock.elapsedRealtime() < alarmPlayingUntil) return

@@ -21,4 +21,7 @@
     <string name="ft_notif_alarm_warning">FieldTick: warning</string>
     <string name="ft_notif_alarm_notice">FieldTick: notice</string>
     <string name="ft_notif_alarm_normal">FieldTick: back to normal</string>
+    <string name="ft_notif_audio_off">Audio off – alarms can’t be heard</string>
+    <string name="ft_notif_watch_lost">Watch not connected</string>
+    <string name="ft_notif_watch_guard_off">Watch guard not armed</string>
 </resources>

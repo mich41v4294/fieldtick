@@ -228,8 +228,34 @@ class AudioEngine(
     private fun hasHeadset(): Boolean =
         audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { isHeadset(it.type) }
 
+    /**
+     * The render thread. A crash (any throwable but the stop interrupt) releases the track and restarts rendering
+     * after a short backoff, within a [RenderRestartBudget]: otherwise one bad write would leave the ticks (and
+     * the earcons) dead for the rest of the survey while everything else looks started. When the budget is
+     * spent the state reports `running = false` (the app surfaces that as "audio off").
+     */
     private fun renderLoop(gen: Int) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        val budget = RenderRestartBudget()
+        while (running && gen == renderGeneration) {
+            val crash = renderUntilStopped(gen) ?: return
+            Log.e(TAG, "render thread crashed", crash)
+            val wait = budget.onCrash(android.os.SystemClock.elapsedRealtime())
+            if (wait == null) {
+                Log.e(TAG, "render thread crashed too often; audio output stays off")
+                return
+            }
+            try {
+                Thread.sleep(wait)
+            } catch (_: InterruptedException) {
+                return
+            }
+            if (running && gen == renderGeneration) Log.w(TAG, "restarting the render thread loop")
+        }
+    }
+
+    /** Renders until stopped (returns null) or until something throws (returns it). Always releases the track. */
+    private fun renderUntilStopped(gen: Int): Throwable? {
         val block = blockFrames()
         val buf = FloatArray(block)
         var track: AudioTrack? = null
@@ -259,13 +285,14 @@ class AudioEngine(
                     if (u != _state.value.underruns) _state.update { it.copy(underruns = u) }
                 }
             }
+            return null
         } catch (_: InterruptedException) {
-            // stop() requested
+            return null // stop() requested
         } catch (t: Throwable) {
-            Log.e(TAG, "render thread crashed", t)
+            return t
         } finally {
             currentTrack = null
-            track?.let { releaseTrack(it) }
+            track?.let { runCatching { releaseTrack(it) } }
             if (gen == renderGeneration) _state.update { it.copy(running = false) }
         }
     }

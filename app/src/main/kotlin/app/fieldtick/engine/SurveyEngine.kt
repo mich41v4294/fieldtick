@@ -8,6 +8,8 @@ import app.fieldtick.alarms.AlarmUpdate
 import app.fieldtick.alarms.DeviceAlarmEvent
 import app.fieldtick.alarms.DeviceAlarmLevels
 import app.fieldtick.alarms.DeviceAlarmKind
+import app.fieldtick.audio.AlertKind
+import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.media.HeadsetGesture
 import app.fieldtick.data.SessionStats
@@ -105,6 +107,10 @@ data class EngineTuning(
     val restoredBackgroundCaptureMs: Long = 60_000,
     /** Session-dose integration skips gaps longer than this. */
     val maxDoseGapMs: Long = 10_000,
+    /** An audio problem must last this long before it counts (output start and TTS init take a moment). */
+    val audioHealthGraceMs: Long = 8_000,
+    /** An expected watch that received nothing for this long (or whose guard didn't arm) is a problem. */
+    val watchLostMs: Long = 30_000,
 )
 
 /**
@@ -189,6 +195,16 @@ class SurveyEngine(
     private var backgroundSpectrumGen = 0
     private var alarmRegisters: DeviceAlarmRegisters? = null
     private var phoneBatteryNow: PhoneBattery? = null
+    // ---- output health (see checkHealth) ----
+    /** Result of this survey's openWatchApp() (null = still trying). */
+    private var watchOpenResult: Boolean? = null
+    /** Since when the audio path has had its current problem (0 = healthy). */
+    private var audioBadSince = 0L
+    private var audioBadKind: AudioProblem? = null
+    /** The watch was told about this audio episode ("Audio off"). */
+    private var audioNoticeSent = false
+    /** The watch problem last announced in the earbuds (null = none / restored). */
+    private var announcedWatchProblem: WatchProblem? = null
     private val updates = Channel<DeviceUpdate>(Channel.UNLIMITED)
     private val watchAlarms = Channel<AlarmMessage>(Channel.UNLIMITED)
 
@@ -208,9 +224,9 @@ class SurveyEngine(
         scope.launch { for (u in updates) guarded("device update") { handleDeviceUpdate(u) } }
         scope.launch { store.settings.collect { s -> guarded("settings") { applySettings(s) } } }
         scope.launch { for (m in watchAlarms) guarded("watch alarm") { deliverWatchAlarm(m) } }
-        scope.launch { device.state.collect { onSessionState(it) } }
+        scope.launch { device.state.collect { guarded("session state") { onSessionState(it) } } }
         scope.launch { device.log.collect { lines -> _state.update { it.copy(log = lines) } } }
-        scope.launch { audio.status.collect { onAudioStatus(it) } }
+        scope.launch { audio.status.collect { guarded("audio status") { onAudioStatus(it) } } }
         scope.launch { watch.status.collect { w -> _state.update { it.copy(watch = w) } } }
         scope.launch {
             combine(location.status, location.lastFix) { s, f -> s.copy(lastFix = f) }.collect { g ->
@@ -284,6 +300,11 @@ class SurveyEngine(
         rockSaving = false
         rockBaseline = null
         alarmRegisters = null
+        watchOpenResult = null
+        audioBadSince = 0L
+        audioBadKind = null
+        audioNoticeSent = false
+        announcedWatchProblem = null
         alarms.reset()
         alarms.config = settings.alarm
         wantRecording = settings.map.recordTrack
@@ -291,6 +312,7 @@ class SurveyEngine(
             it.copy(
                 phase = SurveyPhase.RUNNING, target = target, reading = null, alarms = AlarmInfo(), sessionDoseMicroSv = 0.0,
                 recording = RecordingInfo(), rock = RockInfo(), finds = FindsInfo(), history = emptyList(),
+                health = HealthInfo(),
             )
         }
         log("survey started (${describe(target)}${if (userVisible) "" else ", background start"})")
@@ -300,7 +322,13 @@ class SurveyEngine(
         if (userVisible) enableAudioInternal() else publishAudio()
         surveyJobs += scope.launch { tickLoop() }
         surveyJobs += scope.launch { relayLoop() }
-        surveyJobs += scope.launch { guarded("open watch app") { watch.openWatchApp() } }
+        surveyJobs += scope.launch {
+            guarded("open watch app") {
+                val ok = watch.openWatchApp()
+                watchOpenResult = ok
+                if (!ok) log("watch guard not confirmed running")
+            }
+        }
         surveyJobs += scope.launch {
             try {
                 location.fixes().collect { /* LocationPort.lastFix carries the latest */ }
@@ -373,7 +401,7 @@ class SurveyEngine(
         val final = buildFrame(_state.value).copy(link = LinkState.DISCONNECTED, alarm = AlarmLevel.NONE, recording = false, rockProgress = -1f)
         _state.update {
             it.copy(
-                phase = SurveyPhase.IDLE, alarms = AlarmInfo(), rock = RockInfo(), recording = RecordingInfo(),
+                phase = SurveyPhase.IDLE, alarms = AlarmInfo(), rock = RockInfo(), recording = RecordingInfo(), health = HealthInfo(),
                 link = it.link.copy(state = LinkState.DISCONNECTED, dataAgeMs = null),
             )
         }
@@ -396,7 +424,18 @@ class SurveyEngine(
     }
 
     private fun enableAudioInternal() {
-        if (!running || audioStarted) return
+        if (!running) return
+        if (audioStarted) {
+            // Started, but its output died (the render loop gave up): a user-visible moment may restart it.
+            if (_state.value.health.audio != AudioProblem.OUTPUT_DEAD) return
+            log("audio output not running: restarting it")
+            try {
+                audio.stop()
+            } catch (e: Exception) {
+                log("audio stop failed: ${e.message}")
+            }
+            audioStarted = false
+        }
         audioStarted = true
         try {
             audio.start()
@@ -449,7 +488,7 @@ class SurveyEngine(
 
     private fun onSamples(samples: List<Sample>) {
         val p = processor ?: return
-        lastDataElapsed = clock.elapsedMs()
+        val now = clock.elapsedMs()
         val level = alarms.state.level
         val fix = location.lastFix.value
         var last: SignalSnapshot? = null
@@ -470,17 +509,14 @@ class SurveyEngine(
             }
             snap.rock?.let { onRockProgress(it.phase, it.result, it.elapsedMs) }
         }
-        while (recent.isNotEmpty() && lastDataElapsed - recent.first().elapsedMs > tuning.findPeakWindowMs + 5_000) recent.removeFirst()
+        while (recent.isNotEmpty() && now - recent.first().elapsedMs > tuning.findPeakWindowMs + 5_000) recent.removeFirst()
+        // Only an accepted sample is fresh data: a batch of rejected ones (non-finite count rate …) must let the
+        // no-data watchdog run, or the last value would freeze on screen while the link looks healthy.
         val snap = last ?: return
+        lastDataElapsed = now
         currentSnap = snap
-        runAlarms(clock.elapsedMs())
-        audio.onReading(
-            AudioReading(
-                elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
-                doseRateMicroSvH = snap.doseRateMicroSvH, backgroundRatio = snap.smoothedRatio ?: snap.ratio,
-                trend = snap.trend, sessionDoseMicroSv = sessionDose,
-            ),
-        )
+        // Publish the reading first: whatever fails below must not freeze the value shown (UI, notification, watch)
+        // while the freshness stamp above says data is flowing.
         _state.update {
             it.copy(
                 reading = snap.toLive(), sessionDoseMicroSv = sessionDose, history = history.points(),
@@ -490,6 +526,18 @@ class SurveyEngine(
                     result = snap.rock?.result ?: it.rock.result,
                 ) else it.rock,
             )
+        }
+        runAlarms(clock.elapsedMs())
+        try {
+            audio.onReading(
+                AudioReading(
+                    elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
+                    doseRateMicroSvH = snap.doseRateMicroSvH.knownOrNull(), backgroundRatio = snap.smoothedRatio ?: snap.ratio,
+                    trend = snap.trend, sessionDoseMicroSv = sessionDose,
+                ),
+            )
+        } catch (e: Exception) {
+            log("audio reading failed: ${e.javaClass.simpleName}: ${e.message}")
         }
         publishBackground()
     }
@@ -554,7 +602,8 @@ class SurveyEngine(
         val pb = phoneBatteryNow
         val inputs = AlarmInputs(
             elapsedMs = now,
-            doseRateMicroSvH = snap?.doseRateMicroSvH,
+            // Unknown (NaN) dose → null: the dose-rate rules freeze instead of reading 0 and clearing.
+            doseRateMicroSvH = snap?.doseRateMicroSvH?.knownOrNull(),
             ratio = snap?.ratio,
             backgroundKnown = snap?.background?.isKnown == true,
             sigma = snap?.sigma,
@@ -580,7 +629,7 @@ class SurveyEngine(
         val snap = currentSnap
         val ctx = AlarmRouting.Context(
             overallAfter = st.level,
-            doseRateMicroSvH = snap?.doseRateMicroSvH,
+            doseRateMicroSvH = snap?.doseRateMicroSvH?.knownOrNull(),
             ratio = snap?.smoothedRatio ?: snap?.ratio,
             detectorBatteryPct = device.state.value.batteryPct.takeIf { it >= 0 },
         )
@@ -679,8 +728,10 @@ class SurveyEngine(
                 val now = clock.elapsedMs()
                 if (lastAlarmUpdate == Long.MIN_VALUE || now - lastAlarmUpdate >= tuning.alarmTickMs - 100) runAlarms(now)
                 val age = dataAgeMs(now)
-                _state.update { it.copy(link = it.link.copy(dataAgeMs = age)) }
+                val stale = readingStale(now, _state.value.reading)
+                _state.update { it.copy(link = it.link.copy(dataAgeMs = age, readingStale = stale)) }
             }
+            guarded("health check") { checkHealth(clock.elapsedMs()) }
             delay(tuning.alarmTickMs)
         }
     }
@@ -695,15 +746,95 @@ class SurveyEngine(
         }
     }
 
+    // =============================================================================================
+    // Output health: the user can't see the phone, so a dead output must be reported through another one.
+    // =============================================================================================
+
+    /**
+     * Audio: started in the background (blocked), output not running, or TTS failed — for
+     * [EngineTuning.audioHealthGraceMs] — tells the watch once per episode with a NOTICE ("Audio off – open
+     * FieldTick"). Deferred while a WARNING+ alarm is active: a NOTICE message would replace that alarm's slot
+     * on the watch.
+     *
+     * Watch: when a watch is expected ([WatchPort.watchExpected]) but nothing reached it for
+     * [EngineTuning.watchLostMs], or its guard didn't arm (openWatchApp failed and no RUNNING report since),
+     * the earbuds say so once; and again when it's back.
+     *
+     * Both are listed in [SurveyState.health] (the ongoing notification shows them while they last).
+     */
+    private fun checkHealth(now: Long) {
+        if (!running) return
+        val a = lastAudioStatus
+        val audioRaw = when {
+            !audioStarted -> AudioProblem.BLOCKED_IN_BACKGROUND
+            !a.running -> AudioProblem.OUTPUT_DEAD
+            a.ttsFailed -> AudioProblem.SPEECH_FAILED
+            else -> null
+        }
+        if (audioRaw == null) {
+            audioBadSince = 0L
+            audioNoticeSent = false // the episode is over
+        } else if (audioRaw != audioBadKind) {
+            audioBadSince = now // a new kind (e.g. blocked → just enabled, output starting) gets its own grace
+        }
+        audioBadKind = audioRaw
+        val audioProblem = audioRaw?.takeIf { now - audioBadSince >= tuning.audioHealthGraceMs }
+        if (audioProblem != null && !audioNoticeSent && alarms.state.level < AlarmLevel.WARNING) {
+            audioNoticeSent = true
+            log("audio problem ($audioProblem): telling the watch")
+            val text = runCatching { texts.audioOffNotice() }.getOrElse { EnglishEngineTexts.audioOffNotice() }
+            sendWatchAlarm(AlarmMessage(AlarmLevel.NOTICE, text))
+        }
+
+        val watchProblem = when {
+            !watch.watchExpected -> null
+            now - surveyStartElapsed < tuning.watchLostMs -> null
+            !watch.deliveredRecently(tuning.watchLostMs) -> WatchProblem.NOT_CONNECTED
+            watchOpenResult == false && watch.guardArmed() != true -> WatchProblem.GUARD_NOT_ARMED
+            else -> null
+        }
+        if (watchProblem != announcedWatchProblem) {
+            val prev = announcedWatchProblem
+            announcedWatchProblem = watchProblem
+            log("watch ${watchProblem ?: "back"}")
+            val alert = when (watchProblem) {
+                WatchProblem.NOT_CONNECTED -> AudioAlert(AlertKind.WATCH_LOST, AlarmLevel.NOTICE)
+                WatchProblem.GUARD_NOT_ARMED -> AudioAlert(AlertKind.WATCH_GUARD_OFF, AlarmLevel.NOTICE)
+                null -> AudioAlert(AlertKind.WATCH_RESTORED, AlarmLevel.NONE).takeIf { prev != null }
+            }
+            if (alert != null) {
+                try {
+                    audio.onAlert(alert)
+                } catch (e: Exception) {
+                    log("watch announcement failed: ${e.message}")
+                }
+            }
+        }
+        val health = HealthInfo(audioProblem, watchProblem)
+        if (_state.value.health != health) _state.update { it.copy(health = health) }
+    }
+
+    /**
+     * The reading presented ([r], from [SurveyState.reading]) is too old to show as live, judged by its own sample
+     * time (defence in depth: this doesn't depend on the watchdog bookkeeping in [onSamples]/[DeviceSession]).
+     * False before the first reading.
+     */
+    private fun readingStale(now: Long, r: LiveReading?): Boolean {
+        if (!running || r == null) return false
+        return now - r.elapsedMs - device.pausedMsSince(r.elapsedMs, now) >= settings.alarm.noDataWarnMs
+    }
+
     private fun buildFrame(s: SurveyState): LiveFrame {
         val r = s.reading
+        // A CONNECTED link whose reading is old is not live: older watch builds then show "no data" too.
+        val link = if (s.link.state == LinkState.CONNECTED && readingStale(clock.elapsedMs(), r)) LinkState.NO_DATA else s.link.state
         return LiveFrame(
             timestampMs = r?.wallMs ?: clock.wallMs(),
             doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
             cps = r?.cps?.toFloat() ?: Float.NaN,
             cpsErrPct = r?.cpsErrPct?.toFloat() ?: Float.NaN,
             backgroundRatio = (r?.smoothedRatio ?: r?.ratio)?.toFloat() ?: Float.NaN,
-            link = s.link.state,
+            link = link,
             alarm = s.alarms.level,
             deviceBatteryPct = s.device?.batteryPct ?: -1,
             muted = s.audio.muted,
@@ -967,7 +1098,7 @@ class SurveyEngine(
             wallMs = clock.wallMs(),
             lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
             note = note ?: "",
-            peakDoseRate = finite(window.maxOfOrNull { it.doseRateMicroSvH } ?: 0.0),
+            peakDoseRate = finite(window.mapNotNull { it.doseRateMicroSvH.knownOrNull() }.maxOrNull() ?: 0.0),
             peakCps = finite(peak?.cps ?: 0.0),
             ratio = if (bg != null && peak != null) (peak.cps / bg.cps).takeIf { it.isFinite() } else null,
             isPrivate = settings.sharing.privateByDefault,
@@ -1352,6 +1483,9 @@ class SurveyEngine(
         const val FINAL_FRAME_RETRY_MS = 1_500L
 
         internal fun finite(v: Double): Double = if (v.isFinite()) v else 0.0
+
+        /** A measured value, or null when unknown (NaN/∞; negative dose rates are not measurements either). */
+        internal fun Double.knownOrNull(): Double? = takeIf { it.isFinite() && it >= 0.0 }
 
         /**
          * App levels of the detector's DR_LEV1/2 alarms from the register values read back / written (µR/h);

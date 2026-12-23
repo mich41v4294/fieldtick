@@ -25,7 +25,7 @@
     <!-- Map -->
     <string name="map_title">Mapa</string>
     <string name="map_style">Podkladová mapa</string>
-    <string name="map_style_topo">Topo</string>
+    <string name="map_style_topo">Turistická</string>
     <string name="map_style_standard">Základná</string>
     <string name="map_style_satellite">Letecká</string>
     <string name="map_style_summary">V stiahnutých oblastiach funguje offline</string>

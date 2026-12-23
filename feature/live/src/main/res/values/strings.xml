@@ -32,6 +32,11 @@
     <string name="live_unit_spoken_nsvh">nanosieverts per hour</string>
     <string name="live_unit_spoken_urh">microroentgens per hour</string>
     <string name="live_unit_spoken_cps">counts per second</string>
+    <!-- With a decimal value ("0,25"): Czech and Slovak use the genitive singular there. -->
+    <string name="live_unit_spoken_usvh_fraction">microsieverts per hour</string>
+    <string name="live_unit_spoken_nsvh_fraction">nanosieverts per hour</string>
+    <string name="live_unit_spoken_urh_fraction">microroentgens per hour</string>
+    <string name="live_unit_spoken_cps_fraction">counts per second</string>
 
     <!-- Metric tiles -->
     <string name="live_tile_background">bg ratio</string>

@@ -17,15 +17,26 @@ data class OfflineRequest(
 
 data class ProviderEstimate(val provider: TileProvider, val tiles: Long, val bytes: Long)
 
+/** Why an offline download may not start. Turned into text by [OfflineTexts.blocked]. */
+sealed interface OfflineBlock {
+    data class StyleNotAllowed(val baseMap: BaseMap) : OfflineBlock
+    data object InvalidArea : OfflineBlock
+    data object InvalidZoom : OfflineBlock
+    data class ZoomTooHigh(val maxZoom: Int) : OfflineBlock
+    data object NoCoverage : OfflineBlock
+    data class TooManyTiles(val tiles: Long, val provider: TileProvider, val limit: Int) : OfflineBlock
+    data class TooManyBytes(val bytes: Long, val provider: TileProvider, val limit: Long) : OfflineBlock
+}
+
 data class OfflineEstimate(
     val request: OfflineRequest,
     val perProvider: List<ProviderEstimate>,
-    /** Null when the download may start; otherwise a user-facing reason. */
-    val blockedReason: String?,
+    /** Null when the download may start; otherwise the reason (shown to the user). */
+    val blocked: OfflineBlock?,
 ) {
     val tiles: Long get() = perProvider.sumOf { it.tiles }
     val bytes: Long get() = perProvider.sumOf { it.bytes }
-    val allowed: Boolean get() = blockedReason == null
+    val allowed: Boolean get() = blocked == null
 
     /** Runtime byte guard: the download is paused if it grows beyond this (null = no guard). */
     val byteGuard: Long?
@@ -74,23 +85,17 @@ object OfflinePlanner {
         return OfflineEstimate(req, list, blockedReason(req, list))
     }
 
-    private fun blockedReason(req: OfflineRequest, list: List<ProviderEstimate>): String? {
-        if (!req.baseMap.offlineAllowed) return "Offline download is not available for ${req.baseMap.title}."
-        if (!req.bounds.isValid) return "The selected area is invalid."
-        if (req.minZoom < 0 || req.maxZoom < req.minZoom) return "Invalid zoom range."
-        if (req.maxZoom > ABSOLUTE_MAX_ZOOM) return "Maximum zoom is $ABSOLUTE_MAX_ZOOM."
-        if (list.sumOf { it.tiles } == 0L) return "No map data covers this area."
+    private fun blockedReason(req: OfflineRequest, list: List<ProviderEstimate>): OfflineBlock? {
+        if (!req.baseMap.offlineAllowed) return OfflineBlock.StyleNotAllowed(req.baseMap)
+        if (!req.bounds.isValid) return OfflineBlock.InvalidArea
+        if (req.minZoom < 0 || req.maxZoom < req.minZoom) return OfflineBlock.InvalidZoom
+        if (req.maxZoom > ABSOLUTE_MAX_ZOOM) return OfflineBlock.ZoomTooHigh(ABSOLUTE_MAX_ZOOM)
+        if (list.sumOf { it.tiles } == 0L) return OfflineBlock.NoCoverage
         for (e in list) {
             val maxT = e.provider.maxTilesPerDownload
-            if (maxT != null && e.tiles > maxT) {
-                return "Too large for one download: ${e.tiles} ${e.provider.displayName} tiles (limit $maxT). " +
-                    "Zoom in, lower the maximum zoom, or download several smaller areas."
-            }
+            if (maxT != null && e.tiles > maxT) return OfflineBlock.TooManyTiles(e.tiles, e.provider, maxT)
             val maxB = e.provider.maxBytesPerDownload
-            if (maxB != null && e.bytes > maxB) {
-                return "Too large for one download: about ${formatBytes(e.bytes)} from ${e.provider.displayName} " +
-                    "(limit ${formatBytes(maxB)}). Zoom in or lower the maximum zoom."
-            }
+            if (maxB != null && e.bytes > maxB) return OfflineBlock.TooManyBytes(e.bytes, e.provider, maxB)
         }
         return null
     }
@@ -133,10 +138,11 @@ object OfflinePlanner {
         return best
     }
 
-    fun formatBytes(b: Long): String = when {
-        b < 1024 -> "$b B"
-        b < 1024 * 1024 -> "${(b / 1024.0).roundToInt()} kB"
-        b < 1024L * 1024 * 1024 -> String.format(java.util.Locale.ROOT, "%.1f MB", b / (1024.0 * 1024))
-        else -> String.format(java.util.Locale.ROOT, "%.2f GB", b / (1024.0 * 1024 * 1024))
+    /** "12 kB", "3.4 MB" (no-break space before the unit; decimal separator of [locale]). */
+    fun formatBytes(b: Long, locale: java.util.Locale = java.util.Locale.ROOT): String = when {
+        b < 1024 -> "$b\u00A0B"
+        b < 1024 * 1024 -> "${(b / 1024.0).roundToInt()}\u00A0kB"
+        b < 1024L * 1024 * 1024 -> String.format(locale, "%.1f\u00A0MB", b / (1024.0 * 1024))
+        else -> String.format(locale, "%.2f\u00A0GB", b / (1024.0 * 1024 * 1024))
     }
 }

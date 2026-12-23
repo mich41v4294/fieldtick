@@ -50,7 +50,10 @@ class OfflinePlannerTest {
         val big = GeoBounds(49.0, 12.0, 51.0, 18.0)
         val e = OfflinePlanner.estimate(OfflineRequest("cz", BaseMap.TOPO, big, 9, 16))
         assertThat(e.allowed).isFalse()
-        assertThat(e.blockedReason).contains("3000")
+        val block = e.blocked as OfflineBlock.TooManyTiles
+        assertThat(block.provider).isEqualTo(TileProvider.OPENFREEMAP)
+        assertThat(block.limit).isEqualTo(3000)
+        assertThat(block.tiles).isGreaterThan(3000L)
     }
 
     @Test
@@ -61,7 +64,7 @@ class OfflinePlannerTest {
         assertThat(e.tiles).isLessThan(3000L)
         assertThat(e.tiles * TileProvider.OPENFREEMAP.avgTileBytes).isGreaterThan(50L * 1024 * 1024)
         assertThat(e.allowed).isFalse()
-        assertThat(e.blockedReason).contains("MB")
+        assertThat(e.blocked).isInstanceOf(OfflineBlock.TooManyBytes::class.java)
     }
 
     @Test
@@ -72,8 +75,8 @@ class OfflinePlannerTest {
         val e2 = OfflinePlanner.estimate(OfflineRequest("k", BaseMap.SATELLITE, sk, 12, 16))
         assertThat(e2.perProvider.map { it.provider }).containsExactly(TileProvider.GKU_SK)
         val vienna = GeoBounds(48.18, 16.30, 48.24, 16.42)
-        assertThat(OfflinePlanner.estimate(OfflineRequest("w", BaseMap.SATELLITE, vienna, 12, 16)).blockedReason)
-            .contains("No map data")
+        assertThat(OfflinePlanner.estimate(OfflineRequest("w", BaseMap.SATELLITE, vienna, 12, 16)).blocked)
+            .isEqualTo(OfflineBlock.NoCoverage)
     }
 
     @Test
@@ -96,9 +99,9 @@ class OfflinePlannerTest {
 
     @Test
     fun `bytes formatting`() {
-        assertThat(OfflinePlanner.formatBytes(512)).isEqualTo("512 B")
-        assertThat(OfflinePlanner.formatBytes(2048)).isEqualTo("2 kB")
-        assertThat(OfflinePlanner.formatBytes(5L * 1024 * 1024 + 1)).isEqualTo("5.0 MB")
-        assertThat(OfflinePlanner.formatBytes(3L * 1024 * 1024 * 1024)).isEqualTo("3.00 GB")
+        assertThat(OfflinePlanner.formatBytes(512)).isEqualTo("512\u00A0B")
+        assertThat(OfflinePlanner.formatBytes(2048)).isEqualTo("2\u00A0kB")
+        assertThat(OfflinePlanner.formatBytes(5L * 1024 * 1024 + 1)).isEqualTo("5.0\u00A0MB")
+        assertThat(OfflinePlanner.formatBytes(3L * 1024 * 1024 * 1024)).isEqualTo("3.00\u00A0GB")
     }
 }

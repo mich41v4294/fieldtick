@@ -50,7 +50,7 @@ object RockPrompts {
     )
 
     private val CS = mapOf(
-        RockPrompt.PREPARE to "Standardní měření kamene. Vyndejte detektor z pouzdra a dejte kámen do sáčku.",
+        RockPrompt.PREPARE to "Standardní měření kamene. Vyjměte detektor z pouzdra a dejte kámen do sáčku.",
         RockPrompt.BACKGROUND_START to "Měřím pozadí, jednu minutu. Držte detektor dál od kamenů.",
         RockPrompt.BACKGROUND_DONE to "Pozadí změřeno.",
         RockPrompt.SEARCH to "Najděte nejaktivnější místo kamene. Řiďte se cvakáním.",

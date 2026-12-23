@@ -33,7 +33,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FieldTickTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import app.fieldtick.map.GeoMath
 import app.fieldtick.map.Guidance
+import app.fieldtick.map.R
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapPosition
 import app.fieldtick.map.Navigation
@@ -64,6 +69,8 @@ fun NavigateToFindCard(
     val last = remember { floatArrayOf(0f) }
     val unwrapped = g?.let { Navigation.continuousRotation(last[0], it.arrowDeg.toFloat()).also { v -> last[0] = v } } ?: last[0]
     val angle by animateFloatAsState(unwrapped, spring(dampingRatio = 0.8f, stiffness = 120f), label = "arrow")
+    val distance = g?.let { GeoMath.formatDistance(it.distanceM, LocalConfiguration.current.locales[0]) } ?: ""
+    val cd = describe(targetName, g, distance)
 
     Card(
         modifier = modifier,
@@ -95,51 +102,77 @@ fun NavigateToFindCard(
                     .weight(1f)
                     .semantics(mergeDescendants = true) {
                         liveRegion = LiveRegionMode.Polite
-                        contentDescription = describe(targetName, g)
+                        contentDescription = cd
                     },
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(targetName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(
                     when {
-                        g == null -> "Waiting for GPS…"
-                        g.arrived -> "You're there"
-                        else -> g.distanceText
+                        g == null -> stringResource(R.string.nav_waiting_gps)
+                        g.arrived -> stringResource(R.string.nav_arrived)
+                        else -> distance
                     },
                     style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 val dir = g?.let {
-                    when {
-                        it.arrived -> "Within GPS accuracy"
-                        it.relativeDeg != null -> "${turnText(it.relativeDeg)} · ${it.cardinal} ${it.bearingDeg.roundToInt()}°"
-                        else -> "Head ${it.cardinal} (${it.bearingDeg.roundToInt()}°) · arrow is north-up"
-                    } + if (it.lowConfidence) " · weak GPS" else ""
+                    val line = when {
+                        it.arrived -> stringResource(R.string.nav_within_accuracy)
+                        it.relativeDeg != null ->
+                            stringResource(R.string.nav_turn_line, turnText(it.relativeDeg), cardinal(it.bearingDeg), it.bearingDeg.roundToInt())
+                        else -> stringResource(R.string.nav_head, cardinal(it.bearingDeg), it.bearingDeg.roundToInt())
+                    }
+                    if (it.lowConfidence) stringResource(R.string.nav_weak_gps, line) else line
                 }
                 if (dir != null) Text(dir, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onClose != null) {
                 IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) {
-                    Icon(MapIcons.Close, contentDescription = "Stop navigating")
+                    Icon(MapIcons.Close, contentDescription = stringResource(R.string.nav_stop))
                 }
             }
         }
     }
 }
 
-internal fun turnText(rel: Double): String = when {
-    abs(rel) <= 15 -> "Straight ahead"
-    abs(rel) >= 165 -> "Behind you"
-    rel > 0 -> "Turn right ${rel.roundToInt()}°"
-    else -> "Turn left ${(-rel).roundToInt()}°"
+/** Which way to turn for a target [rel] degrees off the heading (pure, for tests). */
+internal sealed interface Turn {
+    data object Straight : Turn
+    data object Behind : Turn
+    data class Right(val deg: Int) : Turn
+    data class Left(val deg: Int) : Turn
 }
 
-private fun describe(name: String, g: Guidance?): String = when {
-    g == null -> "$name. Waiting for GPS."
-    g.arrived -> "$name. You are there."
-    g.relativeDeg != null -> "$name, ${g.distanceText}, ${turnText(g.relativeDeg)}."
-    else -> "$name, ${g.distanceText}, towards ${g.cardinal}."
+internal fun turnOf(rel: Double): Turn = when {
+    abs(rel) <= 15 -> Turn.Straight
+    abs(rel) >= 165 -> Turn.Behind
+    rel > 0 -> Turn.Right(rel.roundToInt())
+    else -> Turn.Left((-rel).roundToInt())
+}
+
+@Composable
+@ReadOnlyComposable
+private fun turnText(rel: Double): String = when (val t = turnOf(rel)) {
+    Turn.Straight -> stringResource(R.string.nav_straight)
+    Turn.Behind -> stringResource(R.string.nav_behind)
+    is Turn.Right -> stringResource(R.string.nav_turn_right, t.deg)
+    is Turn.Left -> stringResource(R.string.nav_turn_left, t.deg)
+}
+
+@Composable
+@ReadOnlyComposable
+private fun cardinal(bearingDeg: Double, long: Boolean = false): String =
+    stringResource(if (long) R.string.nav_cardinals_long else R.string.nav_cardinals).split(',')[GeoMath.cardinalIndex(bearingDeg)]
+
+@Composable
+@ReadOnlyComposable
+private fun describe(name: String, g: Guidance?, distance: String): String = when {
+    g == null -> stringResource(R.string.nav_cd_waiting, name)
+    g.arrived -> stringResource(R.string.nav_cd_arrived, name)
+    g.relativeDeg != null -> stringResource(R.string.nav_cd_turn, name, distance, turnText(g.relativeDeg))
+    else -> stringResource(R.string.nav_cd_towards, name, distance, cardinal(g.bearingDeg, long = true))
 }
 
 @Preview(widthDp = 380)

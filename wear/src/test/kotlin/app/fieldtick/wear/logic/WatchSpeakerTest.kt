@@ -218,7 +218,7 @@ class WatchPhrasesTest {
         assertThat(WatchPhrases.alarm(AlarmLevel.NONE, false, 0.1, en)!!.lowercase()).contains("back to normal")
         assertThat(WatchPhrases.alarm(AlarmLevel.CONNECTION_LOST, false, null, en)!!.lowercase()).contains("connection lost")
         val cs = PhraseBuilder(SpeechLanguage.CS)
-        assertThat(WatchPhrases.alarm(AlarmLevel.NONE, false, null, cs)).contains("Zpět v normálu")
+        assertThat(WatchPhrases.alarm(AlarmLevel.NONE, false, null, cs)).contains("Opět v normě")
         // Local alarms come from the watch's string resources.
         assertThat(WatchPhrases.alarm(AlarmLevel.CONNECTION_LOST, true, null, en)).isNull()
         // Garbage dose values are left out rather than spoken.

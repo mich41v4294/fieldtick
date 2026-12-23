@@ -189,7 +189,8 @@ internal fun HeroReading(
         (mode == HeroMode.VALUE && LiveVisuals.shouldReannounce(previous.value, heroValue))
     ) candidate else previous
     SideEffect { anchorState.value = spoken }
-    val spokenUnit = spokenUnit(state.display.hero, state.display.doseRateUnit)
+    val shown = if (spoken.hero == HeroValue.CPS) spoken.value else state.display.doseRateUnit.fromMicroSvH(spoken.value)
+    val spokenUnit = spokenUnit(spoken.hero, state.display.doseRateUnit, LiveFormat.twoSigHasFraction(shown))
     val description = heroDescription(state, spoken, spokenUnit)
     val toggleLabel = stringResource(
         if (state.display.hero == HeroValue.DOSE_RATE) R.string.live_hero_toggle_to_cps else R.string.live_hero_toggle_to_dose,
@@ -474,12 +475,15 @@ private fun heroFontSize(value: String, heroSize: Dp): androidx.compose.ui.unit.
 private fun Color.luminanceIsDark() = (0.2126f * red + 0.7152f * green + 0.0722f * blue) < 0.5f
 
 @Composable
-private fun spokenUnit(hero: HeroValue, unit: DoseRateUnit): String = when {
-    hero == HeroValue.CPS -> stringResource(R.string.live_unit_spoken_cps)
-    unit == DoseRateUnit.MICRO_SV_H -> stringResource(R.string.live_unit_spoken_usvh)
-    unit == DoseRateUnit.NANO_SV_H -> stringResource(R.string.live_unit_spoken_nsvh)
-    else -> stringResource(R.string.live_unit_spoken_urh)
-}
+/** The unit as read after the number: cs/sk take the genitive singular after a decimal ("0,25 mikrosievertu"). */
+private fun spokenUnit(hero: HeroValue, unit: DoseRateUnit, fraction: Boolean): String = stringResource(
+    when {
+        hero == HeroValue.CPS -> if (fraction) R.string.live_unit_spoken_cps_fraction else R.string.live_unit_spoken_cps
+        unit == DoseRateUnit.MICRO_SV_H -> if (fraction) R.string.live_unit_spoken_usvh_fraction else R.string.live_unit_spoken_usvh
+        unit == DoseRateUnit.NANO_SV_H -> if (fraction) R.string.live_unit_spoken_nsvh_fraction else R.string.live_unit_spoken_nsvh
+        else -> if (fraction) R.string.live_unit_spoken_urh_fraction else R.string.live_unit_spoken_urh
+    },
+)
 
 /** What the screen reader last announced for the hero. */
 private data class SpokenAnchor(

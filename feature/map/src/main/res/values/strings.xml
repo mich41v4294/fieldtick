@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Map controls -->
+    <string name="map_zoom_in">Zoom in</string>
+    <string name="map_zoom_out">Zoom out</string>
+    <string name="map_follow">Follow my position</string>
+    <string name="map_following">Following your position</string>
+    <string name="map_not_following">Not following</string>
+    <string name="map_orientation">Map orientation</string>
+    <string name="map_heading_up">Heading up</string>
+    <string name="map_north_up">North up</string>
+    <string name="map_show_sources">Show map data sources</string>
+    <string name="map_data_title">Map data</string>
+    <string name="map_close">Close</string>
+    <string name="map_engine_unavailable">Map engine unavailable: %1$s</string>
+
+    <!-- Base maps -->
+    <string name="map_base_topo">Outdoor topo</string>
+    <string name="map_base_topo_desc">OpenFreeMap Liberty with hill shading (paths, forests, streams, relief).</string>
+    <string name="map_base_topo_offline">OpenFreeMap allows offline areas of up to 3,000 tiles / 50\u00A0MB per download. For a bigger area, download several smaller areas.</string>
+    <string name="map_base_standard">Standard</string>
+    <string name="map_base_standard_desc">OpenFreeMap Bright, an OSM-like general map. (tile.openstreetmap.org is not used: its policy forbids offline downloads.)</string>
+    <string name="map_base_standard_offline">OpenFreeMap allows offline areas of up to 3,000 tiles / 50\u00A0MB per download.</string>
+    <string name="map_base_aerial">Aerial (CZ + SK)</string>
+    <string name="map_base_aerial_desc">National orthophoto: ČÚZK for Czechia, GKÚ/ÚGKK for Slovakia (CC BY 4.0). No imagery outside CZ/SK.</string>
+    <string name="map_base_aerial_offline">Open data (CC BY 4.0). Downloads are capped at 3,000 tiles per country per download to stay gentle on the national servers. Aerial tiles are large; prefer small areas.</string>
+
+    <!-- Navigate to a find -->
+    <string name="nav_waiting_gps">Waiting for GPS…</string>
+    <string name="nav_arrived">You\'re there</string>
+    <string name="nav_within_accuracy">Within GPS accuracy</string>
+    <string name="nav_head">Head %1$s (%2$d°) · arrow is north-up</string>
+    <string name="nav_stop">Stop navigating</string>
+    <string name="nav_straight">Straight ahead</string>
+    <string name="nav_behind">Behind you</string>
+    <string name="nav_turn_right">Turn right %1$d°</string>
+    <string name="nav_turn_left">Turn left %1$d°</string>
+    <!-- Compass points N, NE, E, SE, S, SW, W, NW (comma-separated, 8 items). -->
+    <string name="nav_cardinals">N,NE,E,SE,S,SW,W,NW</string>
+    <string name="nav_weak_gps">%1$s · weak GPS</string>
+    <string name="nav_turn_line">%1$s · %2$s %3$d°</string>
+    <string name="nav_cd_waiting">%1$s. Waiting for GPS.</string>
+    <string name="nav_cd_arrived">%1$s. You are there.</string>
+    <string name="nav_cd_turn">%1$s, %2$s, %3$s.</string>
+    <string name="nav_cd_towards">%1$s, %2$s, towards the %3$s.</string>
+    <!-- Spoken compass points for screen readers, same order as nav_cardinals. -->
+    <string name="nav_cardinals_long">north,northeast,east,southeast,south,southwest,west,northwest</string>
+
+    <!-- Offline maps -->
+    <string name="offline_title">Offline maps</string>
+    <string name="offline_empty">No offline areas yet. Pan the map to where you will prospect, then download it here while you still have signal.</string>
+    <string name="offline_delete_title">Delete “%1$s”?</string>
+    <string name="offline_delete_text">The downloaded map data (%1$s) is removed. Tiles shared with other areas are kept.</string>
+    <string name="offline_delete">Delete</string>
+    <string name="offline_cancel">Cancel</string>
+    <string name="offline_download_title">Download visible area</string>
+    <string name="offline_style_note">%1$s. %2$s</string>
+    <string name="offline_style_unavailable">Offline download is not available for this map style.</string>
+    <string name="offline_open_map_first">Open the map and move it to the area you need first.</string>
+    <string name="offline_area_size">Area ≈\u00A0%1$s × %2$s</string>
+    <string name="offline_zoom_detail">Detail: zoom %1$d–%2$d</string>
+    <string name="offline_zoom_range_cd">Zoom range from %1$d to %2$d</string>
+    <string name="offline_estimate">≈\u00A0%1$s tiles · ≈\u00A0%2$s</string>
+    <string name="offline_name_hint">Name (optional)</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_storage">Storage</string>
+    <string name="offline_storage_regions">Offline areas: %1$s</string>
+    <string name="offline_storage_database">%1$s · map database: %2$s</string>
+    <string name="offline_clear_cache">Clear browsing cache</string>
+    <string name="offline_unknown_style">Unknown style</string>
+    <string name="offline_zoom_short">zoom %1$d–%2$d</string>
+    <string name="offline_items">%1$s · %2$s items</string>
+    <string name="offline_last_problem">Last problem: %1$s (retrying automatically)</string>
+    <string name="offline_limit_stopped">Stopped at the provider\'s per-download limit. Delete it and download a smaller area or fewer zoom levels.</string>
+    <string name="offline_pause">Pause</string>
+    <string name="offline_resume">Resume</string>
+    <string name="offline_show_on_map">Show on map</string>
+    <string name="offline_state_downloading">Downloading</string>
+    <string name="offline_state_paused">Paused</string>
+    <string name="offline_state_complete">Ready offline</string>
+    <string name="offline_state_limit">Limit reached</string>
+    <string name="offline_default_name">Area %1$d</string>
+    <string name="offline_unnamed">Offline area %1$d</string>
+
+    <!-- Offline messages -->
+    <string name="offline_msg_read_failed">Could not read offline maps: %1$s</string>
+    <string name="offline_msg_downloading">Downloading “%1$s”</string>
+    <string name="offline_msg_start_failed">Download failed to start: %1$s</string>
+    <string name="offline_msg_limit_resume">This area hit the provider\'s download limit. Delete it and download a smaller area.</string>
+    <string name="offline_msg_delete_failed">Delete failed: %1$s</string>
+    <string name="offline_msg_cache_cleared">Browsing cache cleared</string>
+    <string name="offline_msg_cache_failed">Could not clear cache: %1$s</string>
+    <string name="offline_msg_limit_stopped">“%1$s” reached the provider\'s per-download limit and was stopped.</string>
+
+    <!-- Why a download is blocked -->
+    <string name="offline_block_style">Offline download is not available for %1$s.</string>
+    <string name="offline_block_area">The selected area is invalid.</string>
+    <string name="offline_block_zoom">Invalid zoom range.</string>
+    <string name="offline_block_max_zoom">Maximum zoom is %1$d.</string>
+    <string name="offline_block_no_data">No map data covers this area.</string>
+    <string name="offline_block_tiles">Too large for one download: %1$s %2$s tiles (limit %3$s). Zoom in, lower the maximum zoom, or download several smaller areas.</string>
+    <string name="offline_block_bytes">Too large for one download: about %1$s from %2$s (limit %3$s). Zoom in or lower the maximum zoom.</string>
+</resources>

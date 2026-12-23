@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_zoom_in">Priblížiť</string>
+    <string name="map_zoom_out">Oddialiť</string>
+    <string name="map_follow">Sledovať moju polohu</string>
+    <string name="map_following">Mapa sleduje vašu polohu</string>
+    <string name="map_not_following">Nesleduje</string>
+    <string name="map_orientation">Natočenie mapy</string>
+    <string name="map_heading_up">V smere chôdze</string>
+    <string name="map_north_up">Sever hore</string>
+    <string name="map_show_sources">Zobraziť zdroje mapových dát</string>
+    <string name="map_data_title">Mapové dáta</string>
+    <string name="map_close">Zavrieť</string>
+    <string name="map_engine_unavailable">Mapový modul nie je k dispozícii: %1$s</string>
+
+    <string name="map_base_topo">Turistická</string>
+    <string name="map_base_topo_desc">OpenFreeMap Liberty s tieňovaním terénu (chodníky, lesy, potoky, reliéf).</string>
+    <string name="map_base_topo_offline">OpenFreeMap povoľuje offline oblasti do 3\u00A0000 dlaždíc / 50\u00A0MB na jedno stiahnutie. Väčšie územie stiahnite po niekoľkých menších oblastiach.</string>
+    <string name="map_base_standard">Základná</string>
+    <string name="map_base_standard_desc">OpenFreeMap Bright, všeobecná mapa podobná OSM. (tile.openstreetmap.org sa nepoužíva: jeho pravidlá zakazujú offline sťahovanie.)</string>
+    <string name="map_base_standard_offline">OpenFreeMap povoľuje offline oblasti do 3\u00A0000 dlaždíc / 50\u00A0MB na jedno stiahnutie.</string>
+    <string name="map_base_aerial">Letecká (CZ + SK)</string>
+    <string name="map_base_aerial_desc">Národné ortofoto: ČÚZK pre Česko, GKÚ/ÚGKK pre Slovensko (CC BY 4.0). Mimo CZ/SK bez snímok.</string>
+    <string name="map_base_aerial_offline">Otvorené dáta (CC BY 4.0). Stiahnutie je obmedzené na 3\u00A0000 dlaždíc na krajinu, aby sa šetrili štátne servery. Letecké dlaždice sú veľké; sťahujte radšej malé oblasti.</string>
+
+    <string name="nav_waiting_gps">Čakám na GPS…</string>
+    <string name="nav_arrived">Ste na mieste</string>
+    <string name="nav_within_accuracy">V rámci presnosti GPS</string>
+    <string name="nav_head">Smer %1$s (%2$d°) · šípka má sever hore</string>
+    <string name="nav_stop">Ukončiť navigáciu</string>
+    <string name="nav_straight">Rovno</string>
+    <string name="nav_behind">Za vami</string>
+    <string name="nav_turn_right">Vpravo o %1$d°</string>
+    <string name="nav_turn_left">Vľavo o %1$d°</string>
+    <string name="nav_cardinals">S,SV,V,JV,J,JZ,Z,SZ</string>
+    <string name="nav_weak_gps">%1$s · slabé GPS</string>
+    <string name="nav_turn_line">%1$s · %2$s %3$d°</string>
+    <string name="nav_cd_waiting">%1$s. Čakám na GPS.</string>
+    <string name="nav_cd_arrived">%1$s. Ste na mieste.</string>
+    <string name="nav_cd_turn">%1$s, %2$s, %3$s.</string>
+    <string name="nav_cd_towards">%1$s, %2$s, smerom na %3$s.</string>
+    <string name="nav_cardinals_long">sever,severovýchod,východ,juhovýchod,juh,juhozápad,západ,severozápad</string>
+
+    <string name="offline_title">Offline mapy</string>
+    <string name="offline_empty">Zatiaľ žiadne offline oblasti. Posuňte mapu tam, kde budete hľadať, a stiahnite ju tu, kým máte signál.</string>
+    <string name="offline_delete_title">Odstrániť „%1$s“?</string>
+    <string name="offline_delete_text">Stiahnuté mapové dáta (%1$s) sa odstránia. Dlaždice zdieľané s inými oblasťami zostanú.</string>
+    <string name="offline_delete">Odstrániť</string>
+    <string name="offline_cancel">Zrušiť</string>
+    <string name="offline_download_title">Stiahnuť zobrazenú oblasť</string>
+    <string name="offline_style_note">%1$s. %2$s</string>
+    <string name="offline_style_unavailable">Pre tento štýl mapy nie je offline sťahovanie k dispozícii.</string>
+    <string name="offline_open_map_first">Najprv otvorte mapu a posuňte ju na oblasť, ktorú potrebujete.</string>
+    <string name="offline_area_size">Oblasť ≈\u00A0%1$s × %2$s</string>
+    <string name="offline_zoom_detail">Podrobnosť: priblíženie %1$d–%2$d</string>
+    <string name="offline_zoom_range_cd">Rozsah priblíženia od %1$d do %2$d</string>
+    <string name="offline_estimate">≈\u00A0%1$s dlaždíc · ≈\u00A0%2$s</string>
+    <string name="offline_name_hint">Názov (nepovinný)</string>
+    <string name="offline_download">Stiahnuť</string>
+    <string name="offline_storage">Úložisko</string>
+    <string name="offline_storage_regions">Offline oblasti: %1$s</string>
+    <string name="offline_storage_database">%1$s · mapová databáza: %2$s</string>
+    <string name="offline_clear_cache">Vymazať vyrovnávaciu pamäť prehliadania</string>
+    <string name="offline_unknown_style">Neznámy štýl</string>
+    <string name="offline_zoom_short">priblíženie %1$d–%2$d</string>
+    <string name="offline_items">%1$s · položky: %2$s</string>
+    <string name="offline_last_problem">Posledný problém: %1$s (automaticky sa skúša znova)</string>
+    <string name="offline_limit_stopped">Zastavené na limite poskytovateľa pre jedno stiahnutie. Odstráňte oblasť a stiahnite menšiu alebo s menej úrovňami priblíženia.</string>
+    <string name="offline_pause">Pozastaviť</string>
+    <string name="offline_resume">Pokračovať</string>
+    <string name="offline_show_on_map">Zobraziť na mape</string>
+    <string name="offline_state_downloading">Sťahuje sa</string>
+    <string name="offline_state_paused">Pozastavené</string>
+    <string name="offline_state_complete">Pripravené offline</string>
+    <string name="offline_state_limit">Dosiahnutý limit</string>
+    <string name="offline_default_name">Oblasť %1$d</string>
+    <string name="offline_unnamed">Offline oblasť %1$d</string>
+
+    <string name="offline_msg_read_failed">Offline mapy sa nedajú načítať: %1$s</string>
+    <string name="offline_msg_downloading">Sťahuje sa „%1$s“</string>
+    <string name="offline_msg_start_failed">Sťahovanie sa nepodarilo spustiť: %1$s</string>
+    <string name="offline_msg_limit_resume">Táto oblasť narazila na limit poskytovateľa. Odstráňte ju a stiahnite menšiu oblasť.</string>
+    <string name="offline_msg_delete_failed">Odstránenie zlyhalo: %1$s</string>
+    <string name="offline_msg_cache_cleared">Vyrovnávacia pamäť prehliadania vymazaná</string>
+    <string name="offline_msg_cache_failed">Vyrovnávaciu pamäť sa nepodarilo vymazať: %1$s</string>
+    <string name="offline_msg_limit_stopped">Oblast „%1$s“ narazila na limit poskytovateľa pre jedno stiahnutie a bola zastavená.</string>
+
+    <string name="offline_block_style">Offline sťahovanie nie je pre mapu %1$s k dispozícii.</string>
+    <string name="offline_block_area">Vybraná oblasť je neplatná.</string>
+    <string name="offline_block_zoom">Neplatný rozsah priblíženia.</string>
+    <string name="offline_block_max_zoom">Najväčšie priblíženie je %1$d.</string>
+    <string name="offline_block_no_data">Pre túto oblasť nie sú žiadne mapové dáta.</string>
+    <string name="offline_block_tiles">Na jedno stiahnutie príliš veľké: %1$s dlaždíc %2$s (limit %3$s). Priblížte mapu, znížte najväčšie priblíženie alebo stiahnite niekoľko menších oblastí.</string>
+    <string name="offline_block_bytes">Na jedno stiahnutie príliš veľké: asi %1$s z %2$s (limit %3$s). Priblížte mapu alebo znížte najväčšie priblíženie.</string>
+</resources>

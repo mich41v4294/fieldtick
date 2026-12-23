@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import androidx.annotation.StringRes
 import app.fieldtick.model.MapStyle
 
 /**
@@ -68,11 +69,11 @@ data class Attribution(val text: String, val url: String)
 enum class BaseMap(
     val mapStyle: MapStyle,
     val styleId: String,
-    val title: String,
-    val description: String,
+    @StringRes val title: Int,
+    @StringRes val description: Int,
     val offlineAllowed: Boolean,
     /** Shown in the offline screen; explains limits or why offline is unavailable. */
-    val offlineNote: String,
+    @StringRes val offlineNote: Int,
     val sources: List<TileSourceSpec>,
     val attributions: List<Attribution>,
     /** Highest zoom worth downloading (beyond it MapLibre over-zooms the last level). */
@@ -81,11 +82,10 @@ enum class BaseMap(
     TOPO(
         mapStyle = MapStyle.TOPO,
         styleId = "topo",
-        title = "Outdoor topo",
-        description = "OpenFreeMap Liberty with hill shading (paths, forests, streams, relief).",
+        title = R.string.map_base_topo,
+        description = R.string.map_base_topo_desc,
         offlineAllowed = true,
-        offlineNote = "OpenFreeMap allows offline areas of up to 3,000 tiles / 50 MB per download. " +
-            "For a bigger area, download several smaller areas.",
+        offlineNote = R.string.map_base_topo_offline,
         sources = listOf(
             TileSourceSpec("openmaptiles", TileProvider.OPENFREEMAP, TileSourceType.VECTOR, 512, 0, 14),
             TileSourceSpec("ne2_shaded", TileProvider.OPENFREEMAP, TileSourceType.RASTER, 256, 0, 6),
@@ -97,11 +97,10 @@ enum class BaseMap(
     STANDARD(
         mapStyle = MapStyle.OSM_STANDARD,
         styleId = "standard",
-        title = "Standard",
-        description = "OpenFreeMap Bright, an OSM-like general map. (tile.openstreetmap.org is not used: " +
-            "its policy forbids offline downloads.)",
+        title = R.string.map_base_standard,
+        description = R.string.map_base_standard_desc,
         offlineAllowed = true,
-        offlineNote = "OpenFreeMap allows offline areas of up to 3,000 tiles / 50 MB per download.",
+        offlineNote = R.string.map_base_standard_offline,
         sources = listOf(
             TileSourceSpec("openmaptiles", TileProvider.OPENFREEMAP, TileSourceType.VECTOR, 512, 0, 14),
             TileSourceSpec("ne2_shaded", TileProvider.OPENFREEMAP, TileSourceType.RASTER, 256, 0, 6),
@@ -112,12 +111,10 @@ enum class BaseMap(
     SATELLITE(
         mapStyle = MapStyle.SATELLITE,
         styleId = "satellite",
-        title = "Aerial (CZ + SK)",
-        description = "National orthophoto: ČÚZK for Czechia, GKÚ/ÚGKK for Slovakia (CC BY 4.0). " +
-            "No imagery outside CZ/SK.",
+        title = R.string.map_base_aerial,
+        description = R.string.map_base_aerial_desc,
         offlineAllowed = true,
-        offlineNote = "Open data (CC BY 4.0). Downloads are capped at 3,000 tiles per country per download " +
-            "to stay gentle on the national servers. Aerial tiles are large; prefer small areas.",
+        offlineNote = R.string.map_base_aerial_offline,
         sources = listOf(
             TileSourceSpec(StyleComposer.CZ_SOURCE_ID, TileProvider.CUZK, TileSourceType.RASTER, 256, 7, 20, StyleComposer.CZ_COVERAGE),
             TileSourceSpec(StyleComposer.SK_SOURCE_ID, TileProvider.GKU_SK, TileSourceType.RASTER, 256, 7, 19, StyleComposer.SK_COVERAGE),

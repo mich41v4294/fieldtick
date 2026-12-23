@@ -30,6 +30,10 @@
     <string name="live_unit_spoken_nsvh">nanosievertů za hodinu</string>
     <string name="live_unit_spoken_urh">mikrorentgenů za hodinu</string>
     <string name="live_unit_spoken_cps">impulzů za sekundu</string>
+    <string name="live_unit_spoken_usvh_fraction">mikrosievertu za hodinu</string>
+    <string name="live_unit_spoken_nsvh_fraction">nanosievertu za hodinu</string>
+    <string name="live_unit_spoken_urh_fraction">mikrorentgenu za hodinu</string>
+    <string name="live_unit_spoken_cps_fraction">impulzu za sekundu</string>
 
     <!-- Metric tiles -->
     <string name="live_tile_background">× pozadí</string>

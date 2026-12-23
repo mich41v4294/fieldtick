@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.MapOrientation
+import app.fieldtick.map.R
+import androidx.compose.ui.res.stringResource
 
 /**
  * Glove-friendly vertical floating toolbar: zoom in/out, follow-me, north-up ⇄ heading-up.
@@ -57,17 +59,22 @@ internal fun MapControls(
 ) {
     val size = if (gloveMode) 72.dp else 56.dp
     val iconSize = if (gloveMode) 34.dp else 28.dp
+    val followState = stringResource(if (followPosition) R.string.map_following else R.string.map_not_following)
+    val orientationState = stringResource(
+        if (orientation == MapOrientation.HEADING_UP) R.string.map_heading_up else R.string.map_north_up,
+    )
+    val orientationLabel = stringResource(R.string.map_orientation)
     VerticalFloatingToolbar(expanded = true, modifier = modifier) {
         FilledTonalIconButton(
             onClick = { controller.zoomIn() },
             shapes = IconButtonDefaults.shapes(),
             modifier = Modifier.size(size),
-        ) { Icon(MapIcons.Add, contentDescription = "Zoom in", modifier = Modifier.size(iconSize)) }
+        ) { Icon(MapIcons.Add, contentDescription = stringResource(R.string.map_zoom_in), modifier = Modifier.size(iconSize)) }
         FilledTonalIconButton(
             onClick = { controller.zoomOut() },
             shapes = IconButtonDefaults.shapes(),
             modifier = Modifier.size(size),
-        ) { Icon(MapIcons.Remove, contentDescription = "Zoom out", modifier = Modifier.size(iconSize)) }
+        ) { Icon(MapIcons.Remove, contentDescription = stringResource(R.string.map_zoom_out), modifier = Modifier.size(iconSize)) }
         FilledIconToggleButton(
             checked = followPosition,
             onCheckedChange = onFollowPositionChange,
@@ -75,11 +82,11 @@ internal fun MapControls(
             shapes = IconButtonDefaults.toggleableShapes(),
             modifier = Modifier
                 .size(size)
-                .semantics { stateDescription = if (followPosition) "Following your position" else "Not following" },
+                .semantics { stateDescription = followState },
         ) {
             Icon(
                 if (followPosition) MapIcons.MyLocation else MapIcons.LocationSearching,
-                contentDescription = "Follow my position",
+                contentDescription = stringResource(R.string.map_follow),
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -90,13 +97,13 @@ internal fun MapControls(
             shapes = IconButtonDefaults.toggleableShapes(),
             modifier = Modifier
                 .size(size)
-                .semantics { stateDescription = if (headingUp) "Heading up" else "North up" },
+                .semantics { stateDescription = orientationState },
         ) {
             CompassNeedle(
                 bearingDeg = controller.bearingDeg,
                 modifier = Modifier
                     .size(iconSize)
-                    .semantics { contentDescription = "Map orientation" },
+                    .semantics { contentDescription = orientationLabel },
             )
         }
     }
@@ -125,10 +132,11 @@ internal fun CompassNeedle(bearingDeg: Double, modifier: Modifier = Modifier) {
 fun AttributionBar(baseMap: BaseMap, modifier: Modifier = Modifier, extra: List<Attribution> = emptyList()) {
     var open by rememberSaveable { mutableStateOf(false) }
     val all = extra + baseMap.attributions
+    val showSources = stringResource(R.string.map_show_sources)
     Surface(
         modifier = modifier
             .widthIn(max = 320.dp)
-            .clickable(onClickLabel = "Show map data sources") { open = true },
+            .clickable(onClickLabel = showSources) { open = true },
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -145,11 +153,11 @@ fun AttributionBar(baseMap: BaseMap, modifier: Modifier = Modifier, extra: List<
         val uri = LocalUriHandler.current
         AlertDialog(
             onDismissRequest = { open = false },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
-            title = { Text("Map data") },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.map_close)) } },
+            title = { Text(stringResource(R.string.map_data_title)) },
             text = {
                 Column {
-                    Text(baseMap.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
+                    Text(stringResource(baseMap.description), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
                     for (a in all) {
                         TextButton(
                             onClick = { runCatching { uri.openUri(a.url) } },

@@ -69,7 +69,7 @@ class OfflineMapManager private constructor(private val context: Context) {
 
             override fun onError(error: String) {
                 Log.w(TAG, "list regions: $error")
-                publish(busy = false, message = "Could not read offline maps: $error")
+                publish(busy = false, message = context.getString(R.string.offline_msg_read_failed, error))
             }
         })
     }
@@ -80,12 +80,13 @@ class OfflineMapManager private constructor(private val context: Context) {
     @MainThread
     suspend fun download(request: OfflineRequest): Result<Long> {
         val est = OfflinePlanner.estimate(request)
-        est.blockedReason?.let {
-            publish(message = it)
-            return Result.failure(IllegalArgumentException(it))
+        est.blocked?.let {
+            val text = OfflineTexts.blocked(context.resources, it)
+            publish(message = text)
+            return Result.failure(IllegalArgumentException(text))
         }
         val meta = RegionMetadata(
-            name = request.name.ifBlank { "Area ${regions.size + 1}" }.take(80),
+            name = request.name.ifBlank { context.getString(R.string.offline_default_name, regions.size + 1) }.take(80),
             styleId = request.baseMap.styleId,
             bounds = request.bounds,
             minZoom = request.minZoom,
@@ -107,12 +108,12 @@ class OfflineMapManager private constructor(private val context: Context) {
             offline.createOfflineRegion(definition, meta.encode(), object : OfflineManager.CreateOfflineRegionCallback {
                 override fun onCreate(offlineRegion: OfflineRegion) {
                     track(offlineRegion, resumeIfWanted = true)
-                    publish(message = "Downloading “${meta.name}”")
+                    publish(message = context.getString(R.string.offline_msg_downloading, meta.name))
                     if (cont.isActive) cont.resume(Result.success(offlineRegion.id))
                 }
 
                 override fun onError(error: String) {
-                    publish(message = "Download failed to start: $error")
+                    publish(message = context.getString(R.string.offline_msg_start_failed, error))
                     if (cont.isActive) cont.resume(Result.failure(IllegalStateException(error)))
                 }
             })
@@ -132,7 +133,7 @@ class OfflineMapManager private constructor(private val context: Context) {
     fun resume(id: Long) {
         val e = regions[id] ?: return
         if (e.meta?.limitReached == true) {
-            publish(message = "This area hit the provider's download limit. Delete it and download a smaller area.")
+            publish(message = context.getString(R.string.offline_msg_limit_resume))
             return
         }
         updateMeta(e) { it.copy(wantActive = true) }
@@ -154,7 +155,7 @@ class OfflineMapManager private constructor(private val context: Context) {
             }
 
             override fun onError(error: String) {
-                publish(message = "Delete failed: $error")
+                publish(message = context.getString(R.string.offline_msg_delete_failed, error))
             }
         })
     }
@@ -164,11 +165,11 @@ class OfflineMapManager private constructor(private val context: Context) {
     fun clearAmbientCache() {
         offline.clearAmbientCache(object : OfflineManager.FileSourceCallback {
             override fun onSuccess() {
-                publish(message = "Browsing cache cleared")
+                publish(message = context.getString(R.string.offline_msg_cache_cleared))
                 refreshDatabaseSize()
             }
 
-            override fun onError(message: String) = publish(message = "Could not clear cache: $message")
+            override fun onError(message: String) = publish(message = context.getString(R.string.offline_msg_cache_failed, message))
         })
     }
 
@@ -287,7 +288,7 @@ class OfflineMapManager private constructor(private val context: Context) {
         entry.region.setDownloadState(OfflineRegion.STATE_INACTIVE)
         updateMeta(entry) { it.copy(wantActive = false, limitReached = true) }
         entry.ui = entry.ui.copy(state = RegionState.LIMIT_REACHED)
-        publish(message = "\"${entry.ui.name}\" reached the provider's per-download limit and was stopped.")
+        publish(message = context.getString(R.string.offline_msg_limit_stopped, entry.ui.name))
     }
 
     private fun updateMeta(entry: Entry, f: (RegionMetadata) -> RegionMetadata) {
@@ -305,7 +306,7 @@ class OfflineMapManager private constructor(private val context: Context) {
         val bounds = meta?.bounds ?: def?.bounds?.let { GeoBounds(it.latitudeSouth, it.longitudeWest, it.latitudeNorth, it.longitudeEast) }
         return OfflineRegionUi(
             id = r.id,
-            name = meta?.name ?: "Offline area ${r.id}",
+            name = meta?.name ?: context.getString(R.string.offline_unnamed, r.id.toInt()),
             baseMap = meta?.styleId?.let { BaseMap.byStyleId(it) } ?: BaseMap.entries.firstOrNull { it.styleUrl == def?.styleURL },
             bounds = bounds,
             minZoom = meta?.minZoom ?: def?.minZoom?.toInt() ?: 0,

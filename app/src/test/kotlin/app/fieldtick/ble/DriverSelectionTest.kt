@@ -62,6 +62,21 @@ class DriverSelectionTest {
         assertThat(list[1].vendorLabel).isEqualTo("RadiaCode")
     }
 
+    @Test fun wpaDriversAreRegisteredKc761OnlyInDeveloperMode() {
+        for (id in listOf("atom", "bgeigie", "multigeiger")) assertThat(user.byId(id)).isNotNull()
+        // KC761: name pattern guessed, untested on hardware.
+        assertThat(user.byId("kc761")).isNull()
+        assertThat(all.byId("kc761")!!.experimental).isTrue()
+        assertThat(user.found(Advertisement("A1", "AtomFast", rssi = -60))!!.driverId).isEqualTo("atom")
+        assertThat(user.found(Advertisement("G1", "bGeigieBLE", rssi = -60))!!.driverId).isEqualTo("bgeigie")
+        // MultiGeiger: the ESP32 name only together with the Heart Rate service; a heart-rate strap never matches.
+        val hr = app.fieldtick.detector.GattProfile.uuid16(0x180D)
+        assertThat(user.found(Advertisement("M1", "ESP32-1234567", listOf(hr)))!!.driverId).isEqualTo("multigeiger")
+        assertThat(user.found(Advertisement("M2", "Polar H10", listOf(hr)))).isNull()
+        assertThat(all.found(Advertisement("K1", "KC761B", rssi = -60))!!.driverId).isEqualTo("kc761")
+        assertThat(user.found(Advertisement("K1", "KC761B", rssi = -60))).isNull()
+    }
+
     @Test fun raysidIsRegisteredAndNeverClaimsARadiacode() {
         assertThat(all.byId("raysid")).isNotNull()
         assertThat(user.byId("raysid")).isNotNull() // not experimental

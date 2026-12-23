@@ -79,6 +79,12 @@ class Kc761Driver(serviceUuid: UUID = Kc761Protocol.SERVICE) : DetectorDriver {
         namePattern = Regex("^KC[-_ ]?761", RegexOption.IGNORE_CASE),
     )
 
+    /**
+     * Developer mode only until checked on hardware: the advertised name is a guess, the service UUID was
+     * seen on one unit, and phones that can't negotiate MTU 185 can't talk to it at all.
+     */
+    override val experimental: Boolean = true
+
     /** BLE, LAN and cloud clients may be connected at the same time (manual). */
     override val handOffPolicy = HandOffPolicy(exclusiveLink = false)
 

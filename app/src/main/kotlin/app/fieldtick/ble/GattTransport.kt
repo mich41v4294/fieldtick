@@ -21,6 +21,7 @@ import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.InboundPacket
+import app.fieldtick.detector.MtuTooSmallException
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
@@ -52,8 +53,15 @@ class GattTransport(
     private val context: Context,
     private val device: BluetoothDevice,
     override val profile: GattProfile,
+    /** The advertised name the user picked (scan result / remembered target); drivers use it as a model hint. */
+    private val advertisedName: String? = null,
     private val log: (String) -> Unit,
 ) : DetectorTransport {
+
+    override val peerAddress: String? get() = device.address
+
+    override val peerName: String?
+        get() = advertisedName?.takeIf { it.isNotBlank() && it != device.address } ?: runCatching { device.name }.getOrNull()
 
     private var gatt: BluetoothGatt? = null
     private val characteristics = HashMap<UUID, BluetoothGattCharacteristic>()
@@ -156,8 +164,14 @@ class GattTransport(
     }
 
     /**
-     * Connects, bonds if the profile demands it, discovers [GattProfile.serviceUuid], resolves the profile's
-     * characteristics, requests the MTU and subscribes to every inbound characteristic.
+     * Connects, bonds if the profile demands it, discovers [GattProfile.serviceUuid] (any service: the standard
+     * Nordic UART one or a vendor service carrying the same RX/TX characteristics), resolves the profile's
+     * characteristics (plus [GattProfile.extraServices], e.g. Device Information, when present), requests the MTU
+     * and subscribes to every inbound characteristic.
+     *
+     * MTU: requests `max(preferredMtu, minimumMtu)` (at most 517) and fails with [MtuTooSmallException] *before
+     * subscribing* when the negotiated MTU is below [GattProfile.minimumMtu]: such a device would stay silent, so a
+     * clear error beats a handshake timeout (and retrying on the same phone can't help).
      *
      * @param autoConnect use the stack's background connection (`autoConnect = true`): slower to
      *   establish but keeps trying while the detector is out of range or not advertising, and
@@ -190,9 +204,15 @@ class GattTransport(
             specs.forEach { spec -> s.getCharacteristic(spec.uuid)?.let { characteristics[spec.uuid] = it } }
         }
 
-        if (profile.preferredMtu > 23) {
-            val s = op("mtu", OpKind.MTU) { g.requestMtu(profile.preferredMtu) }
-            log("MTU request ${profile.preferredMtu} → status $s, mtu=$mtu")
+        val wantMtu = maxOf(profile.preferredMtu, profile.minimumMtu).coerceAtMost(MAX_MTU)
+        if (wantMtu > 23) {
+            val s = runCatching { op("mtu", OpKind.MTU) { g.requestMtu(wantMtu) } }
+                .onFailure { log("MTU request $wantMtu failed: ${it.message}") }.getOrNull()
+            log("MTU request $wantMtu → status ${s ?: "-"}, negotiated mtu=$mtu")
+        }
+        if (!profile.mtuSufficient(mtu)) {
+            log("MTU $mtu below the ${profile.minimumMtu} ${profile.name} needs")
+            throw MtuTooSmallException(profile.name, profile.minimumMtu, mtu)
         }
         for (spec in profile.inboundCharacteristics) {
             val c = characteristics[spec.uuid] ?: continue
@@ -288,9 +308,15 @@ class GattTransport(
         }
     }
 
+    /**
+     * Reads a characteristic resolved at [open] (profile or extra-service characteristics that were discovered).
+     * Fails fast, without a GATT operation, for anything else or after a disconnect.
+     */
     override suspend fun read(characteristic: UUID): ByteArray {
+        if (disconnected.isCompleted) throw DetectorLinkLostException("read: link lost")
         val g = gatt ?: throw GattException("not open")
-        val c = characteristics[characteristic] ?: throw GattException("$characteristic not available")
+        if (profile.spec(characteristic) == null) throw GattException("$characteristic is not part of the ${profile.name} profile")
+        val c = characteristics[characteristic] ?: throw GattException("$characteristic not available on this device")
         lastRead = null
         @Suppress("DEPRECATION")
         val status = op("read", OpKind.READ) { g.readCharacteristic(c) }
@@ -318,5 +344,7 @@ class GattTransport(
 
     private companion object {
         const val BOND_TIMEOUT_MS = 60_000L
+        /** ATT maximum (Android caps requests at 517). */
+        const val MAX_MTU = 517
     }
 }

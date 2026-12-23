@@ -2,6 +2,10 @@ package app.fieldtick
 
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.atom.AtomDriver
+import app.fieldtick.detector.bgeigie.BGeigieDriver
+import app.fieldtick.detector.kc761.Kc761Driver
+import app.fieldtick.detector.multigeiger.MultiGeigerDriver
 import app.fieldtick.detector.radiacode.RadiacodeDriver
 import app.fieldtick.detector.raysid.RaysidDriver
 import app.fieldtick.detector.radiacode.SimulatorDriver
@@ -128,9 +132,16 @@ open class AppGraph(private val app: FieldTickApp) {
     open val state: StateFlow<SurveyState> get() = engine.state
 
     companion object {
-        /** The driver list (a function so tests and previews can build their own registry). */
+        /**
+         * The driver list (a function so tests and previews can build their own registry). Order breaks matcher
+         * ties. Experimental drivers (ScintiCore; KC761, whose advertised name is a guess) are offered only in
+         * developer mode ([visibleDrivers]).
+         */
         val DRIVERS: () -> List<app.fieldtick.detector.DetectorDriver> = {
-            listOf(RadiacodeDriver(), RaysidDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver())
+            listOf(
+                RadiacodeDriver(), RaysidDriver(), AtomDriver(), BGeigieDriver(), MultiGeigerDriver(), Kc761Driver(),
+                ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
+            )
         }
     }
 }

@@ -375,7 +375,7 @@ class DeviceSession(
                 }
                 updateIf(gen) { it.copy(bluetoothOn = true) }
                 log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
-                val g = GattTransport(context, adapter.getRemoteDevice(target.address), driver.gattProfile) { log(it) }
+                val g = GattTransport(context, adapter.getRemoteDevice(target.address), driver.gattProfile, target.name) { log(it) }
                 g to g
             }
         }

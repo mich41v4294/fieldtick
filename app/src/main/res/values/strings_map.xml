@@ -11,4 +11,6 @@
     <string name="ft_map_offline_unavailable">Offline maps are not available on this device</string>
     <string name="ft_action_back">Back</string>
     <string name="ft_map_find_placed">Placed on map</string>
+    <string name="ft_map_more">More map options</string>
+    <string name="ft_map_data">Map data &amp; licences</string>
 </resources>

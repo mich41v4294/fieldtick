@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +40,30 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import app.fieldtick.map.ui.AttributionBar
+import app.fieldtick.map.ui.AttributionDialog
+import app.fieldtick.map.ui.MapCompassButton
+import app.fieldtick.map.ui.MapControlMetrics
+import app.fieldtick.map.ui.MapLocateButton
+import app.fieldtick.map.ui.MapZoomGroup
+import app.fieldtick.map.ui.attributionBand
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -160,6 +183,9 @@ internal fun SurveyMapSurface(p: MapSurfaceParams, modifier: Modifier) {
         onViewportChange = p.onViewportChange,
         controller = p.controller,
         gloveMode = p.gloveMode,
+        // The Map tab lays out its own controls and attribution around its bars and sheets.
+        showControls = false,
+        showAttribution = false,
         plugins = p.plugins,
         onMapClick = p.onMapClick,
         extraAttributions = p.extraAttributions,
@@ -344,7 +370,8 @@ internal fun MapContent(
     val glove = LocalGloveMode.current
     val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
     val plugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
-    val buttonSize = if (glove) 56.dp else 48.dp
+    val attributions = community.attributions()
+    var showMapData by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().semantics { testTag = "map" }) {
         surface(
             MapSurfaceParams(
@@ -363,58 +390,72 @@ internal fun MapContent(
                 plugins = plugins,
                 onMapClick = onMapClick,
                 // Only the sources that are switched on are credited.
-                extraAttributions = community.attributions(),
+                extraAttributions = attributions,
             ),
             Modifier.fillMaxSize(),
         )
+        // Layers, bottom to top: attribution → floating controls → top bar + status → sheets.
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val wide = maxWidth >= 700.dp
-            val sheetMax = if (wide) (maxHeight - 150.dp).coerceAtLeast(160.dp) else maxHeight * 0.6f
-            // Top overlay: live value, search (community layer), layers, offline maps; status chips below.
+            val band = attributionBand(glove)
+            // Wide: the sheet stops under the top bar + status chips (≈ 136 dp) and above the credits.
+            val sheetMax = if (wide) (maxHeight - 150.dp - band).coerceAtLeast(160.dp) else maxHeight * 0.6f
+            val searching = community.enabled && community.search.active
+            val sheetOpen = showLayers ||
+                (community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null))
+            // One line of credits, bottom-start; sheets and controls stay above it.
+            AttributionBar(
+                state.baseMap,
+                Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                extra = attributions,
+                gloveMode = glove,
+            )
+            // Top: search bar (or a compact actions pill) and one row of status chips under it.
             Column(
                 Modifier
                     .align(if (wide) Alignment.TopStart else Alignment.TopCenter)
-                    .widthIn(max = if (wide) 440.dp else 640.dp)
+                    .widthIn(max = if (wide) 456.dp else 640.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (community.enabled && community.search.active) {
+                if (searching) {
                     MapSearchBar(community, communityActions)
                     CommunitySearchResults(community, cColors, communityActions, Modifier.heightIn(max = sheetMax))
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LiveValuePill(state)
-                        Spacer(Modifier.weight(1f))
-                        if (community.enabled) {
-                            FilledTonalIconButton(onClick = communityActions.onSearchOpen, modifier = Modifier.size(buttonSize)) {
-                                Icon(Icons.Rounded.Search, contentDescription = stringResource(CR.string.cm_search_open))
-                            }
-                        }
-                        FilledTonalIconButton(
-                            onClick = { showLayers = !showLayers },
-                            modifier = Modifier.size(buttonSize),
-                            colors = if (showLayers) IconButtonDefaults.filledIconButtonColors() else IconButtonDefaults.filledTonalIconButtonColors(),
-                        ) {
-                            Icon(Icons.Rounded.Layers, contentDescription = stringResource(R.string.ft_map_layers))
-                        }
-                        FilledTonalIconButton(onClick = onOpenOfflineMaps, modifier = Modifier.size(buttonSize)) {
-                            Icon(Icons.Rounded.DownloadForOffline, contentDescription = stringResource(R.string.ft_map_offline))
+                    MapTopBar(
+                        state = state,
+                        community = community,
+                        actions = communityActions,
+                        layersOpen = showLayers,
+                        onLayers = { showLayers = !showLayers },
+                        onOpenOfflineMaps = onOpenOfflineMaps,
+                        onMapData = { showMapData = true },
+                    )
+                    if (community.enabled) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiveValuePill(state)
+                            CommunityStatusRow(community, communityActions, nowMs, Modifier.weight(1f, fill = false), showNearMe = false)
                         }
                     }
-                    if (community.enabled) CommunityStatusRow(community, communityActions, nowMs)
                 }
             }
+            val controls = @Composable { m: Modifier ->
+                MapFloatingControls(
+                    controller = controller,
+                    follow = follow,
+                    hasPosition = state.position != null,
+                    onFollowChange = { follow = it },
+                    orientation = orientation,
+                    onOrientationChange = { orientation = it },
+                    community = community,
+                    actions = communityActions,
+                    glove = glove,
+                    modifier = m,
+                )
+            }
             val target = focus as? MapFocus.Target
-            Column(
-                Modifier
-                    .align(if (wide) Alignment.BottomStart else Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 4.dp, end = 4.dp, bottom = if (wide) 8.dp else 40.dp)
-                    .widthIn(max = if (wide) 448.dp else 560.dp)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            val bottomContent = @Composable {
                 SnackbarHost(snackbar)
                 when {
                     showLayers -> MapLayersSheet(
@@ -437,6 +478,172 @@ internal fun MapContent(
                     )
                 }
             }
+            if (wide) {
+                // Sheets on the start side, controls on the end side: they never meet.
+                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = band + 8.dp))
+                Column(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 4.dp, end = 4.dp, bottom = band)
+                        .widthIn(max = 448.dp)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { bottomContent() }
+            } else {
+                // The controls ride above the navigate-to card; a sheet (detail, layers, near me…)
+                // takes 60 % of the height, so they step aside while one is open.
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = band).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AnimatedVisibility(
+                        visible = !sheetOpen && !searching,
+                        enter = fadeIn() + slideInVertically { it / 4 },
+                        exit = fadeOut() + slideOutVertically { it / 4 },
+                        modifier = Modifier.align(Alignment.End),
+                    ) { controls(Modifier.padding(end = 16.dp, bottom = 8.dp)) }
+                    Column(
+                        Modifier.padding(horizontal = 4.dp).widthIn(max = 560.dp).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { bottomContent() }
+                }
+            }
+        }
+    }
+    if (showMapData) AttributionDialog(state.baseMap, attributions, onDismiss = { showMapData = false })
+}
+
+/**
+ * Top of the Map tab. With a community layer on: a full-width search bar ("Search places, routes…")
+ * whose trailing actions are Layers and an overflow menu. Without one there is nothing to search
+ * (search asks the community servers), so only the live value and a compact actions pill show.
+ */
+@Composable
+private fun MapTopBar(
+    state: MapUiState,
+    community: CommunityUiState,
+    actions: CommunityActions,
+    layersOpen: Boolean,
+    onLayers: () -> Unit,
+    onOpenOfflineMaps: () -> Unit,
+    onMapData: () -> Unit,
+) {
+    val glove = LocalGloveMode.current
+    val height = if (glove) 64.dp else 56.dp
+    val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (community.enabled) {
+            Surface(shape = CircleShape, color = barColor, shadowElevation = 6.dp, modifier = Modifier.weight(1f).heightIn(min = height)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val label = stringResource(CR.string.cm_search_open)
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = height)
+                            .clickable(onClickLabel = label, role = Role.Button, onClick = actions.onSearchOpen)
+                            .padding(start = 18.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            stringResource(CR.string.cm_search_hint),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onMapData, Modifier.padding(end = 4.dp))
+                }
+            }
+        } else {
+            LiveValuePill(state)
+            Spacer(Modifier.weight(1f))
+            Surface(shape = CircleShape, color = barColor, shadowElevation = 6.dp, modifier = Modifier.heightIn(min = height)) {
+                MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onMapData, Modifier.padding(horizontal = 4.dp))
+            }
+        }
+    }
+}
+
+/** Layers (highlighted while its sheet is open) and the overflow menu: offline maps, map data. */
+@Composable
+private fun MapBarActions(
+    layersOpen: Boolean,
+    onLayers: () -> Unit,
+    onOpenOfflineMaps: () -> Unit,
+    onMapData: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val size = if (LocalGloveMode.current) 56.dp else 48.dp
+    var menu by remember { mutableStateOf(false) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconButton(
+            onClick = onLayers,
+            modifier = Modifier.size(size),
+            colors = if (layersOpen) IconButtonDefaults.filledIconButtonColors() else IconButtonDefaults.iconButtonColors(),
+        ) {
+            Icon(Icons.Rounded.Layers, contentDescription = stringResource(R.string.ft_map_layers))
+        }
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(size)) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ft_map_more))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ft_map_offline)) },
+                    leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, null) },
+                    onClick = { menu = false; onOpenOfflineMaps() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ft_map_data)) },
+                    leadingIcon = { Icon(Icons.Rounded.Info, null) },
+                    onClick = { menu = false; onMapData() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The floating controls at the bottom end: compass (only while rotated), the zoom group, then a
+ * row with "Near me" (community layer on) next to the locate / follow FAB.
+ */
+@Composable
+private fun MapFloatingControls(
+    controller: SurveyMapController,
+    follow: Boolean,
+    hasPosition: Boolean,
+    onFollowChange: (Boolean) -> Unit,
+    orientation: MapOrientation,
+    onOrientationChange: (MapOrientation) -> Unit,
+    community: CommunityUiState,
+    actions: CommunityActions,
+    glove: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val m = MapControlMetrics.of(glove)
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        MapCompassButton(controller, orientation, onOrientationChange, glove, Modifier.padding(bottom = m.groupGap))
+        MapZoomGroup(controller, glove)
+        Spacer(Modifier.size(m.groupGap))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.groupGap)) {
+            if (community.enabled) {
+                val on = community.panel == Panel.NEAR_ME
+                ExtendedFloatingActionButton(
+                    onClick = { actions.onPanel(Panel.NEAR_ME) },
+                    containerColor = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.height(m.fab),
+                ) {
+                    Icon(Icons.Rounded.NearMe, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(CR.string.cm_near_me), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+            MapLocateButton(follow, hasPosition, onFollowChange, orientation, onOrientationChange, glove)
         }
     }
 }

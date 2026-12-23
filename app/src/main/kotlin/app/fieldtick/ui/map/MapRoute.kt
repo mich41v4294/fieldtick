@@ -76,22 +76,24 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.ui.MapOverlayPlugin
-import app.fieldtick.zhava.data.OwnFind
-import app.fieldtick.zhava.data.ZhavaColors
-import app.fieldtick.zhava.data.ZhavaKind
-import app.fieldtick.zhava.ui.CameraRequest
-import app.fieldtick.zhava.ui.ZHAVA_ATTRIBUTION
-import app.fieldtick.zhava.ui.ZhavaActions
-import app.fieldtick.zhava.ui.ZhavaSearchResults
-import app.fieldtick.zhava.ui.ZhavaSheet
-import app.fieldtick.zhava.ui.ZhavaStatusRow
-import app.fieldtick.zhava.ui.ZhavaUiState
-import app.fieldtick.zhava.ui.rememberZhavaMapPlugin
+import androidx.compose.runtime.CompositionLocalProvider
+import app.fieldtick.community.CommunityGraph
+import app.fieldtick.community.data.CommunityColors
+import app.fieldtick.community.data.OwnFind
+import app.fieldtick.community.ui.CameraRequest
+import app.fieldtick.community.ui.CommunityActions
+import app.fieldtick.community.ui.CommunitySearchResults
+import app.fieldtick.community.ui.CommunitySheet
+import app.fieldtick.community.ui.CommunityStatusRow
+import app.fieldtick.community.ui.CommunityUiState
+import app.fieldtick.community.ui.LocalCommunityImageLoader
+import app.fieldtick.community.ui.Panel
+import app.fieldtick.community.ui.attributions
+import app.fieldtick.community.ui.rememberCommunityMapPlugins
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import app.fieldtick.zhava.R as ZR
-import app.fieldtick.zhava.ui.Panel as ZPanel
+import app.fieldtick.community.R as CR
 
 /** Something the map should show when it opens. */
 sealed interface MapFocus {
@@ -101,7 +103,7 @@ sealed interface MapFocus {
     /** Show an area (offline region). */
     data class Area(val bounds: GeoBounds) : MapFocus
 
-    /** Žhavá místa near a place (from a find or a session): switches the community layer on there. */
+    /** Community data near a place (from a find or a session): switches a community layer on there. */
     data class Community(val lat: Double, val lon: Double) : MapFocus
 }
 
@@ -119,7 +121,7 @@ class MapSurfaceParams(
     val onViewportChange: (MapViewport) -> Unit,
     val gloveMode: Boolean,
     val layers: MapLayers = MapLayers(),
-    /** Extra map content of other features (Žhavá místa), drawn inside the same map. */
+    /** Extra map content of other features (community layers), drawn inside the same map. */
     val plugins: List<MapOverlayPlugin> = emptyList(),
     /** A tap on an empty spot of the map. */
     val onMapClick: (LatLon) -> Unit = {},
@@ -179,12 +181,14 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
     val vm = mapViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
-    val zvm = zhavaViewModel()
-    val zhava by zvm.state.collectAsStateWithLifecycle()
+    val cvm = communityViewModel()
+    val community by cvm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val res = androidx.compose.ui.platform.LocalResources.current
     val openFind by rememberUpdatedState(onOpenFind)
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
+    val images = remember { CommunityGraph.imageLoader(context.applicationContext, CommunitySources.all(context.applicationContext)) }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             when (m) {
@@ -200,52 +204,56 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
             }
         }
     }
-    // The community layer knows where the user is and which finds are theirs ("compare with my finds").
-    LaunchedEffect(zvm, state.position) { zvm.setPosition(state.position) }
-    LaunchedEffect(zvm, state.finds) { zvm.setOwnFinds(state.finds.map { OwnFind(it.id, it.lat, it.lon, it.title, it.doseRateMicroSvH) }) }
-    val zhavaActions = remember(zvm, vm) {
-        ZhavaActions(
-            onRefresh = { zvm.refresh(force = true) },
-            onFilter = zvm::setFilter,
-            onResetFilters = zvm::resetFilters,
-            onPanel = zvm::showPanel,
-            onPointClick = { zvm.selectPoint(it) },
-            onStationClick = { zvm.selectStation(it) },
-            onRouteClick = { zvm.selectRoute(it.id, it) },
-            onNearbyClick = { n -> if (n.kind == ZhavaKind.STATION) zvm.selectStation(n.id, fly = true) else zvm.selectPoint(n.id, fly = true) },
-            onCloseSelection = zvm::clearSelection,
-            onRetryDetail = zvm::retryDetail,
-            onSearchOpen = zvm::openSearch,
-            onSearchQuery = zvm::onSearchQuery,
-            onSearchSubmit = zvm::submitSearch,
-            onSearchClose = zvm::closeSearch,
-            onSearchRow = zvm::selectSearchRow,
+    // The community layers know where the user is and which finds are theirs ("compare with my finds").
+    LaunchedEffect(cvm, state.position) { cvm.setPosition(state.position) }
+    LaunchedEffect(cvm, state.finds) { cvm.setOwnFinds(state.finds.map { OwnFind(it.id, it.lat, it.lon, it.title, it.doseRateMicroSvH) }) }
+    val communityActions = remember(cvm, vm) {
+        CommunityActions(
+            onRefresh = { cvm.refresh(force = true) },
+            onEnabled = cvm::setEnabled,
+            onFilter = cvm::setFilter,
+            onResetFilters = cvm::resetFilters,
+            onPanel = { cvm.showPanel(it) },
+            onFilters = { id -> cvm.showPanel(Panel.FILTERS, id) },
+            onPointClick = { src, id -> cvm.selectPoint(src, id) },
+            onStationClick = { src, id -> cvm.selectStation(src, id) },
+            onRouteClick = { src, r -> cvm.selectRoute(src, r.id, r) },
+            onNearbyClick = cvm::selectNearby,
+            onCloseSelection = cvm::clearSelection,
+            onRetryDetail = cvm::retryDetail,
+            onSearchOpen = cvm::openSearch,
+            onSearchQuery = cvm::onSearchQuery,
+            onSearchSubmit = cvm::submitSearch,
+            onSearchClose = cvm::closeSearch,
+            onSearchRow = cvm::selectSearchRow,
             onNavigate = { lat, lon, name ->
                 // The app's own navigate-to card on this map.
-                zvm.clearSelection()
+                cvm.clearSelection()
                 vm.focusOn(MapFocus.Target(lat, lon, name))
             },
             onOpenUrl = { runCatching { uri.openUri(it) } },
             onOpenOwnFind = { id -> id.toLongOrNull()?.let { openFind(it) } },
-            onDismissIntro = zvm::dismissIntro,
-            onDismissEmpty = zvm::dismissEmpty,
+            onDismissIntro = cvm::dismissIntro,
+            onDismissEmpty = cvm::dismissEmpty,
         )
     }
-    MapContent(
-        state = state,
-        onFindClick = { id -> id.toLongOrNull()?.let(onOpenFind) },
-        onLongPress = vm::onLongPress,
-        onViewport = { v -> vm.onViewport(v); zvm.onViewport(v) },
-        onCloseFocus = vm::clearFocus,
-        onOpenOfflineMaps = onOpenOfflineMaps,
-        snackbar = snackbar,
-        zhava = zhava,
-        zhavaActions = zhavaActions,
-        zhavaCamera = zvm.camera,
-        onZhavaEnabled = zvm::setEnabled,
-        onCommunityFocus = { at -> zvm.showNearAt(at) },
-        onMapClick = { if (zhava.selection != null) zvm.clearSelection() },
-    )
+    // Photos of community records (only from the sources' declared photo hosts).
+    CompositionLocalProvider(LocalCommunityImageLoader provides images) {
+        MapContent(
+            state = state,
+            onFindClick = { id -> id.toLongOrNull()?.let(onOpenFind) },
+            onLongPress = vm::onLongPress,
+            onViewport = { v -> vm.onViewport(v); cvm.onViewport(v) },
+            onCloseFocus = vm::clearFocus,
+            onOpenOfflineMaps = onOpenOfflineMaps,
+            snackbar = snackbar,
+            community = community,
+            communityActions = communityActions,
+            communityCamera = cvm.camera,
+            onCommunityFocus = { at -> cvm.showNearAt(at) },
+            onMapClick = { if (community.selection != null) cvm.clearSelection() },
+        )
+    }
     pending?.let { at ->
         val placed = stringResource(R.string.ft_map_find_placed)
         AddFindDialog(at, onConfirm = { note -> vm.confirmPendingFind(note, placed) }, onDismiss = vm::cancelPendingFind)
@@ -262,10 +270,9 @@ internal fun MapContent(
     onCloseFocus: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
-    zhava: ZhavaUiState = ZhavaUiState(enabled = false),
-    zhavaActions: ZhavaActions = ZhavaActions(),
-    zhavaCamera: Flow<CameraRequest> = emptyFlow(),
-    onZhavaEnabled: (Boolean) -> Unit = {},
+    community: CommunityUiState = CommunityUiState(),
+    communityActions: CommunityActions = CommunityActions(),
+    communityCamera: Flow<CameraRequest> = emptyFlow(),
     onCommunityFocus: (LatLon) -> Unit = {},
     onMapClick: (LatLon) -> Unit = {},
     nowMs: Long = System.currentTimeMillis(),
@@ -277,17 +284,17 @@ internal fun MapContent(
     var orientation by rememberSaveable { mutableStateOf(MapOrientation.NORTH_UP) }
     var layers by rememberSaveable(stateSaver = MapLayersSaver) { mutableStateOf(initialLayers) }
     var showLayers by rememberSaveable { mutableStateOf(layersOpen) }
-    // Anything the community layer opens (detail, near me, legend…) replaces the layers sheet.
-    LaunchedEffect(zhava.selection != null, zhava.panel) {
-        if (zhava.selection != null || zhava.panel != ZPanel.NONE) showLayers = false
+    // Anything a community layer opens (detail, near me, legend…) replaces the layers sheet.
+    LaunchedEffect(community.selection != null, community.panel) {
+        if (community.selection != null || community.panel != Panel.NONE) showLayers = false
     }
     // Back closes one level at a time: layers sheet → search → detail → panel.
-    BackHandler(enabled = showLayers || (zhava.enabled && (zhava.search.active || zhava.selection != null || zhava.panel != ZPanel.NONE))) {
+    BackHandler(enabled = showLayers || (community.enabled && (community.search.active || community.selection != null || community.panel != Panel.NONE))) {
         when {
             showLayers -> showLayers = false
-            zhava.search.active -> zhavaActions.onSearchClose()
-            zhava.selection != null -> zhavaActions.onCloseSelection()
-            else -> zhavaActions.onPanel(ZPanel.NONE)
+            community.search.active -> communityActions.onSearchClose()
+            community.selection != null -> communityActions.onCloseSelection()
+            else -> communityActions.onPanel(Panel.NONE)
         }
     }
     val focus = state.focus
@@ -318,8 +325,8 @@ internal fun MapContent(
     }
     // Camera moves asked for by the community layer (fly to a search hit, fit a route, reveal a tapped place).
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 700
-    LaunchedEffect(zhavaCamera, controller) {
-        zhavaCamera.collect { r ->
+    LaunchedEffect(communityCamera, controller) {
+        communityCamera.collect { r ->
             follow = false
             val (top, bottom) = if (wideScreen) 0.12f to 0.08f else 0.24f to 0.58f
             when (r) {
@@ -334,8 +341,8 @@ internal fun MapContent(
     }
     val surface = LocalMapSurface.current
     val glove = LocalGloveMode.current
-    val zColors = remember(state.colorScale) { ZhavaColors(state.colorScale) }
-    val plugin = rememberZhavaMapPlugin(zhava, zColors, zhava.enabled, zhavaActions.onPointClick, zhavaActions.onStationClick)
+    val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
+    val plugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
     val buttonSize = if (glove) 56.dp else 48.dp
     Box(Modifier.fillMaxSize().semantics { testTag = "map" }) {
         surface(
@@ -352,9 +359,10 @@ internal fun MapContent(
                 onViewportChange = onViewport,
                 gloveMode = glove,
                 layers = layers,
-                plugins = listOf(plugin),
+                plugins = plugins,
                 onMapClick = onMapClick,
-                extraAttributions = if (zhava.enabled) listOf(ZHAVA_ATTRIBUTION) else emptyList(),
+                // Only the sources that are switched on are credited.
+                extraAttributions = community.attributions(),
             ),
             Modifier.fillMaxSize(),
         )
@@ -370,16 +378,16 @@ internal fun MapContent(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (zhava.enabled && zhava.search.active) {
-                    MapSearchBar(zhava, zhavaActions)
-                    ZhavaSearchResults(zhava, zColors, zhavaActions, Modifier.heightIn(max = sheetMax))
+                if (community.enabled && community.search.active) {
+                    MapSearchBar(community, communityActions)
+                    CommunitySearchResults(community, cColors, communityActions, Modifier.heightIn(max = sheetMax))
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LiveValuePill(state)
                         Spacer(Modifier.weight(1f))
-                        if (zhava.enabled) {
-                            FilledTonalIconButton(onClick = zhavaActions.onSearchOpen, modifier = Modifier.size(buttonSize)) {
-                                Icon(Icons.Rounded.Search, contentDescription = stringResource(ZR.string.zm_search_open))
+                        if (community.enabled) {
+                            FilledTonalIconButton(onClick = communityActions.onSearchOpen, modifier = Modifier.size(buttonSize)) {
+                                Icon(Icons.Rounded.Search, contentDescription = stringResource(CR.string.cm_search_open))
                             }
                         }
                         FilledTonalIconButton(
@@ -393,7 +401,7 @@ internal fun MapContent(
                             Icon(Icons.Rounded.DownloadForOffline, contentDescription = stringResource(R.string.ft_map_offline))
                         }
                     }
-                    if (zhava.enabled) ZhavaStatusRow(zhava, zhavaActions, nowMs)
+                    if (community.enabled) CommunityStatusRow(community, communityActions, nowMs)
                 }
             }
             val target = focus as? MapFocus.Target
@@ -411,14 +419,13 @@ internal fun MapContent(
                     showLayers -> MapLayersSheet(
                         layers = layers,
                         onLayers = { layers = it },
-                        zhava = zhava,
-                        zhavaActions = zhavaActions,
-                        onZhavaEnabled = onZhavaEnabled,
+                        community = community,
+                        communityActions = communityActions,
                         onClose = { showLayers = false },
                         maxHeight = sheetMax,
                     )
-                    zhava.enabled && (zhava.selection != null || zhava.panel != ZPanel.NONE || zhava.showIntro || (zhava.status.empty && !zhava.emptyDismissed)) ->
-                        ZhavaSheet(zhava, zColors, nowMs, zhavaActions, sheetMax)
+                    community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null) ->
+                        CommunitySheet(community, cColors, nowMs, communityActions, sheetMax)
                     target != null -> NavigateToFindCard(
                         targetName = target.name,
                         target = LatLon(target.lat, target.lon),

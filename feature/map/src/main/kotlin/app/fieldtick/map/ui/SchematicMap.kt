@@ -199,6 +199,21 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPluginSchematic
                     drawPath(diamond(o), outline)
                     drawPath(diamond(r), color)
                 }
+                MapOverlayPlugin.Shape.HEXAGON -> {
+                    val r = 10.dp.toPx()
+                    val o = r + 2.5.dp.toPx()
+                    fun hexagon(rr: Float) = androidx.compose.ui.graphics.Path().apply {
+                        for (k in 0 until 6) {
+                            val a = Math.toRadians(-90.0 + 60.0 * k)
+                            val x = c.x + rr * kotlin.math.cos(a).toFloat()
+                            val y = c.y + rr * kotlin.math.sin(a).toFloat()
+                            if (k == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                        close()
+                    }
+                    drawPath(hexagon(o), outline)
+                    drawPath(hexagon(r), color)
+                }
                 MapOverlayPlugin.Shape.SQUARE -> {
                     val r = 9.dp.toPx()
                     val o = r + 2.5.dp.toPx()

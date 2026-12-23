@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.LatLon
@@ -165,19 +167,19 @@ class ZhavaUrlsTest {
         assertThat(ZhavaUrls.stationPage(11)).isEqualTo("https://mapa.zhavamista.cz/monitor/11")
         assertThat(ZhavaUrls.spectrumPage(77)).isEqualTo("https://mapa.zhavamista.cz/specter/77")
         assertThat(ZhavaUrls.mapAt(50.1, 14.4, 12)).isEqualTo("https://mapa.zhavamista.cz/?lat=50.100000&lng=14.400000&zoom=12")
-        assertThat(ZhavaUrls.pageFor(ZhavaKind.POINT, 1)).isEqualTo(ZhavaUrls.pointPage(1))
-        assertThat(ZhavaUrls.pageFor(ZhavaKind.ROUTE, 1)).isEqualTo(ZhavaUrls.routePage(1))
-        assertThat(ZhavaUrls.pageFor(ZhavaKind.STATION, 1)).isEqualTo(ZhavaUrls.stationPage(1))
-        assertThat(ZhavaUrls.pageFor(ZhavaKind.SPECTRUM, 1)).isEqualTo(ZhavaUrls.spectrumPage(1))
-        assertThat(ZhavaUrls.pageFor(ZhavaKind.AREA, 3)).isEqualTo("https://mapa.zhavamista.cz/area/3")
-        assertThat(ZhavaUrls.pageFor(ZhavaKind.ITEM, 4)).isEqualTo("https://mapa.zhavamista.cz/item/4")
+        assertThat(ZhavaUrls.pageFor(RecordKind.POINT, 1)).isEqualTo(ZhavaUrls.pointPage(1))
+        assertThat(ZhavaUrls.pageFor(RecordKind.ROUTE, 1)).isEqualTo(ZhavaUrls.routePage(1))
+        assertThat(ZhavaUrls.pageFor(RecordKind.STATION, 1)).isEqualTo(ZhavaUrls.stationPage(1))
+        assertThat(ZhavaUrls.pageFor(RecordKind.SPECTRUM, 1)).isEqualTo(ZhavaUrls.spectrumPage(1))
+        assertThat(ZhavaUrls.pageFor(RecordKind.AREA, 3)).isEqualTo("https://mapa.zhavamista.cz/area/3")
+        assertThat(ZhavaUrls.pageFor(RecordKind.ITEM, 4)).isEqualTo("https://mapa.zhavamista.cz/item/4")
     }
 
     // ---- image host allow-list --------------------------------------------------------------
 
     @Test
     fun `image loader only fetches https from zhavamista hosts`() {
-        val ok = { u: String -> CachingImageLoader.allowed(u) }
+        val ok = { u: String -> CachingImageLoader.allowed(u, app.fieldtick.zhava.ZhavaSourceInfo.INFO.photoHosts) }
         assertThat(ok("https://www.zhavamista.cz/data/documents/1.jpg")).isTrue()
         assertThat(ok("https://zhavamista.cz/data/documents/1.jpg")).isTrue()
         assertThat(ok("https://mapa.zhavamista.cz/a.png")).isTrue()

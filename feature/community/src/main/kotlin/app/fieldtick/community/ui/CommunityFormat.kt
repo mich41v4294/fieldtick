@@ -1,0 +1,79 @@
+package app.fieldtick.community.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import app.fieldtick.community.R
+import app.fieldtick.community.data.Reading
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Number formatting for the viewer (locale-aware decimal separator). */
+object CommunityFormat {
+    /** Dates are shown in Central European time (the app's field area is CZ/SK). */
+    val ZONE: java.time.ZoneId = java.time.ZoneId.of("Europe/Prague")
+
+    /** µSv/h with sensible precision: 0.085, 0.42, 2.4, 37, 120. */
+    fun dose(v: Double, locale: Locale = Locale.getDefault()): String {
+        if (!v.isFinite()) return "–"
+        val a = abs(v)
+        val decimals = when {
+            a == 0.0 -> 2
+            a < 0.1 -> 3
+            a < 10 -> 2
+            a < 100 -> 1
+            else -> 0
+        }
+        return String.format(locale, "%.${decimals}f", v)
+    }
+
+    /** Raw value as published (cps etc.). */
+    fun raw(v: Double, locale: Locale = Locale.getDefault()): String =
+        if (v == v.roundToInt().toDouble() && abs(v) < 1e6) v.roundToInt().toString() else String.format(locale, "%.2f", v)
+
+    /** Value in µSv/h when convertible, else the raw value with its own unit. */
+    fun reading(r: Reading, locale: Locale = Locale.getDefault()): Pair<String, String> =
+        r.microSvH?.let { dose(it, locale) to "µSv/h" } ?: (raw(r.value, locale) to r.unit)
+
+    /** "× 12" with one decimal below 10. */
+    fun ratio(r: Double, locale: Locale = Locale.getDefault()): String =
+        if (r < 10) String.format(locale, "%.1f", r) else r.roundToInt().toString()
+
+    fun distance(m: Double, locale: Locale = Locale.getDefault()): String = when {
+        m < 1_000 -> "${m.roundToInt()} m"
+        m < 10_000 -> String.format(locale, "%.1f km", m / 1000)
+        else -> "${(m / 1000).roundToInt()} km"
+    }
+
+    fun date(ms: Long, locale: Locale = Locale.getDefault()): String =
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(ZONE).format(Instant.ofEpochMilli(ms))
+
+    fun dateTime(ms: Long, locale: Locale = Locale.getDefault()): String =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).withZone(ZONE).format(Instant.ofEpochMilli(ms))
+
+    /** 8 compass points, e.g. "NE". */
+    fun cardinal(deg: Double): String {
+        val names = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val i = (((deg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8
+        return names[i]
+    }
+}
+
+/** "just now", "12 min ago", "3 h ago", "5 d ago". */
+@Composable
+fun ago(thenMs: Long, nowMs: Long): String {
+    val d = (nowMs - thenMs).coerceAtLeast(0)
+    val min = (d / 60_000).toInt()
+    val h = (d / 3_600_000).toInt()
+    val days = (d / 86_400_000).toInt()
+    return when {
+        min < 1 -> stringResource(R.string.cm_ago_now)
+        min < 60 -> pluralStringResource(R.plurals.cm_ago_min, min, min)
+        h < 48 -> pluralStringResource(R.plurals.cm_ago_h, h, h)
+        else -> pluralStringResource(R.plurals.cm_ago_d, days, days)
+    }
+}

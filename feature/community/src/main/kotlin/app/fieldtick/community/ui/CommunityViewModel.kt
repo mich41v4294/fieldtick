@@ -1,0 +1,499 @@
+package app.fieldtick.community.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.fieldtick.community.data.AreaQuery
+import app.fieldtick.community.data.Capability
+import app.fieldtick.community.data.CommunityFilter
+import app.fieldtick.community.data.CommunityFilters
+import app.fieldtick.community.data.CommunityPoint
+import app.fieldtick.community.data.CommunityRoute
+import app.fieldtick.community.data.CommunitySearchHit
+import app.fieldtick.community.data.CommunitySource
+import app.fieldtick.community.data.Coverage
+import app.fieldtick.community.data.FilterCapabilities
+import app.fieldtick.community.data.LoadError
+import app.fieldtick.community.data.LoadResult
+import app.fieldtick.community.data.Loaded
+import app.fieldtick.community.data.NearMe
+import app.fieldtick.community.data.NearbyCandidates
+import app.fieldtick.community.data.NearbyItem
+import app.fieldtick.community.data.OwnFind
+import app.fieldtick.community.data.RecordKind
+import app.fieldtick.map.GeoBounds
+import app.fieldtick.map.GeoMath
+import app.fieldtick.map.LatLon
+import app.fieldtick.map.MapPosition
+import app.fieldtick.map.MapViewport
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.text.Normalizer
+
+/**
+ * State holder of every community layer in the Map tab (one per registered [CommunitySource]).
+ *
+ * Per source, the [app.fieldtick.community.data.SourceInfo.coverage] decides how points arrive:
+ * - [Coverage.Bulk]: one cached list (cached copy first, then a polite refresh if stale);
+ * - [Coverage.Viewport]: the debounced, zoom-gated, quantised view box (the source caches per box).
+ *
+ * "Routes in view" follow the camera the same way (debounced, ≥ [ROUTES_MIN_ZOOM], only while routes
+ * are shown). Details load on tap only. Selection, panels, search and near me are shared: one
+ * selection across all sources, near me merges every enabled source.
+ */
+@OptIn(FlowPreview::class)
+class CommunityViewModel(
+    private val sources: List<CommunitySource>,
+    private val prefs: CommunityPrefs = CommunityPrefs.InMemory(),
+    private val now: () -> Long = System::currentTimeMillis,
+    viewportDebounceMs: Long = 1_200,
+) : ViewModel() {
+    private val byId = sources.associateBy { it.info.id }
+
+    private val _state = MutableStateFlow(
+        CommunityUiState(
+            layers = sources.map { s ->
+                val on = prefs.enabled(s.info.id, s.info.enabledByDefault)
+                LayerState(info = s.info, enabled = on, showIntro = on && needsIntro(s))
+            },
+        ),
+    )
+    val state: StateFlow<CommunityUiState> = _state.asStateFlow()
+
+    private val _camera = MutableSharedFlow<CameraRequest>(extraBufferCapacity = 8)
+    val camera: SharedFlow<CameraRequest> = _camera.asSharedFlow()
+
+    private val viewport = MutableStateFlow<MapViewport?>(null)
+    private var detailJob: Job? = null
+    private var searchJob: Job? = null
+    private val refreshJobs = HashMap<String, Job>()
+    private val viewportJobs = HashMap<String, Job>()
+    private val started = HashSet<String>()
+
+    init {
+        for (s in sources) if (layer(s.info.id)?.enabled == true) start(s)
+        viewModelScope.launch {
+            viewport.filterNotNull().debounce(viewportDebounceMs).collectLatest { v ->
+                for (l in _state.value.enabledLayers) followViewport(l.id, v, force = false)
+            }
+        }
+    }
+
+    private fun needsIntro(s: CommunitySource) = s.info.texts.introTitle != null && !prefs.introSeen(s.info.id)
+
+    private fun layer(id: String): LayerState? = _state.value.layer(id)
+
+    private fun updateLayer(id: String, f: (LayerState) -> LayerState) =
+        _state.update { st -> st.copy(layers = st.layers.map { if (it.id == id) f(it) else it }) }
+
+    /** First use of a layer: cached copy first (instant, offline), then a polite refresh if stale. */
+    private fun start(s: CommunitySource) {
+        if (!started.add(s.info.id)) return
+        if (s.info.coverage is Coverage.Viewport) {
+            updateLayer(s.info.id) { it.copy(status = it.status.copy(loading = false)) }
+            loadStations(s, force = false)
+            return
+        }
+        viewModelScope.launch {
+            s.cachedPoints()?.let { applyPoints(s.info.id, it, error = null) }
+            refreshLayer(s, force = false)
+        }
+    }
+
+    /** Layer switch in the Map tab. Off clears what belongs to it; its data stays cached. */
+    fun setEnabled(sourceId: String, on: Boolean) {
+        val s = byId[sourceId] ?: return
+        prefs.setEnabled(sourceId, on)
+        updateLayer(sourceId) { it.copy(enabled = on, showIntro = on && needsIntro(s)) }
+        if (!on) {
+            _state.update { st ->
+                val sel = st.selection?.takeIf { it.sourceId != sourceId }
+                val any = st.enabled
+                st.copy(
+                    selection = sel,
+                    routeBounds = if (sel == null) null else st.routeBounds,
+                    panel = if (any) st.panel else Panel.NONE,
+                    search = if (any) st.search else SearchState(),
+                    nearAnchor = if (any) st.nearAnchor else null,
+                )
+            }
+            recomputeNearMe()
+            return
+        }
+        start(s)
+        viewport.value?.let { v -> viewModelScope.launch { followViewport(sourceId, v, force = false) } }
+        recomputeNearMe()
+    }
+
+    fun dismissEmpty(sourceId: String) = updateLayer(sourceId) { it.copy(emptyDismissed = true) }
+
+    fun dismissIntro(sourceId: String) {
+        prefs.setIntroSeen(sourceId)
+        updateLayer(sourceId) { it.copy(showIntro = false) }
+    }
+
+    /** Opens "near" a given place (from a find or a session): layers on, near-me sheet anchored there. */
+    fun showNearAt(at: LatLon) {
+        if (!_state.value.enabled) sources.firstOrNull()?.let { setEnabled(it.info.id, true) }
+        // The host map flies there itself (it knows when its camera is ready).
+        _state.update { it.copy(nearAnchor = at, panel = Panel.NEAR_ME, selection = null, search = it.search.copy(active = false)) }
+        recomputeNearMe()
+    }
+
+    // ---- data --------------------------------------------------------------------------------------
+
+    /** Refresh every enabled layer ([force] = the user asked; still rate-limited by the sources). */
+    fun refresh(force: Boolean = true) {
+        for (l in _state.value.enabledLayers) byId[l.id]?.let { refreshLayer(it, force) }
+    }
+
+    private fun refreshLayer(s: CommunitySource, force: Boolean) {
+        val id = s.info.id
+        refreshJobs[id]?.cancel()
+        refreshJobs[id] = viewModelScope.launch {
+            if (s.info.coverage is Coverage.Viewport) {
+                updateLayer(id) { it.copy(emptyDismissed = false) }
+                viewport.value?.let { followViewport(id, it, force) }
+                loadStations(s, force)
+                return@launch
+            }
+            updateLayer(id) { it.copy(status = it.status.copy(loading = true), emptyDismissed = false) }
+            when (val r = s.points(null, force)) {
+                is LoadResult.Ok -> applyPoints(id, r.value, r.value.error)
+                is LoadResult.Failed -> updateLayer(id) {
+                    it.copy(status = it.status.copy(loading = false, error = r.error, empty = it.allPoints.isEmpty()))
+                }
+            }
+            if (s.info.has(Capability.STATIONS)) {
+                when (val st = s.stations(force)) {
+                    is LoadResult.Ok -> updateLayer(id) { it.copy(stations = st.value.data) }
+                    is LoadResult.Failed -> Unit
+                }
+            }
+            updateLayer(id) { it.copy(status = it.status.copy(loading = false)) }
+            recomputeNearMe()
+            if (force) viewport.value?.let { loadRoutes(id, it, force = true) }
+        }
+    }
+
+    private fun loadStations(s: CommunitySource, force: Boolean) {
+        if (!s.info.has(Capability.STATIONS)) return
+        viewModelScope.launch {
+            (s.stations(force) as? LoadResult.Ok)?.let { r -> updateLayer(s.info.id) { it.copy(stations = r.value.data) } }
+        }
+    }
+
+    private fun applyPoints(id: String, l: Loaded<List<CommunityPoint>>, error: LoadError?) {
+        updateLayer(id) {
+            it.copy(
+                allPoints = l.data,
+                points = filterPoints(l.data, it.filter),
+                capabilities = FilterCapabilities.of(l.data),
+                status = it.status.copy(fetchedAtMs = l.fetchedAtMs, fromCache = l.fromCache, error = error, empty = false),
+            )
+        }
+    }
+
+    private fun filterPoints(all: List<CommunityPoint>, f: CommunityFilter): List<CommunityPoint> {
+        val t = now()
+        return all.filter { CommunityFilters.matches(it, f, t) }
+    }
+
+    fun setFilter(sourceId: String, f: CommunityFilter) {
+        val before = layer(sourceId)?.filter ?: return
+        updateLayer(sourceId) { it.copy(filter = f, points = filterPoints(it.allPoints, f)) }
+        recomputeNearMe()
+        if (f.showRoutes && !before.showRoutes) viewport.value?.let { v -> viewModelScope.launch { loadRoutes(sourceId, v, force = false) } }
+    }
+
+    fun resetFilters(sourceId: String) {
+        val l = layer(sourceId) ?: return
+        setFilter(sourceId, CommunityFilter(heatmap = l.filter.heatmap))
+    }
+
+    // ---- camera: viewport points and routes in view -----------------------------------------------
+
+    fun onViewport(v: MapViewport) {
+        viewport.value = v
+        // Without GPS, "near me" measures from the map centre: keep it in step with panning.
+        val s = _state.value
+        if (s.panel == Panel.NEAR_ME && s.position == null && s.nearAnchor == null) recomputeNearMe()
+    }
+
+    private suspend fun followViewport(id: String, v: MapViewport, force: Boolean) {
+        val s = byId[id] ?: return
+        if (s.info.coverage is Coverage.Viewport) {
+            viewportJobs[id]?.cancel()
+            val job = viewModelScope.launch { loadViewportPoints(s, v, force) }
+            viewportJobs[id] = job
+        }
+        loadRoutes(id, v, force)
+    }
+
+    private suspend fun loadViewportPoints(s: CommunitySource, v: MapViewport, force: Boolean) {
+        val id = s.info.id
+        val cov = s.info.coverage as? Coverage.Viewport ?: return
+        if (layer(id)?.enabled != true) return
+        if (v.zoom < cov.minZoom) {
+            // Keep what is drawn (still correct where it is); ask the user to zoom in for more.
+            updateLayer(id) { it.copy(needZoom = true, status = it.status.copy(loading = false)) }
+            return
+        }
+        updateLayer(id) { it.copy(needZoom = false, status = it.status.copy(loading = true)) }
+        when (val r = s.points(AreaQuery(v.bounds, v.zoom), force)) {
+            is LoadResult.Ok -> {
+                applyPoints(id, r.value, r.value.error)
+                updateLayer(id) { it.copy(status = it.status.copy(loading = false)) }
+            }
+            is LoadResult.Failed -> updateLayer(id) { it.copy(status = it.status.copy(loading = false, error = r.error)) }
+        }
+        recomputeNearMe()
+    }
+
+    private suspend fun loadRoutes(id: String, v: MapViewport, force: Boolean) {
+        val s = byId[id] ?: return
+        val l = layer(id) ?: return
+        if (!s.info.has(Capability.ROUTES) || !l.enabled || !l.filter.showRoutes) return
+        if (v.zoom < ROUTES_MIN_ZOOM) {
+            updateLayer(id) { it.copy(routes = it.routes.copy(needZoom = true, loading = false, items = emptyList(), error = null)) }
+            return
+        }
+        updateLayer(id) { it.copy(routes = it.routes.copy(loading = true, needZoom = false)) }
+        when (val r = s.routesIn(v.bounds, v.zoom, force)) {
+            is LoadResult.Ok -> updateLayer(id) { it.copy(routes = RoutesInView(loading = false, items = r.value.data, needZoom = false, error = r.value.error)) }
+            is LoadResult.Failed -> updateLayer(id) { it.copy(routes = it.routes.copy(loading = false, error = r.error)) }
+        }
+    }
+
+    // ---- selection ---------------------------------------------------------------------------------
+
+    fun selectPoint(sourceId: String, id: Long, fly: Boolean = false) {
+        val s = byId[sourceId] ?: return
+        val p = layer(sourceId)?.allPoints?.firstOrNull { it.id == id }
+        _state.update { it.copy(selection = Selection.Point(sourceId, p, id, Remote.Loading), panel = Panel.NONE, routeBounds = null, search = it.search.copy(active = false)) }
+        if (p != null) _camera.tryEmit(if (fly) CameraRequest.FlyTo(LatLon(p.lat, p.lon), FOCUS_ZOOM) else CameraRequest.Reveal(LatLon(p.lat, p.lon)))
+        loadDetail { force ->
+            val r = s.pointDetail(id, force)
+            _state.update { st ->
+                val sel = st.selection as? Selection.Point ?: return@update st
+                if (sel.id != id || sel.sourceId != sourceId) return@update st
+                st.copy(selection = sel.copy(detail = r.toRemote()))
+            }
+        }
+    }
+
+    fun selectStation(sourceId: String, id: Long, fly: Boolean = false) {
+        val s = byId[sourceId] ?: return
+        val st0 = layer(sourceId)?.stations?.firstOrNull { it.id == id }
+        _state.update { it.copy(selection = Selection.Station(sourceId, st0, id, Remote.Loading), panel = Panel.NONE, routeBounds = null, search = it.search.copy(active = false)) }
+        if (st0 != null) _camera.tryEmit(if (fly) CameraRequest.FlyTo(LatLon(st0.lat, st0.lon), FOCUS_ZOOM) else CameraRequest.Reveal(LatLon(st0.lat, st0.lon)))
+        loadDetail { force ->
+            val r = s.stationHistory(id, force)
+            _state.update { st ->
+                val sel = st.selection as? Selection.Station ?: return@update st
+                if (sel.id != id || sel.sourceId != sourceId) return@update st
+                st.copy(selection = sel.copy(history = r.toRemote()))
+            }
+        }
+    }
+
+    fun selectRoute(sourceId: String, id: Long, summary: CommunityRoute? = null) {
+        val s = byId[sourceId] ?: return
+        val sum = summary ?: layer(sourceId)?.routes?.items?.firstOrNull { it.id == id }
+        _state.update { it.copy(selection = Selection.Route(sourceId, sum, id, Remote.Loading), panel = Panel.NONE, routeBounds = null, search = it.search.copy(active = false)) }
+        loadDetail { force ->
+            val r = s.routeDetail(id, force)
+            val bounds = (r as? LoadResult.Ok)?.value?.data?.samples?.takeIf { it.isNotEmpty() }?.let { smp -> GeoBounds.of(smp.map { LatLon(it.lat, it.lon) }) }
+            _state.update { st ->
+                val sel = st.selection as? Selection.Route ?: return@update st
+                if (sel.id != id || sel.sourceId != sourceId) return@update st
+                st.copy(selection = sel.copy(detail = r.toRemote()), routeBounds = bounds)
+            }
+            if (bounds != null) _camera.tryEmit(CameraRequest.Fit(bounds))
+        }
+    }
+
+    fun selectSpectrum(sourceId: String, id: Long, hit: CommunitySearchHit? = null) {
+        val s = byId[sourceId] ?: return
+        _state.update { it.copy(selection = Selection.Spectrum(sourceId, hit, id, Remote.Loading), panel = Panel.NONE, routeBounds = null, search = it.search.copy(active = false)) }
+        if (hit?.lat != null && hit.lon != null) _camera.tryEmit(CameraRequest.FlyTo(LatLon(hit.lat, hit.lon), FOCUS_ZOOM))
+        loadDetail { force ->
+            val r = s.spectrum(id, force)
+            _state.update { st ->
+                val sel = st.selection as? Selection.Spectrum ?: return@update st
+                if (sel.id != id || sel.sourceId != sourceId) return@update st
+                st.copy(selection = sel.copy(detail = r.toRemote()))
+            }
+            val sp = (r as? LoadResult.Ok)?.value?.data
+            if (hit?.lat == null && sp?.lat != null && sp.lon != null) _camera.tryEmit(CameraRequest.FlyTo(LatLon(sp.lat, sp.lon), FOCUS_ZOOM))
+        }
+    }
+
+    fun selectNearby(item: NearbyItem) {
+        if (item.kind == RecordKind.STATION) selectStation(item.sourceId, item.id, fly = true) else selectPoint(item.sourceId, item.id, fly = true)
+    }
+
+    fun selectSearchRow(row: SearchRow) {
+        val src = row.sourceId
+        when (row.kind) {
+            RecordKind.POINT -> selectPoint(src, row.id, fly = true)
+            RecordKind.STATION -> selectStation(src, row.id, fly = true)
+            RecordKind.ROUTE -> selectRoute(src, row.id, CommunityRoute(row.id, row.title, null, null, null, null, null, null))
+            RecordKind.SPECTRUM -> selectSpectrum(src, row.id, CommunitySearchHit(row.kind, row.id, row.title, row.lat, row.lon))
+            RecordKind.AREA, RecordKind.ITEM -> {
+                _state.update { it.copy(selection = Selection.Other(src, row.kind, row.id, row.title), search = it.search.copy(active = false)) }
+                if (row.lat != null && row.lon != null) _camera.tryEmit(CameraRequest.FlyTo(LatLon(row.lat, row.lon), FOCUS_ZOOM))
+            }
+        }
+    }
+
+    /** Retry the detail that failed (forces a network attempt). */
+    fun retryDetail() {
+        forceNextDetail = true
+        when (val s = _state.value.selection) {
+            is Selection.Point -> selectPoint(s.sourceId, s.id)
+            is Selection.Station -> selectStation(s.sourceId, s.id)
+            is Selection.Route -> selectRoute(s.sourceId, s.id, s.summary)
+            is Selection.Spectrum -> selectSpectrum(s.sourceId, s.id, s.hit)
+            else -> Unit
+        }
+    }
+
+    fun clearSelection() {
+        detailJob?.cancel()
+        _state.update { it.copy(selection = null, routeBounds = null) }
+    }
+
+    private var forceNextDetail = false
+
+    private fun loadDetail(block: suspend (force: Boolean) -> Unit) {
+        detailJob?.cancel()
+        val force = forceNextDetail
+        forceNextDetail = false
+        detailJob = viewModelScope.launch { block(force) }
+    }
+
+    // ---- panels / near me ------------------------------------------------------------------------
+
+    /** Toggle a shared panel; [filtersFor] picks the source of the FILTERS panel. */
+    fun showPanel(p: Panel, filtersFor: String? = null) {
+        _state.update {
+            val next = if (it.panel == p && (p != Panel.FILTERS || filtersFor == it.filtersFor)) Panel.NONE else p
+            it.copy(
+                panel = next,
+                filtersFor = if (next == Panel.FILTERS) filtersFor ?: it.enabledLayers.firstOrNull()?.id else it.filtersFor,
+                search = it.search.copy(active = false),
+                nearAnchor = if (next == Panel.NEAR_ME) it.nearAnchor else null,
+                selection = if (next != Panel.NONE) null else it.selection,
+            )
+        }
+        if (_state.value.panel == Panel.NEAR_ME) recomputeNearMe()
+    }
+
+    fun setPosition(p: MapPosition?) {
+        val old = _state.value.position
+        _state.update { it.copy(position = p) }
+        val moved = old == null || p == null || GeoMath.distanceMeters(old.lat, old.lon, p.lat, p.lon) > 25
+        if (moved) recomputeNearMe()
+    }
+
+    fun setOwnFinds(finds: List<OwnFind>) = _state.update { it.copy(ownFinds = finds) }
+
+    private fun recomputeNearMe() {
+        val s = _state.value
+        if (s.panel != Panel.NEAR_ME) return
+        val pos = s.position?.let { LatLon(it.lat, it.lon) }?.takeIf { it.isValid }
+        val anchor = s.nearAnchor?.takeIf { it.isValid }
+        val from = anchor ?: pos ?: viewport.value?.center
+        if (from == null) {
+            _state.update { it.copy(nearMe = NearMeState.Locating) }
+            return
+        }
+        val items = NearMe.nearestAcross(from, s.enabledLayers.map { NearbyCandidates(it.id, it.points, it.visibleStations) })
+        _state.update { it.copy(nearMe = NearMeState.Ready(from, anchor == null && pos != null, items, anchored = anchor != null)) }
+    }
+
+    // ---- search ----------------------------------------------------------------------------------
+
+    fun openSearch() = _state.update { it.copy(search = it.search.copy(active = true), panel = Panel.NONE) }
+
+    fun closeSearch() {
+        searchJob?.cancel()
+        _state.update { it.copy(search = SearchState()) }
+    }
+
+    /** Local, instant suggestions from the loaded lists of every enabled layer (no request per keystroke). */
+    fun onSearchQuery(q: String) {
+        val s = _state.value
+        val norm = fold(q)
+        val rows = if (norm.length < 2) emptyList() else buildList {
+            val idQuery = q.trim().removePrefix("#").toLongOrNull()
+            for (l in s.enabledLayers) {
+                for (p in l.allPoints) {
+                    if (size >= 8) break
+                    val byId = p.id == idQuery
+                    val t = p.title
+                    if (byId || (t != null && fold(t).contains(norm))) add(SearchRow(RecordKind.POINT, p.id, t ?: "#${p.id}", p.lat, p.lon, p.reading.microSvH, l.id))
+                }
+            }
+            for (l in s.enabledLayers) {
+                for (st in l.stations) {
+                    if (size >= 12) break
+                    if (fold(st.name).contains(norm)) add(SearchRow(RecordKind.STATION, st.id, st.name, st.lat, st.lon, st.latest?.microSvH, l.id))
+                }
+            }
+        }
+        _state.update { it.copy(search = it.search.copy(query = q, active = true, local = rows, remote = null)) }
+    }
+
+    /** Server search of every enabled source that has one, only on explicit submit. */
+    fun submitSearch() {
+        val q = _state.value.search.query.trim()
+        if (q.length < 2) return
+        val targets = _state.value.enabledLayers.filter { it.info.has(Capability.SEARCH) }
+        if (targets.isEmpty()) return
+        searchJob?.cancel()
+        _state.update { it.copy(search = it.search.copy(remote = Remote.Loading)) }
+        searchJob = viewModelScope.launch {
+            val results = targets.map { l -> async { l to (byId[l.id]?.search(q) ?: LoadResult.Failed(LoadError.NOT_FOUND)) } }.awaitAll()
+            val ok = results.mapNotNull { (l, r) -> (r as? LoadResult.Ok)?.let { l to it.value } }
+            val remote: Remote<List<SearchRow>> = if (ok.isEmpty()) {
+                Remote.Failed((results.first().second as LoadResult.Failed).error)
+            } else {
+                val rows = ok.flatMap { (l, v) -> searchRows(v.data, l.allPoints, l.id) }
+                Remote.Ready(Loaded(rows, ok.maxOf { it.second.fetchedAtMs }, ok.all { it.second.fromCache }, stale = false, error = ok.firstNotNullOfOrNull { it.second.error }))
+            }
+            _state.update { s -> if (s.search.query.trim() != q) s else s.copy(search = s.search.copy(remote = remote)) }
+        }
+    }
+
+    companion object {
+        const val ROUTES_MIN_ZOOM = 10.0
+        const val FOCUS_ZOOM = 15.5
+
+        /** Case- and diacritics-insensitive ("Příbram" ~ "pribram"). */
+        fun fold(s: String): String =
+            Normalizer.normalize(s.trim().lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+        fun searchRows(hits: List<CommunitySearchHit>, points: List<CommunityPoint>, sourceId: String = ""): List<SearchRow> = hits.map { h ->
+            SearchRow(h.kind, h.id, h.title, h.lat, h.lon, if (h.kind == RecordKind.POINT) points.firstOrNull { it.id == h.id }?.reading?.microSvH else null, sourceId)
+        }
+    }
+}
+
+private fun <T> LoadResult<T>.toRemote(): Remote<T> = when (this) {
+    is LoadResult.Ok -> Remote.Ready(value)
+    is LoadResult.Failed -> Remote.Failed(error)
+}

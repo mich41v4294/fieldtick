@@ -1,42 +1,48 @@
 package app.fieldtick.ui.map
 
-import app.fieldtick.zhava.ui.DataStatus
-import app.fieldtick.zhava.ui.NearMeState
-import app.fieldtick.zhava.ui.Panel
-import app.fieldtick.zhava.ui.Remote
-import app.fieldtick.zhava.ui.RoutesInView
-import app.fieldtick.zhava.ui.SearchRow
-import app.fieldtick.zhava.ui.SearchState
-import app.fieldtick.zhava.ui.Selection
-import app.fieldtick.zhava.ui.ZhavaUiState
-
+import app.fieldtick.community.data.CommunityLabel as ZhavaLabel
+import app.fieldtick.community.data.CommunityPhoto as ZhavaPhoto
+import app.fieldtick.community.data.CommunityPoint as ZhavaPoint
+import app.fieldtick.community.data.CommunityPointDetail as ZhavaPointDetail
+import app.fieldtick.community.data.CommunityRoute as ZhavaRouteSummary
+import app.fieldtick.community.data.CommunityRouteDetail as ZhavaRouteDetail
+import app.fieldtick.community.data.CommunitySearchHit as ZhavaSearchHit
+import app.fieldtick.community.data.CommunitySpectrum as ZhavaSpectrum
+import app.fieldtick.community.data.CommunityStation as ZhavaStation
+import app.fieldtick.community.data.CommunityStationHistory as ZhavaStationHistory
+import app.fieldtick.community.data.DoseUnits
+import app.fieldtick.community.data.FilterCapabilities
+import app.fieldtick.community.data.LoadError
+import app.fieldtick.community.data.Loaded
+import app.fieldtick.community.data.NearMe
+import app.fieldtick.community.data.NearbyCandidates
+import app.fieldtick.community.data.OwnFind
+import app.fieldtick.community.data.RecordKind as ZhavaKind
+import app.fieldtick.community.data.RouteSample
+import app.fieldtick.community.data.StationSample
+import app.fieldtick.community.ui.CommunityUiState
+import app.fieldtick.community.ui.DataStatus
+import app.fieldtick.community.ui.LayerState
+import app.fieldtick.community.ui.NearMeState
+import app.fieldtick.community.ui.Panel
+import app.fieldtick.community.ui.Remote
+import app.fieldtick.community.ui.RoutesInView
+import app.fieldtick.community.ui.SearchRow
+import app.fieldtick.community.ui.SearchState
+import app.fieldtick.community.ui.Selection
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapPosition
-import app.fieldtick.zhava.data.DoseUnits
-import app.fieldtick.zhava.data.FilterCapabilities
-import app.fieldtick.zhava.data.Loaded
-import app.fieldtick.zhava.data.LoadError
-import app.fieldtick.zhava.data.NearMe
-import app.fieldtick.zhava.data.OwnFind
-import app.fieldtick.zhava.data.RouteSample
-import app.fieldtick.zhava.data.StationSample
-import app.fieldtick.zhava.data.ZhavaKind
-import app.fieldtick.zhava.data.ZhavaLabel
-import app.fieldtick.zhava.data.ZhavaPhoto
-import app.fieldtick.zhava.data.ZhavaPoint
-import app.fieldtick.zhava.data.ZhavaPointDetail
-import app.fieldtick.zhava.data.ZhavaRouteDetail
-import app.fieldtick.zhava.data.ZhavaRouteSummary
-import app.fieldtick.zhava.data.ZhavaSearchHit
-import app.fieldtick.zhava.data.ZhavaSpectrum
-import app.fieldtick.zhava.data.ZhavaStation
-import app.fieldtick.zhava.data.ZhavaStationHistory
+import app.fieldtick.safecast.SafecastSourceInfo
+import app.fieldtick.zhava.ZhavaSourceInfo
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
 /** Invented sample data around a fictional mine dump (no real places, people or values). */
 object ZhavaSamples {
+    /** Everything off (the Map tab without community layers). */
+    fun off() = CommunityUiState(layers = listOf(safecastOff(), LayerState(info = ZhavaSourceInfo.INFO, enabled = false)))
+
     const val NOW = 1_797_000_000_000L // 2026-12-10
     private const val H = 3_600_000L
 
@@ -120,30 +126,45 @@ object ZhavaSamples {
 
     private fun loaded(fetchedAgoMs: Long = 3 * H, error: LoadError? = null) = Loaded(points, NOW - fetchedAgoMs, fromCache = true, stale = false, error = error)
 
-    fun overview() = ZhavaUiState(
+    private const val ZM = ZhavaSourceInfo.ID
+
+    /** The Žhavá místa layer, switched on, with everything loaded. */
+    fun zhavaLayer() = LayerState(
+        info = ZhavaSourceInfo.INFO, enabled = true,
         status = DataStatus(fetchedAtMs = NOW - 3 * H, fromCache = true),
         allPoints = points, points = points, stations = stations, capabilities = FilterCapabilities.of(points),
-        routes = RoutesInView(items = routes, needZoom = false), position = position, ownFinds = ownFinds,
+        routes = RoutesInView(items = routes, needZoom = false),
     )
 
-    fun pointSelected() = overview().copy(selection = Selection.Point(points[9], 1009, Remote.Ready(Loaded(pointDetail, NOW - H, true, false))))
+    /** The Safecast layer, off (the Žhavá-only screenshots must look as before the refactor). */
+    fun safecastOff() = LayerState(info = SafecastSourceInfo.INFO, enabled = false, status = DataStatus())
 
-    fun pointLoading() = overview().copy(selection = Selection.Point(points[9], 1009, Remote.Loading))
+    /** Registration order as in the app: Safecast first (below), Žhavá místa last (on top). */
+    private fun state(zm: LayerState, sc: LayerState = safecastOff()) = CommunityUiState(layers = listOf(sc, zm), position = position, ownFinds = ownFinds)
 
-    fun routeSelected() = overview().copy(selection = Selection.Route(routes[0], 501, Remote.Ready(Loaded(routeDetail, NOW, false, false))))
+    /** Copy with the Žhavá layer changed. */
+    private fun CommunityUiState.zm(f: (LayerState) -> LayerState) = copy(layers = layers.map { if (it.id == ZM) f(it) else it })
 
-    fun stationSelected() = overview().copy(selection = Selection.Station(stations[0], 7, Remote.Ready(Loaded(stationHistory, NOW, false, false))))
+    fun overview() = state(zhavaLayer())
+
+    fun pointSelected() = overview().copy(selection = Selection.Point(ZM, points[9], 1009, Remote.Ready(Loaded(pointDetail, NOW - H, true, false))))
+
+    fun pointLoading() = overview().copy(selection = Selection.Point(ZM, points[9], 1009, Remote.Loading))
+
+    fun routeSelected() = overview().copy(selection = Selection.Route(ZM, routes[0], 501, Remote.Ready(Loaded(routeDetail, NOW, false, false))))
+
+    fun stationSelected() = overview().copy(selection = Selection.Station(ZM, stations[0], 7, Remote.Ready(Loaded(stationHistory, NOW, false, false))))
 
     fun spectrumSelected() = overview().copy(
-        selection = Selection.Spectrum(ZhavaSearchHit(ZhavaKind.SPECTRUM, 90, "Smolinec z haldy", 49.701, 13.953), 90, Remote.Ready(Loaded(spectrum, NOW, false, false))),
+        selection = Selection.Spectrum(ZM, ZhavaSearchHit(ZhavaKind.SPECTRUM, 90, "Smolinec z haldy", 49.701, 13.953), 90, Remote.Ready(Loaded(spectrum, NOW, false, false))),
     )
 
     fun nearMe() = overview().copy(
         panel = Panel.NEAR_ME,
-        nearMe = NearMeState.Ready(LatLon(position.lat, position.lon), true, NearMe.nearest(LatLon(position.lat, position.lon), points, stations, limit = 8)),
+        nearMe = NearMeState.Ready(LatLon(position.lat, position.lon), true, NearMe.nearest(LatLon(position.lat, position.lon), points, stations, limit = 8, sourceId = ZM)),
     )
 
-    fun filters() = overview().copy(panel = Panel.FILTERS, filter = overview().filter.copy(minMicroSvH = 0.3, onlyPhotos = true))
+    fun filters() = overview().copy(panel = Panel.FILTERS, filtersFor = ZM).zm { it.copy(filter = it.filter.copy(minMicroSvH = 0.3, onlyPhotos = true)) }
 
     fun legend() = overview().copy(panel = Panel.LEGEND)
 
@@ -152,12 +173,12 @@ object ZhavaSamples {
     fun search() = overview().copy(
         search = SearchState(
             query = "halda", active = true,
-            local = points.filter { it.title!!.contains("Halda") }.take(4).map { SearchRow(ZhavaKind.POINT, it.id, it.title!!, it.lat, it.lon, it.reading.microSvH) },
+            local = points.filter { it.title!!.contains("Halda") }.take(4).map { SearchRow(ZhavaKind.POINT, it.id, it.title!!, it.lat, it.lon, it.reading.microSvH, ZM) },
             remote = Remote.Ready(
                 Loaded(
                     listOf(
-                        ZhavaSearchHit(ZhavaKind.ROUTE, 501, "Okruh kolem hald", null, null),
-                        ZhavaSearchHit(ZhavaKind.SPECTRUM, 90, "Smolinec z haldy", 49.701, 13.953),
+                        SearchRow(ZhavaKind.ROUTE, 501, "Okruh kolem hald", null, null, null, ZM),
+                        SearchRow(ZhavaKind.SPECTRUM, 90, "Smolinec z haldy", 49.701, 13.953, null, ZM),
                     ),
                     NOW, false, false,
                 ),
@@ -165,13 +186,13 @@ object ZhavaSamples {
         ),
     )
 
-    fun offlineCached() = overview().copy(status = DataStatus(fetchedAtMs = NOW - 2 * 24 * H, fromCache = true, error = LoadError.OFFLINE))
+    fun offlineCached() = overview().zm { it.copy(status = DataStatus(fetchedAtMs = NOW - 2 * 24 * H, fromCache = true, error = LoadError.OFFLINE)) }
 
-    fun empty() = ZhavaUiState(status = DataStatus(error = LoadError.OFFLINE, empty = true))
+    fun empty() = state(LayerState(info = ZhavaSourceInfo.INFO, enabled = true, status = DataStatus(error = LoadError.OFFLINE, empty = true))).copy(position = null, ownFinds = emptyList())
 
-    fun heatmap() = overview().copy(filter = overview().filter.copy(heatmap = true))
+    fun heatmap() = overview().zm { it.copy(filter = it.filter.copy(heatmap = true)) }
 
-    fun intro() = overview().copy(showIntro = true)
+    fun intro() = overview().zm { it.copy(showIntro = true) }
 
     @Suppress("unused")
     fun loadedForVm() = loaded()

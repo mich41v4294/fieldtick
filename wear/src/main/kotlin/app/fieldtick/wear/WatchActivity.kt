@@ -23,13 +23,13 @@ import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.TimeText
 import app.fieldtick.wear.ui.ActionsScreen
 import app.fieldtick.wear.ui.AmbientUi
 import app.fieldtick.wear.ui.FieldTickTheme
 import app.fieldtick.wear.ui.LiveScreen
 import app.fieldtick.wear.ui.LocalAmbient
 import app.fieldtick.wear.ui.StatusScreen
+import app.fieldtick.wear.ui.WatchTimeText
 import kotlinx.coroutines.launch
 
 /**
@@ -105,17 +105,17 @@ class WatchActivity : ComponentActivity() {
 fun WatchApp(prefs: WatchPrefs) {
     val amb = LocalAmbient.current
     val pagerState = rememberPagerState(pageCount = { 3 })
-    AppScaffold(timeText = { if (!amb.ambient) TimeText() }) {
+    // The clock is on every page, ambient included (the LIVE gauge leaves the top of the ring free for it).
+    AppScaffold(timeText = { WatchTimeText() }) {
         if (amb.ambient) {
-            // Always-on: only the low-power LIVE view (it draws its own minute clock).
-            ScreenScaffold(timeText = {}) { _ -> LiveScreen(prefs) }
+            // Always-on: only the low-power LIVE view.
+            ScreenScaffold { _ -> LiveScreen(prefs) }
         } else {
             HorizontalPagerScaffold(pagerState = pagerState) {
                 HorizontalPager(state = pagerState) { page ->
                     AnimatedPage(pageIndex = page, pagerState = pagerState) {
                         when (page) {
-                            // The gauge uses the full ring, so LIVE hides the curved time text.
-                            0 -> ScreenScaffold(timeText = {}) { _ -> LiveScreen(prefs) }
+                            0 -> ScreenScaffold { _ -> LiveScreen(prefs) }
                             1 -> ActionsScreen(prefs)
                             else -> StatusScreen()
                         }

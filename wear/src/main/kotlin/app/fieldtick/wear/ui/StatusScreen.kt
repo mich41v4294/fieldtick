@@ -123,7 +123,7 @@ fun StatusScreen() {
             }
             if (notificationsDenied) {
                 item {
-                    WarnButton(this, spec, R.string.status_notifications_denied) {
+                    WarnButton(this, spec, R.string.status_notifications_off, secondary = stringResource(R.string.status_tap_to_allow)) {
                         // After one refusal the system dialog may not show again: open Settings.
                         if (!notifAsked) {
                             notifAsked = true
@@ -136,7 +136,7 @@ fun StatusScreen() {
             }
             if (fsiDenied) {
                 item {
-                    WarnButton(this, spec, R.string.status_fsi_denied) {
+                    WarnButton(this, spec, R.string.status_fsi_off, secondary = stringResource(R.string.status_tap_to_allow)) {
                         if (Build.VERSION.SDK_INT >= 34) {
                             try {
                                 context.startActivity(

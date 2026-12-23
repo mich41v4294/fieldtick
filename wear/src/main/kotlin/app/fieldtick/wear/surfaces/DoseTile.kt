@@ -45,6 +45,7 @@ import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchActivity
 import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.logic.Fmt
+import app.fieldtick.wear.logic.GaugeGeometry
 import app.fieldtick.wear.logic.SurfaceFormat
 import app.fieldtick.wear.logic.SurfaceModel
 import app.fieldtick.wear.logic.SurfaceRules
@@ -76,8 +77,6 @@ object DoseTile {
     /** Auto-refresh while a session is live: a safety net behind the pushes. Never faster than once a minute. */
     private val LIVE_FRESHNESS = 60.seconds
 
-    private const val GAUGE_START = 235f
-    private const val GAUGE_SWEEP = 250f
 
     /**
      * @param protoLayoutScope collects the icons used (the tile request's scope in the service).
@@ -131,20 +130,31 @@ object DoseTile {
                 }
             },
         )
-        val gauge = circularProgressIndicator(
-            staticProgress = if (m.showsRate) SurfaceRules.gaugeFraction(m.doseRate).coerceAtLeast(0.02f) else 0f,
-            startAngleDegrees = GAUGE_START,
-            endAngleDegrees = GAUGE_START + GAUGE_SWEEP,
-            strokeWidth = 6f,
-            // No reading: plain track (no level-coloured cap suggesting a value).
-            colors = ProgressIndicatorColors(
-                indicatorColor = if (m.showsRate) levelArgb.argb else colorScheme.surfaceContainerHigh,
-                trackColor = colorScheme.surfaceContainerHigh,
-            ),
-            // Explicit: inside a Box the default expand() collapses to the indicator's minimum size.
-            size = dp(deviceConfiguration.screenWidthDp.toFloat()),
-        )
-        return box(gauge, content, width = expand(), height = expand())
+        // Same two-arc gauge as the watch app (GaugeGeometry): the top is left free for the status line, the
+        // bottom for the edge button. ProtoLayout angles start at 12 o'clock (Compose's + 90°).
+        val fraction = if (m.showsRate) SurfaceRules.gaugeFraction(m.doseRate).coerceAtLeast(0.02f) else 0f
+        val arcs = GaugeGeometry.arcs
+        val total = GaugeGeometry.totalSweep
+        var left = fraction * total
+        val indicators = arcs.map { arc ->
+            // A full 1.0 renders as an empty arc (wraps to 0) in the tile renderer: stop just short of it.
+            val part = (left / arc.sweep).coerceIn(0f, 0.999f)
+            left -= arc.sweep
+            circularProgressIndicator(
+                staticProgress = part,
+                startAngleDegrees = arc.start + 90f,
+                endAngleDegrees = arc.start + arc.sweep + 90f,
+                strokeWidth = 6f,
+                // No reading: plain track (no level-coloured cap suggesting a value).
+                colors = ProgressIndicatorColors(
+                    indicatorColor = if (m.showsRate && part > 0f) levelArgb.argb else colorScheme.surfaceContainerHigh,
+                    trackColor = colorScheme.surfaceContainerHigh,
+                ),
+                // Explicit: inside a Box the default expand() collapses to the indicator's minimum size.
+                size = dp(deviceConfiguration.screenWidthDp.toFloat()),
+            )
+        }
+        return box(*indicators.toTypedArray(), content, width = expand(), height = expand())
     }
 
     private fun MaterialScope.statusText(m: SurfaceModel, feedback: TileFeedback?): LayoutElement {

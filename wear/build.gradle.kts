@@ -76,4 +76,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.wear.tiles.testing)
     testImplementation(libs.wear.tiles.renderer)
+    // Compose screenshot tests (Robolectric native graphics).
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    // The test activity must be in the (debug) manifest that Robolectric merges.
+    debugImplementation(libs.compose.ui.test.manifest)
 }

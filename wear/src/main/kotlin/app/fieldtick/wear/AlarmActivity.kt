@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
@@ -46,6 +48,7 @@ import androidx.wear.compose.material3.Text
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.ui.FieldTickTheme
+import app.fieldtick.wear.ui.WatchTimeText
 import app.fieldtick.wear.ui.levelColor
 import app.fieldtick.wear.ui.levelName
 import app.fieldtick.wear.ui.onLevelColor
@@ -113,25 +116,29 @@ class AlarmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
+internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
     val bg = levelColor(a.level)
     val fg = onLevelColor(a.level)
     val latest by LiveStore.latest.collectAsStateWithLifecycle()
     val f = latest?.frame
     val title = levelName(a.level)
-    AppScaffold(timeText = {}) {
+    AppScaffold(timeText = { WatchTimeText() }) {
         Box(Modifier.fillMaxSize().background(bg), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 78.dp),
+                Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 80.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(
-                    painterResource(if (a.level == AlarmLevel.CONNECTION_LOST) R.drawable.ic_phone else R.drawable.ic_warning),
-                    contentDescription = null,
-                    tint = fg,
-                    modifier = Modifier.size(22.dp),
-                )
+                // Small (40 mm) watches: drop the icon and keep one line of text so the value stays above the button.
+                val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 210
+                if (!compact) {
+                    Icon(
+                        painterResource(if (a.level == AlarmLevel.CONNECTION_LOST) R.drawable.ic_phone else R.drawable.ic_warning),
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
                 BasicText(
                     text = title,
                     modifier = Modifier
@@ -149,7 +156,7 @@ private fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -160,7 +167,7 @@ private fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                         color = fg,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else if (f != null && f.doseRateMicroSvH.isFinite()) {
@@ -180,8 +187,11 @@ private fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                 buttonSize = EdgeButtonSize.Medium,
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White, iconColor = Color.White),
             ) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                Text(stringResource(R.string.action_acknowledge))
+                // Short label so it never wraps; TalkBack still says "Acknowledge".
+                val ack = stringResource(R.string.action_acknowledge)
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.action_ack_short), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = ack })
             }
         }
     }

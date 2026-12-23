@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.MotionScheme
 import androidx.wear.compose.material3.dynamicColorScheme
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
@@ -62,6 +63,9 @@ val LocalAmbient = staticCompositionLocalOf { AmbientUi() }
 @Composable
 fun FieldTickTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val scheme = remember(context) { runCatching { dynamicColorScheme(context) }.getOrNull() ?: ColorScheme() }
-    MaterialTheme(colorScheme = scheme, content = content)
+    // Dynamic colour for the chrome, but always a pure black (AMOLED) background.
+    val scheme = remember(context) {
+        (runCatching { dynamicColorScheme(context) }.getOrNull() ?: ColorScheme()).copy(background = Color.Black)
+    }
+    MaterialTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), content = content)
 }

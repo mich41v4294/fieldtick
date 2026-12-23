@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
@@ -67,16 +69,6 @@ private val ROCK_BLUE = Color(0xFF7FD3FF)
 private val BURN_IN_X = intArrayOf(0, 3, -2, 4, -4, 1, -3, 2)
 private val BURN_IN_Y = intArrayOf(0, -3, 2, 1, -4, 4, -1, -2)
 
-/** Minute clock for ambient mode (the activity replaces the watch face while always-on). */
-@Composable
-private fun AmbientClock(tick: Long) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val text = remember(tick) {
-        android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
-    }
-    Text(text, style = MaterialTheme.typography.labelMedium, color = Color.LightGray)
-}
-
 @Composable
 fun LiveScreen(prefs: WatchPrefs) {
     val amb = LocalAmbient.current
@@ -119,6 +111,8 @@ fun LiveScreen(prefs: WatchPrefs) {
     val shiftX = if (amb.ambient && amb.burnInProtection) BURN_IN_X[(amb.tick % BURN_IN_X.size).toInt()] else 0
     val shiftY = if (amb.ambient && amb.burnInProtection) BURN_IN_Y[(amb.tick % BURN_IN_Y.size).toInt()] else 0
 
+    val compact = isCompactScreen()
+    val side = if (compact) 30.dp else 24.dp
     Box(
         Modifier
             .fillMaxSize()
@@ -148,14 +142,23 @@ fun LiveScreen(prefs: WatchPrefs) {
             if (f.rockProgress >= 0f && !amb.ambient) RockRing(f.rockProgress)
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp),
+            // Top padding keeps the content clear of the curved clock; small screens get more side room.
+            Modifier.fillMaxSize().padding(start = side, end = side, top = 26.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (amb.ambient) AmbientClock(amb.tick)
             when {
-                f == null -> Message(stringResource(R.string.live_waiting), stringResource(R.string.live_waiting_hint))
-                freshness == Freshness.SESSION_ENDED -> Message(stringResource(R.string.live_session_ended), null)
+                f == null -> Message(R.drawable.ic_phone, stringResource(R.string.live_waiting), stringResource(R.string.live_waiting_hint))
+                freshness == Freshness.SESSION_ENDED -> Message(
+                    R.drawable.ic_check,
+                    stringResource(R.string.live_session_ended),
+                    if (f.sessionDoseMicroSv.isFinite()) {
+                        stringResource(R.string.status_session_dose) + "\n${Fmt.dose(f.sessionDoseMicroSv)} ${stringResource(R.string.unit_usv)}"
+                    } else {
+                        null
+                    },
+                    stringResource(R.string.live_ended_hint),
+                )
                 freshness == Freshness.SILENT -> {
                     StatusRow(f, freshness, reachable, amb.ambient)
                     Text(
@@ -213,12 +216,31 @@ fun LiveScreen(prefs: WatchPrefs) {
     }
 }
 
+/** Empty / ended state: a tonal icon badge, a title and up to two short lines. */
 @Composable
-private fun Message(title: String, hint: String?) {
+private fun Message(@DrawableRes icon: Int, title: String, line: String?, hint: String? = null) {
+    val amb = LocalAmbient.current.ambient
+    Box(
+        Modifier
+            .size(44.dp)
+            .background(if (amb) Color.Transparent else MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .border(if (amb) 1.dp else 0.dp, if (amb) Color.Gray else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp),
+            tint = if (amb) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
     Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    if (line != null) {
+        Spacer(Modifier.height(2.dp))
+        Text(line, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    }
     if (hint != null) {
         Spacer(Modifier.height(4.dp))
-        Text(hint, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = Color.LightGray)
+        Text(hint, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -260,9 +282,10 @@ private fun LiveValues(
             dim -> color.copy(alpha = 0.55f)
             else -> color
         }
+        val compact = isCompactScreen()
         BasicText(
             text = heroText,
-            modifier = Modifier.width(140.dp).height(54.dp),
+            modifier = Modifier.width(if (compact) 124.dp else 150.dp).height(if (compact) 46.dp else 56.dp),
             style = TextStyle(
                 color = heroColor,
                 fontWeight = FontWeight.Black,
@@ -270,11 +293,23 @@ private fun LiveValues(
                 drawStyle = if (ambient) Stroke(width = 2.5f) else null,
             ),
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 50.sp, stepSize = 2.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = if (compact) 42.sp else 52.sp, stepSize = 2.sp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(unit, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.width(4.dp))
+            // The unit is a pill with a swap glyph: it says "tap to switch" without words.
+            Row(
+                Modifier
+                    .border(1.dp, if (ambient) Color.Gray else MaterialTheme.colorScheme.outline, CircleShape)
+                    .padding(start = 10.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(unit, style = MaterialTheme.typography.titleSmall)
+                if (!ambient) {
+                    Spacer(Modifier.width(2.dp))
+                    Icon(painterResource(R.drawable.ic_swap), contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Spacer(Modifier.width(6.dp))
             Icon(
                 painterResource(
                     when (f.trend) {
@@ -372,7 +407,8 @@ private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, a
         if (f.recording) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_record), contentDescription = stringResource(R.string.cd_recording), modifier = Modifier.size(10.dp), tint = if (ambient) Color.LightGray else Color(0xFFFF4040))
-                Text(stringResource(R.string.rec), style = MaterialTheme.typography.labelSmall)
+                // Small watches: the red dot alone (the label would touch the rock ring).
+                if (!isCompactScreen()) Text(stringResource(R.string.rec), style = MaterialTheme.typography.labelSmall)
             }
         }
         if (f.rockProgress >= 0f && ambient) {
@@ -416,8 +452,13 @@ private fun SparkBlock(now: Long, window: SparkWindow, heroCps: Boolean, color: 
             useCps = heroCps,
             color = color,
             baseline = baseline,
-            modifier = Modifier.width(96.dp).height(24.dp),
+            modifier = Modifier.width(if (isCompactScreen()) 76.dp else 96.dp).height(if (isCompactScreen()) 20.dp else 24.dp),
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+        // The window is announced by the crown haptic; on small screens the label would touch the gauge.
+        if (!isCompactScreen()) Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
     }
 }
+
+/** Small round watches (< 210 dp, e.g. 40 mm): tighter hero and sparkline so nothing touches the gauge. */
+@Composable
+private fun isCompactScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 210

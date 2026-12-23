@@ -387,23 +387,26 @@ object RaysidProtocol {
         val stateFlags: Int?,
         /** LuRaCs "UART errors", u16 at 12. Meaning unverified. */
         val uartErrors: Int?,
+        /** The battery field as sent (percent, or tenths of a percent on API.md §4.2 firmware). */
+        val batteryRaw: Int = batteryPct,
     )
 
     /**
      * Status 0x02: temperature `u16 LE /10 − 100` °C at 2, battery u16 LE at 4 (percent; one API.md
-     * table says ÷10, which three sources contradict, so only values above 100 are read as ÷10),
+     * table says ÷10, which three sources contradict, so a value is read as ÷10 only when it is above
+     * 100 or [batteryInTenths] — the connection latches that once it has seen such a value),
      * charging at 6, then the LuRaCs/nullt3r extras.
      */
-    fun parseStatus(f: ByteArray): StatusPacket? {
+    fun parseStatus(f: ByteArray, batteryInTenths: Boolean = false): StatusPacket? {
         val n = f.size
         if (n < 9 || u8(f, 1) != T_STATUS) return null
         val body = n - CHECKSUM_BYTES
         val temp = u16(f, 2) / 10.0 - 100.0
         val raw = if (body >= 6) u16(f, 4) else u8(f, 4)
         val battery = when {
-            raw <= 100 -> raw
-            raw <= 1000 -> raw / 10
-            else -> return null
+            raw > 1000 -> return null
+            raw > 100 || batteryInTenths -> raw / 10
+            else -> raw
         }
         if (temp < -40.0 || temp > 80.0) return null
         return StatusPacket(
@@ -414,6 +417,7 @@ object RaysidProtocol {
             avgCh239 = if (body >= 11) s16(f, 9) / 100.0 + 700.0 else null,
             stateFlags = if (body >= 12) u8(f, 11) else null,
             uartErrors = if (body >= 14) u16(f, 12) else null,
+            batteryRaw = raw,
         )
     }
 

@@ -41,6 +41,8 @@ class FakeRaysid(
     range: EnergyRange = EnergyRange.LOW,
     /** False: `1B 01` goes unanswered (settings unreadable). */
     var answerSettings: Boolean = true,
+    /** False: `3E` goes unanswered. */
+    var answerSpectrum: Boolean = true,
     /** Drop the link after this long without a ping (the real device: ~10 s); null = never. */
     private val linkTimeoutMs: Long? = null,
     /** Called when [linkTimeoutMs] expires (the simulated transport drops the link). */
@@ -131,7 +133,7 @@ class FakeRaysid(
                 2 -> { push(RaysidProtocol.frame(RaysidProtocol.T_LIMITS, ByteArray(11))); flush() }
             }
             RaysidProtocol.C_VERSION -> if (arg == 0) { push(RaysidProtocol.encodeVersion(1, 4, 9645, 0x29A90001L)); flush() }
-            RaysidProtocol.C_SPECTRUM_REQUEST -> if (payload.size == 5) {
+            RaysidProtocol.C_SPECTRUM_REQUEST -> if (payload.size == 5 && answerSpectrum) {
                 spectrumRequests++
                 val start = (u8(payload, 1) shl 8) or u8(payload, 2)
                 val end = ((u8(payload, 3) shl 8) or u8(payload, 4)) - 1

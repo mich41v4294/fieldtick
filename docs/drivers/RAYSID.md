@@ -36,20 +36,20 @@ Rule: implement when ≥ 2 independent sources agree, or one source has bytes ca
 | CPS period | M §11 (4 Hz on tab 0), **V measured ~240 ms** | **Resolved:** `NOMINAL_INTERVAL_MS = 250`. |
 | 0x17 scaling: cps = u/600, µSv/h = u/60000 | M, N, V (checked against the display), R, L | Implemented (unchanged), capture-tested. |
 | 0x17 layout: blocks, then a flags byte when `(size−5) mod 3 = 1` | M §11, V capture, R (byte 14 of an 18-byte frame) | **Implemented.** Overload = flag **bit 0** (M, V: `01` when the red LED blinks); R's "> 1" rule is replaced. Bits 1–3 (signal fault, temperature, battery) shown in diagnostics. Blocks 2–34 are isotope-window bars (M), ignored except in diagnostics. |
-| 0x02 battery = u16 LE at 4, percent | V (verified on device), N, R | **Implemented.** M §4.2 says ÷10; values > 100 are read as ÷10 to cover that firmware. |
+| 0x02 battery = u16 LE at 4, percent | V (verified on device), N, R | **Implemented.** M §4.2 says ÷10; once a value > 100 arrives the connection reads that device as ÷10 for the rest of the link (so 5 % isn't shown as 50 %). |
 | **Charging = byte 6** | M (0/1), N (> 0), L (bit 0) | **Implemented → `CHARGING_STATE`.** R's byte 5 is the battery's high byte (always 0). |
 | 0x02 byte 11 flags (temp OK, spectrum full, spectrum stopped) | M, L, N | Diagnostics. |
-| 0x02 bytes 7–8 = channel of the 239 keV line (700 + s16) | L ("CH239"), N (`channelTh`) | Implemented; drives the calibration. Average at 9–10: N reads s16/100 + 700, L reads 700 + u16 → the driver uses the average only if plausible (600–1100), else the instant value, else 847. |
+| 0x02 bytes 7–8 = channel of the 239 keV line (700 + s16) | L ("CH239"), N (`channelTh`) | Implemented; drives the calibration. Average at 9–10: N reads s16/100 + 700, L reads 700 + u16 (which N's formula would turn into ≈ 701) → the driver uses the average only when it is within 40 channels of the instant value, else the instant value (600–1100), else 847. |
 | 0x01 meta: counts, live time u32/12 s, dose u32, counts above range | M, N, L | Implemented. Duration = live time. Field 3 = average dose rate (÷600 = µR/h, M). |
 | Spectrum values are counts | M (value ÷ div per channel), changelog (per-channel limit raised to ~16·10⁶), N (sums to total counts), L, R | **Resolved: counts.** |
 | Spectrum codec | M §4.4 (+ code), N, L, R | Implemented; start channel X is used as-is (M), control bytes only before `size − 4` (M, N). M's text says "count 0 = 64", every code (M, N, L, R) treats it as 0 → code behaviour kept; the encoder never emits it. |
 | Spectrum trigger | M scripts: ping tab 1 alone streams; L, N also send `3E` | Kept: ping tab 1 + `3E 0000 0708`. |
 | Settings read `1B 01` → 0x0A (32 bytes) | M §9–10, **V sniffed**, N (sends `1B`, 32-byte 0x0A) | **Implemented** (asked twice: M says the first reply may be lost). |
 | 0x0A bytes 4 (divider), 6 (click buzzer), 10 (alarm bits 0 and 4) | M, **V sniffed** | Implemented. |
-| 0x0A byte 18 = input range 8/4/2, byte 23 = averaging 1/4/16/64 | M, N (same offsets) | Implemented (range for calibration and reset, averaging in diagnostics). |
+| 0x0A byte 18 = input range 8/4/2, byte 23 = averaging 1/4/16/64 | M (live device). N reads the same offsets and values, but in its handler for an inbound packet it labels 0x1B (its 0x0A handler only logs). M's 0x0A table is independently corroborated where V sniffed it (bytes 4, 6, 10 match). | Implemented (range for calibration and reset, averaging in diagnostics). Byte 18 is M-confirmed with partial corroboration, not two clean sources. |
 | 0x0A bytes 19–22 alarm levels, other bits of byte 10 | M only (live device) | Read-only, implemented (read-back after writes cross-checks M against our own writes). |
 | **Energy calibration per range** | N (anchor tables per range code), R (Cs-137 ≈ ch 1485 in the default range; anchor 1500), L/M/changelog (ranges end at 1000/2000/3500 keV), M (calibration is app-side) | **Implemented.** Spectra carry the app's piecewise axis (`energyTableKeV`) plus a least-squares polynomial (degree 4/3/4) within 6 % of every reference line ≥ 60 keV. The 0.446 keV/ch linear axis is gone: it was right only near 662 keV in the 1000 keV range. |
-| **Spectrum reset** | `10 range` = restart + set range: M §12, L, N. Range readable at 0x0A byte 18: M, N | **Implemented → `SPECTRUM_RESET`** as *read range → send the same range → read back*. If the range can't be read (no reply, or a code other than 2/4/8) nothing is sent. |
+| **Spectrum reset** | `10 range` = restart + set range: M §12, L, N. Range readable at 0x0A byte 18: M (see the row above for N/V) | **Implemented → `SPECTRUM_RESET`** as *read range → send the same range → read back*. If the range can't be read (no reply, or a code other than 2/4/8) nothing is sent. The read-back can't detect byte 18 being something other than the range (it would read the same value back); the hardware step "the official app shows the same range after Reset" is the real check. |
 | **Dose reset `41`** | M §15, N | **Implemented → `DOSE_RESET`.** |
 | **Alarm levels** `13 MSB LSB` (cps), `14 MSB LSB` (µR/h), 0 = Dynamic | M §7.1 (with examples), N | **Implemented → `DEVICE_ALARM_LEVELS`** (one level per quantity). |
 | **Alarm on/off** `17`/`18` | M, N, **V sniffed** | Implemented (`countRateAlarmOn` / `doseRateAlarmOn`, new optional fields). |
@@ -109,7 +109,7 @@ MTU 23 (nobody requests more). No bonding (manual: don't pair in Android setting
 1. Subscribe; read Device Information and the GAP name (optional).
 2. Ping tab 0 with the current Unix time, then `1B 01` (and `1F 00` with the experimental opt-in).
 3. Wait up to 5 s for the first valid frame, else `DetectorTimeoutException`.
-4. While `events()` is collected, ping every 4 s.
+4. While `events()` is collected, ping every 4 s. A spectrum read that waits longer pings by itself (the device hangs up after ~10 s), so commands work without a collector too; other commands finish within a few seconds.
 
 Writes are serialised and spaced ≥ 200 ms.
 
@@ -160,7 +160,7 @@ Serial: DIS Serial Number, else the GAP name without `Raysid`, else `unknown`. A
 
 1. Accumulated dose scale (M's sum/3600 µR vs N's sum/60000 µSv) — compare with the official app's dose screen.
 2. 0x11 offsets (N) — compare with the version in the official app's About screen.
-3. The 239 keV average encoding (N ÷100 signed vs L unsigned).
+3. The 239 keV average encoding (N ÷100 signed vs L unsigned); the driver only uses it when it agrees with the instant value.
 4. Battery ÷10 firmware (M §4.2) — compare with the app's battery percentage.
 5. Calibration for the 2000/3500 keV ranges (one detailed source): check K-40 (1461 keV) and Cs-137 peaks; also whether user calibration (0x0A bytes 12–14) shifts the axis.
 6. Count-0 control bytes in spectra (M's text says 64).

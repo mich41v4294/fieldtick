@@ -340,4 +340,16 @@ class RaysidConnectionTest {
         advanceTimeBy(15_000); runCurrent()
         assertThat(d.fake.linkDropped).isTrue()
     }
+
+    @Test
+    fun aLongSpectrumReadKeepsTheLinkAliveWithoutACollector() = runTest {
+        // No fragments come, so the read waits the full 15 s; no events() collector pings meanwhile.
+        val d = RaysidSimulatedDetector(backgroundScope, linkTimeoutMs = RaysidProtocol.LINK_TIMEOUT_MS)
+        d.fake.answerSpectrum = false
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        val e = runCatching { c.execute(DetectorCommand.ReadSpectrum()) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(DetectorTimeoutException::class.java) // not a lost link
+        assertThat(d.fake.linkDropped).isFalse()
+    }
 }

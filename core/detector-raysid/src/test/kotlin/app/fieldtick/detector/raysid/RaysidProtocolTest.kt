@@ -170,6 +170,9 @@ class RaysidProtocolTest {
         // API.md §4.2's "battery ÷ 10" form is accepted when the raw value exceeds 100
         body[2] = 0x52; body[3] = 0x03 // 850 → 85 %
         assertThat(RaysidProtocol.parseStatus(RaysidProtocol.frame(RaysidProtocol.T_STATUS, body))!!.batteryPct).isEqualTo(85)
+        // once latched by the connection, low values stay tenths too (55 → 5 %, not 55 %)
+        body[2] = 55; body[3] = 0
+        assertThat(RaysidProtocol.parseStatus(RaysidProtocol.frame(RaysidProtocol.T_STATUS, body), batteryInTenths = true)!!.batteryPct).isEqualTo(5)
         // round trip of the encoder used by the fake
         val e = RaysidProtocol.parseStatus(RaysidProtocol.encodeStatus(-5.5, 100, charging = false, ch239 = 845, avgCh239 = 846.25, stateFlags = 3))!!
         assertThat(e.temperatureC).isWithin(1e-9).of(-5.5)
@@ -338,6 +341,10 @@ class RaysidProtocolTest {
         // the 239 keV reference: average if plausible, else instant, else nominal
         val st = RaysidProtocol.StatusPacket(20.0, 50, false, 850, 3.0, 1, 0)
         assertThat(RaysidCalibration.ch239Of(st)).isEqualTo(850.0)
+        assertThat(RaysidCalibration.ch239Of(st.copy(avgCh239 = 846.5))).isEqualTo(846.5)
+        // LuRaCs' encoding (700 + u16, raw 147) read with nullt3r's formula gives ≈ 701: not trusted
+        assertThat(RaysidCalibration.ch239Of(st.copy(ch239 = 847, avgCh239 = 147 / 100.0 + 700.0))).isEqualTo(847.0)
+        assertThat(RaysidCalibration.ch239Of(st.copy(ch239 = 400, avgCh239 = 846.0))).isEqualTo(RaysidCalibration.NOMINAL_CH239)
         assertThat(RaysidCalibration.ch239Of(null)).isEqualTo(RaysidCalibration.NOMINAL_CH239)
     }
 

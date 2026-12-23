@@ -106,11 +106,23 @@ object RaysidCalibration {
         return coef.map { c -> (c / s).also { s *= scale } }
     }
 
-    /** The 239 keV channel to calibrate with: the running average if plausible, else the instant value, else nominal. */
+    /** How far the running average may sit from the instant value before it is distrusted. */
+    const val MAX_AVERAGE_DEVIATION = 40.0
+
+    /**
+     * The 239 keV channel to calibrate with. The instant value (bytes 7–8) is the field both
+     * sources read the same way; the average's encoding is disputed (nullt3r: s16 ÷ 100 + 700;
+     * LuRaCs: 700 + u16, which nullt3r's formula would turn into ≈ 701). So the average is used only
+     * when it agrees with the instant value, else the instant value, else nominal.
+     */
     fun ch239Of(status: RaysidProtocol.StatusPacket?): Double {
-        status?.avgCh239?.takeIf { it in PLAUSIBLE_CH239 }?.let { return it }
-        status?.ch239?.toDouble()?.takeIf { it in PLAUSIBLE_CH239 }?.let { return it }
-        return NOMINAL_CH239
+        val instant = status?.ch239?.toDouble()?.takeIf { it in PLAUSIBLE_CH239 }
+        val avg = status?.avgCh239?.takeIf { it in PLAUSIBLE_CH239 }
+        return when {
+            instant != null && avg != null && kotlin.math.abs(avg - instant) <= MAX_AVERAGE_DEVIATION -> avg
+            instant != null -> instant
+            else -> NOMINAL_CH239
+        }
     }
 
     private fun solve(a: Array<DoubleArray>, b: DoubleArray): DoubleArray {

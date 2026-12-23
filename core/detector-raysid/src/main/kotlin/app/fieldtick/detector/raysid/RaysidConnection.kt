@@ -84,6 +84,8 @@ class RaysidConnection(
     @Volatile private var lastDose: RaysidProtocol.DosePacket? = null
     @Volatile private var lastDynamicLevels: Pair<Long, Long>? = null
     @Volatile private var lastEvent: RaysidProtocol.EventPacket? = null
+    @Volatile private var batteryInTenths = false
+    @Volatile private var lastPingMs = Long.MIN_VALUE / 2
     @Volatile private var discardedBytes = 0L
     @Volatile private var overloads = 0
     private val frameCounts = java.util.concurrent.ConcurrentHashMap<Int, Int>()
@@ -149,7 +151,15 @@ class RaysidConnection(
         lastWriteMs = env.clock.elapsedMs()
     }
 
-    private suspend fun ping(tab: Int = activeTab) = send(RaysidProtocol.ping(tab, env.clock.wallMs() / 1000))
+    private suspend fun ping(tab: Int = activeTab) {
+        send(RaysidProtocol.ping(tab, env.clock.wallMs() / 1000))
+        lastPingMs = env.clock.elapsedMs()
+    }
+
+    /** Commands that wait for seconds keep the link alive themselves (events() may not be collected). */
+    private suspend fun pingIfDue() {
+        if (env.clock.elapsedMs() - lastPingMs >= RaysidProtocol.PING_INTERVAL_MS) ping()
+    }
 
     private suspend fun <T> receive(ch: Channel<T>): T = try {
         ch.receive()
@@ -295,8 +305,13 @@ class RaysidConnection(
                 DetectorEvent.Reading(s.elapsedMs, s.wallMs, cps = c.cps, doseRateMicroSvH = c.doseRateMicroSvH, deviceFiltered = true)
             }
             RaysidProtocol.T_STATUS -> {
-                val st = RaysidProtocol.parseStatus(f)
+                val st = RaysidProtocol.parseStatus(f, batteryInTenths)
                     ?: return DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "implausible status frame")
+                if (st.batteryRaw > 100 && !batteryInTenths) {
+                    // This firmware sends tenths of a percent (API.md §4.2): keep reading it that way, also below 10 %.
+                    batteryInTenths = true
+                    env.log("Raysid battery field is in tenths of a percent on this device")
+                }
                 lastStatus = st
                 DetectorEvent.Status(now, wall, batteryPct = st.batteryPct, charging = st.charging, temperatureC = st.temperatureC)
             }
@@ -448,9 +463,15 @@ class RaysidConnection(
                 val remaining = deadline - env.clock.elapsedMs()
                 if (remaining <= 0) break
                 // Every channel covered at a coarser setting (200/600 channels): stop once fragments stop coming.
-                val wait = if (asm.coveredChannels == asm.channels) minOf(remaining, SPECTRUM_IDLE_MS) else remaining
-                val f = withTimeoutOrNull(wait) { receive(spectrumFrames) } ?: break
-                RaysidProtocol.parseSpectrum(f)?.let(asm::apply)
+                val idle = if (asm.coveredChannels == asm.channels) minOf(remaining, SPECTRUM_IDLE_MS) else remaining
+                val waitStart = env.clock.elapsedMs()
+                var f: ByteArray? = null
+                while (f == null && env.clock.elapsedMs() - waitStart < idle) {
+                    pingIfDue()
+                    val left = idle - (env.clock.elapsedMs() - waitStart)
+                    f = withTimeoutOrNull(minOf(left, RaysidProtocol.PING_INTERVAL_MS)) { receive(spectrumFrames) }
+                }
+                RaysidProtocol.parseSpectrum(f ?: break)?.let(asm::apply)
             }
         } finally {
             activeTab = RaysidProtocol.TAB_CPS

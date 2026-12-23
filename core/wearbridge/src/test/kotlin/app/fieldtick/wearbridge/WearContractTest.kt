@@ -74,15 +74,52 @@ class WearContractTest {
     @Test fun sizesArePinned() {
         assertThat(LiveFrame.VERSION).isEqualTo(2.toByte())
         assertThat(LiveFrame.SIZE_R2).isEqualTo(43)
-        assertThat(LiveFrame.SIZE).isEqualTo(44)
+        assertThat(LiveFrame.SIZE_R3).isEqualTo(44)
+        assertThat(LiveFrame.SIZE).isEqualTo(52)
+        assertThat(LiveFrame.REVISION).isEqualTo(4)
         assertThat(sample.encode()).hasLength(LiveFrame.SIZE)
         // Far below the Data Layer message limit (100 KB) and cheap at 1 Hz.
     }
 
-    @Test fun r3EncodingIsTheGoldenR2PrefixPlusFlags() {
-        assertThat(hex(sample.encode())).isEqualTo(goldenR2 + "00")
-        assertThat(hex(sample.copy(alarmAcknowledged = false).encode())).isEqualTo(goldenR2 + "01")
-        assertThat(hex(sample.copy(alarmAcknowledged = true).encode())).isEqualTo(goldenR2 + "03")
+    /** NaN as written by ByteBuffer.putFloat (raw bits 0x7fc00000, little-endian). */
+    private val nanLe = "0000c07f"
+
+    @Test fun r4EncodingIsTheGoldenR2PrefixPlusFlagsPlusDoses() {
+        assertThat(hex(sample.encode())).isEqualTo(goldenR2 + "00" + nanLe + nanLe)
+        assertThat(hex(sample.copy(alarmAcknowledged = false).encode())).isEqualTo(goldenR2 + "01" + nanLe + nanLe)
+        assertThat(hex(sample.copy(alarmAcknowledged = true).encode())).isEqualTo(goldenR2 + "03" + nanLe + nanLe)
+        // 123.5f = 0x42f70000, 10f = 0x41200000 (little-endian).
+        assertThat(hex(sample.copy(deviceDoseMicroSv = 123.5f, sessionDoseAlarmMicroSv = 10f).encode()))
+            .isEqualTo(goldenR2 + "00" + "0000f742" + "00002041")
+    }
+
+    @Test fun r3FrameFromAnOlderPhoneDecodesWithUnknownDoses() {
+        val f = LiveFrame.decode(unhex(goldenR2 + "03"))!!
+        assertThat(f.alarmAcknowledged).isTrue()
+        assertThat(f.deviceDoseMicroSv.isNaN()).isTrue()
+        assertThat(f.sessionDoseAlarmMicroSv.isNaN()).isTrue()
+        assertThat(f).isEqualTo(sample.copy(alarmAcknowledged = true))
+    }
+
+    @Test fun partialR4TailIsIgnoredFieldByField() {
+        // 44 + 4 bytes: device dose present, threshold missing. 44 + 2: neither float complete.
+        val full = sample.copy(deviceDoseMicroSv = 5f, sessionDoseAlarmMicroSv = 10f).encode()
+        val one = LiveFrame.decode(full.copyOf(LiveFrame.SIZE_R3 + 4))!!
+        assertThat(one.deviceDoseMicroSv).isEqualTo(5f)
+        assertThat(one.sessionDoseAlarmMicroSv.isNaN()).isTrue()
+        val none = LiveFrame.decode(full.copyOf(LiveFrame.SIZE_R3 + 2))!!
+        assertThat(none.deviceDoseMicroSv.isNaN()).isTrue()
+    }
+
+    @Test fun r4RoundTripsDoses() {
+        for (d in listOf(Float.NaN, 0f, 0.004f, 3.25f, 12_345.5f)) {
+            for (t in listOf(Float.NaN, 10f)) {
+                val f = sample.copy(deviceDoseMicroSv = d, sessionDoseAlarmMicroSv = t)
+                val back = LiveFrame.decode(f.encode())!!
+                assertThat(back).isEqualTo(f)
+                if (d.isNaN()) assertThat(back.deviceDoseMicroSv.isNaN()).isTrue() else assertThat(back.deviceDoseMicroSv).isEqualTo(d)
+            }
+        }
     }
 
     @Test fun r2FrameFromAnOlderPhoneDecodes() {
@@ -99,8 +136,8 @@ class WearContractTest {
     }
 
     /** Re-implements the revision-2 watch decoder's acceptance rule and field reads (an older watch build). */
-    @Test fun r3FrameIsAcceptedByTheR2Decoder() {
-        val bytes = sample.copy(alarmAcknowledged = true).encode()
+    @Test fun r4FrameIsAcceptedByTheR2Decoder() {
+        val bytes = sample.copy(alarmAcknowledged = true, deviceDoseMicroSv = 7f).encode()
         assertThat(bytes.size >= 43 && bytes[0] == 2.toByte()).isTrue()
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         b.get()
@@ -111,6 +148,15 @@ class WearContractTest {
         assertThat(b.get().toInt()).isEqualTo(AlarmLevel.WARNING.ordinal)
         b.position(39)
         assertThat(b.float).isEqualTo(sample.rockProgress)
+    }
+
+    /** Re-implements the revision-3 decoder: r2 fields, then the flags byte, then ignore the rest. */
+    @Test fun r4FrameIsAcceptedByTheR3Decoder() {
+        val bytes = sample.copy(alarmAcknowledged = true, deviceDoseMicroSv = 7f, sessionDoseAlarmMicroSv = 10f).encode()
+        assertThat(bytes.size >= 43 && bytes[0] == 2.toByte()).isTrue()
+        val flags = bytes[LiveFrame.SIZE_R2].toInt() and 0xFF
+        assertThat(flags and LiveFrame.FLAG_ACK_KNOWN).isNotEqualTo(0)
+        assertThat(flags and LiveFrame.FLAG_ACKED).isNotEqualTo(0)
     }
 
     @Test fun futureRevisionsAreForwardCompatible() {

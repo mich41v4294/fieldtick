@@ -675,6 +675,9 @@ class SurveyEngine(
             rockProgress = if (s.rock.running) s.rock.progress.coerceIn(0f, 1f) else -1f,
             // Every alarm at the top level acknowledged (phone UI, earbuds, notification or watch): the watch stops too.
             alarmAcknowledged = s.alarms.active.filter { it.level == s.alarms.level }.let { top -> top.isNotEmpty() && top.all { it.acknowledged } },
+            // r4: the detector's own dose counter and the session-dose threshold (watch tile / complications).
+            deviceDoseMicroSv = s.device?.deviceDoseMicroSv?.toFloat() ?: Float.NaN,
+            sessionDoseAlarmMicroSv = settings.alarm.takeIf { it.sessionDoseEnabled }?.sessionDoseMicroSv?.toFloat() ?: Float.NaN,
         )
     }
 

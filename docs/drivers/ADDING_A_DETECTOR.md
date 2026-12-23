@@ -9,7 +9,17 @@ FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detec
 :core:detector-radiacode  RadiacodeDriver, SimulatorDriver (reference implementation, polling)
 :core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
 :core:detector-raysid     RaysidDriver (push style, Microchip Transparent UART, compressed spectra; see RAYSID.md)
+:core:detector-atom       AtomDriver: AtomFast/AtomSwift/AtomTag, fixed 13-byte frames, DIS identity    (ATOM.md)
+:core:detector-kc761      Kc761Driver: NUS under a vendor service, MTU floor, spectrum, read-only      (KC761.md)
+:core:detector-bgeigie    BGeigieDriver: $BNRDD sentences, device GPS position, derived dose            (BGEIGIE.md)
+:core:detector-multigeiger MultiGeigerDriver: standard Heart Rate service carrying CPM                  (MULTIGEIGER.md)
 ```
+
+Useful core helpers: `NordicUart.profile(serviceUuid = …, minimumMtu = …)` with
+`GattProfile.requireMinimumMtu()` (`MtuTooSmallException`), `readDeviceInformation()` for 0x180A,
+`DetectorTransport.peerAddress` / `peerName` for devices without a serial over GATT,
+`AdvertisementMatcher.nameRequiresService` for generic names, and `Reading.position` +
+`Capability.DEVICE_POSITION` for detectors with their own GPS.
 
 ## 1. Collect the facts first
 

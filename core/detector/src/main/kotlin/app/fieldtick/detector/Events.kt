@@ -28,6 +28,12 @@ sealed interface DetectorEvent {
         val intervalMs: Long? = null,
         /** True if [cps] is smoothed by the device (RadiaCode CPS_FILTER). */
         val deviceFiltered: Boolean = false,
+        /**
+         * Where the *detector* says this reading was taken (its own GPS, e.g. Safecast bGeigie);
+         * null for devices without GPS or without a valid fix. Requires [Capability.DEVICE_POSITION].
+         * The phone's own location is attached by the app, not here.
+         */
+        val position: DevicePosition? = null,
     ) : DetectorEvent
 
     /** Raw pulses: offsets (ns) from the start of the [intervalMs] window ending at [elapsedMs]. */
@@ -81,6 +87,24 @@ sealed interface DetectorEvent {
         /** Cumulative decoded record counts by record type (RadiaCode diagnostics). */
         val recordCounts: Map<String, Int> = emptyMap(),
     ) : DetectorEvent
+}
+
+/** A position fix reported by the detector itself (WGS-84). */
+data class DevicePosition(
+    val latitude: Double,
+    val longitude: Double,
+    /** Metres above sea level, if reported. */
+    val altitudeM: Double? = null,
+    /** Horizontal dilution of precision, as reported (unitless). */
+    val hdop: Double? = null,
+    val satellites: Int? = null,
+    /** The device's own UTC time stamp of the fix/record, epoch ms, if reported. */
+    val deviceTimeWallMs: Long? = null,
+) {
+    init {
+        require(latitude.isFinite() && latitude in -90.0..90.0) { "latitude $latitude" }
+        require(longitude.isFinite() && longitude in -180.0..180.0) { "longitude $longitude" }
+    }
 }
 
 enum class DeviceAlarmKind { DOSE_RATE, DOSE, COUNT_RATE, TEMPERATURE_LOW, TEMPERATURE_HIGH, BATTERY, OTHER }

@@ -113,6 +113,10 @@ enum class Capability {
     SETTINGS_RESTORE,
     /** Restore the energy calibration (keys in [DeviceSettingsSnapshot.calibrationKeys]); needs an extra confirmation in the UI. */
     CALIBRATION_WRITE,
+
+    // --- added later (appended to keep existing ordinals stable)
+    /** The detector reports its own GPS position ([DetectorEvent.Reading.position]). */
+    DEVICE_POSITION,
 }
 
 data class SpectrumInfo(

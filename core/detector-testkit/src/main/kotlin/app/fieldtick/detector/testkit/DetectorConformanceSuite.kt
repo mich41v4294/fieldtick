@@ -227,6 +227,7 @@ abstract class DetectorConformanceSuite {
                 req(e.doseRateMicroSvH != null, Capability.DOSE_RATE, "dose rate")
                 req(e.cpsErrPct != null || e.doseRateErrPct != null, Capability.DEVICE_UNCERTAINTY, "device uncertainty")
                 req(e.counts != null, Capability.INTERVAL_COUNTS, "interval counts")
+                req(e.position != null, Capability.DEVICE_POSITION, "device position")
                 finite(e.cps, "cps", 1e7)
                 finite(e.doseRateMicroSvH, "dose rate", 1e7)
                 finite(e.cpsErrPct, "cps error %", 1000.0)

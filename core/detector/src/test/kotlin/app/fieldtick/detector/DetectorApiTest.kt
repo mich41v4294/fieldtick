@@ -88,6 +88,70 @@ class DetectorApiTest {
     }
 
     @Test
+    fun nordicUartProfileTakesAVendorServiceAndAnMtuFloor() {
+        val svc = UUID.fromString("59462f12-9543-9999-12c8-58b459a2712d")
+        val p = NordicUart.profile("kc", preferredMtu = 517, serviceUuid = svc, minimumMtu = 185)
+        assertThat(p.validate()).isEmpty()
+        assertThat(p.serviceUuid).isEqualTo(svc)
+        assertThat(p.writeCharacteristic.uuid).isEqualTo(NordicUart.RX)
+        assertThat(p.mtuSufficient(185)).isTrue()
+        assertThat(p.mtuSufficient(184)).isFalse()
+        val e = runCatching { p.requireMinimumMtu(23) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(MtuTooSmallException::class.java)
+        assertThat(e).isInstanceOf(DetectorRejectedException::class.java)
+        assertThat((e as MtuTooSmallException).required).isEqualTo(185)
+        assertThat(e.actual).isEqualTo(23)
+        assertThat(e.message).contains("185")
+        // defaults are unchanged for existing drivers
+        val legacy = NordicUart.profile("nus")
+        assertThat(legacy.serviceUuid).isEqualTo(NordicUart.SERVICE)
+        assertThat(legacy.minimumMtu).isEqualTo(23)
+        legacy.requireMinimumMtu(23)
+        assertThat(p.copy(minimumMtu = 600).validate()).isNotEmpty()
+        assertThat(p.copy(preferredMtu = 100).validate()).contains("minimumMtu 185 above preferredMtu 100")
+    }
+
+    @Test
+    fun nameRequiresServiceRejectsNameOnlyMatches() {
+        val hr = GattProfile.uuid16(0x180D)
+        val m = AdvertisementMatcher(genericServiceUuids = setOf(hr), namePattern = Regex("^ESP32-\\d{7,8}$"), nameRequiresService = true)
+        assertThat(m.match(Advertisement("x", "ESP32-1234567"))).isEqualTo(MatchConfidence.NONE)
+        assertThat(m.match(Advertisement("x", "ESP32-1234567", listOf(hr)))).isEqualTo(MatchConfidence.NAME_AND_SERVICE)
+        assertThat(m.match(Advertisement("x", "Polar H10", listOf(hr)))).isEqualTo(MatchConfidence.NONE)
+    }
+
+    @Test
+    fun deviceInformationIsReadBestEffort() = runTest {
+        val profile = NordicUart.profile("nus", withDeviceInformation = true)
+        val peripheral = object : SimulatedPeripheral {
+            override fun attach(link: PeripheralLink) {}
+            override suspend fun onWrite(characteristic: UUID, chunk: ByteArray) {}
+            override fun onRead(characteristic: UUID): ByteArray? = when (characteristic) {
+                DeviceInformation.FIRMWARE_REVISION -> "  2.1.7\u0000".toByteArray()
+                DeviceInformation.SERIAL_NUMBER -> "   ".toByteArray()
+                else -> null
+            }
+        }
+        val t = LoopbackGattTransport(profile, peripheral, peerAddress = "AA:BB", peerName = "Dev")
+        val dis = t.readDeviceInformation()
+        assertThat(dis.firmwareRevision).isEqualTo("2.1.7")
+        assertThat(dis.serialNumber).isNull()
+        assertThat(dis.modelNumber).isNull()
+        assertThat(t.peerAddress).isEqualTo("AA:BB")
+        // A profile without DIS reads nothing.
+        assertThat(LoopbackGattTransport(NordicUart.profile("x"), peripheral).readDeviceInformation().isEmpty).isTrue()
+    }
+
+    @Test
+    fun devicePositionRejectsImpossibleCoordinates() {
+        DevicePosition(50.08, 14.42)
+        assertThat(runCatching { DevicePosition(91.0, 0.0) }.isFailure).isTrue()
+        assertThat(runCatching { DevicePosition(0.0, Double.NaN) }.isFailure).isTrue()
+        val r = DetectorEvent.Reading(1, 1, cps = 1.0)
+        assertThat(r.position).isNull()
+    }
+
+    @Test
     fun matcherAndRegistryPreferStrongestEvidence() {
         val svcA = UUID.randomUUID()
         val a = FakeDriver("a", AdvertisementMatcher(serviceUuids = setOf(svcA), namePrefixes = listOf("Dev")))

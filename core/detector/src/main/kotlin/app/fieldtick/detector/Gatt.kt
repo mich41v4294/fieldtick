@@ -83,6 +83,12 @@ data class GattProfile(
     /** Request CONNECTION_PRIORITY_HIGH while streaming. */
     val highConnectionPriority: Boolean = true,
     val extraServices: Map<UUID, List<CharacteristicSpec>> = emptyMap(),
+    /**
+     * Smallest ATT MTU the device works with (KC761: 185, it stays silent below). 23 = no floor.
+     * The transport requests [preferredMtu]; if the negotiated MTU is below this floor the link is
+     * unusable and must fail with [MtuTooSmallException] (see [requireMinimumMtu]), not time out.
+     */
+    val minimumMtu: Int = 23,
 ) {
     val writeCharacteristic: CharacteristicSpec
         get() = characteristics.first { CharacteristicRole.WRITE in it.roles }
@@ -105,6 +111,20 @@ data class GattProfile(
         if (preferredMtu !in 23..517) add("preferredMtu $preferredMtu outside 23..517")
         if (chunking is Chunking.Fixed && (chunking as Chunking.Fixed).size > 512) add("chunk size above the ATT maximum")
         if (interChunkDelayMs < 0) add("negative inter-chunk delay")
+        if (minimumMtu !in 23..517) add("minimumMtu $minimumMtu outside 23..517")
+        if (minimumMtu > preferredMtu) add("minimumMtu $minimumMtu above preferredMtu $preferredMtu")
+    }
+
+    /** True when a link with [mtu] meets [minimumMtu]. */
+    fun mtuSufficient(mtu: Int): Boolean = mtu >= minimumMtu
+
+    /**
+     * Throws [MtuTooSmallException] when the negotiated [mtu] is below [minimumMtu]. Transports call
+     * it after the MTU exchange; drivers whose device needs a floor call it again in the handshake
+     * (belt and braces, and the only check under transports that predate [minimumMtu]).
+     */
+    fun requireMinimumMtu(mtu: Int) {
+        if (!mtuSufficient(mtu)) throw MtuTooSmallException(name, minimumMtu, mtu)
     }
 
     companion object {
@@ -141,9 +161,16 @@ object NordicUart {
         bonding: Bonding = Bonding.NONE,
         interChunkDelayMs: Long = 0,
         withDeviceInformation: Boolean = false,
+        /**
+         * Service the NUS RX/TX characteristics live under. Most devices use [SERVICE]; some put the
+         * standard NUS characteristics under a vendor service (KC761: `59462f12-…`).
+         */
+        serviceUuid: UUID = SERVICE,
+        /** See [GattProfile.minimumMtu]. */
+        minimumMtu: Int = 23,
     ) = GattProfile(
         name = name,
-        serviceUuid = SERVICE,
+        serviceUuid = serviceUuid,
         characteristics = listOf(
             CharacteristicSpec(RX, setOf(CharacteristicRole.WRITE), writeType = writeType, label = "NUS RX"),
             CharacteristicSpec(TX, setOf(CharacteristicRole.INBOUND), subscribe = subscribe, label = "NUS TX"),
@@ -153,6 +180,7 @@ object NordicUart {
         bonding = bonding,
         interChunkDelayMs = interChunkDelayMs,
         extraServices = if (withDeviceInformation) mapOf(GattProfile.DEVICE_INFORMATION_SERVICE to GattProfile.DEVICE_INFORMATION) else emptyMap(),
+        minimumMtu = minimumMtu,
     )
 }
 
@@ -188,6 +216,12 @@ class AdvertisementMatcher(
     val namePrefixes: List<String> = emptyList(),
     val namePattern: Regex? = null,
     val manufacturerData: Map<Int, (ByteArray) -> Boolean> = emptyMap(),
+    /**
+     * When true a name match alone is not enough: the advertisement must also carry one of
+     * [serviceUuids] or [genericServiceUuids]. For devices whose name is generic too (MultiGeiger
+     * advertises "ESP32-<chip id>" plus the standard Heart Rate service).
+     */
+    val nameRequiresService: Boolean = false,
 ) {
     fun match(ad: Advertisement): MatchConfidence {
         for ((company, predicate) in manufacturerData) {
@@ -202,7 +236,7 @@ class AdvertisementMatcher(
         return when {
             nameMatch && (specific || generic) -> MatchConfidence.NAME_AND_SERVICE
             specific -> MatchConfidence.SERVICE_UUID
-            nameMatch -> MatchConfidence.NAME
+            nameMatch && !nameRequiresService -> MatchConfidence.NAME
             else -> MatchConfidence.NONE
         }
     }

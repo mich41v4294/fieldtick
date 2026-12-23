@@ -50,3 +50,33 @@ Raysid driver (core/detector-raysid):
 
 No code was taken from unlicensed RadiaCode Android/Wear projects, nor from GPL/AGPL projects
 (SCIEN-00/RadiacodeCompanion, ngxyzaudax/radiacode-lib).
+
+Detector drivers (core/detector-atom, core/detector-bgeigie, core/detector-kc761,
+core/detector-multigeiger) are FieldTick's own Kotlin code. Protocol facts and logic were taken from:
+
+- openradiation/openradiation-mobile — https://github.com/openradiation/openradiation-mobile
+  Copyright github.com/openradiation (OpenRadiation project). Apache License, Version 2.0.
+  (The repository ships no NOTICE file of its own.)
+  (Atom family: service/characteristic UUIDs, use of the 13-byte frame, settings commands, AtomSwift
+   sensitivity and AtomTag conversion; Safecast bGeigie: device names, notify characteristic and the
+   334 CPM per µSv/h conversion. Logic re-implemented; no TypeScript copied verbatim.)
+
+- devbis/ble2mqtt — https://github.com/devbis/ble2mqtt
+  Copyright (c) 2020 Ivan Belokobylskiy. MIT License.
+  (AtomFast frame struct `<BffHbb` and units)
+
+- VibeEngineering-LLC/atomfast-esp32 — https://github.com/VibeEngineering-LLC/atomfast-esp32
+  Copyright (c) 2026 VibeEngineering LLC. MIT License (repository code; its firmware binaries are
+  GPL-3.0 and nothing of them is used). Facts only: Atom GATT map, MTU behaviour, plausibility limit
+  and the live AtomFast frame used as a test vector.
+
+- GImDX/kc761-ha — https://github.com/GImDX/kc761-ha
+  Copyright (c) 2026 GImDX. MIT License.
+  (KC761 commands, flags, frame and payload layouts, binary16 and unit evidence, MTU rule, BLE service
+   UUID, calibration formula, spectrum assembly rules, and the manual DEVICE_INFO test vector.
+   The vendor manual itself is not redistributed.)
+
+Facts only, no code, from repositories without a licence file or under the GPL:
+Safecast/bGeigieNanoKit and Safecast/bGeigieCast (sentence format, UUIDs, BLE segmentation; one
+README log line as a test vector) and ecocurious2/MultiGeiger (GPL-3.0; BLE Heart Rate layout and
+tube table). AtomFast sensitivity: KB Radar brochure as published by Gammaspectacular.

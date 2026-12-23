@@ -113,7 +113,7 @@
     <string name="dinfo_unit_cps_per_usvh">cps na µSv/h</string>
     <string name="dinfo_return_title">Späť z aplikácie výrobcu</string>
     <string name="dinfo_return_waiting_title">Detektor odovzdaný aplikácii výrobcu</string>
-    <string name="dinfo_return_waiting_body">FieldTick uložil tvoje nastavenia a uvoľnil detektor. Aktualizuj ho v aplikácii výrobcu a potom sa vráť: FieldTick sa znova pripojí a porovná.</string>
+    <string name="dinfo_return_waiting_body">FieldTick uložil tvoje nastavenia a uvoľnil detektor. Aktualizuj ho v aplikácii výrobcu a potom sa vráť a ťukni na tlačidlo nižšie: FieldTick sa znova pripojí a porovná.</string>
     <string name="dinfo_return_checking">Pripájam sa a čítam verzie a nastavenia…</string>
     <string name="dinfo_return_fw_changed">Firmvér %1$s → %2$s</string>
     <string name="dinfo_return_fw_same">Firmvér bez zmeny (%1$s)</string>
@@ -126,4 +126,5 @@
     <string name="dinfo_return_calibration_q">Obnoviť energetickú kalibráciu?</string>
     <string name="dinfo_return_calibration_text">Prepíše energetickú kalibráciu detektora hodnotami uloženými pred aktualizáciou. Rob to len vtedy, keď ju aktualizácia vynulovala: zlá kalibrácia posunie všetky píky v spektre. Zápis sa spätne prečíta a overí.</string>
     <string name="dinfo_return_calibration_confirm">Obnoviť kalibráciu</string>
+    <string name="dinfo_return_check">Hotovo v aplikácii výrobcu: pripojiť a porovnať</string>
 </resources>

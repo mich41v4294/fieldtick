@@ -434,7 +434,7 @@ class DeviceViewModel(
                     memory = AppDetectorMemory(app),
                     companion = AppCompanionPort(app),
                     text = TextResolver.of(app.resources),
-                    handOffReview = g.handOff.state.map { it.changes?.isNotEmpty() == true || it.firmwareChanged },
+                    handOffReview = g.handOff.state.map { it.pending || it.changes?.isNotEmpty() == true || it.firmwareChanged },
                 )
             }
         }

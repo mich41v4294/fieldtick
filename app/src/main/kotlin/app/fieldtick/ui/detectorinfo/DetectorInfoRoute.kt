@@ -63,6 +63,7 @@ fun DetectorInfoRoute(onBack: () -> Unit) {
             override fun onRestoreSettings() = vm.restore(includeCalibration = false)
             override fun onRestoreCalibration() = vm.restore(includeCalibration = true)
             override fun onDismissHandOff() = vm.dismissHandOff()
+            override fun onCheckAfterHandOff() = vm.checkAfterHandOff()
         }
     }
 

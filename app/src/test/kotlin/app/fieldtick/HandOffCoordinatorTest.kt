@@ -87,7 +87,10 @@ class HandOffCoordinatorTest {
         commands.detectorAnswers[DetectorCommand.ReadSettingsSnapshot.javaClass] = snapshot("4.16", "100", "1077936128")
         commands.detectorAnswers[DetectorCommand.ReadFirmwareInfo.javaClass] =
             FirmwareInfo(listOf(FirmwareComponent("application", "4.16")))
-        c2.onAppResumed()
+        // Only when the user says the vendor app is done (a glance back mid-update must not grab the link).
+        runCurrent()
+        assertThat(commands.calls).doesNotContain("start:$target")
+        c2.checkNow()
         runCurrent()
         assertThat(commands.calls).contains("start:$target")
         assertThat(c2.state.value.checking).isTrue()
@@ -131,6 +134,21 @@ class HandOffCoordinatorTest {
         val c = coordinator(commands, MutableStateFlow(connected), MemStore(tmp.newFolder("s")))
         assertThat(c.begin().isFailure).isTrue()
         assertThat(commands.calls).doesNotContain("release")
+        assertThat(c.state.value.error).isNotNull()
+    }
+
+    @Test fun detectorThatDoesNotComeBackIsReleasedAgainAndStaysPending() = runTest {
+        val commands = FakeSurveyCommands()
+        val survey = MutableStateFlow(connected)
+        commands.detectorAnswers[DetectorCommand.ReadSettingsSnapshot.javaClass] = snapshot("4.14", "250", "1065353216")
+        val c = coordinator(commands, survey, MemStore(tmp.newFolder("t")))
+        c.begin().getOrThrow()
+        survey.value = SurveyState()
+        c.checkNow()
+        advanceTimeBy(HandOffCoordinator.RECONNECT_TIMEOUT_MS + 1_000); runCurrent()
+        assertThat(commands.calls.filter { it == "release" }).hasSize(2)
+        assertThat(c.state.value.pending).isTrue()
+        assertThat(c.state.value.checking).isFalse()
         assertThat(c.state.value.error).isNotNull()
     }
 }

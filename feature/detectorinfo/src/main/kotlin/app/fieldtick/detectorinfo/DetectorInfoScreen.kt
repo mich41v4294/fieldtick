@@ -500,6 +500,9 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
             h.restoreFailures.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             h.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (h.pending && !h.checking) {
+                    Button(onClick = actions::onCheckAfterHandOff) { Text(stringResource(R.string.dinfo_return_check)) }
+                }
                 if (h.restorableSettings > 0) {
                     Button(onClick = actions::onRestoreSettings, enabled = !h.restoring) {
                         Text(stringResource(R.string.dinfo_return_restore, h.restorableSettings))

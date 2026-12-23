@@ -67,7 +67,8 @@ class PrefsHandOffStore(private val context: Context) : HandOffStore {
     override fun setPending(file: File?) {
         prefs.edit().apply { if (file == null) remove("file") else putString("file", file.absolutePath) }.commit()
     }
-    override val snapshotsDir: File get() = File(context.filesDir, "device-snapshots")
+    // The folder core:data backs up and restores.
+    override val snapshotsDir: File get() = File(context.filesDir, app.fieldtick.data.storage.FileStore.DEVICE_SNAPSHOTS)
 }
 
 /**
@@ -76,8 +77,10 @@ class PrefsHandOffStore(private val context: Context) : HandOffStore {
  *    `files/device-snapshots/`, then release the detector and turn auto-reconnect off ([SurveyCommands.releaseDetector]:
  *    the survey stops, CompanionDeviceManager presence no longer restarts it), so the single-connection detector
  *    is free for the vendor app;
- * 2. [onAppResumed] (MainActivity.onResume): reconnect to the same detector, re-read firmware and settings and
- *    publish the differences ([HandOffState.changes]);
+ * 2. [checkNow], only when the user confirms the vendor app is done (a glance back at FieldTick in the middle of a
+ *    firmware update must not grab the link): reconnect to the same detector, re-read firmware and settings and
+ *    publish the differences ([HandOffState.changes]). If the detector doesn't come back in time, it is released
+ *    again (no endless reconnecting next to the vendor app) and the hand-off stays pending;
  * 3. [restore]: one tap writes the changed thresholds/settings back; the energy calibration only with
  *    `includeCalibration` (the UI asks a second time).
  */
@@ -99,8 +102,9 @@ class HandOffCoordinator(
     private val _state = MutableStateFlow(HandOffState())
     val state: StateFlow<HandOffState> = _state.asStateFlow()
 
-    private var before: DeviceSettingsSnapshot? = null
-    private var checkJob: Job? = null
+    /** Set from IO ([load]) and main ([begin], [checkNow]). */
+    @Volatile private var before: DeviceSettingsSnapshot? = null
+    @Volatile private var checkJob: Job? = null
 
     /** Restores the "handed off" flag after a process restart (call off the main thread). */
     fun load() {
@@ -130,8 +134,8 @@ class HandOffCoordinator(
         file
     }.onFailure { e -> _state.update { it.copy(error = e.message ?: e.javaClass.simpleName) } }
 
-    /** FieldTick is visible again: if handed off, reconnect and compare (once at a time). */
-    fun onAppResumed() {
+    /** The user is done in the vendor app: reconnect and compare (once at a time). */
+    fun checkNow() {
         val snap = before ?: return
         if (!_state.value.pending || checkJob?.isActive == true) return
         checkJob = scope.launch { check(snap) }
@@ -151,7 +155,9 @@ class HandOffCoordinator(
             survey().first { s -> s.link.state == LinkState.CONNECTED && s.device?.storageKey == snap.identity.storageKey }
         }
         if (connected == null) {
-            _state.update { it.copy(checking = false, error = "the detector did not reconnect yet; come back to FieldTick once the vendor app has released it") }
+            // Don't keep reconnecting next to the vendor app: release again, stay pending, let the user retry.
+            c.releaseDetector()
+            _state.update { it.copy(checking = false, error = "the detector did not reconnect; close the vendor app (or finish its update) and try again") }
             return
         }
         compare(snap)

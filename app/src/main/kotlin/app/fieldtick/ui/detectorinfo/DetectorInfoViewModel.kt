@@ -37,6 +37,8 @@ import java.io.File
 interface HandOffPort {
     val state: StateFlow<HandOffState>
     suspend fun begin(): Result<File>
+    /** The user is done in the vendor app: reconnect and compare. */
+    fun checkNow()
     suspend fun restore(includeCalibration: Boolean): Result<RestoreReport>
     fun dismiss()
 }
@@ -44,6 +46,7 @@ interface HandOffPort {
 fun HandOffCoordinator.asPort(): HandOffPort = object : HandOffPort {
     override val state get() = this@asPort.state
     override suspend fun begin() = this@asPort.begin()
+    override fun checkNow() = this@asPort.checkNow()
     override suspend fun restore(includeCalibration: Boolean) = this@asPort.restore(includeCalibration)
     override fun dismiss() = this@asPort.dismiss()
 }
@@ -161,6 +164,8 @@ class DetectorInfoViewModel(
     }
 
     fun dismissHandOff() = handOff.dismiss()
+
+    fun checkAfterHandOff() = handOff.checkNow()
 
     companion object {
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {

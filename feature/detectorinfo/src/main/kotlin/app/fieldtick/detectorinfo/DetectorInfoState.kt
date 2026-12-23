@@ -85,6 +85,8 @@ interface DetectorInfoActions {
     /** Hand-off review: also restore the energy calibration (the screen asked for a second confirmation). */
     fun onRestoreCalibration() {}
     fun onDismissHandOff() {}
+    /** Hand-off pending: the user is done in the vendor app; reconnect and compare. */
+    fun onCheckAfterHandOff() {}
 }
 
 object NoDetectorInfoActions : DetectorInfoActions

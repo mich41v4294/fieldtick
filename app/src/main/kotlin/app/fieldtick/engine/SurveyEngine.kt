@@ -219,6 +219,10 @@ class SurveyEngine(
     /** Bumped by [invalidateBackgroundSpectrum]; a lookup that raced an invalidation doesn't cache its result. */
     private var backgroundSpectrumGen = 0
     private var alarmRegisters: DeviceAlarmState? = null
+    /** The detector's own latest GPS fix this survey (DEVICE_POSITION), stamped on receipt. */
+    @Volatile private var detectorFix: GeoFix? = null
+    /** A power-off was sent (or is being sent): the link's end is expected, no connection-lost alarm. */
+    @Volatile private var expectedShutdown = false
     private var phoneBatteryNow: PhoneBattery? = null
     // ---- output health (see checkHealth) ----
     /** Result of this survey's openWatchApp() (null = still trying). */
@@ -260,7 +264,9 @@ class SurveyEngine(
         scope.launch { watch.status.collect { w -> _state.update { it.copy(watch = w) } } }
         scope.launch {
             combine(location.status, location.lastFix) { s, f -> s.copy(lastFix = f) }.collect { g ->
-                _state.update { it.copy(gps = g.copy(backgroundCapable = it.gps.backgroundCapable)) }
+                _state.update {
+                    it.copy(gps = g.copy(backgroundCapable = it.gps.backgroundCapable, fromDetector = it.gps.fromDetector, detectorFix = it.gps.detectorFix))
+                }
             }
         }
         scope.launch { phoneBattery.battery.collect { phoneBatteryNow = it } }
@@ -332,6 +338,8 @@ class SurveyEngine(
         rockSaving = false
         rockBaseline = null
         alarmRegisters = null
+        detectorFix = null
+        expectedShutdown = false
         watchOpenResult = null
         audioBadSince = 0L
         audioBadKind = null
@@ -345,7 +353,7 @@ class SurveyEngine(
             it.copy(
                 phase = SurveyPhase.RUNNING, target = target, reading = null, alarms = AlarmInfo(), sessionDoseMicroSv = 0.0,
                 recording = RecordingInfo(), rock = RockInfo(), finds = FindsInfo(), history = emptyList(),
-                health = HealthInfo(),
+                health = HealthInfo(), detectorPoweredOff = false, gps = it.gps.copy(fromDetector = false, detectorFix = null),
             )
         }
         log("survey started (${describe(target)}${if (userVisible) "" else ", background start"})")
@@ -496,6 +504,29 @@ class SurveyEngine(
             is DeviceUpdate.LinkLost -> {
                 recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", u.reason ?: ""), wallMs = clock.wallMs())
             }
+            is DeviceUpdate.PoweredOff -> {
+                log("detector turned off from the app: ending the survey")
+                recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", "detector turned off from the app"), wallMs = clock.wallMs())
+                _state.update { it.copy(detectorPoweredOff = true) }
+                // The normal stop path: final DISCONNECTED frame to the watch (disarms its guard), recording closed.
+                stopSurvey()
+            }
+            is DeviceUpdate.DevicePosition -> {
+                detectorFix = u.fix
+                publishPositionSource(clock.elapsedMs())
+            }
+        }
+    }
+
+    /** The fix for track points and finds right now (phone or detector GPS, see [PositionChoice]). */
+    private fun chosenFix(now: Long): PositionChoice.Chosen? =
+        PositionChoice.choose(location.lastFix.value, detectorFix, now, tuning.findFixMaxAgeMs)
+
+    private fun publishPositionSource(now: Long) {
+        val c = chosenFix(now)
+        val fromDetector = c?.fromDetector == true
+        if (_state.value.gps.fromDetector != fromDetector || _state.value.gps.detectorFix !== detectorFix) {
+            _state.update { it.copy(gps = it.gps.copy(fromDetector = fromDetector, detectorFix = detectorFix)) }
         }
     }
 
@@ -531,7 +562,7 @@ class SurveyEngine(
         val p = processor ?: return
         val now = clock.elapsedMs()
         val level = alarms.state.level
-        val fix = location.lastFix.value
+        val fix = chosenFix(now)?.fix
         var last: SignalSnapshot? = null
         for (s in samples) {
             val snap = p.onSample(s) ?: continue
@@ -662,7 +693,8 @@ class SurveyEngine(
             detectorCharging = ds.charging == true,
             phoneBatteryPct = pb?.pct,
             phoneCharging = pb?.charging ?: false,
-            msSinceLastData = dataAgeMs(now),
+            // A power-off is under way: the silence is intended, never a connection-lost alarm.
+            msSinceLastData = if (expectedShutdown) null else dataAgeMs(now),
             deviceEvents = pendingDeviceAlarms.toList(),
             deviceAlarmLevels = deviceAlarmLevelsFor(alarmRegisters, settings.alarm),
         )
@@ -780,6 +812,7 @@ class SurveyEngine(
                 val age = dataAgeMs(now)
                 val stale = readingStale(now, _state.value.reading)
                 _state.update { it.copy(link = it.link.copy(dataAgeMs = age, readingStale = stale)) }
+                if (detectorFix != null) publishPositionSource(now)
             }
             guarded("health check") { checkHealth(clock.elapsedMs()) }
             delay(tuning.alarmTickMs)
@@ -930,7 +963,7 @@ class SurveyEngine(
                 link = it.link.copy(
                     state = if (running) s.link else LinkState.DISCONNECTED,
                     reconnects = s.reconnects, attempt = s.attempt, autoConnect = s.autoConnect,
-                    bluetoothOn = s.bluetoothOn, lastError = s.lastError,
+                    bluetoothOn = s.bluetoothOn, lastError = s.lastError, problem = s.problem,
                 ),
             )
         }
@@ -1173,7 +1206,7 @@ class SurveyEngine(
         val now = clock.elapsedMs()
         val window = recent.filter { now - it.elapsedMs <= tuning.findPeakWindowMs }.ifEmpty { listOfNotNull(currentSnap) }
         val peak = window.maxByOrNull { it.cps }
-        val fix = location.lastFix.value?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
+        val fix = chosenFix(now)?.fix?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
         val bg = peak?.background?.takeIf { it.isKnown }
         val find = Find(
             sessionId = recorder?.sessionId,
@@ -1435,7 +1468,7 @@ class SurveyEngine(
     /** The latest find if recent and close (created = false), else a new find for this rock (created = true). */
     private suspend fun rockFind(r: RockResult): Pair<Long, Boolean> {
         val now = clock.elapsedMs()
-        val fix = location.lastFix.value?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
+        val fix = chosenFix(now)?.fix?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
         val lf = lastFind
         if (lf != null && now - lf.elapsedMs <= tuning.rockFindLinkMs) {
             val a = lf.fix
@@ -1592,6 +1625,27 @@ class SurveyEngine(
 
     override suspend fun <R> executeDetector(command: DetectorCommand<R>): Result<R> = runSafe { gated(command) }
 
+    /**
+     * Turns the detector off. Arms the expected disconnect first (no connection-lost alarm, no NO_DATA reconnect,
+     * no auto-reconnect: [DeviceSession.expectShutdown]) and disarms it when the command fails. The session then
+     * reports [DeviceUpdate.PoweredOff] and the survey ends through the normal stop path.
+     */
+    override suspend fun powerOffDetector(): Result<app.fieldtick.detector.PowerOffResult> {
+        if (!running || device.capabilities == null) return Result.failure(DetectorStateException("power off: not connected"))
+        expectedShutdown = true
+        device.expectShutdown(true)
+        val r = runSafe { gated(DetectorCommand.PowerOff(confirm = true)) }
+        r.onFailure { e ->
+            expectedShutdown = false
+            device.expectShutdown(false)
+            log("power off failed: ${e.message}")
+        }
+        return r
+    }
+
+    /** Re-reads the detector's alarm registers (after the user changed a level by hand). */
+    override suspend fun refreshDeviceAlarms(): Result<DeviceAlarmState> = onEngine { readDeviceAlarmsInternal() }
+
     override fun locatorBeep() {
         post { runSafe { gated(DetectorCommand.LocatorBeep, "locator beep") } }
     }
@@ -1614,14 +1668,16 @@ class SurveyEngine(
     override suspend fun writeDeviceAlarms(): Result<DeviceAlarmState> = onEngine { writeDeviceAlarmsInternal() }
 
     /** Reads (never writes) the detector's alarm levels, so mirrored device alarms map to the right level. */
-    private suspend fun readDeviceAlarmsInternal() {
-        runSafe { gated(DetectorCommand.ReadDeviceAlarms, "device alarm registers") }
+    private suspend fun readDeviceAlarmsInternal(): Result<DeviceAlarmState> {
+        val r = runSafe { gated(DetectorCommand.ReadDeviceAlarms, "device alarm registers") }
+            .map { DeviceAlarmState(it) }
             .onSuccess {
-                alarmRegisters = DeviceAlarmState(it)
-                log("device alarm settings: $it")
+                alarmRegisters = it
+                log("device alarm settings: ${it.settings}")
             }
             .onFailure { e -> log("device alarm registers not read: ${e.message}") }
         publishDevice(device.state.value)
+        return r
     }
 
     private suspend fun writeDeviceAlarmsInternal(): Result<DeviceAlarmState> {

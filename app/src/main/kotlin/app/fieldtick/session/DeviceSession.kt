@@ -19,12 +19,15 @@ import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.MtuTooSmallException
 import app.fieldtick.detector.RawFrame
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.UnsupportedFirmwareException
+import app.fieldtick.engine.PositionChoice
 import app.fieldtick.engine.SurveyClock
 import app.fieldtick.engine.SystemSurveyClock
+import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
 import kotlinx.coroutines.CancellationException
@@ -105,8 +108,18 @@ data class SessionState(
     /** Events received per kind ("Reading", "Status", "DeviceAlarm" …) this session. */
     val recordCounts: Map<String, Int> = emptyMap(),
     val incompleteBuffers: Int = 0,
+    /** Why connecting can't work on this phone/detector right now (shown to the user); null = none known. */
+    val problem: LinkProblem? = null,
+    /** The user turned the detector off from the app: the session ended on purpose and won't reconnect. */
+    val poweredOff: Boolean = false,
 ) {
     val identity: DetectorIdentity? get() = handshake?.identity
+}
+
+/** A connection problem retrying can't fix, for a specific message instead of "reconnecting…". */
+sealed interface LinkProblem {
+    /** The phone's Bluetooth stack negotiated a smaller MTU than the detector needs (KC761: 185). */
+    data class MtuTooSmall(val detector: String, val required: Int, val actual: Int) : LinkProblem
 }
 
 /** What the session produces, delivered in order on the acquisition coroutine via [DeviceSession.sink]. */
@@ -127,6 +140,16 @@ sealed interface DeviceUpdate {
 
     /** The link dropped (the session keeps reconnecting until stopped). */
     data class LinkLost(val reason: String?) : DeviceUpdate
+
+    /**
+     * The detector was turned off from the app ([DeviceSession.expectShutdown] armed, then
+     * [DetectorEvent.PoweredOffByUser] or the end of the link). The session has stopped: no reconnect, no
+     * link-lost alarm. [acknowledged]: the detector confirmed before going silent (null = unknown).
+     */
+    data class PoweredOff(val acknowledged: Boolean?) : DeviceUpdate
+
+    /** The detector reported its own GPS fix with a reading ([app.fieldtick.detector.Capability.DEVICE_POSITION]). */
+    data class DevicePosition(val fix: GeoFix, val hdop: Double?) : DeviceUpdate
 }
 
 /** [SurveyClock] as the drivers' [DetectorClock]. */
@@ -185,6 +208,8 @@ class DeviceSession(
     @Volatile private var generation = 0
     @Volatile private var connection: DetectorConnection? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    /** Generation for which a detector shutdown is expected ([expectShutdown]); -1 = none. */
+    @Volatile private var shutdownGen = -1
     @Volatile private var lastSampleElapsed: Long? = null
     @Volatile private var capturedLines = 0
     private val detectorClock = SessionDetectorClock(clock)
@@ -259,6 +284,7 @@ class DeviceSession(
         job?.cancel()
         lastSampleElapsed = null
         wake.tryReceive()
+        shutdownGen = -1
         _state.value = SessionState(target = target, link = LinkState.CONNECTING, armedElapsed = clock.elapsedMs())
         job = scope.launch {
             // The detector accepts one connection: make sure the previous GATT is fully closed first.
@@ -268,6 +294,22 @@ class DeviceSession(
             runLoop(target, gen)
         }
     }
+
+    /**
+     * Arms (or disarms) the "expected disconnect" of a power-off for the current session: while armed, the no-data
+     * watchdogs are off, and the end of the event stream or of the link is the intended shutdown — reported as
+     * [DeviceUpdate.PoweredOff] instead of [DeviceUpdate.LinkLost], and the session stops instead of reconnecting.
+     * Arm *before* sending the power-off command; disarm when the command fails.
+     */
+    fun expectShutdown(armed: Boolean) {
+        shutdownGen = if (armed) generation else -1
+        log(if (armed) "expecting the detector to switch off: no reconnect, no link alarm" else "expected shutdown disarmed")
+    }
+
+    private fun shutdownExpected(gen: Int) = shutdownGen == gen
+
+    /** Thrown inside the loop when the stream ended because the detector was turned off on purpose. */
+    private class ShutDown(val acknowledged: Boolean?) : DetectorException("detector turned off from the app")
 
     @Synchronized
     fun stop() {
@@ -391,6 +433,8 @@ class DeviceSession(
             var c: DetectorConnection? = null
             var handshakeDone = false
             var unsupportedFirmware = false
+            var mtuTooSmall = false
+            var poweredOff = false
             val useAuto = target is Target.Ble && directFailures >= DIRECT_FAILURES_BEFORE_AUTOCONNECT
             try {
                 updateIf(gen) {
@@ -412,7 +456,7 @@ class DeviceSession(
                         g.open(timeoutMs = if (useAuto) AUTOCONNECT_TIMEOUT_MS else 20_000, autoConnect = useAuto)
                     } catch (e: Exception) {
                         // Two failed direct connects → one background connect → two direct again …
-                        if (e !is CancellationException) directFailures = if (useAuto) 0 else directFailures + 1
+                        if (e !is CancellationException && e !is MtuTooSmallException) directFailures = if (useAuto) 0 else directFailures + 1
                         throw e
                     }
                 }
@@ -431,7 +475,7 @@ class DeviceSession(
                 everConnected = true
                 updateIf(gen) {
                     it.copy(
-                        link = LinkState.CONNECTED, handshake = hs, lastError = null,
+                        link = LinkState.CONNECTED, handshake = hs, lastError = null, problem = null,
                         reconnects = if (reconnected) it.reconnects + 1 else it.reconnects,
                         attempt = 0, autoConnect = false,
                     )
@@ -443,22 +487,36 @@ class DeviceSession(
             } catch (e: Throwable) {
                 // withTimeout & co. throw CancellationException subclasses: only a real cancel ends the loop.
                 if (e is CancellationException && !currentCoroutineContext().isActive) throw e
-                unsupportedFirmware = e is UnsupportedFirmwareException
-                val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
-                if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
-                updateIf(gen) { it.copy(lastError = msg, link = LinkState.RECONNECTING) }
-                if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
+                if (handshakeDone && (e is ShutDown || shutdownExpected(gen))) {
+                    // Turned off from the app: the end of the link is the expected outcome, not a link loss.
+                    val ack = (e as? ShutDown)?.acknowledged
+                    log("detector switched off from the app${ack?.let { " (acknowledged: $it)" } ?: ""}: session ended, not reconnecting")
+                    updateIf(gen) { it.copy(link = LinkState.DISCONNECTED, lastError = null, problem = null, poweredOff = true) }
+                    emit(gen, DeviceUpdate.PoweredOff(ack))
+                    poweredOff = true
+                } else {
+                    unsupportedFirmware = e is UnsupportedFirmwareException
+                    mtuTooSmall = e is MtuTooSmallException
+                    val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
+                    if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
+                    val problem = (e as? MtuTooSmallException)?.let { LinkProblem.MtuTooSmall(it.profileName, it.required, it.actual) }
+                    updateIf(gen) { it.copy(lastError = msg, link = LinkState.RECONNECTING, problem = problem) }
+                    if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
+                }
             } finally {
                 if (connection === c) connection = null
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 gatt?.close()
             }
+            if (poweredOff) return
             when {
                 !_state.value.bluetoothOn && target is Target.Ble ->
                     // Nothing to do until Bluetooth comes back; the state receiver kicks us.
                     waitOrKick(BT_OFF_RECHECK_MS)
                 // Retrying fast cannot help; the user updates the detector (and taps reconnect / it reappears).
                 unsupportedFirmware -> waitOrKick(UNSUPPORTED_FIRMWARE_RECHECK_MS)
+                // Neither can it here: this phone's stack won't negotiate the MTU the detector needs.
+                mtuTooSmall -> waitOrKick(UNSUPPORTED_FIRMWARE_RECHECK_MS)
                 else -> {
                     waitOrKick(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(15_000L)
@@ -481,13 +539,22 @@ class DeviceSession(
                 val now = clock.elapsedMs()
                 // Readings arrive but none is usable, or nothing arrives at all (device stuck, filter wedged): reconnect.
                 val lastData = maxOf(_state.value.lastDataElapsed, lastConnectedElapsed)
+                // A power-off is under way: silence is expected, the stream end decides.
+                if (shutdownExpected(gen)) continue
                 if (now - lastData - pausedMsSince(lastData, now) > limit) {
                     throw DetectorTimeoutException("no data for ${(now - lastData) / 1000} s, forcing reconnect")
                 }
             }
         }
         try {
-            conn.events().collect { onEvent(it, hs, gen) }
+            var off: DetectorEvent.PoweredOffByUser? = null
+            conn.events().collect {
+                if (it is DetectorEvent.PoweredOffByUser) off = it
+                onEvent(it, hs, gen)
+            }
+            // A stream ends normally only after a power-off. Without one (and not armed) it is a driver/link
+            // problem: reconnect as before, never a silent stop of the survey.
+            if (off != null || shutdownExpected(gen)) throw ShutDown(off?.acknowledged)
             throw DetectorTimeoutException("event stream ended")
         } finally {
             watchdog.cancel()
@@ -548,6 +615,10 @@ class DeviceSession(
                 recordCounts = s.recordCounts.inc(key),
             )
         }
+        // Before the sample, so the engine already knows the detector's fix when it records the sample.
+        r.position?.let { p ->
+            emit(gen, DeviceUpdate.DevicePosition(GeoFix(r.wallMs, nowElapsed, p.latitude, p.longitude, PositionChoice.accuracyOf(p.hdop), p.altitudeM), p.hdop))
+        }
         if (sample != null) emit(gen, DeviceUpdate.Samples(listOf(sample), doseRateDerived = Capability.DOSE_RATE !in hs.capabilities))
     }
 
@@ -559,7 +630,7 @@ class DeviceSession(
             updateIf(gen) { s ->
                 val since = maxOf(s.lastDataElapsed, s.armedElapsed, lastConnectedElapsed)
                 val age = now - since - pausedMsSince(since, now)
-                if (s.link == LinkState.CONNECTED && age > NO_DATA_MS) s.copy(link = LinkState.NO_DATA) else s
+                if (s.link == LinkState.CONNECTED && age > NO_DATA_MS && !shutdownExpected(gen)) s.copy(link = LinkState.NO_DATA) else s
             }
         }
     }

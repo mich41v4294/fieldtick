@@ -221,6 +221,54 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun powerOffIsAnExpectedDisconnectNotALinkLoss() = runTest {
+        for (replies in listOf(true, false)) {
+            val h = Harness(this)
+            // Some units switch off before replying: the driver then sees a timeout / link drop, still a success.
+            h.sim.powerOffReplies = replies
+            h.start()
+            h.advance(5_000)
+            assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+            h.audio.alerts.clear()
+            val off = async { h.engine.powerOffDetector() }
+            h.advance(15_000)
+            assertThat(off.await().isSuccess).isTrue()
+            assertThat(h.sim.poweredOff).isTrue()
+            // Survey over on purpose: watch disarmed with the final frame, no connection-lost alarm anywhere.
+            assertThat(h.state.detectorPoweredOff).isTrue()
+            assertThat(h.state.isRunning).isFalse()
+            assertThat(h.watch.finals).isNotEmpty()
+            h.advance(60_000)
+            assertThat(h.state.alarms.of(AlarmKind.CONNECTION)).isNull()
+            assertThat(h.audio.alerts.map { it.kind }).containsNoneOf(AlertKind.NO_DATA, AlertKind.CONNECTION_LOST)
+            assertThat(h.watch.alarms.map { it.level }).doesNotContain(AlarmLevel.CONNECTION_LOST)
+            assertThat(h.notifier.current?.level).isNotEqualTo(AlarmLevel.CONNECTION_LOST)
+            // No auto-reconnect: the session ended and says why.
+            assertThat(h.session.isActive).isFalse()
+            assertThat(h.session.state.value.poweredOff).isTrue()
+            h.engine.stopSurvey(); runCurrent()
+        }
+    }
+
+    @Test
+    fun refusedPowerOffDisarmsTheExpectedDisconnect() = runTest {
+        val h = Harness(this)
+        h.sim.rejectWrites += Vsfr.DEVICE_ON
+        h.start()
+        h.advance(5_000)
+        val off = async { h.engine.powerOffDetector() }
+        h.advance(2_000)
+        assertThat(off.await().isFailure).isTrue()
+        assertThat(h.state.isRunning).isTrue()
+        assertThat(h.state.detectorPoweredOff).isFalse()
+        // A real link loss afterwards alarms as always.
+        h.transport.unplugged = true
+        h.advance(17_000)
+        assertThat(h.state.alarms.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        h.engine.stopSurvey(); runCurrent()
+    }
+
+    @Test
     fun noDataBeforeFirstSampleStillAlarms() = runTest {
         val h = Harness(this)
         h.transport.unplugged = true

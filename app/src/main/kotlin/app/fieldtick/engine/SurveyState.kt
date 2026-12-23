@@ -47,6 +47,11 @@ data class SurveyState(
     val history: List<HistoryPoint> = emptyList(),
     /** Diagnostics log (most recent last). */
     val log: List<String> = emptyList(),
+    /**
+     * The user turned the detector off from the app and the survey ended on purpose (no link alarm, no
+     * reconnect). Stays set until the next survey starts, so the UI can say how to get it back.
+     */
+    val detectorPoweredOff: Boolean = false,
 ) {
     val isRunning: Boolean get() = phase == SurveyPhase.RUNNING
 }
@@ -87,6 +92,8 @@ data class LinkInfo(
     val autoConnect: Boolean = false,
     val bluetoothOn: Boolean = true,
     val lastError: String? = null,
+    /** A problem retrying can't fix (e.g. the phone can't negotiate the MTU the detector needs). */
+    val problem: app.fieldtick.session.LinkProblem? = null,
     /** Time since the last sample, ms (null before the survey started). */
     val dataAgeMs: Long? = null,
     /**
@@ -317,6 +324,12 @@ data class GpsInfo(
     val lastFix: GeoFix? = null,
     /** The foreground service holds the location type (tracking survives screen-off). */
     val backgroundCapable: Boolean = false,
+    /**
+     * Track points and finds currently take the detector's own GPS fix (the phone has none, a stale one or a
+     * worse one); [detectorFix] is that fix.
+     */
+    val fromDetector: Boolean = false,
+    val detectorFix: GeoFix? = null,
 )
 
 /** One chart bucket (1 s). */

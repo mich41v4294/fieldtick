@@ -30,6 +30,18 @@ class SurveyController(private val app: FieldTickApp, private val engine: Survey
         RadiacodeService.stop(app)
     }
 
+    /**
+     * Auto-resume goes off *before* the command (CompanionDeviceManager presence must not restart the survey while
+     * the detector shuts down) and is restored when the command fails. On success the survey stops like a release.
+     */
+    override suspend fun powerOffDetector(): Result<app.fieldtick.detector.PowerOffResult> {
+        val resume = app.autoResume
+        app.autoResume = false
+        return engine.powerOffDetector()
+            .onSuccess { RadiacodeService.stop(app) }
+            .onFailure { app.autoResume = resume }
+    }
+
     override fun enableAudio() {
         // A visible start may also upgrade the service to the location type.
         if (engine.isRunning) {

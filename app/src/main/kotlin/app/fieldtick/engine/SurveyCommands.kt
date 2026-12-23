@@ -95,6 +95,16 @@ interface EngineCommands {
     suspend fun <R> executeDetector(command: DetectorCommand<R>): Result<R> =
         Result.failure(UnsupportedOperationException("${command.name}: not available"))
 
+    /**
+     * Turns the detector off ([DetectorCommand.PowerOff], confirmed by the user). The expected disconnect is armed
+     * first: no connection-lost alarm on phone or watch, no auto-reconnect; the survey then ends normally.
+     */
+    suspend fun powerOffDetector(): Result<app.fieldtick.detector.PowerOffResult> =
+        Result.failure(UnsupportedOperationException("power off: not available"))
+
+    /** Re-reads the detector's own alarm levels into [DeviceInfo.alarmRegisters] (after a manual change). */
+    suspend fun refreshDeviceAlarms(): Result<DeviceAlarmState> = Result.failure(UnsupportedOperationException("not available"))
+
     // ---- watch -------------------------------------------------------------------------------
     /** Data Layer round trip test; null when no watch answered. */
     suspend fun pingWatch(): Long?

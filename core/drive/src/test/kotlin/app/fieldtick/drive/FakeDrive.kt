@@ -169,7 +169,9 @@ class FakeArchives(private val size: Int = 700_000) : ArchiveSource {
     var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
     private var n = 0
-    val manifest = BackupManifest(format = 1, createdAt = 1_766_400_000_000, dbVersion = 3, sessions = 12, finds = 4, rockMeasurements = 2, spectra = 1, photos = 3)
+    /** Snapshot time written into the manifest (tests set it to their clock). */
+    var createdAt = 1_766_400_000_000
+    val manifest get() = BackupManifest(format = 1, createdAt = createdAt, dbVersion = 3, sessions = 12, finds = 4, rockMeasurements = 2, spectra = 1, photos = 3)
 
     override suspend fun createArchive(dir: File): BackupArchive {
         entered.complete(Unit)

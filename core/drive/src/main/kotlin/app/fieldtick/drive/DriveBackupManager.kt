@@ -179,6 +179,7 @@ class DriveBackupManager internal constructor(
                     md5 = resumable.md5
                     props = decodeProps(resumable.propsJson)
                     sessionUrl = resumable.sessionUrl
+                    keepForResume = true // may be interrupted again: keep it for yet another run
                     Log.i(TAG, "Resuming interrupted upload of ${file!!.name}")
                 } else {
                     discardPending()
@@ -232,7 +233,8 @@ class DriveBackupManager internal constructor(
                 _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.CLEANING_UP, null)
                 prune(folder, keepId = uploaded.id)
                 val size = if (uploaded.sizeBytes >= 0) uploaded.sizeBytes else upload.length()
-                prefs.recordBackup(clock(), size)
+                // "Last backup" = when the data was snapshotted, not when a (possibly resumed) upload finished.
+                prefs.recordBackup(props[PROP_CREATED]?.toLongOrNull() ?: clock(), size)
                 _driveState.value = restingState()
                 Result.success(uploaded.toInfo())
             }
@@ -259,7 +261,9 @@ class DriveBackupManager internal constructor(
     private fun resumablePending(): DrivePrefs.PendingUpload? {
         val p = prefs.pendingUpload ?: return null
         val f = File(p.path)
-        val fresh = clock() - p.startedAt in 0..PENDING_MAX_AGE_MS
+        // Age of the data in the archive (not of the upload session, which is renewed when it expires).
+        val snapshotAt = decodeProps(p.propsJson)[PROP_CREATED]?.toLongOrNull() ?: p.startedAt
+        val fresh = clock() - snapshotAt in 0..PENDING_MAX_AGE_MS
         return p.takeIf { fresh && p.sessionUrl != null && f.isFile && f.length() == p.size && f.parentFile == workDir }
     }
 
@@ -484,8 +488,12 @@ class DriveBackupManager internal constructor(
         private const val TAG = "DriveBackup"
         const val NOT_CONNECTED = "Not connected to Google Drive. Connect an account in Settings → Backup."
 
-        /** Drive keeps resumable sessions for about a week; stay well inside that. */
-        const val PENDING_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000
+        /**
+         * An interrupted upload is resumed only if its snapshot is younger than this; older archives are
+         * replaced by a fresh backup so "last backup" never hides recent sessions. WorkManager re-runs
+         * stopped/retried work within minutes to hours, well inside this window (and Drive's ~1 week session life).
+         */
+        const val PENDING_MAX_AGE_MS = 12L * 60 * 60 * 1000
 
         internal fun encodeProps(props: Map<String, String>): String = JsonObject(props.mapValues { JsonPrimitive(it.value) }).toString()
 

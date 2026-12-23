@@ -36,6 +36,7 @@ class DriveBackupManagerTest {
     @Before fun setUp() {
         drive.start()
         prefs = DrivePrefs(ctx.getSharedPreferences("drive-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+        archives.createdAt = now
     }
 
     @After fun tearDown() = drive.stop()
@@ -291,6 +292,34 @@ class DriveBackupManagerTest {
         assertThat(prefs.pendingUpload).isNull()
         assertThat(java.io.File(pending.path).exists()).isFalse()
         assertThat(drive.files[r2.id]!!.appProperties).containsEntry("schema", "3")
+    }
+
+    @Test fun uploadSurvivesRepeatedInterruptions() = runBlocking<Unit> {
+        val m = manager()
+        drive.chunkBudget = 1
+        assertThat(m.backupNow().isFailure).isTrue()
+        val first = prefs.pendingUpload!!
+        drive.chunkBudget = 1 // the resumed run is interrupted again
+        assertThat(m.backupNow().isFailure).isTrue()
+        assertThat(prefs.pendingUpload!!.sessionUrl).isEqualTo(first.sessionUrl)
+        assertThat(java.io.File(first.path).exists()).isTrue()
+        drive.chunkBudget = Int.MAX_VALUE
+        drive.requests.clear()
+        val done = m.backupNow().getOrThrow()
+        assertThat(archives.created).hasSize(1)
+        assertThat(drive.requests.count { it == "POST /upload/drive/v3/files" }).isEqualTo(0)
+        assertThat(drive.files[done.id]!!.bytes).isEqualTo(archives.createdBytes.single())
+    }
+
+    @Test fun lastBackupTimeIsSnapshotTimeForResumedUploads() = runBlocking<Unit> {
+        val m = manager()
+        val snapshot = now
+        drive.chunkBudget = 1
+        m.backupNow()
+        now += 2 * 60 * 60 * 1000 // resumed two hours later
+        drive.chunkBudget = Int.MAX_VALUE
+        m.backupNow().getOrThrow()
+        assertThat((m.driveState.value as DriveBackupState.Idle).lastBackupAt).isEqualTo(snapshot)
     }
 
     @Test fun stalePendingUploadIsDiscarded() = runBlocking<Unit> {

@@ -1,0 +1,214 @@
+package app.fieldtick.ui.records
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.fieldtick.FieldTickApp
+import app.fieldtick.R
+import app.fieldtick.data.storage.FileStore
+import app.fieldtick.model.AppSettings
+import app.fieldtick.sessions.photo.DecodingPhotoLoader
+import app.fieldtick.sessions.photo.LocalPhotoLoader
+import app.fieldtick.sessions.photo.PhotoLoader
+import app.fieldtick.sessions.ui.theme.LocalSunlightMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** What the records routes need. Production: [RecordsServices.get]; tests provide fakes through [LocalRecordsDeps]. */
+class RecordsDeps(
+    val store: RecordsStore,
+    val files: FileStore,
+    val device: SpectrumDevice,
+    val prefs: RecordsPrefs,
+    val photoLoader: PhotoLoader,
+    val appScope: CoroutineScope,
+    val contentResolver: ContentResolver?,
+    val dispatchers: RecordsDispatchers = RecordsDispatchers(),
+)
+
+/** Overrides the production [RecordsDeps] (tests, previews). */
+val LocalRecordsDeps = staticCompositionLocalOf<RecordsDeps?> { null }
+
+/** Process-wide production wiring over `AppGraph` (one photo cache, one prefs file). */
+object RecordsServices {
+    @Volatile private var instance: RecordsDeps? = null
+
+    fun get(context: Context): RecordsDeps = instance ?: synchronized(this) {
+        instance ?: run {
+            val app = context.applicationContext as FieldTickApp
+            val g = app.graph
+            RecordsDeps(
+                store = FieldTickRecordsStore(g.data),
+                files = g.data.files,
+                device = object : SpectrumDevice {
+                    // Lazy: the engine is only built when the spectrum screen actually needs it.
+                    override val state get() = g.state
+                    override suspend fun read(accumulated: Boolean) = g.commands.readSpectrum(accumulated)
+                    override suspend fun reset() = g.commands.resetSpectrum()
+                    override suspend fun saveSnapshot(name: String, isBackground: Boolean) = g.commands.saveSpectrumSnapshot(name, isBackground)
+                },
+                prefs = SharedRecordsPrefs(app),
+                photoLoader = DecodingPhotoLoader(app.contentResolver),
+                appScope = g.appScope,
+                contentResolver = app.contentResolver,
+            ).also { instance = it }
+        }
+    }
+}
+
+@Composable
+internal fun rememberRecordsDeps(): RecordsDeps {
+    LocalRecordsDeps.current?.let { return it }
+    val ctx = LocalContext.current.applicationContext
+    return remember(ctx) { RecordsServices.get(ctx) }
+}
+
+/**
+ * Hosts a records screen: provides the photo loader and the sunlight flag the feature screens read,
+ * and overlays a snackbar host (the feature screens keep theirs private).
+ */
+@Composable
+internal fun RecordsHost(
+    deps: RecordsDeps,
+    snackbar: SnackbarHostState,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
+    CompositionLocalProvider(
+        LocalPhotoLoader provides deps.photoLoader,
+        LocalSunlightMode provides settings.display.sunlightMode,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 16.dp),
+            )
+        }
+    }
+}
+
+/** SAF "create document" with the MIME type chosen per call: input = (suggested name, mime). */
+class CreateDocumentFor : ActivityResultContract<Pair<String, String>, Uri?>() {
+    override fun createIntent(context: Context, input: Pair<String, String>): Intent =
+        Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(input.second)
+            .putExtra(Intent.EXTRA_TITLE, input.first)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == Activity.RESULT_OK) intent?.data else null
+}
+
+/**
+ * Executes a ViewModel's [RecordsEffect]s with the Activity: share sheets, SAF save, browser, clipboard,
+ * snackbars. Every launch is guarded (no app for the intent → snackbar, never a crash).
+ */
+@Composable
+internal fun RecordsEffects(
+    effects: Flow<RecordsEffect>,
+    snackbar: SnackbarHostState,
+    files: FileStore,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentOnBack by rememberUpdatedState(onBack)
+    // Survives the SAF activity killing our process: the export stays in cacheDir/exports.
+    var pendingSave by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toast(res: Int, vararg args: String) {
+        scope.launch { snackbar.showSnackbar(context.getString(res, *args)) }
+    }
+
+    val saveLauncher = rememberLauncherForActivityResult(CreateDocumentFor()) { uri ->
+        val path = pendingSave
+        pendingSave = null
+        if (uri == null || path == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+                }.onFailure { Log.w("Records", "save failed", it) }.isSuccess
+            }
+            if (ok) toast(R.string.rec_saved) else toast(R.string.rec_error_save)
+        }
+    }
+
+    LaunchedEffect(effects) {
+        effects.collect { e ->
+            when (e) {
+                is RecordsEffect.Message -> toast(e.res, *e.args.toTypedArray())
+                is RecordsEffect.ShareFile -> {
+                    val ok = runCatching {
+                        val uri = files.uriFor(e.file)
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType(e.mime)
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        send.clipData = ClipData.newRawUri(e.file.name, uri)
+                        e.subject?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
+                        e.text?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
+                        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }.onFailure { Log.w("Records", "share failed", it) }.isSuccess
+                    if (!ok) toast(R.string.rec_error_no_app)
+                }
+                is RecordsEffect.SaveFile -> {
+                    pendingSave = e.file.absolutePath
+                    try {
+                        saveLauncher.launch(e.suggestedName to e.mime)
+                    } catch (x: ActivityNotFoundException) {
+                        pendingSave = null
+                        toast(R.string.rec_error_no_app)
+                    }
+                }
+                is RecordsEffect.OpenUrl -> {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(e.url)).addCategory(Intent.CATEGORY_BROWSABLE))
+                    } catch (x: ActivityNotFoundException) {
+                        toast(R.string.rec_error_no_browser)
+                    }
+                }
+                is RecordsEffect.CopyText -> {
+                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(e.label, e.text))
+                    toast(R.string.rec_copied)
+                }
+                RecordsEffect.Back -> currentOnBack()
+            }
+        }
+    }
+}

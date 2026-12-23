@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_saved">Uloženo</string>
+    <string name="rec_copied">Zkopírováno do schránky</string>
+    <string name="rec_error_generic">Něco se pokazilo: %1$s</string>
+    <string name="rec_error_load">Nelze načíst: %1$s</string>
+    <string name="rec_error_delete">Nelze smazat: %1$s</string>
+    <string name="rec_error_export">Export se nezdařil: %1$s</string>
+    <string name="rec_error_save">Soubor se nepodařilo uložit</string>
+    <string name="rec_error_share">Sdílení se nezdařilo: %1$s</string>
+    <string name="rec_error_photo">Fotka nebyla přidána: %1$s</string>
+    <string name="rec_error_no_app">Žádná aplikace to neumí otevřít</string>
+    <string name="rec_error_no_browser">Není nainstalován žádný prohlížeč</string>
+    <string name="rec_error_no_camera">Není k dispozici fotoaparát ani výběr fotek</string>
+    <string name="rec_export_no_gps">Tato vycházka nemá polohy GPS, lze exportovat jen CSV</string>
+
+    <string name="rec_session_deleted">Vycházka smazána</string>
+    <string name="rec_session_recording_cant_delete">Před smazáním vycházky ukončete nahrávání</string>
+    <string name="rec_find_deleted">Nález smazán</string>
+
+    <string name="rec_map_session_cd">Mapa vycházky s trasou dávkového příkonu a nálezy</string>
+    <string name="rec_map_find_cd">Mapa s polohou nálezu</string>
+
+    <string name="rec_spectrum_current">Toto spektrum</string>
+    <string name="rec_spectrum_background">Pozadí</string>
+    <string name="rec_spectrum_prefix">Spektrum</string>
+    <string name="rec_spectrum_saved">Uloženo „%1$s“</string>
+    <string name="rec_spectrum_saved_background">„%1$s“ uloženo jako pozadí</string>
+    <string name="rec_spectrum_save_failed">Spektrum nebylo uloženo: %1$s</string>
+    <string name="rec_spectrum_reset_done">Spektrum v detektoru vynulováno</string>
+    <string name="rec_spectrum_reset_failed">Vynulování se nezdařilo: %1$s</string>
+    <string name="rec_spectrum_read_failed">Spektrum nelze přečíst: %1$s</string>
+    <string name="rec_spectrum_live_only">Dostupné jen pro živé spektrum z detektoru</string>
+    <string name="rec_spectrum_nothing">Zatím žádné spektrum</string>
+    <string name="rec_spectrum_not_found">Toto spektrum už neexistuje</string>
+    <string name="rec_spectrum_deleted">Spektrum smazáno</string>
+    <string name="rec_spectrum_background_set">Nastaveno jako pozadí pro tento detektor</string>
+
+    <string name="rec_hint_format">%1$s · %2$s</string>
+    <string name="rec_hint_none">Nenalezeny žádné charakteristické linie</string>
+    <string name="rec_hint_insufficient">Příliš málo impulzů pro odhad izotopu</string>
+    <string name="rec_hint_potassium">Draslík (K-40)</string>
+    <string name="rec_hint_uranium">Uranová řada</string>
+    <string name="rec_hint_thorium">Thoriová řada</string>
+    <string name="rec_hint_uranium_thorium">Uran + thorium</string>
+    <string name="rec_hint_cesium">Cesium-137</string>
+    <string name="rec_conf_low">nízká jistota</string>
+    <string name="rec_conf_medium">střední jistota</string>
+    <string name="rec_conf_high">vysoká jistota</string>
+</resources>

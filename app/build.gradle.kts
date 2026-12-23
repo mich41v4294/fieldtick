@@ -55,6 +55,11 @@ dependencies {
     implementation(project(":core:wearbridge"))
     implementation(project(":core:designsystem"))
     implementation(project(":feature:map"))
+    // ---- records (sessions / finds / rocks / spectrum routes in app.fieldtick.ui.records) ----
+    implementation(project(":feature:sessions"))
+    implementation(project(":feature:spectrum"))
+    implementation(project(":core:export"))
+    // ---- end records ----
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

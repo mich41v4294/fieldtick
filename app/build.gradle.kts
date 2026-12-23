@@ -20,9 +20,24 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release signing from the root build (same key for phone and watch); unsigned when not configured.
+    @Suppress("UNCHECKED_CAST")
+    val releaseSigning = rootProject.extra["fieldtickReleaseSigning"] as Map<String, String>?
+    if (releaseSigning != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("storeFile"))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
@@ -110,6 +125,8 @@ dependencies {
     // RemoteActivityHelper: opens the watch app at session start so its guard starts from the foreground.
     implementation(libs.wear.remote.interactions)
 
+    // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
+    testImplementation(project(":tools:screenshot-kit"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

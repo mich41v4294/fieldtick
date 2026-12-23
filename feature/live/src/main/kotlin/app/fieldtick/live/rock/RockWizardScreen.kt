@@ -611,7 +611,10 @@ private fun SpectrumCard(state: RockWizardUiState, r: WizardResult) {
             Text(stringResource(R.string.rw_result_spectrum), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val sp = r.spectrum
             when {
-                !state.supportsSpectrum -> Text(stringResource(R.string.rw_result_spectrum_none), style = MaterialTheme.typography.bodyMedium)
+                !state.supportsSpectrum -> Text(
+                    state.detectorName?.let { stringResource(R.string.rw_result_spectrum_unsupported, it) } ?: stringResource(R.string.rw_result_spectrum_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 r.spectrumPending -> Text(stringResource(R.string.rw_result_spectrum_pending), style = MaterialTheme.typography.bodyMedium)
                 sp == null -> Text(stringResource(R.string.rw_flag_spectrum_missing), style = MaterialTheme.typography.bodyMedium)
                 else -> {

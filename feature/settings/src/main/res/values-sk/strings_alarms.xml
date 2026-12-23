@@ -13,7 +13,7 @@
     <string name="alarms_level_danger">Nebezpečenstvo</string>
 
     <string name="alarms_relative_header">Vzhľadom na pozadie</string>
-    <string name="alarms_relative_footer">Vychádza z pozadia zmeraného cez „Nastaviť pozadie“. Nálezy s priateľmi porovnávaj v × pozadie alebo µSv/h; surové cps sa medzi RC-110 a RC-103 líšia.</string>
+    <string name="alarms_relative_footer">Vychádza z pozadia zmeraného cez „Nastaviť pozadie“. Nálezy s priateľmi porovnávaj v × pozadie alebo µSv/h; surové cps sa medzi modelmi detektorov líšia.</string>
     <string name="alarms_relative_enabled">Upozornenia voči pozadiu</string>
     <string name="alarms_relative_interesting">Zaujímavé</string>
     <string name="alarms_relative_interesting_summary">Stojí za bližší pohľad</string>
@@ -68,7 +68,6 @@
 
     <string name="alarms_device_header">Záložný alarm v detektore</string>
     <string name="alarms_device_write">Zapísať alarmy do detektora</string>
-    <string name="alarms_device_write_summary">Uloží %1$s a %2$s priamo do RadiaCode. Jeho cvakanie zostane vypnuté, ale vlastné pípanie alarmu a vibrácie zostanú zapnuté, takže ťa varuje, aj keď spojenie s telefónom vypadne.</string>
 
     <string name="alarms_test_header">Vyskúšaj</string>
     <string name="alarms_test_title">Otestovať alarmy</string>
@@ -88,4 +87,24 @@
     <string name="alarms_edit_between">Medzi %1$s a %2$s.</string>
     <string name="alarms_edit_above">Nad %1$s.</string>
     <string name="alarms_edit_below">Pod %1$s.</string>
+    <string name="alarms_device_write_named">Zapísať alarmy do %1$s</string>
+    <string name="alarms_device_levels_two">Uloží %1$s a %2$s (tvoje úrovne upozornenia a varovania) ako úrovne alarmu detektora %3$s.</string>
+    <string name="alarms_device_levels_one">Uloží %1$s (tvoju úroveň upozornenia) ako úroveň alarmu detektora %2$s.</string>
+    <string name="alarms_device_also">Navyše: %1$s.</string>
+    <string name="alarms_device_extras_generic">Ak to detektor vie, vypne cvakanie a zapne zvuk a vibrácie alarmu.</string>
+    <string name="alarms_device_purpose">Detektor ťa tak varuje, aj keď sa spojenie s telefónom preruší.</string>
+    <string name="alarms_device_partial">%1$s nepodporuje: %2$s.</string>
+    <string name="alarms_device_unsupported_detail">Nemá vlastné úrovne alarmu, kam by ich uložil.</string>
+    <string name="feature_not_supported_by">%1$s toto nepodporuje.</string>
+    <string name="feature_not_supported">Tento detektor toto nepodporuje.</string>
+    <string name="feature_applies_when_supported">Uplatní sa, keď pripojíš detektor, ktorý to podporuje.</string>
+    <string name="detector_generic">tvoj detektor</string>
+    <string name="part_clicks_off">vypnuté cvakanie, pípanie alarmov zapnuté</string>
+    <string name="part_alarm_sound">zapnutý zvuk alarmu</string>
+    <string name="part_alarm_vibration">zapnuté vibrácie alarmu</string>
+    <string name="part_dose_rate_levels">úrovne alarmu dávkového príkonu</string>
+    <string name="part_dose_levels">úrovne alarmu dávky</string>
+    <string name="part_count_rate_levels">úrovne alarmu početnosti impulzov</string>
+    <string name="part_battery">stav batérie</string>
+    <string name="part_spectrum">spektrum</string>
 </resources>

@@ -1,5 +1,9 @@
 package app.fieldtick
 
+import app.fieldtick.prefs.KnownDetectorStore
+import app.fieldtick.prefs.PrefsKnownDetectorStore
+import app.fieldtick.prefs.detectorDisplayName
+import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.atom.AtomDriver
@@ -89,6 +93,13 @@ open class AppGraph(private val app: FieldTickApp) {
      * Experimental drivers (placeholder protocols) appear in scans and as simulators only in developer mode.
      */
     val drivers: DriverRegistry by lazy { DriverRegistry(DRIVERS()) }
+
+    /** What the last connected detector(s) support, for Settings while disconnected. */
+    val knownDetectors: KnownDetectorStore by lazy { PrefsKnownDetectorStore(app) }
+
+    /** The UI name of a connected detector (driver name + model). */
+    fun detectorName(d: DeviceInfo): String =
+        detectorDisplayName(drivers.byId(d.driverId)?.displayName, d.model)
 
     /** Mirrors the developer-mode switch (UiPrefs), for scan filtering. */
     @Volatile var developerMode: Boolean = false

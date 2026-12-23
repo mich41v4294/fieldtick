@@ -118,7 +118,8 @@ class AlarmRoutingTest {
 
     @Test
     fun backupAlarmSettingsAreClicksOffAlarmsOnAtTheAppThresholds() {
-        val t = SurveyEngine.backupAlarmSettings(AlarmConfig(doseRateNotice = 1.0, doseRateWarning = 10.0, doseRateDanger = 100.0), levels = 2)
+        val rc = app.fieldtick.detector.radiacode.RadiacodeConnection.CAPABILITIES
+        val t = SurveyEngine.backupAlarmSettings(AlarmConfig(doseRateNotice = 1.0, doseRateWarning = 10.0, doseRateDanger = 100.0), rc)!!
         assertThat(t.doseRateLevelsMicroSvH).containsExactly(1.0, 10.0).inOrder()
         assertThat(t.soundSources).doesNotContain(AlertSource.CLICKS)
         assertThat(t.soundSources).doesNotContain(AlertSource.BUTTONS)
@@ -127,7 +128,10 @@ class AlarmRoutingTest {
         assertThat(t.soundOn).isTrue()
         assertThat(t.vibrationOn).isTrue()
         // A detector with one level gets the NOTICE threshold only.
-        assertThat(SurveyEngine.backupAlarmSettings(AlarmConfig(), levels = 1).doseRateLevelsMicroSvH).hasSize(1)
+        val one = rc.copy(deviceAlarms = rc.deviceAlarms!!.copy(levels = 1))
+        assertThat(SurveyEngine.backupAlarmSettings(AlarmConfig(), one)!!.doseRateLevelsMicroSvH).hasSize(1)
+        // A detector without alarm levels gets nothing written.
+        assertThat(SurveyEngine.backupAlarmSettings(AlarmConfig(), app.fieldtick.detector.Capabilities(setOf(app.fieldtick.detector.Capability.LIVE_COUNT_RATE), 1000))).isNull()
     }
 
     @Test

@@ -72,9 +72,9 @@
 
     <!-- Empty spectrum -->
     <string name="sp_empty_title">Zatím žádné spektrum</string>
-    <string name="sp_empty_reading">Načítání spektra z RadiaCode…</string>
+    <string name="sp_empty_reading">Načítání spektra z detektoru…</string>
     <string name="sp_empty_snapshot">Toto uložené spektrum neobsahuje žádné impulzy.</string>
-    <string name="sp_empty_body">Připojte RadiaCode a spektrum se tu bude postupně skládat. Pro odhad izotopů ho podržte několik minut u vzorku.</string>
+    <string name="sp_empty_body">Připojte detektor se spektrometrem a spektrum se tu bude postupně skládat. Pro odhad izotopů ho podržte několik minut u vzorku.</string>
     <string name="sp_open_saved">Otevřít uložená spektra</string>
 
     <!-- Isotope hint card -->
@@ -144,4 +144,5 @@
     <string name="sp_rename_title">Přejmenovat snímek</string>
     <string name="sp_list_empty_title">Žádná uložená spektra</string>
     <string name="sp_list_empty_body">Uložte snímek na obrazovce Spektrum: uchováte měření, můžete porovnávat nálezy vedle sebe nebo ho použít jako pozadí.</string>
+    <string name="sp_device_fallback">Detektor</string>
 </resources>

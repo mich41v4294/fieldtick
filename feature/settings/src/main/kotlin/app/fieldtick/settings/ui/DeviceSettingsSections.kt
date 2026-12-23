@@ -379,6 +379,41 @@ internal fun LazyListScope.devicePowerSection(state: DeviceUiState, open: (Devic
     }
 }
 
+/**
+ * What this detector doesn't let FieldTick change, as one quiet group instead of silently missing sections
+ * (from its capabilities; only once they are known).
+ */
+internal fun LazyListScope.deviceUnsupportedSection(state: DeviceUiState) {
+    if (!state.featuresKnown) return
+    val f = state.features
+    val missing = buildList {
+        if (!f.display) add(R.string.device_display_header)
+        if (!f.sound && !f.vibration && !f.alertSources) add(R.string.device_sound_header)
+        if (!f.deviceAlarms) add(R.string.device_alarms_header)
+        if (!f.units && f.languages.isEmpty()) add(R.string.device_units_header)
+        if (!f.backup) add(R.string.device_backup_header)
+        if (!f.doseReset && !f.spectrumReset) add(R.string.device_reset_header)
+        if (!f.powerOff) add(R.string.device_power_header)
+    }
+    if (missing.isEmpty()) return
+    group(
+        "device_unsupported",
+        header = { state.detectorName?.let { stringResource(R.string.device_unsupported_header, it) } ?: stringResource(R.string.device_unsupported_header_generic) },
+    ) {
+        row {
+            ContentRow(
+                it,
+                leading = { RowIcon(Icons.Outlined.WarningAmber, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            ) {
+                Text(
+                    stringResource(R.string.device_unsupported_body, missing.map { id -> stringResource(id) }.joinToString(", ")),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** Developer mode only: raw register write. */
 internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (DeviceDialog) -> Unit) {
     if (!state.developerMode || !state.features.registerWrite) return

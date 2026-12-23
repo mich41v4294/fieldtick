@@ -125,6 +125,8 @@ internal fun mapDeviceUiState(
     /** AlarmConfig.writeDeviceAlarms: FieldTick owns the detector's dose-rate levels. */
     writeDeviceAlarms: Boolean = false,
     developerMode: Boolean = false,
+    /** UI name of a connected detector (driver name + model). */
+    nameOf: (DeviceInfo) -> String = { it.model },
 ): DeviceUiState {
     val running = s.isRunning
     val target = if (running) s.target else saved
@@ -197,6 +199,8 @@ internal fun mapDeviceUiState(
         vendor = device?.vendor?.takeIf { it.isNotBlank() },
         doseRateDerived = device?.doseRateDerived == true,
         poweredOff = s.detectorPoweredOff && !running,
+        detectorName = device?.let(nameOf),
+        featuresKnown = device?.capabilities != null,
         linkProblem = problem,
         restorePreview = local.restore?.preview,
         restoreResult = local.restoreResult,
@@ -234,7 +238,8 @@ internal fun featuresOf(d: DeviceInfo, writeDeviceAlarms: Boolean = false): Devi
         alertSourceToggles = Capability.ALERT_SOURCES in caps && Capability.SETTINGS_BACKUP in caps,
         deviceAlarms = levels,
         alarmLevels = if (levels) alarmRanges(caps) else emptyMap(),
-        doseRateManagedByApp = levels && writeDeviceAlarms,
+        // Only where the backup write actually stores them (same rule as the engine and the Alarms screen).
+        doseRateManagedByApp = writeDeviceAlarms && app.fieldtick.detector.DetectorFeatures.supports(app.fieldtick.detector.FeaturePart.DOSE_RATE_LEVELS, caps),
         units = Capability.DEVICE_UNITS in caps,
         languages = if (Capability.DEVICE_LANGUAGE in caps) caps.deviceLanguages else emptyList(),
         locator = Capability.LOCATOR_BEEP in caps,
@@ -253,11 +258,12 @@ internal fun featuresOf(d: DeviceInfo, writeDeviceAlarms: Boolean = false): Devi
 private fun alarmRanges(caps: Capabilities): Map<DeviceAlarmQuantity, DeviceAlarmRangeUi> {
     if (Capability.SETTINGS_BACKUP !in caps) return emptyMap()
     val spec = caps.deviceAlarms ?: return emptyMap()
-    fun r(a: app.fieldtick.detector.AlarmRange?) = a?.let { DeviceAlarmRangeUi(it.min, it.max, it.resolution) }
+    fun r(part: app.fieldtick.detector.FeaturePart, a: app.fieldtick.detector.AlarmRange?) =
+        a?.takeIf { app.fieldtick.detector.DetectorFeatures.supports(part, caps) }?.let { DeviceAlarmRangeUi(it.min, it.max, it.resolution) }
     return buildMap {
-        r(spec.doseRateMicroSvH)?.let { put(DeviceAlarmQuantity.DOSE_RATE, it) }
-        r(spec.doseMicroSv)?.let { put(DeviceAlarmQuantity.DOSE, it) }
-        r(spec.countRateCps)?.let { put(DeviceAlarmQuantity.COUNT_RATE, it) }
+        r(app.fieldtick.detector.FeaturePart.DOSE_RATE_LEVELS, spec.doseRateMicroSvH)?.let { put(DeviceAlarmQuantity.DOSE_RATE, it) }
+        r(app.fieldtick.detector.FeaturePart.DOSE_LEVELS, spec.doseMicroSv)?.let { put(DeviceAlarmQuantity.DOSE, it) }
+        r(app.fieldtick.detector.FeaturePart.COUNT_RATE_LEVELS, spec.countRateCps)?.let { put(DeviceAlarmQuantity.COUNT_RATE, it) }
     }
 }
 
@@ -348,6 +354,7 @@ class DeviceViewModel(
     /** Developer mode (raw register write). */
     developerMode: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false),
     private val now: () -> Long = System::currentTimeMillis,
+    private val nameOf: (DeviceInfo) -> String = { it.model },
     scanSource: () -> Flow<FoundDevice> = commands::scan,
 ) : ViewModel() {
 
@@ -374,7 +381,7 @@ class DeviceViewModel(
         writeDeviceAlarms, developer,
     ) { i, write, dev ->
         val address = ((if (i.s.isRunning) i.s.target else i.saved) as? Target.Ble)?.address
-        mapDeviceUiState(i.s, i.saved, i.local, i.scan, scan.lastRssi(address), companion.supported, text, write, dev).copy(handOffReview = i.review)
+        mapDeviceUiState(i.s, i.saved, i.local, i.scan, scan.lastRssi(address), companion.supported, text, write, dev, nameOf).copy(handOffReview = i.review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeviceUiState())
 
     private data class Inputs(val s: SurveyState, val saved: Target?, val local: DeviceLocal, val scan: ScanUiState, val review: Boolean)
@@ -771,6 +778,7 @@ class DeviceViewModel(
                     text = TextResolver.of(app.resources),
                     handOffReview = g.handOff.state.map { it.pending || it.changes?.isNotEmpty() == true || it.firmwareChanged },
                     developerMode = g.uiPrefs.prefs.map { it.developerMode },
+                    nameOf = g::detectorName,
                 )
             }
         }

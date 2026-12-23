@@ -45,6 +45,7 @@ private const val TALL = "w400dp-h2000dp-xhdpi"
 private const val VERY_TALL = "w400dp-h3000dp-xhdpi"
 private const val ROOT = "w400dp-h1300dp-xhdpi"
 private const val PHONE = "w412dp-h915dp-xhdpi"
+private const val CS_TEST_ALARMS = "Otestovat alarmy"
 /** The detector screen with every section. */
 private const val DEVICE_TALL = "w400dp-h5200dp-xhdpi"
 
@@ -83,6 +84,29 @@ class SettingsScreenshotTest {
 
     @Config(qualifiers = "cs-w400dp-h3300dp-xhdpi")
     @Test fun alarms_cs() = rule.shoot("alarms_cs", curated = true) { AlarmsSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    // The detector-dependent rows (bottom of Alarms) for different detectors: availability comes from capabilities.
+    private fun detectorShot(name: String, d: app.fieldtick.settings.DetectorContextUi, scrollTo: String = "Test alarms") = rule.shoot(name, curated = true, before = {
+        onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText(scrollTo, substring = true))
+    }) { AlarmsSettingsScreen(Samples.settings.copy(detector = d), NoSettingsActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_detector_radiacode() = detectorShot("alarms_detector_radiacode_en", Samples.detectorRadiacode)
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_detector_raysid() = detectorShot("alarms_detector_raysid_en", Samples.detectorRaysid)
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_detector_cps_only() = detectorShot("alarms_detector_cps_only_en", Samples.detectorCpsOnly)
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_detector_none() = detectorShot("alarms_detector_none_en", app.fieldtick.settings.DetectorContextUi())
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_detector_partial() = detectorShot("alarms_detector_partial_en", Samples.detectorPartial)
+
+    @Config(qualifiers = "cs-$PHONE")
+    @Test fun alarms_detector_partial_cs() = detectorShot("alarms_detector_partial_cs", Samples.detectorPartial, scrollTo = CS_TEST_ALARMS)
 
     @Config(qualifiers = PHONE)
     @Test fun alarms_invalid_nsv() = rule.shoot("alarms_invalid_nsv") {

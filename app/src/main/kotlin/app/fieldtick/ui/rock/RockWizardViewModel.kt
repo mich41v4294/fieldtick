@@ -74,6 +74,8 @@ class RockWizardViewModel(
      * lands this maps `Capability.SPECTRUM` (detectors without it skip the spectroscopy steps).
      */
     private val supportsSpectrum: (SurveyState) -> Boolean = { true },
+    /** UI name of the (connected or last) detector, for "not supported by …". */
+    private val detectorName: (SurveyState) -> String? = { it.device?.model },
     reduceMotion: Boolean = false,
 ) : ViewModel(), RockWizardActions {
 
@@ -203,6 +205,7 @@ class RockWizardViewModel(
             connected = s.link.state == LinkState.CONNECTED && s.reading != null,
             supportsSpectrum = supportsSpectrum(s),
             deviceModel = s.device?.model.orEmpty(),
+            detectorName = detectorName(s),
             geometry = l.geometry,
             caseRemoved = l.caseRemoved,
             bagged = l.bagged,

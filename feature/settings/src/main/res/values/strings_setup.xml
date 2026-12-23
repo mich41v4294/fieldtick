@@ -23,7 +23,7 @@
     <string name="setup_fix_tts">Voice settings</string>
 
     <string name="setup_bluetooth">Nearby devices (Bluetooth)</string>
-    <string name="setup_bluetooth_desc">To find and connect to your RadiaCode.</string>
+    <string name="setup_bluetooth_desc">To find and connect to your detector.</string>
     <string name="setup_notifications">Notifications</string>
     <string name="setup_notifications_desc">For the running session and alarms. Your watch receives them too, as a backup path.</string>
     <string name="setup_location">Precise location</string>
@@ -54,7 +54,7 @@
     <string name="safety_places_body">Stay out of protected areas, private land without permission and old mine workings, which can collapse. Follow the Žhavá místa rules: don\'t publish small occurrences, protected areas or open mine workings.</string>
 
     <string name="welcome_title">FieldTick</string>
-    <string name="welcome_body">A calm, hands-free companion for your RadiaCode, so you can keep the phone in your pocket while you prospect.</string>
+    <string name="welcome_body">A calm, hands-free companion for your radiation detector, so you can keep the phone in your pocket while you prospect.</string>
     <string name="welcome_point_ears">Ticks, alarms and readings in your earbuds</string>
     <string name="welcome_point_watch">Your watch vibrates on alarms and shows the live rate</string>
     <string name="welcome_point_finds">Maps, finds and rock measurements to compare with friends</string>

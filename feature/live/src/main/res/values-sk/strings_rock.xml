@@ -126,4 +126,5 @@
     <string name="rh_fig_outcrop">Detektor naplocho na veľkej skale</string>
     <string name="rh_start">Spustiť štandardné meranie</string>
     <string name="rw_stop">Ukončiť</string>
+    <string name="rw_result_spectrum_unsupported">Bez spektra: %1$s spektrometriu nepodporuje</string>
 </resources>

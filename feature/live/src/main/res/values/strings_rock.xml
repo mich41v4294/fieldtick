@@ -133,4 +133,5 @@
     <string name="rh_fig_outcrop">Detector flat on a large rock face</string>
     <string name="rh_start">Start a standard measurement</string>
     <string name="rw_stop">Stop</string>
+    <string name="rw_result_spectrum_unsupported">No spectrum: not supported by %1$s</string>
 </resources>

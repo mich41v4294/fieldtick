@@ -93,4 +93,7 @@
     <string name="device_powered_off_body">Vypnut z FieldTicku. Zapni ho jeho tlačítkem a pak klepni na Připojit.</string>
     <string name="device_powered_off_action">Připojit</string>
     <string name="device_link_problem_title">S tímto detektorem se nedá spojit</string>
+    <string name="device_unsupported_header">%1$s nepodporuje</string>
+    <string name="device_unsupported_header_generic">Tento detektor nepodporuje</string>
+    <string name="device_unsupported_body">Tohle FieldTick na tomto detektoru nastavit nemůže: %1$s.</string>
 </resources>

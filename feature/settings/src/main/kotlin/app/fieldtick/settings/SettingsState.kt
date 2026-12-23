@@ -32,6 +32,37 @@ data class SettingsUiState(
     val pendingRestore: PendingRestoreUi = PendingRestoreUi.NONE,
     /** BLOCKED: newest data recorded after staging (that applying the restore would remove), epoch ms. */
     val pendingRestoreBlockedAtMs: Long? = null,
+    /** What the connected (or last known) detector supports of the detector-dependent settings. */
+    val detector: DetectorContextUi = DetectorContextUi(),
+)
+
+/**
+ * Availability of a detector-dependent feature (the host computes it from the driver's capabilities; this module
+ * never knows detector brands). UNKNOWN: no detector connected or remembered yet.
+ */
+enum class FeatureAvailabilityUi { AVAILABLE, PARTIAL, UNSUPPORTED, UNKNOWN }
+
+/** Parts of detector-dependent features, for "what is / isn't supported" lists (same names as the driver layer). */
+enum class DetectorPartUi { DOSE_RATE_LEVELS, DOSE_LEVELS, COUNT_RATE_LEVELS, CLICKS_OFF, ALARM_SOUND, ALARM_VIBRATION, BATTERY_LEVEL, SPECTRUM }
+
+@Immutable
+data class FeatureStateUi(
+    val availability: FeatureAvailabilityUi = FeatureAvailabilityUi.UNKNOWN,
+    val supported: List<DetectorPartUi> = emptyList(),
+    val missing: List<DetectorPartUi> = emptyList(),
+)
+
+/** The detector the settings refer to: connected, else the last one connected, else none ([name] null). */
+@Immutable
+data class DetectorContextUi(
+    /** Display name from the driver ("RadiaCode RC-110", "Raysid"); null = no detector known. */
+    val name: String? = null,
+    val connected: Boolean = false,
+    /** "Write alarms to the detector". */
+    val backupAlarms: FeatureStateUi = FeatureStateUi(),
+    /** Dose-rate levels the backup write stores (µSv/h, clamped to the detector's range); empty = unknown. */
+    val backupLevelsMicroSvH: List<Double> = emptyList(),
+    val batteryAlarm: FeatureStateUi = FeatureStateUi(),
 )
 
 /** State of a staged backup restore (see the host's `PendingRestore`). */
@@ -405,6 +436,10 @@ data class DeviceUiState(
     val poweredOff: Boolean = false,
     /** Why connecting can't work here (resolved text, e.g. the MTU a KC761 needs); null = none. */
     val linkProblem: String? = null,
+    /** Display name of the detector from its driver ("RadiaCode RC-110"); null = unknown. */
+    val detectorName: String? = null,
+    /** [features] come from a connected detector's capabilities (not the defaults): unsupported sections are listed. */
+    val featuresKnown: Boolean = false,
     /** Command currently executing (shows a progress indicator on that row). */
     val busy: DeviceCommand? = null,
     /** Result line of the last command, e.g. "Time synchronised". */

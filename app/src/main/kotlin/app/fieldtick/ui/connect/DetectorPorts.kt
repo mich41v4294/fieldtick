@@ -40,6 +40,7 @@ class AppDetectorMemory(private val app: FieldTickApp) : DetectorMemory {
 
     override suspend fun forget() = withContext(Dispatchers.IO) {
         app.forgetTarget()
+        runCatching { app.graph.knownDetectors.forget() }
         try {
             app.graph.dataAsync().settings.updateDevice { it.copy(lastDeviceAddress = null, lastDeviceName = null) }
         } catch (e: CancellationException) {

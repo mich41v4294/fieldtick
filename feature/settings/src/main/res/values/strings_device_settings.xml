@@ -101,4 +101,7 @@
     <string name="device_powered_off_body">Turned off from FieldTick. Turn it on with its own button, then tap Connect.</string>
     <string name="device_powered_off_action">Connect</string>
     <string name="device_link_problem_title">Can\'t talk to this detector</string>
+    <string name="device_unsupported_header">Not supported by %1$s</string>
+    <string name="device_unsupported_header_generic">Not supported by this detector</string>
+    <string name="device_unsupported_body">FieldTick can\'t change these on this detector: %1$s.</string>
 </resources>

@@ -54,6 +54,7 @@ import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.settings.FeatureAvailabilityUi
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
@@ -254,9 +255,15 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
 
         group("battery", header = { stringResource(R.string.alarms_battery_header) }) {
             row {
+                val bat = state.detector.batteryAlarm
                 BatteryPairRow(
                     it, stringResource(R.string.alarms_battery_detector), Icons.Outlined.Sensors,
                     a.detectorBatteryWarnPct, a.detectorBatteryCriticalPct,
+                    enabled = bat.availability != FeatureAvailabilityUi.UNSUPPORTED,
+                    note = when (bat.availability) {
+                        FeatureAvailabilityUi.UNSUPPORTED -> notSupportedBy(state.detector.name)
+                        else -> null
+                    },
                 ) { w, c -> set(a.copy(detectorBatteryWarnPct = w, detectorBatteryCriticalPct = c)) }
             }
             row {
@@ -269,14 +276,15 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
 
         group("device", header = { stringResource(R.string.alarms_device_header) }) {
             row {
+                val det = state.detector
+                val unsupported = det.backupAlarms.availability == FeatureAvailabilityUi.UNSUPPORTED
                 SwitchRow(
-                    it, stringResource(R.string.alarms_device_write), a.writeDeviceAlarms, { v -> set(a.copy(writeDeviceAlarms = v)) },
-                    summary = stringResource(
-                        R.string.alarms_device_write_summary,
-                        Fmt.doseRate(a.doseRateWarning, unit, locale),
-                        Fmt.doseRate(a.doseRateDanger, unit, locale),
-                    ),
+                    it,
+                    det.name?.let { n -> stringResource(R.string.alarms_device_write_named, n) } ?: stringResource(R.string.alarms_device_write),
+                    a.writeDeviceAlarms && !unsupported, { v -> set(a.copy(writeDeviceAlarms = v)) },
+                    summary = backupAlarmSummary(det, a, unit, locale),
                     leading = { RowIcon(Icons.Outlined.Sensors) },
+                    enabled = !unsupported,
                 )
             }
         }
@@ -467,6 +475,9 @@ private fun BatteryPairRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     warnPct: Int,
     criticalPct: Int,
+    enabled: Boolean = true,
+    /** Shown under the title (e.g. "Not supported by …"). */
+    note: String? = null,
     onChange: (warn: Int, critical: Int) -> Unit,
 ) {
     var warn by remember(warnPct) { mutableFloatStateOf(warnPct.toFloat()) }
@@ -477,18 +488,21 @@ private fun BatteryPairRow(
         verticalAlignment = Alignment.Top,
         content = {
             Column(Modifier.fillMaxWidth()) {
-                Text(title)
+                Text(title, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 LabeledMiniSlider(
                     label = stringResource(R.string.alarms_battery_warn),
                     value = warn, range = 10f..50f,
                     onChange = { warn = it; if (critical >= it) critical = it - 5f },
                     onDone = { onChange(warn.roundToInt(), critical.roundToInt()) },
+                    enabled = enabled,
                 )
                 LabeledMiniSlider(
                     label = stringResource(R.string.alarms_battery_critical),
                     value = critical, range = 5f..45f,
                     onChange = { critical = it; if (warn <= it) warn = it + 5f },
                     onDone = { onChange(warn.roundToInt(), critical.roundToInt()) },
+                    enabled = enabled,
                 )
             }
         },
@@ -496,7 +510,14 @@ private fun BatteryPairRow(
 }
 
 @Composable
-private fun LabeledMiniSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
+private fun LabeledMiniSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    onDone: () -> Unit,
+    enabled: Boolean = true,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(Fmt.percent(value.roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -508,8 +529,61 @@ private fun LabeledMiniSlider(label: String, value: Float, range: ClosedFloating
         onValueChangeFinished = onDone,
         valueRange = range,
         steps = steps,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().semantics { stateDescription = "$label ${value.roundToInt()} %" },
     )
+}
+
+/** "Not supported by <detector>" (generic wording when no detector is known). */
+@Composable
+internal fun notSupportedBy(name: String?): String =
+    name?.let { stringResource(R.string.feature_not_supported_by, it) } ?: stringResource(R.string.feature_not_supported)
+
+@Composable
+private fun partAction(p: app.fieldtick.settings.DetectorPartUi): String = stringResource(
+    when (p) {
+        app.fieldtick.settings.DetectorPartUi.CLICKS_OFF -> R.string.part_clicks_off
+        app.fieldtick.settings.DetectorPartUi.ALARM_SOUND -> R.string.part_alarm_sound
+        app.fieldtick.settings.DetectorPartUi.ALARM_VIBRATION -> R.string.part_alarm_vibration
+        app.fieldtick.settings.DetectorPartUi.DOSE_RATE_LEVELS -> R.string.part_dose_rate_levels
+        app.fieldtick.settings.DetectorPartUi.DOSE_LEVELS -> R.string.part_dose_levels
+        app.fieldtick.settings.DetectorPartUi.COUNT_RATE_LEVELS -> R.string.part_count_rate_levels
+        app.fieldtick.settings.DetectorPartUi.BATTERY_LEVEL -> R.string.part_battery
+        app.fieldtick.settings.DetectorPartUi.SPECTRUM -> R.string.part_spectrum
+    },
+)
+
+/**
+ * Exactly what "Write alarms to the detector" stores on this detector (from its capabilities): which dose-rate
+ * levels, whether clicks go off, whether sound / vibration are switched on; what it can't do; or why it is off.
+ */
+@Composable
+private fun backupAlarmSummary(det: app.fieldtick.settings.DetectorContextUi, a: AlarmConfig, unit: DoseRateUnit, locale: java.util.Locale): String {
+    val b = det.backupAlarms
+    val name = det.name
+    if (b.availability == FeatureAvailabilityUi.UNSUPPORTED) {
+        return notSupportedBy(name) + " " + stringResource(R.string.alarms_device_unsupported_detail)
+    }
+    val levels = det.backupLevelsMicroSvH.ifEmpty { listOf(a.doseRateNotice, a.doseRateWarning) }.map { Fmt.doseRate(it, unit, locale) }
+    val target = name ?: stringResource(R.string.detector_generic)
+    val parts = ArrayList<String>()
+    parts += if (levels.size >= 2) {
+        stringResource(R.string.alarms_device_levels_two, levels[0], levels[1], target)
+    } else {
+        stringResource(R.string.alarms_device_levels_one, levels[0], target)
+    }
+    val extras = b.supported.filter { it != app.fieldtick.settings.DetectorPartUi.DOSE_RATE_LEVELS }
+    if (b.availability == FeatureAvailabilityUi.UNKNOWN) {
+        parts += stringResource(R.string.alarms_device_extras_generic)
+    } else if (extras.isNotEmpty()) {
+        parts += stringResource(R.string.alarms_device_also, extras.map { partAction(it) }.joinToString(", "))
+    }
+    parts += stringResource(R.string.alarms_device_purpose)
+    if (b.availability == FeatureAvailabilityUi.PARTIAL && b.missing.isNotEmpty()) {
+        parts += stringResource(R.string.alarms_device_partial, name ?: stringResource(R.string.detector_generic), b.missing.map { partAction(it) }.joinToString(", "))
+    }
+    if (b.availability == FeatureAvailabilityUi.UNKNOWN) parts += stringResource(R.string.feature_applies_when_supported)
+    return parts.joinToString(" ")
 }
 
 /** Plain-language false-alarm vs sensitivity trade-off for the hotspot σ. */

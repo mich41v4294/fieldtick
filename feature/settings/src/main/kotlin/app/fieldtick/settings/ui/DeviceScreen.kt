@@ -192,6 +192,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
         }
 
         devicePowerSection(state) { dialog = it }
+        deviceUnsupportedSection(state)
 
         group("link", header = { stringResource(R.string.device_link_header) }) {
             row {

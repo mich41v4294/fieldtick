@@ -13,7 +13,7 @@
     <string name="alarms_level_danger">Danger</string>
 
     <string name="alarms_relative_header">Relative to background</string>
-    <string name="alarms_relative_footer">Uses the background you measured with “Set background”. Compare finds with friends in × background or µSv/h; raw cps differ between RC-110 and RC-103.</string>
+    <string name="alarms_relative_footer">Uses the background you measured with “Set background”. Compare finds with friends in × background or µSv/h; raw cps differ between detector models.</string>
     <string name="alarms_relative_enabled">Background-relative alerts</string>
     <string name="alarms_relative_interesting">Interesting</string>
     <string name="alarms_relative_interesting_summary">Worth a closer look</string>
@@ -62,7 +62,6 @@
 
     <string name="alarms_device_header">Backup alarm on the detector</string>
     <string name="alarms_device_write">Write alarms to the detector</string>
-    <string name="alarms_device_write_summary">Stores %1$s and %2$s in the RadiaCode itself. Its clicks stay off, but its own alarm beep and vibration stay on, so it still warns you if the phone link dies.</string>
 
     <string name="alarms_test_header">Try it</string>
     <string name="alarms_test_title">Test alarms</string>
@@ -82,4 +81,24 @@
     <string name="alarms_edit_between">Between %1$s and %2$s.</string>
     <string name="alarms_edit_above">Above %1$s.</string>
     <string name="alarms_edit_below">Below %1$s.</string>
+    <string name="alarms_device_write_named">Write alarms to %1$s</string>
+    <string name="alarms_device_levels_two">Stores %1$s and %2$s (your notice and warning levels) as the alarm levels of %3$s.</string>
+    <string name="alarms_device_levels_one">Stores %1$s (your notice level) as the alarm level of %2$s.</string>
+    <string name="alarms_device_also">Also: %1$s.</string>
+    <string name="alarms_device_extras_generic">Where the detector allows it, its clicks go off and its alarm sound and vibration go on.</string>
+    <string name="alarms_device_purpose">So it still warns you if the phone link dies.</string>
+    <string name="alarms_device_partial">Not supported by %1$s: %2$s.</string>
+    <string name="alarms_device_unsupported_detail">It has no alarm levels of its own to store them in.</string>
+    <string name="feature_not_supported_by">Not supported by %1$s.</string>
+    <string name="feature_not_supported">Not supported by this detector.</string>
+    <string name="feature_applies_when_supported">Applies when a detector that supports it is connected.</string>
+    <string name="detector_generic">your detector</string>
+    <string name="part_clicks_off">clicks off, alarm beeps on</string>
+    <string name="part_alarm_sound">alarm sound on</string>
+    <string name="part_alarm_vibration">alarm vibration on</string>
+    <string name="part_dose_rate_levels">dose-rate alarm levels</string>
+    <string name="part_dose_levels">dose alarm levels</string>
+    <string name="part_count_rate_levels">count-rate alarm levels</string>
+    <string name="part_battery">battery level</string>
+    <string name="part_spectrum">spectrum</string>
 </resources>

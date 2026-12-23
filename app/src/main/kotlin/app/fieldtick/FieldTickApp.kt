@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.prefs.KnownDetector
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -72,6 +73,15 @@ class FieldTickApp : Application() {
                         }.onFailure { Log.w(TAG, "after-session folder backup", it) }
                     }
                     wasRecording = s.recording.active
+                }
+            }
+            // Remember what each connected detector supports (Settings shows availability while disconnected).
+            launch {
+                graph.state.collect { s ->
+                    val d = s.device ?: return@collect
+                    val caps = d.capabilities ?: return@collect
+                    if (d.storageKey.isBlank()) return@collect
+                    runCatching { graph.knownDetectors.remember(KnownDetector(d.storageKey, graph.detectorName(d), d.driverId, caps)) }
                 }
             }
             runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.developerMode = p.developerMode; graph.audio.setTtsEngine(p.ttsEngine) } }

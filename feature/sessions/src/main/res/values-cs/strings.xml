@@ -169,7 +169,7 @@
     <string name="st_cmp_peak">Špička</string>
     <string name="st_cmp_sensitivity">%1$s · %2$s cps na µSv/h</string>
     <string name="st_cmp_fair_title">Férově napříč detektory</string>
-    <string name="st_cmp_fair_body">Nálezy se porovnávají v µSv/h a v násobcích místního pozadí, nikdy v surových cps: RC-110 na stejném místě napočítá asi 2,5× víc než RC-103. Nejistoty vycházejí ze statistiky četností a mezi různými modely detektorů navíc z 15 %% nejistoty kalibrace; „aktivnější“ vyžaduje aspoň %1$s.</string>
+    <string name="st_cmp_fair_body">Nálezy se porovnávají v µSv/h a v násobcích místního pozadí, nikdy v surových cps: detektor s větším krystalem napočítá na stejném místě několikrát víc. Nejistoty vycházejí ze statistiky četností a mezi různými modely detektorů navíc z 15 %% nejistoty kalibrace; „aktivnější“ vyžaduje aspoň %1$s.</string>
     <string name="st_cmp_cross_device">Různé detektory: %1$s vs %2$s</string>
 
     <!-- Find detail -->

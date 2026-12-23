@@ -12,7 +12,7 @@
     <string name="sp_use_as_background">Use as background</string>
     <string name="sp_saved_spectra">Saved spectra</string>
     <!-- Device name used when the detector model is unknown. -->
-    <string name="sp_device_fallback" translatable="false">RadiaCode</string>
+    <string name="sp_device_fallback">Detector</string>
     <!-- Date of a saved snapshot (java.text.SimpleDateFormat pattern). -->
     <string name="sp_date_pattern">d MMM yyyy, HH:mm</string>
 
@@ -75,9 +75,9 @@
 
     <!-- Empty spectrum -->
     <string name="sp_empty_title">No spectrum yet</string>
-    <string name="sp_empty_reading">Reading the spectrum from your RadiaCode…</string>
+    <string name="sp_empty_reading">Reading the spectrum from your detector…</string>
     <string name="sp_empty_snapshot">This saved spectrum has no counts to show.</string>
-    <string name="sp_empty_body">Connect your RadiaCode and the spectrum builds up here. Hold it on a sample for a few minutes to get an isotope hint.</string>
+    <string name="sp_empty_body">Connect a detector with a spectrometer and the spectrum builds up here. Hold it on a sample for a few minutes to get an isotope hint.</string>
     <string name="sp_open_saved">Open saved spectra</string>
 
     <!-- Isotope hint card -->

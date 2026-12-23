@@ -193,6 +193,8 @@ class SettingsViewModel(
         val watch: WatchInfo,
         val detector: DetectorBits,
         val audio: AudioInfo,
+        /** The connected detector's capabilities and name (null when none is connected). */
+        val connected: ConnectedDetector?,
     )
 
     private val surveyBits: Flow<SurveyBits> = deps.survey.map { s ->
@@ -201,8 +203,11 @@ class SettingsViewModel(
             watch = s.watch,
             detector = DetectorBits(s.device?.model, s.device?.serial, s.device?.batteryPct, s.target, s.link.state),
             audio = s.audio,
+            connected = s.device?.takeIf { s.isRunning }?.let { d -> d.capabilities?.let { ConnectedDetector(deps.detectorName(d), it) } },
         )
     }.distinctUntilChanged()
+
+    private val known: Flow<app.fieldtick.prefs.KnownDetector?> = deps.knownDetector.onStart { emit(null) }.catch { emit(null) }
 
     private val settingsView: Flow<AppSettings> = combine(deps.settings, pendingEdit) { p, edit -> edit ?: p }
 
@@ -229,8 +234,8 @@ class SettingsViewModel(
         combine(settingsView, surveyBits, local) { s, b, l -> Triple(s, b, l) },
         combine(announcerState, ttsEngineSelected) { a, e -> a to e },
         combine(backupView, backupPrefsView) { v, p -> v to p },
-        offline,
-    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), maps ->
+        combine(offline, known) { m, k -> m to k },
+    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), (maps, knownDetector) ->
         SettingsUiState(
             settings = settings,
             tts = mapTts(announcer, l.engines, l.voices, engine, bits.audio, deps.canOpenRhVoice, deps.strings(R.string.ft_settings_tts_failed)),
@@ -246,6 +251,7 @@ class SettingsViewModel(
             appVersion = deps.appVersion,
             pendingRestore = l.pendingRestore,
             pendingRestoreBlockedAtMs = l.pendingRestoreBlockedAt,
+            detector = detectorContext(bits.connected, knownDetector, settings.alarm),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -698,6 +704,8 @@ class SettingsViewModel(
                 persistSettings = { s -> g.updateSettings { s } },
                 writeScope = g.appScope,
                 survey = g.state,
+                knownDetector = g.knownDetectors.last,
+                detectorName = g::detectorName,
                 ttsEngine = g.uiPrefs.prefs.map { it.ttsEngine },
                 saveTtsEngine = { pkg -> g.uiPrefs.update { it.copy(ttsEngine = pkg) } },
                 tts = if (destination == SettingsDestination.SOUND) ({ AnnouncerTtsPort(g.audio.announcer()) }) else null,
@@ -961,6 +969,36 @@ internal fun mapTts(
         canOpenRhVoice = canOpenRhVoice,
         effectiveLanguage = displayName(effective, locale),
         error = if (announcer?.failed == true || (announcer == null && audio.ttsFailed)) failedText else null,
+    )
+}
+
+/** A connected detector as Settings needs it. */
+internal data class ConnectedDetector(val name: String, val capabilities: app.fieldtick.detector.Capabilities)
+
+/**
+ * What the connected detector — else the last one connected ([known]) — supports of the detector-dependent
+ * settings, from its capabilities only (no vendor lists). Neither: UNKNOWN everywhere, no name.
+ */
+internal fun detectorContext(
+    connected: ConnectedDetector?,
+    known: app.fieldtick.prefs.KnownDetector?,
+    alarm: AlarmConfig,
+): app.fieldtick.settings.DetectorContextUi {
+    val caps = connected?.capabilities ?: known?.capabilities
+    val name = connected?.name ?: known?.name
+    fun ui(f: app.fieldtick.detector.DetectorFeature) = app.fieldtick.detector.DetectorFeatures.support(f, caps).let { s ->
+        app.fieldtick.settings.FeatureStateUi(
+            availability = app.fieldtick.settings.FeatureAvailabilityUi.valueOf(s.availability.name),
+            supported = s.supported.map { app.fieldtick.settings.DetectorPartUi.valueOf(it.name) },
+            missing = s.missing.map { app.fieldtick.settings.DetectorPartUi.valueOf(it.name) },
+        )
+    }
+    return app.fieldtick.settings.DetectorContextUi(
+        name = name?.takeIf { it.isNotBlank() },
+        connected = connected != null,
+        backupAlarms = ui(app.fieldtick.detector.DetectorFeature.BACKUP_ALARMS),
+        backupLevelsMicroSvH = caps?.let { app.fieldtick.detector.BackupAlarms.plan(alarm.doseRateNotice, alarm.doseRateWarning, it)?.doseRateLevelsMicroSvH }.orEmpty(),
+        batteryAlarm = ui(app.fieldtick.detector.DetectorFeature.DETECTOR_BATTERY_ALARM),
     )
 }
 

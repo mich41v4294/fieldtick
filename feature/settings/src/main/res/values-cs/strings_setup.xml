@@ -25,7 +25,7 @@
     <string name="setup_fix_tts">Nastavení hlasu</string>
 
     <string name="setup_bluetooth">Zařízení v okolí (Bluetooth)</string>
-    <string name="setup_bluetooth_desc">K nalezení RadiaCode a připojení k němu.</string>
+    <string name="setup_bluetooth_desc">K nalezení detektoru a připojení k němu.</string>
     <string name="setup_notifications">Oznámení</string>
     <string name="setup_notifications_desc">Pro probíhající měření a alarmy. Dostanou je i hodinky jako záložní cestu.</string>
     <string name="setup_location">Přesná poloha</string>
@@ -56,7 +56,7 @@
     <string name="safety_places_body">Nevstupuj do chráněných území, na soukromé pozemky bez svolení ani do starých důlních děl, která se můžou zřítit. Dodržuj pravidla webu Žhavá místa: nezveřejňuj malé výskyty, chráněná území ani otevřená důlní díla.</string>
 
     <string name="welcome_title">FieldTick</string>
-    <string name="welcome_body">Klidný parťák pro tvůj RadiaCode, který nepotřebuje ruce: telefon může zůstat v kapse, zatímco hledáš.</string>
+    <string name="welcome_body">Klidný parťák pro tvůj detektor záření, který nepotřebuje ruce: telefon může zůstat v kapse, zatímco hledáš.</string>
     <string name="welcome_point_ears">Cvakání, alarmy a hodnoty ve sluchátkách</string>
     <string name="welcome_point_watch">Hodinky zavibrují při alarmu a ukazují živou hodnotu</string>
     <string name="welcome_point_finds">Mapy, nálezy a měření kamenů k porovnání s přáteli</string>

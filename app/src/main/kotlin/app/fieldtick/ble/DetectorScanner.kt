@@ -22,7 +22,7 @@ data class FoundDevice(
     val name: String,
     val rssi: Int,
     val driverId: String = "radiacode",
-    val vendorLabel: String = "RadiaCode",
+    val vendorLabel: String? = null,
     val confidence: MatchConfidence = MatchConfidence.NAME_AND_SERVICE,
 )
 

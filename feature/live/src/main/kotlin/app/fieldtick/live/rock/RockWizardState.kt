@@ -77,6 +77,8 @@ data class RockWizardUiState(
     /** Detector delivers spectra (driver capability SPECTRUM); otherwise spectroscopy is skipped. */
     val supportsSpectrum: Boolean = true,
     val deviceModel: String = "",
+    /** Driver name + model of the detector, for "not supported by …"; null = unknown. */
+    val detectorName: String? = null,
     val unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
     val display: DisplayConfig = DisplayConfig(),
     val reduceMotion: Boolean = false,

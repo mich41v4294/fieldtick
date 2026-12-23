@@ -63,8 +63,13 @@ private fun factory(app: FieldTickApp, rankText: (Int, Int) -> String) = viewMod
             },
             rankText = rankText,
             reduceMotion = systemReducedMotion(app),
-            // Spectrum steps only for detectors with a spectrometer (unknown capabilities: assume yes).
-            supportsSpectrum = { s -> s.device?.capabilities?.let { Capability.SPECTRUM in it } ?: true },
+            // Spectrum steps only for detectors with a spectrometer: the connected one's capabilities, else the last
+            // detector's (remembered), else assume yes.
+            supportsSpectrum = { s ->
+                val caps = s.device?.capabilities ?: g.knownDetectors.last.value?.capabilities
+                caps?.let { Capability.SPECTRUM in it } ?: true
+            },
+            detectorName = { s -> s.device?.let(g::detectorName) ?: g.knownDetectors.last.value?.name },
         )
     }
 }

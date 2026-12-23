@@ -27,7 +27,7 @@
     <string name="ft_setup_dev_sound_off">Zvuk detektora vypnutý</string>
     <string name="ft_setup_dev_vibration_on">Vibrácie detektora zapnuté</string>
     <string name="ft_setup_dev_vibration_off">Vibrácie detektora vypnuté</string>
-    <string name="ft_setup_dev_released">Detektor uvoľnený. Teraz sa k nemu môže pripojiť oficiálna aplikácia RadiaCode.</string>
+    <string name="ft_setup_dev_released">Detektor uvoľnený. Teraz sa k nemu môže pripojiť aplikácia výrobcu.</string>
     <string name="ft_setup_dev_reconnecting">Pripája sa k %1$s…</string>
     <string name="ft_setup_dev_no_saved">Žiadny zapamätaný detektor. Najprv nejaký vyhľadajte.</string>
     <string name="ft_setup_dev_forgotten">Detektor zabudnutý</string>
@@ -38,7 +38,7 @@
     <string name="ft_setup_dev_not_connected">Najprv pripojte detektor</string>
 
     <string name="ft_setup_connect_title">Pripojiť detektor</string>
-    <string name="ft_setup_connect_subtitle">Zapnite detektor a držte ho pri telefóne. Najprv zatvorte oficiálnu aplikáciu RadiaCode: detektor prijíma len jedno pripojenie.</string>
+    <string name="ft_setup_connect_subtitle">Zapnite detektor a držte ho pri telefóne. Najprv zatvorte aplikáciu výrobcu: väčšina detektorov prijíma len jedno pripojenie.</string>
     <string name="ft_setup_connect_remembered">Zapamätaný detektor</string>
     <string name="ft_setup_connect_connect">Pripojiť</string>
     <string name="ft_setup_connect_connected">Pripojené</string>
@@ -98,7 +98,7 @@
     <string name="ft_setup_watch_fs_body">V hodinkách otvorte Nastavenia → Aplikácie → FieldTick → Povolenia a povoľte upozornenia na celú obrazovku (pri niektorých hodinkách je to v časti Upozornenia). Potom vyskúšajte testovací alarm v Nastavenia → Alarmy.</string>
 
     <string name="ft_setup_ready_title">Môžete vyraziť</string>
-    <string name="ft_setup_ready_body">RadiaCode pripojíte na karte Naživo. Nemáte detektor poruke? Vyskúšajte FieldTick najprv so simulovaným RC-110.</string>
+    <string name="ft_setup_ready_body">Detektor pripojíte na karte Naživo. Nemáte detektor poruke? Vyskúšajte FieldTick najprv so simulovaným RC-110.</string>
     <string name="ft_setup_ready_finish">Začať používať FieldTick</string>
     <string name="ft_setup_ready_simulator">Vyskúšať so simulátorom</string>
     <string name="ft_setup_ready_sim_note">Simulátor ukazuje vymyslené hodnoty. Vypnúť ho môžete v Diagnostike.</string>

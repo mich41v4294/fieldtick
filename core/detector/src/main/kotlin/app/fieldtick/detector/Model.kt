@@ -132,8 +132,9 @@ enum class Capability {
     /** The detector reports its own GPS position ([DetectorEvent.Reading.position]). */
     DEVICE_POSITION,
 }
-// Capabilities are never persisted or sent to the watch (only computed per connection), so neither
-// names nor ordinals are a storage format: entries may be added, removed or reordered freely.
+// Capabilities are remembered per detector by **name** ([CapabilitiesJson]; never by ordinal), so entries may
+// be added or reordered freely. Renaming or removing one makes remembered detectors lose it until they
+// reconnect (unknown names are dropped on read) — harmless, but add an alias in CapabilitiesJson if it matters.
 
 data class SpectrumInfo(
     val channels: Int,

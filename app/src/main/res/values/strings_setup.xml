@@ -33,7 +33,7 @@
     <string name="ft_setup_dev_sound_off">Detector sound off</string>
     <string name="ft_setup_dev_vibration_on">Detector vibration on</string>
     <string name="ft_setup_dev_vibration_off">Detector vibration off</string>
-    <string name="ft_setup_dev_released">Detector released. The official RadiaCode app can connect now.</string>
+    <string name="ft_setup_dev_released">Detector released. Its vendor\'s app can connect now.</string>
     <string name="ft_setup_dev_reconnecting">Connecting to %1$s…</string>
     <string name="ft_setup_dev_no_saved">No remembered detector. Search for one first.</string>
     <string name="ft_setup_dev_forgotten">Detector forgotten</string>
@@ -45,7 +45,7 @@
 
     <!-- Connect sheet -->
     <string name="ft_setup_connect_title">Connect a detector</string>
-    <string name="ft_setup_connect_subtitle">Switch the detector on and keep it near the phone. Close the official RadiaCode app first: the detector accepts one connection at a time.</string>
+    <string name="ft_setup_connect_subtitle">Switch the detector on and keep it near the phone. Close its vendor\'s app first: most detectors accept one connection at a time.</string>
     <string name="ft_setup_connect_remembered">Remembered detector</string>
     <string name="ft_setup_connect_connect">Connect</string>
     <string name="ft_setup_connect_connected">Connected</string>
@@ -108,7 +108,7 @@
 
     <!-- Onboarding: last step -->
     <string name="ft_setup_ready_title">Ready to go</string>
-    <string name="ft_setup_ready_body">Connect your RadiaCode from the Live tab. No detector at hand? Try FieldTick with a simulated RC-110 first.</string>
+    <string name="ft_setup_ready_body">Connect your detector from the Live tab. No detector at hand? Try FieldTick with a simulated RC-110 first.</string>
     <string name="ft_setup_ready_finish">Start using FieldTick</string>
     <string name="ft_setup_ready_simulator">Try with simulator</string>
     <string name="ft_setup_ready_sim_note">The simulator shows made-up readings. You can turn it off in Diagnostics.</string>

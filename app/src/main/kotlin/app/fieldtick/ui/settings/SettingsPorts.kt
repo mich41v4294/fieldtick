@@ -150,6 +150,10 @@ class SettingsDeps(
     val offlineMaps: Flow<OfflineMapsSummary?> = emptyFlow(),
     val appVersion: String = "",
     val canOpenRhVoice: Boolean = true,
+    /** The last connected detector and its capabilities (Settings availability while disconnected). */
+    val knownDetector: Flow<app.fieldtick.prefs.KnownDetector?> = kotlinx.coroutines.flow.flowOf(null),
+    /** UI name of a connected detector (driver name + model). */
+    val detectorName: (app.fieldtick.engine.DeviceInfo) -> String = { it.model },
     /** String lookup for the few texts that end up inside [app.fieldtick.settings.SettingsUiState]. */
     val strings: (Int) -> String = { "" },
     val io: CoroutineDispatcher = Dispatchers.IO,

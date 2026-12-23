@@ -1684,7 +1684,15 @@ class SurveyEngine(
     }
 
     private suspend fun writeDeviceAlarmsInternal(): Result<DeviceAlarmState> {
-        val target = backupAlarmSettings(settings.alarm, device.capabilities?.deviceAlarmLevels ?: 2)
+        val caps = device.capabilities ?: return Result.failure(DetectorStateException("device backup alarms: not connected"))
+        val target = backupAlarmSettings(settings.alarm, caps)
+        if (target == null) {
+            // No dose-rate levels of its own: nothing to write (the Alarms screen says so). Levels of other quantities
+            // are still read; without any, nothing touches the link.
+            log("device backup alarms: not supported by this detector")
+            if (Capability.DEVICE_ALARM_LEVELS in caps) return readDeviceAlarmsInternal()
+            return Result.failure(UnsupportedCapabilityException("WriteDeviceAlarms", setOf(Capability.DEVICE_ALARM_LEVELS)))
+        }
         val r = runSafe { gated(DetectorCommand.WriteDeviceAlarms(target), "device backup alarms") }
             .map { DeviceAlarmState(it, backupAlarmsWritten = true) }
         r.onSuccess {
@@ -1773,7 +1781,7 @@ class SurveyEngine(
         }
 
         /** Every alarm source the detector can beep/vibrate for, without clicks and button beeps. */
-        val ALARMS_ONLY: Set<AlertSource> = AlertSource.entries.filterTo(LinkedHashSet()) { it != AlertSource.BUTTONS && it != AlertSource.CLICKS }
+        val ALARMS_ONLY: Set<AlertSource> = app.fieldtick.detector.BackupAlarms.ALARMS_ONLY
 
         /**
          * The detector's backup alarm configuration: its dose-rate levels = the app's NOTICE / WARNING thresholds,
@@ -1781,11 +1789,9 @@ class SurveyEngine(
          * safety level. The engine mirrors the resulting device alarms only while its own data is stale (see
          * `AlarmRouting.shouldMirror`), at the app level the levels correspond to.
          */
-        internal fun backupAlarmSettings(config: AlarmConfig, levels: Int): DeviceAlarmSettings = DeviceAlarmSettings(
-            doseRateLevelsMicroSvH = listOf(config.doseRateNotice, config.doseRateWarning).take(levels.coerceAtLeast(1)),
-            soundSources = ALARMS_ONLY, vibrationSources = ALARMS_ONLY - AlertSource.CLICKS,
-            soundOn = true, vibrationOn = true,
-        )
+        internal fun backupAlarmSettings(config: AlarmConfig, caps: app.fieldtick.detector.Capabilities): DeviceAlarmSettings? =
+            // One source of truth with the Alarms screen's description (only what the detector supports).
+            app.fieldtick.detector.BackupAlarms.plan(config.doseRateNotice, config.doseRateWarning, caps)
 
         /** What is persisted for a captured background (σ and capture length too, so a restore keeps its precision). */
         internal fun persistedBackground(b: BackgroundState) = DeviceBackground(

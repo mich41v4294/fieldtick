@@ -103,7 +103,45 @@ object Samples {
         folderIssueName = "My Drive",
     )
 
+    private val rcParts = listOf(
+        app.fieldtick.settings.DetectorPartUi.DOSE_RATE_LEVELS, app.fieldtick.settings.DetectorPartUi.CLICKS_OFF,
+        app.fieldtick.settings.DetectorPartUi.ALARM_SOUND, app.fieldtick.settings.DetectorPartUi.ALARM_VIBRATION,
+    )
+
+    /** As the app maps a RadiaCode RC-110 (every part of the backup alarm supported). */
+    val detectorRadiacode = app.fieldtick.settings.DetectorContextUi(
+        name = "RadiaCode RC-110", connected = true,
+        backupAlarms = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.AVAILABLE, rcParts),
+        backupLevelsMicroSvH = listOf(AppSettings().alarm.doseRateNotice, AppSettings().alarm.doseRateWarning),
+        batteryAlarm = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.AVAILABLE, listOf(app.fieldtick.settings.DetectorPartUi.BATTERY_LEVEL)),
+    )
+
+    /** A Raysid: battery yes, no alarm levels of its own. */
+    val detectorRaysid = app.fieldtick.settings.DetectorContextUi(
+        name = "Raysid", connected = true,
+        backupAlarms = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.UNSUPPORTED, missing = rcParts),
+        batteryAlarm = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.AVAILABLE, listOf(app.fieldtick.settings.DetectorPartUi.BATTERY_LEVEL)),
+    )
+
+    /** A counter that only reports cps (MultiGeiger). */
+    val detectorCpsOnly = app.fieldtick.settings.DetectorContextUi(
+        name = "MultiGeiger (SBM-20)", connected = true,
+        backupAlarms = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.UNSUPPORTED, missing = rcParts),
+        batteryAlarm = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.UNSUPPORTED, missing = listOf(app.fieldtick.settings.DetectorPartUi.BATTERY_LEVEL)),
+    )
+
+    /** Alarm levels but no per-event sources or switches. */
+    val detectorPartial = app.fieldtick.settings.DetectorContextUi(
+        name = "Geiger X", connected = false,
+        backupAlarms = app.fieldtick.settings.FeatureStateUi(
+            app.fieldtick.settings.FeatureAvailabilityUi.PARTIAL, listOf(app.fieldtick.settings.DetectorPartUi.DOSE_RATE_LEVELS), rcParts.drop(1),
+        ),
+        backupLevelsMicroSvH = listOf(AppSettings().alarm.doseRateNotice, AppSettings().alarm.doseRateWarning),
+        batteryAlarm = app.fieldtick.settings.FeatureStateUi(app.fieldtick.settings.FeatureAvailabilityUi.AVAILABLE),
+    )
+
     val settings = SettingsUiState(
+        detector = detectorRadiacode,
         settings = AppSettings(),
         tts = tts,
         watch = watch,

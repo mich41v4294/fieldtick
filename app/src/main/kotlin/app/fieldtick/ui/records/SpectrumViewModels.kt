@@ -183,7 +183,9 @@ class SpectrumViewModel(
             compare = p.compare,
             source = pr.source,
             view = pr.view,
-            analysis = p.analysis?.takeIf { p.spectrum != null && it.basedOnVersion == p.spectrum.version },
+            // While the next version is being analysed keep showing the previous result (versions only grow):
+            // dropping it collapsed the hint card on every auto-refresh, which made the screen's scroll jump.
+            analysis = p.analysis?.takeIf { p.spectrum != null && it.basedOnVersion <= p.spectrum.version },
             analyzing = p.analyzing,
             autoRefreshS = pr.autoRefreshS,
             live = c.live,

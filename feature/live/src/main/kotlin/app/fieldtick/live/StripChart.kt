@@ -74,7 +74,12 @@ internal data class ChartMetric(val cps: Boolean, val unit: DoseRateUnit) {
 
 private data class ChartLine(val value: Double, val level: AlarmLevel, val label: String)
 
-private fun String.trimZeros(): String = if (contains('.')) trimEnd('0').trimEnd('.') else this
+/** "3.0" → "3", "2.50" → "2.5"; also for comma-decimal locales ("×3,0" → "×3"). Grouped values have no decimals. */
+internal fun String.trimZeros(): String {
+    val sep = indexOfLast { it == '.' || it == ',' }
+    if (sep < 0 || substring(sep + 1).any { !it.isDigit() }) return this
+    return trimEnd('0').trimEnd('.', ',')
+}
 
 /**
  * Card with the strip chart, the time-range button group and the lin/log toggle.

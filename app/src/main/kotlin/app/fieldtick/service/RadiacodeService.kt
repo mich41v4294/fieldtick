@@ -20,7 +20,10 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.android.AndroidAlarmNotifier
+import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.DisplayConfig
+import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -126,6 +129,8 @@ class RadiacodeService : LifecycleService() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FieldTick:session")
             .apply { setReferenceCounted(false); acquire(MAX_SESSION_MS) }
         notifJob = lifecycleScope.launch {
+            // The reading follows the user's display choice (hero value and dose-rate unit), like the Live screen.
+            launch { runCatching { app.graph.settings.collect { display = it.display } } }
             // 1 Hz ongoing notification refresh (notifications are rate limited).
             while (isActive) {
                 AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(app.graph.state.value))
@@ -168,14 +173,15 @@ class RadiacodeService : LifecycleService() {
         super.onDestroy()
     }
 
+    @Volatile private var display = DisplayConfig()
+
     private fun buildNotification(s: SurveyState): Notification {
         val r = s.reading
         val link = s.link.state
         val (title, chip) = when {
             s.alarms.level == AlarmLevel.CONNECTION_LOST -> getString(R.string.ft_notif_connection_lost) to getString(R.string.ft_notif_chip_lost)
             link == LinkState.CONNECTED && r != null ->
-                "${formatDose(r.doseRateMicroSvH)} µSv/h · ${r.cps.toInt()} cps" + (r.smoothedRatio?.let { " · ×${formatRatio(it)}" } ?: "") to
-                    formatDose(r.doseRateMicroSvH)
+                notificationReading(r.doseRateMicroSvH, r.cps, r.smoothedRatio, display, resources.configuration.locales[0] ?: Locale.getDefault())
             link == LinkState.NO_DATA -> getString(R.string.ft_notif_no_data) to getString(R.string.ft_notif_chip_no_data)
             link == LinkState.RECONNECTING -> getString(R.string.ft_notif_reconnecting) to "…"
             link == LinkState.CONNECTING -> getString(R.string.ft_notif_connecting) to "…"
@@ -241,6 +247,27 @@ class RadiacodeService : LifecycleService() {
                 context.app.graph.engine.stopSurvey()
             }
         }
+    }
+}
+
+/**
+ * Ongoing-notification title and Live Update chip for a reading: the hero value first, in the chosen unit and
+ * the app's locale (decimal comma in Czech), e.g. "0,21 µSv/h · 16,0 cps · ×0,5" and chip "0,21".
+ */
+internal fun notificationReading(
+    doseRateMicroSvH: Double,
+    cps: Double,
+    ratio: Double?,
+    display: DisplayConfig,
+    locale: Locale,
+): Pair<String, String> {
+    val dose = LiveFormat.doseRate(doseRateMicroSvH, display.doseRateUnit, locale) + " " + display.doseRateUnit.label
+    val rate = LiveFormat.cps(cps, locale) + " cps"
+    val ratioText = ratio?.let { " · " + LiveFormat.ratio(it, locale) } ?: ""
+    return if (display.hero == HeroValue.CPS) {
+        "$rate · $dose$ratioText" to LiveFormat.cps(cps, locale)
+    } else {
+        "$dose · $rate$ratioText" to LiveFormat.doseRate(doseRateMicroSvH, display.doseRateUnit, locale)
     }
 }
 

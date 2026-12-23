@@ -145,7 +145,7 @@ object ChartMath {
     }
 
     /** Axis label for a tick: as many decimals as the step needs, "0" for zero. */
-    fun tickLabel(v: Double, scale: Scale): String {
+    fun tickLabel(v: Double, scale: Scale, locale: java.util.Locale = java.util.Locale.getDefault()): String {
         if (v == 0.0) return "0"
         val step = if (scale.log) v else scale.step
         var decimals = (-floor(log10(step))).toInt()
@@ -153,7 +153,7 @@ object ChartMath {
         val mant = step / 10.0.pow(floor(log10(step)))
         if (kotlin.math.abs(mant - 2.5) < 1e-6) decimals += 1
         decimals = decimals.coerceAtLeast(0)
-        return String.format(java.util.Locale.ROOT, "%.${decimals}f", v)
+        return String.format(locale, "%.${decimals}f", v)
     }
 
     /** Round up to 1, 2, 2.5 or 5 × 10ⁿ. */

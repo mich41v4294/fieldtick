@@ -56,11 +56,11 @@ class FakeWatch : WatchPort {
     var reachable = true
     val frames = mutableListOf<LiveFrame>()
     val alarms = mutableListOf<AlarmMessage>()
-    val finals = mutableListOf<LiveFrame>()
+    /** Session-ended frames (link DISCONNECTED). */
+    val finals get() = frames.filter { it.link == app.fieldtick.model.LinkState.DISCONNECTED }
     override fun deliveredRecently(withinMs: Long) = reachable && frames.isNotEmpty()
     override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return reachable }
     override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return reachable }
-    override suspend fun sendFinal(frame: LiveFrame): Boolean { finals += frame; return reachable }
     override suspend fun ping(): Long? = if (reachable) 42 else null
 }
 

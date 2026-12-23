@@ -43,9 +43,11 @@ class RadiacodeService : LifecycleService() {
     private var notifJob: Job? = null
     private var inForeground = false
     private var locationTypeHeld = false
+    private var lastStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        lastStartId = startId
         val engine = app.graph.engine
         when (intent?.action) {
             ACTION_STOP -> {
@@ -141,13 +143,26 @@ class RadiacodeService : LifecycleService() {
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private fun stopSurvey() {
-        // The engine finishes the recording and disarms the watch in the app scope, outliving this service.
-        app.graph.engine.stopSurvey()
-        notifJob?.cancel()
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        inForeground = false
-        stopSelf()
+        // A stop from the notification is a user decision: don't let CDM presence restart the survey.
+        app.autoResume = false
+        // Keep the foreground state (and the wake lock) until the engine has finished the recording and
+        // delivered the session-ended frame to the watch — otherwise the CPU may freeze mid-way and the
+        // watch raises a false "phone silent" alarm.
+        val job = app.graph.engine.stopSurvey()
+        val stopId = lastStartId
+        job.invokeOnCompletion {
+            mainHandler.post {
+                // A newer start (user tapped Start again) keeps the service: stopSelfResult then returns false.
+                if (stopSelfResult(stopId)) {
+                    notifJob?.cancel()
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    inForeground = false
+                }
+            }
+        }
     }
+
+    private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     override fun onDestroy() {
         notifJob?.cancel()
@@ -212,6 +227,7 @@ class RadiacodeService : LifecycleService() {
         /** Safety cap for the CPU wake lock (sessions are ~4 h). */
         const val MAX_SESSION_MS = 10 * 60 * 60 * 1000L
 
+        /** Throws (e.g. ForegroundServiceStartNotAllowedException) when not allowed from the current state. */
         fun start(context: Context, userVisible: Boolean) {
             context.startForegroundService(
                 Intent(context, RadiacodeService::class.java).putExtra(EXTRA_USER_VISIBLE, userVisible),
@@ -219,7 +235,12 @@ class RadiacodeService : LifecycleService() {
         }
 
         fun stop(context: Context) {
-            context.startService(Intent(context, RadiacodeService::class.java).setAction(ACTION_STOP))
+            try {
+                context.startService(Intent(context, RadiacodeService::class.java).setAction(ACTION_STOP))
+            } catch (e: IllegalStateException) {
+                // Background start not allowed (the service isn't running): stop the engine directly.
+                context.app.graph.engine.stopSurvey()
+            }
         }
     }
 }

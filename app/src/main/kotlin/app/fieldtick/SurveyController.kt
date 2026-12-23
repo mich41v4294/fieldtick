@@ -19,7 +19,11 @@ class SurveyController(private val app: FieldTickApp, private val engine: Survey
         RadiacodeService.start(app, userVisible = true)
     }
 
-    override fun stop() = RadiacodeService.stop(app)
+    override fun stop() {
+        // Also off for auto-resume: otherwise CompanionDeviceManager presence would restart the survey.
+        app.autoResume = false
+        RadiacodeService.stop(app)
+    }
 
     override fun releaseDetector() {
         app.autoResume = false
@@ -28,7 +32,11 @@ class SurveyController(private val app: FieldTickApp, private val engine: Survey
 
     override fun enableAudio() {
         // A visible start may also upgrade the service to the location type.
-        if (engine.isRunning) RadiacodeService.start(app, userVisible = true) else engine.enableAudio()
+        if (engine.isRunning) {
+            runCatching { RadiacodeService.start(app, userVisible = true) }.onFailure { engine.enableAudio() }
+        } else {
+            engine.enableAudio()
+        }
     }
 
     override fun scan(): Flow<FoundDevice> = RadiacodeScanner(app).scan()

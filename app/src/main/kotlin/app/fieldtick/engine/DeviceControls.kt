@@ -26,14 +26,19 @@ object DeviceControls {
         val doseRateLevel2MicroRH: Long,
     )
 
-    /** Clicks off, alarm sound + vibration on, dose-rate levels = NOTICE / WARNING thresholds. */
+    /**
+     * Clicks off, alarm sound + vibration on, dose-rate levels = the app's WARNING / DANGER thresholds.
+     * The detector's ALARM1/ALARM2 events are mirrored by `core:alarms` as WARNING/DANGER, so the device
+     * levels must be the app's WARNING/DANGER levels (writing NOTICE there would turn 1 µSv/h into a
+     * WARNING and 10 µSv/h into an unmutable DANGER).
+     */
     fun backupTarget(config: AlarmConfig): BackupAlarmTarget = BackupAlarmTarget(
         soundCtrl = CtrlBits.ALARMS_ONLY.toLong(),
         vibroCtrl = (CtrlBits.ALARMS_ONLY and CtrlBits.CLICKS.inv()).toLong(),
         soundOn = 1,
         vibroOn = 1,
-        doseRateLevel1MicroRH = Units.microSvHToMicroRH(config.doseRateNotice).roundToLong().coerceIn(1, MAX_LEVEL),
-        doseRateLevel2MicroRH = Units.microSvHToMicroRH(config.doseRateWarning).roundToLong().coerceIn(1, MAX_LEVEL),
+        doseRateLevel1MicroRH = Units.microSvHToMicroRH(config.doseRateWarning).roundToLong().coerceIn(1, MAX_LEVEL),
+        doseRateLevel2MicroRH = Units.microSvHToMicroRH(config.doseRateDanger).roundToLong().coerceIn(1, MAX_LEVEL),
     )
 
     /** Reads the sound/vibration/alarm registers; unreadable ones stay null (the read format is unverified). */
@@ -120,6 +125,6 @@ object DeviceControls {
 
     private fun hex(v: Long?) = v?.let { "0x" + it.toString(16) } ?: "?"
 
-    /** 10 mR/h: anything above is a misconfiguration. */
-    private const val MAX_LEVEL = 10_000_000L
+    /** 1 R/h (10 mSv/h), the top of the detector's range: anything above is a misconfiguration. */
+    private const val MAX_LEVEL = 1_000_000L
 }

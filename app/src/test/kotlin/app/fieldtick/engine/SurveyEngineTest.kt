@@ -19,6 +19,7 @@ import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.wearbridge.WatchAction
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -364,14 +365,14 @@ class SurveyEngineTest {
         assertThat(h.sim.registers[Vsfr.VIBRO_CTRL]!! and CtrlBits.CLICKS).isEqualTo(0)
         assertThat(h.sim.registers[Vsfr.SOUND_ON]).isEqualTo(1)
         assertThat(h.sim.registers[Vsfr.VIBRO_ON]).isEqualTo(1)
-        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(100)
-        assertThat(h.sim.registers[Vsfr.DR_LEV2_uR_h]).isEqualTo(1_000)
+        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(1_000)
+        assertThat(h.sim.registers[Vsfr.DR_LEV2_uR_h]).isEqualTo(10_000)
         assertThat(h.state.device?.alarmRegisters?.backupAlarmsWritten).isTrue()
 
         // Changing a threshold rewrites the level.
-        h.store.settings.value = AppSettings(alarm = AppSettings().alarm.copy(doseRateNotice = 0.5))
+        h.store.settings.value = AppSettings(alarm = AppSettings().alarm.copy(doseRateWarning = 5.0))
         h.advance(2_000)
-        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(50)
+        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(500)
 
         // Device controls.
         assertThat(h.engine.resetDeviceDose().isSuccess).isTrue()
@@ -433,11 +434,12 @@ class SurveyEngineTest {
         assertThat(rec.finished).isTrue()
         assertThat(h.audio.stopped).isEqualTo(1)
         assertThat(h.state.phase).isEqualTo(SurveyPhase.IDLE)
-        assertThat(h.watch.finals.single().link).isEqualTo(LinkState.DISCONNECTED)
+        assertThat(h.watch.finals).hasSize(1)
         assertThat(h.watch.finals.single().alarm).isEqualTo(AlarmLevel.NONE)
         val framesAfter = h.watch.frames.size
         h.advance(5_000)
         assertThat(h.watch.frames.size).isEqualTo(framesAfter)
+        assertThat(h.watch.frames.last().link).isEqualTo(LinkState.DISCONNECTED)
     }
 
     @Test
@@ -450,5 +452,54 @@ class SurveyEngineTest {
         h.advance(1_000)
         assertThat(h.store.recorders).hasSize(1)
         assertThat(h.state.recording.active).isTrue()
+    }
+
+    @Test
+    fun failedBulkReadDoesNotFakeAConnectionRestore() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(5_000)
+        h.transport.unplugged = true
+        h.advance(17_000)
+        assertThat(h.state.alarms.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        h.audio.alerts.clear()
+        val read = async { h.engine.readSpectrum() }
+        h.advance(12_000)
+        assertThat(read.await().isFailure).isTrue()
+        assertThat(h.state.alarms.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        assertThat(h.audio.alerts.map { it.kind }).doesNotContain(AlertKind.CONNECTION_RESTORED)
+    }
+
+    @Test
+    fun successfulBulkReadDoesNotRaiseNoData() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(30_000)
+        // A slow transport: the spectrum read holds the link long enough to starve polling.
+        repeat(3) {
+            assertThat(h.engine.readSpectrum().isSuccess).isTrue()
+            h.advance(1_000)
+        }
+        assertThat(h.state.alarms.of(AlarmKind.CONNECTION)).isNull()
+    }
+
+    @Test
+    fun stopThenImmediateStartIsNotClobbered() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(5_000)
+        h.engine.stopSurvey()
+        h.engine.startSurvey(Target.Simulator, userVisible = true)
+        h.advance(5_000)
+        assertThat(h.state.phase).isEqualTo(SurveyPhase.RUNNING)
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.audio.started).isEqualTo(2)
+        assertThat(h.audio.stopped).isEqualTo(1)
+        assertThat(h.audio.status.value.running).isTrue()
+        // The new survey's frames are the last word on the watch.
+        assertThat(h.watch.frames.last().link).isNotEqualTo(LinkState.DISCONNECTED)
+        assertThat(h.store.recorders).hasSize(2)
+        assertThat(h.store.recorders[0].finished).isTrue()
+        assertThat(h.store.recorders[1].finished).isFalse()
     }
 }

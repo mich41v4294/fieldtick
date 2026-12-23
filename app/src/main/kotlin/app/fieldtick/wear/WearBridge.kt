@@ -15,7 +15,6 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,17 +59,26 @@ class WearBridge(context: Context) : WatchPort {
         val now = SystemClock.elapsedRealtime()
         val maxAge = if (cachedNodes.isEmpty()) EMPTY_RECHECK_MS else NODE_CACHE_MS
         if (nodesFetchedAt != 0L && now - nodesFetchedAt < maxAge) return cachedNodes
+        var failed = false
         val found = try {
             val capable = withTimeoutOrNull(CALL_TIMEOUT_MS) {
                 capabilities.getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE).await().nodes.toList()
-            }.orEmpty()
-            capable.ifEmpty { withTimeoutOrNull(CALL_TIMEOUT_MS) { nodeClient.connectedNodes.await() }.orEmpty() }
+            }
+            if (capable == null) failed = true
+            capable.orEmpty().ifEmpty {
+                withTimeoutOrNull(CALL_TIMEOUT_MS) { nodeClient.connectedNodes.await() } ?: emptyList<Node>().also { failed = true }
+            }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            failed = true
             _status.update { it.copy(lastError = "Data Layer unavailable: ${e.message}") }
             emptyList()
         }
-        cachedNodes = found
-        nodesFetchedAt = now
+        // Never cache the result of a failed lookup: retry on the next send.
+        if (!failed || found.isNotEmpty()) {
+            cachedNodes = found
+            nodesFetchedAt = now
+        }
         _status.update { it.copy(nodes = found.map { n -> n.displayName }) }
         found
     }
@@ -82,6 +90,7 @@ class WearBridge(context: Context) : WatchPort {
             val r = try {
                 withTimeoutOrNull(CALL_TIMEOUT_MS) { messages.sendMessage(n.id, path, data).await() }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 _status.update { it.copy(lastError = "${n.displayName}: ${e.message}") }
                 null
             }
@@ -106,15 +115,6 @@ class WearBridge(context: Context) : WatchPort {
 
     override suspend fun sendAlarm(alarm: AlarmMessage): Boolean = sendAll(WearPaths.ALARM, alarm.encode())
 
-    override suspend fun sendFinal(frame: LiveFrame): Boolean {
-        repeat(FINAL_ATTEMPTS) { i ->
-            if (sendLive(frame)) return true
-            invalidateNodes()
-            if (i < FINAL_ATTEMPTS - 1) delay(FINAL_RETRY_MS)
-        }
-        return false
-    }
-
     /** Round-trip test: phone → watch "/ping", watch answers "/pong". */
     override suspend fun ping(): Long? {
         invalidateNodes()
@@ -135,8 +135,6 @@ class WearBridge(context: Context) : WatchPort {
         const val NODE_CACHE_MS = 30_000L
         const val EMPTY_RECHECK_MS = 5_000L
         const val REACHABLE_MS = 5_000L
-        const val FINAL_ATTEMPTS = 4
-        const val FINAL_RETRY_MS = 1_500L
         @Volatile internal var pongWaiter: CompletableDeferred<Unit>? = null
     }
 }

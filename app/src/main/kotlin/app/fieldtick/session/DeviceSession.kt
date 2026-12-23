@@ -22,6 +22,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -100,8 +102,9 @@ sealed interface DeviceUpdate {
  *   [FORCE_RECONNECT_MS] without real-time records (a link that polls fine but delivers nothing).
  *
  * Alarms are not raised here: the engine's `AlarmEngine` owns the connection-lost alarm, aged from the
- * last delivered sample. Bulk commands ([call] with `bulk = true`) block polling; [bulkActive] and
- * [lastBulkEndElapsed] let the engine exclude that time from the no-data age.
+ * last delivered sample. Bulk commands ([call] with `bulk = true`) block polling; [pausedMsSince] lets
+ * the engine exclude the time of *successful* bulk transfers from the no-data age (a failed one counts,
+ * so a link that dies during a spectrum read still alarms on time).
  */
 class DeviceSession(
     private val context: Context,
@@ -129,19 +132,44 @@ class DeviceSession(
     @Volatile private var generation = 0
     @Volatile private var client: RadiacodeClient? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
-    private var lastSampleElapsed: Long? = null
+    @Volatile private var lastSampleElapsed: Long? = null
     @Volatile private var capturedLines = 0
 
     private val bulkLock = Any()
-    private var bulkCount = 0
-    @Volatile private var bulkSince = 0L
+    /** Start times of bulk commands in progress. */
+    private val activeBulk = ArrayList<Long>()
+    /** Completed, successful bulk intervals (most recent last). */
+    private val pauses = ArrayDeque<LongArray>()
 
     /** True while a bulk command (spectrum, configuration) holds the link and polling is paused. */
-    val bulkActive: Boolean get() = bulkCount > 0 && clock.elapsedMs() - bulkSince < BULK_MAX_MS
+    val bulkActive: Boolean get() = synchronized(bulkLock) { activeBulk.isNotEmpty() }
 
-    /** Monotonic time the last bulk command finished (0 = never). */
-    @Volatile var lastBulkEndElapsed: Long = 0
-        private set
+    /**
+     * Milliseconds within `[since, now]` during which polling was paused by bulk commands: successful
+     * ones, plus the ones still running (each capped at [BULK_MAX_MS]). Overlaps are counted once.
+     */
+    fun pausedMsSince(since: Long, now: Long = clock.elapsedMs()): Long = synchronized(bulkLock) {
+        val iv = ArrayList<LongArray>(pauses.size + activeBulk.size)
+        pauses.forEach { iv += it }
+        activeBulk.forEach { st -> iv += longArrayOf(st, minOf(now, st + BULK_MAX_MS)) }
+        var total = 0L
+        var curStart = Long.MIN_VALUE
+        var curEnd = Long.MIN_VALUE
+        for (i in iv.sortedBy { it[0] }) {
+            val a = maxOf(i[0], since)
+            val b = minOf(i[1], now)
+            if (b <= a) continue
+            if (a > curEnd) {
+                if (curEnd > curStart) total += curEnd - curStart
+                curStart = a
+                curEnd = b
+            } else if (b > curEnd) {
+                curEnd = b
+            }
+        }
+        if (curEnd > curStart) total += curEnd - curStart
+        total
+    }
 
     init {
         captureDir?.mkdirs()
@@ -163,7 +191,8 @@ class DeviceSession(
         _state.value = SessionState(target = target, link = LinkState.CONNECTING, armedElapsed = clock.elapsedMs())
         job = scope.launch {
             // The detector accepts one connection: make sure the previous GATT is fully closed first.
-            previous?.cancelAndJoin()
+            // NonCancellable: if this run is itself replaced meanwhile, its successor still waits for the old GATT.
+            withContext(NonCancellable) { previous?.cancelAndJoin() }
             launch { runWatchdog(gen) }
             runLoop(target, gen)
         }
@@ -205,9 +234,12 @@ class DeviceSession(
      */
     suspend fun <T> call(name: String, bulk: Boolean = false, block: suspend (RadiacodeClient) -> T): T {
         val c = client ?: throw ProtocolException("$name: not connected")
-        if (bulk) synchronized(bulkLock) { if (bulkCount++ == 0) bulkSince = clock.elapsedMs() }
+        val started = clock.elapsedMs()
+        if (bulk) synchronized(bulkLock) { activeBulk += started }
+        var ok = false
         try {
             val r = block(c)
+            ok = true
             log("$name: ok")
             return r
         } catch (e: Exception) {
@@ -215,8 +247,11 @@ class DeviceSession(
             throw e
         } finally {
             if (bulk) synchronized(bulkLock) {
-                bulkCount = (bulkCount - 1).coerceAtLeast(0)
-                lastBulkEndElapsed = clock.elapsedMs()
+                activeBulk.remove(started)
+                if (ok) {
+                    pauses.addLast(longArrayOf(started, clock.elapsedMs()))
+                    while (pauses.size > 32) pauses.removeFirst()
+                }
             }
         }
     }
@@ -290,7 +325,8 @@ class DeviceSession(
                         try {
                             g.open(timeoutMs = if (useAuto) AUTOCONNECT_TIMEOUT_MS else 20_000, autoConnect = useAuto)
                         } catch (e: ProtocolException) {
-                            directFailures++
+                            // Two failed direct connects → one background connect → two direct again …
+                            directFailures = if (useAuto) 0 else directFailures + 1
                             throw e
                         }
                     }
@@ -321,10 +357,6 @@ class DeviceSession(
                 if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: ${e.message}")
                 updateIf(gen) { it.copy(lastError = e.message, link = LinkState.RECONNECTING) }
                 if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
-                // A handshake that fails right after GATT connected counts like a failed connect.
-                if (!handshakeDone && target is Target.Ble && gatt != null && e !is BluetoothOffException) {
-                    if (gatt.disconnected.isCompleted) directFailures = maxOf(directFailures, 1)
-                }
             } finally {
                 if (client === c) client = null
                 gatt?.close()
@@ -347,8 +379,8 @@ class DeviceSession(
             val started = clock.elapsedMs()
             if (gatt?.disconnected?.isCompleted == true) throw ProtocolException("link dropped")
             // Polls succeed but nothing arrives (device stuck, filter wedged): reconnect.
-            val lastData = maxOf(_state.value.lastDataElapsed, lastConnectedElapsed, lastBulkEndElapsed)
-            if (!bulkActive && started - lastData > FORCE_RECONNECT_MS) {
+            val lastData = maxOf(_state.value.lastDataElapsed, lastConnectedElapsed)
+            if (started - lastData - pausedMsSince(lastData, started) > FORCE_RECONNECT_MS) {
                 throw ProtocolException("no data for ${(started - lastData) / 1000} s, forcing reconnect")
             }
             try {
@@ -430,10 +462,10 @@ class DeviceSession(
         while (currentCoroutineContext().isActive && gen == generation) {
             delay(1_000)
             val now = clock.elapsedMs()
-            if (bulkActive) continue
             updateIf(gen) { s ->
-                val since = maxOf(s.lastDataElapsed, s.armedElapsed, lastBulkEndElapsed, lastConnectedElapsed)
-                if (s.link == LinkState.CONNECTED && now - since > NO_DATA_MS) s.copy(link = LinkState.NO_DATA) else s
+                val since = maxOf(s.lastDataElapsed, s.armedElapsed, lastConnectedElapsed)
+                val age = now - since - pausedMsSince(since, now)
+                if (s.link == LinkState.CONNECTED && age > NO_DATA_MS) s.copy(link = LinkState.NO_DATA) else s
             }
         }
     }

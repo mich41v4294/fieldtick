@@ -81,7 +81,10 @@ interface SurveyCommands : EngineCommands {
      */
     fun start(target: Target)
 
-    /** Ends the survey (keeps the remembered detector and auto-resume). */
+    /**
+     * Ends the survey. Keeps the remembered detector but turns auto-resume off (no automatic restart when
+     * the detector comes into range) until the next [start].
+     */
     fun stop()
 
     /** Ends the survey and disables auto-resume so the official RadiaCode app can connect. */

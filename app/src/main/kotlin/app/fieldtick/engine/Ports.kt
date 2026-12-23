@@ -75,9 +75,6 @@ interface WatchPort {
     suspend fun sendLive(frame: LiveFrame): Boolean
     suspend fun sendAlarm(alarm: AlarmMessage): Boolean
 
-    /** The session-ended frame: retried a few times so the watch disarms its guard. */
-    suspend fun sendFinal(frame: LiveFrame): Boolean
-
     suspend fun ping(): Long?
 }
 

@@ -363,7 +363,10 @@ class SurveyEngine(
             r.event(EventKinds.DISCONNECTED, payload = "{\"reason\":\"survey stopped\"}", wallMs = clock.wallMs())
             withContext(NonCancellable) {
                 try {
-                    r.finish()
+                    // Bounded: a wedged database must not hold the lifecycle lock (and block the next Start).
+                    if (withTimeoutOrNull(RECORDER_FINISH_TIMEOUT_MS) { r.finish() } == null) {
+                        log("recording finish timed out; the session is closed on the next app start")
+                    }
                 } catch (e: Exception) {
                     log("recording finish failed: ${e.message}")
                 }
@@ -484,7 +487,7 @@ class SurveyEngine(
 
     private fun onDeviceEvents(u: DeviceUpdate.Events) {
         for (e in u.events) {
-            AlarmRouting.deviceAlarm(e)?.let { pendingDeviceAlarms += it }
+            AlarmRouting.deviceAlarm(e)?.takeIf { AlarmRouting.shouldMirror(it.kind) }?.let { pendingDeviceAlarms += it }
             recorder?.event("device_event", AlarmLevel.NONE, "{\"code\":${e.code},\"name\":\"${e.kind?.name ?: "?"}\"}", u.wallMs)
         }
         if (pendingDeviceAlarms.isNotEmpty()) runAlarms(clock.elapsedMs())
@@ -757,8 +760,8 @@ class SurveyEngine(
             log("audio config failed: ${e.message}")
         }
         publishAudio()
-        val thresholdsChanged = old.alarm.doseRateWarning != s.alarm.doseRateWarning ||
-            old.alarm.doseRateDanger != s.alarm.doseRateDanger ||
+        val thresholdsChanged = old.alarm.doseRateNotice != s.alarm.doseRateNotice ||
+            old.alarm.doseRateWarning != s.alarm.doseRateWarning ||
             (!old.alarm.writeDeviceAlarms && s.alarm.writeDeviceAlarms)
         if (running && identity != null && s.alarm.writeDeviceAlarms && thresholdsChanged) post { writeDeviceAlarmsInternal() }
     }
@@ -1274,6 +1277,7 @@ class SurveyEngine(
         }
 
         const val WATCH_SEND_TIMEOUT_MS = 8_000L
+        const val RECORDER_FINISH_TIMEOUT_MS = 10_000L
         const val FINAL_FRAME_ATTEMPTS = 4
         const val FINAL_FRAME_RETRY_MS = 1_500L
 

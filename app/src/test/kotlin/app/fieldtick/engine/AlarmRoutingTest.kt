@@ -73,6 +73,14 @@ class AlarmRoutingTest {
     }
 
     @Test
+    fun deviceDoseRateLevelsAreNotMirrored() {
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM1)).isFalse()
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_ALARM2)).isFalse()
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.DOSE_RATE_OFFSCALE)).isTrue()
+        assertThat(AlarmRouting.shouldMirror(DeviceAlarmKind.BATTERY_EMPTY_ALARM)).isTrue()
+    }
+
+    @Test
     fun payloadIsJson() {
         val p = AlarmRouting.eventPayload(ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, Double.NaN))
         assertThat(p).isEqualTo("{\"kind\":\"DOSE_RATE\",\"type\":\"RAISED\",\"from\":\"NONE\"}")

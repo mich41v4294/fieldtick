@@ -365,14 +365,14 @@ class SurveyEngineTest {
         assertThat(h.sim.registers[Vsfr.VIBRO_CTRL]!! and CtrlBits.CLICKS).isEqualTo(0)
         assertThat(h.sim.registers[Vsfr.SOUND_ON]).isEqualTo(1)
         assertThat(h.sim.registers[Vsfr.VIBRO_ON]).isEqualTo(1)
-        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(1_000)
-        assertThat(h.sim.registers[Vsfr.DR_LEV2_uR_h]).isEqualTo(10_000)
+        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(100)
+        assertThat(h.sim.registers[Vsfr.DR_LEV2_uR_h]).isEqualTo(1_000)
         assertThat(h.state.device?.alarmRegisters?.backupAlarmsWritten).isTrue()
 
         // Changing a threshold rewrites the level.
-        h.store.settings.value = AppSettings(alarm = AppSettings().alarm.copy(doseRateWarning = 5.0))
+        h.store.settings.value = AppSettings(alarm = AppSettings().alarm.copy(doseRateNotice = 0.5))
         h.advance(2_000)
-        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(500)
+        assertThat(h.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(50)
 
         // Device controls.
         assertThat(h.engine.resetDeviceDose().isSuccess).isTrue()
@@ -475,12 +475,29 @@ class SurveyEngineTest {
         val h = Harness(this)
         h.start()
         h.advance(30_000)
-        // A slow transport: the spectrum read holds the link long enough to starve polling.
+        // A slow link: each spectrum read holds the client ~7 s, starving polling past the 5 s warning.
         repeat(3) {
+            h.transport.replyDelayMs = 7_000
             assertThat(h.engine.readSpectrum().isSuccess).isTrue()
+            h.transport.replyDelayMs = 0
+            assertThat(h.state.alarms.of(AlarmKind.CONNECTION)).isNull()
             h.advance(1_000)
         }
         assertThat(h.state.alarms.of(AlarmKind.CONNECTION)).isNull()
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+    }
+
+    @Test
+    fun deviceDoseRateAlarmIsNotMirroredOnTopOfTheAppLadder() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(5_000)
+        h.field.cps = 115.0 // ≈ 1.5 µSv/h: above the 1 µSv/h NOTICE written to the detector as DR_LEV1
+        h.advance(20_000)
+        assertThat(h.state.alarms.of(AlarmKind.DOSE_RATE)?.level).isEqualTo(AlarmLevel.NOTICE)
+        assertThat(h.state.alarms.of(AlarmKind.DEVICE_DOSE_RATE)).isNull()
+        assertThat(h.state.log.any { "DOSE_RATE_ALARM1" in it }).isTrue() // the detector did fire
+        assertThat(h.store.recorders.single().events.map { it.first }).contains("device_event")
     }
 
     @Test

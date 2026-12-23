@@ -27,18 +27,18 @@ object DeviceControls {
     )
 
     /**
-     * Clicks off, alarm sound + vibration on, dose-rate levels = the app's WARNING / DANGER thresholds.
-     * The detector's ALARM1/ALARM2 events are mirrored by `core:alarms` as WARNING/DANGER, so the device
-     * levels must be the app's WARNING/DANGER levels (writing NOTICE there would turn 1 µSv/h into a
-     * WARNING and 10 µSv/h into an unmutable DANGER).
+     * Clicks off, alarm sound + vibration on, dose-rate levels = the app's NOTICE / WARNING thresholds, so a
+     * detector whose phone link died still beeps at the first safety level. (The engine does not mirror the
+     * resulting DOSE_RATE_ALARM1/2 events: its own ladder covers the same thresholds, and `core:alarms` would
+     * map them one level too high.)
      */
     fun backupTarget(config: AlarmConfig): BackupAlarmTarget = BackupAlarmTarget(
         soundCtrl = CtrlBits.ALARMS_ONLY.toLong(),
         vibroCtrl = (CtrlBits.ALARMS_ONLY and CtrlBits.CLICKS.inv()).toLong(),
         soundOn = 1,
         vibroOn = 1,
-        doseRateLevel1MicroRH = Units.microSvHToMicroRH(config.doseRateWarning).roundToLong().coerceIn(1, MAX_LEVEL),
-        doseRateLevel2MicroRH = Units.microSvHToMicroRH(config.doseRateDanger).roundToLong().coerceIn(1, MAX_LEVEL),
+        doseRateLevel1MicroRH = Units.microSvHToMicroRH(config.doseRateNotice).roundToLong().coerceIn(1, MAX_LEVEL),
+        doseRateLevel2MicroRH = Units.microSvHToMicroRH(config.doseRateWarning).roundToLong().coerceIn(1, MAX_LEVEL),
     )
 
     /** Reads the sound/vibration/alarm registers; unreadable ones stay null (the read format is unverified). */

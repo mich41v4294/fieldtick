@@ -127,7 +127,10 @@ class FakeBattery : PhoneBatteryPort {
 /** A transport that can be "unplugged": requests vanish (no reply), like a detector out of range. */
 class PausableTransport(private val inner: RadiacodeTransport) : RadiacodeTransport {
     @Volatile var unplugged = false
+    /** Delays every request this long (a slow link): a bulk read then starves polling. */
+    @Volatile var replyDelayMs = 0L
     override suspend fun write(chunk: ByteArray) {
+        if (replyDelayMs > 0) kotlinx.coroutines.delay(replyDelayMs)
         if (!unplugged) inner.write(chunk)
     }
     override fun setNotificationHandler(handler: (ByteArray) -> Unit) = inner.setNotificationHandler(handler)

@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import app.fieldtick.ble.FoundDevice
 import app.fieldtick.companion.DetectorCompanion
 import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.service.RadiacodeService
 import app.fieldtick.session.Target
 import app.fieldtick.ui.LiveActions
 import app.fieldtick.ui.LiveScreen
@@ -110,11 +111,22 @@ class MainActivity : ComponentActivity() {
                 LiveScreen(state, scanning, found, actions)
             }
         }
+        if (savedInstanceState == null) handleIntent(intent)
         // Resume the remembered detector automatically (not after the user released it, not on rotation).
         val saved = commands.savedTarget()
         if (savedInstanceState == null && app.autoResume && saved != null && required.all(::granted)) {
             commands.start(saved)
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** "Enable audio" from the survey notification: the activity is visible now, so audio may start. */
+    private fun handleIntent(intent: android.content.Intent?) {
+        if (intent?.action == RadiacodeService.ACTION_ENABLE_AUDIO) commands.enableAudio()
     }
 
     /** Doze/app-standby would otherwise throttle the session with the screen off for hours. */

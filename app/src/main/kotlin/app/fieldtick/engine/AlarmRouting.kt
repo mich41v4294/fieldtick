@@ -81,6 +81,15 @@ object AlarmRouting {
         return DeviceAlarmEvent(kind, value)
     }
 
+    /**
+     * Device alarms the engine mirrors. DOSE_RATE_ALARM1/2 fire at the levels the app wrote (its own NOTICE /
+     * WARNING thresholds) and only arrive over a live link, where the app's DOSE_RATE ladder already covers
+     * them — mirroring them would raise a duplicate alarm one level too high (core:alarms maps them to
+     * WARNING / DANGER). Off-scale, dose, count-rate, temperature and battery alarms are mirrored.
+     */
+    fun shouldMirror(kind: DeviceAlarmKind): Boolean =
+        kind != DeviceAlarmKind.DOSE_RATE_ALARM1 && kind != DeviceAlarmKind.DOSE_RATE_ALARM2
+
     /** Session event payload (small JSON) for the recorder. */
     fun eventPayload(e: AlarmEvent): String = buildString {
         append("{\"kind\":\"").append(e.kind.name).append('"')

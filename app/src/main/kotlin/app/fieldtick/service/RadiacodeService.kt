@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.FieldTickApp
+import app.fieldtick.MainActivity
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.engine.SurveyState
@@ -56,12 +57,6 @@ class RadiacodeService : LifecycleService() {
             }
             ACTION_ACK -> {
                 engine.acknowledgeAlarms()
-                if (!inForeground) stopSelf()
-                return if (inForeground) START_STICKY else START_NOT_STICKY
-            }
-            ACTION_ENABLE_AUDIO -> {
-                // A tap on the notification action is a user action: audio may start.
-                engine.enableAudio()
                 if (!inForeground) stopSelf()
                 return if (inForeground) START_STICKY else START_NOT_STICKY
             }
@@ -204,8 +199,13 @@ class RadiacodeService : LifecycleService() {
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
             .addAction(0, "Stop", stop)
         if (s.audio.backgroundAudioBlocked) {
-            val enable = PendingIntent.getService(
-                this, 3, Intent(this, RadiacodeService::class.java).setAction(ACTION_ENABLE_AUDIO), PendingIntent.FLAG_IMMUTABLE,
+            // Via the activity: audio (and the location FGS type) may only start from a visible context.
+            val enable = PendingIntent.getActivity(
+                this, 3,
+                Intent(this, MainActivity::class.java)
+                    .setAction(ACTION_ENABLE_AUDIO)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE,
             )
             b.addAction(0, "Enable audio", enable)
         }
@@ -221,6 +221,7 @@ class RadiacodeService : LifecycleService() {
         const val NOTIF_ID = 1
         const val ACTION_STOP = "app.fieldtick.STOP"
         const val ACTION_ACK = "app.fieldtick.ACK_ALARMS"
+        /** Activity action (from the notification): enable audio for a background-started survey. */
         const val ACTION_ENABLE_AUDIO = "app.fieldtick.ENABLE_AUDIO"
         /** The start comes from a visible activity or a user action (location type + audio allowed). */
         const val EXTRA_USER_VISIBLE = "app.fieldtick.USER_VISIBLE"

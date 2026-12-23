@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_bundle_summary">If the connection misbehaves in the field, export a debug bundle (log, counters, captures, settings without personal data) and attach it to a bug report.</string>
+    <string name="diag_bundle">Export debug bundle</string>
+    <string name="diag_records_header">Received records</string>
+    <string name="diag_records_by_type">By record type</string>
+    <string name="diag_records_empty">Nothing received yet</string>
+    <string name="diag_packet_rate">Packet rate</string>
+    <string name="diag_captures_header">Raw captures</string>
+    <string name="diag_captures_footer">Captures contain raw detector data only, no location.</string>
+    <string name="diag_capture">Capture raw data</string>
+    <string name="diag_capture_summary">Saves every data buffer to a file for protocol debugging</string>
+    <string name="diag_share_capture">Share %1$s</string>
+    <string name="diag_export_capture">Export %1$s</string>
+    <string name="diag_developer_header">Developer</string>
+    <string name="diag_developer">Developer options</string>
+    <string name="diag_developer_summary">Show tools for testing without a detector</string>
+    <string name="diag_simulator">Simulated detector</string>
+    <string name="diag_simulator_summary">A fake RC-110 with random counts and scripted hotspots. Readings are not real!</string>
+    <string name="diag_log_header">Connection log</string>
+    <string name="diag_log_filter">Filter log</string>
+    <string name="diag_log_count">Lines: %1$d/%2$d · newest first</string>
+    <string name="diag_log_clear">Clear</string>
+    <string name="diag_log_empty">The log is empty</string>
+    <string name="diag_log_no_match">No lines match the filter</string>
+    <string name="diag_level_all">All</string>
+    <string name="diag_level_info">Info+</string>
+    <string name="diag_level_warn">Warnings+</string>
+    <string name="diag_level_error">Errors</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">O aplikácii</string>
+    <string name="about_version">Verzia %1$s (%2$d)</string>
+    <string name="about_body">Neoficiálna open-source aplikácia pre detektory RadiaCode. Nie je nijako spojená so spoločnosťou RadiaCode / Scan-Electronics ani ňou schválená.</string>
+    <string name="about_safety_summary">Necertifikovaná dozimetria; práca s minerálmi U/Th; ohľaduplnosť k lokalitám</string>
+    <string name="about_licenses_header">Open-source licencie &amp; zdroje dát</string>
+    <string name="about_licenses_footer">Mapové dáta a snímky sa používajú v súlade s ich licenciami; autorstvo je na mape vždy uvedené.</string>
+    <string name="about_open_link">Otvoriť web</string>
+</resources>

@@ -1,0 +1,197 @@
+package app.fieldtick.settings.screenshots
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onFirst
+import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.DisplayConfig
+import app.fieldtick.settings.BackupUiState
+import app.fieldtick.settings.NoAboutActions
+import app.fieldtick.settings.NoDeviceActions
+import app.fieldtick.settings.NoDiagnosticsActions
+import app.fieldtick.settings.NoPermissionsActions
+import app.fieldtick.settings.NoSettingsActions
+import app.fieldtick.settings.WatchLinkStatus
+import app.fieldtick.settings.WatchLinkUiState
+import app.fieldtick.settings.ui.AboutScreen
+import app.fieldtick.settings.ui.AlarmsSettingsScreen
+import app.fieldtick.settings.ui.BackupSettingsScreen
+import app.fieldtick.settings.ui.DeviceScreen
+import app.fieldtick.settings.ui.DiagnosticsScreen
+import app.fieldtick.settings.ui.DisplaySettingsScreen
+import app.fieldtick.settings.ui.MapSettingsScreen
+import app.fieldtick.settings.ui.PermissionsScreen
+import app.fieldtick.settings.ui.SafetyScreen
+import app.fieldtick.settings.ui.SettingsScreen
+import app.fieldtick.settings.ui.SharingSettingsScreen
+import app.fieldtick.settings.ui.SoundSettingsScreen
+import app.fieldtick.settings.ui.WatchSettingsScreen
+import app.fieldtick.settings.ui.WelcomeScreen
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val TALL = "w400dp-h2000dp-xhdpi"
+private const val VERY_TALL = "w400dp-h3000dp-xhdpi"
+private const val ROOT = "w400dp-h1200dp-xhdpi"
+private const val PHONE = "w412dp-h915dp-xhdpi"
+
+/**
+ * Screenshot tests for every screen and key states. Record with
+ * `./gradlew :feature:settings:testDebugUnitTest -Proborazzi.test.record=true`.
+ * Curated shots go to feature/settings/screenshots/, the rest to build/outputs/roborazzi/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = TALL)
+class SettingsScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+
+    // --- Root -------------------------------------------------------------------------------
+    @Config(qualifiers = ROOT)
+    @Test fun root_en() = rule.shoot("settings_root_en", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "cs-$ROOT")
+    @Test fun root_cs() = rule.shoot("settings_root_cs", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "sk-$TALL")
+    @Test fun root_sk() = rule.shoot("settings_root_sk") { SettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "w360dp-h1500dp-xhdpi")
+    @Test fun root_dark_narrow() = rule.shoot("settings_root_dark_360", dark = true) { SettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "w400dp-h1450dp-xhdpi")
+    @Test fun root_sunlight_glove_largefont() = rule.shoot("settings_root_sunlight_glove_font130", curated = true, sunlight = true, glove = true, fontScale = 1.3f) {
+        SettingsScreen(Samples.settings.copy(settings = AppSettings(display = DisplayConfig(gloveMode = true, sunlightMode = true))), NoSettingsActions)
+    }
+
+    // --- Alarms -----------------------------------------------------------------------------
+    @Config(qualifiers = "w400dp-h3300dp-xhdpi")
+    @Test fun alarms_en() = rule.shoot("alarms_en", curated = true) { AlarmsSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "cs-w400dp-h3300dp-xhdpi")
+    @Test fun alarms_cs() = rule.shoot("alarms_cs", curated = true) { AlarmsSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_invalid_nsv() = rule.shoot("alarms_invalid_nsv") {
+        val s = Samples.settings.copy(
+            settings = AppSettings(
+                alarm = AlarmConfig(doseRateNotice = 5.0, doseRateWarning = 2.0, hotspotSigma = 2.5),
+                display = DisplayConfig(doseRateUnit = app.fieldtick.model.DoseRateUnit.NANO_SV_H),
+            ),
+        )
+        AlarmsSettingsScreen(s, NoSettingsActions)
+    }
+
+    @Config(qualifiers = PHONE)
+    @Test fun alarms_edit_dialog_cs() = rule.shoot("alarms_edit_dialog", dialog = true, before = {
+        mainClock.autoAdvance = false
+        onNode(androidx.compose.ui.test.hasContentDescription("Edit Notice")).performClick()
+        repeat(5) {
+            mainClock.advanceTimeBy(200)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        }
+    }) { AlarmsSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    // --- Sound ------------------------------------------------------------------------------
+    @Config(qualifiers = VERY_TALL)
+    @Test fun sound_en() = rule.shoot("sound_en", curated = true) { SoundSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "cs-$VERY_TALL")
+    @Test fun sound_cs() = rule.shoot("sound_cs") { SoundSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun sound_language_dialog() = rule.shoot("sound_language_dialog", dialog = true, before = {
+        clickAfterScroll(this, "Language")
+    }) { SoundSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    // --- Display / map / sharing -------------------------------------------------------------
+    @Test fun display_dark() = rule.shoot("display_dark_en", curated = true, dark = true) { DisplaySettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun display_cs() = rule.shoot("display_cs") { DisplaySettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Test fun map_en() = rule.shoot("map_en") { MapSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun sharing_cs() = rule.shoot("sharing_cs") { SharingSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Test fun sharing_en() = rule.shoot("sharing_en") { SharingSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    // --- Watch ------------------------------------------------------------------------------
+    @Test fun watch_en() = rule.shoot("watch_en", curated = true) { WatchSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun watch_unavailable_cs() = rule.shoot("watch_unavailable_cs") {
+        WatchSettingsScreen(Samples.settings.copy(watch = WatchLinkUiState(WatchLinkStatus.APP_NOT_INSTALLED, "Example Watch")), NoSettingsActions)
+    }
+
+    // --- Backup -----------------------------------------------------------------------------
+    @Test fun backup_en() = rule.shoot("backup_en", curated = true) { BackupSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Test fun backup_not_configured() = rule.shoot("backup_not_configured") {
+        BackupSettingsScreen(Samples.settings.copy(backup = BackupUiState()), NoSettingsActions)
+    }
+
+    @Config(qualifiers = PHONE)
+    @Test fun backup_restore_confirm() = rule.shoot("backup_restore_confirm", dialog = true, before = {
+        onAllRestoreButtons(this)
+    }) { BackupSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    // --- Device -----------------------------------------------------------------------------
+    @Config(qualifiers = VERY_TALL)
+    @Test fun device_en() = rule.shoot("device_en", curated = true) { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    @Config(qualifiers = "cs-$VERY_TALL")
+    @Test fun device_cs() = rule.shoot("device_cs") { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    @Config(qualifiers = "cs-$PHONE")
+    @Test fun device_pairing_cs() = rule.shoot("device_pairing_cs", curated = true) { DeviceScreen(Samples.devicePairing, NoDeviceActions) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun device_reset_confirm() = rule.shoot("device_reset_dose_confirm", dialog = true, before = {
+        clickAfterScroll(this, "Reset accumulated dose")
+    }) { DeviceScreen(Samples.device, NoDeviceActions) }
+
+    // --- Diagnostics ------------------------------------------------------------------------
+    @Config(qualifiers = VERY_TALL)
+    @Test fun diagnostics_en() = rule.shoot("diagnostics_en", curated = true) { DiagnosticsScreen(Samples.diagnostics, NoDiagnosticsActions) }
+
+    // --- Onboarding -------------------------------------------------------------------------
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun setup_cs() = rule.shoot("setup_cs", curated = true) {
+        PermissionsScreen(Samples.permissions, NoPermissionsActions, showBack = false, onContinue = {})
+    }
+
+    @Test fun setup_en() = rule.shoot("setup_en") {
+        PermissionsScreen(Samples.permissions, NoPermissionsActions, showBack = false, onContinue = {})
+    }
+
+    @Test fun safety_en() = rule.shoot("safety_en", curated = true) { SafetyScreen(onAccept = {}) }
+
+    @Config(qualifiers = "sk-$TALL")
+    @Test fun safety_sk() = rule.shoot("safety_sk") { SafetyScreen(onAccept = {}) }
+
+    @Config(qualifiers = PHONE)
+    @Test fun welcome_en() = rule.shoot("welcome_en", curated = true) { WelcomeScreen(onNext = {}) }
+
+    // --- About ------------------------------------------------------------------------------
+    @Config(qualifiers = VERY_TALL)
+    @Test fun about_en() = rule.shoot("about_en") { AboutScreen(Samples.about, NoAboutActions) }
+}
+
+private fun onAllRestoreButtons(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule) {
+    rule.onAllNodes(androidx.compose.ui.test.hasText("Restore")).onFirst().performClick()
+}
+
+private fun clickAfterScroll(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule, text: String) {
+    rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+        .performScrollToNode(androidx.compose.ui.test.hasText(text))
+    rule.onNodeWithText(text).performClick()
+}

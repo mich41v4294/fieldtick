@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_title">Diagnostika</string>
+    <string name="diag_bundle_summary">Ak spojenie v teréne zlyháva, exportuj ladiaci balík (log, počítadlá, zachytené dáta, nastavenia bez osobných údajov) a prilož ho k hláseniu chyby.</string>
+    <string name="diag_bundle">Exportovať ladiaci balík</string>
+    <string name="diag_records_header">Prijaté záznamy</string>
+    <string name="diag_records_by_type">Podľa typu záznamu</string>
+    <string name="diag_records_empty">Zatiaľ nič neprišlo</string>
+    <string name="diag_packet_rate">Rýchlosť paketov</string>
+    <string name="diag_captures_header">Zachytené surové dáta</string>
+    <string name="diag_captures_footer">Zachytené dáta obsahujú len surové údaje z detektora, žiadnu polohu.</string>
+    <string name="diag_capture">Zachytávať surové dáta</string>
+    <string name="diag_capture_summary">Ukladá každý dátový buffer do súboru na ladenie protokolu</string>
+    <string name="diag_share_capture">Zdieľať %1$s</string>
+    <string name="diag_export_capture">Exportovať %1$s</string>
+    <string name="diag_developer_header">Pre vývojárov</string>
+    <string name="diag_developer">Možnosti pre vývojárov</string>
+    <string name="diag_developer_summary">Zobrazí nástroje na testovanie bez detektora</string>
+    <string name="diag_simulator">Simulovaný detektor</string>
+    <string name="diag_simulator_summary">Falošný RC-110 s náhodnými impulzmi a skriptovanými anomáliami. Hodnoty nie sú skutočné!</string>
+    <string name="diag_log_header">Log spojenia</string>
+    <string name="diag_log_filter">Filtrovať log</string>
+    <string name="diag_log_count">Riadky: %1$d/%2$d · najnovšie hore</string>
+    <string name="diag_log_clear">Vymazať</string>
+    <string name="diag_log_empty">Log je prázdny</string>
+    <string name="diag_log_no_match">Filtru nezodpovedajú žiadne riadky</string>
+    <string name="diag_level_all">Všetko</string>
+    <string name="diag_level_info">Info+</string>
+    <string name="diag_level_warn">Varovania+</string>
+    <string name="diag_level_error">Chyby</string>
+</resources>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_title">Zvuk a hlásenia</string>
+    <string name="sound_mode_header">Zvuk v slúchadlách</string>
+    <string name="sound_mode_footer">Bluetooth slúchadlá pridávajú oneskorenie asi 0,2 s. Prechádzaj pomalšie ako zhruba 1 m/s, aby zvuk stíhal tyč.</string>
+    <string name="sound_audition">Prehrať ukážku: %1$s</string>
+    <string name="sound_mode_mixed">Zmiešaný</string>
+    <string name="sound_mode_mixed_desc">Jemné cvakanie a stúpajúci tón pri anomáliách</string>
+    <string name="sound_mode_geiger">Geigerovo cvakanie</string>
+    <string name="sound_mode_geiger_desc">Jedno cvaknutie na impulz, pri vysokých početnostiach preriedené, aby sa dalo sledovať</string>
+    <string name="sound_mode_vario">Variometer</string>
+    <string name="sound_mode_vario_desc">Rýchlosť a výška pípania stúpajú so σ nad pozadím, „prihorieva / ochladzuje sa“ podľa sluchu</string>
+    <string name="sound_mode_anomaly">Len anomálie</string>
+    <string name="sound_mode_anomaly_desc">Ticho až do výraznej anomálie, potom stúpajúce cvrlikanie</string>
+    <string name="sound_mode_off">Vypnuté</string>
+    <string name="sound_mode_off_desc">Žiadne cvakanie. Alarmy a hlásenia zaznejú ďalej</string>
+    <string name="sound_volume">Hlasitosť cvakania</string>
+    <string name="sound_volume_summary">Vzhľadom na hlasitosť médií. Mieša sa s hudbou.</string>
+
+    <string name="sound_announce_header">Hlasové hlásenia</string>
+    <string name="sound_announce_enabled">Pravidelne hlásiť hodnoty</string>
+    <string name="sound_announce_enabled_summary">Hudba sa počas hovorenia na chvíľu stíši</string>
+    <string name="sound_announce_interval">Interval</string>
+    <string name="sound_announce_min_change">Len pri zmene o</string>
+    <string name="sound_announce_min_change_summary">Hlásenie sa vynechá, ak sa hodnota od posledného takmer nezmenila</string>
+    <string name="sound_announce_always">Vždy</string>
+    <string name="sound_announce_items">Čo hlásiť</string>
+    <string name="sound_announce_items_summary">Stručne a číslom napred, napr. „0,25 mikrosievertu, 3-krát pozadie, stúpa“.</string>
+    <string name="announce_dose_rate">Dávkový príkon</string>
+    <string name="announce_cps">Početnosť impulzov</string>
+    <string name="announce_background_ratio">× pozadie</string>
+    <string name="announce_trend">Stúpa / klesá</string>
+    <string name="announce_session_dose">Dávka za meranie</string>
+
+    <string name="sound_handsfree_header">Bez rúk</string>
+    <string name="sound_headset_button">Ťuknutie na slúchadlá hlási hodnotu</string>
+    <string name="sound_headset_button_summary">Ťuknutie prehrať/pozastaviť na slúchadlách prečíta aktuálnu hodnotu. Počas merania toto ťuknutie nedostanú hudobné prehrávače.</string>
+    <string name="sound_phone_speaker">Alarmy aj z reproduktora telefónu</string>
+    <string name="sound_phone_speaker_summary">Hlasitosťou alarmu, keby boli slúchadlá vybraté alebo odpojené</string>
+
+    <string name="tts_header">Hlas</string>
+    <string name="tts_error_title">Hlasový výstup nefunguje</string>
+    <string name="tts_engine">Hlasový modul</string>
+    <string name="tts_engine_default">Predvolený v telefóne</string>
+    <string name="tts_language">Jazyk</string>
+    <string name="tts_language_default">Jazyk telefónu (inak angličtina)</string>
+    <string name="tts_language_unavailable_fallback">%1$s nie je k dispozícii, používa sa %2$s</string>
+    <string name="tts_language_needs_download">Hlasové dáta je potrebné stiahnuť</string>
+    <string name="tts_language_not_installed">V tomto module nie je nainštalované</string>
+    <string name="tts_rate">Rýchlosť reči</string>
+    <string name="tts_test">Vyskúšať hlas</string>
+    <string name="tts_test_summary">Vypočuj si ukážku hlásenia</string>
+    <string name="tts_system_settings">Systémové nastavenia</string>
+    <string name="tts_rhvoice_title">Česká alebo slovenská reč</string>
+    <string name="tts_rhvoice_body">Tvoj hlasový modul nemá český ani slovenský hlas. Nainštaluj si z F-Droid bezplatný modul RHVoice, pridaj v ňom český alebo slovenský hlas a potom ho vyber tu. Dovtedy budú hlásenia po anglicky.</string>
+    <string name="tts_rhvoice_open">Otvoriť RHVoice na F-Droid</string>
+
+    <string name="unit_seconds_short">%1$d s</string>
+    <string name="unit_minutes_short">%1$d min</string>
+</resources>

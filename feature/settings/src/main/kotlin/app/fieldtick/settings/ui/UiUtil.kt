@@ -1,0 +1,44 @@
+package app.fieldtick.settings.ui
+
+import android.text.format.DateUtils
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import app.fieldtick.settings.R
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * "Now" used for relative times ("5 min ago"). The host may provide a ticking value; tests pin
+ * it for reproducible screenshots.
+ */
+val LocalNowWallMs = compositionLocalOf<Long?> { null }
+
+@Composable
+@ReadOnlyComposable
+internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
+
+@Composable
+internal fun nowWallMs(): Long = LocalNowWallMs.current ?: System.currentTimeMillis()
+
+/** "5 minutes ago", "yesterday" … in the current locale. */
+@Composable
+internal fun relativeTime(wallMs: Long): String {
+    val now = nowWallMs()
+    if (kotlin.math.abs(now - wallMs) < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.time_just_now)
+    return DateUtils.getRelativeTimeSpanString(wallMs, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+}
+
+/** Medium date + short time in the current locale. */
+@Composable
+internal fun dateTime(wallMs: Long): String {
+    val locale = currentLocale()
+    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(wallMs))
+}
+
+/** Time of day with seconds for log lines. */
+internal fun logTime(wallMs: Long, locale: Locale): String =
+    java.text.SimpleDateFormat("HH:mm:ss.SSS", locale).format(Date(wallMs))

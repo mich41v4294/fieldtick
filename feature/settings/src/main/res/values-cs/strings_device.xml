@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_title">Detektor</string>
+    <string name="device_simulated">simulátor</string>
+    <string name="device_charging">nabíjí se</string>
+    <string name="device_locator">Najít detektor</string>
+    <string name="device_sync_time">Synchronizovat čas</string>
+    <string name="device_working">Probíhá…</string>
+
+    <string name="device_pair_title">Spáruj svůj RadiaCode</string>
+    <string name="device_pair_body">Zapni detektor a drž ho blízko telefonu. Nejdřív zavři oficiální aplikaci RadiaCode: detektor přijme jen jedno spojení.</string>
+    <string name="device_scanning">Hledání detektorů…</string>
+    <string name="device_scan">Hledat</string>
+    <string name="device_stop_scan">Zastavit</string>
+    <string name="device_use_simulator">Vyzkoušet simulátor</string>
+    <string name="device_found_header">Nalezeno v okolí</string>
+    <string name="device_connect">Připojit</string>
+    <string name="device_cdm_title">Nech Android probouzet FieldTick</string>
+    <string name="device_cdm_body">Spárování jako doprovodné zařízení umožní systému spustit FieldTick, když se detektor dostane do dosahu, a zabrání jeho ukončení v kapse. Android zobrazí vlastní potvrzení.</string>
+    <string name="device_cdm_action">Nastavit</string>
+
+    <string name="device_link_header">Kvalita spojení</string>
+    <string name="device_rssi">Síla signálu</string>
+    <string name="device_rssi_value">%1$d dBm</string>
+    <string name="device_rssi_unknown">Zatím neměřeno</string>
+    <string name="signal_excellent">Výborný</string>
+    <string name="signal_good">Dobrý</string>
+    <string name="signal_fair">Průměrný, dej telefon blíž</string>
+    <string name="signal_weak">Slabý, počítej s výpadky</string>
+    <string name="device_reconnects">Opětovná připojení</string>
+    <string name="device_reconnects_summary">Během tohoto měření</string>
+    <string name="device_incomplete">Neúplné buffery</string>
+    <string name="device_incomplete_summary">Datové pakety useknuté rádiovým spojením</string>
+    <string name="device_last_data">Poslední údaj</string>
+
+    <string name="device_display_header">Displej detektoru</string>
+    <string name="device_readback_footer">Hodnoty se čtou zpět z detektoru, takže ukazují, co skutečně používá.</string>
+    <string name="device_brightness">Jas</string>
+    <string name="device_display_off">Displej se vypne po</string>
+
+    <string name="device_sound_header">Zvuk a vibrace detektoru</string>
+    <string name="device_sound">Zvuk detektoru</string>
+    <string name="device_vibration">Vibrace detektoru</string>
+    <string name="device_not_read">Zatím nenačteno</string>
+    <string name="device_masks">Co spouští pípání nebo vibrace</string>
+    <string name="device_masks_sound">Zvuk: %1$s</string>
+    <string name="device_masks_vibration">Vibrace: %1$s</string>
+    <string name="device_masks_alarms_only">jen alarmy</string>
+    <string name="device_masks_nothing">nic</string>
+    <string name="device_masks_ok">✓ Doporučeno: cvakání vypnuto, alarmy zapnuty</string>
+    <string name="device_masks_apply">Vypnout cvakání, nechat alarmy</string>
+    <string name="device_signal_clicks">cvakání</string>
+    <string name="device_signal_buttons">pípání tlačítek</string>
+    <string name="device_signal_all_alarms">všechny alarmy</string>
+    <string name="device_signal_some_alarms">alarmy %1$d/%2$d</string>
+    <string name="device_signal_no_alarms">žádné alarmy</string>
+    <string name="device_read_settings">Znovu načíst nastavení</string>
+    <string name="device_read_settings_summary">Obnoví hodnoty výše z detektoru</string>
+
+    <string name="device_reset_header">Vynulování</string>
+    <string name="device_reset">Vynulovat</string>
+    <string name="device_reset_dose">Vynulovat nasbíranou dávku</string>
+    <string name="device_reset_dose_summary">Počítadlo dávky v detektoru začne znovu od nuly</string>
+    <string name="device_reset_dose_q">Vynulovat dávku?</string>
+    <string name="device_reset_dose_text">Nasbíraná dávka uložená v detektoru se nastaví na nulu. Měření už zaznamenaná ve FieldTick to neovlivní.</string>
+    <string name="device_reset_spectrum">Vynulovat spektrum</string>
+    <string name="device_reset_spectrum_summary">Začne sbírat nové spektrum</string>
+    <string name="device_reset_spectrum_q">Vynulovat spektrum?</string>
+    <string name="device_reset_spectrum_text">Spektrum nasbírané v detektoru se smaže. Pokud ho potřebuješ, nejdřív si ulož snímek.</string>
+
+    <string name="device_identity_header">O tomto detektoru</string>
+    <string name="device_model">Model</string>
+    <string name="device_serial">Sériové číslo</string>
+    <string name="device_firmware">Firmware</string>
+    <string name="device_bootloader">Zavaděč</string>
+    <string name="device_config_source">Rozložení dat</string>
+    <string name="device_config_source_summary">Odkud bylo načteno rozložení záznamů</string>
+    <string name="device_address">Adresa Bluetooth</string>
+
+    <string name="device_connection_header">Spojení</string>
+    <string name="device_release">Uvolnit detektor</string>
+    <string name="device_release_summary">Odpojí se, aby se mohla připojit oficiální aplikace RadiaCode</string>
+    <string name="device_release_q">Uvolnit detektor?</string>
+    <string name="device_release_text">FieldTick se odpojí a zůstane odpojený, dokud neklepneš na Znovu připojit. Do té doby nebudou chodit žádné alarmy z telefonu ani hodinek; vlastní alarmy detektoru fungují dál.</string>
+    <string name="device_reconnect">Znovu připojit</string>
+    <string name="device_reconnect_summary">Znovu se připojí k tomuto detektoru</string>
+    <string name="device_forget">Zapomenout detektor</string>
+    <string name="device_forget_summary">Odebere ho z FieldTick; budeš ho muset znovu spárovat</string>
+    <string name="device_forget_q">Zapomenout tento detektor?</string>
+    <string name="device_forget_text">FieldTick se odpojí a zapomene detektor i jeho změřené pozadí. Zaznamenaná měření zůstanou.</string>
+</resources>

@@ -1,0 +1,164 @@
+package app.fieldtick.settings
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.HeroValue
+import app.fieldtick.model.SoundMode
+import app.fieldtick.settings.components.SettingsPreviewTheme
+import app.fieldtick.settings.ui.AlarmsSettingsScreen
+import app.fieldtick.settings.ui.DeviceScreen
+import app.fieldtick.settings.ui.DisplaySettingsScreen
+import app.fieldtick.settings.ui.SettingsScreen
+import app.fieldtick.settings.ui.SoundSettingsScreen
+import app.fieldtick.settings.screenshots.Samples
+import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Interaction tests: rows emit the right settings changes and actions. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w400dp-h3000dp-xhdpi")
+class SettingsBehaviourTest {
+    @get:Rule val rule = createComposeRule()
+
+    private class Recorder : SettingsActions, DeviceActions {
+        val changes = mutableListOf<AppSettings>()
+        val events = mutableListOf<String>()
+        override fun onSettingsChange(settings: AppSettings) { changes += settings }
+        override fun onNavigate(destination: SettingsDestination) { events += "nav:$destination" }
+        override fun onAuditionSound(mode: SoundMode) { events += "audition:$mode" }
+        override fun onTestAlarm(level: AlarmLevel) { events += "test:$level" }
+        override fun onTestVoice() { events += "voice" }
+        override fun onResetDose() { events += "resetDose" }
+        override fun onRelease() { events += "release" }
+        override fun onLocator() { events += "locator" }
+        override fun onBack() { events += "back" }
+    }
+
+    private fun scrollTo(text: String) {
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+    }
+
+    @Test fun rootNavigates() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, r) } }
+        rule.onNodeWithText("Alarms").performClick()
+        scrollTo("Detector")
+        rule.onNodeWithText("Detector").performClick()
+        assertThat(r.events).containsExactly("nav:ALARMS", "nav:DEVICE").inOrder()
+    }
+
+    @Test fun displayChoiceAndSwitch() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(Samples.settings, r) } }
+        rule.onNodeWithText("Count rate").performClick()
+        rule.onNodeWithText("nSv/h").performClick()
+        rule.onNodeWithText("Glove mode").performClick()
+        assertThat(r.changes.map { it.display.hero }).contains(HeroValue.CPS)
+        assertThat(r.changes.map { it.display.doseRateUnit }).contains(DoseRateUnit.NANO_SV_H)
+        assertThat(r.changes.last().display.gloveMode).isTrue()
+    }
+
+    @Test fun soundModeSelectAndAudition() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { SoundSettingsScreen(Samples.settings, r) } }
+        rule.onNodeWithText("Variometer").performClick()
+        rule.onNode(hasContentDescription("Play a sample of Geiger ticks")).performClick()
+        assertThat(r.changes.single().audio.soundMode).isEqualTo(SoundMode.VARIO)
+        assertThat(r.events).containsExactly("audition:GEIGER")
+    }
+
+    @Test fun announceItemsNeverBecomeEmpty() {
+        val r = Recorder()
+        val one = Samples.settings.copy(settings = AppSettings(audio = AppSettings().audio.copy(announceItems = setOf(app.fieldtick.model.AnnounceItem.CPS))))
+        rule.setContent { SettingsPreviewTheme { SoundSettingsScreen(one, r) } }
+        scrollTo("Count rate")
+        rule.onNodeWithText("Count rate").performClick()
+        assertThat(r.changes).isEmpty()
+    }
+
+    @Test fun testAlarmButtons() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }
+        scrollTo("Connection lost")
+        rule.onNodeWithText("Connection lost").performClick()
+        assertThat(r.events).containsExactly("test:CONNECTION_LOST")
+    }
+
+    @Test fun deviceResetNeedsConfirmation() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { DeviceScreen(Samples.device, r) } }
+        scrollTo("Reset accumulated dose")
+        rule.onNodeWithText("Reset accumulated dose").performClick()
+        assertThat(r.events).isEmpty()
+        rule.onAllNodesWithText("Reset").filter(androidx.compose.ui.test.hasClickAction()).onFirst().performClick()
+        assertThat(r.events).containsExactly("resetDose")
+    }
+
+    @Test fun deviceLocator() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { DeviceScreen(Samples.device, r) } }
+        rule.onNodeWithText("Find detector").performClick()
+        assertThat(r.events).containsExactly("locator")
+    }
+
+    @Test fun deviceActionsDisabledWhenDisconnected() {
+        rule.setContent { SettingsPreviewTheme { DeviceScreen(Samples.device.copy(link = app.fieldtick.model.LinkState.DISCONNECTED), NoDeviceActions) } }
+        rule.onNodeWithText("Find detector").assertIsNotEnabled()
+        scrollTo("Reconnect")
+        rule.onNodeWithText("Reconnect").assertExists()
+    }
+}
+
+/**
+ * Dialog text-input tests run with Robolectric's default display: with a density qualifier
+ * (e.g. xhdpi) even a plain M3 AlertDialog + OutlinedTextField never idles under Robolectric.
+ */
+@RunWith(RobolectricTestRunner::class)
+class AlarmDialogBehaviourTest {
+    @get:Rule val rule = createComposeRule()
+
+    private class Recorder : SettingsActions {
+        val changes = mutableListOf<AppSettings>()
+        override fun onSettingsChange(settings: AppSettings) { changes += settings }
+    }
+
+    @Test fun doseDialogConvertsUnitsAndRejectsCrossing() {
+        val r = Recorder()
+        val nsv = Samples.settings.copy(settings = AppSettings(display = AppSettings().display.copy(doseRateUnit = DoseRateUnit.NANO_SV_H)))
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(nsv, r) } }
+        fun settle() = rule.waitForIdle()
+        rule.onNode(hasContentDescription("Edit Notice")).performClick()
+        settle()
+        val field = rule.onNode(androidx.compose.ui.test.hasSetTextAction())
+        field.assert(hasText("1000"))
+        // 20 000 nSv/h = 20 µSv/h > warning (10 µSv/h) → rejected.
+        field.performTextReplacement("20000")
+        settle()
+        rule.onNodeWithText("Warning must be higher than notice.", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+        // 500 nSv/h = 0.5 µSv/h → accepted.
+        field.performTextReplacement("500")
+        settle()
+        rule.onNodeWithText("Save").performClick()
+        settle()
+        assertThat(r.changes.single().alarm.doseRateNotice).isWithin(1e-9).of(0.5)
+    }
+}

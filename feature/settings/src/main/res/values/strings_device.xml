@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_title">Detector</string>
+    <string name="device_simulated">simulator</string>
+    <string name="device_charging">charging</string>
+    <string name="device_locator">Find detector</string>
+    <string name="device_sync_time">Sync time</string>
+    <string name="device_working">Working…</string>
+
+    <string name="device_pair_title">Pair your RadiaCode</string>
+    <string name="device_pair_body">Turn the detector on and keep it near the phone. Close the official RadiaCode app first: the detector accepts only one connection.</string>
+    <string name="device_scanning">Searching for detectors…</string>
+    <string name="device_scan">Search</string>
+    <string name="device_stop_scan">Stop</string>
+    <string name="device_use_simulator">Try the simulator</string>
+    <string name="device_found_header">Found nearby</string>
+    <string name="device_connect">Connect</string>
+    <string name="device_cdm_title">Let Android wake FieldTick</string>
+    <string name="device_cdm_body">Pairing as a companion device lets the system start FieldTick when the detector comes into range and keeps it from being killed in your pocket. Android shows its own confirmation.</string>
+    <string name="device_cdm_action">Set up</string>
+
+    <string name="device_link_header">Connection quality</string>
+    <string name="device_rssi">Signal strength</string>
+    <string name="device_rssi_value">%1$d dBm</string>
+    <string name="device_rssi_unknown">Not measured yet</string>
+    <string name="signal_excellent">Excellent</string>
+    <string name="signal_good">Good</string>
+    <string name="signal_fair">Fair, keep the phone closer</string>
+    <string name="signal_weak">Weak, expect dropouts</string>
+    <string name="device_reconnects">Reconnects</string>
+    <string name="device_reconnects_summary">This session</string>
+    <string name="device_incomplete">Incomplete buffers</string>
+    <string name="device_incomplete_summary">Data packets cut short by the radio link</string>
+    <string name="device_last_data">Last reading</string>
+
+    <string name="device_display_header">Detector screen</string>
+    <string name="device_readback_footer">Values are read back from the detector, so they show what it actually uses.</string>
+    <string name="device_brightness">Brightness</string>
+    <string name="device_display_off">Screen turns off after</string>
+
+    <string name="device_sound_header">Detector sound &amp; vibration</string>
+    <string name="device_sound">Detector sound</string>
+    <string name="device_vibration">Detector vibration</string>
+    <string name="device_not_read">Not read yet</string>
+    <string name="device_masks">What makes it beep or buzz</string>
+    <string name="device_masks_sound">Sound: %1$s</string>
+    <string name="device_masks_vibration">Vibration: %1$s</string>
+    <string name="device_masks_alarms_only">alarms only</string>
+    <string name="device_masks_nothing">nothing</string>
+    <string name="device_masks_ok">✓ Recommended: clicks off, alarms on</string>
+    <string name="device_masks_apply">Clicks off, alarms on</string>
+    <string name="device_signal_clicks">clicks</string>
+    <string name="device_signal_buttons">button beeps</string>
+    <string name="device_signal_all_alarms">all alarms</string>
+    <string name="device_signal_some_alarms">alarms %1$d/%2$d</string>
+    <string name="device_signal_no_alarms">no alarms</string>
+    <string name="device_read_settings">Read settings again</string>
+    <string name="device_read_settings_summary">Refresh the values shown above from the detector</string>
+
+    <string name="device_reset_header">Reset</string>
+    <string name="device_reset">Reset</string>
+    <string name="device_reset_dose">Reset accumulated dose</string>
+    <string name="device_reset_dose_summary">The dose counter on the detector starts again from zero</string>
+    <string name="device_reset_dose_q">Reset the dose?</string>
+    <string name="device_reset_dose_text">The accumulated dose stored in the detector is set to zero. Sessions already recorded in FieldTick are not affected.</string>
+    <string name="device_reset_spectrum">Reset spectrum</string>
+    <string name="device_reset_spectrum_summary">Start accumulating a fresh spectrum</string>
+    <string name="device_reset_spectrum_q">Reset the spectrum?</string>
+    <string name="device_reset_spectrum_text">The spectrum accumulated in the detector is cleared. Save a snapshot first if you need it.</string>
+
+    <string name="device_identity_header">About this detector</string>
+    <string name="device_model">Model</string>
+    <string name="device_serial">Serial number</string>
+    <string name="device_firmware">Firmware</string>
+    <string name="device_bootloader">Boot loader</string>
+    <string name="device_config_source">Data layout</string>
+    <string name="device_config_source_summary">Where the record layouts were read from</string>
+    <string name="device_address">Bluetooth address</string>
+
+    <string name="device_connection_header">Connection</string>
+    <string name="device_release">Release detector</string>
+    <string name="device_release_summary">Disconnect so the official RadiaCode app can connect</string>
+    <string name="device_release_q">Release the detector?</string>
+    <string name="device_release_text">FieldTick disconnects and stays disconnected until you tap Reconnect. No alarms from the phone or watch until then; the detector\'s own alarms keep working.</string>
+    <string name="device_reconnect">Reconnect</string>
+    <string name="device_reconnect_summary">Connect to this detector again</string>
+    <string name="device_forget">Forget detector</string>
+    <string name="device_forget_summary">Remove it from FieldTick; you\'ll need to pair again</string>
+    <string name="device_forget_q">Forget this detector?</string>
+    <string name="device_forget_text">FieldTick disconnects and forgets the detector and its background measurement. Recorded sessions stay.</string>
+</resources>

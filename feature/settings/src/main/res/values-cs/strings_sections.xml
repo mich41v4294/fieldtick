@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Display -->
+    <string name="display_title">Zobrazení</string>
+    <string name="display_reading_header">Hlavní údaj</string>
+    <string name="display_hero">Velké číslo ukazuje</string>
+    <string name="display_hero_summary">Druhá hodnota se zobrazuje menší pod ním</string>
+    <string name="display_hero_dose">Dávkový příkon</string>
+    <string name="display_hero_cps">Četnost impulzů</string>
+    <string name="display_unit">Jednotka dávkového příkonu</string>
+    <string name="display_unit_example">Pro srovnání: %1$s = %2$s = %3$s. Prahy alarmů se zobrazují ve zvolené jednotce.</string>
+    <string name="display_outdoor_header">Venku</string>
+    <string name="display_sunlight">Režim na slunce</string>
+    <string name="display_sunlight_summary">Vysoký kontrast, černá na bílé pro přímé slunce</string>
+    <string name="display_glove">Režim do rukavic</string>
+    <string name="display_glove_summary">Větší tlačítka a řádky, snazší ovládání v rukavicích nebo mokrými prsty</string>
+    <string name="display_keep_on">Nechat obrazovku zapnutou</string>
+    <string name="display_keep_on_summary">Dokud je otevřená živá obrazovka. Spotřebovává víc baterie.</string>
+    <string name="display_appearance_header">Vzhled</string>
+    <string name="display_dynamic">Barvy tapety</string>
+    <string name="display_dynamic_summary">Obarví aplikaci podle barev tapety</string>
+    <string name="display_levels">Barvy úrovní</string>
+    <string name="display_levels_summary">Úrovně radiace mají vždy tyto pevné barvy, každá s vlastním tvarem, takže nikdy nezávisí na tapetě.</string>
+
+    <!-- Map -->
+    <string name="map_title">Mapa</string>
+    <string name="map_style">Podkladová mapa</string>
+    <string name="map_style_topo">Topo</string>
+    <string name="map_style_standard">Základní</string>
+    <string name="map_style_satellite">Letecká</string>
+    <string name="map_style_summary">Ve stažených oblastech funguje offline</string>
+    <string name="map_style_satellite_summary">Letecké snímky potřebují mobilní data, pokud nejsou stažené</string>
+    <string name="map_heat_cell">Buňka tepelné mřížky</string>
+    <string name="map_heat_cell_summary">Menší buňky ukazují víc detailů, ale vyžadují pomalejší a hustší přejíždění</string>
+    <string name="map_record_track">Zaznamenávat trasu GPS</string>
+    <string name="map_record_track_summary">Během měření kreslí tvoji trasu obarvenou podle dávkového příkonu</string>
+    <string name="map_offline_header">Offline</string>
+    <string name="map_offline">Offline mapy</string>
+    <string name="map_offline_none">Nic není stažené. Stáhni si svou oblast dřív, než ztratíš signál.</string>
+    <plurals name="map_offline_regions">
+        <item quantity="one">%1$d oblast · %2$s</item>
+        <item quantity="few">%1$d oblasti · %2$s</item>
+        <item quantity="many">%1$d oblasti · %2$s</item>
+        <item quantity="other">%1$d oblastí · %2$s</item>
+    </plurals>
+
+    <!-- Sharing -->
+    <string name="sharing_title">Sdílení a soukromí</string>
+    <string name="sharing_rules_title">Sdílej zodpovědně</string>
+    <string name="sharing_rules_body">Web Žhavá místa žádá, aby se nezveřejňovaly malé výskyty uranu nebo thoria, chráněná území ani otevřená důlní díla. Nálezy zůstávají v tomto telefonu, dokud je nesdílíš.</string>
+    <string name="sharing_privacy_header">Soukromí</string>
+    <string name="sharing_private_default">Nové nálezy jsou soukromé</string>
+    <string name="sharing_private_default_summary">Nálezy a měření se sdílejí, jen když je výslovně nasdílíš</string>
+    <string name="sharing_blur">Rozmazat sdílenou polohu</string>
+    <string name="sharing_blur_summary">Zaokrouhlí souřadnice ve sdílených kartách a exportech. Tvoje vlastní záznamy si ponechají přesnou polohu.</string>
+    <string name="sharing_blur_exact">Přesně</string>
+    <string name="sharing_identity_header">Profil</string>
+    <string name="sharing_observer">Jméno pozorovatele</string>
+    <string name="sharing_observer_summary">Zobrazuje se na sdílených kartách nálezů a v exportech</string>
+    <string name="sharing_observer_none">Nenastaveno</string>
+    <string name="sharing_observer_placeholder">např. Jana N.</string>
+</resources>

@@ -1,0 +1,267 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.fieldtick.settings.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.fieldtick.settings.DiagnosticsActions
+import app.fieldtick.settings.DiagnosticsUiState
+import app.fieldtick.settings.LogLevel
+import app.fieldtick.settings.LogLine
+import app.fieldtick.settings.R
+import app.fieldtick.settings.components.ContentRow
+import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.settings.components.SectionHeader
+import app.fieldtick.settings.components.SettingsScaffold
+import app.fieldtick.settings.components.SwitchRow
+import app.fieldtick.settings.components.block
+import app.fieldtick.settings.components.group
+import app.fieldtick.settings.logic.Fmt
+import app.fieldtick.settings.logic.LogFilter
+
+/** Connection log, record counters, raw captures and developer switches. */
+@Composable
+fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, modifier: Modifier = Modifier) {
+    val locale = currentLocale()
+    var query by rememberSaveable { mutableStateOf("") }
+    var minLevel by rememberSaveable { mutableStateOf(LogLevel.DEBUG) }
+    val filtered = remember(state.log, query, minLevel) { LogFilter.apply(state.log, query, minLevel) }
+
+    SettingsScaffold(title = stringResource(R.string.diag_title), onBack = actions::onBack, modifier = modifier) {
+        block("bundle", topPadding = false) {
+            Column {
+                Text(stringResource(R.string.diag_bundle_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = actions::onExportDebugBundle, enabled = !state.exportingBundle) {
+                        Icon(Icons.Outlined.Inventory2, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.diag_bundle))
+                    }
+                    if (state.exportingBundle) {
+                        Spacer(Modifier.size(12.dp))
+                        LoadingIndicator(Modifier.size(32.dp))
+                    }
+                }
+            }
+        }
+
+        group("records", header = { stringResource(R.string.diag_records_header) }) {
+            state.packetsPerSecond?.let { pps ->
+                row { CountRow(it, stringResource(R.string.diag_packet_rate), Fmt.decimal(pps, locale, 1) + " /s") }
+            }
+            if (state.recordCounts.isEmpty()) {
+                row { ContentRow(it) { Text(stringResource(R.string.diag_records_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            } else {
+                row {
+                    ContentRow(it, supporting = {
+                        Column(Modifier.fillMaxWidth()) {
+                            state.recordCounts.entries.sortedByDescending { e -> e.value }.forEach { (name, count) ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                    Text(name, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+                                    Text(Fmt.decimal(count.toDouble(), locale, 0), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }) { Text(stringResource(R.string.diag_records_by_type)) }
+                }
+            }
+        }
+
+        group("captures", header = { stringResource(R.string.diag_captures_header) }, footer = { stringResource(R.string.diag_captures_footer) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.diag_capture), state.capturing, actions::onCaptureChange,
+                    summary = stringResource(R.string.diag_capture_summary),
+                    leading = { RowIcon(Icons.Outlined.FiberManualRecord, tint = if (state.capturing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                )
+            }
+            state.captures.forEach { f ->
+                row {
+                    ContentRow(
+                        it,
+                        supporting = { Text(dateTime(f.modifiedWallMs) + " · " + Fmt.bytes(f.sizeBytes, locale)) },
+                        trailing = {
+                            Row {
+                                IconButton(onClick = { actions.onShareCapture(f.name) }) {
+                                    Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.diag_share_capture, f.name))
+                                }
+                                IconButton(onClick = { actions.onExportCapture(f.name) }) {
+                                    Icon(Icons.Outlined.FileDownload, contentDescription = stringResource(R.string.diag_export_capture, f.name))
+                                }
+                            }
+                        },
+                    ) { Text(f.name, fontFamily = FontFamily.Monospace, fontSize = 14.sp) }
+                }
+            }
+        }
+
+        group("developer", header = { stringResource(R.string.diag_developer_header) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.diag_developer), state.developerMode, actions::onDeveloperModeChange,
+                    summary = stringResource(R.string.diag_developer_summary), leading = { RowIcon(Icons.Outlined.Code) },
+                )
+            }
+            if (state.developerMode) {
+                row {
+                    SwitchRow(
+                        it, stringResource(R.string.diag_simulator), state.simulatorEnabled, actions::onSimulatorChange,
+                        summary = stringResource(R.string.diag_simulator_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                    )
+                }
+            }
+        }
+
+        item(key = "log_header") {
+            Column {
+                SectionHeader(stringResource(R.string.diag_log_header))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    placeholder = { Text(stringResource(R.string.diag_log_filter)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(LogLevel.DEBUG, LogLevel.INFO, LogLevel.WARN, LogLevel.ERROR).forEach { level ->
+                        FilterChip(
+                            selected = minLevel == level,
+                            onClick = { minLevel = level },
+                            label = { Text(levelFilterLabel(level)) },
+                            leadingIcon = if (minLevel == level) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.diag_log_count, filtered.size, state.log.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { actions.onCopyLog(LogFilter.toText(filtered)) }, enabled = filtered.isNotEmpty()) {
+                        Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.action_copy))
+                    }
+                    TextButton(onClick = actions::onClearLog, enabled = state.log.isNotEmpty()) {
+                        Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.diag_log_clear))
+                    }
+                }
+                Spacer(Modifier.size(4.dp))
+            }
+        }
+        if (filtered.isEmpty()) {
+            item(key = "log_empty") {
+                Text(
+                    stringResource(if (state.log.isEmpty()) R.string.diag_log_empty else R.string.diag_log_no_match),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        } else {
+            items(filtered.size, key = { i -> "log_$i" }) { i ->
+                LogRow(filtered[i], first = i == 0, last = i == filtered.lastIndex)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountRow(shapes: androidx.compose.material3.ListItemShapes, name: String, value: String) {
+    ContentRow(
+        shapes,
+        trailing = { Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) },
+    ) { Text(name) }
+}
+
+@Composable
+private fun LogRow(line: LogLine, first: Boolean, last: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val locale = currentLocale()
+    val color = when (line.level) {
+        LogLevel.ERROR -> cs.error
+        LogLevel.WARN -> cs.tertiary
+        LogLevel.INFO -> cs.onSurface
+        LogLevel.DEBUG -> cs.onSurfaceVariant
+    }
+    val shape = RoundedCornerShape(
+        topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp,
+        bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp,
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(cs.surfaceContainerLowest, shape)
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .padding(top = if (first) 8.dp else 0.dp, bottom = if (last) 8.dp else 0.dp),
+    ) {
+        Text(
+            text = logTime(line.wallMs, locale) + " " + line.level.name.first() + " " + line.tag + ": " + line.message,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = if (color == Color.Unspecified) cs.onSurface else color,
+        )
+    }
+}
+
+@Composable
+private fun levelFilterLabel(level: LogLevel): String = stringResource(
+    when (level) {
+        LogLevel.DEBUG -> R.string.diag_level_all
+        LogLevel.INFO -> R.string.diag_level_info
+        LogLevel.WARN -> R.string.diag_level_warn
+        LogLevel.ERROR -> R.string.diag_level_error
+    },
+)

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_title">Hodinky</string>
+    <string name="watch_status_unavailable">Spojení s hodinkami není dostupné</string>
+    <string name="watch_status_unavailable_detail">Služby Google Play se k hodinkám nedostanou. Podívej se na tipy k řešení potíží níže.</string>
+    <string name="watch_status_no_watch">Nenalezeny žádné hodinky</string>
+    <string name="watch_status_no_watch_detail">Spáruj hodinky v Galaxy Wearable a nech zapnutý Bluetooth.</string>
+    <string name="watch_status_no_app">Aplikace pro hodinky není nainstalovaná</string>
+    <string name="watch_status_no_app_detail">Hodinky jsou spárované, ale FieldTick v nich zatím není nainstalovaný.</string>
+    <string name="watch_status_unreachable">Hodinky neodpovídají</string>
+    <string name="watch_status_unreachable_detail">Poslední ping zůstal bez odpovědi. Jednou otevři FieldTick na hodinkách a pak pingni znovu.</string>
+    <string name="watch_status_connected">Hodinky připojeny</string>
+    <string name="watch_status_connected_detail">Alarmy ti zavibrují na zápěstí.</string>
+    <string name="watch_status_pinging">Pingování…</string>
+    <string name="watch_status_pinging_detail">Čekání na odpověď hodinek</string>
+    <string name="watch_ping_rtt">Ping %1$d ms</string>
+    <string name="watch_last_seen">naposledy %1$s</string>
+    <string name="watch_ping">Pingnout hodinky</string>
+    <string name="watch_install">Nainstalovat do hodinek</string>
+
+    <string name="watch_on_watch_header">Na hodinkách</string>
+    <string name="watch_haptic_geiger">Haptický Geiger</string>
+    <string name="watch_haptic_geiger_summary">Pulzuje tím rychleji, čím víc přihořívá, jako cvakání na zápěstí. Spotřebovává víc baterie hodinek.</string>
+    <string name="watch_relay">Živé aktualizace</string>
+    <string name="watch_relay_summary">Jak často se posílají hodnoty, když je aplikace na hodinkách otevřená. Častěji je plynulejší, ale víc vybíjí baterii obou zařízení.</string>
+    <string name="watch_alarms_always">Alarmy vždy rozvibrují hodinky bez ohledu na tato nastavení a jako druhá cesta přijdou i jako oznámení z telefonu.</string>
+    <string name="unit_hz">%1$d Hz</string>
+
+    <string name="watch_trouble_title">Hodinky se na GrapheneOS nepřipojují?</string>
+    <string name="watch_trouble_body">1. Povol „Zařízení v okolí“ pro Služby Google Play.\n2. Povol „Zařízení v okolí“ i pro Galaxy Wearable.\n3. Obojí udělej v profilu vlastníka, kde jsou hodinky spárované.\n4. Jednou otevři FieldTick na hodinkách a pak klepni na Pingnout hodinky.\n5. Pro alarmy v oznámeních dej Galaxy Wearable přístup k oznámením.</string>
+    <string name="watch_trouble_play">Oprávnění: Služby Google Play</string>
+    <string name="watch_trouble_wearable">Oprávnění: Galaxy Wearable</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_group_field">In the field</string>
+    <string name="settings_group_screen">Screen &amp; map</string>
+    <string name="settings_group_data">Your data</string>
+    <string name="settings_group_system">Detector &amp; system</string>
+    <string name="settings_sound_speech_every">speech every %1$s</string>
+    <string name="settings_map_cells">%1$s cells</string>
+    <string name="settings_sharing_private">Private by default</string>
+    <string name="settings_sharing_shared">Shared by default</string>
+    <string name="settings_sharing_exact">exact location</string>
+    <string name="settings_sharing_blur">blurred to %1$s</string>
+    <string name="settings_backup_failed">Last backup failed</string>
+    <string name="settings_detector_none">No detector paired</string>
+    <string name="settings_setup_ok">Everything is set up</string>
+    <plurals name="settings_setup_pending">
+        <item quantity="one">%d item needs attention</item>
+        <item quantity="other">%d items need attention</item>
+    </plurals>
+    <string name="settings_diag_summary">Log, captures, debug bundle</string>
+    <string name="settings_about_summary">Version, licences, safety</string>
+    <string name="settings_about_version">Version %1$s · licences · safety</string>
+
+    <string name="link_disconnected">Disconnected</string>
+    <string name="link_scanning">Searching</string>
+    <string name="link_connecting">Connecting</string>
+    <string name="link_connected">Connected</string>
+    <string name="link_reconnecting">Reconnecting</string>
+    <string name="link_no_data">No data</string>
+</resources>

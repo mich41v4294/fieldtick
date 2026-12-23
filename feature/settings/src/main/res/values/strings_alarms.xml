@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarms_title">Alarms</string>
+    <string name="alarms_restore_defaults">Restore default alarms</string>
+    <string name="alarms_restore_defaults_text">Thresholds go back to 1 / 10 / 100 µSv/h, ×3 / ×10 background, 4 σ, 10 µSv per session and a 5 s / 15 s connection watchdog.</string>
+    <string name="alarms_invalid_title">Some alarm settings don\'t make sense</string>
+    <string name="alarms_edit_value">Edit %1$s</string>
+
+    <string name="alarms_ladder_header">Dose-rate safety ladder</string>
+    <string name="alarms_ladder_footer">Absolute limits in %1$s, independent of background. Each level must be higher than the one before. Tap a value to type it exactly.</string>
+    <string name="alarms_level_notice">Notice</string>
+    <string name="alarms_level_warning">Warning</string>
+    <string name="alarms_level_danger">Danger</string>
+
+    <string name="alarms_relative_header">Relative to background</string>
+    <string name="alarms_relative_footer">Uses the background you measured with “Set background”. Compare finds with friends in × background or µSv/h; raw cps differ between RC-110 and RC-103.</string>
+    <string name="alarms_relative_enabled">Background-relative alerts</string>
+    <string name="alarms_relative_interesting">Interesting</string>
+    <string name="alarms_relative_interesting_summary">Worth a closer look</string>
+    <string name="alarms_relative_hot">Hot</string>
+    <string name="alarms_relative_hot_summary">A real find, stop and measure</string>
+
+    <string name="alarms_hotspot_header">Hotspot detector</string>
+    <string name="alarms_hotspot_enabled">Statistical hotspot alert</string>
+    <string name="alarms_hotspot_enabled_summary">Chirps when counts in a 2 s window rise significantly above background, even at low levels</string>
+    <string name="alarms_hotspot_sigma">Threshold</string>
+    <string name="alarms_sigma_tradeoff">%1$s at steady background · %2$s</string>
+    <string name="alarms_sigma_explainer">Lower values catch weaker anomalies sooner but raise more false alarms. Higher values only fire on strong, certain anomalies. Estimate is approximate.</string>
+    <plurals name="false_alarms_per_hour">
+        <item quantity="one">≈ %d false alarm per hour</item>
+        <item quantity="other">≈ %d false alarms per hour</item>
+    </plurals>
+    <plurals name="false_alarm_every_hours">
+        <item quantity="one">≈ 1 false alarm every hour</item>
+        <item quantity="other">≈ 1 false alarm every %d hours</item>
+    </plurals>
+    <plurals name="false_alarm_every_days">
+        <item quantity="one">≈ 1 false alarm a day</item>
+        <item quantity="other">≈ 1 false alarm every %d days</item>
+    </plurals>
+    <string name="false_alarm_rare">False alarms practically never</string>
+    <string name="sigma_sensitivity_very_high">very sensitive, noisy</string>
+    <string name="sigma_sensitivity_high">sensitive</string>
+    <string name="sigma_sensitivity_balanced">balanced</string>
+    <string name="sigma_sensitivity_low">strong anomalies only</string>
+
+    <string name="alarms_session_header">Session dose</string>
+    <string name="alarms_session_enabled">Session dose alarm</string>
+    <string name="alarms_session_enabled_summary">Dose accumulated since the session started</string>
+    <string name="alarms_session_limit">Limit</string>
+
+    <string name="alarms_watchdog_header">Connection watchdog</string>
+    <string name="alarms_watchdog_footer">If no reading arrives, you get a warning first and then a full alarm, so a dead link never looks like “all clear”.</string>
+    <string name="alarms_watchdog_warn">Warn after</string>
+    <string name="alarms_watchdog_alarm">Alarm after</string>
+
+    <string name="alarms_battery_header">Battery</string>
+    <string name="alarms_battery_detector">Detector battery</string>
+    <string name="alarms_battery_phone">Phone battery</string>
+    <string name="alarms_battery_warn">Warn at</string>
+    <string name="alarms_battery_critical">Critical at</string>
+
+    <string name="alarms_device_header">Backup alarm on the detector</string>
+    <string name="alarms_device_write">Write alarms to the detector</string>
+    <string name="alarms_device_write_summary">Stores %1$s and %2$s in the RadiaCode itself. Its clicks stay off, but its own alarm beep and vibration stay on, so it still warns you if the phone link dies.</string>
+
+    <string name="alarms_test_header">Try it</string>
+    <string name="alarms_test_title">Test alarms</string>
+    <string name="alarms_test_summary">Plays the sound, speech and watch vibration of each level.</string>
+
+    <string name="issue_dose_positive">The notice level must be above zero.</string>
+    <string name="issue_warning_above_notice">Warning must be higher than notice.</string>
+    <string name="issue_danger_above_warning">Danger must be higher than warning.</string>
+    <string name="issue_interesting_above_one">“Interesting” must be above ×1 background.</string>
+    <string name="issue_hot_above_interesting">“Hot” must be higher than “interesting”.</string>
+    <string name="issue_sigma_noisy">Below 3 σ expect several false alarms per hour.</string>
+    <string name="issue_sigma_range">The threshold must be between 2 and 8 σ.</string>
+    <string name="issue_session_positive">The session dose limit must be above zero.</string>
+    <string name="issue_no_data_short">The warning delay must be at least 1 s.</string>
+    <string name="issue_no_data_order">The alarm must come after the warning.</string>
+    <string name="issue_battery_order">Critical must be lower than warn.</string>
+    <string name="alarms_edit_between">Between %1$s and %2$s.</string>
+    <string name="alarms_edit_above">Above %1$s.</string>
+    <string name="alarms_edit_below">Below %1$s.</string>
+</resources>

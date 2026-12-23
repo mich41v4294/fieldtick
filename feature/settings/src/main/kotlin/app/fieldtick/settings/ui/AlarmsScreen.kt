@@ -1,0 +1,540 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.fieldtick.settings.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BatteryAlert
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.settings.R
+import app.fieldtick.settings.SettingsActions
+import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.components.ConfirmDialog
+import app.fieldtick.settings.components.ContentRow
+import app.fieldtick.settings.components.NoticeCard
+import app.fieldtick.settings.components.NoticeKind
+import app.fieldtick.settings.components.NumberInputDialog
+import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.settings.components.SettingsScaffold
+import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.settings.components.SliderRow
+import app.fieldtick.settings.components.SwitchRow
+import app.fieldtick.settings.components.ValueRow
+import app.fieldtick.settings.components.block
+import app.fieldtick.settings.components.group
+import app.fieldtick.settings.logic.AlarmField
+import app.fieldtick.settings.logic.AlarmIssue
+import app.fieldtick.settings.logic.AlarmValidation
+import app.fieldtick.settings.logic.FalseAlarmPhrase
+import app.fieldtick.settings.logic.Fmt
+import app.fieldtick.settings.logic.LogSteps
+import app.fieldtick.settings.logic.toMicroSvH
+import kotlin.math.roundToInt
+
+@Composable
+fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+    val settings = state.settings
+    val a = settings.alarm
+    val unit = settings.display.doseRateUnit
+    val locale = currentLocale()
+    val set: (AlarmConfig) -> Unit = { actions.onSettingsChange(settings.copy(alarm = it)) }
+    val issues = AlarmValidation.check(a)
+    var editing by rememberSaveable { mutableStateOf<AlarmField?>(null) }
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+
+    SettingsScaffold(
+        title = stringResource(R.string.alarms_title),
+        onBack = actions::onBack,
+        modifier = modifier,
+        actions = {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.action_more))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.alarms_restore_defaults)) },
+                    onClick = { menu = false; confirmReset = true },
+                )
+            }
+        },
+    ) {
+        val blocking = issues.filter { it.blocking }
+        if (blocking.isNotEmpty()) {
+            block("issues", topPadding = false) {
+                NoticeCard(
+                    kind = NoticeKind.ERROR,
+                    title = stringResource(R.string.alarms_invalid_title),
+                    body = blocking.map { issueText(it) }.joinToString("\n"),
+                )
+            }
+        }
+
+        group("ladder", header = { stringResource(R.string.alarms_ladder_header) }, footer = { stringResource(R.string.alarms_ladder_footer, unit.label) }) {
+            row {
+                DoseThresholdRow(
+                    shapes = it, level = AlarmLevel.NOTICE, title = stringResource(R.string.alarms_level_notice),
+                    microSvH = a.doseRateNotice, unit = unit, lowerExclusive = null, upperExclusive = a.doseRateWarning,
+                    error = issues.firstOrNull { i -> i.field == AlarmField.DOSE_NOTICE }?.let { i -> issueText(i) },
+                    onChange = { v -> set(a.copy(doseRateNotice = v)) }, onEdit = { editing = AlarmField.DOSE_NOTICE },
+                )
+            }
+            row {
+                DoseThresholdRow(
+                    shapes = it, level = AlarmLevel.WARNING, title = stringResource(R.string.alarms_level_warning),
+                    microSvH = a.doseRateWarning, unit = unit, lowerExclusive = a.doseRateNotice, upperExclusive = a.doseRateDanger,
+                    error = issues.firstOrNull { i -> i.field == AlarmField.DOSE_WARNING }?.let { i -> issueText(i) },
+                    onChange = { v -> set(a.copy(doseRateWarning = v)) }, onEdit = { editing = AlarmField.DOSE_WARNING },
+                )
+            }
+            row {
+                DoseThresholdRow(
+                    shapes = it, level = AlarmLevel.DANGER, title = stringResource(R.string.alarms_level_danger),
+                    microSvH = a.doseRateDanger, unit = unit, lowerExclusive = a.doseRateWarning, upperExclusive = null,
+                    error = issues.firstOrNull { i -> i.field == AlarmField.DOSE_DANGER }?.let { i -> issueText(i) },
+                    onChange = { v -> set(a.copy(doseRateDanger = v)) }, onEdit = { editing = AlarmField.DOSE_DANGER },
+                )
+            }
+        }
+
+        group("relative", header = { stringResource(R.string.alarms_relative_header) }, footer = { stringResource(R.string.alarms_relative_footer) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_relative_enabled), a.relativeEnabled, { v -> set(a.copy(relativeEnabled = v)) },
+                    leading = { RowIcon(Icons.AutoMirrored.Outlined.TrendingUp) },
+                )
+            }
+            row {
+                SliderRow(
+                    it, stringResource(R.string.alarms_relative_interesting),
+                    value = a.relativeInteresting.toFloat(), valueRange = 1.5f..10f, steps = 16,
+                    onValueChangeFinished = { v ->
+                        val x = Fmt.roundTo(v.toDouble(), 0.5)
+                        set(a.copy(relativeInteresting = x, relativeHot = maxOf(a.relativeHot, x + 1.0)))
+                    },
+                    valueLabel = { v -> Fmt.times(v.toDouble(), locale) },
+                    summary = stringResource(R.string.alarms_relative_interesting_summary),
+                    enabled = a.relativeEnabled,
+                )
+            }
+            row {
+                SliderRow(
+                    it, stringResource(R.string.alarms_relative_hot),
+                    value = a.relativeHot.toFloat(), valueRange = 2f..30f, steps = 27,
+                    onValueChangeFinished = { v ->
+                        val x = v.roundToInt().toDouble()
+                        if (x > a.relativeInteresting) set(a.copy(relativeHot = x))
+                        else set(a.copy(relativeHot = a.relativeInteresting + 1.0))
+                    },
+                    valueLabel = { v -> Fmt.times(v.roundToInt().toDouble(), locale) },
+                    summary = stringResource(R.string.alarms_relative_hot_summary),
+                    enabled = a.relativeEnabled,
+                    error = issues.firstOrNull { i -> i.field == AlarmField.RELATIVE_HOT }?.let { i -> issueText(i) },
+                )
+            }
+        }
+
+        group("hotspot", header = { stringResource(R.string.alarms_hotspot_header) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_hotspot_enabled), a.hotspotEnabled, { v -> set(a.copy(hotspotEnabled = v)) },
+                    summary = stringResource(R.string.alarms_hotspot_enabled_summary),
+                    leading = { RowIcon(Icons.Outlined.Radar) },
+                )
+            }
+            row {
+                SliderRow(
+                    it, stringResource(R.string.alarms_hotspot_sigma),
+                    value = a.hotspotSigma.toFloat(),
+                    valueRange = AlarmValidation.MIN_SIGMA.toFloat()..AlarmValidation.MAX_SIGMA.toFloat(), steps = 11,
+                    onValueChangeFinished = { v -> set(a.copy(hotspotSigma = Fmt.roundTo(v.toDouble(), 0.5))) },
+                    valueLabel = { v -> Fmt.sigma(Fmt.roundTo(v.toDouble(), 0.5), locale) },
+                    enabled = a.hotspotEnabled,
+                    below = { current -> SigmaExplainer(Fmt.roundTo(current.toDouble(), 0.5)) },
+                )
+            }
+        }
+
+        group("session", header = { stringResource(R.string.alarms_session_header) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_session_enabled), a.sessionDoseEnabled, { v -> set(a.copy(sessionDoseEnabled = v)) },
+                    summary = stringResource(R.string.alarms_session_enabled_summary),
+                    leading = { RowIcon(Icons.Outlined.Timer) },
+                )
+            }
+            row {
+                ValueRow(
+                    it, stringResource(R.string.alarms_session_limit),
+                    value = Fmt.significant(a.sessionDoseMicroSv, locale) + " µSv",
+                    onClick = { editing = AlarmField.SESSION_DOSE },
+                    enabled = a.sessionDoseEnabled,
+                    error = issues.firstOrNull { i -> i.field == AlarmField.SESSION_DOSE }?.let { i -> issueText(i) },
+                )
+            }
+        }
+
+        group("watchdog", header = { stringResource(R.string.alarms_watchdog_header) }, footer = { stringResource(R.string.alarms_watchdog_footer) }) {
+            row {
+                SliderRow(
+                    it, stringResource(R.string.alarms_watchdog_warn),
+                    value = a.noDataWarnMs / 1000f, valueRange = 2f..30f, steps = 27,
+                    onValueChangeFinished = { v ->
+                        val warn = v.roundToInt() * 1000L
+                        set(a.copy(noDataWarnMs = warn, noDataAlarmMs = maxOf(a.noDataAlarmMs, warn + 1000L)))
+                    },
+                    valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
+                    leading = { RowIcon(Icons.Outlined.LinkOff) },
+                )
+            }
+            row {
+                SliderRow(
+                    it, stringResource(R.string.alarms_watchdog_alarm),
+                    value = a.noDataAlarmMs / 1000f, valueRange = 3f..60f, steps = 56,
+                    onValueChangeFinished = { v ->
+                        val alarm = maxOf(v.roundToInt() * 1000L, a.noDataWarnMs + 1000L)
+                        set(a.copy(noDataAlarmMs = alarm))
+                    },
+                    valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
+                    leading = { RowIcon(Icons.Outlined.WarningAmber) },
+                    error = issues.firstOrNull { i -> i.field == AlarmField.NO_DATA_ALARM }?.let { i -> issueText(i) },
+                )
+            }
+        }
+
+        group("battery", header = { stringResource(R.string.alarms_battery_header) }) {
+            row {
+                BatteryPairRow(
+                    it, stringResource(R.string.alarms_battery_detector), Icons.Outlined.Sensors,
+                    a.detectorBatteryWarnPct, a.detectorBatteryCriticalPct,
+                ) { w, c -> set(a.copy(detectorBatteryWarnPct = w, detectorBatteryCriticalPct = c)) }
+            }
+            row {
+                BatteryPairRow(
+                    it, stringResource(R.string.alarms_battery_phone), Icons.Outlined.PhoneAndroid,
+                    a.phoneBatteryWarnPct, a.phoneBatteryCriticalPct,
+                ) { w, c -> set(a.copy(phoneBatteryWarnPct = w, phoneBatteryCriticalPct = c)) }
+            }
+        }
+
+        group("device", header = { stringResource(R.string.alarms_device_header) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_device_write), a.writeDeviceAlarms, { v -> set(a.copy(writeDeviceAlarms = v)) },
+                    summary = stringResource(
+                        R.string.alarms_device_write_summary,
+                        Fmt.doseRate(a.doseRateWarning, unit, locale),
+                        Fmt.doseRate(a.doseRateDanger, unit, locale),
+                    ),
+                    leading = { RowIcon(Icons.Outlined.Sensors) },
+                )
+            }
+        }
+
+        group("test", header = { stringResource(R.string.alarms_test_header) }) {
+            row {
+                ContentRow(it, supporting = {
+                    Column {
+                        Text(stringResource(R.string.alarms_test_summary))
+                        Spacer(Modifier.size(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST).forEach { level ->
+                                OutlinedButton(onClick = { actions.onTestAlarm(level) }) { Text(levelName(level)) }
+                            }
+                        }
+                    }
+                }) { Text(stringResource(R.string.alarms_test_title)) }
+            }
+        }
+    }
+
+    editing?.let { field ->
+        val isSession = field == AlarmField.SESSION_DOSE
+        val current = when (field) {
+            AlarmField.DOSE_NOTICE -> a.doseRateNotice
+            AlarmField.DOSE_WARNING -> a.doseRateWarning
+            AlarmField.DOSE_DANGER -> a.doseRateDanger
+            else -> a.sessionDoseMicroSv
+        }
+        val title = when (field) {
+            AlarmField.DOSE_NOTICE -> stringResource(R.string.alarms_level_notice)
+            AlarmField.DOSE_WARNING -> stringResource(R.string.alarms_level_warning)
+            AlarmField.DOSE_DANGER -> stringResource(R.string.alarms_level_danger)
+            else -> stringResource(R.string.alarms_session_limit)
+        }
+        val ladderErrors = AlarmIssue.entries.associateWith { issueTextRaw(it) }
+        val lower = when (field) {
+            AlarmField.DOSE_WARNING -> a.doseRateNotice
+            AlarmField.DOSE_DANGER -> a.doseRateWarning
+            else -> null
+        }
+        val upper = when (field) {
+            AlarmField.DOSE_NOTICE -> a.doseRateWarning
+            AlarmField.DOSE_WARNING -> a.doseRateDanger
+            else -> null
+        }
+        val rangeHint = when {
+            isSession -> null
+            lower != null && upper != null ->
+                stringResource(R.string.alarms_edit_between, Fmt.doseRate(lower, unit, locale), Fmt.doseRate(upper, unit, locale))
+            lower != null -> stringResource(R.string.alarms_edit_above, Fmt.doseRate(lower, unit, locale))
+            upper != null -> stringResource(R.string.alarms_edit_below, Fmt.doseRate(upper, unit, locale))
+            else -> null
+        }
+        NumberInputDialog(
+            title = title,
+            supporting = rangeHint,
+            initial = if (isSession) Fmt.editable(current, locale) else Fmt.doseRateValue(current, unit, locale),
+            unit = if (isSession) "µSv" else unit.label,
+            parse = Fmt::parseDecimal,
+            validate = { v ->
+                val uSv = if (isSession) v else unit.toMicroSvH(v)
+                when (val r = AlarmValidation.withDoseThreshold(a, field, uSv)) {
+                    is AlarmValidation.Result.Ok -> null
+                    is AlarmValidation.Result.Rejected -> ladderErrors.getValue(r.issue)
+                }
+            },
+            onConfirm = { v ->
+                val uSv = if (isSession) v else unit.toMicroSvH(v)
+                (AlarmValidation.withDoseThreshold(a, field, uSv) as? AlarmValidation.Result.Ok)?.let { set(it.config) }
+            },
+            onDismiss = { editing = null },
+        )
+    }
+
+    if (confirmReset) {
+        ConfirmDialog(
+            title = stringResource(R.string.alarms_restore_defaults),
+            text = stringResource(R.string.alarms_restore_defaults_text),
+            confirmLabel = stringResource(R.string.action_restore),
+            onConfirm = { set(AlarmConfig()) },
+            onDismiss = { confirmReset = false },
+            destructive = false,
+        )
+    }
+}
+
+@Composable
+private fun levelName(level: AlarmLevel): String = stringResource(
+    when (level) {
+        AlarmLevel.NONE -> R.string.level_none
+        AlarmLevel.NOTICE -> R.string.alarms_level_notice
+        AlarmLevel.WARNING -> R.string.alarms_level_warning
+        AlarmLevel.DANGER -> R.string.alarms_level_danger
+        AlarmLevel.CONNECTION_LOST -> R.string.level_connection_lost
+    },
+)
+
+@Composable
+private fun issueText(issue: AlarmIssue): String = issueTextRaw(issue)
+
+@Composable
+private fun issueTextRaw(issue: AlarmIssue): String = stringResource(
+    when (issue) {
+        AlarmIssue.DOSE_NOTICE_NOT_POSITIVE -> R.string.issue_dose_positive
+        AlarmIssue.DOSE_WARNING_NOT_ABOVE_NOTICE -> R.string.issue_warning_above_notice
+        AlarmIssue.DOSE_DANGER_NOT_ABOVE_WARNING -> R.string.issue_danger_above_warning
+        AlarmIssue.RELATIVE_INTERESTING_TOO_LOW -> R.string.issue_interesting_above_one
+        AlarmIssue.RELATIVE_HOT_NOT_ABOVE_INTERESTING -> R.string.issue_hot_above_interesting
+        AlarmIssue.HOTSPOT_SIGMA_NOISY -> R.string.issue_sigma_noisy
+        AlarmIssue.HOTSPOT_SIGMA_OUT_OF_RANGE -> R.string.issue_sigma_range
+        AlarmIssue.SESSION_DOSE_NOT_POSITIVE -> R.string.issue_session_positive
+        AlarmIssue.NO_DATA_WARN_TOO_SHORT -> R.string.issue_no_data_short
+        AlarmIssue.NO_DATA_ALARM_NOT_AFTER_WARN -> R.string.issue_no_data_order
+        AlarmIssue.DETECTOR_BATTERY_CRITICAL_NOT_BELOW_WARN -> R.string.issue_battery_order
+        AlarmIssue.PHONE_BATTERY_CRITICAL_NOT_BELOW_WARN -> R.string.issue_battery_order
+    },
+)
+
+/** One rung of the dose-rate ladder: level glyph, value (tap to type), logarithmic slider. */
+@Composable
+private fun DoseThresholdRow(
+    shapes: ListItemShapes,
+    level: AlarmLevel,
+    title: String,
+    microSvH: Double,
+    unit: DoseRateUnit,
+    lowerExclusive: Double?,
+    upperExclusive: Double?,
+    error: String?,
+    onChange: (Double) -> Unit,
+    onEdit: () -> Unit,
+) {
+    val locale = currentLocale()
+    val steps = LogSteps.doseRateMicroSvH
+    val minIndex = lowerExclusive?.let { lo -> steps.indexOfFirst { it > lo }.takeIf { it >= 0 } } ?: 0
+    val maxIndex = upperExclusive?.let { hi -> steps.indexOfLast { it < hi }.takeIf { it >= 0 } } ?: steps.lastIndex
+    var index by remember(microSvH) { mutableFloatStateOf(LogSteps.nearestIndex(steps, microSvH).toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    val shown = if (dragging) steps[index.roundToInt()] else microSvH
+    val shapeIcon = when (level) {
+        AlarmLevel.NOTICE -> MaterialShapes.Cookie4Sided
+        AlarmLevel.WARNING -> MaterialShapes.Cookie9Sided
+        else -> MaterialShapes.SoftBurst
+    }
+    SegmentedListItem(
+        shapes = shapes,
+        leadingContent = {
+            ShapeIcon(Icons.Outlined.WarningAmber, shapeIcon.toShape(), LevelColors.of(level), Color.White)
+        },
+        verticalAlignment = Alignment.Top,
+        content = {
+            Column(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, modifier = Modifier.weight(1f))
+                    val editLabel = stringResource(R.string.alarms_edit_value, title)
+                    TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) {
+                        Text(Fmt.doseRate(shown, unit, locale), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.size(6.dp))
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+                if (minIndex <= maxIndex) {
+                    Slider(
+                        value = index,
+                        onValueChange = { dragging = true; index = it.roundToInt().toFloat().coerceIn(minIndex.toFloat(), maxIndex.toFloat()) },
+                        onValueChangeFinished = {
+                            dragging = false
+                            onChange(steps[index.roundToInt()])
+                        },
+                        valueRange = 0f..steps.lastIndex.toFloat(),
+                        modifier = Modifier.fillMaxWidth().semantics { stateDescription = Fmt.doseRate(shown, unit, locale) },
+                    )
+                }
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+    )
+}
+
+/** Two linked battery sliders (warn above critical). */
+@Composable
+private fun BatteryPairRow(
+    shapes: ListItemShapes,
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    warnPct: Int,
+    criticalPct: Int,
+    onChange: (warn: Int, critical: Int) -> Unit,
+) {
+    var warn by remember(warnPct) { mutableFloatStateOf(warnPct.toFloat()) }
+    var critical by remember(criticalPct) { mutableFloatStateOf(criticalPct.toFloat()) }
+    SegmentedListItem(
+        shapes = shapes,
+        leadingContent = { RowIcon(icon) },
+        verticalAlignment = Alignment.Top,
+        content = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(title)
+                LabeledMiniSlider(
+                    label = stringResource(R.string.alarms_battery_warn),
+                    value = warn, range = 10f..50f,
+                    onChange = { warn = it; if (critical >= it) critical = it - 5f },
+                    onDone = { onChange(warn.roundToInt(), critical.roundToInt()) },
+                )
+                LabeledMiniSlider(
+                    label = stringResource(R.string.alarms_battery_critical),
+                    value = critical, range = 5f..45f,
+                    onChange = { critical = it; if (warn <= it) warn = it + 5f },
+                    onDone = { onChange(warn.roundToInt(), critical.roundToInt()) },
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun LabeledMiniSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(Fmt.percent(value.roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+    val steps = ((range.endInclusive - range.start) / 5f).roundToInt() - 1
+    Slider(
+        value = value,
+        onValueChange = { onChange((it / 5f).roundToInt() * 5f) },
+        onValueChangeFinished = onDone,
+        valueRange = range,
+        steps = steps,
+        modifier = Modifier.fillMaxWidth().semantics { stateDescription = "$label ${value.roundToInt()} %" },
+    )
+}
+
+/** Plain-language false-alarm vs sensitivity trade-off for the hotspot σ. */
+@Composable
+private fun SigmaExplainer(sigma: Double) {
+    val rate = when (val p = FalseAlarmPhrase.of(sigma)) {
+        is FalseAlarmPhrase.PerHour -> pluralStringResource(R.plurals.false_alarms_per_hour, p.count, p.count)
+        is FalseAlarmPhrase.EveryHours -> pluralStringResource(R.plurals.false_alarm_every_hours, p.hours, p.hours)
+        is FalseAlarmPhrase.EveryDays -> pluralStringResource(R.plurals.false_alarm_every_days, p.days, p.days)
+        FalseAlarmPhrase.Rare -> stringResource(R.string.false_alarm_rare)
+    }
+    val sensitivity = stringResource(
+        when {
+            sigma < 3.0 -> R.string.sigma_sensitivity_very_high
+            sigma < 4.0 -> R.string.sigma_sensitivity_high
+            sigma < 5.5 -> R.string.sigma_sensitivity_balanced
+            else -> R.string.sigma_sensitivity_low
+        },
+    )
+    Spacer(Modifier.size(4.dp))
+    Text(
+        stringResource(R.string.alarms_sigma_tradeoff, rate, sensitivity),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (sigma < AlarmValidation.NOISY_SIGMA_BELOW) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.size(4.dp))
+    Text(
+        stringResource(R.string.alarms_sigma_explainer),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}

@@ -1,0 +1,17 @@
+FieldTick
+=========
+
+Protocol knowledge and test fixtures in core/protocol are derived from the following
+MIT-licensed projects:
+
+- cdump/radiacode — https://github.com/cdump/radiacode
+  Copyright (c) cdump. MIT License.
+  (command/VSFR/VS ids, framing, handshake, DATA_BUF record layouts, spectrum format)
+
+- 303Bryan/ha-radiacode — https://github.com/303Bryan/ha-radiacode
+  Copyright (c) 2025 Bryan Fleming. MIT License.
+  (firmware 4.15 record declarations, event payload handling, spectrum vlen 4/5 semantics,
+   captured record fixtures, vendor configuration fixtures under
+   core/protocol/src/test/resources/fixtures and core/protocol/src/main/resources)
+
+No code was taken from unlicensed RadiaCode Android/Wear projects.

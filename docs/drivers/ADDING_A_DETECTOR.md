@@ -13,6 +13,7 @@ FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detec
 :core:detector-kc761      Kc761Driver: NUS under a vendor service, MTU floor, spectrum, read-only      (KC761.md)
 :core:detector-bgeigie    BGeigieDriver: $BNRDD sentences, device GPS position, derived dose            (BGEIGIE.md)
 :core:detector-multigeiger MultiGeigerDriver: standard Heart Rate service carrying CPM                  (MULTIGEIGER.md)
+:core:audiopulse-android  AudioInputDriver (self-sourcing: PCM from the audio input via an adapter transport; see AUDIO_INPUT.md)
 ```
 
 Useful core helpers: `NordicUart.profile(serviceUuid = …, minimumMtu = …)` with

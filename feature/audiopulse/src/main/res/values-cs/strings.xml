@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ap_title">Zvukový vstup</string>
+    <string name="ap_subtitle">Počítání cvaknutí a pulzů z kabelu nebo mikrofonu</string>
+
+    <string name="ap_perm_title">Je potřeba přístup k mikrofonu</string>
+    <string name="ap_perm_body">FieldTick poslouchá zvukový vstup jen při počítání. Nic se nenahrává ani neodesílá.</string>
+    <string name="ap_perm_denied_body">Přístup k mikrofonu byl zamítnut. Povolte ho v nastavení systému.</string>
+    <string name="ap_perm_allow">Povolit mikrofon</string>
+
+    <string name="ap_feedback_mute_title">Při počítání se cvakání ztlumí</string>
+    <string name="ap_feedback_mute_body">Reproduktor telefonu hraje cvakání FieldTicku a mikrofon by ho počítal znovu. Se sluchátky cvakání slyšíte dál.</string>
+    <string name="ap_feedback_warn_title">Sluchátka na stejném adaptéru</string>
+    <string name="ap_feedback_warn_body">Cvakání v drátových sluchátkách může prosakovat do vstupu. FieldTick vlastní ozvěny ignoruje, Bluetooth sluchátka jsou ale bezpečnější.</string>
+    <string name="ap_feedback_detected_title">FieldTick slyší vlastní cvakání</string>
+    <string name="ap_feedback_detected_body">Ozvěny cvakání se dostávají do vstupu. Ignorují se, ale pro nejlepší přesnost cvakání ztlumte nebo použijte sluchátka.</string>
+    <string name="ap_tick_settings">Nastavení zvuku</string>
+    <string name="ap_silent_title">Žádný signál</string>
+    <string name="ap_silent_body">Vstup dodává ticho. Zkontrolujte vypínač mikrofonu v rychlém nastavení, kabel a adaptér.</string>
+    <string name="ap_clipping">Vstup je přebuzený: snižte úroveň (dělič) nebo telefon oddalte od reproduktoru.</string>
+
+    <string name="ap_input_header">Vstup</string>
+    <string name="ap_input_footer">Telefony bez sluchátkového konektoru potřebují zvukový adaptér USB-C se vstupem pro mikrofon (4pólový TRRS).</string>
+    <string name="ap_input_none">Nebyl nalezen žádný vstup</string>
+    <string name="ap_kind_builtin">Vestavěný mikrofon</string>
+    <string name="ap_kind_usb">Adaptér USB-C</string>
+    <string name="ap_kind_usb_interface">Zvukové rozhraní USB</string>
+    <string name="ap_kind_wired">Konektor pro headset</string>
+    <string name="ap_kind_line">Linkový vstup</string>
+    <string name="ap_rates">%1$s</string>
+
+    <string name="ap_mode_header">Co je připojeno</string>
+    <string name="ap_mode">Režim</string>
+    <string name="ap_mode_wired">Pulzy</string>
+    <string name="ap_mode_acoustic">Mikrofon</string>
+    <string name="ap_mode_pha">Spektrum</string>
+    <string name="ap_mode_wired_summary">Pulzní nebo sluchátkový výstup počítače kabelem. Nejpřesnější.</string>
+    <string name="ap_mode_acoustic_summary">Telefon poslouchá cvakání počítače. Jen v tichu; nad zhruba 15 cvaknutími za sekundu splývají.</string>
+    <string name="ap_mode_pha_summary">Scintilátor s předzesilovačem do linkového vstupu: počty i spektrum výšek pulzů.</string>
+
+    <string name="ap_live_header">Živě</string>
+    <string name="ap_live_start">Poslouchat</string>
+    <string name="ap_live_stop">Zastavit</string>
+    <string name="ap_live_idle">Klepnutím na Poslouchat uvidíte signál a nastavíte práh.</string>
+    <string name="ap_live_threshold">práh</string>
+    <string name="ap_live_last_pulse">poslední pulz</string>
+    <string name="ap_live_waveform_cd">Průběh signálu na vstupu s čárou prahu</string>
+    <string name="ap_live_level">Úroveň %1$s dBFS (špička %2$s)</string>
+    <string name="ap_live_cps">%1$s cps</string>
+    <string name="ap_live_err">± %1$s %% (1σ, tato sekunda)</string>
+    <string name="ap_live_rate_none">– cps</string>
+    <string name="ap_live_rate_hz">%1$d Hz</string>
+
+    <string name="ap_detection_header">Detekce</string>
+    <string name="ap_polarity">Polarita pulzů</string>
+    <string name="ap_polarity_auto">Auto</string>
+    <string name="ap_polarity_pos">Kladná</string>
+    <string name="ap_polarity_neg">Záporná</string>
+    <string name="ap_polarity_learned">Zjištěno: %1$s</string>
+    <string name="ap_threshold">Práh</string>
+    <string name="ap_threshold_sigma">%1$s σ</string>
+    <string name="ap_threshold_summary">Násobek šumu vstupu. Vyšší práh ignoruje víc šumu, ale může minout slabé pulzy.</string>
+    <string name="ap_threshold_fixed">Kalibrovaný práh</string>
+    <string name="ap_threshold_fixed_value">%1$s dBFS</string>
+    <string name="ap_threshold_adaptive">Použít adaptivní</string>
+    <string name="ap_calibrate">Kalibrovat práh</string>
+    <string name="ap_calibrate_summary">30 s poslouchá pozadí a umístí práh mezi šum a pulzy.</string>
+    <string name="ap_calibrate_running">Poslouchám pozadí… %1$d %%</string>
+    <string name="ap_cancel">Zrušit</string>
+    <string name="ap_apply">Použít</string>
+    <string name="ap_cal_threshold">Navržený práh: %1$s dBFS</string>
+    <string name="ap_cal_good_title">Pulzy jsou jasně nad šumem</string>
+    <string name="ap_cal_good_body">Slyšeno %1$d pulzů, %2$s dB nad navrženým prahem.</string>
+    <string name="ap_cal_no_pulses_title">Žádné pulzy</string>
+    <string name="ap_cal_no_pulses_body">Práh je těsně nad šumem. Zkontrolujte kabel a hlasitost počítače, nebo poslouchejte déle.</string>
+    <string name="ap_cal_noisy_title">Šum je stejně silný jako pulzy</string>
+    <string name="ap_cal_noisy_body">Brum nebo rušení dosahuje úrovně pulzů. Zkuste jiný adaptér, odpojte nabíječku nebo použijte pulzní výstup místo reproduktoru.</string>
+    <string name="ap_cal_clipping_title">Vstup je přebuzený</string>
+    <string name="ap_cal_clipping_body">Pulzy jsou pro vstup příliš silné. Přidejte dělič (například 10 kΩ do série a 1 kΩ proti zemi).</string>
+    <string name="ap_cal_silent_title">Ticho</string>
+    <string name="ap_cal_silent_body">Žádný signál. Není mikrofon zablokovaný v rychlém nastavení, nebo vybraný špatný vstup?</string>
+
+    <string name="ap_conversion_header">Převod na dávkový příkon</string>
+    <string name="ap_conversion_footer">Geiger-Müllerovy trubice reagují na různé energie různě. Tyto faktory platí pro Cs-137, takže dávkový příkon je odhad a je tak označen.</string>
+    <string name="ap_tube_custom">Vlastní faktor</string>
+    <string name="ap_tube_factor">%1$s CPM na µSv/h</string>
+
+    <string name="ap_sensitivity">Citlivost (Cs-137)</string>
+    <string name="ap_sensitivity_value">%1$s cps na µSv/h</string>
+    <string name="ap_sensitivity_unset">nenastaveno</string>
+    <string name="ap_sensitivity_summary">Z katalogového listu detektoru nebo porovnáním s kalibrovaným přístrojem. Převádí počty na odhad dávkového příkonu; bezpečná výchozí hodnota neexistuje.</string>
+    <string name="ap_sensitivity_required">Povinné: bez ní nelze měření spektra spustit.</string>
+    <string name="ap_pha_header">Spektrum a energetická kalibrace</string>
+    <string name="ap_pha_empty">Spektrum se plní během poslechu.</string>
+    <string name="ap_pha_cd">Spektrum výšek pulzů</string>
+    <string name="ap_pha_time">%1$s s, %2$s %% překrytých pulzů vyřazeno</string>
+    <string name="ap_pha_peak">Pík %1$d: %2$s</string>
+    <string name="ap_pha_peak_value">kanál %1$s → %2$s keV</string>
+    <string name="ap_pha_peak_unset">klepněte na pík ve spektru</string>
+    <string name="ap_pha_result">E = %1$s + %2$s × kanál keV</string>
+    <string name="ap_pha_reset">Vymazat spektrum</string>
+
+    <string name="ap_safety">Počty ze zvukového vstupu jsou jen tak dobré jako počítač a kabel. Nenahrazují kalibrovaný dozimetr.</string>
+</resources>

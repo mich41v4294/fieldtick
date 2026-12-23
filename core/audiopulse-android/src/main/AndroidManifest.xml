@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Capturing pulses from the audio input needs the microphone permission (runtime). The app adds
+      FOREGROUND_SERVICE_MICROPHONE and the "microphone" service type when it wires this in (WP-0);
+      see docs/drivers/AUDIO_INPUT.md.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+</manifest>

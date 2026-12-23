@@ -65,10 +65,17 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
 
         @android.annotation.SuppressLint("MissingPermission") // checked explicitly
         fun notifySafely(context: Context, id: Int, n: android.app.Notification) {
-            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            // POST_NOTIFICATIONS exists from API 33; below that the platform check reports DENIED.
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                android.util.Log.w("FieldTick", "notification $id not posted: POST_NOTIFICATIONS denied")
+                return
+            }
             try {
                 NotificationManagerCompat.from(context).notify(id, n)
-            } catch (_: SecurityException) {
+            } catch (e: SecurityException) {
+                android.util.Log.w("FieldTick", "notification $id not posted", e)
             }
         }
     }

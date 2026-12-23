@@ -83,7 +83,9 @@ object LiveMapping {
         }
         val readingUi = reading?.let { r ->
             ReadingUiState(
-                wallMs = r.wallMs,
+                // Age from the monotonic clock: a wall-clock jump (network/GPS time fix) must not make a frozen
+                // reading look fresh. Expressed on the wall timeline the screen measures against.
+                wallMs = x.nowWallMs - (x.nowElapsedMs - r.elapsedMs).coerceAtLeast(0),
                 cps = r.smoothedCps.finiteOr(r.cps),
                 cpsErrPct = r.cpsErrPct,
                 doseRateMicroSvH = r.smoothedDoseRateMicroSvH.finiteOr(r.doseRateMicroSvH),
@@ -105,7 +107,7 @@ object LiveMapping {
                 simulator = s.target == Target.Simulator,
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,
-                lastDataWallMs = reading?.wallMs,
+                lastDataWallMs = readingUi?.wallMs,
             ),
             reading = readingUi,
             level = if (running) s.alarms.level else AlarmLevel.NONE,
@@ -149,7 +151,7 @@ object LiveMapping {
                 s.watch.lastError != null || (running && s.watch.nodes.isNotEmpty()) -> WatchLinkUi.PROBLEM
                 else -> WatchLinkUi.NOT_CONNECTED
             },
-            findDetector = findDetector(s, x, linkState, dataStale, reading?.wallMs),
+            findDetector = findDetector(s, x, linkState, dataStale, readingUi?.wallMs),
             chart = ChartUiState(
                 history = historyCache?.map(s.history) ?: s.history.map(::historyPoint),
                 range = x.chartRange,

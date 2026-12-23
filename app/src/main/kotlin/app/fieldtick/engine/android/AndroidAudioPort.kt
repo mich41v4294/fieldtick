@@ -99,6 +99,8 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
         }
         synchronized(lock) { demoJob = job }
         job.invokeOnCompletion {
+            // A newer audition replaced this one: leave the outputs to it.
+            if (synchronized(lock) { demoJob !== job && demoJob?.isActive == true }) return@invokeOnCompletion
             // Restore the user's config (the demo may have switched modes) and release the outputs if idle.
             val (c, u) = synchronized(lock) { config to unit }
             runCatching { o.applyConfig(c, u) }

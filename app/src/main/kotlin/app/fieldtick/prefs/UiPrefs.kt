@@ -92,7 +92,11 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         /** A separate store (tests: give each a unique [fileName]). */
         fun create(context: Context, scope: CoroutineScope, fileName: String = FILE_NAME): UiPrefsStore =
             UiPrefsStore(
-                PreferenceDataStoreFactory.create(scope = scope) { context.applicationContext.preferencesDataStoreFile(fileName) },
+                PreferenceDataStoreFactory.create(
+                    // A corrupt file is replaced with defaults instead of failing every read and write.
+                    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
+                    scope = scope,
+                ) { context.applicationContext.preferencesDataStoreFile(fileName) },
             )
     }
 }

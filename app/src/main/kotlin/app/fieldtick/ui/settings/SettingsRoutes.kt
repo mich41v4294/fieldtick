@@ -185,7 +185,13 @@ fun SettingsRoute(
                 TextButton(onClick = {
                     vm.prepareRestart()
                     scope.launch {
-                        delay(RESTART_GRACE_MS) // let a stopping survey close its session file
+                        // Let a stopping survey finish its recording and tell the watch the session ended
+                        // (otherwise the watch guard keeps alarming), then restart.
+                        val wasRunning = context.app.graph.state.value.isRunning
+                        if (wasRunning) {
+                            kotlinx.coroutines.withTimeoutOrNull(RESTART_STOP_TIMEOUT_MS) { context.app.graph.engine.stopSurvey().join() }
+                            delay(RESTART_GRACE_MS)
+                        }
                         restartProcess(context)
                     }
                 }) { Text(stringResource(R.string.ft_settings_restart_now)) }
@@ -245,7 +251,8 @@ internal fun aboutState(context: Context): AboutUiState {
 }
 
 private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
-private const val RESTART_GRACE_MS = 600L
+private const val RESTART_GRACE_MS = 1_500L
+private const val RESTART_STOP_TIMEOUT_MS = 8_000L
 
 /** Starts [intent]; false if no activity handles it (or the start was refused). */
 internal fun Context.startSafely(intent: Intent): Boolean = try {

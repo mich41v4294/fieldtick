@@ -29,6 +29,9 @@ class FieldTickApp : Application() {
 
     val graph: AppGraph get() = graphOverride ?: realGraph
 
+    /** Set once this process tried to resume the remembered detector (cold start or after process death). */
+    @Volatile var resumeAttempted = false
+
     /** Compatibility accessors (older call sites). */
     val appScope get() = graph.appScope
     val session get() = graph.session
@@ -45,6 +48,16 @@ class FieldTickApp : Application() {
             runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
             runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
+            // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
+            runCatching { graph.engine }.onFailure { Log.e(TAG, "engine init failed", it) }
+            // After-session Drive backup, whichever way the recording ended (button, watch, notification, release).
+            launch {
+                var wasRecording = false
+                graph.state.collect { s ->
+                    if (wasRecording && !s.recording.active) runCatching { graph.drive.onSessionEnded() }
+                    wasRecording = s.recording.active
+                }
+            }
             runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.audio.setTtsEngine(p.ttsEngine) } }
                 .onFailure { Log.w(TAG, "ui prefs", it) }
         }

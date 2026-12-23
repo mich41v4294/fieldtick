@@ -115,7 +115,7 @@ class LiveViewModel(
             strings,
             historyCache,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveUiState(nowWallMs = System.currentTimeMillis()))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), LiveUiState(nowWallMs = System.currentTimeMillis()))
 
     init {
         // Find-my-detector: remember where the phone was the last time the detector delivered data.
@@ -151,10 +151,10 @@ class LiveViewModel(
     ): LiveActions = LiveActions(
         onToggleHero = {
             viewModelScope.launch {
-                updateSettings { s ->
+                runCatching { updateSettings { s ->
                     val next = if (s.display.hero == HeroValue.DOSE_RATE) HeroValue.CPS else HeroValue.DOSE_RATE
                     s.copy(display = s.display.copy(hero = next))
-                }
+                } }
             }
         },
         onToggleMute = commands::toggleMute,
@@ -202,8 +202,8 @@ class LiveViewModel(
         onLocatorBeep = commands::locatorBeep,
         onNavigateToDetector = { onNavigateToDetector(local.value.lastGoodFix) },
         onConnect = onConnect,
-        onChartRangeChange = { r -> viewModelScope.launch { updatePrefs { it.copy(chartRange = r.name) } } },
-        onChartLogScaleChange = { log -> viewModelScope.launch { updatePrefs { it.copy(chartLog = log) } } },
+        onChartRangeChange = { r -> viewModelScope.launch { runCatching { updatePrefs { it.copy(chartRange = r.name) } } } },
+        onChartLogScaleChange = { log -> viewModelScope.launch { runCatching { updatePrefs { it.copy(chartLog = log) } } } },
         onOpenStatus = onOpenDevice,
     )
 
@@ -262,9 +262,8 @@ private class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
         }
     }
 
-    override fun onRecordingStopped() {
-        runCatching { app.graph.drive.onSessionEnded() }
-    }
+    // The after-session Drive backup is triggered app-wide when any recording ends (FieldTickApp).
+    override fun onRecordingStopped() = Unit
 
     private companion object {
         /** The note the engine gives a find it creates for a rock measurement. */

@@ -50,19 +50,19 @@ class ShellViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShellState())
 
     fun finishOnboarding() {
-        viewModelScope.launch { uiPrefs.update { it.copy(onboardingDone = true) } }
+        viewModelScope.launch { runCatching { uiPrefs.update { it.copy(onboardingDone = true) } } }
     }
 
     /** "Try with simulator": enables the simulator target and starts a survey with it. */
     fun trySimulator() {
         viewModelScope.launch {
-            uiPrefs.update { it.copy(onboardingDone = true, simulatorEnabled = true) }
-            commands.start(Target.Simulator)
+            runCatching { uiPrefs.update { it.copy(onboardingDone = true, simulatorEnabled = true) } }
+            runCatching { commands.start(Target.Simulator) }
         }
     }
 
     fun updatePrefs(transform: (UiPrefs) -> UiPrefs) {
-        viewModelScope.launch { uiPrefs.update(transform) }
+        viewModelScope.launch { runCatching { uiPrefs.update(transform) } }
     }
 
     companion object {

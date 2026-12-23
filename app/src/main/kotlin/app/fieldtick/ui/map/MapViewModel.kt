@@ -92,6 +92,9 @@ class MapViewModel(
     private val focusStore: MutableStateFlow<MapFocus?>,
     private val nowWallMs: () -> Long = System::currentTimeMillis,
     private val pollMs: Long = 2_000,
+    /** ≈ 1 Hz clock so staleness (live value, position) is re-judged even when nothing else emits. */
+    ticks: Flow<Long> = app.fieldtick.ui.live.LiveViewModel.wallClockTicks(),
+    private val elapsedNow: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) : ViewModel() {
 
     /** Last idle viewport (for "download visible area"). */
@@ -125,7 +128,7 @@ class MapViewModel(
         survey,
         sources.settings.distinctUntilChanged(),
         sources.finds().onStart { emit(emptyList()) },
-        combine(track.onStart { emit(emptyList()) }, position) { t, p -> t to p },
+        combine(track.onStart { emit(emptyList()) }, position, ticks) { t, p, _ -> t to p },
         focusStore,
     ) { s, settings, finds, (trackPoints, fix), focus ->
         val alarm = settings.alarm
@@ -137,17 +140,20 @@ class MapViewModel(
             track = if (settings.map.recordTrack) trackPoints else emptyList(),
             heatCellMeters = settings.map.heatCellMeters.coerceIn(1, 50),
             finds = finds.mapNotNull { it.find.toMapFind(alarm) },
-            position = fix?.toMapPosition(stale = now - fix.wallMs > STALE_FIX_MS),
+            position = fix?.toMapPosition(stale = elapsedNow() - fix.elapsedMs > STALE_FIX_MS),
             detectorLastKnown = (focus as? MapFocus.Target)?.takeIf { it.isDetector }?.let { DetectorLastKnown(it.lat, it.lon, now) },
             focus = focus,
             colorScale = DoseColorScale(alarm = alarm, backgroundMicroSvH = bg),
             recording = s.recording.active,
             surveying = s.isRunning,
-            liveDoseRateMicroSvH = s.reading?.smoothedDoseRateMicroSvH?.takeIf { s.isRunning && it.isFinite() },
+            // Only a live, fresh reading: never the last value of a dropped or frozen link.
+            liveDoseRateMicroSvH = s.reading
+                ?.takeIf { s.isRunning && s.link.state == app.fieldtick.model.LinkState.CONNECTED && elapsedNow() - it.elapsedMs <= LIVE_MAX_AGE_MS }
+                ?.smoothedDoseRateMicroSvH?.takeIf { it.isFinite() },
             liveLevel = if (s.isRunning) s.alarms.level else AlarmLevel.NONE,
             settings = settings,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), MapUiState())
 
     private fun trackOf(sessionId: Long): Flow<List<MapTrackPoint>> = flow {
         val points = ArrayList<MapTrackPoint>()
@@ -213,6 +219,7 @@ class MapViewModel(
     companion object {
         const val PAGE = 2_000
         const val STALE_FIX_MS = 15_000L
+        const val LIVE_MAX_AGE_MS = 5_000L
 
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {

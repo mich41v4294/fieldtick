@@ -39,8 +39,10 @@ class MainActivity : ComponentActivity() {
                 onMapFocus = { app.graph.mapFocus.value = it },
             )
         }
-        if (savedInstanceState == null) {
-            handleIntent(intent)
+        if (savedInstanceState == null) handleIntent(intent)
+        // Once per process — also after process death, when the activity comes back with saved state.
+        if (!app.resumeAttempted) {
+            app.resumeAttempted = true
             resumeRememberedDetector()
         }
     }

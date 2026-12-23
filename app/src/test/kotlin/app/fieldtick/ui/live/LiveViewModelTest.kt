@@ -89,12 +89,14 @@ class LiveViewModelTest {
     fun `a frozen reading is shown as NO DATA after 5 s even if the engine stops emitting`() = runTest(dispatcher) {
         val vm = vm()
         observe(vm) {
+            elapsed = NOW_ELAPSED + 1_000
             ticks.value = NOW + 1_000
             val fresh = current(vm)
             assertThat(fresh.link.state).isEqualTo(LinkState.CONNECTED)
             assertThat(LiveVisuals.heroMode(fresh)).isEqualTo(HeroMode.VALUE)
 
             // The engine is frozen: SurveyState never changes again, only the clock ticks.
+            elapsed = NOW_ELAPSED + 6_000
             ticks.value = NOW + 6_000
             val frozen = current(vm)
             assertThat(frozen.link.state).isEqualTo(LinkState.CONNECTED)
@@ -107,10 +109,22 @@ class LiveViewModelTest {
     }
 
     @Test
+    fun `a wall-clock jump backwards does not make a frozen reading fresh`() = runTest(dispatcher) {
+        val vm = vm()
+        observe(vm) {
+            // 6 s pass on the monotonic clock while the wall clock is set back by a minute.
+            elapsed = NOW_ELAPSED + 6_000
+            ticks.value = NOW - 54_000
+            assertThat(LiveVisuals.heroMode(current(vm))).isEqualTo(HeroMode.NO_DATA)
+        }
+    }
+
+    @Test
     fun `stale limit never exceeds 5 s even with a longer no-data warning`() = runTest(dispatcher) {
         settings.value = AppSettings().let { it.copy(alarm = it.alarm.copy(noDataWarnMs = 12_000)) }
         val vm = vm()
         observe(vm) {
+            elapsed = NOW_ELAPSED + 5_600
             ticks.value = NOW + 5_600
             assertThat(current(vm).staleAfterMs).isEqualTo(5_000)
             assertThat(LiveVisuals.heroMode(current(vm))).isEqualTo(HeroMode.NO_DATA)

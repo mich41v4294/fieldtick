@@ -131,6 +131,8 @@ class SettingsViewModel(
             for (s in edits) {
                 try {
                     deps.persistSettings(s)
+                    // Persisted: show the store again even if it normalised (clamped) the value or dropped a no-op write.
+                    pendingEdit.compareAndSet(s, null)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     pendingEdit.compareAndSet(s, null)

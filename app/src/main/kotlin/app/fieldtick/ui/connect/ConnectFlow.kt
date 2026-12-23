@@ -84,7 +84,10 @@ class ConnectFlow {
 }
 
 @Composable
-fun rememberConnectFlow(): ConnectFlow = remember { ConnectFlow() }
+fun rememberConnectFlow(): ConnectFlow = androidx.compose.runtime.saveable.rememberSaveable(
+    // The sheet survives rotation / theme changes (its permission and CDM launchers re-register with it).
+    saver = androidx.compose.runtime.saveable.Saver(save = { it.visible }, restore = { v -> ConnectFlow().apply { visible = v } }),
+) { ConnectFlow() }
 
 /** Renders the flow's sheet/dialogs while [ConnectFlow.visible]. Place once in the shell. */
 @Composable

@@ -36,6 +36,8 @@ class MapViewModelTest {
     private val samples = MutableStateFlow<List<SamplePoint>>(emptyList())
     private val finds = MutableStateFlow<List<FindWithRock>>(emptyList())
     private val created = mutableListOf<Find>()
+    private val ticks = MutableStateFlow(LiveFixtures.NOW)
+    private var elapsed = LiveFixtures.NOW_ELAPSED
 
     private val sources = object : MapSources {
         override val settings: Flow<AppSettings> = MutableStateFlow(AppSettings())
@@ -55,7 +57,7 @@ class MapViewModelTest {
 
     @Test
     fun `follows the recording incrementally and skips points without a good fix`() = runTest(dispatcher) {
-        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW })
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
         val job = launch { vm.state.collect {} }
         samples.value = listOf(sample(1, 0.1), sample(2, 1.5), sample(3, 0.2, lat = null), sample(4, 0.2, acc = 80f))
         runCurrent()
@@ -75,7 +77,7 @@ class MapViewModelTest {
 
     @Test
     fun `finds, position, live value and focus`() = runTest(dispatcher) {
-        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW })
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
         val job = launch { vm.state.collect {} }
         finds.value = listOf(
             FindWithRock(Find(id = 3, wallMs = 0, lat = 50.1, lon = 12.1, name = "Pitchblende", peakDoseRate = 2.5), null),
@@ -97,7 +99,7 @@ class MapViewModelTest {
 
     @Test
     fun `long press creates a find with the current reading after confirmation`() = runTest(dispatcher) {
-        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW })
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
         val messages = mutableListOf<MapMessage>()
         val job = launch { vm.messages.collect { messages += it } }
         vm.onLongPress(LatLon(50.3, 12.9))
@@ -115,9 +117,27 @@ class MapViewModelTest {
     }
 
     @Test
+    fun `a frozen reading disappears from the map pill`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, ticks = ticks, elapsedNow = { elapsed })
+        val job = launch { vm.state.collect {} }
+        runCurrent()
+        assertThat(vm.state.value.liveDoseRateMicroSvH).isNotNull()
+        elapsed += 6_000
+        ticks.value += 6_000
+        runCurrent()
+        assertThat(vm.state.value.liveDoseRateMicroSvH).isNull()
+        assertThat(vm.state.value.position!!.stale).isFalse()
+        elapsed += 15_000
+        ticks.value += 15_000
+        runCurrent()
+        assertThat(vm.state.value.position!!.stale).isTrue()
+        job.cancel()
+    }
+
+    @Test
     fun `no survey means no live value`() = runTest(dispatcher) {
         survey.value = SurveyState()
-        val vm = MapViewModel(survey, sources, focus)
+        val vm = MapViewModel(survey, sources, focus, ticks = ticks, elapsedNow = { elapsed })
         val job = launch { vm.state.collect {} }
         runCurrent()
         assertThat(vm.state.value.liveDoseRateMicroSvH).isNull()

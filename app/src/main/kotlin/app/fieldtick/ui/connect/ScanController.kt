@@ -73,6 +73,7 @@ class ScanController(
     fun stop() {
         job?.cancel()
         job = null
+        release(this)
         _state.update { it.copy(scanning = false) }
     }
 
@@ -108,6 +109,12 @@ class ScanController(
             val previous = active
             active = c
             if (previous != null && previous !== c) previous.stop()
+        }
+
+        /** Drops the process-wide reference (no leak of a cleared ViewModel's controller). */
+        @Synchronized
+        private fun release(c: ScanController) {
+            if (active === c) active = null
         }
     }
 }

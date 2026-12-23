@@ -42,6 +42,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.fieldtick.R
@@ -174,13 +177,18 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
     val tabSwitch: () -> ContentTransform = {
         fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
     }
+    // Each tab's stack is decorated on its own and stays composed-in-state while another tab shows, so
+    // switching tabs keeps the sub-pages' ViewModels (running exports, device commands) and saved state.
+    val decorators = listOf(
+        rememberSaveableStateHolderNavEntryDecorator<Route>(),
+        rememberViewModelStoreNavEntryDecorator<Route>(),
+    )
+    val provider = appEntryProvider(nav, connectFlow, onMapFocus, back)
+    val tabEntries = Tab.entries.associateWith { t -> rememberDecoratedNavEntries(nav.stackOf(t), decorators, provider) }
+    val shown = tabEntries.getValue(Tab.LIVE).take(1) + if (nav.tab == Tab.LIVE) tabEntries.getValue(Tab.LIVE).drop(1) else tabEntries.getValue(nav.tab)
     NavDisplay(
-        backStack = nav.backStack,
+        entries = shown,
         onBack = { nav.back() },
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
         transitionSpec = {
             if (nav.lastAction == NavAction.TAB) tabSwitch()
             else (slideInHorizontally(tween(300)) { it / 6 } + fadeIn(tween(300))) togetherWith fadeOut(tween(120))
@@ -192,7 +200,17 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
         predictivePopTransitionSpec = {
             fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(260)) { it / 6 } + fadeOut(tween(200)))
         },
-        entryProvider = entryProvider {
+    )
+}
+
+@Composable
+private fun appEntryProvider(
+    nav: AppNavigator,
+    connectFlow: ConnectFlow,
+    onMapFocus: (MapFocus) -> Unit,
+    back: () -> Unit,
+): (Route) -> NavEntry<Route> = remember(nav, connectFlow, onMapFocus) {
+    entryProvider {
             // ---- tabs ------------------------------------------------------------------------------
             entry<Route.Live> {
                 LiveRoute(
@@ -287,8 +305,7 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
             entry<Route.Permissions> { PermissionsRoute(onBack = back) }
             entry<Route.About> { AboutRoute(onBack = back, onOpenSafety = { nav.navigate(Route.Safety) }) }
             entry<Route.Safety> { SafetyRoute(onBack = back) }
-        },
-    )
+    }
 }
 
 private val Tab.label: Int

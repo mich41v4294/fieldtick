@@ -47,6 +47,9 @@ class AppNavigator internal constructor(
 
     val current: Route get() = backStack.last()
 
+    /** The saved stack of [t] (its own pages only). */
+    fun stackOf(t: Tab): List<Route> = stacks.getValue(t).filterIsInstance<Route>()
+
     /** Selects [target]; selecting the current tab again returns it to its root. */
     fun selectTab(target: Tab) {
         if (target == tab) {
@@ -70,7 +73,11 @@ class AppNavigator internal constructor(
     /** Switches to [target] and shows [route] on top of its root (deep links, cross-tab jumps). */
     fun navigateIn(target: Tab, route: Route) {
         val switching = tab != target
-        if (switching) switchTo(target)
+        if (switching) {
+            // A jump from another tab shows the route right on top of the target's root.
+            popToRoot(target)
+            switchTo(target)
+        }
         if (route == target.root) popToRoot(target) else navigate(route)
         if (switching) lastAction = NavAction.TAB
     }

@@ -29,6 +29,8 @@ sealed interface Route : NavKey {
 
     // ---- map -------------------------------------------------------------------------------------
     @Serializable data object OfflineMaps : Route
+    /** Žhavá místa community map viewer (feature:zhava). */
+    @Serializable data object Zhava : Route
 
     // ---- settings area ---------------------------------------------------------------------------
     /** A settings section other than ROOT/DEVICE/DIAGNOSTICS/PERMISSIONS/ABOUT (those have own routes). */

@@ -1,0 +1,8 @@
+[
+  {"id": 201, "lat": 50.05, "lng": 14.25, "value": 0.12, "unit": "µSv/h", "title": "Pole", "private": 0},
+  {"id": 202, "lat": "50.06", "lng": "14.26", "value": "0.95", "unit": "uSv/h", "title": "Halda", "image": "https://www.zhavamista.cz/data/documents/5/5/5.jpg", "private": 0},
+  {"id": 203, "lat": 50.07, "lng": 14.27, "value": 5.5, "title": "Soukromá", "private": 1},
+  {"id": 201, "lat": 50.05, "lng": 14.25, "value": 0.12, "unit": "µSv/h", "title": "Pole (duplicate)", "private": 0},
+  "garbage",
+  {"lat": 50.08, "lng": 14.28, "value": 0.3}
+]

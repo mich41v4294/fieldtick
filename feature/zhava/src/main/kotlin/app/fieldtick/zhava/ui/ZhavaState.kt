@@ -113,4 +113,6 @@ data class ZhavaUiState(
 sealed interface CameraRequest {
     data class FlyTo(val target: LatLon, val zoom: Double) : CameraRequest
     data class Fit(val bounds: GeoBounds) : CameraRequest
+    /** Pan just enough that a tapped item is not hidden under the detail sheet. */
+    data class Reveal(val target: LatLon) : CameraRequest
 }

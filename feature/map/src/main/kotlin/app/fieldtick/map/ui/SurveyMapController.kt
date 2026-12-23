@@ -81,6 +81,35 @@ class SurveyMapController {
         return true
     }
 
+    /**
+     * Pans (keeping zoom and bearing) so [target] sits in the middle of the part of the map that is
+     * not covered by UI: [topFraction] / [bottomFraction] of the view height are covered at the top /
+     * bottom (search bar, bottom sheet). No-op when it is already comfortably visible there.
+     */
+    fun reveal(target: LatLon, topFraction: Float, bottomFraction: Float): Boolean {
+        val m = map ?: return false
+        if (!target.isValid) return false
+        val proj = m.projection
+        val vr = proj.visibleRegion
+        val nearLeft = vr.nearLeft ?: return false
+        val farLeft = vr.farLeft ?: return false
+        val nearRight = vr.nearRight ?: return false
+        val h = proj.toScreenLocation(nearLeft).y - proj.toScreenLocation(farLeft).y
+        val w = proj.toScreenLocation(nearRight).x - proj.toScreenLocation(nearLeft).x
+        if (h <= 0f || w <= 0f) return false
+        val top = h * topFraction.coerceIn(0f, 0.9f)
+        val bottom = h * (1f - bottomFraction.coerceIn(0f, 0.9f))
+        if (bottom - top < 40f) return false
+        val p = proj.toScreenLocation(LatLng(target.lat, target.lon))
+        val margin = (bottom - top) * 0.15f
+        if (p.y in (top + margin)..(bottom - margin) && p.x in (w * 0.1f)..(w * 0.9f)) return true
+        val desiredY = (top + bottom) / 2f
+        // Moving the camera centre by (p - desired) moves the target onto the desired spot.
+        val newCenter = proj.fromScreenLocation(android.graphics.PointF(w / 2f + (p.x - w / 2f), h / 2f + (p.y - desiredY)))
+        m.animateCamera(CameraUpdateFactory.newLatLng(newCenter), FLY_MS)
+        return true
+    }
+
     fun resetNorth(): Boolean = map?.let { it.animateCamera(CameraUpdateFactory.bearingTo(0.0), ZOOM_MS); true } ?: false
 
     private companion object {

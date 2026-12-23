@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -126,7 +127,7 @@ private fun SurveyMapSurface(p: MapSurfaceParams, modifier: Modifier) {
 
 /** Activity-scoped so the map state (track, viewport) survives tab switches. */
 @Composable
-private fun mapViewModel(): MapViewModel {
+internal fun mapViewModel(): MapViewModel {
     val app = LocalContext.current.app
     val owner = LocalActivity.current as? ComponentActivity
     return if (owner != null) viewModel(viewModelStoreOwner = owner, factory = MapViewModel.factory(app))
@@ -135,7 +136,7 @@ private fun mapViewModel(): MapViewModel {
 
 /** The Map tab. */
 @Composable
-fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
+fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenZhava: () -> Unit = {}) {
     val vm = mapViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
@@ -165,6 +166,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
         onCloseFocus = vm::clearFocus,
         onOpenOfflineMaps = onOpenOfflineMaps,
         snackbar = snackbar,
+        onOpenZhava = onOpenZhava,
     )
     pending?.let { at ->
         AddFindDialog(at, onConfirm = vm::confirmPendingFind, onDismiss = vm::cancelPendingFind)
@@ -181,6 +183,7 @@ internal fun MapContent(
     onCloseFocus: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    onOpenZhava: () -> Unit = {},
 ) {
     val controller = rememberSurveyMapController()
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -233,6 +236,10 @@ internal fun MapContent(
         ) {
             LiveValuePill(state)
             Spacer(Modifier.weight(1f))
+            // Žhavá místa community map (feature:zhava).
+            FilledTonalIconButton(onClick = onOpenZhava, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
+                Icon(Icons.Rounded.TravelExplore, contentDescription = stringResource(app.fieldtick.zhava.R.string.zm_open_viewer))
+            }
             FilledTonalIconButton(onClick = onOpenOfflineMaps, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
                 Icon(Icons.Rounded.DownloadForOffline, contentDescription = stringResource(R.string.ft_map_offline))
             }

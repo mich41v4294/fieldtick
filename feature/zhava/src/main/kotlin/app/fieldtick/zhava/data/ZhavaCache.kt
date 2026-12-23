@@ -41,6 +41,10 @@ class ZhavaCache(
         tmp.writeText(body)
         if (!tmp.renameTo(b)) { b.delete(); tmp.renameTo(b) }
         m.writeText(listOf(key, fetchedAtMs.toString(), validators.etag.orEmpty().oneLine(), validators.lastModified.orEmpty().oneLine()).joinToString("\n"))
+        // LRU order is by mtime: stamp writes with the same clock get() uses for touches.
+        val t = now()
+        b.setLastModified(t)
+        m.setLastModified(t)
         trim()
     }
 

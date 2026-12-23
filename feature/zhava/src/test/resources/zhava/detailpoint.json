@@ -1,0 +1,26 @@
+{"result": "ok", "data": {
+  "id": 101,
+  "title": "Halda X",
+  "value": "0.85",
+  "unit": "μSv/h",
+  "created": "2026-05-01 12:00:00",
+  "comment": "<p>Odval u <b>lesní cesty</b>,<br/>uraninit v křemeni.</p><p>Pozor&nbsp;&amp; opatrně &lt;3</p>",
+  "lat": "50.1",
+  "lng": "14.4",
+  "elevation": "412",
+  "device": "RadiaCode-110",
+  "radiation": "γ",
+  "length": "10s",
+  "location_name": "Okolí obce X",
+  "labels": [{"id": 1, "name": "Uran", "color": "#ef4444"}, {"id": 2, "name": "Halda", "color": "bad"}, "Bez barvy"],
+  "flag_temporary": 0,
+  "flag_obsolete": "1",
+  "user": {"id": 7, "login": "geiger_fan@example.invalid", "nickname": null, "name": "Real Person Name"},
+  "nickname": "someone@example.invalid",
+  "documents": [
+    {"id": 1, "is_video": false, "original": {"src": "/data/documents/1/2/3_a.jpg"}, "thumb": {"src": "/data/cache/r/w320-h180/1/2/3_a.jpg"}, "big": {"src": "/data/cache/r/w600-h400/1/2/3_a.jpg"}},
+    {"id": 2, "is_video": "1", "original": {"src": "/data/documents/1/2/4_v.mp4"}},
+    {"id": 3, "is_video": 0, "original": {"src": "/data/documents/1/2/5_b.jpg"}},
+    {"id": 4, "is_video": false, "original": {"src": "/data/documents/1/2/3_a.jpg"}, "thumb": {"src": "/data/cache/r/w320-h180/1/2/3_a.jpg"}, "big": {"src": "/data/cache/r/w600-h400/1/2/3_a.jpg"}}
+  ]
+}}

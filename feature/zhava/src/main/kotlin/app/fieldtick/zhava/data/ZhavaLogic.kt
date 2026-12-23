@@ -58,7 +58,8 @@ fun deviceFamily(name: String): String {
     return when {
         low.startsWith("radiacode") || low.startsWith("rc-1") -> "RadiaCode"
         low.startsWith("raysid") -> "Raysid"
-        low.startsWith("gamma") || low.contains("gamaoko") || low.contains("gammaoko") -> "Gamaoko"
+        // Not startsWith("gamma"): that would also swallow unrelated brands such as Gamma-Scout.
+        low.contains("gamaoko") || low.contains("gammaoko") || low.contains("gama oko") || low.contains("gamma oko") -> "Gamaoko"
         low.startsWith("ecotest") || low.startsWith("terra") -> "Ecotest"
         low.startsWith("gmc") -> "GQ GMC"
         low.startsWith("atom") -> "AtomFast/AtomSpectra"

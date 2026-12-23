@@ -46,7 +46,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SensorsOutlined
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Info
@@ -159,11 +159,19 @@ fun ZhavaMapScreen(
 ) {
     val glove = LocalGloveMode.current
     val sunlight = LocalSunlightMode.current
-    LaunchedEffect(cameraRequests, controller) {
+    val wideScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 700
+    val revealTop = if (wideScreen) 0.12f else 0.22f
+    val revealBottom = if (wideScreen) 0.08f else 0.6f
+    LaunchedEffect(cameraRequests, controller, wideScreen) {
         cameraRequests.collect { r ->
             when (r) {
-                is CameraRequest.FlyTo -> controller.flyTo(r.target, maxOf(r.zoom, controller.zoom))
+                // A FlyTo is followed by a Reveal so the target ends up above the sheet.
+                is CameraRequest.FlyTo -> if (controller.flyTo(r.target, maxOf(r.zoom, controller.zoom))) {
+                    kotlinx.coroutines.delay(800)
+                    controller.reveal(r.target, topFraction = revealTop, bottomFraction = revealBottom)
+                }
                 is CameraRequest.Fit -> controller.fitBounds(r.bounds, 140)
+                is CameraRequest.Reveal -> controller.reveal(r.target, topFraction = revealTop, bottomFraction = revealBottom)
             }
         }
     }
@@ -194,44 +202,22 @@ fun ZhavaMapScreen(
         )
 
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            val sheetMax = maxHeight * 0.62f
-            // ---- top: search bar + chips + status ------------------------------------------------
-            Column(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().widthIn(max = 640.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SearchBarRow(state, actions, glove, sunlight)
-                AnimatedVisibility(!state.search.active) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuickChips(state.filter, actions, sunlight)
-                        StatusRow(state, actions, nowMs, sunlight)
-                    }
-                }
-                AnimatedVisibility(state.search.active, enter = fadeIn(), exit = fadeOut()) {
-                    SearchResults(state, colors, actions, Modifier.heightIn(max = sheetMax))
-                }
+            // Wide screens (landscape, tablets): everything lives in a left side panel so the map stays visible.
+            val wide = maxWidth >= 700.dp
+            val panelWidth = if (wide) 420.dp else 640.dp
+            val content: SheetContent = when {
+                state.search.active -> SheetContent.None
+                state.showIntro -> SheetContent.Intro
+                state.selection != null -> SheetContent.Detail
+                state.status.empty && state.allPoints.isEmpty() -> SheetContent.Empty
+                state.panel == Panel.FILTERS -> SheetContent.Filters
+                state.panel == Panel.NEAR_ME -> SheetContent.NearMe
+                state.panel == Panel.LEGEND -> SheetContent.Legend
+                state.panel == Panel.ROUTES -> SheetContent.Routes
+                else -> SheetContent.None
             }
-
-            // ---- right: map controls -------------------------------------------------------------
-            if (!state.search.active) {
-                MapButtons(controller, state, actions, glove, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
-            }
-
-            // ---- bottom: sheet / panels ----------------------------------------------------------
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 640.dp),
-            ) {
-                val content: SheetContent = when {
-                    state.search.active -> SheetContent.None
-                    state.showIntro -> SheetContent.Intro
-                    state.selection != null -> SheetContent.Detail
-                    state.status.empty && state.allPoints.isEmpty() -> SheetContent.Empty
-                    state.panel == Panel.FILTERS -> SheetContent.Filters
-                    state.panel == Panel.NEAR_ME -> SheetContent.NearMe
-                    state.panel == Panel.LEGEND -> SheetContent.Legend
-                    state.panel == Panel.ROUTES -> SheetContent.Routes
-                    else -> SheetContent.None
-                }
+            val sheetMax = if (wide) maxHeight - (if (glove) 96.dp else 88.dp) else maxHeight * 0.62f
+            val sheet: @Composable () -> Unit = {
                 AnimatedContent(
                     targetState = content,
                     transitionSpec = {
@@ -255,6 +241,42 @@ fun ZhavaMapScreen(
                         SheetContent.Routes -> SheetCard(sheetMax, onClose = { actions.onPanel(Panel.NONE) }) { RoutesContent(state, colors, nowMs, actions) }
                     }
                 }
+            }
+            // ---- top: search bar + chips + status (+ side panel on wide screens) --------------------
+            Column(
+                Modifier
+                    .align(if (wide) Alignment.TopStart else Alignment.TopCenter)
+                    .widthIn(max = panelWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SearchBarRow(state, actions, glove, sunlight)
+                AnimatedVisibility(!state.search.active && !(wide && content != SheetContent.None)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuickChips(state.filter, actions, sunlight)
+                        StatusRow(state, actions, nowMs, sunlight)
+                    }
+                }
+                AnimatedVisibility(state.search.active, enter = fadeIn(), exit = fadeOut()) {
+                    SearchResults(state, colors, actions, Modifier.heightIn(max = sheetMax))
+                }
+                if (wide) sheet()
+            }
+
+            // ---- right: map controls -------------------------------------------------------------
+            if (!state.search.active) {
+                MapButtons(controller, state, actions, glove, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+            }
+
+            // ---- bottom: sheet (phones) + attribution ----------------------------------------------
+            Column(
+                Modifier
+                    .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
+                    .widthIn(max = if (wide) 560.dp else panelWidth)
+                    .then(if (wide) Modifier else Modifier.fillMaxWidth()),
+            ) {
+                if (!wide) sheet()
                 AttributionBar(baseMap, Modifier.padding(8.dp), extra = listOf(ZHAVA_ATTRIBUTION))
             }
         }
@@ -381,7 +403,7 @@ private fun QuickChips(f: ZhavaFilter, actions: ZhavaActions, sunlight: Boolean)
         )
         FilterChip(
             selected = f.showStations, onClick = { actions.onFilter(f.copy(showStations = !f.showStations)) },
-            label = { Text(stringResource(R.string.zm_type_stations)) }, leadingIcon = { Icon(Icons.Rounded.SensorsOutlined, null, Modifier.size(18.dp)) }, colors = chipColors,
+            label = { Text(stringResource(R.string.zm_type_stations)) }, leadingIcon = { Icon(Icons.Rounded.Sensors, null, Modifier.size(18.dp)) }, colors = chipColors,
         )
         FilterChip(
             selected = f.heatmap, onClick = { actions.onFilter(f.copy(heatmap = !f.heatmap)) },
@@ -509,7 +531,16 @@ private fun SearchResults(state: ZhavaUiState, colors: ZhavaColors, actions: Zha
                     Remote.Loading -> item { Hint(stringResource(R.string.zm_loading)) }
                     is Remote.Failed -> item { Hint(errorText(r.error)) }
                     is Remote.Ready -> {
-                        val rows = ZhavaViewModel.searchRows(r.value.data, state.allPoints)
+                        val f = state.filter
+                        val rows = ZhavaViewModel.searchRows(r.value.data, state.allPoints).filter {
+                            when (it.kind) {
+                                ZhavaKind.POINT -> f.showPoints
+                                ZhavaKind.ROUTE -> f.showRoutes
+                                ZhavaKind.STATION -> f.showStations
+                                ZhavaKind.SPECTRUM -> f.showSpectra
+                                else -> true
+                            }
+                        }
                         item { SectionLabel(stringResource(R.string.zm_search_online_results)) }
                         if (rows.isEmpty()) item { Hint(stringResource(R.string.zm_search_nothing)) }
                         items(rows, key = { "r${it.kind}${it.id}" }) { row -> SearchRowItem(row, colors) { actions.onSearchRow(row) } }
@@ -548,7 +579,7 @@ internal fun KindIcon(kind: ZhavaKind, microSvH: Double?, colors: ZhavaColors) {
                 when (kind) {
                     ZhavaKind.POINT -> Icons.Rounded.Place
                     ZhavaKind.ROUTE -> Icons.Rounded.Route
-                    ZhavaKind.STATION -> Icons.Rounded.SensorsOutlined
+                    ZhavaKind.STATION -> Icons.Rounded.Sensors
                     ZhavaKind.SPECTRUM -> Icons.Rounded.Layers
                     ZhavaKind.AREA, ZhavaKind.ITEM -> Icons.Rounded.Map
                 },
@@ -584,22 +615,22 @@ internal fun errorText(e: LoadError): String = stringResource(
 )
 
 @Composable
-internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+internal fun SectionLabel(text: String, modifier: Modifier = Modifier, inset: Boolean = true) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = if (inset) 20.dp else 0.dp, vertical = if (inset) 8.dp else 0.dp),
     )
 }
 
 @Composable
-internal fun Hint(text: String, modifier: Modifier = Modifier) {
+internal fun Hint(text: String, modifier: Modifier = Modifier, inset: Boolean = true) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        modifier = modifier.padding(horizontal = if (inset) 20.dp else 0.dp, vertical = if (inset) 10.dp else 0.dp),
     )
 }
 

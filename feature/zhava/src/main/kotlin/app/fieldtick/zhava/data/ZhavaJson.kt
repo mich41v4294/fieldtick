@@ -135,7 +135,7 @@ object ZhavaJson {
                 count = o.long("counts", "points_count")?.toInt(),
                 device = deviceName(o["device"]),
                 createdMs = time(o["created"]),
-                authorNick = o.string("nickname") ?: nick(o["user"]),
+                authorNick = nick(o["nickname"]) ?: nick(o["user"]),
             )
         }.distinctBy { it.id }
     }
@@ -166,7 +166,7 @@ object ZhavaJson {
             radiation = nameOf(o["radiation"]),
             measureLength = nameOf(o["length"]),
             locationName = o.string("location_name") ?: nameOf(o["location"]),
-            authorNick = nick(o["user"]) ?: nick(o["owner"]) ?: o.string("nickname"),
+            authorNick = nick(o["user"]) ?: nick(o["owner"]) ?: nick(o["nickname"]),
             labels = labels,
             photos = photos(o["documents"] ?: o["photos"] ?: o["images"], o.string("image")),
             temporary = o.flag("flag_temporary"),
@@ -191,7 +191,7 @@ object ZhavaJson {
             name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$requestedId",
             description = o.string("description")?.let(::plainText)?.takeIf { it.isNotBlank() },
             createdMs = time(o["created"]),
-            authorNick = nick(o["user"]) ?: o.string("nickname"),
+            authorNick = nick(o["user"]) ?: nick(o["nickname"]),
             device = deviceName(o["device"]),
             locationName = nameOf(o["location"]),
             minMicroSvH = o.double("min") ?: values?.double("min") ?: samples.minOfOrNull { it.microSvH },
@@ -369,6 +369,8 @@ object ZhavaJson {
         .replace(Regex("\\n\\s*\\n+"), "\n")
         .trim()
 
+    private val FRACTION = Regex("(\\d:\\d{2})\\.\\d+$")
+
     private val LOCAL_FORMATS = listOf(
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
@@ -393,7 +395,9 @@ object ZhavaJson {
         }
         runCatching { return OffsetDateTime.parse(s).toInstant().toEpochMilli() }
         runCatching { return Instant.parse(s).toEpochMilli() }
-        val local = s.replace('T', ' ').substringBefore('.')
+        // Drop fractional seconds only ("…:00.000"); a plain substringBefore('.') would also cut
+        // Czech dotted dates ("1. 5. 2026 12:00") down to "1".
+        val local = s.replace('T', ' ').replace(FRACTION, "$1")
         for (f in LOCAL_FORMATS) {
             try {
                 return LocalDateTime.parse(local, f).atZone(PRAGUE).toInstant().toEpochMilli()

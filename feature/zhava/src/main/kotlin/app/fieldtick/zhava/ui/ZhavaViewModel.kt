@@ -118,6 +118,9 @@ class ZhavaViewModel(
 
     fun onViewport(v: MapViewport) {
         viewport.value = v
+        // Without GPS, "near me" measures from the map centre: keep it in step with panning.
+        val s = _state.value
+        if (s.panel == Panel.NEAR_ME && s.position == null) recomputeNearMe()
     }
 
     private suspend fun loadRoutes(v: MapViewport, force: Boolean) {
@@ -138,7 +141,7 @@ class ZhavaViewModel(
     fun selectPoint(id: Long, fly: Boolean = false) {
         val p = _state.value.allPoints.firstOrNull { it.id == id }
         _state.update { it.copy(selection = Selection.Point(p, id, Remote.Loading), panel = Panel.NONE, search = it.search.copy(active = false)) }
-        if (fly && p != null) _camera.tryEmit(CameraRequest.FlyTo(LatLon(p.lat, p.lon), FOCUS_ZOOM))
+        if (p != null) _camera.tryEmit(if (fly) CameraRequest.FlyTo(LatLon(p.lat, p.lon), FOCUS_ZOOM) else CameraRequest.Reveal(LatLon(p.lat, p.lon)))
         loadDetail { force ->
             val r = source.pointDetail(id, force)
             _state.update { s ->
@@ -152,7 +155,7 @@ class ZhavaViewModel(
     fun selectStation(id: Long, fly: Boolean = false) {
         val st = _state.value.stations.firstOrNull { it.id == id }
         _state.update { it.copy(selection = Selection.Station(st, id, Remote.Loading), panel = Panel.NONE, search = it.search.copy(active = false)) }
-        if (fly && st != null) _camera.tryEmit(CameraRequest.FlyTo(LatLon(st.lat, st.lon), FOCUS_ZOOM))
+        if (st != null) _camera.tryEmit(if (fly) CameraRequest.FlyTo(LatLon(st.lat, st.lon), FOCUS_ZOOM) else CameraRequest.Reveal(LatLon(st.lat, st.lon)))
         loadDetail { force ->
             val r = source.stationHistory(id, force)
             _state.update { s ->
@@ -278,8 +281,9 @@ class ZhavaViewModel(
             val idQuery = q.trim().removePrefix("#").toLongOrNull()
             for (p in s.allPoints) {
                 if (size >= 8) break
-                val t = p.title ?: continue
-                if (fold(t).contains(norm) || p.id == idQuery) add(SearchRow(ZhavaKind.POINT, p.id, t, p.lat, p.lon, p.reading.microSvH))
+                val byId = p.id == idQuery
+                val t = p.title
+                if (byId || (t != null && fold(t).contains(norm))) add(SearchRow(ZhavaKind.POINT, p.id, t ?: "#${p.id}", p.lat, p.lon, p.reading.microSvH))
             }
             for (st in s.stations) {
                 if (size >= 12) break

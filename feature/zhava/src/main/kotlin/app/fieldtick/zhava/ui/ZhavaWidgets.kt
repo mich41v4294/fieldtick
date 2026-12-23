@@ -80,8 +80,9 @@ fun StationHistoryChart(samples: List<StationSample>, colors: ZhavaColors, modif
         val pad = (hi - lo) * 0.15
         val yLo = (lo - pad).coerceAtLeast(0.0)
         val yHi = hi + pad
+        val band = 16.sp.toPx()
         fun x(t: Long) = ((t - t0) / (t1 - t0) * size.width).toFloat()
-        fun y(v: Double) = (size.height - (v - yLo) / (yHi - yLo) * size.height).toFloat()
+        fun y(v: Double) = (size.height - band - (v - yLo) / (yHi - yLo) * (size.height - 2 * band)).toFloat()
         for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = 1f)
         val line = Path()
         val area = Path()
@@ -111,7 +112,8 @@ fun RouteProfileChart(samples: List<RouteSample>, colors: ZhavaColors, modifier:
         val hi = max(samples.maxOf { it.microSvH }, lo * 1.5)
         val a = log10(lo) - 0.05
         val b = log10(hi) + 0.05
-        fun y(v: Double) = (size.height - (log10(max(v, 0.005)) - a) / (b - a) * size.height).toFloat()
+        val band = 16.sp.toPx()
+        fun y(v: Double) = (size.height - band - (log10(max(v, 0.005)) - a) / (b - a) * (size.height - 2 * band)).toFloat()
         val n = samples.size
         for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = 1f)
         // Downsample to ~2 px per step.

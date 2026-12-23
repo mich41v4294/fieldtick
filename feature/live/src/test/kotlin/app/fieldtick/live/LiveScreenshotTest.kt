@@ -108,6 +108,9 @@ class LiveScreenshotTest {
     @Test fun smallWidth() = shoot("live_small_360", LiveSamples.danger(), qualifiers = "w360dp-h740dp-xxhdpi")
 
     // Czech locale: checks that the longer translations fit (sample alarm/device texts stay English).
+    /** large phone width: the banner takes its space from the hero, so tiles/chart don't move (compare live_calm_448). */
+    @Test fun calm448() = shoot("live_calm_448", LiveSamples.calm(), qualifiers = "w448dp-h997dp-xxhdpi")
+    @Test fun notice448() = shoot("live_notice_448", LiveSamples.notice(), qualifiers = "w448dp-h997dp-xxhdpi")
     @Test fun noticeCs() = shoot("live_notice_hotspot_cs", LiveSamples.notice(), qualifiers = "+cs")
     @Test fun noticeCs360() = shoot("live_notice_cs_360", LiveSamples.notice(), qualifiers = "cs-w360dp-h740dp-xxhdpi")
     @Test fun reconnectingCs() = shoot("live_reconnecting_cs", LiveSamples.reconnecting(), qualifiers = "+cs")

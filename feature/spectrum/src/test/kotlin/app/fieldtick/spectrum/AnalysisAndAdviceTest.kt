@@ -92,16 +92,18 @@ class AnalysisAndAdviceTest {
     private val allMarkers = markerLinesFor(MarkerSeries.toSet(), EnergyResolution())
 
     @Test fun uraniniteLightsNoThoriumMarker() {
-        // The ~925 keV peak matches Ac-228 911 (primary) and Bi-214 934; the U hint must attribute it to Bi-214.
+        // The ~925 keV peak matches Ac-228 911 and Bi-214 934; the U hint must attribute it to Bi-214.
         val r = analyze(SyntheticSpectra.uraninite())
         val m = matchMarkers(allMarkers, r.peaks, supportedSeries(r.hint))
         val lit = allMarkers.filterIndexed { i, _ -> m.detected[i] }.map { it.line.series }.toSet()
         assertThat(lit).doesNotContain(Series.TH232)
         assertThat(lit).contains(Series.U238)
         assertThat(m.peakLine.filterNotNull().map { it.energyKeV }).contains(934.1)
-        // Without the hint, the plain library match would have said thorium.
+        // Without the hint, the peak search's own context-aware ranking (Bi-214 1120/1764 confirm uranium, no
+        // unambiguous thorium peak) also attributes the ~925 keV peak to Bi-214 934.
         val naive = matchMarkers(allMarkers, r.peaks, null)
-        assertThat(allMarkers.filterIndexed { i, _ -> naive.detected[i] }.map { it.line.series }).contains(Series.TH232)
+        assertThat(allMarkers.filterIndexed { i, _ -> naive.detected[i] }.map { it.line.series }).doesNotContain(Series.TH232)
+        assertThat(naive.peakLine.filterNotNull().map { it.energyKeV }).contains(934.1)
     }
 
     @Test fun monaziteKeepsThoriumAttribution() {

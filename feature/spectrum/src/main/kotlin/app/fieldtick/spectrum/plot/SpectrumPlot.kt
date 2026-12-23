@@ -166,9 +166,12 @@ internal fun matchMarkers(markers: List<MarkerLine>, peaks: List<Peak>, supporte
     return MarkerMatch(detected, needs, lines)
 }
 
-/** Nearest library line within 1.5 FWHM of [keV] (primary lines preferred), or null. */
+/**
+ * Most plausible library line within 1.5 FWHM of [keV] (closeness at the detector resolution × line
+ * intensity, see [IsotopeLibrary.match]), or null.
+ */
 internal fun nearestLine(keV: Double, resolution: EnergyResolution): GammaLine? =
-    IsotopeLibrary.match(keV, 1.5 * resolution.fwhmKeV(keV)).firstOrNull()
+    IsotopeLibrary.match(keV, 1.5 * resolution.fwhmKeV(keV), sigmaKeV = resolution.sigmaKeV(keV)).firstOrNull()
 
 /** Everything drawn that is not interaction state. */
 internal class PlotContent(

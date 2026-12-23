@@ -1,11 +1,14 @@
 package app.fieldtick.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * The FieldTick database.
@@ -19,11 +22,16 @@ import androidx.room.migration.Migration
  *   `MigrationTestHelper` test (see `DatabaseMigrationTest`) that migrates from the previous
  *   exported schema and validates.
  * - Backups record [VERSION]; restore refuses archives from a *newer* schema (see BackupSource).
+ *
+ * ## History
+ * - v1: initial schema.
+ * - v2: `rock_measurements.backgroundKnown` (auto-migration; old rows derived in [Migration1To2]).
  */
 @Database(
     entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class],
     version = FieldTickDatabase.VERSION,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = FieldTickDatabase.Migration1To2::class)],
 )
 @TypeConverters(Converters::class)
 abstract class FieldTickDatabase : RoomDatabase() {
@@ -34,11 +42,21 @@ abstract class FieldTickDatabase : RoomDatabase() {
     abstract fun rockDao(): RockDao
     abstract fun spectrumDao(): SpectrumDao
 
+    /**
+     * v1 → v2: adds `rock_measurements.backgroundKnown` (default 0) and derives it for existing rows — the v1
+     * writer stored `ratio = 0` and `backgroundCps = 0` when no background was known.
+     */
+    class Migration1To2 : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE rock_measurements SET backgroundKnown = 1 WHERE ratio > 0 AND backgroundCps > 0")
+        }
+    }
+
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NAME = "fieldtick.db"
 
-        /** Manual migrations, in order. Empty at v1. */
+        /** Manual migrations, in order (v1 → v2 is an [AutoMigration], so none yet). */
         val MIGRATIONS: Array<Migration> = emptyArray()
 
         /** Builds the on-disk database (WAL). Call once per process; see [app.fieldtick.data.FieldTickData]. */

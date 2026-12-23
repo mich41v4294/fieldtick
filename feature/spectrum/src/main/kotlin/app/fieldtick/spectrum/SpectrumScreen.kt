@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -114,7 +115,7 @@ fun SpectrumScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Spectrum", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.sp_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         Text(
                             subtitle(state),
                             style = MaterialTheme.typography.labelMedium,
@@ -125,9 +126,9 @@ fun SpectrumScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Outlined.FolderOpen, contentDescription = "Saved spectra") }
+                    IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.sp_saved_spectra)) }
                     IconButton(onClick = actions::onShare, enabled = state.spectrum != null && !state.busy) {
-                        Icon(Icons.Outlined.Share, contentDescription = "Share spectrum")
+                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.sp_share))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -173,12 +174,13 @@ fun SpectrumScreen(
     )
 }
 
+@Composable
 private fun subtitle(s: SpectrumUiState): String {
-    val dev = s.deviceLabel ?: "RadiaCode"
+    val dev = s.deviceLabel ?: stringResource(R.string.sp_device_fallback)
     val status = when {
-        !s.live -> "not connected"
-        s.autoRefreshS <= 0 -> "paused"
-        else -> "live · every ${s.autoRefreshS} s"
+        !s.live -> stringResource(R.string.sp_status_not_connected)
+        s.autoRefreshS <= 0 -> stringResource(R.string.sp_status_paused)
+        else -> stringResource(R.string.sp_status_live, s.autoRefreshS)
     }
     return "$dev · $status"
 }
@@ -278,8 +280,8 @@ private fun PlotOptions(state: SpectrumUiState, actions: SpectrumActions, colors
             modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp).fillMaxWidth(),
         ) {
             Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Few counts yet: smoothing makes the shape easier to read.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                TextButton(onClick = { actions.onViewChange(v.copy(smooth = true)) }) { Text("Smooth") }
+                Text(stringResource(R.string.sp_low_counts_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                TextButton(onClick = { actions.onViewChange(v.copy(smooth = true)) }) { Text(stringResource(R.string.sp_smooth)) }
             }
         }
     }
@@ -287,11 +289,13 @@ private fun PlotOptions(state: SpectrumUiState, actions: SpectrumActions, colors
     MarkerChips(v, actions, colors, Modifier.padding(horizontal = 12.dp))
 }
 
+@Composable
 private fun plotDescription(s: SpectrumUiState): String {
-    val sp = s.spectrum ?: return "No spectrum"
-    val hint = s.analysis?.hint?.let { ", hint ${Fmt.hintTitle(it.hint)}, ${Fmt.confidence(it.confidence)}" } ?: ""
-    return "Gamma spectrum, ${PlotFmt.counts(sp.data.totalCounts)} counts in ${Fmt.duration(sp.data.liveTimeS)}$hint. " +
-        "Pinch to zoom, drag to read values, double-tap to reset."
+    val sp = s.spectrum ?: return stringResource(R.string.sp_plot_cd_none)
+    val hint = s.analysis?.hint?.let {
+        stringResource(R.string.sp_plot_cd_hint, stringResource(hintTitleRes(it.hint)), stringResource(confidenceRes(it.confidence)))
+    } ?: ""
+    return stringResource(R.string.sp_plot_cd, PlotFmt.counts(sp.data.totalCounts), Fmt.duration(sp.data.liveTimeS), hint)
 }
 
 private object PlotFmt {
@@ -303,14 +307,14 @@ private fun Legend(state: SpectrumUiState, subtracted: Boolean, plotState: Spect
     val scheme = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LegendItem(colors.trace, solid = true, text = if (subtracted) "${state.spectrum?.label} − bkg" else state.spectrum?.label ?: "")
+            LegendItem(colors.trace, solid = true, text = if (subtracted) stringResource(R.string.sp_legend_subtracted, state.spectrum?.label.toString()) else state.spectrum?.label ?: "")
             if (state.background != null && state.view.showBackground && !subtracted) LegendItem(colors.background, solid = true, thin = true, text = state.background.label)
             if (state.compare != null && state.view.showCompare) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LegendItem(colors.compare, solid = true, thin = true, text = state.compare.label)
                     Icon(
                         Icons.Outlined.Close,
-                        contentDescription = "Remove compare overlay",
+                        contentDescription = stringResource(R.string.sp_remove_compare),
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(start = 2.dp)
@@ -330,12 +334,13 @@ private fun Legend(state: SpectrumUiState, subtracted: Boolean, plotState: Spect
 private fun ZoomChip(plotState: SpectrumPlotState) {
     if (!plotState.isZoomed) return
     val scheme = MaterialTheme.colorScheme
+    val cd = stringResource(R.string.sp_reset_zoom)
     Surface(
         onClick = { plotState.resetZoom() },
         shape = CircleShape,
         color = scheme.secondaryContainer,
         contentColor = scheme.onSecondaryContainer,
-        modifier = Modifier.semantics { contentDescription = "Reset zoom" },
+        modifier = Modifier.semantics { contentDescription = cd },
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(Icons.Outlined.ZoomOutMap, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -366,18 +371,18 @@ private fun ViewChips(state: SpectrumUiState, actions: SpectrumActions, modifier
     val v = state.view
     val hasBg = state.background != null
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip("Log", v.yScale == YScale.LOG) { actions.onViewChange(v.copy(yScale = if (v.yScale == YScale.LOG) YScale.LINEAR else YScale.LOG)) }
+        Chip(stringResource(R.string.sp_chip_log), v.yScale == YScale.LOG) { actions.onViewChange(v.copy(yScale = if (v.yScale == YScale.LOG) YScale.LINEAR else YScale.LOG)) }
         Chip("cps/keV", v.yUnit == YUnit.CPS_PER_KEV) { actions.onViewChange(v.copy(yUnit = if (v.yUnit == YUnit.COUNTS) YUnit.CPS_PER_KEV else YUnit.COUNTS)) }
-        Chip("Smooth", v.smooth) { actions.onViewChange(v.copy(smooth = !v.smooth)) }
-        Chip("Peaks", v.showPeaks) { actions.onViewChange(v.copy(showPeaks = !v.showPeaks)) }
+        Chip(stringResource(R.string.sp_smooth), v.smooth) { actions.onViewChange(v.copy(smooth = !v.smooth)) }
+        Chip(stringResource(R.string.sp_chip_peaks), v.showPeaks) { actions.onViewChange(v.copy(showPeaks = !v.showPeaks)) }
         Chip("K·U·Th", v.showRois) { actions.onViewChange(v.copy(showRois = !v.showRois)) }
-        Chip("Bkg", v.showBackground && hasBg, enabled = hasBg && !(v.subtractBackground && state.subtractionAvailable)) {
+        Chip(stringResource(R.string.sp_chip_bkg), v.showBackground && hasBg, enabled = hasBg && !(v.subtractBackground && state.subtractionAvailable)) {
             actions.onViewChange(v.copy(showBackground = !v.showBackground))
         }
-        Chip("− Bkg", v.subtractBackground && state.subtractionAvailable, enabled = state.subtractionAvailable) {
+        Chip(stringResource(R.string.sp_chip_minus_bkg), v.subtractBackground && state.subtractionAvailable, enabled = state.subtractionAvailable) {
             actions.onViewChange(v.copy(subtractBackground = !v.subtractBackground))
         }
-        if (state.compare != null) Chip("Compare", v.showCompare) { actions.onViewChange(v.copy(showCompare = !v.showCompare)) }
+        if (state.compare != null) Chip(stringResource(R.string.sp_chip_compare), v.showCompare) { actions.onViewChange(v.copy(showCompare = !v.showCompare)) }
     }
 }
 
@@ -395,15 +400,16 @@ private fun Chip(label: String, selected: Boolean, enabled: Boolean = true, onCl
 @Composable
 private fun MarkerChips(v: SpectrumViewOptions, actions: SpectrumActions, colors: SpectrumColors, modifier: Modifier) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        Text("Lines", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
+        Text(stringResource(R.string.sp_lines), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
         for (s in MarkerSeries) {
             val selected = s in v.markers
             val c = colors.series(s)
+            val chipCd = stringResource(R.string.sp_lines_cd, seriesShort(s))
             FilterChip(
                 selected = selected,
                 onClick = { actions.onViewChange(v.copy(markers = if (selected) v.markers - s else v.markers + s)) },
                 label = { Text(seriesTiny(s), maxLines = 1) },
-                modifier = Modifier.semantics { contentDescription = "${seriesShort(s)} lines" },
+                modifier = Modifier.semantics { contentDescription = chipCd },
                 leadingIcon = { Box(Modifier.size(10.dp).background(if (selected) c else c.copy(alpha = 0.45f), CircleShape)) },
                 shape = RoundedCornerShape(10.dp),
                 colors = FilterChipDefaults.filterChipColors(
@@ -457,9 +463,9 @@ private fun StatsRow(sp: SpectrumSeries) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = perRow,
         ) {
-            StatTile("Time", Fmt.clock(real), Modifier.weight(1f))
-            StatTile("Live", Fmt.clock(d.liveTimeS), Modifier.weight(1f))
-            StatTile("Counts", app.fieldtick.spectrum.plot.PlotMath.countsLabel(d.totalCounts), Modifier.weight(1f))
+            StatTile(stringResource(R.string.sp_stat_time), Fmt.clock(real), Modifier.weight(1f))
+            StatTile(stringResource(R.string.sp_stat_live), Fmt.clock(d.liveTimeS), Modifier.weight(1f))
+            StatTile(stringResource(R.string.sp_stat_counts), app.fieldtick.spectrum.plot.PlotMath.countsLabel(d.totalCounts), Modifier.weight(1f))
             StatTile("cps", Fmt.rate(cps), Modifier.weight(1f))
         }
     }
@@ -489,13 +495,13 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
     val scheme = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, border = cardBorder()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SectionLabel("Source")
+            SectionLabel(stringResource(R.string.sp_source))
             ConnectedToggleRow(
-                options = listOf("Accumulated", "Since reset"),
+                options = listOf(stringResource(R.string.sp_source_accumulated), stringResource(R.string.sp_source_since_reset)),
                 selected = if (state.source == SpectrumSource.ACCUMULATED) 0 else 1,
                 onSelect = { actions.onSourceChange(if (it == 0) SpectrumSource.ACCUMULATED else SpectrumSource.SINCE_RESET) },
             )
-            SectionLabel("Auto-refresh")
+            SectionLabel(stringResource(R.string.sp_auto_refresh))
             ConnectedToggleRow(
                 options = SpectrumUiState.AutoRefreshChoices.map { "$it s" },
                 selected = SpectrumUiState.AutoRefreshChoices.indexOf(state.autoRefreshS),
@@ -505,7 +511,7 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
                 Button(onClick = onSave, enabled = !state.busy, modifier = Modifier.weight(1.4f), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                     Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Save snapshot", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.sp_save_snapshot), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 ExportButton(enabled = !state.busy, onExport = actions::onExport, modifier = Modifier.weight(1f))
             }
@@ -518,7 +524,7 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
             ) {
                 Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("Reset spectrum on detector")
+                Text(stringResource(R.string.sp_reset_on_detector))
             }
         }
     }
@@ -560,7 +566,7 @@ private fun ExportButton(enabled: Boolean, onExport: (SpectrumExportFormat) -> U
         FilledTonalButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
             Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text("Export", maxLines = 1)
+            Text(stringResource(R.string.sp_export), maxLines = 1)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
             for (f in SpectrumExportFormat.entries) {
@@ -583,12 +589,12 @@ internal fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.RestartAlt, contentDescription = null) },
-        title = { Text("Reset spectrum?") },
-        text = { Text("The detector starts a new spectrum from zero. Save a snapshot first if you want to keep this one. Saved snapshots are not affected.") },
+        title = { Text(stringResource(R.string.sp_reset_title)) },
+        text = { Text(stringResource(R.string.sp_reset_body)) },
         confirmButton = {
-            TextButton(onClick = onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Reset") }
+            TextButton(onClick = onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.sp_reset)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
     )
 }
 
@@ -599,23 +605,23 @@ internal fun SaveSnapshotDialog(defaultName: String, onDismiss: () -> Unit, onSa
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.BookmarkAdd, contentDescription = null) },
-        title = { Text("Save snapshot") },
+        title = { Text(stringResource(R.string.sp_save_snapshot)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
-                    placeholder = { Text("e.g. Smolotely dump, pitchblende") },
+                    label = { Text(stringResource(R.string.sp_name)) },
+                    placeholder = { Text(stringResource(R.string.sp_save_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Checkbox(checked = asBg, onCheckedChange = { asBg = it })
                     Column(Modifier.weight(1f)) {
-                        Text("Use as background", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.sp_use_as_background), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "For overlay and subtraction. Record it away from finds, ideally ≥ 30 min.",
+                            stringResource(R.string.sp_background_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -623,8 +629,8 @@ internal fun SaveSnapshotDialog(defaultName: String, onDismiss: () -> Unit, onSa
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(name.trim(), asBg) }, enabled = name.isNotBlank()) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave(name.trim(), asBg) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.sp_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
     )
 }
 
@@ -644,11 +650,10 @@ private fun EmptySpectrum(state: SpectrumUiState, actions: SpectrumActions, modi
             Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(52.dp))
         }
         Spacer(Modifier.height(24.dp))
-        Text("No spectrum yet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.sp_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (state.live) "Reading the spectrum from your RadiaCode…"
-            else "Connect your RadiaCode and the spectrum builds up here. Hold it on a sample for a few minutes to get an isotope hint.",
+            stringResource(if (state.live) R.string.sp_empty_reading else R.string.sp_empty_body),
             style = MaterialTheme.typography.bodyLarge,
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -657,7 +662,7 @@ private fun EmptySpectrum(state: SpectrumUiState, actions: SpectrumActions, modi
         FilledTonalButton(onClick = actions::onOpenSnapshots) {
             Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text("Open saved spectra")
+            Text(stringResource(R.string.sp_open_saved))
         }
     }
 }

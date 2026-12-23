@@ -40,6 +40,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,26 +77,58 @@ internal object HintAdvice {
         return max(0.0, liveTimeS * (ratio * ratio - 1))
     }
 
-    fun message(hint: IsotopeHint?, liveTimeS: Double, totalCounts: Double): String? {
+    /** Which advice to show; the UI renders it from string resources, [message] in English. */
+    sealed interface Kind {
+        data object FewCounts : Kind
+        data object NoLine : Kind
+        data object Mix : Kind
+        data object AboutAMinute : Kind
+        data object TakesHours : Kind
+        data class MoreMinutes(val minutes: Int) : Kind
+        data class MoreHours(val hours: Int) : Kind
+    }
+
+    fun advice(hint: IsotopeHint?, liveTimeS: Double, totalCounts: Double): Kind? {
         if (hint == null) return null
         if (hint.confidence != HintConfidence.INSUFFICIENT && hint.confidence != HintConfidence.LOW) return null
-        if (totalCounts < 2_000) return "Measure longer for a reliable hint: hold the detector on the sample for a few minutes."
+        if (totalCounts < 2_000) return Kind.FewCounts
         val extra = extraTimeS(hint, liveTimeS, TARGET_SIGMA, TARGET_SHARE_SIGMA)
         val lead = hint.components.maxByOrNull { it.share }
         return when {
-            extra == null -> "Measure longer for a reliable hint: no line stands out yet."
+            extra == null -> Kind.NoLine
             // Statistics are already good enough: what's left is a genuine mix or model mismatch.
-            extra < 60 && lead != null && lead.share < 0.5 -> "No single source dominates: probably a mix. Longer measuring won't change that much."
-            extra < 60 -> "Measure a little longer for a reliable hint: about a minute more."
-            extra > 2 * 3600 -> "Measure longer for a reliable hint, or move closer: this would take hours at the current rate."
-            else -> "Measure longer for a reliable hint: about ${roundMinutes(extra)} more."
+            extra < 60 && lead != null && lead.share < 0.5 -> Kind.Mix
+            extra < 60 -> Kind.AboutAMinute
+            extra > 2 * 3600 -> Kind.TakesHours
+            else -> {
+                val m = ceil(extra / 60).toInt()
+                if (m >= 90) Kind.MoreHours((m + 30) / 60) else Kind.MoreMinutes(m)
+            }
         }
     }
 
-    private fun roundMinutes(s: Double): String {
-        val m = ceil(s / 60).toInt()
-        return if (m >= 90) "${(m + 30) / 60} h" else "$m min"
-    }
+    fun message(hint: IsotopeHint?, liveTimeS: Double, totalCounts: Double): String? =
+        when (val k = advice(hint, liveTimeS, totalCounts)) {
+            null -> null
+            Kind.FewCounts -> "Measure longer for a reliable hint: hold the detector on the sample for a few minutes."
+            Kind.NoLine -> "Measure longer for a reliable hint: no line stands out yet."
+            Kind.Mix -> "No single source dominates: probably a mix. Longer measuring won't change that much."
+            Kind.AboutAMinute -> "Measure a little longer for a reliable hint: about a minute more."
+            Kind.TakesHours -> "Measure longer for a reliable hint, or move closer: this would take hours at the current rate."
+            is Kind.MoreMinutes -> "Measure longer for a reliable hint: about ${k.minutes} min more."
+            is Kind.MoreHours -> "Measure longer for a reliable hint: about ${k.hours} h more."
+        }
+}
+
+@Composable
+private fun adviceText(k: HintAdvice.Kind): String = when (k) {
+    HintAdvice.Kind.FewCounts -> stringResource(R.string.sp_advice_few_counts)
+    HintAdvice.Kind.NoLine -> stringResource(R.string.sp_advice_no_line)
+    HintAdvice.Kind.Mix -> stringResource(R.string.sp_advice_mix)
+    HintAdvice.Kind.AboutAMinute -> stringResource(R.string.sp_advice_minute)
+    HintAdvice.Kind.TakesHours -> stringResource(R.string.sp_advice_hours_away)
+    is HintAdvice.Kind.MoreMinutes -> pluralStringResource(R.plurals.sp_advice_more_minutes, k.minutes, k.minutes)
+    is HintAdvice.Kind.MoreHours -> pluralStringResource(R.plurals.sp_advice_more_hours, k.hours, k.hours)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -135,10 +169,10 @@ internal fun ClassificationCard(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Isotope hint", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    Text(stringResource(R.string.sp_hint_label), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                     Text(
-                        hint?.let { if (it.confidence == HintConfidence.INSUFFICIENT) "Not enough data yet" else Fmt.hintTitle(it.hint) }
-                            ?: if (analyzing) "Analysing…" else "No analysis yet",
+                        hint?.let { if (it.confidence == HintConfidence.INSUFFICIENT) stringResource(R.string.sp_hint_not_enough) else stringResource(hintTitleRes(it.hint)) }
+                            ?: stringResource(if (analyzing) R.string.sp_hint_analysing else R.string.sp_hint_none_yet),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
@@ -157,25 +191,27 @@ internal fun ClassificationCard(
                         ShareRow(s, comp.share, comp.shareSigma, colors, dimmed = hint.confidence == HintConfidence.LOW)
                     }
                 }
+                val ratioText = hint.windows.uraniumToThorium?.let { stringResource(R.string.sp_window_ratio, String.format(Locale.ROOT, "%.2f", it)) }
+                val windowsText = pluralStringResource(R.plurals.sp_windows, hint.windowsUsed, hint.windowsUsed)
                 val details = buildList {
-                    hint.windows.uraniumToThorium?.let { add("U/Th window ratio ${String.format(Locale.ROOT, "%.2f", it)}") }
+                    ratioText?.let { add(it) }
                     add("χ²/dof ${String.format(Locale.ROOT, "%.1f", hint.reducedChiSquare)}")
-                    add("${hint.windowsUsed} windows")
+                    add(windowsText)
                 }.joinToString("  ·  ")
                 Text(details, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
             }
 
             // ---- Advice ---------------------------------------------------------------------
-            val advice = HintAdvice.message(hint, liveTimeS, totalCounts)
-            if (advice != null) Advice(Icons.Outlined.HourglassTop, advice)
+            val advice = HintAdvice.advice(hint, liveTimeS, totalCounts)
+            if (advice != null) Advice(Icons.Outlined.HourglassTop, adviceText(advice))
             if (!hasBackground && hint != null && hint.hint != SourceHint.CESIUM_137) {
-                Advice(Icons.Outlined.Lightbulb, "Save a background spectrum away from the find (mark it as background): hints are then computed on the background-subtracted spectrum.")
+                Advice(Icons.Outlined.Lightbulb, stringResource(R.string.sp_advice_background))
             }
 
             // ---- Disclaimer (always) ----------------------------------------------------------
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Info, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp).padding(top = 1.dp))
-                Text(IsotopeHint.DISCLAIMER, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.sp_disclaimer), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
     }
@@ -194,13 +230,13 @@ private fun ConfidencePill(c: HintConfidence, subtracted: Boolean) {
         Surface(shape = CircleShape, color = container, contentColor = content) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(Fmt.confidence(c), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(confidenceRes(c)), style = MaterialTheme.typography.labelLarge)
             }
         }
         Surface(shape = CircleShape, color = Color.Transparent, contentColor = scheme.onSurfaceVariant, border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Outlined.Science, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(if (subtracted) "Bkg subtracted" else "Gross spectrum", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(if (subtracted) R.string.sp_bkg_subtracted else R.string.sp_gross_spectrum), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -221,9 +257,10 @@ private fun ShareRow(series: Series, share: Double, sigma: Double, colors: Spect
         else -> series.label
     }
     val pct = "${Fmt.percent(share)} ± ${Fmt.percent(sigma)} %"
+    val cd = stringResource(R.string.sp_share_cd, label, pct)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label share $pct" },
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = cd },
     ) {
         Box(Modifier.size(10.dp).background(c, CircleShape))
         Spacer(Modifier.width(8.dp))

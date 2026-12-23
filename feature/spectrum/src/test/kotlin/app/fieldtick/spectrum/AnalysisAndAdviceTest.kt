@@ -92,16 +92,18 @@ class AnalysisAndAdviceTest {
     private val allMarkers = markerLinesFor(MarkerSeries.toSet(), EnergyResolution())
 
     @Test fun uraniniteLightsNoThoriumMarker() {
-        // The ~925 keV peak matches Ac-228 911 (primary) and Bi-214 934; the U hint must attribute it to Bi-214.
+        // The ~925 keV peak matches Ac-228 911 and Bi-214 934; the U hint must attribute it to Bi-214.
         val r = analyze(SyntheticSpectra.uraninite())
         val m = matchMarkers(allMarkers, r.peaks, supportedSeries(r.hint))
         val lit = allMarkers.filterIndexed { i, _ -> m.detected[i] }.map { it.line.series }.toSet()
         assertThat(lit).doesNotContain(Series.TH232)
         assertThat(lit).contains(Series.U238)
         assertThat(m.peakLine.filterNotNull().map { it.energyKeV }).contains(934.1)
-        // Without the hint, the plain library match would have said thorium.
+        // Without the hint, the peak search's own context-aware ranking (Bi-214 1120/1764 confirm uranium, no
+        // unambiguous thorium peak) also attributes the ~925 keV peak to Bi-214 934.
         val naive = matchMarkers(allMarkers, r.peaks, null)
-        assertThat(allMarkers.filterIndexed { i, _ -> naive.detected[i] }.map { it.line.series }).contains(Series.TH232)
+        assertThat(allMarkers.filterIndexed { i, _ -> naive.detected[i] }.map { it.line.series }).doesNotContain(Series.TH232)
+        assertThat(naive.peakLine.filterNotNull().map { it.energyKeV }).contains(934.1)
     }
 
     @Test fun monaziteKeepsThoriumAttribution() {
@@ -150,7 +152,12 @@ class AnalysisAndAdviceTest {
         assertThat(Fmt.duration(3900.0)).isEqualTo("1 h 05 min")
         assertThat(Fmt.clock(65.0)).isEqualTo("1:05")
         assertThat(Fmt.clock(3611.0)).isEqualTo("1:00:11")
-        assertThat(Fmt.rate(1521.7)).isEqualTo("1,522")
+        assertThat(Fmt.rate(1521.7)).isEqualTo("1\u202F522")
+        // Never a comma: "1,522" reads as 1.522 in Czech/Slovak.
+        assertThat(Fmt.rate(123_456.4)).isEqualTo("123\u202F456")
+        assertThat(Fmt.rate(999.6)).isEqualTo("1\u202F000")
+        assertThat(Fmt.groupThousands("-1234567")).isEqualTo("-1\u202F234\u202F567")
+        assertThat(Fmt.groupThousands("123")).isEqualTo("123")
         assertThat(Fmt.rate(19.94)).isEqualTo("19.9")
         assertThat(Fmt.rate(0.456)).isEqualTo("0.46")
         assertThat(Fmt.date(0L, java.util.TimeZone.getTimeZone("UTC"))).isEqualTo("1 Jan 1970, 00:00")

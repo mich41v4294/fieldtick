@@ -155,7 +155,7 @@ class PlotMathTest {
 
     @Test fun countLabels() {
         assertThat(PlotMath.countsLabel(487.0)).isEqualTo("487")
-        assertThat(PlotMath.countsLabel(9876.0)).isEqualTo("9,876")
+        assertThat(PlotMath.countsLabel(9876.0)).isEqualTo("9\u202F876")
         assertThat(PlotMath.countsLabel(71_800.0)).isEqualTo("71.8 k")
         assertThat(PlotMath.countsLabel(913_456.0)).isEqualTo("913.5 k")
         assertThat(PlotMath.countsLabel(1_234_567.0)).isEqualTo("1.23 M")

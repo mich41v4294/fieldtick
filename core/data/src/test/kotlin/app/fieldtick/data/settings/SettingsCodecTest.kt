@@ -104,7 +104,7 @@ class SettingsCodecTest {
     @Test fun deviceMemoryRoundTrip() {
         val d = DeviceMemory(
             lastDeviceAddress = "AA:BB:CC:DD:EE:FF", lastDeviceName = "RC-110-001234", autoResume = false,
-            backgrounds = mapOf("RC-110-001234" to DeviceBackground(18.5, 0.24, 1_766_000_000_000), "RC-103-9" to DeviceBackground(7.0, 0.23, 5)),
+            backgrounds = mapOf("RC-110-001234" to DeviceBackground(18.5, 0.24, 1_766_000_000_000), "RC-103-9" to DeviceBackground(7.0, 0.23, 5, cpsSigma = 0.12, captureDurationS = 487.5)),
         )
         val p = mutablePreferencesOf()
         SettingsCodec.writeDevice(p, d)
@@ -123,5 +123,23 @@ class SettingsCodecTest {
         assertThat(SettingsCodec.decodeBackground("NaN;2;3")).isNull()
         assertThat(SettingsCodec.decodeBackground("1;2")).isNull()
         assertThat(SettingsCodec.decodeBackground("1.5;0.2;9")).isEqualTo(DeviceBackground(1.5, 0.2, 9))
+        assertThat(SettingsCodec.decodeBackground("1.5;0.2;9;-1;60")).isEqualTo(DeviceBackground(1.5, 0.2, 9, captureDurationS = 60.0))
+        assertThat(SettingsCodec.decodeBackground("1.5;0.2;9;abc;NaN")).isEqualTo(DeviceBackground(1.5, 0.2, 9))
+    }
+
+    @Test fun backgroundCodecIsBackwardAndForwardCompatible() {
+        // Values stored by v1 of the codec (3 fields) still decode, σ and duration unknown.
+        val old = SettingsCodec.decodeBackground("18.5;0.24;1766000000000")!!
+        assertThat(old).isEqualTo(DeviceBackground(18.5, 0.24, 1_766_000_000_000))
+        assertThat(old.cpsSigma).isNull()
+        assertThat(old.captureDurationS).isNull()
+        // New fields round-trip; unknown ones are written empty.
+        val full = DeviceBackground(18.5, 0.24, 7, cpsSigma = 0.19, captureDurationS = 512.0)
+        assertThat(SettingsCodec.decodeBackground(SettingsCodec.encodeBackground(full))).isEqualTo(full)
+        assertThat(SettingsCodec.encodeBackground(DeviceBackground(1.0, 0.1, 2))).isEqualTo("1.0;0.1;2;;")
+        assertThat(SettingsCodec.decodeBackground("1.0;0.1;2;;")).isEqualTo(DeviceBackground(1.0, 0.1, 2))
+        assertThat(SettingsCodec.decodeBackground("1.0;0.1;2;;30")).isEqualTo(DeviceBackground(1.0, 0.1, 2, captureDurationS = 30.0))
+        // A future writer appending more fields must not lose what we understand.
+        assertThat(SettingsCodec.decodeBackground("1.0;0.1;2;0.5;30;future")).isEqualTo(DeviceBackground(1.0, 0.1, 2, 0.5, 30.0))
     }
 }

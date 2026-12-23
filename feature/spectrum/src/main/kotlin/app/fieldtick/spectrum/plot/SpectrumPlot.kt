@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -41,6 +42,7 @@ import app.fieldtick.signal.spectrum.IsotopeLibrary
 import app.fieldtick.signal.spectrum.Peak
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.signal.spectrum.StandardWindows
+import app.fieldtick.spectrum.R
 import app.fieldtick.spectrum.SpectrumColors
 import app.fieldtick.spectrum.YUnit
 import kotlin.math.abs
@@ -75,6 +77,46 @@ internal fun markerLinesFor(series: Set<Series>, resolution: EnergyResolution): 
         val key = if (it.energyKeV in KeyLines) 10f else 0f
         MarkerLine(it, markerLabel(it), key + it.intensity.toFloat(), resolution.fwhmKeV(it.energyKeV))
     }
+
+/** Localised words drawn inside the plot (axis units, crosshair bubble); English defaults for tests. */
+internal class PlotStrings(
+    val axisCounts: String = "counts / ch",
+    val axisNetCounts: String = "net counts / ch",
+    val axisCps: String = "cps / keV",
+    val axisNetCps: String = "net cps / keV",
+    /** %1$s energy, %2$s channel. */
+    val energyChannel: String = "%1\$s keV · ch %2\$s",
+    /** %1$s count. */
+    val counts: String = "%1\$s counts",
+    /** %1$s net count, %2$s its 1σ. */
+    val net: String = "net %1\$s ± %2\$s",
+    val seriesU238: String = "U-238 series",
+    val seriesTh232: String = "Th-232 series",
+) {
+    fun series(s: Series): String = when (s) {
+        Series.U238 -> seriesU238
+        Series.TH232 -> seriesTh232
+        else -> s.label
+    }
+
+    fun format(template: String, vararg args: Any): String = String.format(java.util.Locale.ROOT, template, *args)
+}
+
+@Composable
+private fun rememberPlotStrings(): PlotStrings {
+    val axisCounts = stringResource(R.string.sp_axis_counts)
+    val axisNetCounts = stringResource(R.string.sp_axis_net_counts)
+    val axisCps = stringResource(R.string.sp_axis_cps)
+    val axisNetCps = stringResource(R.string.sp_axis_net_cps)
+    val energyChannel = stringResource(R.string.sp_cross_energy_channel)
+    val counts = stringResource(R.string.sp_cross_counts)
+    val net = stringResource(R.string.sp_cross_net)
+    val u = stringResource(R.string.sp_series_u238)
+    val th = stringResource(R.string.sp_series_th232)
+    return remember(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th) {
+        PlotStrings(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th)
+    }
+}
 
 internal fun peakLabel(p: Peak, line: GammaLine?): String = line?.let { markerLabel(it) } ?: "${p.energyKeV.roundToInt()} keV"
 
@@ -124,9 +166,12 @@ internal fun matchMarkers(markers: List<MarkerLine>, peaks: List<Peak>, supporte
     return MarkerMatch(detected, needs, lines)
 }
 
-/** Nearest library line within 1.5 FWHM of [keV] (primary lines preferred), or null. */
+/**
+ * Most plausible library line within 1.5 FWHM of [keV] (closeness at the detector resolution × line
+ * intensity, see [IsotopeLibrary.match]), or null.
+ */
 internal fun nearestLine(keV: Double, resolution: EnergyResolution): GammaLine? =
-    IsotopeLibrary.match(keV, 1.5 * resolution.fwhmKeV(keV)).firstOrNull()
+    IsotopeLibrary.match(keV, 1.5 * resolution.fwhmKeV(keV), sigmaKeV = resolution.sigmaKeV(keV)).firstOrNull()
 
 /** Everything drawn that is not interaction state. */
 internal class PlotContent(
@@ -160,8 +205,9 @@ internal fun SpectrumPlot(
     state: SpectrumPlotState,
     colors: SpectrumColors,
     modifier: Modifier = Modifier,
-    description: String = "Gamma spectrum plot",
+    description: String = stringResource(R.string.sp_plot_cd_default),
 ) {
+    val strings = rememberPlotStrings()
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val typo = MaterialTheme.typography
     val tickStyle = remember(typo, colors) {
@@ -269,7 +315,7 @@ internal fun SpectrumPlot(
             },
     ) {
         with(painter) {
-            draw(content, state, colors, measurer, tickStyle, markerLayouts, peakLayouts, roiLayouts, this@Canvas)
+            draw(content, state, colors, measurer, tickStyle, markerLayouts, peakLayouts, roiLayouts, this@Canvas, strings)
         }
     }
 }
@@ -329,6 +375,7 @@ internal class PlotPainter {
         peakLayouts: List<TextLayoutResult>,
         roiLayouts: List<TextLayoutResult>,
         density: Density,
+        strings: PlotStrings = PlotStrings(),
     ) {
         val m = c.model
         val hc = colors.highContrast
@@ -449,7 +496,7 @@ internal class PlotPainter {
         // X unit in the empty corner below the y labels.
         drawText(unitLay, topLeft = Offset((plotLeft - 4.dp.toPx() - unitLay.size.width).coerceAtLeast(0f), plotBottom + xLabelGap))
         // Y unit, top-left inside the plot.
-        val yUnitLay = measurer.measure(if (m.unit == YUnit.COUNTS) (if (m.subtracted) "net counts / ch" else "counts / ch") else (if (m.subtracted) "net cps / keV" else "cps / keV"), tickStyle)
+        val yUnitLay = measurer.measure(if (m.unit == YUnit.COUNTS) (if (m.subtracted) strings.axisNetCounts else strings.axisCounts) else (if (m.subtracted) strings.axisNetCps else strings.axisCps), tickStyle)
 
         clipRect(plotLeft, plotTop - lanes * (laneH + laneGap) - 2.dp.toPx(), plotRight, plotBottom) {
             // ---- ROI windows ------------------------------------------------------------------
@@ -630,7 +677,7 @@ internal class PlotPainter {
         // ---- Crosshair ------------------------------------------------------------------------------
         val cur = state.cursorKeV
         if (cur != null && cur >= wMin && cur <= wMax) {
-            drawCrosshair(cur, c, colors, measurer, tickStyle, plotLeft, plotRight, plotTop, plotBottom, ::xOf, ::yOfT)
+            drawCrosshair(cur, c, colors, measurer, tickStyle, strings, plotLeft, plotRight, plotTop, plotBottom, ::xOf, ::yOfT)
         }
     }
 
@@ -685,7 +732,7 @@ internal class PlotPainter {
     }
 
     private fun DrawScope.drawCrosshair(
-        cur: Double, c: PlotContent, colors: SpectrumColors, measurer: TextMeasurer, tickStyle: TextStyle,
+        cur: Double, c: PlotContent, colors: SpectrumColors, measurer: TextMeasurer, tickStyle: TextStyle, strings: PlotStrings,
         plotLeft: Float, plotRight: Float, plotTop: Float, plotBottom: Float,
         xOf: (Double) -> Float, yOfT: (Double) -> Float,
     ) {
@@ -701,11 +748,12 @@ internal class PlotPainter {
 
         val ch = m.calibration.channel(cur)?.roundToInt()?.coerceIn(0, m.rawCounts.size - 1)
         val e = m.main.energies[idx].toDouble()
-        val line1 = if (ch != null) "${PlotMath.energyLabel(e, if (abs(e) < 100) 0.5 else 1.0)} keV · ch $ch" else "${e.roundToInt()} keV"
+        val line1 = if (ch != null) strings.format(strings.energyChannel, PlotMath.energyLabel(e, if (abs(e) < 100) 0.5 else 1.0), ch.toString()) else "${e.roundToInt()} keV"
         val line2 = if (ch != null) {
             val raw = m.rawCounts[ch]
             val sig = m.rawSigma[ch]
-            val cnt = if (m.subtracted) "net ${PlotMath.compactNumber(raw.roundToInt().toDouble())} ± ${PlotMath.compactNumber(sig.roundToInt().toDouble())}" else "${String.format(java.util.Locale.ROOT, "%,d", raw.roundToInt())} counts"
+            val cnt = if (m.subtracted) strings.format(strings.net, PlotMath.compactNumber(raw.roundToInt().toDouble()), PlotMath.compactNumber(sig.roundToInt().toDouble()))
+                else strings.format(strings.counts, app.fieldtick.spectrum.Fmt.groupThousands(raw.roundToInt().toString()))
             if (m.unit == YUnit.CPS_PER_KEV) "$cnt · ${PlotMath.compactNumber(m.main.values[idx].toDouble())} cps/keV" else cnt
         } else PlotMath.compactNumber(m.main.values[idx].toDouble())
         val near = nearestLine(cur, c.resolution)
@@ -714,7 +762,7 @@ internal class PlotPainter {
         val l2 = measurer.measure(line2, bubbleStyle)
         val l3 = near?.let {
             val nearCol = SpectrumColors.seriesColor(it.series, !colors.dark)
-            measurer.measure("≈ ${markerLabel(it)} · ${it.series.label}", bubbleStyle.copy(color = nearCol, fontWeight = FontWeight.Medium))
+            measurer.measure("≈ ${markerLabel(it)} · ${strings.series(it.series)}", bubbleStyle.copy(color = nearCol, fontWeight = FontWeight.Medium))
         }
         val pad = 8.dp.toPx()
         val w = max(l1.size.width, max(l2.size.width, l3?.size?.width ?: 0)) + 2 * pad

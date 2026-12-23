@@ -18,8 +18,23 @@ import app.fieldtick.model.MapConfig
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.model.WatchConfig
 
-/** Per-detector captured background. */
-data class DeviceBackground(val cps: Double, val microSvH: Double, val capturedAt: Long)
+/**
+ * Per-detector captured background.
+ *
+ * @property cps mean background count rate.
+ * @property microSvH mean background dose rate.
+ * @property capturedAt wall-clock time of the capture, epoch ms.
+ * @property cpsSigma 1σ uncertainty of [cps] (cps); null for backgrounds stored before it was recorded — then
+ *   estimate it from [captureDurationS] (`√(cps / t)`) or treat the background as of unknown precision.
+ * @property captureDurationS how long the background was accumulated, s; null when not recorded.
+ */
+data class DeviceBackground(
+    val cps: Double,
+    val microSvH: Double,
+    val capturedAt: Long,
+    val cpsSigma: Double? = null,
+    val captureDurationS: Double? = null,
+)
 
 /** Remembered detector and per-device data. */
 data class DeviceMemory(
@@ -191,7 +206,8 @@ object SettingsCodec {
 
     fun readDevice(p: Preferences): DeviceMemory {
         val bg = HashMap<String, DeviceBackground>()
-        // Background entries: device.bg.<serial> = "cps;microSvH;capturedAt" (Locale-independent).
+        // Background entries: device.bg.<serial> = "cps;microSvH;capturedAt[;cpsSigma;captureDurationS]"
+        // (Locale-independent; see encodeBackground).
         for ((key, value) in p.asMap()) {
             if (!key.name.startsWith(BG_PREFIX) || value !is String) continue
             val serial = key.name.removePrefix(BG_PREFIX)
@@ -215,15 +231,25 @@ object SettingsCodec {
         }
     }
 
-    internal fun encodeBackground(b: DeviceBackground) = "${b.cps};${b.microSvH};${b.capturedAt}"
+    /**
+     * `cps;microSvH;capturedAt;cpsSigma;captureDurationS` — unknown optional fields are empty. Older app
+     * versions wrote only the first three fields; [decodeBackground] accepts both (and ignores extra trailing
+     * fields a newer version might add).
+     */
+    internal fun encodeBackground(b: DeviceBackground): String {
+        fun opt(d: Double?) = d?.takeIf { it.isFinite() && it >= 0 }?.toString() ?: ""
+        return "${b.cps};${b.microSvH};${b.capturedAt};${opt(b.cpsSigma)};${opt(b.captureDurationS)}"
+    }
 
     internal fun decodeBackground(v: String): DeviceBackground? {
         val parts = v.split(';')
-        if (parts.size != 3) return null
+        if (parts.size < 3) return null
         val cps = parts[0].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: return null
         val usv = parts[1].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: return null
         val at = parts[2].toLongOrNull() ?: return null
-        return DeviceBackground(cps, usv, at)
+        // Optional fields: malformed → unknown, never a reason to drop the whole background.
+        fun opt(i: Int) = parts.getOrNull(i)?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+        return DeviceBackground(cps, usv, at, cpsSigma = opt(3), captureDurationS = opt(4))
     }
 
     // ---- tolerant getters: a key stored with a different type (e.g. after a downgrade) reads as missing.

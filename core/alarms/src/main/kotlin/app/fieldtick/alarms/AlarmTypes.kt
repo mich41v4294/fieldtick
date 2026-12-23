@@ -1,5 +1,6 @@
 package app.fieldtick.alarms
 
+import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 
 /** Which rule an alarm comes from. */
@@ -32,6 +33,10 @@ enum class AlarmKind {
 /**
  * Alarm-type events the RadiaCode reports in `DATA_BUF` (codes as in `DeviceEventCode` of `:core:protocol`,
  * mirrored here so `:core:alarms` stays independent). The app maps protocol events with [fromCode].
+ *
+ * [level] is the *fallback* app level. The two dose-rate registers (`DR_LEV1` / `DR_LEV2`) hold whatever
+ * thresholds were written to the detector, so the level their alarms map to is resolved through
+ * [AlarmInputs.deviceAlarmLevels] → [AlarmTuning.deviceAlarmLevels] → [level] (see [DeviceAlarmLevels]).
  */
 enum class DeviceAlarmKind(val code: Int, val alarmKind: AlarmKind, val level: AlarmLevel) {
     LOW_BATTERY_SHUTDOWN(2, AlarmKind.DEVICE_BATTERY, AlarmLevel.WARNING),
@@ -93,7 +98,52 @@ data class AlarmInputs(
     val msSinceLastData: Long? = null,
     /** Device alarm events received since the previous tick. */
     val deviceEvents: List<DeviceAlarmEvent> = emptyList(),
+    /**
+     * Which app level each device alarm register corresponds to *right now* (e.g. from
+     * [DeviceAlarmLevels.forDoseRateRegisters] with the thresholds last written to / read from the detector).
+     * Null = use [AlarmTuning.deviceAlarmLevels]. Kinds missing from the map fall back to the tuning map, then
+     * to [DeviceAlarmKind.level]. Applies to held events too (a changed mapping re-levels an active mirror).
+     */
+    val deviceAlarmLevels: Map<DeviceAlarmKind, AlarmLevel>? = null,
 )
+
+/**
+ * Mapping of the detector's own alarm registers onto the app's alarm ladder.
+ *
+ * The app writes its NOTICE threshold to `DR_LEV1` and its WARNING threshold to `DR_LEV2` (see the app's
+ * `DeviceControls`), so by default DOSE_RATE_ALARM1 → NOTICE and DOSE_RATE_ALARM2 → WARNING. Off-scale and
+ * the dose / count-rate / temperature / battery events keep their fixed [DeviceAlarmKind.level].
+ */
+object DeviceAlarmLevels {
+    val DEFAULT: Map<DeviceAlarmKind, AlarmLevel> = mapOf(
+        DeviceAlarmKind.DOSE_RATE_ALARM1 to AlarmLevel.NOTICE,
+        DeviceAlarmKind.DOSE_RATE_ALARM2 to AlarmLevel.WARNING,
+    )
+
+    /** Relative slack for register rounding (thresholds are stored as whole µR/h on the device). */
+    private const val ROUNDING_SLACK = 0.01
+
+    /**
+     * Levels for the dose-rate registers given their actual values (µSv/h; null = unknown → [DEFAULT] for that
+     * register): each maps to the highest app ladder level whose threshold it reaches (within 1 % for the
+     * device's µR/h rounding), and never below NOTICE (a device alarm is always worth a notice).
+     */
+    fun forDoseRateRegisters(level1MicroSvH: Double?, level2MicroSvH: Double?, config: AlarmConfig): Map<DeviceAlarmKind, AlarmLevel> {
+        fun levelFor(v: Double?, kind: DeviceAlarmKind): AlarmLevel {
+            if (v == null || !v.isFinite() || v <= 0) return DEFAULT.getValue(kind)
+            val reach = v * (1 + ROUNDING_SLACK)
+            return when {
+                config.doseRateDanger > 0 && reach >= config.doseRateDanger -> AlarmLevel.DANGER
+                config.doseRateWarning > 0 && reach >= config.doseRateWarning -> AlarmLevel.WARNING
+                else -> AlarmLevel.NOTICE
+            }
+        }
+        return mapOf(
+            DeviceAlarmKind.DOSE_RATE_ALARM1 to levelFor(level1MicroSvH, DeviceAlarmKind.DOSE_RATE_ALARM1),
+            DeviceAlarmKind.DOSE_RATE_ALARM2 to levelFor(level2MicroSvH, DeviceAlarmKind.DOSE_RATE_ALARM2),
+        )
+    }
+}
 
 /** An alarm that is currently active. Messages are data: format with [EnglishAlarmFormatter] or your own. */
 data class ActiveAlarm(
@@ -175,6 +225,11 @@ data class AlarmTuning(
     val hotspotHoldMs: Long = 5_000,
     /** A device alarm event is considered active for this long (refreshed by repeats). */
     val deviceEventHoldMs: Long = 30_000,
+    /**
+     * App level per device alarm register (default: DR_LEV1 → NOTICE, DR_LEV2 → WARNING, matching the
+     * thresholds the app writes). Overridden per tick by [AlarmInputs.deviceAlarmLevels].
+     */
+    val deviceAlarmLevels: Map<DeviceAlarmKind, AlarmLevel> = DeviceAlarmLevels.DEFAULT,
     /** Battery alarms clear once the level is this many points above the threshold (for [clearHoldMs]). */
     val batteryHysteresisPct: Int = 3,
     /** The relative rule only raises when the excess is at least this significant (if σ is supplied). */

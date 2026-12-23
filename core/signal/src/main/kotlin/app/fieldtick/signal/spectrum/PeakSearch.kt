@@ -14,7 +14,10 @@ data class Peak(
     val significance: Double,
     /** Model FWHM at this energy, keV. */
     val fwhmKeV: Double,
-    /** Library lines within half a FWHM, best first. */
+    /**
+     * Library lines within half a FWHM, most plausible first — ranked with the series context of the other
+     * peaks in the same spectrum (see [IsotopeLibrary.match], [SeriesContext]).
+     */
     val matches: List<GammaLine>,
 ) {
     val bestMatch: GammaLine? get() = matches.firstOrNull()
@@ -93,6 +96,11 @@ object PeakSearch {
             if (kept.none { abs(it.energyKeV - p.energyKeV) < p.fwhmKeV }) kept += p
             if (kept.size >= maxPeaks) break
         }
-        return kept.sortedBy { it.energyKeV }
+        // Second pass: re-rank each peak's candidates with the series the *unambiguous* peaks support, so a
+        // uranium ore's ~925 keV peak is Bi-214 934 rather than Ac-228 911 (and vice versa for thorium).
+        val context = SeriesContext.fromMatches(kept.map { it.matches to it.significance })
+        return kept
+            .map { if (context == SeriesContext.NONE || it.matches.size < 2) it else it.copy(matches = IsotopeLibrary.match(it.energyKeV, it.fwhmKeV / 2, context.forPeak(it.significance))) }
+            .sortedBy { it.energyKeV }
     }
 }

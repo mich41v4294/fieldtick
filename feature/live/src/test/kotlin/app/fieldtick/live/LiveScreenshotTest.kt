@@ -104,6 +104,13 @@ class LiveScreenshotTest {
     @Test fun fontScale150() = shoot("live_font_150", LiveSamples.notice(), fontScale = 1.5f, qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun smallWidth() = shoot("live_small_360", LiveSamples.danger(), qualifiers = "w360dp-h740dp-xxhdpi")
 
+    // Czech locale: checks that the longer translations fit (sample alarm/device texts stay English).
+    @Test fun noticeCs() = shoot("live_notice_hotspot_cs", LiveSamples.notice(), qualifiers = "+cs")
+    @Test fun noticeCs360() = shoot("live_notice_cs_360", LiveSamples.notice(), qualifiers = "cs-w360dp-h740dp-xxhdpi")
+    @Test fun reconnectingCs() = shoot("live_reconnecting_cs", LiveSamples.reconnecting(), qualifiers = "+cs")
+    @Test fun backgroundCaptureCs() = shoot("live_background_capture_cs", LiveSamples.backgroundCapture(), qualifiers = "+cs")
+    @Test fun rockResultCs() = shoot("live_rock_result_cs", LiveSamples.rockResult(), qualifiers = "+cs", screen = true)
+
     @Test fun chartScrub() = shoot("live_chart_scrub", LiveSamples.notice(), qualifiers = "w400dp-h1400dp-xxhdpi") {
         compose.onNode(hasContentDescription("Chart of", substring = true)).performTouchInput {
             down(center.copy(x = width * 0.6f))

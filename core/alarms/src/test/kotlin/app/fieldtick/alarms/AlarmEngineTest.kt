@@ -396,17 +396,17 @@ class AlarmEngineTest {
         val d = Driver()
         val e = d.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM1, 12.0))).events.single()
         assertThat(e.kind).isEqualTo(AlarmKind.DEVICE_DOSE_RATE)
-        assertThat(e.level).isEqualTo(AlarmLevel.WARNING)
+        assertThat(e.level).isEqualTo(AlarmLevel.NOTICE) // DR_LEV1 = the app's NOTICE threshold by default
         assertThat(e.deviceAlarm).isEqualTo(DeviceAlarmKind.DOSE_RATE_ALARM1)
-        assertThat(EnglishAlarmFormatter.spoken(e)).isEqualTo("Warning. Detector alarm: dose rate level 1.")
         // Repeats refresh the hold silently.
         d.repeat(20) { tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM1))) }
         assertThat(d.events(AlarmKind.DEVICE_DOSE_RATE)).hasSize(1)
         // Level 2 escalates.
         val esc = d.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM2))).events.single()
         assertThat(esc.type).isEqualTo(AlarmEventType.ESCALATED)
-        assertThat(esc.level).isEqualTo(AlarmLevel.DANGER)
-        // Holds expire: DANGER after 30 s → back to WARNING then none (ALARM1 hold expired earlier).
+        assertThat(esc.level).isEqualTo(AlarmLevel.WARNING)
+        assertThat(EnglishAlarmFormatter.spoken(esc)).isEqualTo("Warning. Detector alarm: dose rate level 2.")
+        // Holds expire: WARNING after 30 s → none (ALARM1 hold expired earlier).
         d.repeat(31) { tick() }
         assertThat(d.engine.state.of(AlarmKind.DEVICE_DOSE_RATE)).isNull()
         // Temperature + battery map to their own kinds.
@@ -414,6 +414,44 @@ class AlarmEngineTest {
         assertThat(d.engine.state.of(AlarmKind.DEVICE_TEMPERATURE)!!.level).isEqualTo(AlarmLevel.NOTICE)
         assertThat(d.engine.state.of(AlarmKind.DEVICE_BATTERY)!!.level).isEqualTo(AlarmLevel.WARNING)
         assertThat(EnglishAlarmFormatter.display(d.engine.state.of(AlarmKind.DEVICE_TEMPERATURE)!!)).isEqualTo("Detector too cold")
+    }
+
+    @Test
+    fun deviceDoseRateLevelsFollowTheWrittenRegisters() {
+        // Default: the app writes its NOTICE threshold to DR_LEV1 and its WARNING threshold to DR_LEV2.
+        val d = Driver()
+        val e1 = d.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM1, 1.2))).events.single()
+        assertThat(e1.level).isEqualTo(AlarmLevel.NOTICE)
+        val e2 = d.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM2, 12.0))).events.single()
+        assertThat(e2.type).isEqualTo(AlarmEventType.ESCALATED)
+        assertThat(e2.level).isEqualTo(AlarmLevel.WARNING)
+        // Off-scale and non-dose-rate device alarms keep their fixed levels.
+        assertThat(d.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_OFFSCALE))).events.single().level).isEqualTo(AlarmLevel.DANGER)
+
+        // Configured in tuning: registers written with WARNING / DANGER thresholds.
+        val t = Driver(tuning = AlarmTuning(deviceAlarmLevels = mapOf(DeviceAlarmKind.DOSE_RATE_ALARM1 to AlarmLevel.WARNING, DeviceAlarmKind.DOSE_RATE_ALARM2 to AlarmLevel.DANGER)))
+        assertThat(t.tick(device = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM1))).events.single().level).isEqualTo(AlarmLevel.WARNING)
+
+        // Per-tick override (the user changed thresholds; the app re-wrote the registers).
+        val o = Driver()
+        val levels = DeviceAlarmLevels.forDoseRateRegisters(level1MicroSvH = 10.0, level2MicroSvH = 100.0, config = AlarmConfig())
+        assertThat(levels).containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.WARNING, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.DANGER)
+        val u = o.engine.update(AlarmInputs(elapsedMs = 1_000, deviceEvents = listOf(DeviceAlarmEvent(DeviceAlarmKind.DOSE_RATE_ALARM2)), deviceAlarmLevels = levels))
+        assertThat(u.events.single().level).isEqualTo(AlarmLevel.DANGER)
+    }
+
+    @Test
+    fun deviceRegisterLevelsMapToTheLadder() {
+        val cfg = AlarmConfig(doseRateNotice = 1.0, doseRateWarning = 10.0, doseRateDanger = 100.0)
+        fun of(l1: Double?, l2: Double?) = DeviceAlarmLevels.forDoseRateRegisters(l1, l2, cfg)
+        // Exactly the app's thresholds (as written, possibly rounded via µR/h).
+        assertThat(of(1.0, 10.0)).containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.NOTICE, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.WARNING)
+        assertThat(of(0.9999, 9.996)).containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.NOTICE, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.WARNING)
+        // Device left at lower factory levels: never below NOTICE.
+        assertThat(of(0.3, 1.0)).containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.NOTICE, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.NOTICE)
+        assertThat(of(200.0, 500.0)).containsExactly(DeviceAlarmKind.DOSE_RATE_ALARM1, AlarmLevel.DANGER, DeviceAlarmKind.DOSE_RATE_ALARM2, AlarmLevel.DANGER)
+        // Unknown register values: defaults.
+        assertThat(of(null, null)).isEqualTo(DeviceAlarmLevels.DEFAULT)
     }
 
     @Test

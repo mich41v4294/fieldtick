@@ -220,10 +220,10 @@ class AlarmEngine(
         for (kind in DEVICE_KINDS) {
             val r = rules.getValue(kind)
             r.deviceHolds.entries.removeIf { it.value.first <= now }
-            val top = r.deviceHolds.entries.maxWithOrNull(compareBy({ it.key.level }, { it.key.code }))
+            val top = r.deviceHolds.entries.maxWithOrNull(compareBy({ deviceLevel(it.key, input) }, { it.key.code }))
             r.deviceAlarm = top?.key ?: r.deviceAlarm
             // The detector reports when an alarm starts, not when it ends: expiry of the hold is not an all-clear.
-            transition(r, top?.key?.level ?: AlarmLevel.NONE, now, top?.value?.second, null, events, quietClear = true)
+            transition(r, top?.key?.let { deviceLevel(it, input) } ?: AlarmLevel.NONE, now, top?.value?.second, null, events, quietClear = true)
         }
 
         state = buildState()
@@ -231,6 +231,14 @@ class AlarmEngine(
     }
 
     // ------------------------------------------------------------------------------------------------
+
+    /**
+     * App level of a mirrored device alarm: per-tick mapping, then tuning, then the kind's fixed level.
+     * Mapped levels are kept within NOTICE..DANGER (NONE would hide a device alarm; CONNECTION_LOST is ours).
+     */
+    private fun deviceLevel(kind: DeviceAlarmKind, input: AlarmInputs): AlarmLevel =
+        (input.deviceAlarmLevels?.get(kind) ?: tuning.deviceAlarmLevels[kind] ?: kind.level)
+            .coerceIn(AlarmLevel.NOTICE, AlarmLevel.DANGER)
 
     /**
      * Ascending ladder. [v] null → freeze (no change, hysteresis timer restarts). [raiseAllowed] false → may

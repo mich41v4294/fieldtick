@@ -34,6 +34,8 @@ import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.RegisterDirectory
 import app.fieldtick.detector.RegisterRow
+import app.fieldtick.detector.RawFrame
+import app.fieldtick.detector.RestoreReport
 import app.fieldtick.detector.SpectrumInfo
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedFirmwareException
@@ -55,6 +57,7 @@ import app.fieldtick.protocol.RegisterReading
 import app.fieldtick.protocol.ResponseTimeoutException
 import app.fieldtick.protocol.SfrDirectory
 import app.fieldtick.protocol.Units
+import app.fieldtick.protocol.VS
 import app.fieldtick.protocol.Vsfr
 import app.fieldtick.protocol.VsfrCatalog
 import app.fieldtick.protocol.bootDisplay
@@ -131,7 +134,15 @@ class RadiacodeConnection(
             firmware = components(id.firmware),
             simulated = simulated,
             storageKey = storageKey(id.serial),
+            extra = mapOf(EXTRA_LAYOUTS to client.configSource),
         )
+        // The configuration the client already read during the handshake (no extra BLE traffic).
+        env.rawFrames?.let { sink ->
+            val cfg = client.config?.rawText
+            if (cfg != null && client.configSource == "device") {
+                sink(RawFrame("config", cfg.toByteArray(Charsets.UTF_8), "${id.serial}-${id.firmware.display}", whole = true))
+            }
+        }
         return HandshakeResult(identity, CAPABILITIES, RadiacodeModels.profileFor(model))
     }
 
@@ -148,7 +159,9 @@ class RadiacodeConnection(
             checkUsable()
             val started = env.clock.elapsedMs()
             try {
-                val result = client.readDataBuf()
+                val raw = client.readDataBufRaw()
+                val result = client.decodeDataBuf(raw)
+                env.rawFrames?.invoke(RawFrame("databuf", raw, result.stopReason))
                 polls++
                 failures = 0
                 val now = env.clock.elapsedMs()
@@ -274,6 +287,7 @@ class RadiacodeConnection(
         DetectorCommand.ReadRegisters -> registers().first as R
         DetectorCommand.ReadConfigurationText -> client.readConfigurationText() as R
         DetectorCommand.ReadSettingsSnapshot -> snapshot() as R
+        is DetectorCommand.RestoreSettings -> restore(command.snapshot, command.keys) as R
     }
 
     private fun maskOf(s: Set<AlertSource>): Int = s.fold(0) { m, a -> m or (1 shl a.ordinal) }
@@ -471,16 +485,90 @@ class RadiacodeConnection(
     }
 
     private suspend fun snapshot(): DeviceSettingsSnapshot {
-        val names = listOf(
-            "CHN_TO_keV_A0", "CHN_TO_keV_A1", "CHN_TO_keV_A2", "DR_LEV1_uR_h", "DR_LEV2_uR_h", "CR_LEV1_cp10s", "CR_LEV2_cp10s",
-            "DS_LEV1_uR", "DS_LEV2_uR", "SOUND_ON", "VIBRO_ON", "SOUND_CTRL", "VIBRO_CTRL", "DISP_BRT", "DISP_OFF_TIME", "DISP_DIR",
-            "DISP_ON", "DISP_BACKLT_ON", "CPS_FILTER", "DEVICE_LANG", "DS_UNITS", "CR_UNITS", "USE_nSv_h",
-        )
-        val infos = names.mapNotNull { n -> VsfrCatalog.entries.firstOrNull { it.name == n } }
+        val infos = SNAPSHOT_REGISTERS.mapNotNull { n -> VsfrCatalog.entries.firstOrNull { it.name == n } }
         val values = client.readVsfrBatch(infos.map { it.address })
         val map = LinkedHashMap<String, String>()
-        infos.zip(values).forEach { (info, raw) -> map["reg.${info.name}"] = raw?.let { RegisterReading(info, it).display } ?: "invalid" }
-        return DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), map)
+        val raw = LinkedHashMap<String, String>()
+        infos.zip(values).forEach { (info, v) ->
+            map["reg.${info.name}"] = v?.let { RegisterReading(info, it).display } ?: "invalid"
+            if (v != null) raw["reg.${info.name}"] = v.toString()
+        }
+        return DeviceSettingsSnapshot(
+            identity!!, env.clock.wallMs(), map, raw,
+            restorableKeys = RESTORE_ORDER.map { "reg.$it" }.toSet() + CALIBRATION_REGISTERS.map { "reg.$it" },
+            calibrationKeys = CALIBRATION_REGISTERS.map { "reg.$it" }.toSet(),
+        )
+    }
+
+    /**
+     * Writes the requested snapshot registers that differ from the device: levels, then masks, then the
+     * enables and the rest (the detector never beeps at stale levels). The energy calibration goes as one
+     * `WR_VIRT_STRING ENERGY_CALIB` (three f32, as cdump's `set_energy_calib`), then is read back.
+     */
+    private suspend fun restore(snap: DeviceSettingsSnapshot, keys: Set<String>): RestoreReport {
+        val written = ArrayList<String>()
+        val unchanged = ArrayList<String>()
+        val skipped = ArrayList<String>()
+        val failed = LinkedHashMap<String, String>()
+        val byName = VsfrCatalog.entries.associateBy { it.name }
+        val wanted = keys.filter { k ->
+            val ok = k in snap.restorableKeys && snap.raw[k]?.toLongOrNull() != null && byName[k.removePrefix("reg.")] != null
+            if (!ok) skipped += k
+            ok
+        }.toSet()
+        // ---- plain registers, in a safe order
+        val plain = RESTORE_ORDER.map { "reg.$it" }.filter { it in wanted }
+        if (plain.isNotEmpty()) {
+            val infos = plain.map { byName.getValue(it.removePrefix("reg.")) }
+            val current = client.readVsfrBatch(infos.map { it.address })
+            plain.forEachIndexed { i, k ->
+                val want = snap.raw.getValue(k).toLong()
+                if (current[i] == want) { unchanged += k; return@forEachIndexed }
+                try {
+                    client.writeVsfr(infos[i].address, want.toInt())
+                    written += k
+                    env.log("restore: ${infos[i].name} ${current[i]} → $want")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: LinkLostException) {
+                    throw translate(e)
+                } catch (e: Exception) {
+                    failed[k] = e.message ?: e.javaClass.simpleName
+                }
+            }
+        }
+        // ---- energy calibration (all three coefficients at once; missing ones keep the device value)
+        val cal = CALIBRATION_REGISTERS.map { "reg.$it" }
+        if (cal.any { it in wanted }) {
+            val infos = CALIBRATION_REGISTERS.map { byName.getValue(it) }
+            val current = client.readVsfrBatch(infos.map { it.address })
+            val target = cal.mapIndexed { i, k -> if (k in wanted) snap.raw.getValue(k).toLong() else current[i] }
+            val requested = cal.filter { it in wanted }
+            if (target.any { it == null }) {
+                requested.forEach { failed[it] = "current calibration unreadable" }
+            } else if (target == current) {
+                unchanged += requested
+            } else {
+                try {
+                    val floats = target.map { Float.fromBits(it!!.toInt()) }
+                    require(floats.all { it.isFinite() }) { "non-finite calibration" }
+                    val w = ByteWriter(20).i32(VS.ENERGY_CALIB).i32(12)
+                    floats.forEach { w.f32(it) }
+                    Framing.requireOk(client.execute(Cmd.WR_VIRT_STRING, w.toByteArray()), "energy calibration")
+                    val back = client.readVsfrBatch(infos.map { it.address })
+                    if (back == target) written += requested
+                    else requested.forEach { failed[it] = "written, but the read-back differs (${back.joinToString()})" }
+                    env.log("restore: energy calibration $current → $target (read back $back)")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: LinkLostException) {
+                    throw translate(e)
+                } catch (e: Exception) {
+                    requested.forEach { failed[it] = e.message ?: e.javaClass.simpleName }
+                }
+            }
+        }
+        return RestoreReport(written, unchanged, skipped, failed)
     }
 
     override suspend fun onClose() {
@@ -489,6 +577,22 @@ class RadiacodeConnection(
 
     companion object {
         const val POLL_MS = 500L
+        /** [DetectorIdentity.extra] key: where the DATA_BUF record layouts came from ("device", "bundled-4.15" …). */
+        const val EXTRA_LAYOUTS = "layouts"
+
+        /** Registers of the settings snapshot, in display order. */
+        val SNAPSHOT_REGISTERS = listOf(
+            "CHN_TO_keV_A0", "CHN_TO_keV_A1", "CHN_TO_keV_A2", "DR_LEV1_uR_h", "DR_LEV2_uR_h", "CR_LEV1_cp10s", "CR_LEV2_cp10s",
+            "DS_LEV1_uR", "DS_LEV2_uR", "SOUND_ON", "VIBRO_ON", "SOUND_CTRL", "VIBRO_CTRL", "DISP_BRT", "DISP_OFF_TIME", "DISP_DIR",
+            "DISP_ON", "DISP_BACKLT_ON", "CPS_FILTER", "DEVICE_LANG", "DS_UNITS", "CR_UNITS", "USE_nSv_h",
+        )
+        private val CALIBRATION_REGISTERS = listOf("CHN_TO_keV_A0", "CHN_TO_keV_A1", "CHN_TO_keV_A2")
+        /** Restorable plain registers in write order: levels, masks, enables, display and units (DISP_ON is state, not a setting). */
+        private val RESTORE_ORDER = listOf(
+            "DR_LEV1_uR_h", "DR_LEV2_uR_h", "CR_LEV1_cp10s", "CR_LEV2_cp10s", "DS_LEV1_uR", "DS_LEV2_uR",
+            "SOUND_CTRL", "VIBRO_CTRL", "SOUND_ON", "VIBRO_ON",
+            "DISP_BRT", "DISP_OFF_TIME", "DISP_DIR", "DISP_BACKLT_ON", "CPS_FILTER", "DEVICE_LANG", "DS_UNITS", "CR_UNITS", "USE_nSv_h",
+        )
         const val MAX_CONSECUTIVE_FAILURES = 3
         private val AUTO_OFF = listOf(5, 10, 15, 30)
         private const val MAX_DR_LEVEL = 1_000_000L
@@ -501,7 +605,7 @@ class RadiacodeConnection(
                 Capability.DEVICE_ALARM_LEVELS, Capability.SOUND_CONTROL, Capability.VIBRATION_CONTROL, Capability.ALERT_SOURCES,
                 Capability.DISPLAY_CONTROL, Capability.LOCATOR_BEEP, Capability.TIME_SYNC, Capability.DIAGNOSTICS,
                 Capability.FIRMWARE_INFO, Capability.REGISTER_BROWSER, Capability.RAW_CONFIG_TEXT, Capability.EXPERIMENTAL_READS,
-                Capability.RSSI,
+                Capability.RSSI, Capability.SETTINGS_RESTORE, Capability.CALIBRATION_WRITE,
             ),
             nominalReadingIntervalMs = POLL_MS,
             spectrum = SpectrumInfo(channels = 1024, calibrationDegree = 2),
@@ -510,6 +614,10 @@ class RadiacodeConnection(
             alertSources = AlertSource.entries.toSet(),
         )
 
-        private fun Double.finiteNonNeg(): Double? = takeIf { it.isFinite() }?.coerceAtLeast(0.0)
+        /**
+         * A usable measurement or null. Negative values are not clamped to 0: a wedged detector reporting
+         * negative rates must not look like fresh data, and a 0 dose rate could clear an active alarm.
+         */
+        private fun Double.finiteNonNeg(): Double? = takeIf { it.isFinite() && it >= 0.0 }
     }
 }

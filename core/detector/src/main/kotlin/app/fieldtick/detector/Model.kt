@@ -109,6 +109,10 @@ enum class Capability {
     /** Undocumented raw reads, only on explicit user request. */
     EXPERIMENTAL_READS,
     RSSI,
+    /** Write back a [DeviceSettingsSnapshot] ([DetectorCommand.RestoreSettings]), e.g. after a firmware update. */
+    SETTINGS_RESTORE,
+    /** Restore the energy calibration (keys in [DeviceSettingsSnapshot.calibrationKeys]); needs an extra confirmation in the UI. */
+    CALIBRATION_WRITE,
 }
 
 data class SpectrumInfo(

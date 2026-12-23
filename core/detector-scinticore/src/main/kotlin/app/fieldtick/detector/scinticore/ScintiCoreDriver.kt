@@ -25,11 +25,14 @@ import app.fieldtick.detector.FirmwareComponent
 import app.fieldtick.detector.FirmwareInfo
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.LoopbackGattTransport
+import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.framing.FramerOutput
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
@@ -61,17 +64,45 @@ class ScintiCoreDriver : DetectorDriver {
         namePrefixes = listOf("ScintiCore"),
     )
 
+    /** Placeholder protocol: offered in scans only in developer mode until the spec is implemented. */
+    override val experimental = true
+
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
         ScintiCoreConnection(transport, env, ::storageKey)
 
     companion object { const val ID = "scinticore" }
 }
 
+/**
+ * Developer-mode simulator of the ScintiCore placeholder protocol ([FakeScintiCore] behind a loopback):
+ * a push device without dose rate and without spectra, to exercise the capability-gated app paths
+ * (derived dose rate, no spectrum tab, rock wizard without spectrum steps). Its data are flagged
+ * simulated and keyed `scinticore-sim:<serial>`, never mixed with a real unit's.
+ */
+class ScintiCoreSimulatorDriver : SimulatedDetectorDriver {
+    override val id = ID
+    override val displayName = "ScintiCore simulator"
+    override val vendor = "FieldTick"
+    override val gattProfile = ScintiCoreDriver().gattProfile
+    override val matcher = AdvertisementMatcher.NONE
+    override val experimental = true
+
+    override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport =
+        LoopbackGattTransport(gattProfile, FakeScintiCore(scope), mtu = 185)
+
+    override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
+        ScintiCoreConnection(transport, env, ::storageKey, driverId = ID, simulated = true)
+
+    companion object { const val ID = "scinticore-sim" }
+}
+
 class ScintiCoreConnection(
     private val transport: DetectorTransport,
     env: DriverEnvironment,
     private val storageKey: (String) -> String,
-) : BaseDetectorConnection(ScintiCoreDriver.ID, env) {
+    driverId: String = ScintiCoreDriver.ID,
+    private val simulated: Boolean = false,
+) : BaseDetectorConnection(driverId, env) {
 
     private val framer = ScintiCoreProtocol.newFramer()
     private val replies = Channel<ScintiCoreProtocol.Frame>(Channel.UNLIMITED)
@@ -133,7 +164,7 @@ class ScintiCoreConnection(
         val identity = DetectorIdentity(
             driverId = driverId, vendor = "ScintiCore", model = i.model, serial = i.serial,
             firmware = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, i.firmware)),
-            hardwareRevision = i.hardware, storageKey = storageKey(i.serial),
+            hardwareRevision = i.hardware, storageKey = storageKey(i.serial), simulated = simulated,
         )
         // TODO(spec): real capabilities. Without DOSE_RATE the app derives µSv/h from cps / sensitivity.
         val caps = Capabilities(

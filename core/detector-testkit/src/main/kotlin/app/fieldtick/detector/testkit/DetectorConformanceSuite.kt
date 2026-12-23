@@ -94,7 +94,7 @@ abstract class DetectorConformanceSuite {
     protected fun TestScope.rig(): Rig {
         val log = mutableListOf<String>()
         val device = newDetector(clock(), backgroundScope)
-        val conn = driver.create(device.transport, DriverEnvironment(clock()) { log += it })
+        val conn = driver.create(device.transport, DriverEnvironment(clock(), log = { log += it }))
         return Rig(device, conn, log)
     }
 

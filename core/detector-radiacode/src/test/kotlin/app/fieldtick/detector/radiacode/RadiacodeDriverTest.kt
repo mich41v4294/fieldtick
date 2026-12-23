@@ -146,4 +146,57 @@ class RadiacodeDriverTest {
         assertThat(runCatching { c.execute(DetectorCommand.SetDisplay(autoOffS = 7)) }.exceptionOrNull()).isInstanceOf(IllegalArgumentException::class.java)
         job.cancel()
     }
+
+    @Test
+    fun settingsSnapshotRoundTripsAndRestoresAfterAReset() = runTest {
+        val (d, c) = connect()
+        d.sim.registers[Vsfr.DR_LEV1_uR_h] = 250
+        d.sim.registers[Vsfr.SOUND_CTRL] = 0b1111_1100
+        val before = c.execute(DetectorCommand.ReadSettingsSnapshot)
+        assertThat(before.raw["reg.DR_LEV1_uR_h"]).isEqualTo("250")
+        assertThat(before.calibrationKeys).containsExactly("reg.CHN_TO_keV_A0", "reg.CHN_TO_keV_A1", "reg.CHN_TO_keV_A2")
+        assertThat(before.restorableKeys).doesNotContain("reg.DISP_ON")
+        // Persisted as text (files/device-snapshots) and read back after a process death.
+        val parsed = app.fieldtick.detector.DeviceSettingsSnapshot.fromText(before.toText())!!
+        assertThat(parsed.raw).isEqualTo(before.raw)
+        assertThat(parsed.values).isEqualTo(before.values)
+        assertThat(parsed.identity.storageKey).isEqualTo("RC-110-000001")
+        assertThat(parsed.identity.applicationFirmware!!.build).isEqualTo("Oct 15 2026 10:18:57")
+
+        // A firmware update resets thresholds and calibration.
+        d.sim.registers[Vsfr.DR_LEV1_uR_h] = 100
+        d.sim.registers[Vsfr.SOUND_CTRL] = 0
+        d.sim.registers[Vsfr.CHN_TO_keV_A1] = 3.0f.toRawBits()
+        val after = c.execute(DetectorCommand.ReadSettingsSnapshot)
+        val diff = before.diff(after)
+        assertThat(diff.keys).containsAtLeast("reg.DR_LEV1_uR_h", "reg.SOUND_CTRL", "reg.CHN_TO_keV_A1")
+
+        val settingsOnly = diff.keys - parsed.calibrationKeys
+        val r = c.execute(DetectorCommand.RestoreSettings(parsed, settingsOnly))
+        assertThat(r.written).containsExactly("reg.DR_LEV1_uR_h", "reg.SOUND_CTRL").inOrder()
+        assertThat(r.failed).isEmpty()
+        assertThat(d.sim.registers[Vsfr.DR_LEV1_uR_h]).isEqualTo(250)
+        assertThat(d.sim.registers[Vsfr.CHN_TO_keV_A1]).isEqualTo(3.0f.toRawBits()) // untouched without the extra confirm
+
+        val cal = c.execute(DetectorCommand.RestoreSettings(parsed, parsed.calibrationKeys))
+        assertThat(cal.failed).isEmpty()
+        assertThat(cal.written).contains("reg.CHN_TO_keV_A1")
+        assertThat(c.execute(DetectorCommand.ReadSettingsSnapshot).diff(before)).isEmpty()
+        val again = c.execute(DetectorCommand.RestoreSettings(parsed, parsed.restorableKeys + "reg.UNKNOWN"))
+        assertThat(again.written).isEmpty()
+        assertThat(again.skipped).contains("reg.UNKNOWN")
+    }
+
+    @Test
+    fun negativeOrNonFiniteRatesAreUnknownNotZero() = runTest {
+        val (d, c) = connect()
+        d.sim.faultCountRate = -5.0
+        d.sim.faultDoseRate = Double.NaN
+        val readings = ArrayList<DetectorEvent.Reading>()
+        val job = launch { c.events().collect { if (it is DetectorEvent.Reading) readings += it } }
+        advanceTimeBy(3_000); runCurrent()
+        job.cancel()
+        assertThat(readings).isNotEmpty()
+        assertThat(readings.all { it.cps == null && it.doseRateMicroSvH == null }).isTrue()
+    }
 }

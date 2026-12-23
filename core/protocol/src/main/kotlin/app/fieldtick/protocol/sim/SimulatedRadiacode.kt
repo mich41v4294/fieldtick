@@ -145,7 +145,14 @@ class SimulatedRadiacode(
         Cmd.RD_HW_CONFIG -> ByteWriter().i32(1).bytes("SIM-HW-A".toByteArray()).u16(0x0110).u8(1).toByteArray()
         Cmd.RD_VIRT_STRING -> virtualString(ByteReader(args).i32())
         Cmd.WR_VIRT_STRING -> {
-            if (ByteReader(args).i32() == VS.SPECTRUM) { spectrum.fill(0); spectrumStartMs = clockMs() }
+            val r = ByteReader(args)
+            when (r.i32()) {
+                VS.SPECTRUM -> { spectrum.fill(0); spectrumStartMs = clockMs() }
+                // cdump set_energy_calib: [u32 len = 12][f32 a0][f32 a1][f32 a2]; read back via CHN_TO_keV_A0..A2.
+                VS.ENERGY_CALIB -> if (r.remaining >= 16 && r.u32() == 12L) {
+                    registers[Vsfr.CHN_TO_keV_A0] = r.i32(); registers[Vsfr.CHN_TO_keV_A1] = r.i32(); registers[Vsfr.CHN_TO_keV_A2] = r.i32()
+                }
+            }
             ok()
         }
         else -> ByteWriter().i32(0).toByteArray()

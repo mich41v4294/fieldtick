@@ -39,6 +39,20 @@ sealed class DetectorCommand<R>(val requires: Set<Capability>, val bulk: Boolean
     /** Calibration, thresholds and settings, for the before/after-firmware-update snapshot. */
     data object ReadSettingsSnapshot : DetectorCommand<DeviceSettingsSnapshot>(setOf(Capability.DIAGNOSTICS), bulk = true)
 
+    /**
+     * Writes the [keys] of [snapshot] back to the device (only values that differ from the device's
+     * current ones; the driver owns the key format and write order). Keys in
+     * [DeviceSettingsSnapshot.calibrationKeys] also need [Capability.CALIBRATION_WRITE]. Unknown or
+     * non-restorable keys are reported in [RestoreReport.skipped], never thrown.
+     */
+    class RestoreSettings(val snapshot: DeviceSettingsSnapshot, val keys: Set<String>) : DetectorCommand<RestoreReport>(
+        if (keys.any { it in snapshot.calibrationKeys }) setOf(Capability.SETTINGS_RESTORE, Capability.CALIBRATION_WRITE)
+        else setOf(Capability.SETTINGS_RESTORE),
+        bulk = true,
+    ) {
+        override fun toString() = "RestoreSettings(${keys.size} keys)"
+    }
+
     companion object {
         /** One instance of every command, for the conformance kit's capability-honesty check. */
         fun samples(now: LocalDateTime = LocalDateTime.of(2026, 12, 23, 12, 0)): List<DetectorCommand<*>> = listOf(
@@ -48,6 +62,14 @@ sealed class DetectorCommand<R>(val requires: Set<Capability>, val bulk: Boolean
             SetDisplay(brightness = 5), ReadDeviceAlarms, WriteDeviceAlarms(DeviceAlarmSettings(doseRateLevelsMicroSvH = listOf(1.0, 10.0))),
             ReadDiagnostics(false), ReadDiagnostics(true), ReadFirmwareInfo, ReadRegisters, ReadConfigurationText,
             ReadSettingsSnapshot,
+            RestoreSettings(SAMPLE_SNAPSHOT, setOf("sample.setting")),
+            RestoreSettings(SAMPLE_SNAPSHOT, setOf("sample.calibration")),
+        )
+
+        private val SAMPLE_SNAPSHOT = DeviceSettingsSnapshot(
+            DetectorIdentity("sample", "Sample", "S-1", "S-1", emptyList(), storageKey = "sample:S-1"), 0L,
+            mapOf("sample.setting" to "1", "sample.calibration" to "0"),
+            restorableKeys = setOf("sample.setting"), calibrationKeys = setOf("sample.calibration"),
         )
     }
 }

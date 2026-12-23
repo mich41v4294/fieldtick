@@ -20,6 +20,12 @@ interface DetectorDriver {
     val isSimulator: Boolean get() = false
 
     /**
+     * Not ready for users (spec incomplete, placeholder protocol): offered in scans and as a simulator
+     * only in developer mode.
+     */
+    val experimental: Boolean get() = false
+
+    /**
      * Release/hand-off behaviour: after the user hands the device to another app (official vendor
      * app for a firmware update), the session must disconnect and not auto-reconnect until
      * [HandOffPolicy.resumeOnReturn]. Drivers of single-connection devices set
@@ -32,6 +38,17 @@ interface DetectorDriver {
 
     /** Per-device persistence key; must be unique across drivers. Default `"$id:$serial"`. */
     fun storageKey(serial: String): String = "$id:$serial"
+}
+
+/**
+ * A driver whose devices can be simulated in-process (demo mode, developer mode, tests): the session
+ * connects to [newSimulatorTransport] instead of a GATT link.
+ */
+interface SimulatedDetectorDriver : DetectorDriver {
+    override val isSimulator: Boolean get() = true
+
+    /** A fresh loopback link to a new simulated device. Push simulators tick in [scope]. */
+    fun newSimulatorTransport(scope: kotlinx.coroutines.CoroutineScope): DetectorTransport
 }
 
 /**
@@ -58,6 +75,12 @@ class DriverRegistry(val drivers: List<DetectorDriver>) {
 
     /** Drivers that can be found by a BLE scan. */
     val scannable: List<DetectorDriver> get() = drivers.filter { !it.isSimulator }
+
+    /** Built-in simulators. */
+    val simulators: List<SimulatedDetectorDriver> get() = drivers.filterIsInstance<SimulatedDetectorDriver>()
+
+    /** This registry without [DetectorDriver.experimental] drivers (what users see outside developer mode). */
+    fun withoutExperimental(): DriverRegistry = DriverRegistry(drivers.filter { !it.experimental })
 
     /** Service UUIDs worth filtering a scan on (scans should still run unfiltered as a fallback). */
     val scanServiceUuids: Set<java.util.UUID> get() = scannable.flatMapTo(LinkedHashSet()) { it.matcher.serviceUuids }

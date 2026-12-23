@@ -13,6 +13,7 @@ import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.KnownFirmware
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.PeripheralLink
+import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.SimulatedPeripheral
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.WriteType
@@ -59,13 +60,15 @@ class RadiacodeDriver : DetectorDriver {
  */
 class SimulatorDriver(
     private val newSimulator: () -> SimulatedRadiacode = { SimulatedRadiacode() },
-) : DetectorDriver {
+) : SimulatedDetectorDriver {
     override val id = ID
-    override val displayName = "Simulator"
+    override val displayName = "RadiaCode simulator"
     override val vendor = "FieldTick"
     override val gattProfile = RadiacodeGattProfile
     override val matcher = AdvertisementMatcher.NONE
     override val isSimulator = true
+
+    override fun newSimulatorTransport(scope: kotlinx.coroutines.CoroutineScope): DetectorTransport = newTransport()
 
     /** A fresh loopback transport around a new simulator (Phase 2: what `Target.Simulator` connects to). */
     fun newTransport(sim: SimulatedRadiacode = newSimulator()): LoopbackGattTransport =

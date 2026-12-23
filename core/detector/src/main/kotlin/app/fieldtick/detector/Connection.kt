@@ -23,7 +23,19 @@ interface DetectorClock {
 class DriverEnvironment(
     val clock: DetectorClock = DetectorClock.SYSTEM,
     val log: (String) -> Unit = {},
+    /**
+     * Optional sink for raw link data (decoder fixtures, Diagnostics → raw capture). Called on the
+     * acquisition coroutine; must not block. Null = nobody listens (drivers skip the work).
+     */
+    val rawFrames: ((RawFrame) -> Unit)? = null,
 )
+
+/**
+ * Raw bytes a driver received, for captures. [stream] names the file family ("databuf", "config" …);
+ * [note] is a short decode verdict ("complete", "truncated at …"). [whole] = one self-contained
+ * document (e.g. a configuration text) rather than one line of a running log.
+ */
+class RawFrame(val stream: String, val bytes: ByteArray, val note: String = "", val whole: Boolean = false)
 
 /** Result of a successful handshake. */
 data class HandshakeResult(

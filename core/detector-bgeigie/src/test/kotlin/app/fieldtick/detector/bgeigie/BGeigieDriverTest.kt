@@ -189,7 +189,7 @@ class BGeigieConnectionTest {
     }
 
     @Test
-    fun silentDeviceTimesOutWithoutAnAddress() = runTest {
+    fun silentDeviceTimesOutInsteadOfInventingASerial() = runTest {
         val d = BGeigieSimulatedDetector(backgroundScope, silent = true)
         val e = runCatching { BGeigieDriver().create(d.transport, DriverEnvironment(clock())).handshake() }.exceptionOrNull()
         assertThat(e).isInstanceOf(DetectorTimeoutException::class.java)

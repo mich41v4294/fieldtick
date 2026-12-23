@@ -11,7 +11,7 @@ Status: implemented against published format facts and a simulator. **Not yet te
 | Data | Subscribes to `A1E8F5B1-696B-4E4C-87C6-69DFE0B0093B`. The firmware calls it "RX" (named from the module's serial side) but it is READ\|NOTIFY and `notify()` is called on it. `1494440E-…` ("TX", write) is declared but **never written** |
 | Framing | Sentences are framed from `$` to `*` + 2 hex digits, ignoring CR/LF (whether the BLE stream carries line ends is undocumented). Bytes outside a sentence (`#` comment lines, noise) are dropped; a new `$` abandons a partial sentence (lost notification) |
 | Checksum | NMEA XOR of the characters between `$` and `*`; mismatches are dropped with a diagnostic |
-| Identity | Serial = the sentence's device ID (`2108`), model from the header (`BNRDD` Nano, `BMRDD` Mini, `BNXRDD` NX, other `B…RDD` "bGeigie"). The handshake waits up to 12 s for the first sentence. Firmware from DIS 0x2A26 when present (bGeigieCast sets it), else `"unknown"` |
+| Identity | Serial = the sentence's device ID (`2108`), model from the header (`BNRDD` Nano, `BMRDD` Mini, `BNXRDD` NX, other `B…RDD` "bGeigie"). The handshake waits up to 12 s for the first sentence and times out otherwise. Firmware from DIS 0x2A26 when present (bGeigieCast sets it), else `"unknown"` |
 | Matcher | Name starting with `BLEbee` or `bGeigie` (OpenRadiation uses `bGeigieBLE` and `BLEbee`; bGeigieCast names itself `bGeigie<id>`), or the service UUID |
 
 Sentence: `$BNRDD,devId,ISO8601,cpm,cp5s,total,A|V,lat ddmm.mmmm,N|S,lon dddmm.mmmm,E|W,alt,A|V,nsat,hdop*CK`
@@ -53,9 +53,9 @@ still comes from the app; the device position is the bGeigie's GPS and can be pr
    "bGeigie" unless known.
 5. **Void handling.** `V` means "running less than a minute or CPM is zero". A genuinely zero CPM
    (impossible with an LND 7317 outdoors) would also be skipped.
-6. **Serial fallback.** Without a sentence within 12 s, the serial falls back to DIS 0x2A25, then
-   `BLE-<address>` (needs `DetectorTransport.peerAddress` in the Android transport), else the handshake
-   times out.
+6. **No serial fallback, on purpose.** Every sentence (void ones too) carries the device ID, the only
+   stable storage key. Without a sentence within 12 s the handshake times out instead of falling back
+   to an address, which would split one unit's data across two keys.
 
 ## Sources and licences
 

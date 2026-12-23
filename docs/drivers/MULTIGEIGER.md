@@ -22,7 +22,9 @@ derives µSv/h from the tube factor (labelled estimated).
 
 Tube factors (from the firmware's tube table, facts only): SBM-20 2.47, SBM-19 9.81888, Si22G 12.2792
 cps per µSv/h (the Si22G figure was measured next to a BfS station: 44205 counts per µSv). Index 0 has
-no factor in the firmware; FieldTick assumes the SBM-20 value and marks it ESTIMATED.
+no factor in the firmware; FieldTick assumes the SBM-20 value and marks it ESTIMATED. If 0x2A38 can't
+be read at all, FieldTick assumes the firmware's default build tube, Si22G (`TUBE_TYPE Si22G` in
+`userdefines-example.h`), also marked ESTIMATED: SBM-20 and Si22G factors differ about fivefold.
 
 Matching: the device advertises `ESP32-<chip id>` (7–8 digits, the same id as its set-up Wi-Fi AP) and
 the Heart Rate service. Both are generic, so the matcher uses the new

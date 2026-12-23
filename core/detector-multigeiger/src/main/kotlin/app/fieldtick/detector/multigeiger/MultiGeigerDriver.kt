@@ -67,7 +67,14 @@ object MultiGeigerProtocol {
     /** Index 0 has no factor in the firmware; FieldTick needs one, so it assumes an SBM-20 and says so. */
     val UNKNOWN_TUBE = Tube(0, "unknown tube", 2.47, "ESTIMATED: tube type not reported (index 0); SBM-20 factor assumed")
 
-    fun tube(index: Int?): Tube = TUBES[index] ?: UNKNOWN_TUBE
+    /**
+     * When 0x2A38 can't be read at all, assume the firmware's default build (`TUBE_TYPE Si22G` in
+     * `userdefines-example.h`): the factors differ about fivefold, so the default is the safer guess.
+     */
+    val UNREAD_TUBE = Tube(3, "Si22G (assumed)", 12.2792, "ESTIMATED: tube type could not be read; the firmware's default tube (Si22G) assumed")
+
+    /** [index] null = not read (→ [UNREAD_TUBE]); 0 or unknown = [UNKNOWN_TUBE]. */
+    fun tube(index: Int?): Tube = if (index == null) UNREAD_TUBE else TUBES[index] ?: UNKNOWN_TUBE
 
     data class Measurement(val cpm: Int, val counter: Int?)
 
@@ -140,7 +147,7 @@ class MultiGeigerConnection(
 
     private val data = Channel<Item>(Channel.UNLIMITED)
     private val stamper = ReadingStamper(MultiGeigerProtocol.NOMINAL_INTERVAL_MS)
-    private var tube = MultiGeigerProtocol.UNKNOWN_TUBE
+    private var tube = MultiGeigerProtocol.UNREAD_TUBE
     private var tubeIndex: Int? = null
     @Volatile private var packets = 0
     @Volatile private var missed = 0

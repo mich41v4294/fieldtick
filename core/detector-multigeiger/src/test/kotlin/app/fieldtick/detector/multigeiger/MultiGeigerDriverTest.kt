@@ -61,6 +61,8 @@ class MultiGeigerTest {
         assertThat(MultiGeigerProtocol.tube(3).cpsPerMicroSvH).isEqualTo(12.2792)
         assertThat(MultiGeigerProtocol.tube(20)).isEqualTo(MultiGeigerProtocol.UNKNOWN_TUBE)
         assertThat(MultiGeigerProtocol.tube(0).source).contains("ESTIMATED")
+        assertThat(MultiGeigerProtocol.tube(null).cpsPerMicroSvH).isEqualTo(12.2792) // unread → firmware default Si22G
+        assertThat(MultiGeigerProtocol.tube(null).source).contains("ESTIMATED")
     }
 
     @Test

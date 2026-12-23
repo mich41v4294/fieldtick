@@ -25,9 +25,12 @@ Frame layout (little endian, Python `<BffHbb`):
 | 11 | i8 | battery % | values outside 0..100 are ignored (the frame is kept) |
 | 12 | i8 | temperature °C | |
 
-Frames are rejected (diagnostic `FRAME_DISCARDED`) if they aren't 13 bytes, the dose rate isn't finite or
-is outside 0 ≤ x < 1000 µSv/h (the vendor app uses the same limit), the dose is negative or not
-finite, or the temperature is outside −40..85 °C.
+Acceptance follows the vendor's own parser (as reproduced by atomfast-esp32): frames shorter than
+13 bytes are rejected, extra bytes are ignored, and a frame is dropped (diagnostic `FRAME_DISCARDED`)
+only if the dose rate isn't finite or is outside 0 ≤ x < 1000 µSv/h, or the dose is negative or not
+finite. A battery byte outside 0..100 or a temperature outside −40..85 °C only blanks that field.
+OpenRadiation guards the battery read with `byteLength > 11`, which hints that some models or
+firmware send shorter frames; such frames are rejected for now (to be checked on hardware).
 
 Capabilities: `LIVE_COUNT_RATE`, `DOSE_RATE`, `ACCUMULATED_DOSE`, `BATTERY`, `TEMPERATURE`,
 `DIAGNOSTICS`, `FIRMWARE_INFO`. Not advertised: `INTERVAL_COUNTS` (window disputed), sound/vibration

@@ -44,7 +44,8 @@ object AtomProtocol {
         val pulses: Int,
         /** Null when the byte is outside 0..100 (ignored, as the vendor and OpenRadiation do). */
         val batteryPct: Int?,
-        val temperatureC: Int,
+        /** Null when outside [TEMPERATURE_RANGE_C] (ignored; the frame is kept). */
+        val temperatureC: Int?,
     ) {
         val accumulatedDoseMicroSv: Double get() = doseMilliSv * 1000.0
         val indicativeCps: Double get() = pulses * 1000.0 / ASSUMED_PULSE_WINDOW_MS
@@ -55,8 +56,13 @@ object AtomProtocol {
         data class Bad(val reason: String) : Parsed
     }
 
+    /**
+     * Same acceptance rule as the vendor's own parser (via atomfast-esp32): at least 13 bytes (extra
+     * bytes are ignored), and the frame is dropped only for an implausible dose rate or dose. An
+     * out-of-range battery or temperature byte only blanks that field.
+     */
     fun parse(b: ByteArray): Parsed {
-        if (b.size != FRAME_SIZE) return Parsed.Bad("frame of ${b.size} B, expected $FRAME_SIZE")
+        if (b.size < FRAME_SIZE) return Parsed.Bad("frame of ${b.size} B, expected $FRAME_SIZE")
         val buf = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
         val flags = buf.get(0).toInt() and 0xFF
         val dose = buf.getFloat(1).toDouble()
@@ -66,19 +72,18 @@ object AtomProtocol {
         val temp = b[12].toInt()
         if (!rate.isFinite() || rate < 0 || rate >= MAX_DOSE_RATE_MICRO_SV_H) return Parsed.Bad("implausible dose rate $rate")
         if (!dose.isFinite() || dose < 0 || dose > MAX_DOSE_MILLI_SV) return Parsed.Bad("implausible dose $dose")
-        if (temp !in TEMPERATURE_RANGE_C) return Parsed.Bad("implausible temperature $temp")
-        return Parsed.Ok(Frame(flags, dose, rate, pulses, battery.takeIf { it in 0..100 }, temp))
+        return Parsed.Ok(Frame(flags, dose, rate, pulses, battery.takeIf { it in 0..100 }, temp.takeIf { it in TEMPERATURE_RANGE_C }))
     }
 
     /** Encodes a frame (simulator and tests). [rawBattery] overrides the battery byte. */
-    fun encode(f: Frame, rawBattery: Int? = null): ByteArray {
+    fun encode(f: Frame, rawBattery: Int? = null, rawTemperature: Int? = null): ByteArray {
         val buf = ByteBuffer.allocate(FRAME_SIZE).order(ByteOrder.LITTLE_ENDIAN)
         buf.put(f.flags.toByte())
         buf.putFloat(f.doseMilliSv.toFloat())
         buf.putFloat(f.doseRateMicroSvH.toFloat())
         buf.putShort(f.pulses.coerceIn(0, 0xFFFF).toShort())
         buf.put((rawBattery ?: f.batteryPct ?: 0xFF).toByte())
-        buf.put(f.temperatureC.toByte())
+        buf.put((rawTemperature ?: f.temperatureC ?: 0).toByte())
         return buf.array()
     }
 

@@ -131,10 +131,12 @@ class BGeigieConnection(
     override suspend fun doHandshake(): HandshakeResult {
         dis = transport.readDeviceInformation()
         // The device id is only in the sentences: wait for the first one (they come every 5 s).
-        val s = withTimeoutOrNull(BGeigieDriver.FIRST_SENTENCE_TIMEOUT_MS) { first.await() }
-        val serial = s?.deviceId ?: dis.serialNumber ?: transport.peerAddress?.let { "BLE-${it.uppercase()}" }
-            ?: throw DetectorTimeoutException("bGeigie: no data sentence within ${BGeigieDriver.FIRST_SENTENCE_TIMEOUT_MS} ms")
-        val model = s?.model ?: dis.modelNumber ?: "bGeigie"
+        val firstSentence = withTimeoutOrNull(BGeigieDriver.FIRST_SENTENCE_TIMEOUT_MS) { first.await() }
+        // Every sentence (void ones too) carries the device id, the only stable key: no fallback to an
+        // address, which would split one unit's data across two storage keys.
+        val s = firstSentence ?: throw DetectorTimeoutException("bGeigie: no data sentence within ${BGeigieDriver.FIRST_SENTENCE_TIMEOUT_MS} ms")
+        val serial = s.deviceId
+        val model = s.model
         val identity = DetectorIdentity(
             driverId = driverId,
             vendor = BGeigieDriver.VENDOR,
@@ -144,7 +146,7 @@ class BGeigieConnection(
             hardwareRevision = dis.hardwareRevision,
             storageKey = storageKey(serial),
             extra = buildMap {
-                s?.header?.let { put("sentence.header", it) }
+                put("sentence.header", s.header)
                 dis.modelNumber?.let { put("dis.model", it) }
             },
         )

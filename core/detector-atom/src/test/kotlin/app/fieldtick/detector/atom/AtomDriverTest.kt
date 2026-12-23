@@ -85,9 +85,19 @@ class AtomProtocolTest {
         assertThat(bad(AtomProtocol.Frame(0, 0.1, -0.1, 1, 50, 20))).isTrue()
         assertThat(bad(AtomProtocol.Frame(0, -1.0, 0.1, 1, 50, 20))).isTrue()
         assertThat(bad(AtomProtocol.Frame(0, 0.1, Double.NaN, 1, 50, 20))).isTrue()
-        assertThat(bad(AtomProtocol.Frame(0, 0.1, 0.1, 1, 50, 100))).isTrue()
         assertThat(AtomProtocol.parse(ByteArray(12))).isInstanceOf(AtomProtocol.Parsed.Bad::class.java)
-        assertThat(AtomProtocol.parse(ByteArray(14))).isInstanceOf(AtomProtocol.Parsed.Bad::class.java)
+    }
+
+    @Test
+    fun longerFramesAndOddTemperaturesAreKeptLikeTheVendorParserDoes() {
+        val f = AtomProtocol.Frame(0, 0.1, 0.25, 7, 80, 22)
+        val long = AtomProtocol.encode(f) + byteArrayOf(0x55, 0x66)
+        val back = (AtomProtocol.parse(long) as AtomProtocol.Parsed.Ok).frame
+        assertThat(back.doseRateMicroSvH).isWithin(1e-6).of(0.25)
+        assertThat(back.temperatureC).isEqualTo(22)
+        val hot = (AtomProtocol.parse(AtomProtocol.encode(f, rawTemperature = 100)) as AtomProtocol.Parsed.Ok).frame
+        assertThat(hot.temperatureC).isNull()
+        assertThat(hot.doseRateMicroSvH).isWithin(1e-6).of(0.25)
     }
 
     @Test

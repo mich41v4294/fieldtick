@@ -148,7 +148,7 @@ class AtomConnection(
     }
 
     override fun events(): Flow<DetectorEvent> = flow {
-        var lastStatus: Triple<Int?, Int, Long>? = null
+        var lastStatus: Triple<Int?, Int?, Long>? = null
         var sinceStatus = 0
         while (true) {
             checkUsable()
@@ -166,7 +166,7 @@ class AtomConnection(
                     if (key != lastStatus || ++sinceStatus >= 15) {
                         lastStatus = key
                         sinceStatus = 0
-                        emit(DetectorEvent.Status(s.elapsedMs, s.wallMs, batteryPct = f.batteryPct, temperatureC = f.temperatureC.toDouble(),
+                        emit(DetectorEvent.Status(s.elapsedMs, s.wallMs, batteryPct = f.batteryPct, temperatureC = f.temperatureC?.toDouble(),
                             accumulatedDoseMicroSv = f.accumulatedDoseMicroSv))
                     }
                 }
@@ -215,7 +215,7 @@ class AtomConnection(
                     DiagnosticEntry(DiagnosticKeys.HW_SENSITIVITY, "Sensitivity", "%.2f".format(java.util.Locale.ROOT, model.cpsPerMicroSvH), unit = "cps per µSv/h", note = model.source),
                 )),
                 DiagnosticSection(DiagnosticSectionId.LIVE, listOfNotNull(
-                    f?.let { DiagnosticEntry(DiagnosticKeys.LIVE_TEMPERATURE, "Temperature", "${it.temperatureC}", unit = "°C") },
+                    f?.temperatureC?.let { DiagnosticEntry(DiagnosticKeys.LIVE_TEMPERATURE, "Temperature", "$it", unit = "°C") },
                     f?.let { DiagnosticEntry(DiagnosticKeys.LIVE_STATUS_FLAGS, "Frame flags", "0x%02x".format(it.flags), noteKey = app.fieldtick.detector.NoteKeys.MEANING_UNVERIFIED) },
                     f?.let { DiagnosticEntry("live.pulses", "Pulses per frame", "${it.pulses}", note = "count window assumed 2 s (unverified)") },
                 )),

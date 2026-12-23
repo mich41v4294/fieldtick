@@ -27,8 +27,10 @@ class ResourceEngineTextsTest {
     @Test
     fun english() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).isEqualTo("Dose rate 12 µSv/h (limit 10)")
+        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).isEqualTo("Dose rate 12\u00A0µSv/h (limit\u00A010)")
         assertThat(t.alarmText(alarm(AlarmKind.RELATIVE, AlarmLevel.NOTICE, 3.46))).isEqualTo("Interesting: ×3.5 background")
+        // Values stay with their units on the watch's narrow alarm card (no-break spaces).
+        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).doesNotContainMatch("\\d \\S|limit \\d")
         assertThat(t.alarmText(alarm(AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST, 16.0))).isEqualTo("Detector connection lost")
         assertThat(t.alarmText(alarm(AlarmKind.DEVICE_DOSE_RATE, AlarmLevel.NOTICE, null, device = DeviceAlarmKind.DOSE_RATE_ALARM1)))
             .isEqualTo("Detector dose-rate alarm, level 1")
@@ -42,8 +44,8 @@ class ResourceEngineTextsTest {
     @Config(qualifiers = "cs")
     fun czechUsesCommaDecimalsAndCzechWords() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.46, 1.0))).isEqualTo("Dávkový příkon 1,5 µSv/h (limit 1)")
-        assertThat(t.alarmText(alarm(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 4.25))).isEqualTo("Anomálie 4,3 σ")
+        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.46, 1.0))).isEqualTo("Dávkový příkon 1,5\u00A0µSv/h (limit\u00A01)")
+        assertThat(t.alarmText(alarm(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 4.25))).isEqualTo("Anomálie 4,3\u00A0σ")
         assertThat(t.alarmTitle(AlarmLevel.WARNING)).isEqualTo("FieldTick: varování")
         assertThat(t.backToNormal()).isEqualTo("Opět v normálu")
         assertThat(t.findNoteFromWatch()).isEqualTo("Označeno z hodinek")
@@ -54,7 +56,7 @@ class ResourceEngineTextsTest {
     @Config(qualifiers = "sk")
     fun slovak() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.SESSION_DOSE, AlarmLevel.WARNING, 10.2))).isEqualTo("Dávka za reláciu 10 µSv")
+        assertThat(t.alarmText(alarm(AlarmKind.SESSION_DOSE, AlarmLevel.WARNING, 10.2))).isEqualTo("Dávka za reláciu 10\u00A0µSv")
         assertThat(t.backToNormal()).isEqualTo("Opäť v norme")
         assertThat(t.rockNotSaved("disk")).isEqualTo("Neuložené: disk")
     }
@@ -78,5 +80,18 @@ class ResourceEngineTextsTest {
         val wall = java.time.ZonedDateTime.of(2026, 12, 23, 14, 5, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
         val name = app.fieldtick.ui.records.SpectrumSeriesFactory.defaultName(labels, wall, java.time.ZoneOffset.UTC)
         assertThat(name).isEqualTo("Spektrum 23. 12. 14:05")
+    }
+
+    @Test
+    @Config(qualifiers = "sk")
+    fun slovakSnapshotNamesAreNumericToo() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val labels = SpectrumLabels(
+            snapshotPrefix = ctx.getString(app.fieldtick.R.string.rec_spectrum_prefix),
+            locale = Locale.forLanguageTag("sk"),
+            datePattern = ctx.getString(app.fieldtick.R.string.rec_spectrum_name_pattern),
+        )
+        val wall = java.time.ZonedDateTime.of(2026, 12, 23, 15, 49, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertThat(app.fieldtick.ui.records.SpectrumSeriesFactory.defaultName(labels, wall, java.time.ZoneOffset.UTC)).isEqualTo("Spektrum 23. 12. 15:49")
     }
 }

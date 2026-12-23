@@ -175,7 +175,8 @@ object RecordsExports {
     // Spectra
     // ---------------------------------------------------------------------------------------------
 
-    fun exportSpectrum(s: SpectrumSnapshot, background: SpectrumSnapshot? = null): ExportSpectrum = ExportSpectrum(
+    /** [firmware]: the detector firmware (the session's, or the live device's); null/blank = unknown. */
+    fun exportSpectrum(s: SpectrumSnapshot, background: SpectrumSnapshot? = null, firmware: String? = null): ExportSpectrum = ExportSpectrum(
         counts = s.counts,
         a0 = s.a0, a1 = s.a1, a2 = s.a2,
         realTimeS = s.realTimeS,
@@ -186,12 +187,17 @@ object RecordsExports {
         model = s.deviceModel.ifBlank { null },
         name = s.name,
         note = s.note,
+        firmware = firmware?.trim()?.ifEmpty { null },
         background = background?.takeIf { it.counts.size == s.counts.size && it.id != s.id }?.let { exportSpectrum(it) },
     )
 
-    fun spectrumMime(format: SpectrumExportFormat): String = when (format) {
+    /**
+     * MIME for `ACTION_SEND` / SAF. N42 is XML, but SAF providers given `application/xml` append `.xml`
+     * (`x.n42.xml`): for "Save to…" it is declared as octet-stream so the `.n42` extension is kept.
+     */
+    fun spectrumMime(format: SpectrumExportFormat, forSaf: Boolean = false): String = when (format) {
         SpectrumExportFormat.RADIACODE_XML -> "text/xml"
-        SpectrumExportFormat.N42 -> "application/xml"
+        SpectrumExportFormat.N42 -> if (forSaf) "application/octet-stream" else "application/xml"
         SpectrumExportFormat.CSV -> "text/csv"
     }
 

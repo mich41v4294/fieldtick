@@ -47,16 +47,21 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
         backgroundCps: Double?,
         backgroundMicroSvH: Double?,
         backgroundCapturedAt: Long?,
+        resumeWithinMs: Long,
         deviceDriver: String,
         deviceKey: String,
         firmwareBuild: String?,
-    ): RecorderPort = Recorder(
-        data().sessions.startSession(
+    ): RecorderPort {
+        val sessions = data().sessions
+        val r = sessions.startSession(
             deviceSerial = serial, deviceModel = model, firmware = firmware, isPrivate = isPrivate,
             backgroundCps = backgroundCps, backgroundMicroSvH = backgroundMicroSvH, backgroundCapturedAt = backgroundCapturedAt,
             deviceDriver = deviceDriver, deviceKey = deviceKey, firmwareBuild = firmwareBuild,
-        ),
-    )
+            resumeWithinMs = resumeWithinMs,
+        )
+        val start = if (r.resumed) runCatching { sessions.getSession(r.sessionId)?.startWallMs }.getOrNull() else null
+        return Recorder(r, start)
+    }
 
     override suspend fun createFind(find: Find): Long = data().finds.create(find)
     override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
@@ -69,8 +74,9 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
         .map { list -> list.filter { it.isBackground }.map { Triple(it.id, it.deviceKey, it.endWallMs) }.toSet() }
         .distinctUntilChanged()
 
-    private class Recorder(private val r: SessionRecorder) : RecorderPort {
+    private class Recorder(private val r: SessionRecorder, override val startWallMs: Long?) : RecorderPort {
         override val sessionId: Long get() = r.sessionId
+        override val resumed: Boolean get() = r.resumed
         override val stats: StateFlow<SessionStats> get() = r.stats
         override fun append(sample: Sample, fix: GeoFix?) = r.append(sample, fix)
         override fun event(kind: String, level: AlarmLevel, payload: String, wallMs: Long) = r.event(kind, level, payload, wallMs)

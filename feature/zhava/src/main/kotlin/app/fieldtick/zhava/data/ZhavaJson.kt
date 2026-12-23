@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -35,7 +37,7 @@ object ZhavaJson {
 
     // ---- endpoints -------------------------------------------------------------------------------
 
-    fun points(text: String): List<ZhavaPoint> {
+    fun points(text: String): List<CommunityPoint> {
         val root = parse(text)
         val items: List<JsonElement> = when (root) {
             is JsonArray -> root
@@ -48,7 +50,7 @@ object ZhavaJson {
         return items.mapNotNull { (it as? JsonObject)?.let(::point) }.distinctBy { it.id }
     }
 
-    internal fun point(o: JsonObject): ZhavaPoint? {
+    internal fun point(o: JsonObject): CommunityPoint? {
         if (o.isPrivate()) return null
         val id = o.long("id") ?: return null
         val lat = o.double("lat", "latitude") ?: return null
@@ -58,7 +60,7 @@ object ZhavaJson {
         if (value < 0) return null
         val image = ZhavaUrls.absolute(o.string("image", "photo"))
         val thumb = ZhavaUrls.absolute(o.string("thumb")) ?: image?.let { ZhavaUrls.resized(it, 320, 180) }
-        return ZhavaPoint(
+        return CommunityPoint(
             id = id,
             lat = lat,
             lon = lon,
@@ -73,7 +75,7 @@ object ZhavaJson {
         )
     }
 
-    fun stations(text: String): List<ZhavaStation> {
+    fun stations(text: String): List<CommunityStation> {
         val root = parse(text)
         val list: List<JsonElement> = when (root) {
             is JsonArray -> root
@@ -98,7 +100,7 @@ object ZhavaJson {
                 is JsonPrimitive -> (v.doubleOrNull()?.let { DoseUnits.reading(it, o.string("unit")) }) to time(o["time"])
                 else -> null to null
             }
-            ZhavaStation(
+            CommunityStation(
                 id = id,
                 code = o.string("code"),
                 name = o.string("name", "title") ?: o.string("code") ?: "#$id",
@@ -114,7 +116,7 @@ object ZhavaJson {
         }
     }
 
-    fun routes(text: String): List<ZhavaRouteSummary> {
+    fun routes(text: String): List<CommunityRoute> {
         val root = parse(text)
         val items = when (root) {
             is JsonArray -> root
@@ -127,7 +129,7 @@ object ZhavaJson {
             val type = o.string("type")
             if (type != null && type != "route" && type != "track") return@mapNotNull null
             val id = o.long("id") ?: return@mapNotNull null
-            ZhavaRouteSummary(
+            CommunityRoute(
                 id = id,
                 name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$id",
                 minMicroSvH = o.double("min", "min_value"),
@@ -140,7 +142,7 @@ object ZhavaJson {
         }.distinctBy { it.id }
     }
 
-    fun pointDetail(text: String, requestedId: Long): ZhavaPointDetail? {
+    fun pointDetail(text: String, requestedId: Long): CommunityPointDetail? {
         val root = parse(text) as? JsonObject ?: return null
         if (root.isError()) return null
         val o = (root["data"] as? JsonObject) ?: (root["item"] as? JsonObject) ?: root
@@ -148,12 +150,12 @@ object ZhavaJson {
         val value = o.double("value")
         val labels = (o["labels"] as? JsonArray).orEmpty().mapNotNull { l ->
             when (l) {
-                is JsonObject -> l.string("name", "title")?.let { ZhavaLabel(it, color(l.string("color"))) }
-                is JsonPrimitive -> l.contentOrNullSafe()?.let { ZhavaLabel(it, null) }
+                is JsonObject -> l.string("name", "title")?.let { CommunityLabel(it, color(l.string("color"))) }
+                is JsonPrimitive -> l.contentOrNullSafe()?.let { CommunityLabel(it, null) }
                 else -> null
             }
         }
-        return ZhavaPointDetail(
+        return CommunityPointDetail(
             id = o.long("id") ?: requestedId,
             title = o.string("title", "name")?.takeIf { it.isNotBlank() },
             reading = value?.let { DoseUnits.reading(it, o.string("unit", "unit_title")) },
@@ -174,7 +176,7 @@ object ZhavaJson {
         )
     }
 
-    fun routeDetail(text: String, requestedId: Long): ZhavaRouteDetail? {
+    fun routeDetail(text: String, requestedId: Long): CommunityRouteDetail? {
         val root = parse(text) as? JsonObject ?: return null
         if (root.isError()) return null
         val o = (root["data"] as? JsonObject)?.takeIf { it.containsKey("id") || it.containsKey("compact_points") } ?: root
@@ -186,7 +188,7 @@ object ZhavaJson {
             ?: (root["points"] as? JsonArray)
             ?: JsonArray(emptyList())
         val samples = raw.mapNotNull(::routeSample)
-        return ZhavaRouteDetail(
+        return CommunityRouteDetail(
             id = o.long("id") ?: requestedId,
             name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$requestedId",
             description = o.string("description")?.let(::plainText)?.takeIf { it.isNotBlank() },
@@ -223,7 +225,7 @@ object ZhavaJson {
         return RouteSample(la, lo, va, time(t as? JsonElement))
     }
 
-    fun stationHistory(text: String, stationId: Long): ZhavaStationHistory {
+    fun stationHistory(text: String, stationId: Long): CommunityStationHistory {
         val root = parse(text)
         val arr = when (root) {
             is JsonArray -> root
@@ -236,10 +238,10 @@ object ZhavaJson {
             val v = o.double("value") ?: return@mapNotNull null
             if (v < 0) null else StationSample(t, DoseUnits.reading(v, o.string("unit")).microSvH ?: v)
         }.sortedBy { it.timeMs }
-        return ZhavaStationHistory(stationId, samples)
+        return CommunityStationHistory(stationId, samples)
     }
 
-    fun spectrum(text: String, requestedId: Long): ZhavaSpectrum? {
+    fun spectrum(text: String, requestedId: Long): CommunitySpectrum? {
         val root = parse(text) as? JsonObject ?: return null
         if (root.isError()) return null
         val o = (root["item"] as? JsonObject) ?: (root["data"] as? JsonObject) ?: root
@@ -259,7 +261,7 @@ object ZhavaJson {
                 else -> null
             }
         }
-        return ZhavaSpectrum(
+        return CommunitySpectrum(
             id = o.long("id") ?: requestedId,
             name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$requestedId",
             description = o.string("description")?.let(::plainText)?.takeIf { it.isNotBlank() },
@@ -274,7 +276,7 @@ object ZhavaJson {
         )
     }
 
-    fun search(text: String): List<ZhavaSearchHit> {
+    fun search(text: String): List<CommunitySearchHit> {
         val root = parse(text)
         val arr = when (root) {
             is JsonArray -> root
@@ -285,36 +287,36 @@ object ZhavaJson {
             val o = el as? JsonObject ?: return@mapNotNull null
             if (o.isPrivate()) return@mapNotNull null
             val kind = when (o.string("type")?.lowercase()) {
-                "point" -> ZhavaKind.POINT
-                "route", "track" -> ZhavaKind.ROUTE
-                "monitoring", "monitor", "station" -> ZhavaKind.STATION
-                "specter", "spectrum" -> ZhavaKind.SPECTRUM
-                "area" -> ZhavaKind.AREA
-                "item" -> ZhavaKind.ITEM
+                "point" -> RecordKind.POINT
+                "route", "track" -> RecordKind.ROUTE
+                "monitoring", "monitor", "station" -> RecordKind.STATION
+                "specter", "spectrum" -> RecordKind.SPECTRUM
+                "area" -> RecordKind.AREA
+                "item" -> RecordKind.ITEM
                 else -> return@mapNotNull null
             }
             val id = o.long("id") ?: return@mapNotNull null
             val lat = o.double("lat")
             val lon = o.double("lng", "lon")
             val ok = lat != null && lon != null && validLatLon(lat, lon)
-            ZhavaSearchHit(kind, id, o.string("title", "name")?.takeIf { it.isNotBlank() } ?: "#$id", lat.takeIf { ok }, lon.takeIf { ok })
+            CommunitySearchHit(kind, id, o.string("title", "name")?.takeIf { it.isNotBlank() } ?: "#$id", lat.takeIf { ok }, lon.takeIf { ok })
         }
     }
 
     // ---- helpers ---------------------------------------------------------------------------------
 
-    private fun photos(el: JsonElement?, fallbackImage: String?): List<ZhavaPhoto> {
-        val out = ArrayList<ZhavaPhoto>()
+    private fun photos(el: JsonElement?, fallbackImage: String?): List<CommunityPhoto> {
+        val out = ArrayList<CommunityPhoto>()
         for (d in (el as? JsonArray).orEmpty()) {
             val p = when (d) {
-                is JsonPrimitive -> d.contentOrNullSafe()?.let { ZhavaUrls.absolute(it) }?.let { ZhavaPhoto(ZhavaUrls.resized(it, 320, 180), ZhavaUrls.resized(it, 600, 400)) }
+                is JsonPrimitive -> d.contentOrNullSafe()?.let { ZhavaUrls.absolute(it) }?.let { CommunityPhoto(ZhavaUrls.resized(it, 320, 180), ZhavaUrls.resized(it, 600, 400)) }
                 is JsonObject -> {
                     val original = ZhavaUrls.absolute(srcOf(d["original"]) ?: d.string("url", "src", "image"))
                     val thumb = ZhavaUrls.absolute(srcOf(d["thumb"]))
                     val big = ZhavaUrls.absolute(srcOf(d["big"]))
                     val base = original ?: big ?: thumb
                     base?.let {
-                        ZhavaPhoto(
+                        CommunityPhoto(
                             thumbUrl = thumb ?: ZhavaUrls.resized(it, 320, 180),
                             largeUrl = big ?: ZhavaUrls.resized(it, 600, 400),
                             isVideo = d.flag("is_video"),
@@ -326,7 +328,7 @@ object ZhavaJson {
             if (p != null && out.none { it.largeUrl == p.largeUrl }) out += p
         }
         if (out.isEmpty()) {
-            ZhavaUrls.absolute(fallbackImage)?.let { out += ZhavaPhoto(ZhavaUrls.resized(it, 320, 180), ZhavaUrls.resized(it, 600, 400)) }
+            ZhavaUrls.absolute(fallbackImage)?.let { out += CommunityPhoto(ZhavaUrls.resized(it, 320, 180), ZhavaUrls.resized(it, 600, 400)) }
         }
         return out.filterNot { it.isVideo }
     }

@@ -185,6 +185,7 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         assertThat(s.live).isFalse()
         assertThat(s.mode).isEqualTo(SpectrumMode.SNAPSHOT)
         assertThat(s.snapshotWallMs).isEqualTo(T0 + 600_000)
+        assertThat(s.snapshotName).isEqualTo("Monazite")
         assertThat(s.spectrum!!.label).isEqualTo("Monazite")
         assertThat(s.background!!.id).isEqualTo("bg-$bg")
         assertThat(s.analysis).isNotNull()
@@ -201,9 +202,24 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         assertThat(vmBg.state.value.background).isNull()
     }
 
+    @Test fun unnamedSnapshotIsTitledWithItsDefaultName() = test {
+        val id = store.addSpectrum(snapshot(name = "", endWallMs = T0))
+        val vm = SpectrumViewModel(
+            id, store, device, MemoryRecordsPrefs(), files, app, dispatchers, analyzer,
+            SpectrumLabels(snapshotPrefix = "Spektrum", locale = java.util.Locale.forLanguageTag("cs"), datePattern = "d. M. HH:mm"),
+            zone = java.time.ZoneOffset.UTC, clock = { T0 },
+        ).also { track(it, it.state) }
+        settle()
+        // Numeric in Czech ("23. 12. 15:49"), never a month abbreviation like "pro".
+        val expected = "Spektrum " + java.time.format.DateTimeFormatter.ofPattern("d. M. HH:mm").format(java.time.Instant.ofEpochMilli(T0).atZone(java.time.ZoneOffset.UTC))
+        assertThat(vm.state.value.snapshotName).isEqualTo(expected)
+        assertThat(vm.state.value.snapshotName).matches("Spektrum \\d{1,2}\\. \\d{1,2}\\. \\d{2}:\\d{2}")
+    }
+
     @Test fun exportsParseBack() = test {
         store.addSpectrum(snapshot(name = "Garden", isBackground = true, endWallMs = T0))
-        val rock = store.addSpectrum(snapshot(name = "Monazite", scale = 4, endWallMs = T0 + 600_000))
+        val sid = store.addSession(session())
+        val rock = store.addSpectrum(snapshot(name = "Monazite", scale = 4, endWallMs = T0 + 600_000).copy(sessionId = sid))
         val vm = vm(snapshotId = rock)
         settle()
 
@@ -217,8 +233,14 @@ class SpectrumViewModelsTest : RecordsTestBase() {
 
         vm.onExport(SpectrumExportFormat.N42)
         settle()
-        val n42 = xml(lastEffect<RecordsEffect.SaveFile>().file)
+        val n42Save = lastEffect<RecordsEffect.SaveFile>()
+        // SAF providers append ".xml" to an application/xml document: "Save to…" declares N42 as octet-stream.
+        assertThat(n42Save.mime).isEqualTo("application/octet-stream")
+        assertThat(n42Save.file.name).endsWith(".n42")
+        val n42 = xml(n42Save.file)
         assertThat(n42.documentElement.localName).isEqualTo("RadInstrumentData")
+        // The firmware of the session the snapshot was taken in, not "unknown".
+        assertThat(n42.getElementsByTagNameNS("*", "RadInstrumentComponentVersion").item(0).textContent).isEqualTo("4.15")
         assertThat(n42.getElementsByTagNameNS("*", "ChannelData").length).isAtLeast(1)
 
         vm.onExport(SpectrumExportFormat.CSV)

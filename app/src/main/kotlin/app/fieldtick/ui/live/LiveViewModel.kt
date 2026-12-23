@@ -88,6 +88,8 @@ class LiveViewModel(
         val rankedRockId: Long? = null,
         val reduceMotion: Boolean = false,
         val notificationsBlocked: Boolean = false,
+        /** Capture time of the unsteady background the user chose to keep. */
+        val keptUnsteadyBackground: Long? = null,
     )
 
     private val local = MutableStateFlow(Local(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()))
@@ -117,6 +119,7 @@ class LiveViewModel(
                 dismissedRockStartWallMs = l.dismissedRock,
                 rockRank = l.rank.takeIf { l.rankedRockId != null && l.rankedRockId == s.rock.savedRockId },
                 alarmNotificationsBlocked = l.notificationsBlocked,
+                dismissedUnsteadyBackgroundWallMs = l.keptUnsteadyBackground,
             ),
             strings,
             historyCache,
@@ -176,6 +179,9 @@ class LiveViewModel(
         },
         onSetBackground = commands::captureBackground,
         onCancelBackground = commands::cancelBackgroundCapture,
+        onDismissBackgroundWarning = {
+            surveyState.value.background.capturedAtWallMs?.let { at -> local.update { it.copy(keptUnsteadyBackground = at) } }
+        },
         onAcknowledgeAlarms = commands::acknowledgeAlarms,
         onStartRecording = commands::startRecording,
         onStopRecording = {

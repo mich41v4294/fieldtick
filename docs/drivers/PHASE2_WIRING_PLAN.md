@@ -2,7 +2,7 @@
 
 ## Status (2026-12-23): done
 
-Wired on branch `worktree-agent-acef8ed3b09823d0a`. Deviations from the plan below:
+Wired on branch `worktree-agent-acef8ed3b09823d0a`. Registered drivers (`AppGraph.DRIVERS`): RadiaCode, Raysid, ScintiCore (experimental), RadiaCode simulator, ScintiCore simulator (experimental). Interrupted-session resume (`SessionRepository.startSession(resumeWithinMs)`) matches the detector by storage key. Deviations from the plan below:
 
 - **Transport:** `GattTransport(context, device, profile, log)` implements `DetectorTransport`; the connection is created *before* `open()` so push devices' first notifications and early drops reach it. `GattException` is a `DetectorException`; the RadiaCode poll loop tolerates transport write failures like protocol failures (3 in a row).
 - **Targets:** `Target.Ble(address, name, driverId = "radiacode")`, `Target.Simulator` (the RadiaCode simulator, kept as an object) and `Target.DriverSimulator(driverId)` for other drivers' simulators (developer mode). Prefs keys `driver` / `simDriver`; missing = RadiaCode.
@@ -202,7 +202,7 @@ Files: `engine/SurveyEngine.kt`, `engine/SurveyState.kt`, `engine/SurveyCommands
 ## 8. Test plan
 
 1. **Unit / JVM**
-   - The conformance kit runs for RadiaCode, Simulator and ScintiCore; add Raysid next.
+   - The conformance kit runs for RadiaCode, Simulator, ScintiCore and Raysid (`:core:detector-raysid`, at MTU 23, MTU 185 and without Device Information).
    - Port the `DeviceControlsTest` cases into `RadiacodeDriverTest`.
    - `DeviceSessionTest`, new and Robolectric-free, using `LoopbackGattTransport` through an injected `transportFactory`: reconnect backoff, watchdog with push vs poll intervals, bulk pause accounting with `cmd.bulk`, hand-off release and resume, no reconnect on `UnsupportedCapabilityException`.
    - `SurveyEngineTest`: run the existing suite with the simulator driver (it must stay green unchanged except for imports). Add a ScintiCore-fake run: no dose rate means derived dose with the flag set, and no spectrum UI paths.

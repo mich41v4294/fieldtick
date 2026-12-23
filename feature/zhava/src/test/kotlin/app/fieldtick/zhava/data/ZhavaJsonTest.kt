@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import app.fieldtick.zhava.data.Fixtures.text
 import app.fieldtick.zhava.data.Fixtures.utc
 import com.google.common.truth.Truth.assertThat
@@ -124,9 +126,9 @@ class ZhavaJsonTest {
     fun `point detail labels with colours`() {
         val d = ZhavaJson.pointDetail(text("detailpoint.json"), 101)!!
         assertThat(d.labels).containsExactly(
-            ZhavaLabel("Uran", 0xFFEF4444.toInt()),
-            ZhavaLabel("Halda", null),
-            ZhavaLabel("Bez barvy", null),
+            CommunityLabel("Uran", 0xFFEF4444.toInt()),
+            CommunityLabel("Halda", null),
+            CommunityLabel("Bez barvy", null),
         ).inOrder()
     }
 
@@ -134,8 +136,8 @@ class ZhavaJsonTest {
     fun `point detail photos are absolute, deduplicated, videos dropped`() {
         val d = ZhavaJson.pointDetail(text("detailpoint.json"), 101)!!
         assertThat(d.photos).containsExactly(
-            ZhavaPhoto("$site/data/cache/r/w320-h180/1/2/3_a.jpg", "$site/data/cache/r/w600-h400/1/2/3_a.jpg"),
-            ZhavaPhoto("$site/data/cache/r/w320-h180/1/2/5_b.jpg", "$site/data/cache/r/w600-h400/1/2/5_b.jpg"),
+            CommunityPhoto("$site/data/cache/r/w320-h180/1/2/3_a.jpg", "$site/data/cache/r/w600-h400/1/2/3_a.jpg"),
+            CommunityPhoto("$site/data/cache/r/w320-h180/1/2/5_b.jpg", "$site/data/cache/r/w600-h400/1/2/5_b.jpg"),
         ).inOrder()
         assertThat(d.photos.none { it.largeUrl.endsWith(".mp4") || it.thumbUrl.endsWith(".mp4") }).isTrue()
     }
@@ -162,7 +164,7 @@ class ZhavaJsonTest {
         val d = ZhavaJson.pointDetail("{\"data\":{\"title\":\"x\",\"image\":\"/data/documents/a.jpg\"}}", 42)!!
         assertThat(d.id).isEqualTo(42)
         assertThat(d.reading).isNull()
-        assertThat(d.photos).containsExactly(ZhavaPhoto("$site/data/cache/r/w320-h180/a.jpg", "$site/data/cache/r/w600-h400/a.jpg"))
+        assertThat(d.photos).containsExactly(CommunityPhoto("$site/data/cache/r/w320-h180/a.jpg", "$site/data/cache/r/w600-h400/a.jpg"))
     }
 
     // ---- /route/{id} ------------------------------------------------------------------------
@@ -307,16 +309,16 @@ class ZhavaJsonTest {
     fun `search maps kinds, drops unknown and private`() {
         val hits = ZhavaJson.search(text("search.json"))
         assertThat(hits.map { it.kind to it.id }).containsExactly(
-            ZhavaKind.POINT to 101L,
-            ZhavaKind.ROUTE to 555L,
-            ZhavaKind.AREA to 3L,
-            ZhavaKind.STATION to 11L,
-            ZhavaKind.ITEM to 4L,
-            ZhavaKind.SPECTRUM to 77L,
+            RecordKind.POINT to 101L,
+            RecordKind.ROUTE to 555L,
+            RecordKind.AREA to 3L,
+            RecordKind.STATION to 11L,
+            RecordKind.ITEM to 4L,
+            RecordKind.SPECTRUM to 77L,
         ).inOrder()
-        assertThat(hits[0]).isEqualTo(ZhavaSearchHit(ZhavaKind.POINT, 101, "Halda X", 50.1, 14.4))
+        assertThat(hits[0]).isEqualTo(CommunitySearchHit(RecordKind.POINT, 101, "Halda X", 50.1, 14.4))
         assertThat(hits[1].lat).isNull()
-        val item = hits.single { it.kind == ZhavaKind.ITEM }
+        val item = hits.single { it.kind == RecordKind.ITEM }
         assertThat(item.title).isEqualTo("#4")
         assertThat(item.lat).isNull() // 0,0 is not a position
         assertThat(item.lon).isNull()

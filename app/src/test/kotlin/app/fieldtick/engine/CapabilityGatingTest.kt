@@ -47,7 +47,7 @@ class CapabilityGatingTest {
             override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
         val drivers = DriverRegistry(listOf(RadiacodeDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver()))
-        val session = DeviceSession(ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock, drivers = drivers, captureDir = null)
+        val session = DeviceSession(ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock, drivers = drivers, captureDir = { null })
         val store = FakeStore()
         val audio = FakeAudio()
         val watch = FakeWatch()

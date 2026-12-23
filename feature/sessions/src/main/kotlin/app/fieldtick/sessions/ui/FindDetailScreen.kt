@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -330,35 +331,60 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
             }
         }
         item(key = "add") {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.height(height.dp).width(if (total == 0) 320.dp else 150.dp),
-            ) {
-                Column(
-                    Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            if (total == 0) {
+                // No photo yet: the tile takes the whole row (no fixed width leaving a gap), buttons full width.
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillParentMaxWidth().height(height.dp),
                 ) {
-                    if (total == 0) {
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(
                             stringResource(R.string.st_no_photos),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                        val wide = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 48.dp)
+                        FilledTonalButton(onClick = actions::onTakePhoto, modifier = wide) {
+                            Icon(Icons.Rounded.AddAPhoto, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.st_take_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(onClick = actions::onPickPhoto, modifier = wide) {
+                            Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.st_pick_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    FilledTonalButton(onClick = actions::onTakePhoto, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Rounded.AddAPhoto, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.st_take_photo), maxLines = 1)
+                }
+            } else {
+                // Next to photos: a narrow tile of two stacked buttons, icon above a label that may wrap (no "Take…").
+                Column(Modifier.height(height.dp).width(AddTileWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val tall = Modifier.fillMaxWidth().weight(1f)
+                    val shape = MaterialTheme.shapes.extraLarge
+                    val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    FilledTonalButton(onClick = actions::onTakePhoto, modifier = tall, shape = shape, contentPadding = padding) {
+                        AddPhotoLabel(Icons.Rounded.AddAPhoto, stringResource(R.string.st_take_photo))
                     }
-                    OutlinedButton(onClick = actions::onPickPhoto, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.st_pick_photo), maxLines = 1)
+                    OutlinedButton(onClick = actions::onPickPhoto, modifier = tall, shape = shape, contentPadding = padding) {
+                        AddPhotoLabel(Icons.Rounded.PhotoLibrary, stringResource(R.string.st_pick_photo))
                     }
                 }
             }
         }
+    }
+}
+
+private val AddTileWidth = 132.dp
+
+@Composable
+private fun AddPhotoLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, null, Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -373,10 +399,19 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                 LevelShape(f.level, size = 60.dp)
                 Spacer(Modifier.size(16.dp))
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                    Text(stringResource(R.string.st_peak_dose_rate), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val headlineLabel = when {
+                        f.rock == null -> R.string.st_peak_dose_rate
+                        f.rock.backgroundKnown -> R.string.st_rock_net
+                        else -> R.string.st_rock_sort_contact
+                    }
+                    Text(
+                        stringResource(headlineLabel),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            if (f.hasReading) SessionFormat.doseRate(f.peakDoseRate, locale, unit) else "—",
+                            if (f.hasReading) SessionFormat.doseRate(f.headlineDoseRate, locale, unit) else "—",
                             style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                             color = levelContentColor(f.level),
                         )
@@ -392,7 +427,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
             }
             Spacer(Modifier.size(14.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.ratio, locale))
+                Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.headlineRatio, locale))
                 Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else "—", unit = "cps")
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)

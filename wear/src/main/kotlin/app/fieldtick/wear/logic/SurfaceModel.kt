@@ -1,6 +1,8 @@
 package app.fieldtick.wear.logic
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.Trend
 import app.fieldtick.wearbridge.LiveFrame
 import java.util.Base64
 
@@ -108,6 +110,18 @@ data class SurfaceModel(
     val staleAtWallMs: Long? = null,
     /** Age of what is shown: the older of the frame and its reading. */
     val ageMs: Long = Long.MAX_VALUE,
+    /** Significance above background in σ (NaN unless [showsRate]). */
+    val sigma: Float = Float.NaN,
+    /** Rate trend ([Trend.STEADY] unless [showsRate]). */
+    val trend: Trend = Trend.STEADY,
+    /** Status row, as last reported (kept when stale, like the watch app's status row): detector battery %, -1 = unknown. */
+    val batteryPct: Int = -1,
+    val recording: Boolean = false,
+    val muted: Boolean = false,
+    /** The detector link as last reported (null = no frame). */
+    val link: LinkState? = null,
+    /** Data Layer reachability of the phone (null = unknown). */
+    val phoneReachable: Boolean? = null,
 ) {
     /** The current dose rate / cps may be shown as the present reading. */
     val showsRate: Boolean get() = status == SurfaceStatus.LIVE || status == SurfaceStatus.LAGGING
@@ -133,6 +147,7 @@ data class SurfaceModel(
             status = SurfaceStatus.STALE,
             level = FreshnessRules.displayLevel(Freshness.SILENT, null),
             doseRate = Float.NaN, cps = Float.NaN, cpsErrPct = Float.NaN, ratio = Float.NaN,
+            sigma = Float.NaN, trend = Trend.STEADY,
             staleAtWallMs = null,
         )
     }
@@ -197,6 +212,13 @@ object SurfaceRules {
                 null
             },
             ageMs = maxOf(age, readingAge),
+            sigma = if (live) f.sigma else Float.NaN,
+            trend = if (live) f.trend else Trend.STEADY,
+            batteryPct = f.deviceBatteryPct,
+            recording = f.recording,
+            muted = f.muted,
+            link = f.link,
+            phoneReachable = phoneReachable,
         )
     }
 

@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":core:detector"))
     implementation(project(":core:detector-radiacode"))
     implementation(project(":core:detector-scinticore"))
+    implementation(project(":core:detector-raysid"))
     implementation(project(":feature:detectorinfo"))
     implementation(project(":core:signal"))
     implementation(project(":core:alarms"))
@@ -69,7 +70,9 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:sessions"))
     implementation(project(":feature:spectrum"))
+    implementation(project(":feature:community"))
     implementation(project(":feature:zhava"))
+    implementation(project(":feature:safecast"))
     // ---- records (sessions / finds / rocks / spectrum routes in app.fieldtick.ui.records) ----
     implementation(project(":core:export"))
     testImplementation(platform(libs.compose.bom))

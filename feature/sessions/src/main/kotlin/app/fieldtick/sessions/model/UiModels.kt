@@ -161,6 +161,17 @@ data class FindItem(
      * never reads 0 cps): screens show "—" instead of 0 µSv/h.
      */
     val hasReading: Boolean get() = peakDoseRate > 0.0 || peakCps > 0.0 || rock != null
+
+    /**
+     * The headline dose rate: with a rock measurement linked, its result (net at contact, or the contact reading
+     * when no background was known) rather than the peak seen while it was measured; else the peak. A rock at
+     * background has a net of 0 ± noise: never shown below 0.
+     */
+    val headlineDoseRate: Double
+        get() = rock?.let { if (it.backgroundKnown) it.netMicroSvH.coerceAtLeast(0.0) else it.contactMicroSvH } ?: peakDoseRate
+
+    /** × background matching [headlineDoseRate] (the rock's ratio when a rock is linked). */
+    val headlineRatio: Double? get() = if (rock != null) rock.ratio else ratio
 }
 
 /** Leaderboard orderings (mirrors `FindSort` in :core:data). */
@@ -176,7 +187,7 @@ data class FindsUiState(
 )
 
 /** Kinds of timeline entries in a session. */
-enum class TimelineKind { ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, ROCK, OTHER }
+enum class TimelineKind { ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, RESUMED, ROCK, OTHER }
 
 /** One event of the session timeline. */
 @Immutable

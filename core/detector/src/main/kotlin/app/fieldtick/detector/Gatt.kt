@@ -125,7 +125,8 @@ data class GattProfile(
 
 /**
  * Nordic UART Service: RX (we write) `6E400002`, TX (we subscribe) `6E400003`. Many hobby and
- * small-vendor detectors (e.g. Raysid) use it; framing on top is vendor specific.
+ * small-vendor detectors use it; framing on top is vendor specific. (Raysid does not: it uses the
+ * Microchip/ISSC Transparent UART service `49535343-…`, see `:core:detector-raysid`.)
  */
 object NordicUart {
     val SERVICE: UUID = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")

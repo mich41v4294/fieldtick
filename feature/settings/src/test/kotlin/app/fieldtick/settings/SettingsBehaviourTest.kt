@@ -1,7 +1,16 @@
 package app.fieldtick.settings
 
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -54,6 +63,22 @@ class SettingsBehaviourTest {
 
     private fun scrollTo(text: String) {
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+    }
+
+    @Test fun numberFieldStartsFocusedWithTheValueSelectedSoTypingReplacesIt() {
+        var value by mutableStateOf(app.fieldtick.settings.components.selectedAll("0.3"))
+        rule.setContent {
+            SettingsPreviewTheme {
+                app.fieldtick.settings.components.NumberField(value, { value = it }, "µSv/h", null, decimal = true)
+            }
+        }
+        val field = rule.onNode(hasSetTextAction())
+        field.assertIsFocused()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(0, 3)))
+        // Typing (no explicit clear) replaces the selected "0.3" instead of inserting before it.
+        field.performTextInput("1")
+        rule.waitForIdle()
+        assertThat(value.text).isEqualTo("1")
     }
 
     @Test fun rootNavigates() {

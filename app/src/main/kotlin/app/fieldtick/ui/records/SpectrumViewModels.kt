@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -85,6 +86,10 @@ internal object SpectrumSeriesFactory {
         return labels.snapshotPrefix + " " + formatter.format(Instant.ofEpochMilli(wallMs).atZone(zone))
     }
 }
+
+/** Detector firmware recorded with session [sessionId] (null when unknown or the session is gone). */
+internal suspend fun sessionFirmware(store: RecordsStore, sessionId: Long): String? =
+    store.observeSession(sessionId).first()?.firmware?.trim()?.ifEmpty { null }
 
 // =================================================================================================
 // Spectrum (live device spectrum or a stored snapshot)
@@ -166,6 +171,7 @@ class SpectrumViewModel(
         val deviceLabel: String?,
         val highContrast: Boolean,
         val snapshotWallMs: Long? = null,
+        val snapshotName: String? = null,
         val noSpectrometer: Boolean = false,
     )
 
@@ -176,7 +182,10 @@ class SpectrumViewModel(
                 noSpectrometer = st.isRunning && st.device?.capabilities?.let { Capability.SPECTRUM !in it } == true,
             )
         } else {
-            Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode, snap?.endWallMs)
+            Chrome(
+                false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode,
+                snap?.endWallMs, snap?.let { it.name.trim().ifEmpty { SpectrumSeriesFactory.defaultName(labels, it.endWallMs, zone) } },
+            )
         }
     }
 
@@ -212,6 +221,7 @@ class SpectrumViewModel(
             defaultSnapshotName = SpectrumSeriesFactory.defaultName(labels, clock(), zone),
             mode = if (snapshotId == null) SpectrumMode.LIVE else SpectrumMode.SNAPSHOT,
             snapshotWallMs = c.snapshotWallMs,
+            snapshotName = c.snapshotName,
             noSpectrometer = c.noSpectrometer,
         )
     }.stateIn(
@@ -376,12 +386,16 @@ class SpectrumViewModel(
     override fun onShare() = export(SpectrumExportFormat.RADIACODE_XML, share = true)
 
     private fun export(format: SpectrumExportFormat, share: Boolean) {
-        val sp = currentExport() ?: return message(R.string.rec_spectrum_nothing)
+        val exported = currentExport() ?: return message(R.string.rec_spectrum_nothing)
         if (!busy.compareAndSet(false, true)) return
         launchApp(R.string.rec_error_export) {
             try {
+                // Firmware: the live detector's, or that of the session the snapshot was taken in (N42 records it).
+                val firmware = if (snapshotId == null) device.state.value.device?.firmware
+                else snapshot.value?.sessionId?.let { sessionFirmware(store, it) }
+                val sp = exported.copy(firmware = firmware?.trim()?.ifEmpty { null })
                 val file = withContext(dispatchers.io) { RecordsExports.writeSpectrum(files, format, sp, zone) }
-                val mime = RecordsExports.spectrumMime(format)
+                val mime = RecordsExports.spectrumMime(format, forSaf = !share)
                 emit(if (share) RecordsEffect.ShareFile(file, mime, subject = sp.name) else RecordsEffect.SaveFile(file, mime))
             } finally {
                 busy.value = false
@@ -505,9 +519,10 @@ class SpectrumListViewModel(
             val export = RecordsExports.exportSpectrum(
                 if (sp.name.isBlank()) sp.copy(name = SpectrumSeriesFactory.defaultName(labels, sp.endWallMs, zone)) else sp,
                 bg,
+                firmware = sp.sessionId?.let { sessionFirmware(store, it) },
             )
             val file = withContext(dispatchers.io) { RecordsExports.writeSpectrum(files, format, export, zone) }
-            emit(RecordsEffect.SaveFile(file, RecordsExports.spectrumMime(format)))
+            emit(RecordsEffect.SaveFile(file, RecordsExports.spectrumMime(format, forSaf = true)))
         }
     }
 }

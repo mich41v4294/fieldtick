@@ -116,6 +116,11 @@ data class EngineTuning(
      * from a capture this long.
      */
     val restoredBackgroundCaptureMs: Long = 60_000,
+    /**
+     * A recording cut off (process death, reboot) at most this long ago, with the same detector, is continued
+     * when recording starts again, instead of starting a new session.
+     */
+    val resumeSessionWithinMs: Long = 30 * 60_000L,
     /** Session-dose integration skips gaps longer than this. */
     val maxDoseGapMs: Long = 10_000,
     /** An audio problem must last this long before it counts (output start and TTS init take a moment). */
@@ -223,6 +228,11 @@ class SurveyEngine(
     private var audioBadKind: AudioProblem? = null
     /** The watch was told about this audio episode ("Audio off"). */
     private var audioNoticeSent = false
+    /**
+     * TTS failed at least once since it was last ready. The announcer's `failed` flag drops back to false while it
+     * re-binds the engine (then fails again), so it alone flaps; this holds until speech is actually ready.
+     */
+    private var speechFailedSinceReady = false
     /** The watch problem last announced in the earbuds (null = none / restored). */
     private var announcedWatchProblem: WatchProblem? = null
     private val updates = Channel<DeviceUpdate>(Channel.UNLIMITED)
@@ -325,6 +335,7 @@ class SurveyEngine(
         watchOpenResult = null
         audioBadSince = 0L
         audioBadKind = null
+        speechFailedSinceReady = false
         audioNoticeSent = false
         announcedWatchProblem = null
         alarms.reset()
@@ -600,7 +611,7 @@ class SurveyEngine(
     }
 
     private fun onBackgroundCaptured(b: BackgroundState) {
-        log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h")
+        log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h, χ²/dof ${fmt(b.chi2PerDof)}${if (b.unsteady) " (unsteady)" else ""}")
         val serial = b.detectorSerial
         post {
             runSafe { store.saveBackground(serial, persistedBackground(b)) }
@@ -807,7 +818,8 @@ class SurveyEngine(
         val audioRaw = when {
             !audioStarted -> AudioProblem.BLOCKED_IN_BACKGROUND
             !a.running -> AudioProblem.OUTPUT_DEAD
-            a.ttsFailed -> AudioProblem.SPEECH_FAILED
+            // Failed, or re-binding after a failure: not ready for the whole grace counts, however the flag flaps.
+            !a.ttsReady && (a.ttsFailed || speechFailedSinceReady) -> AudioProblem.SPEECH_FAILED
             else -> null
         }
         if (audioRaw == null) {
@@ -958,6 +970,7 @@ class SurveyEngine(
                     capturedAtWallMs = cap?.capturedWallMs,
                     captureProgress = prog?.progress,
                     captureMeanCps = prog?.meanCps,
+                    unsteady = cap?.unsteady == true,
                 ),
             )
         }
@@ -967,6 +980,7 @@ class SurveyEngine(
 
     private fun onAudioStatus(a: AudioStatus) {
         lastAudioStatus = a
+        if (a.ttsReady) speechFailedSinceReady = false else if (a.ttsFailed) speechFailedSinceReady = true
         publishAudio()
     }
 
@@ -1109,6 +1123,7 @@ class SurveyEngine(
                 val r = store.startRecording(
                     id.serial, id.model, id.applicationFirmware?.version.orEmpty(), settings.sharing.privateByDefault,
                     bg?.cps, bg?.doseRateMicroSvH, bg?.capturedWallMs,
+                    resumeWithinMs = tuning.resumeSessionWithinMs,
                     deviceDriver = id.driverId, deviceKey = id.storageKey, firmwareBuild = id.applicationFirmware?.build,
                 )
                 if (!running || !wantRecording) {
@@ -1117,10 +1132,10 @@ class SurveyEngine(
                 }
                 recorder = r
                 r.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
-                val started = clock.wallMs()
+                val started = r.startWallMs ?: clock.wallMs()
                 _state.update { it.copy(recording = RecordingInfo(active = true, sessionId = r.sessionId, startedAtWallMs = started)) }
                 recorderStatsJob = scope.launch { r.stats.collect { st -> publishRecording(r, st, started) } }
-                log("recording session ${r.sessionId}")
+                log(if (r.resumed) "recording resumes interrupted session ${r.sessionId}" else "recording session ${r.sessionId}")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 wantRecording = false

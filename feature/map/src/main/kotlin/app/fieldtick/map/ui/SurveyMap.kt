@@ -258,7 +258,8 @@ private fun MapLibreSurface(
                 when {
                     find != null -> { findClick(find.getStringProperty(OverlayGeoJson.P_ID)); true }
                     hits.any { it.hasProperty(OverlayGeoJson.P_KIND) } -> { detectorClick(); true }
-                    currentPlugins.any { p -> runCatching { p.onMapClick(map, latLng, density) }.getOrDefault(false) } -> true
+                    // Topmost plugin first: later plugins' layers are installed above earlier ones.
+                    currentPlugins.asReversed().any { p -> runCatching { p.onMapClick(map, latLng, density) }.getOrDefault(false) } -> true
                     else -> { emptyClick(LatLon(latLng.latitude, latLng.longitude)); false }
                 }
             }

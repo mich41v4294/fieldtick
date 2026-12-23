@@ -2,6 +2,7 @@ package app.fieldtick.signal
 
 import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.Sample
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -51,6 +52,16 @@ data class BackgroundState(
     val durationMs: Long,
     /** Wall-clock time of capture completion (display only), epoch ms. */
     val capturedWallMs: Long,
+    /**
+     * χ²/dof of every capture reading against [cps] with its own Poisson error (≈ 1 in a steady field); NaN when
+     * unknown (restored captures). Not persisted.
+     */
+    val chi2PerDof: Double = Double.NaN,
+    /**
+     * The readings scattered more than counting statistics allow (a hotspot inside the window, or walking over
+     * varying ground): the value is robust, but the user should be offered a re-capture. Not persisted.
+     */
+    val unsteady: Boolean = false,
 ) {
     fun toEstimate(): BackgroundEstimate =
         BackgroundEstimate(BackgroundSource.CAPTURED, cps, cpsSigma, doseRateMicroSvH, doseRateSigma)
@@ -71,9 +82,12 @@ data class BackgroundCaptureProgress(
 /**
  * Background estimation for one detector.
  *
- * - **Explicit capture**: [startCapture] then keep feeding samples; after `backgroundCaptureMs` the
+ * - **Explicit capture**: [startCapture] then keep feeding samples; after `backgroundCaptureMs` a robust
  *   mean and its uncertainty become the [BackgroundSource.CAPTURED] background and [onSample] returns
- *   the [BackgroundState] once (persist it).
+ *   the [BackgroundState] once (persist it). Robust: readings further than [CLIP_SIGMAS] × their own
+ *   Poisson error (or the robust spread, if larger) from the median are clipped iteratively, so a hotspot
+ *   walked over inside the window doesn't inflate the background; such a capture is flagged
+ *   [BackgroundState.unsteady].
  * - **Automatic**: samples are averaged into `autoBlockMs` blocks; the estimate is the median of the
  *   block means over `autoWindowMs`. The median is robust against short hotspots and, unlike a low
  *   percentile, nearly unbiased. Updates are frozen while a hotspot is active (bounded by
@@ -106,9 +120,8 @@ class BackgroundEstimator(
     private var capCreditedMs = 0L
     private var capN = 0
     private var capSumCps = 0.0
-    private var capSumCps2 = 0.0
-    private var capSumVarI = 0.0
-    private var capSumDose = 0.0
+    private val capCps = ArrayList<Double>()
+    private val capDose = ArrayList<Double>()
     private val capTeff = ArrayList<Double>()
 
     /** The background to use: captured if present, else automatic, else [BackgroundEstimate.UNKNOWN]. */
@@ -124,7 +137,7 @@ class BackgroundEstimator(
     /** Begin an explicit capture at [elapsedMs]. Restarts any capture already running. */
     fun startCapture(elapsedMs: Long) {
         capStart = elapsedMs
-        capN = 0; capCreditedMs = 0; capSumCps = 0.0; capSumCps2 = 0.0; capSumVarI = 0.0; capSumDose = 0.0; capTeff.clear()
+        capN = 0; capCreditedMs = 0; capSumCps = 0.0; capCps.clear(); capDose.clear(); capTeff.clear()
         captureProgress = BackgroundCaptureProgress(elapsedMs, 0, config.backgroundCaptureMs, 0, 0.0)
     }
 
@@ -186,9 +199,8 @@ class BackgroundEstimator(
         capLast = sample.elapsedMs
         capN++
         capSumCps += sample.cps
-        capSumCps2 += sample.cps * sample.cps
-        capSumVarI += sample.cps / teffS // Poisson variance of this reading
-        capSumDose += sample.doseRateMicroSvH
+        capCps += sample.cps
+        capDose += sample.doseRateMicroSvH
         capTeff += teffS
         val elapsed = sample.elapsedMs - start
         captureProgress = BackgroundCaptureProgress(start, elapsed, config.backgroundCaptureMs, capN, capSumCps / capN)
@@ -202,19 +214,54 @@ class BackgroundEstimator(
 
     private fun completeCapture(wallMs: Long): BackgroundState? {
         val start = capStart ?: return null
-        val mean = capSumCps / capN
-        if (!(mean > 0.0)) return null
-        val dose = capSumDose / capN
-        val teff = Stats.median(capTeff.toDoubleArray())
+        val cps = capCps.toDoubleArray()
+        val teffs = capTeff.toDoubleArray()
+        val n = cps.size
+        if (n == 0) return null
+        val teff = Stats.median(teffs)
         val spanS = max(capCreditedMs / 1000.0, 0.0)
-        val tCount = max(Stats.combinedTimeS(teff, spanS), config.minEffectiveWindowS)
+
+        // Robust location: start at the median, then clip readings beyond CLIP_SIGMAS × max(own Poisson error,
+        // robust spread) and re-centre on the mean of the rest. A walk-over hotspot is far outside either scale;
+        // ordinary ground variation (spread > Poisson) is kept by the robust-spread floor.
+        var center = Stats.median(cps)
+        if (!(center > 0.0)) return null
+        val spread = Stats.madSigma(cps)
+        val keep = BooleanArray(n) { true }
+        for (iteration in 0 until CLIP_ITERATIONS) {
+            var changed = false
+            for (i in 0 until n) {
+                val scale = max(sqrt(center / teffs[i]), spread)
+                val k = abs(cps[i] - center) <= CLIP_SIGMAS * scale
+                if (k != keep[i]) { keep[i] = k; changed = true }
+            }
+            val kept = (0 until n).filter { keep[it] }
+            if (kept.isEmpty()) break
+            center = kept.sumOf { cps[it] } / kept.size
+            if (!changed && iteration > 0) break
+        }
+        val kept = (0 until n).filter { keep[it] }.ifEmpty { (0 until n).toList() }
+        val mean = kept.sumOf { cps[it] } / kept.size
+        if (!(mean > 0.0)) return null
+        // The dose rate from the same readings: a hotspot must not inflate the µSv/h either.
+        val dose = kept.sumOf { capDose[it] } / kept.size
+        val keptFraction = kept.size.toDouble() / n
+        // Only the kept part of the window counted towards the result.
+        val tCount = max(Stats.combinedTimeS(teff, spanS * keptFraction), config.minEffectiveWindowS)
         val poisson = sqrt(mean / tCount)
-        // If readings scatter more than their own Poisson errors explain (capture taken while moving over
+        // If the kept readings scatter more than their own Poisson errors explain (capture taken while moving over
         // varying ground), inflate the uncertainty by that excess.
-        val observedVar = max(capSumCps2 / capN - mean * mean, 0.0)
-        val expectedVar = capSumVarI / capN
+        val observedVar = kept.sumOf { (cps[it] - mean) * (cps[it] - mean) } / kept.size
+        val expectedVar = kept.sumOf { mean / teffs[it] } / kept.size
         val excess = if (expectedVar > 0) max(observedVar / expectedVar, 1.0) else 1.0
         val sigma = poisson * sqrt(excess)
+
+        // Steadiness: χ²/dof of *all* readings against the result. Readings are filtered over ≈ teff, so only
+        // ≈ span/teff of them are independent: the threshold allows for that many degrees of freedom.
+        val chi2 = (0 until n).sumOf { val d = cps[it] - mean; d * d / (mean / teffs[it]) } / n
+        val nEff = max(spanS / max(teff, 1e-9), 1.0)
+        val unsteady = chi2 > 1.0 + UNSTEADY_SIGMAS * sqrt(2.0 / nEff) || keptFraction < MIN_KEPT_FRACTION
+
         val state = BackgroundState(
             detectorSerial = profile.serial,
             detectorModel = profile.model,
@@ -224,6 +271,8 @@ class BackgroundEstimator(
             doseRateSigma = dose * sigma / mean,
             durationMs = capLast - start,
             capturedWallMs = wallMs,
+            chi2PerDof = chi2,
+            unsteady = unsteady,
         )
         captured = state
         return state
@@ -282,5 +331,12 @@ class BackgroundEstimator(
     private companion object {
         /** Longest interval between two samples credited as counting time (≈ 4 samples at 2 Hz). */
         const val MAX_CREDIT_STEP_MS = 2_000L
+        /** Capture readings further than this many σ from the robust centre are clipped. */
+        const val CLIP_SIGMAS = 3.0
+        const val CLIP_ITERATIONS = 5
+        /** χ²/dof above 1 + this × √(2 / independent readings) flags the capture unsteady. */
+        const val UNSTEADY_SIGMAS = 3.0
+        /** Clipping more than this share of the readings flags the capture unsteady too. */
+        const val MIN_KEPT_FRACTION = 0.85
     }
 }

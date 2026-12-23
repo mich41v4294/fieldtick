@@ -171,6 +171,11 @@ object LiveSamples {
         )
     }
 
+    /** A background captured over a hotspot: kept (robustly), with the re-capture prompt. */
+    fun unsteadyBackground(display: DisplayConfig = DisplayConfig()) = calm(display).let { s ->
+        s.copy(background = s.background.copy(phase = BackgroundPhase.SET, unsteady = true))
+    }
+
     fun noBackground(display: DisplayConfig = DisplayConfig()) = calm(display).let { s ->
         s.copy(
             background = BackgroundUiState(),

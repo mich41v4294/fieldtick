@@ -53,6 +53,12 @@ class SessionRepository internal constructor(
      * @param deviceDriver detector driver id (`"radiacode"`, `"simulator"`, `"scinticore"`, …).
      * @param deviceKey the driver's storage key for per-device lookups; blank = [deviceSerial] (RadiaCode/simulator).
      * @param firmwareBuild detector firmware build identifier, alongside the application version in [firmware].
+     *
+     * With [resumeWithinMs] > 0 an *interrupted* session is continued instead of starting a new one: the most
+     * recent session, if it was recorded with the same detector (same [deviceKey], blank = [deviceSerial]), its recording was cut off
+     * rather than stopped (still open, or closed by crash recovery with nothing written after that), and its
+     * last sample is at most [resumeWithinMs] old. Its row is reopened (a [EventKinds.RESUMED] event marks the
+     * gap) and the recorder continues its stats. So a process restart or reboot mid-walk doesn't split the walk.
      */
     suspend fun startSession(
         deviceSerial: String,
@@ -66,8 +72,13 @@ class SessionRepository internal constructor(
         deviceDriver: String = DEFAULT_DRIVER,
         deviceKey: String = "",
         firmwareBuild: String? = null,
+        resumeWithinMs: Long = 0,
     ): SessionRecorder = startMutex.withLock {
         _active.value?.finish()
+        if (resumeWithinMs > 0) {
+            val resumed = withContext(io) { reopenInterrupted(deviceKey.ifBlank { deviceSerial }, resumeWithinMs, backgroundCps, backgroundMicroSvH, backgroundCapturedAt) }
+            if (resumed != null) return@withLock newRecorder(resumed.id, resumed.stats, resumed = true)
+        }
         val id = withContext(io) {
             // SessionDao.insert fills a blank deviceKey with the serial.
             sessions.insert(
@@ -79,11 +90,52 @@ class SessionRepository internal constructor(
                 ),
             )
         }
-        val recorder = SessionRecorder(id, db, appScope, io, recorderConfig, nowWallMs) { closed ->
+        newRecorder(id, SessionStats())
+    }
+
+    private fun newRecorder(id: Long, initial: SessionStats, resumed: Boolean = false): SessionRecorder {
+        val recorder = SessionRecorder(id, db, appScope, io, recorderConfig, nowWallMs, initial, resumed) { closed ->
             _active.update { if (it === closed) null else it }
         }
         _active.value = recorder
-        recorder
+        return recorder
+    }
+
+    private class Resumed(val id: Long, val stats: SessionStats)
+
+    /** Under [startMutex], with no active recorder. See [startSession]. */
+    private suspend fun reopenInterrupted(
+        /** Storage key of the detector (RadiaCode: the serial); a session of another detector is never continued. */
+        key: String,
+        withinMs: Long,
+        backgroundCps: Double?,
+        backgroundMicroSvH: Double?,
+        backgroundCapturedAt: Long?,
+    ): Resumed? {
+        // Whether or not start-up recovery already ran: close (and recompute) anything left open first, so the
+        // candidate's row holds the stats of its stored samples.
+        recoverUnfinishedLocked()
+        val s = sessions.latest() ?: return null
+        if (key.isBlank() || s.deviceKey.ifBlank { s.deviceSerial } != key) return null
+        // A recording the user stopped has no RECOVERED event last; only a cut-off one is continued.
+        if (eventDao.lastKind(s.id) != EventKinds.RECOVERED) return null
+        val lastData = sampleDao.lastWallMs(s.id) ?: s.endWallMs ?: s.startWallMs
+        val now = nowWallMs()
+        if (now - lastData > withinMs || now < lastData - withinMs) return null
+        db.withTransaction {
+            sessions.reopen(s.id)
+            if (backgroundCps != null) sessions.setBackground(s.id, backgroundCps, backgroundMicroSvH, backgroundCapturedAt)
+            eventDao.insert(SessionEvent(sessionId = s.id, wallMs = now, kind = EventKinds.RESUMED, level = AlarmLevel.NONE))
+        }
+        val row = sessions.get(s.id) ?: return null
+        return Resumed(
+            s.id,
+            SessionStats(
+                sampleCount = row.sampleCount, maxDoseRate = row.maxDoseRate, maxCps = row.maxCps,
+                sessionDoseMicroSv = row.sessionDoseMicroSv, distanceM = row.distanceM, lastSampleWallMs = lastData,
+                flushedSamples = row.sampleCount,
+            ),
+        )
     }
 
     /** Finishes the active recording, if any. */

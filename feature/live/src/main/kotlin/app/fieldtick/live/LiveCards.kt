@@ -136,6 +136,29 @@ internal fun NoBackgroundCard(onSet: () -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
+/** The captured background came from unsteady readings (a hotspot in the window, changing ground). */
+@Composable
+internal fun BackgroundUnsteadyCard(onRecapture: () -> Unit, onKeep: () -> Unit, modifier: Modifier = Modifier) {
+    val tokens = LocalLiveTokens.current
+    LiveCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(tokens.pad), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Rounded.Landscape, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.tertiary)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.live_bg_unsteady_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.live_bg_unsteady_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onKeep, modifier = Modifier.heightIn(min = tokens.touch)) { Text(stringResource(R.string.live_bg_unsteady_keep)) }
+                FilledTonalButton(onClick = onRecapture, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Text(stringResource(R.string.live_bg_unsteady_recapture))
+                }
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------------------------------
 // Alarm notifications blocked
 // ------------------------------------------------------------------------------------------

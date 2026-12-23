@@ -1,10 +1,9 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import app.fieldtick.map.GeoBounds
-import app.fieldtick.map.GeoMath
 import java.util.Locale
-import kotlin.math.ceil
-import kotlin.math.floor
 
 /**
  * Every URL of zhavamista.cz the viewer uses. Derived from their public web map
@@ -55,13 +54,13 @@ object ZhavaUrls {
     fun mapAt(lat: Double, lon: Double, zoom: Int = 15) =
         String.format(Locale.ROOT, "%s/?lat=%.6f&lng=%.6f&zoom=%d", MAP, lat, lon, zoom)
 
-    fun pageFor(kind: ZhavaKind, id: Long): String = when (kind) {
-        ZhavaKind.POINT -> pointPage(id)
-        ZhavaKind.ROUTE -> routePage(id)
-        ZhavaKind.STATION -> stationPage(id)
-        ZhavaKind.SPECTRUM -> spectrumPage(id)
-        ZhavaKind.AREA -> "$MAP/area/$id"
-        ZhavaKind.ITEM -> "$MAP/item/$id"
+    fun pageFor(kind: RecordKind, id: Long): String = when (kind) {
+        RecordKind.POINT -> pointPage(id)
+        RecordKind.ROUTE -> routePage(id)
+        RecordKind.STATION -> stationPage(id)
+        RecordKind.SPECTRUM -> spectrumPage(id)
+        RecordKind.AREA -> "$MAP/area/$id"
+        RecordKind.ITEM -> "$MAP/item/$id"
     }
 
     // ---- media -----------------------------------------------------------------------------------
@@ -99,25 +98,8 @@ object ZhavaUrls {
      * Snaps [b] outwards to the web-mercator tile grid at a zoom derived from the view, so that small
      * pans produce the *same* query (cache hit, no request). Returns the snapped box and its key.
      */
-    fun quantize(b: GeoBounds, viewZoom: Double): Pair<GeoBounds, String> {
-        val z = (floor(viewZoom).toInt() - 1).coerceIn(2, 14)
-        val x0 = floor(GeoMath.lonToTileX(b.west, z)).toInt()
-        val x1 = ceil(GeoMath.lonToTileX(b.east, z)).toInt()
-        val y0 = floor(GeoMath.latToTileY(b.north, z)).toInt()
-        val y1 = ceil(GeoMath.latToTileY(b.south, z)).toInt()
-        val max = 1 shl z
-        val cx0 = x0.coerceIn(0, max)
-        val cx1 = x1.coerceIn(0, max)
-        val cy0 = y0.coerceIn(0, max)
-        val cy1 = y1.coerceIn(0, max)
-        val snapped = GeoBounds(
-            south = GeoMath.tileYToLat(cy1.toDouble(), z),
-            west = GeoMath.tileXToLon(cx0.toDouble(), z),
-            north = GeoMath.tileYToLat(cy0.toDouble(), z),
-            east = GeoMath.tileXToLon(cx1.toDouble(), z),
-        )
-        return snapped to "z$z/$cx0-$cx1/$cy0-$cy1"
-    }
+    fun quantize(b: GeoBounds, viewZoom: Double): Pair<GeoBounds, String> =
+        AreaGrid.quantize(b, viewZoom).let { it.bounds to it.key }
 
     private fun encode(s: String): String = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 }

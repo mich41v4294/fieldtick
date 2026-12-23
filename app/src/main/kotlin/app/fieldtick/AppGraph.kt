@@ -3,6 +3,7 @@ package app.fieldtick
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.radiacode.RadiacodeDriver
+import app.fieldtick.detector.raysid.RaysidDriver
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
 import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
@@ -129,7 +130,7 @@ open class AppGraph(private val app: FieldTickApp) {
     companion object {
         /** The driver list (a function so tests and previews can build their own registry). */
         val DRIVERS: () -> List<app.fieldtick.detector.DetectorDriver> = {
-            listOf(RadiacodeDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver())
+            listOf(RadiacodeDriver(), RaysidDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver())
         }
     }
 }

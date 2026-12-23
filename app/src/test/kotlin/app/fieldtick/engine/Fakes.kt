@@ -143,9 +143,15 @@ class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
     override suspend fun clearBackground(serial: String) { backgrounds.remove(serial) }
     override suspend fun startRecording(
         serial: String, model: String, firmware: String, isPrivate: Boolean,
-        backgroundCps: Double?, backgroundMicroSvH: Double?, backgroundCapturedAt: Long?,
+        backgroundCps: Double?, backgroundMicroSvH: Double?, backgroundCapturedAt: Long?, resumeWithinMs: Long,
         deviceDriver: String, deviceKey: String, firmwareBuild: String?,
-    ): RecorderPort = FakeRecorder(recorders.size + 1L).also { recorders += it; recordedKeys += deviceKey }
+    ): RecorderPort {
+        resumeWindows += resumeWithinMs
+        recordedKeys += deviceKey
+        return FakeRecorder(recorders.size + 1L).also { recorders += it }
+    }
+    /** `resumeWithinMs` of every startRecording call. */
+    val resumeWindows = mutableListOf<Long>()
     /** Storage keys recordings were started with. */
     val recordedKeys = mutableListOf<String>()
     override suspend fun createFind(find: Find): Long { finds += find.copy(id = finds.size + 1L); return finds.size.toLong() }

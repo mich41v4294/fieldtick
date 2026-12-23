@@ -38,7 +38,7 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - finds with photos;
   - offline map regions;
   - navigate back to a find;
-  - a read-only viewer of the community map [Žhavá místa](https://www.zhavamista.cz).
+  - read-only community layers on the same map: [Žhavá místa](https://www.zhavamista.cz) places, routes and stations, and [Safecast](https://safecast.org) volunteer readings (bGeigie drives), with one near-me list, search and detail sheet across both.
 - **Spectrum:**
   - live and saved spectra;
   - isotope markers;
@@ -106,7 +106,9 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 | `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints) and the alarm engine |
 | `core/audio`, `core/data`, `core/location`, `core/export`, `core/drive` | Audio and speech, database and settings, GNSS, file formats, optional Drive sync |
 | `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
-| `feature/*` | Live, map, Žhavá místa viewer, sessions and finds, spectrum, settings |
+| `feature/community` | Community-data layer shared by every source: `CommunitySource` interface, polite HTTP, cache, map layer, filters, near me, detail sheet |
+| `feature/zhava`, `feature/safecast` | The Žhavá místa and Safecast sources (one interface each, registered in `app/ui/map/CommunitySources.kt`) |
+| `feature/*` | Live, map, sessions and finds, spectrum, settings |
 | `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |
 
 [PLAN.md](PLAN.md) has the full design notes and implementation status.
@@ -116,6 +118,18 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 - FieldTick is an independent project. It is **not affiliated with or endorsed by Radiacode Ltd** (RadiaCode detectors), **IN-NEW** (Raysid detectors) or the authors of any other supported detector. Product names and trademarks are used only to identify compatible hardware.
 - **FieldTick does not include, download or redistribute any vendor firmware.** It only *reads* firmware version information. Firmware updates are done with the manufacturers' official apps; FieldTick can hand the detector over to them. Updating firmware is at your own risk: an interrupted update can require manufacturer service, and changes may affect your warranty.
 - It is **not affiliated with Žhavá místa** (Spolek Žhavá Místa z. s.) either. Their data is shown read-only with attribution and links to the original records. It is licensed by its authors (CC BY-NC) and is not redistributed in this repository.
+- It is **not affiliated with or endorsed by Safecast** either. "Safecast" is a registered trademark of the Momoko Ito Foundation; FieldTick uses the name only to credit the data and never shows their logo.
+
+## Community data sources
+
+Both layers are off until you switch them on in **Map → Layers**, and only the sources that are switched on are credited in the map's attribution bar. Data is fetched read-only, without an account or API key. The app caches it, sends at most one request per second per server, and backs off on errors. Test fixtures are hand-made; no data from either service is stored in this repository.
+
+| Source | Data | Licence and credit shown |
+|---|---|---|
+| [Žhavá místa](https://www.zhavamista.cz) | Places, routes, monitoring stations, spectra, photos | Content © its authors and the Žhavá místa community, CC BY-NC. Shown read-only with links to each original record. |
+| [Safecast](https://safecast.org) ([api.safecast.org](https://api.safecast.org)) | Measurements in view (newest 1000 per area from the last 10 years), bGeigie drives on tap, drive search | [CC0](https://safecast.org/data/). Credited anyway: "Radiation data © Safecast contributors, CC0". |
+
+Safecast counts per minute are converted to µSv/h only with the factors Safecast's own map export uses. That is 334 CPM per µSv/h for bGeigie drives, plus the listed legacy devices. Any other count rate is shown raw in cpm. The Safecast interpolated map tiles are **not** used: no policy for third-party apps could be found.
 
 ## Licence
 

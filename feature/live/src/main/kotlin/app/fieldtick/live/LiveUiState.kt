@@ -125,6 +125,8 @@ data class BackgroundUiState(
     val captureDurationS: Int = 60,
     /** When the current background was captured (phase SET). */
     val capturedWallMs: Long? = null,
+    /** Phase SET: the capture's readings varied more than counting noise; offer a re-capture. */
+    val unsteady: Boolean = false,
 )
 
 @Immutable
@@ -191,7 +193,8 @@ data class GpsUiState(
     val accuracyM: Float? = null,
 )
 
-enum class WatchLinkUi { NOT_CONNECTED, CONNECTED, PROBLEM }
+/** [NONE]: no watch paired at all (neutral, not a problem). */
+enum class WatchLinkUi { NOT_CONNECTED, CONNECTED, PROBLEM, NONE }
 
 @Immutable
 data class FindDetectorUiState(

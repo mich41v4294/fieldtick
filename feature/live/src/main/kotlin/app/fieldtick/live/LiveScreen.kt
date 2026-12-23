@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -97,8 +98,7 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         StatusRow(state)
-        Banner(state, actions)
-        HeroReading(state, actions.onToggleHero, heroSize)
+        BannerOverHero(state, actions, heroSize)
         ConnectButton(state, actions)
         ContextCards(state, actions)
         if (hasData(state)) {
@@ -128,8 +128,7 @@ private fun TwoPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxH
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             StatusRow(state)
-            Banner(state, actions)
-            HeroReading(state, actions.onToggleHero, min(min(leftWidth, 400.dp), maxHeight * 0.5f).coerceAtLeast(200.dp))
+            BannerOverHero(state, actions, min(min(leftWidth, 400.dp), maxHeight * 0.5f).coerceAtLeast(200.dp))
             ConnectButton(state, actions)
             if (hasData(state)) MetricTiles(state)
             ContextCards(state, actions)
@@ -177,12 +176,14 @@ private fun LandscapePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp
             Banner(state, actions)
             ContextCards(state, actions)
             if (hasData(state)) {
-                MetricTiles(state)
+                // The chart first: with the tiles above it, only its header fit on a ~400 dp tall screen (the
+                // hero already shows the value; the tiles follow below).
                 ChartCard(
                     state, actions.onChartRangeChange, actions.onChartLogScaleChange,
                     Modifier.fillMaxWidth(),
-                    chartHeight = (maxHeight - 200.dp).coerceAtLeast(150.dp),
+                    chartHeight = (maxHeight - LandscapeChartChrome).coerceAtLeast(150.dp),
                 )
+                MetricTiles(state)
             }
             SessionCardIfUseful(state, actions)
         }
@@ -191,8 +192,40 @@ private fun LandscapePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp
 
 private val LandscapeToolbarClearance = 100.dp
 
+/** Status row, chart title, range row and paddings above/below the landscape chart's plot. */
+private val LandscapeChartChrome = 220.dp
+
 /** Tiles and chart only make sense once there is something to show. */
 private fun hasData(state: LiveUiState) = state.reading != null || state.chart.history.isNotEmpty()
+
+/**
+ * The alarm banner and the hero share one slot of [heroSize]: when the banner appears the hero shrinks by its
+ * height instead of everything below moving down, so the tiles, chart and session buttons stay where the user's
+ * finger expects them (an alarm is exactly when they get tapped). Only if the hero would drop below
+ * [MinHeroWithBanner] (the hero's design minimum: its chip and label still fit) does the content below move a little —
+ * on a ≥ 412 dp wide phone it doesn't.
+ */
+@Composable
+private fun BannerOverHero(state: LiveUiState, actions: LiveActions, heroSize: Dp) {
+    val gap = LocalLiveTokens.current.gap
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val banner = subcompose("banner") { Column(Modifier.fillMaxWidth()) { Banner(state, actions) } }.map { it.measure(loose) }
+        val bannerH = banner.maxOfOrNull { it.height } ?: 0
+        val gapPx = if (bannerH > 0) gap.roundToPx() else 0
+        val slot = heroSize.roundToPx()
+        val heroPx = (slot - bannerH - gapPx).coerceIn(min(MinHeroWithBanner, heroSize).roundToPx(), slot)
+        val hero = subcompose("hero") { HeroReading(state, actions.onToggleHero, heroPx.toDp()) }.map { it.measure(loose) }
+        val heroH = hero.maxOfOrNull { it.height } ?: 0
+        val width = constraints.maxWidth
+        layout(width, maxOf(slot, bannerH + gapPx + heroH)) {
+            banner.forEach { it.place(0, 0) }
+            hero.forEach { it.place((width - it.width) / 2, bannerH + gapPx) }
+        }
+    }
+}
+
+private val MinHeroWithBanner = 200.dp
 
 @Composable
 private fun ColumnScope.Banner(state: LiveUiState, actions: LiveActions) {
@@ -218,7 +251,9 @@ private fun ContextCards(state: LiveUiState, actions: LiveActions) {
         BackgroundPhase.NOT_SET -> if (state.link.state == LinkState.CONNECTED && state.reading != null) {
             NoBackgroundCard(actions.onSetBackground)
         }
-        BackgroundPhase.SET -> Unit
+        BackgroundPhase.SET -> if (state.background.unsteady) {
+            BackgroundUnsteadyCard(actions.onSetBackground, actions.onDismissBackgroundWarning)
+        }
     }
 }
 

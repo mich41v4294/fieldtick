@@ -1,6 +1,11 @@
 package app.fieldtick.wear.surfaces
 
+import android.app.Activity
 import android.content.Context
+import android.view.ViewGroup
+import android.os.Handler
+import android.view.PixelCopy
+import org.robolectric.Robolectric
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -17,6 +22,7 @@ import androidx.wear.tiles.renderer.TileRenderer
 import androidx.wear.tiles.testing.TestTileClient
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.Trend
 import app.fieldtick.wear.WatchPrefs
 import app.fieldtick.wear.logic.FrameSnapshot
 import app.fieldtick.wear.logic.SurfaceModel
@@ -50,17 +56,21 @@ class DoseTileTest {
     private val el0 = 50_000_000L
     private val frame = LiveFrame(
         timestampMs = wall0, doseRateMicroSvH = 0.124f, cps = 21.3f, cpsErrPct = 8f, backgroundRatio = 1.4f,
-        link = LinkState.CONNECTED, alarm = AlarmLevel.NONE, deviceBatteryPct = 80, muted = false,
+        link = LinkState.CONNECTED, alarm = AlarmLevel.NONE, deviceBatteryPct = 82, muted = false,
+        // Same scene as the watch app's LIVE screenshots (WatchScreenshotTest), for a side-by-side comparison.
+        sigma = 1.2f, trend = Trend.RISING, recording = true,
         sessionDoseMicroSv = 0.42f, deviceDoseMicroSv = 118f, sessionDoseAlarmMicroSv = 10f,
     )
 
-    private val device = DeviceParametersBuilders.DeviceParameters.Builder()
-        .setScreenWidthDp(225).setScreenHeightDp(225).setScreenDensity(2f)
+    private fun device(sizeDp: Int) = DeviceParametersBuilders.DeviceParameters.Builder()
+        .setScreenWidthDp(sizeDp).setScreenHeightDp(sizeDp).setScreenDensity(2f)
         // Required: Material 3 converts non-scalable (numeral) sizes with it; the system always sets it.
         .setFontScale(1f)
         .setScreenShape(DeviceParametersBuilders.SCREEN_SHAPE_ROUND)
         .setDevicePlatform(DeviceParametersBuilders.DEVICE_PLATFORM_WEAR_OS)
         .build()
+
+    private val device = device(225)
 
     private fun model(f: LiveFrame? = frame, ageMs: Long = 0, heroCps: Boolean = false): SurfaceModel =
         SurfaceRules.model(f?.let { FrameSnapshot(it, wall0, el0) }, wall0 + ageMs, el0 + ageMs, heroCps)
@@ -69,7 +79,7 @@ class DoseTileTest {
         mapOf(
             "live" to model(),
             "live_cps" to model(heroCps = true),
-            "warning" to model(frame.copy(doseRateMicroSvH = 14.2f, cps = 2_400f, backgroundRatio = 95f, alarm = AlarmLevel.WARNING)),
+            "warning" to model(frame.copy(doseRateMicroSvH = 14.2f, cps = 2_400f, backgroundRatio = 95f, sigma = 38f, alarm = AlarmLevel.WARNING)),
             "lagging" to model(ageMs = 8_000),
             "offline" to model(frame.copy(link = LinkState.RECONNECTING)),
             "stale" to model(ageMs = 180_000),
@@ -80,12 +90,20 @@ class DoseTileTest {
 
     @Before fun reset() = Surfaces.resetForTest()
 
-    @After fun cleanUp() = Surfaces.resetForTest()
+    @After fun cleanUp() {
+        Surfaces.resetForTest()
+        // render() switches PixelCopy to the hardware renderer: don't leak that into other test classes.
+        System.clearProperty("robolectric.pixelCopyRenderMode")
+    }
 
-    private fun build(m: SurfaceModel, feedback: TileFeedback? = null): Pair<LayoutElementBuilders.Layout, androidx.wear.protolayout.ResourceBuilders.Resources> {
+    private fun build(
+        m: SurfaceModel,
+        feedback: TileFeedback? = null,
+        sizeDp: Int = 225,
+    ): Pair<LayoutElementBuilders.Layout, androidx.wear.protolayout.ResourceBuilders.Resources> {
         val scope = ProtoLayoutScope()
-        val element = materialScopeWithResources(context, scope, device, allowDynamicTheme = false) {
-            with(DoseTile) { layout(m, feedback, nonce = 42) }
+        val element = materialScopeWithResources(context, scope, device(sizeDp), allowDynamicTheme = false) {
+            with(DoseTile) { layout(m, feedback, nonce = 42, nowWallMs = wall0) }
         }
         return LayoutElementBuilders.Layout.fromLayoutElement(element) to scope.collectResources()
     }
@@ -97,6 +115,15 @@ class DoseTileTest {
             assertThat(png.length()).isGreaterThan(1_000L)
         }
         render(build(states.getValue("live"), TileFeedback(app.fieldtick.wear.R.string.tile_find_marked)), "live_feedback")
+    }
+
+    /** Small round watches (40 mm): the same states at 192 dp, for comparison with the app's 192 dp screenshots. */
+    @Test @Config(qualifiers = "w192dp-h192dp-round-xhdpi")
+    fun compactStatesRender() {
+        for (name in listOf("live", "live_cps", "warning", "lagging", "offline", "stale", "ended", "no_data")) {
+            val png = render(build(states.getValue(name), sizeDp = 192), "192_$name", px = 384)
+            assertThat(png.length()).isGreaterThan(1_000L)
+        }
     }
 
 
@@ -140,22 +167,34 @@ class DoseTileTest {
     private fun render(
         built: Pair<LayoutElementBuilders.Layout, androidx.wear.protolayout.ResourceBuilders.Resources>,
         name: String,
-    ): File = render(built.first, built.second, name)
+        px: Int = 450,
+    ): File = render(built.first, built.second, name, px)
 
-    private fun render(layout: LayoutElementBuilders.Layout, resources: androidx.wear.protolayout.ResourceBuilders.Resources, name: String): File {
-        val px = 450
-        val parent = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
-        val renderer = TileRenderer(context, MoreExecutors.directExecutor()) { }
+    private fun render(
+        layout: LayoutElementBuilders.Layout,
+        resources: androidx.wear.protolayout.ResourceBuilders.Resources,
+        name: String,
+        px: Int = 450,
+    ): File {
+        // Rendered in a real (Robolectric) window and captured through the hardware renderer: ProtoLayout rounds
+        // filled shapes (buttons, the edge button) by clipping to the outline, which a software canvas ignores.
+        System.setProperty("robolectric.pixelCopyRenderMode", "hardware")
+        val controller = Robolectric.buildActivity(Activity::class.java)
+        controller.get().setTheme(android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+        val activity = controller.setup().get()
+        val parent = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
+        activity.setContentView(parent, ViewGroup.LayoutParams(px, px))
+        val renderer = TileRenderer(activity, MoreExecutors.directExecutor()) { }
         val future = renderer.inflateAsync(layout, resources, parent)
         shadowOf(Looper.getMainLooper()).idle()
         future.get(5, TimeUnit.SECONDS)
-        val spec = View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY)
-        parent.measure(spec, spec)
-        parent.layout(0, 0, px, px)
         shadowOf(Looper.getMainLooper()).idle()
         if (System.getenv("TILE_DUMP") != null) dump(parent, 0)
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        parent.draw(Canvas(bmp))
+        var result = -1
+        PixelCopy.request(activity.window, android.graphics.Rect(0, 0, px, px), bmp, { result = it }, Handler(Looper.getMainLooper()))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertThat(result).isEqualTo(PixelCopy.SUCCESS)
         val dir = File(System.getProperty("user.dir"), "build/tile-screenshots").apply { mkdirs() }
         return File(dir, "tile_$name.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }

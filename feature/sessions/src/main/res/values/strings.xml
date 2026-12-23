@@ -93,6 +93,7 @@
     <string name="st_ev_disconnected">Detector disconnected</string>
     <string name="st_ev_note">Note</string>
     <string name="st_ev_recovered">Recording recovered after a crash</string>
+    <string name="st_ev_resumed">Recording resumed</string>
     <string name="st_ev_rock">Rock measured</string>
     <string name="st_ev_other">Event</string>
     <string name="st_share_zhava">Share to Žhavá místa</string>

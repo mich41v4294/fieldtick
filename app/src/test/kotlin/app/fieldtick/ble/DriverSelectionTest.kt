@@ -61,4 +61,11 @@ class DriverSelectionTest {
         assertThat(c.driverOf("P1")).isEqualTo("scinticore")
         assertThat(list[1].vendorLabel).isEqualTo("RadiaCode")
     }
+
+    @Test fun raysidIsRegisteredAndNeverClaimsARadiacode() {
+        assertThat(all.byId("raysid")).isNotNull()
+        assertThat(user.byId("raysid")).isNotNull() // not experimental
+        assertThat(user.found(Advertisement("R1", "RC-110-000009", listOf(RadiacodeGatt.SERVICE)))!!.driverId).isEqualTo("radiacode")
+        assertThat(user.found(Advertisement("R2", "ESP32", listOf(NordicUart.SERVICE)))).isNull()
+    }
 }

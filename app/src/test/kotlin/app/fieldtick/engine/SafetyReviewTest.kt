@@ -48,7 +48,7 @@ class SafetyReviewTest {
         val transport = PausableTransport(sim)
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,
-            drivers = testDrivers(), simulatorTransport = { transport }, captureDir = null,
+            drivers = testDrivers(), simulatorTransport = { transport }, captureDir = { null },
         )
         val store = FakeStore(settings)
         val audio = FakeAudio()
@@ -246,6 +246,42 @@ class SafetyReviewTest {
         h.advance(10_000)
         assertThat(h.state.health.audio).isEqualTo(AudioProblem.SPEECH_FAILED)
         assertThat(h.audioNotices()).hasSize(2)
+    }
+
+    /**
+     * The announcer clears `failed` while it re-binds the engine and sets it again when that fails: the flag
+     * flaps every few seconds. Not ready across the whole grace (after a failure) is one SPEECH_FAILED episode.
+     */
+    @Test
+    fun flappingSpeechFailureAcrossRebindsIsReportedOnce() = runTest {
+        val h = H(this)
+        h.start()
+        h.audio.status.value = h.audio.status.value.copy(ttsReady = true)
+        h.advance(5_000)
+        assertThat(h.state.health.audio).isNull()
+        repeat(6) {
+            h.audio.status.value = h.audio.status.value.copy(ttsReady = false, ttsFailed = true)
+            h.advance(1_500)
+            h.audio.status.value = h.audio.status.value.copy(ttsFailed = false) // re-binding
+            h.advance(1_500)
+        }
+        assertThat(h.state.health.audio).isEqualTo(AudioProblem.SPEECH_FAILED)
+        assertThat(h.audioNotices()).hasSize(1)
+        // Ready again: the episode is over.
+        h.audio.status.value = h.audio.status.value.copy(ttsReady = true, ttsFailed = false)
+        h.advance(2_000)
+        assertThat(h.state.health.audio).isNull()
+    }
+
+    /** Speech that was never bound (off, or still initialising) and never failed is not an audio problem. */
+    @Test
+    fun speechNotYetReadyWithoutAFailureIsNotReported() = runTest {
+        val h = H(this)
+        h.start()
+        h.audio.status.value = h.audio.status.value.copy(ttsReady = false, ttsFailed = false)
+        h.advance(30_000)
+        assertThat(h.state.health.audio).isNull()
+        assertThat(h.audioNotices()).isEmpty()
     }
 
     /** "Audio off – open FieldTick" must lead somewhere: opening the app restarts a dead output. */

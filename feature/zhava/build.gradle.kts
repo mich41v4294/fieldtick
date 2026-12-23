@@ -27,25 +27,18 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:location"))
     implementation(project(":feature:map"))
-    // Shared record components (level glyph/badge, stats, section titles) so community details look like own finds.
-    implementation(project(":feature:sessions"))
+    // The shared community-source abstraction (HTTP politeness, cache, models, layer UI) this source plugs into.
+    api(project(":feature:community"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.extended)
-    implementation(libs.compose.ui.tooling.preview)
-    debugImplementation(libs.compose.ui.tooling)
-    debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
-    // Map layers are added to the MapLibre style handed out by feature:map's MapLibreHost.
-    implementation(libs.maplibre.android.sdk)
     implementation(libs.okhttp)
     // JSON tree API only: their responses are loosely typed (numbers as strings, varying envelopes).
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(project(":feature:community-testkit"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

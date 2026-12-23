@@ -58,10 +58,23 @@ import java.util.Locale
 // Sessions
 // =================================================================================================
 
+/** The sessions list's title of an unnamed session ("Walk Wed 23 Dec", localized), for export file names. */
+@Composable
+private fun untitledSessionTitle(): (Long) -> String {
+    val pattern = stringResource(app.fieldtick.sessions.R.string.st_session_fallback)
+    val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+    return remember(pattern, locale) {
+        { ms -> String.format(locale, pattern, app.fieldtick.sessions.format.SessionFormat.shortDay(ms, locale, java.time.ZoneId.systemDefault())) }
+    }
+}
+
 @Composable
 fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpenRocks: () -> Unit, onBack: (() -> Unit)?) {
     val deps = rememberRecordsDeps()
-    val vm = viewModel(key = "records-sessions") { SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers) }
+    val untitled = untitledSessionTitle()
+    val vm = viewModel(key = "records-sessions") {
+        SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled)
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val exportFor by vm.exportFor.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
@@ -93,8 +106,9 @@ fun SessionDetailRoute(
     onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
 ) {
     val deps = rememberRecordsDeps()
+    val untitled = untitledSessionTitle()
     val vm = viewModel(key = "records-session-$sessionId") {
-        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers)
+        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val map by vm.map.collectAsStateWithLifecycle()
@@ -132,7 +146,7 @@ fun SessionDetailRoute(
 // Finds
 // =================================================================================================
 
-/** The finds leaderboard is a top-level destination (no back arrow); sessions are reached from the shell's navigation. */
+/** The finds leaderboard is a top-level destination (no back arrow); its top bar opens the sessions list. */
 @Composable
 fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit, onOpenRockHelp: () -> Unit = {}) {
     val deps = rememberRecordsDeps()
@@ -142,17 +156,18 @@ fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessio
     val open by rememberUpdatedState(onOpenFind)
     val rocks by rememberUpdatedState(onOpenRocks)
     val rockHelp by rememberUpdatedState(onOpenRockHelp)
+    val sessions by rememberUpdatedState(onOpenSessions)
     val actions = remember(vm) {
         object : FindsActions by vm {
             override fun onOpen(id: Long) = open(id)
             override fun onOpenRocks() = rocks()
             override fun onOpenRockHelp() = rockHelp()
+            override fun onOpenSessions() = sessions()
         }
     }
     RecordsHost(deps, snackbar) {
         FindsScreen(state, actions, showBack = false)
     }
-    // FindsScreen has no "sessions" action; onOpenSessions is reached through the shell's navigation.
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
 

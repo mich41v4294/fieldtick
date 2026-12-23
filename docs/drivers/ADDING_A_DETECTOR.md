@@ -8,6 +8,7 @@ FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detec
 :core:detector-testkit    DetectorConformanceSuite (JUnit) + SimulatedDetector harness interface
 :core:detector-radiacode  RadiacodeDriver, SimulatorDriver (reference implementation, polling)
 :core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
+:core:detector-raysid     RaysidDriver (push style, Microchip Transparent UART, compressed spectra; see RAYSID.md)
 ```
 
 ## 1. Collect the facts first
@@ -36,7 +37,7 @@ Fill in [`SCINTICORE_SPEC_TEMPLATE.md`](SCINTICORE_SPEC_TEMPLATE.md), or a copy 
    - Nordic UART devices: `NordicUart.profile(name, preferredMtu = …)`.
    - Other devices: list the characteristics with their roles. The transport performs discovery, CCCD writes (notify or indicate), the MTU request and write chunking from this description. Add optional Device Information characteristics through `extraServices`.
 3. **`DetectorDriver`.** Set `id` (stable, lower case, stored with the user's data), `displayName`, `vendor`, `gattProfile` and `matcher`. `storageKey(serial)` defaults to `"$id:$serial"`; don't override it.
-   - **Matcher rule:** a shared service such as Nordic UART goes in `genericServiceUuids`, never in `serviceUuids`. A generic service counts only together with a name or manufacturer-data match, so two NUS detectors (Raysid, ScintiCore …) never claim each other's devices. The kit rejects a bare-NUS advertisement.
+   - **Matcher rule:** a shared service such as Nordic UART goes in `genericServiceUuids`, never in `serviceUuids`. A generic service counts only together with a name or manufacturer-data match, so two NUS detectors never claim each other's devices. The same applies to other shared UART services, such as Microchip's Transparent UART used by Raysid. The kit rejects a bare-NUS advertisement.
 4. **Protocol object.** A pure `object XProtocol` holding `encode…`, `decode…` and `parse…` functions plus a `newFramer()`. Unit-test it against captured fixtures.
 5. **`DetectorConnection`.** Extend `BaseDetectorConnection`, which already provides:
    - the capability guard: unadvertised commands throw `UnsupportedCapabilityException` and never reach your code;

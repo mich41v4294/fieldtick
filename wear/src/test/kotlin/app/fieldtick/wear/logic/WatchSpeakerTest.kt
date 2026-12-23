@@ -189,7 +189,7 @@ class WatchAlarmSoundTest {
     @Test
     fun backToNormalAndAcknowledge() {
         val raised = AlarmMachine.onPhoneMessage(AlarmState(), AlarmLevel.DANGER, "x", 0, 0)
-        val acked = AlarmMachine.onAck(raised.state)
+        val acked = AlarmMachine.onAck(raised.state, nowElapsed = 0)
         assertThat(WatchAlarmSound.decide(acked.effects)).isEqualTo(AlarmSound.Stop)
         val cleared = AlarmMachine.onPhoneMessage(raised.state, AlarmLevel.NONE, "ok", 0, 20_000)
         assertThat(WatchAlarmSound.decide(cleared.effects)).isEqualTo(AlarmSound.Play(AlarmLevel.NONE, local = false))

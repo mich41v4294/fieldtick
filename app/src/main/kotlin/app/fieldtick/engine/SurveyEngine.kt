@@ -825,7 +825,8 @@ class SurveyEngine(
     private fun readingStale(now: Long, r: LiveReading?): Boolean {
         if (!running || r == null) return false
         return now - r.elapsedMs - device.pausedMsSince(r.elapsedMs, now) >= settings.alarm.noDataWarnMs
-=======
+    }
+
     /**
      * What the watch speaker plays (as it last reported), but only while the watch is demonstrably reachable:
      * a watch that went away must not keep the phone quiet.

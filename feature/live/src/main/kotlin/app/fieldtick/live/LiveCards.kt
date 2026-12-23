@@ -1,0 +1,309 @@
+package app.fieldtick.live
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.WifiFind
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.model.AlarmLevel
+import kotlin.math.ceil
+
+// ------------------------------------------------------------------------------------------
+// Background capture
+// ------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun BackgroundCaptureCard(bg: BackgroundUiState, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val tokens = LocalLiveTokens.current
+    val remaining = ceil(bg.captureDurationS * (1f - bg.progress)).toInt().coerceAtLeast(0)
+    LiveCard(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(
+            Modifier.padding(tokens.pad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                CircularWavyProgressIndicator(
+                    progress = { bg.progress },
+                    modifier = Modifier.size(76.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+                Text(
+                    stringResource(R.string.live_bg_remaining, remaining),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(
+                Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    stringResource(R.string.live_bg_capturing),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(stringResource(R.string.live_bg_capturing_hint), style = MaterialTheme.typography.bodyMedium)
+                bg.cps?.let {
+                    Text(
+                        stringResource(R.string.live_bg_avg, LiveFormat.cps(it)),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = tokens.touch)) {
+                Text(stringResource(R.string.live_cancel))
+            }
+        }
+    }
+}
+
+/** Gentle prompt when no background is set: ×bg and σ need one. */
+@Composable
+internal fun NoBackgroundCard(onSet: () -> Unit, modifier: Modifier = Modifier) {
+    val tokens = LocalLiveTokens.current
+    LiveCard(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(tokens.pad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Rounded.Landscape, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.live_bg_missing_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.live_bg_missing_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FilledTonalButton(onClick = onSet, modifier = Modifier.heightIn(min = tokens.touch)) {
+                Text(stringResource(R.string.live_set_background))
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Find my detector
+// ------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FindDetectorCard(
+    find: FindDetectorUiState,
+    nowWallMs: Long,
+    onLocator: () -> Unit,
+    onNavigate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalLiveTokens.current
+    val palette = levelPalette(AlarmLevel.CONNECTION_LOST)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = palette.soft,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(if (tokens.sunlight) tokens.outline else 1.5.dp, palette.strong),
+    ) {
+        Column(Modifier.padding(tokens.pad), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = CircleShape, color = palette.strong, contentColor = palette.onStrong, modifier = Modifier.size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.WifiFind, null, Modifier.size(24.dp)) }
+                }
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                    Text(
+                        stringResource(R.string.live_find_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        stringResource(R.string.live_find_last, LiveFormat.age(nowWallMs - find.lastDataWallMs)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            val pos = if (find.lastLat != null && find.lastLon != null) {
+                buildString {
+                    append(LiveFormat.latLon(find.lastLat, find.lastLon))
+                    find.lastAccuracyM?.let { append(" ±${it.toInt()} m") }
+                }
+            } else stringResource(R.string.live_find_no_position)
+            Text(pos, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            find.distanceM?.let {
+                Text(
+                    stringResource(R.string.live_find_distance, LiveFormat.distance(it)),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.onSoft,
+                )
+            }
+            if (!find.locatorAvailable) {
+                Text(stringResource(R.string.live_locator_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onLocator,
+                    enabled = find.locatorAvailable,
+                    modifier = Modifier.heightIn(min = tokens.touch),
+                    border = BorderStroke(1.5.dp, if (find.locatorAvailable) palette.strong else MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Icon(Icons.Rounded.Campaign, null, Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(R.string.live_locator_beep), Modifier.padding(start = 8.dp))
+                }
+                Button(
+                    onClick = onNavigate,
+                    enabled = find.lastLat != null,
+                    modifier = Modifier.heightIn(min = tokens.touch),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.strong, contentColor = palette.onStrong),
+                ) {
+                    Icon(Icons.Rounded.Navigation, null, Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(R.string.live_navigate), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------
+// Session card with the Record split button
+// ------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Modifier = Modifier) {
+    val tokens = LocalLiveTokens.current
+    val rec = state.recording
+    LiveCard(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (rec.active) Icon(Icons.Rounded.FiberManualRecord, null, Modifier.size(14.dp), tint = LevelColors.danger)
+                    Text(
+                        stringResource(if (rec.active) R.string.live_recording else R.string.live_not_recording),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text(
+                    if (rec.active) {
+                        listOf(LiveFormat.duration(rec.durationMs), LiveFormat.distance(rec.distanceM), findsText(rec.findsCount)).joinToString(" · ")
+                    } else stringResource(R.string.live_session_hint),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RecordSplitButton(state, actions)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
+    val tokens = LocalLiveTokens.current
+    var menu by remember { mutableStateOf(false) }
+    val recording = state.recording.active
+    // Glove mode: both halves are at least tokens.touch (64 dp) in each direction.
+    val height = if (tokens.glove) tokens.touch else SplitButtonDefaults.SmallContainerHeight
+    val danger = LevelColors.danger
+    SplitButtonLayout(
+        leadingButton = {
+            SplitButtonDefaults.LeadingButton(
+                onClick = if (recording) actions.onStopRecording else actions.onStartRecording,
+                modifier = Modifier.heightIn(min = height),
+                colors = if (recording) ButtonDefaults.buttonColors(containerColor = danger, contentColor = bestContent(danger))
+                else ButtonDefaults.buttonColors(),
+            ) {
+                Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
+                Text(stringResource(if (recording) R.string.live_stop else R.string.live_record), Modifier.padding(start = 6.dp))
+            }
+        },
+        trailingButton = {
+            val desc = stringResource(R.string.live_record_options)
+            Box {
+                SplitButtonDefaults.TrailingButton(
+                    checked = menu,
+                    onCheckedChange = { menu = it },
+                    modifier = Modifier.heightIn(min = height).widthIn(min = if (tokens.glove) tokens.touch else 0.dp)
+                        .semantics { contentDescription = desc },
+                    colors = if (recording) ButtonDefaults.buttonColors(containerColor = danger, contentColor = bestContent(danger))
+                    else ButtonDefaults.buttonColors(),
+                ) {
+                    val rotation by animateFloatAsState(
+                        if (menu) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron",
+                    )
+                    Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize).rotate(rotation))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (recording) R.string.live_stop_session else R.string.live_start_session)) },
+                        leadingIcon = { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null) },
+                        onClick = { menu = false; if (recording) actions.onStopRecording() else actions.onStartRecording() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.live_measure_rock)) },
+                        leadingIcon = { Icon(Icons.Rounded.Diamond, null) },
+                        onClick = { menu = false; actions.onStartRockMeasurement() },
+                    )
+                }
+            }
+        },
+    )
+}
+

@@ -1,0 +1,83 @@
+package app.fieldtick.data
+
+import android.content.Context
+import android.util.Log
+import app.fieldtick.data.backup.BackupManager
+import app.fieldtick.data.backup.BackupSource
+import app.fieldtick.data.backup.NoopBackupManager
+import app.fieldtick.data.backup.PendingRestore
+import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.settings.SettingsRepository
+import app.fieldtick.data.storage.FileStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+
+/**
+ * Process-wide data graph. Construct **once** (Application.onCreate or a DI singleton) via [get]:
+ * the Room database and the DataStore must each have a single instance per process.
+ *
+ * Construction order matters: a staged backup restore is applied before the DB/DataStore open.
+ * Then call [onAppStart] once from a background coroutine (closes sessions left open by a crash,
+ * cleans transient files).
+ */
+class FieldTickData internal constructor(
+    context: Context,
+    /** Long-lived scope for recorders and DataStore; never cancelled in production. */
+    val appScope: CoroutineScope,
+    io: CoroutineDispatcher,
+    database: FieldTickDatabase?,
+    settingsFileName: String,
+    nowWallMs: () -> Long,
+) {
+    private val appContext = context.applicationContext
+
+    val files: FileStore = FileStore(appContext)
+
+    /** True if this process start applied a restored backup. */
+    val restoredOnStart: Boolean = database == null && PendingRestore.applyIfPresent(appContext, photosDir = files.photosDir)
+
+    val database: FieldTickDatabase = database ?: FieldTickDatabase.build(appContext)
+
+    val settings: SettingsRepository = SettingsRepository(
+        SettingsRepository.createDataStore(appContext, appScope, settingsFileName),
+        pendingImport = PendingRestore.settingsImportFile(appContext),
+    )
+
+    val sessions: SessionRepository = SessionRepository(this.database, files, appScope, io, RecorderConfig(), nowWallMs)
+    val finds: FindRepository = FindRepository(this.database, files, io, nowWallMs)
+    val rocks: RockRepository = RockRepository(this.database, io)
+    val spectra: SpectrumRepository = SpectrumRepository(this.database, io)
+    val backupSource: BackupSource = BackupSource(appContext, this.database, settings, files, io, nowWallMs)
+
+    /** Remote backup transport; replace with the Drive implementation when available. */
+    @Volatile var backupManager: BackupManager = NoopBackupManager()
+
+    /** Start-up housekeeping. Safe to call more than once. Returns ids of recovered sessions. */
+    suspend fun onAppStart(): List<Long> = withContext(Dispatchers.IO) {
+        val recovered = runCatching { sessions.recoverUnfinished() }
+            .onFailure { Log.e(TAG, "Session recovery failed", it) }.getOrDefault(emptyList())
+        runCatching { files.cleanupTransient() }
+        runCatching { finds.cleanupOrphanPhotos() }
+        recovered
+    }
+
+    companion object {
+        private const val TAG = "FieldTickData"
+        @Volatile private var instance: FieldTickData? = null
+
+        /** The process-wide instance (created on first call). */
+        fun get(context: Context): FieldTickData = instance ?: synchronized(this) {
+            instance ?: FieldTickData(
+                context.applicationContext,
+                CoroutineScope(SupervisorJob() + Dispatchers.IO),
+                Dispatchers.IO,
+                database = null,
+                settingsFileName = SettingsRepository.FILE_NAME,
+                nowWallMs = System::currentTimeMillis,
+            ).also { instance = it }
+        }
+    }
+}

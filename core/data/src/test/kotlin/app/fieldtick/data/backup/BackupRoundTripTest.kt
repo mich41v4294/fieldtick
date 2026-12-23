@@ -1,0 +1,234 @@
+package app.fieldtick.data.backup
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.core.app.ApplicationProvider
+import app.fieldtick.data.T0
+import app.fieldtick.data.TestGraph
+import app.fieldtick.data.db.DaoTest
+import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.fix
+import app.fieldtick.data.sample
+import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.data.settings.SettingsRepository
+import app.fieldtick.model.SoundMode
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+class BackupRoundTripTest {
+    private val ctx = ApplicationProvider.getApplicationContext<Context>()
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    @After fun tearDown() = scopes.forEach { it.cancel() }
+
+    private fun settings(name: String, pending: File? = null): SettingsRepository {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }
+        return SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(ctx.filesDir, "$name.preferences_pb") }, pending)
+    }
+
+    private fun source(g: TestGraph, s: SettingsRepository) = BackupSource(ctx, g.db, s, g.files, Dispatchers.IO) { T0 }
+
+    @Test fun backupStageApplyRestoresEverything() = runBlocking<Unit> {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        val settingsA = settings("a")
+        val saved = settingsA.update { it.copy(audio = it.audio.copy(soundMode = SoundMode.VARIO)) }
+        settingsA.saveBackground("RC-110-1", DeviceBackground(19.0, 0.25, T0))
+
+        val rec = g.sessions.startSession("RC-110-1", "RC-110", "4.15", name = "Jáchymov")
+        repeat(500) { rec.append(sample(it * 0.5, cps = 20.0 + it), fix(it * 0.5, northM = it * 0.5)) }
+        rec.finish()
+        val photo = g.photo(bytes = ByteArray(5000) { it.toByte() })
+        val findId = g.finds.create(Find(sessionId = rec.sessionId, wallMs = T0, name = "Hot rock", photoPaths = listOf(photo.name)))
+        g.rocks.save(DaoTest.rock(findId = findId, score = 42.0))
+        val counts = LongArray(1024) { it.toLong() % 13 }
+        g.spectra.save(DaoTest.spectrum(counts).copy(findId = findId))
+
+        val archive = source(g, settingsA).createBackup()
+        assertThat(archive.file.exists()).isTrue()
+        assertThat(archive.file.parentFile).isEqualTo(g.files.backupsDir)
+        with(archive.manifest) {
+            assertThat(sessions).isEqualTo(1); assertThat(finds).isEqualTo(1)
+            assertThat(rockMeasurements).isEqualTo(1); assertThat(spectra).isEqualTo(1); assertThat(photos).isEqualTo(1)
+            assertThat(dbVersion).isEqualTo(FieldTickDatabase.VERSION)
+        }
+        ZipFile(archive.file).use { z ->
+            assertThat(z.entries().toList().map { it.name })
+                .containsExactly("manifest.json", "database/fieldtick.db", "settings.json", "photos/${photo.name}")
+        }
+
+        // Changes after the backup must disappear on restore.
+        g.finds.create(Find(wallMs = T0 + 1, name = "after backup"))
+        val laterPhoto = g.photo()
+
+        val manifest = source(g, settingsA).stageRestore(archive.file)
+        assertThat(manifest).isEqualTo(archive.manifest)
+        assertThat(PendingRestore.isPending(ctx)).isTrue()
+
+        // "Process restart": close everything, apply before reopening.
+        g.close()
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isTrue()
+        assertThat(PendingRestore.isPending(ctx)).isFalse()
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isFalse()
+        assertThat(File(PendingRestore.previousDir(ctx), FieldTickDatabase.NAME).exists()).isTrue()
+
+        val g2 = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val finds = g2.db.findDao().observeNewest().first()
+            assertThat(finds.map { it.find.name }).containsExactly("Hot rock")
+            assertThat(finds.single().rock!!.score).isEqualTo(42.0)
+            assertThat(g2.db.sampleDao().count(rec.sessionId)).isEqualTo(500)
+            assertThat(g2.db.sessionDao().get(rec.sessionId)!!.name).isEqualTo("Jáchymov")
+            assertThat(g2.spectra.get(finds.single().find.spectrumId!!)!!.counts).isEqualTo(counts)
+            assertThat(g2.files.photoFile(photo.name).readBytes()).isEqualTo(ByteArray(5000) { it.toByte() })
+            assertThat(g2.files.photoFile(laterPhoto.name).exists()).isFalse()
+        } finally {
+            g2.close()
+        }
+
+        val settingsB = settings("b", PendingRestore.settingsImportFile(ctx))
+        assertThat(settingsB.current()).isEqualTo(saved)
+        assertThat(settingsB.currentDevice().backgrounds["RC-110-1"]).isEqualTo(DeviceBackground(19.0, 0.25, T0))
+        assertThat(PendingRestore.settingsImportFile(ctx).exists()).isFalse()
+    }
+
+    @Test fun backupWhileRecordingIsConsistent() = runBlocking<Unit> {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx), recorderConfig = app.fieldtick.data.RecorderConfig(flushIntervalMs = 20, flushBatchSize = 5))
+        try {
+            val rec = g.sessions.startSession("s", "RC-110", "4.15")
+            val writer = Thread { repeat(3000) { rec.append(sample(it * 0.5), null); if (it % 50 == 0) Thread.sleep(1) } }
+            writer.start()
+            val archive = source(g, settings("c")).createBackup(File(ctx.cacheDir, "live.zip"))
+            writer.join()
+            rec.finish()
+            val out = File(ctx.cacheDir, "live-db").apply { deleteRecursively(); mkdirs() }
+            ZipFile(archive.file).use { z ->
+                z.getInputStream(z.getEntry("database/fieldtick.db")).use { i -> File(out, "x.db").outputStream().use { i.copyTo(it) } }
+            }
+            val d = SQLiteDatabase.openDatabase(File(out, "x.db").path, null, SQLiteDatabase.OPEN_READONLY)
+            d.rawQuery("PRAGMA integrity_check", null).use { it.moveToFirst(); assertThat(it.getString(0)).isEqualTo("ok") }
+            d.close()
+        } finally {
+            g.close()
+        }
+    }
+
+    private fun zip(file: File, entries: Map<String, ByteArray>) {
+        ZipOutputStream(file.outputStream()).use { z -> entries.forEach { (n, b) -> z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() } }
+    }
+
+    private fun manifestJson(dbVersion: Int = 1, format: Int = 1) =
+        """{"format":$format,"createdAt":1,"dbVersion":$dbVersion,"sessions":0,"finds":0,"rockMeasurements":0,"spectra":0,"photos":0}""".toByteArray()
+
+    private fun withGraph(block: suspend (BackupSource) -> Unit) = runBlocking {
+        val g = TestGraph()
+        try { block(source(g, settings("x"))) } finally { g.close() }
+    }
+
+    @Test fun zipSlipRejected() = withGraph { src ->
+        val f = File(ctx.cacheDir, "evil.zip")
+        zip(f, mapOf("manifest.json" to manifestJson(), "photos/../../evil.txt" to byteArrayOf(1)))
+        assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
+        assertThat(File(ctx.filesDir, "evil.txt").exists()).isFalse()
+        assertThat(PendingRestore.isPending(ctx)).isFalse()
+    }
+
+    @Test fun newerSchemaRejected() = withGraph { src ->
+        val f = File(ctx.cacheDir, "new.zip")
+        zip(f, mapOf("manifest.json" to manifestJson(dbVersion = 99), "database/fieldtick.db" to byteArrayOf(1)))
+        val e = assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
+        assertThat(e).hasMessageThat().contains("newer")
+        assertThat(PendingRestore.isPending(ctx)).isFalse()
+    }
+
+    @Test fun garbageRejected() = withGraph { src ->
+        val f = File(ctx.cacheDir, "garbage.zip").apply { writeBytes(ByteArray(1000) { (it * 31).toByte() }) }
+        assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
+        val g2 = File(ctx.cacheDir, "nodb.zip")
+        zip(g2, mapOf("manifest.json" to manifestJson(), "database/fieldtick.db" to "not sqlite".toByteArray()))
+        assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(g2) } }
+        assertThat(PendingRestore.isPending(ctx)).isFalse()
+    }
+
+    @Test fun cancelPendingRestore() = runBlocking<Unit> {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx, "other.db"))
+        try {
+            val src = source(g, settings("y"))
+            val archive = src.createBackup()
+            src.stageRestore(archive.file)
+            assertThat(src.hasPendingRestore()).isTrue()
+            src.cancelPendingRestore()
+            assertThat(src.hasPendingRestore()).isFalse()
+        } finally {
+            g.close()
+        }
+    }
+
+    @Test fun incompleteStageIsDiscardedWithoutTouchingLiveData() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
+        val photos = File(ctx.filesDir, "photos").apply { mkdirs(); File(this, "p.jpg").writeText("orig photo") }
+        val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
+        File(pending, BackupSource.READY).writeText("{}") // READY but no database/ (crash during cleanup)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
+        assertThat(dbFile.readText()).isEqualTo("original")
+        assertThat(File(photos, "p.jpg").readText()).isEqualTo("orig photo")
+        assertThat(pending.exists()).isFalse()
+    }
+
+    @Test fun resumesAfterCrashBetweenSteps() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs() }
+        val photos = File(ctx.filesDir, "photos")
+        val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
+        // State after step 1 completed and the process died: originals in pending/old, marker written.
+        File(pending, "old").mkdirs()
+        File(pending, "old/${FieldTickDatabase.NAME}").writeText("original db")
+        File(pending, "old/photos").mkdirs(); File(pending, "old/photos/o.jpg").writeText("o")
+        File(pending, "STEP_MOVED_OLD").createNewFile()
+        File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored db")
+        File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
+        File(pending, BackupSource.READY).writeText("{}")
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isTrue()
+        assertThat(dbFile.readText()).isEqualTo("restored db")
+        assertThat(File(photos, "r.jpg").exists()).isTrue()
+        assertThat(File(photos, "o.jpg").exists()).isFalse()
+        val prev = PendingRestore.previousDir(ctx)
+        assertThat(File(prev, FieldTickDatabase.NAME).readText()).isEqualTo("original db")
+        assertThat(File(prev, "photos/o.jpg").exists()).isTrue()
+        assertThat(pending.exists()).isFalse()
+    }
+
+    @Test fun failedSwapRollsBackToOriginal() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
+        File(dbFile.path + "-wal").writeText("wal")
+        val photos = File(ctx.filesDir, "photos").apply { mkdirs(); File(this, "p.jpg").writeText("orig") }
+        val pending = PendingRestore.pendingDir(ctx).apply { mkdirs() }
+        File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored")
+        File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
+        File(pending, BackupSource.READY).writeText("{}")
+        // A non-empty directory where the temp copy should go makes step 2 fail after step 1 moved originals.
+        File(dbFile.path + ".restoring").apply { mkdirs(); File(this, "block").writeText("x") }
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
+        assertThat(dbFile.readText()).isEqualTo("original")
+        assertThat(File(dbFile.path + "-wal").readText()).isEqualTo("wal")
+        assertThat(File(photos, "p.jpg").readText()).isEqualTo("orig")
+        assertThat(File(photos, "r.jpg").exists()).isFalse()
+        assertThat(pending.exists()).isFalse()
+        assertThat(PendingRestore.settingsImportFile(ctx).exists()).isFalse()
+    }
+}

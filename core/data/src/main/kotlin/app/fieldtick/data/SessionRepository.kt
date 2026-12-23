@@ -1,0 +1,220 @@
+package app.fieldtick.data
+
+import androidx.room.withTransaction
+import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.db.HeatCell
+import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.Session
+import app.fieldtick.data.db.SessionEvent
+import app.fieldtick.data.db.SessionSummary
+import app.fieldtick.data.storage.FileStore
+import app.fieldtick.location.TrackBuilder
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.GeoFix
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.max
+
+/** Sessions, their samples/events, and the single active [SessionRecorder]. */
+class SessionRepository internal constructor(
+    private val db: FieldTickDatabase,
+    private val files: FileStore,
+    private val appScope: CoroutineScope,
+    private val io: CoroutineDispatcher,
+    private val recorderConfig: RecorderConfig = RecorderConfig(),
+    private val nowWallMs: () -> Long = System::currentTimeMillis,
+) {
+    private val sessions = db.sessionDao()
+    private val sampleDao = db.sampleDao()
+    private val eventDao = db.eventDao()
+    private val startMutex = Mutex()
+    private val _active = MutableStateFlow<SessionRecorder?>(null)
+
+    /** The recorder of the currently recording session, or null. */
+    val activeRecorder: StateFlow<SessionRecorder?> = _active.asStateFlow()
+
+    /**
+     * Creates a session row and returns its recorder. If another session is recording it is finished
+     * first (only one recording at a time).
+     */
+    suspend fun startSession(
+        deviceSerial: String,
+        deviceModel: String,
+        firmware: String,
+        name: String = "",
+        isPrivate: Boolean = true,
+        backgroundCps: Double? = null,
+        backgroundMicroSvH: Double? = null,
+        backgroundCapturedAt: Long? = null,
+    ): SessionRecorder = startMutex.withLock {
+        _active.value?.finish()
+        val id = withContext(io) {
+            sessions.insert(
+                Session(
+                    startWallMs = nowWallMs(), deviceSerial = deviceSerial, deviceModel = deviceModel, firmware = firmware,
+                    name = name, isPrivate = isPrivate, backgroundCps = backgroundCps,
+                    backgroundMicroSvH = backgroundMicroSvH, backgroundCapturedAt = backgroundCapturedAt,
+                ),
+            )
+        }
+        val recorder = SessionRecorder(id, db, appScope, io, recorderConfig, nowWallMs) { closed ->
+            _active.update { if (it === closed) null else it }
+        }
+        _active.value = recorder
+        recorder
+    }
+
+    /** Finishes the active recording, if any. */
+    suspend fun finishActive(endWallMs: Long? = null) {
+        _active.value?.finish(endWallMs)
+    }
+
+    /**
+     * Crash recovery — call once on app start (before starting a new session). Every session without
+     * `endWallMs` that is not the active one gets its stats recomputed from stored samples and is closed
+     * at its last sample time (or start time if empty). Returns the recovered session ids.
+     */
+    suspend fun recoverUnfinished(): List<Long> = startMutex.withLock {
+        withContext(io) { recoverUnfinishedLocked() }
+    }
+
+    private suspend fun recoverUnfinishedLocked(): List<Long> {
+        // Under startMutex: a session being started concurrently is either fully active or not yet inserted.
+        val activeId = _active.value?.sessionId
+        return sessions.unfinished().filter { it.id != activeId }.map { s ->
+            recomputeStats(s.id)
+            val end = sampleDao.lastWallMs(s.id) ?: s.startWallMs
+            db.withTransaction {
+                sessions.setEnd(s.id, end)
+                eventDao.insert(SessionEvent(sessionId = s.id, wallMs = end, kind = EventKinds.RECOVERED, level = AlarmLevel.NONE))
+            }
+            s.id
+        }
+    }
+
+    /** Recomputes max/dose/distance/count of a session from its samples (streams in pages). */
+    suspend fun recomputeStats(sessionId: Long) = withContext(io) {
+        val track = TrackBuilder(recorderConfig.track)
+        var after = 0L
+        var count = 0
+        var maxDose = 0.0
+        var maxCps = 0.0
+        var dose = 0.0
+        var prev: SamplePoint? = null
+        while (true) {
+            val page = sampleDao.page(sessionId, after, PAGE)
+            if (page.isEmpty()) break
+            for (p in page) {
+                count++
+                if (p.doseRateMicroSvH.isFinite()) maxDose = max(maxDose, p.doseRateMicroSvH)
+                if (p.cps.isFinite()) maxCps = max(maxCps, p.cps)
+                prev?.let { q ->
+                    dose += SessionMath.doseIncrement(
+                        q.elapsedMs, q.wallMs, q.doseRateMicroSvH, p.elapsedMs, p.wallMs, p.doseRateMicroSvH,
+                        recorderConfig.maxDoseGapMs,
+                    )
+                }
+                prev = p
+                if (p.lat != null && p.lon != null) {
+                    track.add(GeoFix(p.wallMs, p.elapsedMs, p.lat, p.lon, p.accuracyM ?: Float.MAX_VALUE, p.altitudeM))
+                }
+            }
+            after = page.last().rowId
+        }
+        sessions.updateStats(sessionId, maxDose, maxCps, dose, track.distanceM, count)
+    }
+
+    fun observeSessions(): Flow<List<SessionSummary>> = sessions.observeSummaries()
+    fun observeSession(id: Long): Flow<Session?> = sessions.observe(id)
+    suspend fun getSession(id: Long): Session? = withContext(io) { sessions.get(id) }
+    fun observeEvents(sessionId: Long): Flow<List<SessionEvent>> = eventDao.observe(sessionId)
+    suspend fun events(sessionId: Long): List<SessionEvent> = withContext(io) { eventDao.all(sessionId) }
+
+    /** All samples of a session in time order (≈30k rows max; fine for export). */
+    suspend fun samples(sessionId: Long): List<SamplePoint> = withContext(io) { sampleDao.all(sessionId) }
+
+    /** Keyset page of samples (insertion order) for streaming large exports. */
+    suspend fun samplesPage(sessionId: Long, afterRowId: Long = 0, limit: Int = PAGE): List<SamplePoint> =
+        withContext(io) { sampleDao.page(sessionId, afterRowId, limit) }
+
+    /** Raw samples in a time window (e.g. the last minutes of a live session). */
+    fun observeSamples(sessionId: Long, fromMs: Long, toMs: Long = Long.MAX_VALUE): Flow<List<SamplePoint>> =
+        sampleDao.observeRange(sessionId, fromMs, toMs)
+
+    /**
+     * Chart data downsampled in SQL to at most ~[maxPoints] min/avg/max buckets over [fromMs, toMs].
+     * Re-emits whenever samples are flushed (≈ every 2 s while recording).
+     */
+    fun observeChart(sessionId: Long, fromMs: Long, toMs: Long, maxPoints: Int = 600): Flow<List<ChartPoint>> =
+        sampleDao.observeDownsampled(sessionId, fromMs, toMs, bucketMs(fromMs, toMs, maxPoints))
+
+    suspend fun chart(sessionId: Long, fromMs: Long, toMs: Long, maxPoints: Int = 600): List<ChartPoint> =
+        withContext(io) { sampleDao.downsample(sessionId, fromMs, toMs, bucketMs(fromMs, toMs, maxPoints)) }
+
+    /**
+     * Heat-map grid of a session with square-ish cells of [cellMeters] around [refLat] (use the session's
+     * area; the cell width in longitude is scaled by cos(lat)). Samples worse than [maxAccuracyM] are excluded.
+     */
+    fun observeHeatCells(sessionId: Long, cellMeters: Double, refLat: Double, maxAccuracyM: Float = 25f): Flow<List<HeatCell>> {
+        val cellLat = cellMeters / METERS_PER_DEG_LAT
+        val cellLon = cellMeters / (METERS_PER_DEG_LAT * cos(Math.toRadians(refLat)).coerceAtLeast(0.01))
+        return sampleDao.observeHeatCells(sessionId, cellLat, cellLon, maxAccuracyM)
+    }
+
+    suspend fun rename(id: Long, name: String, note: String) = withContext(io) { sessions.rename(id, name, note) }
+    suspend fun setPrivate(id: Long, isPrivate: Boolean) = withContext(io) { sessions.setPrivate(id, isPrivate) }
+
+    /** Sets the background of a finished/inactive session (for the active one use [SessionRecorder.setBackground]). */
+    suspend fun setBackground(id: Long, cps: Double?, microSvH: Double?, capturedAt: Long?) =
+        withContext(io) { sessions.setBackground(id, cps, microSvH, capturedAt) }
+
+    /** Adds an event to any session directly (not buffered). */
+    suspend fun addEvent(sessionId: Long, kind: String, level: AlarmLevel = AlarmLevel.NONE, payload: String = "", wallMs: Long = nowWallMs()): Long =
+        withContext(io) { eventDao.insert(SessionEvent(sessionId = sessionId, wallMs = wallMs, kind = kind, level = level, payload = payload)) }
+
+    /**
+     * Deletes a session with its samples and events. Finds, rock measurements and spectra are kept
+     * (detached) unless [deleteFinds] is true, in which case the session's finds are deleted together
+     * with their photos, rock measurements and spectra. Refuses (returns false) for the active session.
+     */
+    suspend fun delete(id: Long, deleteFinds: Boolean = false): Boolean {
+        if (_active.value?.sessionId == id) return false
+        val photos = withContext(io) {
+            db.withTransaction {
+                val photos = mutableListOf<String>()
+                if (deleteFinds) {
+                    for (f in db.findDao().forSession(id)) photos += FindRepository.deleteFindRows(db, f)
+                }
+                sessions.delete(id)
+                photos
+            }
+        }
+        withContext(io) { files.deletePhotos(photos) }
+        return true
+    }
+
+    /** Bucket width so that bucket indices over the inclusive range [fromMs, toMs] stay < maxPoints. */
+    internal fun bucketMs(fromMs: Long, toMs: Long, maxPoints: Int): Long {
+        val n = maxPoints.coerceAtLeast(1).toLong()
+        val diff = toMs - fromMs
+        // Inclusive span; saturate on overflow (e.g. toMs = Long.MAX_VALUE).
+        val span = if (diff < 0 || diff == Long.MAX_VALUE) Long.MAX_VALUE else diff + 1
+        return (span / n + if (span % n != 0L) 1 else 0).coerceAtLeast(1)
+    }
+
+    internal companion object {
+        const val PAGE = 2_000
+        const val METERS_PER_DEG_LAT = 111_195.08
+    }
+}

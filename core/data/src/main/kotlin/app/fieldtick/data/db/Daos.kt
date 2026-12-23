@@ -1,0 +1,252 @@
+package app.fieldtick.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SessionDao {
+    @Insert suspend fun insert(session: Session): Long
+    @Update suspend fun update(session: Session)
+
+    @Query("SELECT * FROM sessions WHERE id = :id") suspend fun get(id: Long): Session?
+    @Query("SELECT * FROM sessions WHERE id = :id") fun observe(id: Long): Flow<Session?>
+
+    @Query(
+        """SELECT s.*,
+             (SELECT COUNT(*) FROM finds f WHERE f.sessionId = s.id) AS findCount,
+             (SELECT COUNT(*) FROM events e WHERE e.sessionId = s.id) AS eventCount
+           FROM sessions s ORDER BY s.startWallMs DESC""",
+    )
+    fun observeSummaries(): Flow<List<SessionSummary>>
+
+    @Query("SELECT * FROM sessions WHERE endWallMs IS NULL ORDER BY startWallMs")
+    suspend fun unfinished(): List<Session>
+
+    @Query(
+        """UPDATE sessions SET maxDoseRate = :maxDose, maxCps = :maxCps, sessionDoseMicroSv = :dose,
+           distanceM = :distanceM, sampleCount = :count WHERE id = :id""",
+    )
+    suspend fun updateStats(id: Long, maxDose: Double, maxCps: Double, dose: Double, distanceM: Double, count: Int)
+
+    @Query("UPDATE sessions SET endWallMs = :endWallMs WHERE id = :id")
+    suspend fun setEnd(id: Long, endWallMs: Long)
+
+    @Query(
+        """UPDATE sessions SET backgroundCps = :cps, backgroundMicroSvH = :microSvH,
+           backgroundCapturedAt = :capturedAt WHERE id = :id""",
+    )
+    suspend fun setBackground(id: Long, cps: Double?, microSvH: Double?, capturedAt: Long?)
+
+    @Query("UPDATE sessions SET name = :name, note = :note WHERE id = :id")
+    suspend fun rename(id: Long, name: String, note: String)
+
+    @Query("UPDATE sessions SET isPrivate = :isPrivate WHERE id = :id")
+    suspend fun setPrivate(id: Long, isPrivate: Boolean)
+
+    @Query("DELETE FROM sessions WHERE id = :id") suspend fun delete(id: Long): Int
+    @Query("SELECT COUNT(*) FROM sessions") suspend fun count(): Int
+}
+
+@Dao
+interface SampleDao {
+    @Insert suspend fun insertAll(samples: List<SamplePoint>)
+
+    @Query("SELECT * FROM samples WHERE sessionId = :sessionId ORDER BY wallMs, rowId")
+    suspend fun all(sessionId: Long): List<SamplePoint>
+
+    /** Keyset pagination for streaming exports: rows with rowId > [afterRowId], in insertion order. */
+    @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND rowId > :afterRowId ORDER BY rowId LIMIT :limit")
+    suspend fun page(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint>
+
+    @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs ORDER BY wallMs, rowId")
+    fun observeRange(sessionId: Long, fromMs: Long, toMs: Long): Flow<List<SamplePoint>>
+
+    @Query(
+        """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
+             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
+             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
+             COUNT(*) AS n
+           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
+           GROUP BY bucket ORDER BY bucket""",
+    )
+    fun observeDownsampled(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): Flow<List<ChartPoint>>
+
+    @Query(
+        """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
+             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
+             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
+             COUNT(*) AS n
+           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
+           GROUP BY bucket ORDER BY bucket""",
+    )
+    suspend fun downsample(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): List<ChartPoint>
+
+    /** Grid aggregation; cell indices are offset so they are always non-negative. */
+    @Query(
+        """SELECT CAST((lat + 90.0) / :cellDegLat AS INTEGER) AS cellLat,
+                  CAST((lon + 180.0) / :cellDegLon AS INTEGER) AS cellLon,
+                  AVG(lat) AS lat, AVG(lon) AS lon,
+                  MAX(doseRateMicroSvH) AS doseMax, AVG(doseRateMicroSvH) AS doseAvg,
+                  MAX(cps) AS cpsMax, AVG(cps) AS cpsAvg, COUNT(*) AS n
+           FROM samples
+           WHERE sessionId = :sessionId AND lat IS NOT NULL AND lon IS NOT NULL
+                 AND (accuracyM IS NULL OR accuracyM <= :maxAccuracyM)
+           GROUP BY cellLat, cellLon""",
+    )
+    fun observeHeatCells(sessionId: Long, cellDegLat: Double, cellDegLon: Double, maxAccuracyM: Float): Flow<List<HeatCell>>
+
+    @Query(
+        """SELECT COUNT(*) AS n, MAX(wallMs) AS maxWallMs, MAX(doseRateMicroSvH) AS maxDose, MAX(cps) AS maxCps
+           FROM samples WHERE sessionId = :sessionId""",
+    )
+    suspend fun aggregate(sessionId: Long): SessionAggregate
+
+    @Query("SELECT MIN(wallMs) FROM samples WHERE sessionId = :sessionId") suspend fun firstWallMs(sessionId: Long): Long?
+    @Query("SELECT MAX(wallMs) FROM samples WHERE sessionId = :sessionId") suspend fun lastWallMs(sessionId: Long): Long?
+    @Query("SELECT COUNT(*) FROM samples WHERE sessionId = :sessionId") suspend fun count(sessionId: Long): Int
+}
+
+@Dao
+interface EventDao {
+    @Insert suspend fun insertAll(events: List<SessionEvent>)
+    @Insert suspend fun insert(event: SessionEvent): Long
+
+    @Query("SELECT * FROM events WHERE sessionId = :sessionId ORDER BY wallMs, id")
+    fun observe(sessionId: Long): Flow<List<SessionEvent>>
+
+    @Query("SELECT * FROM events WHERE sessionId = :sessionId ORDER BY wallMs, id")
+    suspend fun all(sessionId: Long): List<SessionEvent>
+}
+
+@Dao
+interface FindDao {
+    @Insert suspend fun insert(find: Find): Long
+    @Update suspend fun update(find: Find)
+    @Query("SELECT * FROM finds WHERE id = :id") suspend fun get(id: Long): Find?
+    @Query("DELETE FROM finds WHERE id = :id") suspend fun delete(id: Long): Int
+
+    @Transaction @Query("SELECT * FROM finds WHERE id = :id")
+    fun observeWithRock(id: Long): Flow<FindWithRock?>
+
+    @Transaction @Query("SELECT * FROM finds WHERE sessionId = :sessionId ORDER BY wallMs")
+    fun observeForSession(sessionId: Long): Flow<List<FindWithRock>>
+
+    @Query("SELECT * FROM finds WHERE sessionId = :sessionId") suspend fun forSession(sessionId: Long): List<Find>
+
+    @Transaction @Query("SELECT * FROM finds ORDER BY wallMs DESC")
+    fun observeNewest(): Flow<List<FindWithRock>>
+
+    @Transaction @Query("SELECT * FROM finds ORDER BY peakDoseRate DESC, wallMs DESC")
+    fun observeByPeakDose(): Flow<List<FindWithRock>>
+
+    @Transaction @Query("SELECT * FROM finds ORDER BY ratio IS NULL, ratio DESC, peakDoseRate DESC")
+    fun observeByRatio(): Flow<List<FindWithRock>>
+
+    @Transaction
+    @Query(
+        """SELECT f.* FROM finds f LEFT JOIN rock_measurements r ON r.id = f.rockMeasurementId
+           ORDER BY r.score IS NULL, r.score DESC, f.peakDoseRate DESC""",
+    )
+    fun observeByScore(): Flow<List<FindWithRock>>
+
+    @Query("SELECT photoPaths FROM finds") suspend fun allPhotoPaths(): List<String>
+
+    @Query("UPDATE finds SET rockMeasurementId = NULL WHERE rockMeasurementId = :rockId")
+    suspend fun unlinkRock(rockId: Long)
+
+    @Query("UPDATE finds SET spectrumId = NULL WHERE spectrumId = :spectrumId")
+    suspend fun unlinkSpectrum(spectrumId: Long)
+
+    @Query("UPDATE finds SET rockMeasurementId = :rockId WHERE id = :findId")
+    suspend fun setRockLink(findId: Long, rockId: Long)
+
+    @Query("UPDATE finds SET rockMeasurementId = NULL WHERE rockMeasurementId = :rockId AND id <> :findId")
+    suspend fun unlinkRockFromOthers(rockId: Long, findId: Long)
+
+    @Query("UPDATE finds SET spectrumId = :spectrumId WHERE id = :findId")
+    suspend fun setSpectrumLink(findId: Long, spectrumId: Long)
+
+    @Query("UPDATE finds SET spectrumId = NULL WHERE spectrumId = :spectrumId AND id <> :findId")
+    suspend fun unlinkSpectrumFromOthers(spectrumId: Long, findId: Long)
+
+    /** Makes [rockId] the primary measurement of [findId] only (call inside a transaction). */
+    @Transaction
+    suspend fun linkRock(findId: Long, rockId: Long) {
+        unlinkRockFromOthers(rockId, findId)
+        setRockLink(findId, rockId)
+    }
+
+    /** Makes [spectrumId] the spectrum of [findId] only. */
+    @Transaction
+    suspend fun linkSpectrum(findId: Long, spectrumId: Long) {
+        unlinkSpectrumFromOthers(spectrumId, findId)
+        setSpectrumLink(findId, spectrumId)
+    }
+
+    @Query("SELECT COUNT(*) FROM finds") suspend fun count(): Int
+}
+
+@Dao
+interface RockDao {
+    @Insert suspend fun insert(m: RockMeasurement): Long
+    @Update suspend fun update(m: RockMeasurement)
+    @Query("SELECT * FROM rock_measurements WHERE id = :id") suspend fun get(id: Long): RockMeasurement?
+    @Query("DELETE FROM rock_measurements WHERE id = :id") suspend fun delete(id: Long): Int
+    @Query("DELETE FROM rock_measurements WHERE findId = :findId") suspend fun deleteForFind(findId: Long): Int
+
+    @Query("SELECT * FROM rock_measurements WHERE findId = :findId ORDER BY wallMs DESC")
+    fun observeForFind(findId: Long): Flow<List<RockMeasurement>>
+
+    @Query("SELECT * FROM rock_measurements WHERE (:onlySettled = 0 OR settled = 1) ORDER BY score DESC, wallMs DESC")
+    fun observeByScore(onlySettled: Boolean): Flow<List<RockMeasurement>>
+
+    @Query("SELECT * FROM rock_measurements WHERE (:onlySettled = 0 OR settled = 1) ORDER BY contactMicroSvH DESC, wallMs DESC")
+    fun observeByContactDose(onlySettled: Boolean): Flow<List<RockMeasurement>>
+
+    @Query("SELECT * FROM rock_measurements WHERE (:onlySettled = 0 OR settled = 1) ORDER BY ratio DESC, wallMs DESC")
+    fun observeByRatio(onlySettled: Boolean): Flow<List<RockMeasurement>>
+
+    @Query("SELECT * FROM rock_measurements WHERE (:onlySettled = 0 OR settled = 1) ORDER BY wallMs DESC")
+    fun observeNewest(onlySettled: Boolean): Flow<List<RockMeasurement>>
+
+    @Query("SELECT COUNT(*) FROM rock_measurements") suspend fun count(): Int
+}
+
+@Dao
+interface SpectrumDao {
+    @Insert suspend fun insert(s: SpectrumSnapshot): Long
+    @Update suspend fun update(s: SpectrumSnapshot)
+    @Query("SELECT * FROM spectra WHERE id = :id") suspend fun get(id: Long): SpectrumSnapshot?
+    @Query("DELETE FROM spectra WHERE id = :id") suspend fun delete(id: Long): Int
+    @Query("SELECT id FROM spectra WHERE findId = :findId") suspend fun idsForFind(findId: Long): List<Long>
+
+    /** The owning find of a spectrum (null if unowned or missing). */
+    @Query("SELECT findId FROM spectra WHERE id = :id") suspend fun findIdOf(id: Long): Long?
+
+    @Query(
+        """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
+             deviceSerial, deviceModel, name, note, isBackground FROM spectra ORDER BY startWallMs DESC""",
+    )
+    fun observeSummaries(): Flow<List<SpectrumSummary>>
+
+    @Query(
+        """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
+             deviceSerial, deviceModel, name, note, isBackground FROM spectra WHERE findId = :findId ORDER BY startWallMs DESC""",
+    )
+    fun observeSummariesForFind(findId: Long): Flow<List<SpectrumSummary>>
+
+    @Query(
+        """SELECT * FROM spectra WHERE isBackground = 1 AND (:deviceSerial IS NULL OR deviceSerial = :deviceSerial)
+           ORDER BY endWallMs DESC LIMIT 1""",
+    )
+    suspend fun latestBackground(deviceSerial: String?): SpectrumSnapshot?
+
+    @Query("UPDATE spectra SET name = :name, note = :note WHERE id = :id")
+    suspend fun rename(id: Long, name: String, note: String)
+
+    @Query("SELECT COUNT(*) FROM spectra") suspend fun count(): Int
+}

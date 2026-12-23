@@ -72,10 +72,14 @@ class DetectorContextTest {
         assertThat(partial.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.PARTIAL)
         assertThat(partial.backupAlarms.missing).containsExactly(DetectorPartUi.CLICKS_OFF, DetectorPartUi.ALARM_SOUND, DetectorPartUi.ALARM_VIBRATION)
 
-        val none = detectorContext(raysid, null, alarm)
+        // Raysid has one alarm level plus sound/vibration control, so backup alarms are partial.
+        val raysidCtx = detectorContext(raysid, null, alarm)
+        assertThat(raysidCtx.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.PARTIAL)
+        assertThat(raysidCtx.batteryAlarm.availability).isEqualTo(FeatureAvailabilityUi.AVAILABLE)
+
+        val none = detectorContext(cpsOnly, null, alarm)
         assertThat(none.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.UNSUPPORTED)
-        assertThat(none.batteryAlarm.availability).isEqualTo(FeatureAvailabilityUi.AVAILABLE)
-        assertThat(detectorContext(cpsOnly, null, alarm).batteryAlarm.availability).isEqualTo(FeatureAvailabilityUi.UNSUPPORTED)
+        assertThat(none.batteryAlarm.availability).isEqualTo(FeatureAvailabilityUi.UNSUPPORTED)
 
         val unknown = detectorContext(null, null, alarm)
         assertThat(unknown.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.UNKNOWN)
@@ -85,7 +89,9 @@ class DetectorContextTest {
         val remembered = detectorContext(null, KnownDetector("k", "Raysid", "raysid", RaysidDriver.CAPABILITIES), alarm)
         assertThat(remembered.connected).isFalse()
         assertThat(remembered.name).isEqualTo("Raysid")
-        assertThat(remembered.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.UNSUPPORTED)
+        assertThat(remembered.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.PARTIAL)
+        val rememberedNone = detectorContext(null, KnownDetector("g", "Geiger X", "geiger", cpsOnly.capabilities), alarm)
+        assertThat(rememberedNone.backupAlarms.availability).isEqualTo(FeatureAvailabilityUi.UNSUPPORTED)
     }
 
     @Test fun knownDetectorsSurviveARestartAndForget() {

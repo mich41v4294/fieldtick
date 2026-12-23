@@ -12,9 +12,9 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.screenshotkit.PhoneTab
 import app.fieldtick.screenshotkit.ReadmeShots
 import app.fieldtick.screenshotkit.readmePhone
-import app.fieldtick.zhava.data.ZhavaImageLoader
-import app.fieldtick.zhava.ui.LocalZhavaImageLoader
-import app.fieldtick.zhava.ui.ZhavaActions
+import app.fieldtick.community.data.CommunityImageLoader
+import app.fieldtick.community.ui.CommunityActions
+import app.fieldtick.community.ui.LocalCommunityImageLoader
 import kotlin.math.exp
 import kotlin.math.sin
 import org.junit.Rule
@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 class MapReadmeShots {
     @get:Rule val compose = createComposeRule()
 
-    private val noPhotos = ZhavaImageLoader { _, _ -> null }
+    private val noPhotos = CommunityImageLoader { _, _ -> null }
 
     /** A survey walk over a dump with a hotspot in the middle, the user's finds and position. */
     private fun mapState(): MapUiState {
@@ -59,7 +59,7 @@ class MapReadmeShots {
         CompositionLocalProvider(
             LocalInspectionMode provides true,
             LocalSchematicTopoBackdrop provides true,
-            LocalZhavaImageLoader provides noPhotos,
+            LocalCommunityImageLoader provides noPhotos,
         ) {
             MapContent(
                 state = mapState(),
@@ -68,10 +68,10 @@ class MapReadmeShots {
                 onViewport = {},
                 onCloseFocus = {},
                 onOpenOfflineMaps = {},
-                zhava = ZhavaSamples.overview(),
+                community = ZhavaSamples.overview(),
                 nowMs = ZhavaSamples.NOW,
                 layersOpen = false,
-                zhavaActions = ZhavaActions(onOpenOwnFind = {}),
+                communityActions = CommunityActions(onOpenOwnFind = {}),
             )
         }
     }

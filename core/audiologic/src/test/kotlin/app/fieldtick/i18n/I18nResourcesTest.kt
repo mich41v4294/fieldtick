@@ -199,6 +199,7 @@ class I18nResourcesTest {
             // Units and pure formats
             "ft_alarm_detail_dose_rate", "ft_setup_connect_rssi", "device_rssi_value", "unit_minutes_short",
             "watch_ping_rtt", "guard_status_value", "sp_axis_cps",
+            "ap_live_cps", "ap_live_rate_none", "ap_threshold_fixed_value",
             // Brand and product names, file formats, protocol names
             "welcome_title", "zm_title", "rw_protocol", "st_fmt_gpx", "st_fmt_kml", "st_fmt_geojson",
             // Technical terms that cs/sk use as is
@@ -206,7 +207,7 @@ class I18nResourcesTest {
             "dinfo_fw_version", "dinfo_return_fw_changed", "dinfo_section_hardware", "device_firmware", "st_firmware",
             "diag_level_info", "map_offline_header", "live_log", "st_chart_log", "sp_chip_log", "cm_stat_min",
             "cm_stat_max", "st_max", "alarms_session_limit", "st_ev_alarm", "st_export", "sp_export", "cm_licence",
-            "sound_mode_vario", "rec", "test_alarm_title",
+            "sound_mode_vario", "rec", "test_alarm_title", "ap_polarity_auto",
         )
 
         /** Phrase-table fields that are the same in every language ("sigma", "plus minus"). */

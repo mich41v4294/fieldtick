@@ -59,7 +59,7 @@
     <string name="device_restore_source">Z %1$s, uložené %2$s</string>
     <string name="device_restore_skip">Preskočené</string>
     <string name="device_restore_calibration">Obnoviť aj energetickú kalibráciu</string>
-    <string name="device_restore_calibration_warning">Len ak detektor o kalibráciu prišiel. Zlá kalibrácia posunie všetky píky, takže izotopy budú určené chybne, kým sa detektor znova nenakalibruje.</string>
+    <string name="device_restore_calibration_warning">Len ak detektor o kalibráciu prišiel. Zlá kalibrácia posunie všetky vrcholy, takže izotopy budú určené chybne, kým sa detektor znova nenakalibruje.</string>
     <string name="device_restore_action">Obnoviť (%1$d)</string>
     <string name="device_restore_nothing">Nie je čo meniť</string>
     <string name="device_restore_done_title">Obnovené nastavenia: %1$d</string>

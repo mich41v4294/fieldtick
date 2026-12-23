@@ -331,7 +331,7 @@ fun AttributionDialog(baseMap: BaseMap, extra: List<Attribution>, onDismiss: () 
         title = { Text(stringResource(R.string.mp_map_data)) },
         text = {
             Column {
-                Text(baseMap.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
+                Text(stringResource(baseMap.description), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
                 for (a in mapAttributions(baseMap, extra)) {
                     TextButton(
                         onClick = { runCatching { uri.openUri(a.url) } },

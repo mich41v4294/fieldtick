@@ -13,8 +13,22 @@ import app.fieldtick.settings.logic.DeviceSignal
  * Plain settings edits all go through [onSettingsChange] with the complete new [AppSettings];
  * the host persists it (debounce if needed — sliders only commit when released).
  */
+/** What the speech-language guidance ([TtsGuidanceUi]) can ask for; shared by Settings › Sound and the setup checklist. */
 @Stable
-interface SettingsActions {
+interface TtsGuidanceActions {
+    /** null = system default engine. Not stored in AppSettings; the host persists it. */
+    fun onSelectTtsEngine(packageName: String?) {}
+    /** Ask the engine in use to download voice data for [languageTag] (falls back to the system TTS settings). */
+    fun onInstallTtsVoice(languageTag: String) {}
+    /** Open the store page of a speech engine. */
+    fun onInstallTtsEngine(option: TtsInstallOptionUi) {}
+    fun onOpenSystemTtsSettings() {}
+    /** Ask the engines again (after the user came back from installing something). */
+    fun onRecheckTts() {}
+}
+
+@Stable
+interface SettingsActions : TtsGuidanceActions {
     fun onSettingsChange(settings: AppSettings) {}
     fun onNavigate(destination: SettingsDestination) {}
     fun onBack() {}
@@ -28,13 +42,6 @@ interface SettingsActions {
     fun onAuditionSound(mode: SoundMode) {}
     /** Speak a sample announcement with the current TTS settings. */
     fun onTestVoice() {}
-    /** null = system default engine. Not stored in AppSettings; the host persists it. */
-    fun onSelectTtsEngine(packageName: String?) {}
-    /** Open RHVoice on F-Droid (Czech/Slovak voices for GrapheneOS). */
-    fun onOpenRhVoice() {}
-    fun onOpenSystemTtsSettings() {}
-    /** Ask the engine to install voice data for [languageTag]. */
-    fun onInstallTtsVoice(languageTag: String) {}
 
     // Watch
     fun onPingWatch() {}
@@ -149,7 +156,7 @@ interface DiagnosticsActions {
 
 /** Setup checklist / onboarding side effects. */
 @Stable
-interface PermissionsActions {
+interface PermissionsActions : TtsGuidanceActions {
     /** Fix [item]: request the permission or open the relevant system screen. */
     fun onFix(item: SetupItem) {}
     /** Re-check statuses (call on resume too). */

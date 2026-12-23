@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Speech-language guidance (Settings › Sound and the setup checklist). Built from what the installed speech engines
+  report, so no engine is named here. %1$s in the *_obj / *_adv sentences is one of tts_lang_obj_* / tts_lang_adv_*.
+-->
+<resources>
+    <!-- Language as the object of "Voice for …" -->
+    <string name="tts_lang_obj_en">English</string>
+    <string name="tts_lang_obj_cs">Czech</string>
+    <string name="tts_lang_obj_sk">Slovak</string>
+    <!-- "Announcements are spoken …" -->
+    <string name="tts_lang_adv_en">in English</string>
+    <string name="tts_lang_adv_cs">in Czech</string>
+    <string name="tts_lang_adv_sk">in Slovak</string>
+
+    <string name="tts_guide_title">Voice for %1$s</string>
+    <!-- %1$s = tts_lang_adv_*, %2$s = speech engine name -->
+    <string name="tts_guide_ready">Announcements are spoken %1$s (%2$s).</string>
+    <!-- %1$s = tts_lang_obj_*, %2$s = speech engine name -->
+    <string name="tts_guide_download">The voice for %1$s isn\'t downloaded in %2$s yet.</string>
+    <!-- %1$s = tts_lang_obj_*, %2$s = engine that has it, %3$s = engine in use -->
+    <string name="tts_guide_switch_ready">%2$s has a voice for %1$s, but announcements use %3$s.</string>
+    <string name="tts_guide_switch_ready_short">%2$s has a voice for %1$s.</string>
+    <string name="tts_guide_switch_download">%2$s offers a voice for %1$s to download.</string>
+    <string name="tts_guide_install">No installed speech engine has a voice for %1$s.</string>
+    <string name="tts_guide_install_nothing">No speech engine is installed.</string>
+    <!-- %1$s = comma-separated engine names -->
+    <string name="tts_guide_installed_list">Installed: %1$s.</string>
+    <string name="tts_guide_install_pick">Install one of these, then come back here:</string>
+    <string name="tts_guide_install_nostore">Install a speech engine that has this language, then come back here.</string>
+    <string name="tts_guide_unknown">Couldn\'t find out which voices are installed.</string>
+    <string name="tts_guide_checking">Checking the installed voices…</string>
+    <string name="tts_guide_fallback">Meanwhile, announcements are in English.</string>
+    <string name="tts_guide_download_button">Download voice</string>
+    <!-- %1$s = speech engine name -->
+    <string name="tts_guide_download_in">Download in %1$s</string>
+    <string name="tts_guide_use">Use %1$s</string>
+    <string name="tts_guide_recheck">Check again</string>
+    <!-- %1$s = engine, %2$s = store -->
+    <string name="tts_guide_option" translatable="false">%1$s · %2$s</string>
+    <string name="tts_store_play" translatable="false">Google Play</string>
+    <string name="tts_store_fdroid" translatable="false">F-Droid</string>
+</resources>

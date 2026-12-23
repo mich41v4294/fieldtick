@@ -18,7 +18,12 @@ import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AnnouncerState
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.TtsEngineInfo
+import app.fieldtick.audio.TtsInventory
+import app.fieldtick.audio.TtsVoiceProbe
 import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.audio.speech.StoreAvailability
+import app.fieldtick.audio.speech.VoiceGuide
+import app.fieldtick.audio.speech.VoiceSupport
 import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupInfo
@@ -60,6 +65,7 @@ import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.SetupStatus
 import app.fieldtick.settings.TtsEngineOption
+import app.fieldtick.settings.TtsGuidanceUi
 import app.fieldtick.settings.TtsLanguageOption
 import app.fieldtick.settings.TtsUiState
 import app.fieldtick.settings.WatchLinkStatus
@@ -67,7 +73,6 @@ import app.fieldtick.settings.WatchLinkUiState
 import app.fieldtick.ui.onboarding.AndroidSetupProbe
 import app.fieldtick.ui.onboarding.SetupChecks
 import app.fieldtick.ui.onboarding.SetupSnapshot
-import app.fieldtick.ui.onboarding.TtsCheck
 import app.fieldtick.wearbridge.AlarmMessage
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -131,6 +136,8 @@ class SettingsViewModel(
         val savedTarget: Target? = null,
         val engines: List<TtsEngineInfo> = emptyList(),
         val voices: Set<Locale> = emptySet(),
+        val ttsInventory: TtsInventory? = null,
+        val stores: StoreAvailability = StoreAvailability(play = true, fdroid = true),
         val pendingRestore: PendingRestoreUi = PendingRestoreUi.NONE,
         val pendingRestoreBlockedAt: Long? = null,
     )
@@ -162,6 +169,7 @@ class SettingsViewModel(
     /** Running share/save/restore; cancellable from the UI. */
     private var localTask: kotlinx.coroutines.Job? = null
     private var localTaskCancelled = false
+    private var ttsQueryJob: kotlinx.coroutines.Job? = null
     private var auditionStarted = false
 
     init {
@@ -236,9 +244,26 @@ class SettingsViewModel(
         combine(backupView, backupPrefsView) { v, p -> v to p },
         combine(offline, known) { m, k -> m to k },
     ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), (maps, knownDetector) ->
+        val wanted = wantedSpeechLanguage(settings.audio.ttsLanguageTag)
+        val guidance = VoiceGuide.resolve(
+            language = wanted,
+            engines = l.ttsInventory?.engines,
+            currentEngine = l.ttsInventory?.currentEngine ?: announcer?.enginePackage ?: engine,
+            stores = l.stores,
+            currentFailed = l.ttsInventory?.currentFailed ?: (announcer?.failed == true),
+        ).toUi()
         SettingsUiState(
             settings = settings,
-            tts = mapTts(announcer, l.engines, l.voices, engine, bits.audio, deps.canOpenRhVoice, deps.strings(R.string.ft_settings_tts_failed)),
+            tts = mapTts(
+                announcer = announcer,
+                engines = l.engines,
+                voices = l.voices,
+                selectedEngine = engine,
+                audio = bits.audio,
+                guidance = guidance,
+                failedText = deps.strings(R.string.ft_settings_tts_failed),
+                inventory = l.ttsInventory,
+            ),
             watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running),
             backup = mapBackup(
                 backup, deps.strings(R.string.ft_settings_google_account),
@@ -275,7 +300,14 @@ class SettingsViewModel(
         }
         refreshPendingRestore()
         probeWatch()
-        if (deps.tts != null && ttsPort?.state?.value?.ready == true) queryTts()
+        if (deps.tts != null && ttsPort?.state?.value?.let { it.ready || it.failed } == true) {
+            recheckTts()
+        } else if (deps.tts != null) {
+            viewModelScope.launch {
+                val s = withContext(deps.io) { runCatching { deps.stores() }.getOrNull() }
+                if (s != null) local.update { it.copy(stores = s) }
+            }
+        }
     }
 
     // ---- speech ------------------------------------------------------------------------------
@@ -283,17 +315,48 @@ class SettingsViewModel(
     private fun startTts() {
         viewModelScope.launch {
             val port = runCatching { ttsPort }.getOrNull() ?: return@launch
-            // engines() is empty until the engine has bound; re-query when it (re)binds or switches.
-            port.state.map { it.ready to it.enginePackage }.distinctUntilChanged().collect { (ready, _) -> if (ready) queryTts() }
+            // engines() is empty until the engine has bound; re-probe on (re)bind, switch, or bind failure.
+            port.state.map { Triple(it.ready, it.failed, it.enginePackage) }.distinctUntilChanged().collect { (ready, failed, _) ->
+                if (ready || failed) queryTts()
+            }
+        }
+    }
+
+    /** Re-checks installed engines, voices and store links (called on resume and by "Check again"). */
+    fun recheckTts() {
+        if (deps.tts == null) return
+        val port = runCatching { ttsPort }.getOrNull() ?: return
+        ttsQueryJob?.cancel()
+        ttsQueryJob = viewModelScope.launch {
+            if (port.state.value.ready) {
+                withContext(deps.io) { runCatching { port.refreshLanguage() } }
+            }
+            queryTtsLocked(port)
         }
     }
 
     private fun queryTts() {
-        val port = ttsPort ?: return
-        viewModelScope.launch {
-            val (engines, voices) = withContext(deps.io) { port.engines() to port.availableLanguages() }
-            local.update { it.copy(engines = engines, voices = voices) }
+        val port = runCatching { ttsPort }.getOrNull() ?: return
+        ttsQueryJob?.cancel()
+        ttsQueryJob = viewModelScope.launch { queryTtsLocked(port) }
+    }
+
+    private suspend fun queryTtsLocked(port: TtsPort) {
+        val st = port.state.value
+        val (engines, voices) = if (st.ready) {
+            withContext(deps.io) { port.engines() to port.availableLanguages() }
+        } else {
+            emptyList<TtsEngineInfo>() to emptySet()
         }
+        val stores = withContext(deps.io) { runCatching { deps.stores() }.getOrDefault(local.value.stores) }
+        val inventory = try {
+            withContext(deps.io) { port.inventory() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        local.update { it.copy(engines = engines, voices = voices, ttsInventory = inventory, stores = stores) }
     }
 
     fun selectTtsEngine(packageName: String?) {
@@ -689,8 +752,6 @@ class SettingsViewModel(
     }
 
     companion object {
-        const val RHVOICE_URL = "https://f-droid.org/packages/com.github.olga_yakovleva.rhvoice.android/"
-
         fun factory(app: FieldTickApp, destination: SettingsDestination): ViewModelProvider.Factory = viewModelFactory {
             initializer { SettingsViewModel(destination, androidDeps(app, destination)) }
         }
@@ -708,7 +769,7 @@ class SettingsViewModel(
                 detectorName = g::detectorName,
                 ttsEngine = g.uiPrefs.prefs.map { it.ttsEngine },
                 saveTtsEngine = { pkg -> g.uiPrefs.update { it.copy(ttsEngine = pkg) } },
-                tts = if (destination == SettingsDestination.SOUND) ({ AnnouncerTtsPort(g.audio.announcer()) }) else null,
+                tts = if (destination == SettingsDestination.SOUND) ({ AnnouncerTtsPort(g.audio.announcer(), TtsVoiceProbe(app)) }) else null,
                 // The direct Drive sync (OAuth) only exists in builds with a client ID; everyone else uses share / save / folder.
                 drive = if ((destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) && driveClientConfigured(app)) ({ g.drive }) else null,
                 pingWatch = { g.commands.pingWatch() },
@@ -733,7 +794,7 @@ class SettingsViewModel(
                 savedTarget = { app.savedTarget() },
                 offlineMaps = if (destination == SettingsDestination.MAP) offlineMapsSummary(app) else flowOf(null),
                 appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
-                canOpenRhVoice = canOpen(app, Intent(Intent.ACTION_VIEW, Uri.parse(RHVOICE_URL)).addCategory(Intent.CATEGORY_BROWSABLE)),
+                stores = { TtsLinks.stores(app) },
                 strings = app::getString,
             )
         }
@@ -750,9 +811,6 @@ class SettingsViewModel(
         internal fun driveClientConfigured(context: Context): Boolean = runCatching {
             DriveClientConfig.parse(DriveConfig.clientIdFromResources(context)) is DriveClientConfig.ParseResult.Valid
         }.getOrDefault(false)
-
-        private fun canOpen(context: Context, intent: Intent): Boolean =
-            runCatching { intent.resolveActivity(context.packageManager) != null }.getOrDefault(true)
     }
 }
 
@@ -778,7 +836,7 @@ internal fun openSetupItems(snapshot: SetupSnapshot, watch: WatchInfo, probe: Wa
         watchNodes = maxOf(watch.nodes.size, probe?.connectedNodes?.size ?: 0),
         watchReachable = watch.reachable || !probe?.appNodes.isNullOrEmpty(),
         watchPingAnswered = pingAnswered,
-        tts = TtsCheck.CHECKING,
+        ttsGuidance = TtsGuidanceUi.Checking,
     )
     return SetupChecks.compute(s).count { it.status == SetupStatus.NEEDS_ACTION || it.status == SetupStatus.RECOMMENDED }
 }
@@ -945,18 +1003,27 @@ internal fun mapTts(
     voices: Set<Locale>,
     selectedEngine: String?,
     audio: AudioInfo,
-    canOpenRhVoice: Boolean,
+    guidance: TtsGuidanceUi,
     failedText: String,
+    inventory: TtsInventory? = null,
     locale: Locale = Locale.getDefault(),
 ): TtsUiState {
     val ready = announcer?.ready ?: audio.ttsReady
     // The engine tried the requested language and fell back: its voice isn't usable even if listed.
     val failedLanguage = announcer?.takeIf { it.ready && it.languageFallback }?.requestedLanguageTag?.let(SpeechLanguage::forTag)
+    val currentVoices = inventory?.let { inv -> inv.engines.firstOrNull { it.packageName == inv.currentEngine } }
     val languages = if (!ready) emptyList() else SpeechLanguageTags.map { (lang, tag) ->
+        val support = currentVoices?.supportFor(lang)
+        val available = when {
+            lang == failedLanguage -> false
+            support != null && support != VoiceSupport.UNKNOWN -> support == VoiceSupport.READY
+            else -> voices.any { it.speaks(lang) }
+        }
         TtsLanguageOption(
             tag = tag,
             displayName = displayName(tag, locale),
-            available = lang != failedLanguage && voices.any { it.speaks(lang) },
+            available = available,
+            needsDownload = support == VoiceSupport.MISSING_DATA,
         )
     }
     val effective = announcer?.takeIf { it.ready }?.resolvedLanguage?.tag ?: audio.speechLanguage
@@ -965,8 +1032,7 @@ internal fun mapTts(
         engines = engines.map { TtsEngineOption(it.packageName, it.label) },
         selectedEngine = selectedEngine,
         languages = languages,
-        czechOrSlovakAvailable = languages.any { it.available && (it.tag.startsWith("cs") || it.tag.startsWith("sk")) },
-        canOpenRhVoice = canOpenRhVoice,
+        guidance = guidance,
         effectiveLanguage = displayName(effective, locale),
         error = if (announcer?.failed == true || (announcer == null && audio.ttsFailed)) failedText else null,
     )

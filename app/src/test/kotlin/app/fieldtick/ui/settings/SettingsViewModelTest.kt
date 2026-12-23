@@ -5,7 +5,12 @@ import android.net.Uri
 import app.fieldtick.R
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AnnouncerState
+import app.fieldtick.audio.TtsInventory
+import app.fieldtick.audio.speech.EngineVoices
+import app.fieldtick.audio.speech.KnownEngine
 import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.audio.speech.StoreAvailability
+import app.fieldtick.audio.speech.VoiceSupport
 import app.fieldtick.drive.DriveBackupInfo
 import app.fieldtick.drive.DriveBackupState
 import app.fieldtick.engine.DeviceInfo
@@ -32,6 +37,10 @@ import app.fieldtick.settings.FolderIssue
 import app.fieldtick.settings.LocalBackupTask
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.TtsGuidanceUi
+import app.fieldtick.settings.TtsInstallOptionUi
+import app.fieldtick.settings.TtsStore
+import app.fieldtick.settings.TtsVoiceLanguage
 import app.fieldtick.settings.WatchLinkStatus
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -97,6 +106,7 @@ class SettingsViewModelTest {
         watchTest: (suspend (app.fieldtick.wearbridge.AlarmMessage) -> Boolean)? = null,
         backupPrefs: MutableStateFlow<BackupPrefs>? = null,
         hasData: Boolean = true,
+        stores: () -> StoreAvailability = { StoreAvailability(play = true, fdroid = true) },
     ): SettingsViewModel {
         val vm = SettingsViewModel(
             destination,
@@ -122,6 +132,7 @@ class SettingsViewModelTest {
                 missingPermissions = { missing },
                 savedTarget = { saved },
                 appVersion = "0.1.0",
+                stores = stores,
                 strings = ::strings,
                 io = dispatcher,
             ),
@@ -512,7 +523,6 @@ class SettingsViewModelTest {
         val vm = vm(destination = SettingsDestination.SOUND, tts = tts)
         tts.state.value = AnnouncerState(ready = true, requestedLanguageTag = "cs-CZ", languageFallback = true)
         assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.available).isFalse()
-        assertThat(vm.ui.tts.czechOrSlovakAvailable).isFalse()
         assertThat(vm.ui.tts.effectiveLanguage).isEqualTo(displayName("en"))
     }
 
@@ -576,7 +586,7 @@ class SettingsViewModelTest {
         assertThat(vm.ui.tts.engines.single().label).isEqualTo("GrapheneOS Speech")
         assertThat(vm.ui.tts.languages.map { it.tag }).containsExactly("cs-CZ", "sk-SK", "en-US").inOrder()
         assertThat(vm.ui.tts.languages.first { it.tag == "en-US" }.available).isTrue()
-        assertThat(vm.ui.tts.czechOrSlovakAvailable).isFalse()
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.available).isFalse()
 
         // Install RHVoice, switch to it: lists are re-queried after the rebind.
         tts.engineList = tts.engineList + app.fieldtick.audio.TtsEngineInfo("com.github.olga_yakovleva.rhvoice.android", "RHVoice", false)
@@ -586,9 +596,118 @@ class SettingsViewModelTest {
         tts.state.value = AnnouncerState(ready = true, enginePackage = "com.github.olga_yakovleva.rhvoice.android", resolvedLanguage = SpeechLanguage.CS)
         assertThat(vm.ui.tts.selectedEngine).isEqualTo("com.github.olga_yakovleva.rhvoice.android")
         assertThat(vm.ui.tts.engines).hasSize(2)
-        assertThat(vm.ui.tts.czechOrSlovakAvailable).isTrue()
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.available).isTrue()
         assertThat(vm.currentTtsEnginePackage(null)).isEqualTo("org.grapheneos.tts")
         assertThat(vm.currentTtsEnginePackage("x")).isEqualTo("x")
+    }
+
+    @Test fun ttsGuidanceCoversPixelGrapheneRhvoiceAndSamsungAndRefreshesOnResume() = runTest(dispatcher) {
+        val csSettings = settings.value.copy(audio = settings.value.audio.copy(ttsLanguageTag = "cs-CZ"))
+        settings.value = csSettings
+        val googleMissing = EngineVoices(
+            KnownEngine.GOOGLE.packageName, "Speech Services by Google",
+            mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.MISSING_DATA, SpeechLanguage.SK to VoiceSupport.MISSING_DATA),
+        )
+        val googleReady = googleMissing.copy(
+            support = mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.READY, SpeechLanguage.SK to VoiceSupport.MISSING_DATA),
+        )
+        val graphene = EngineVoices(
+            "app.grapheneos.speechservices", "GrapheneOS Speech Services",
+            mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.NOT_SUPPORTED, SpeechLanguage.SK to VoiceSupport.NOT_SUPPORTED),
+        )
+        val rhvoice = EngineVoices(
+            KnownEngine.RHVOICE.packageName, "RHVoice",
+            mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.READY, SpeechLanguage.SK to VoiceSupport.NOT_SUPPORTED),
+        )
+        val samsung = EngineVoices(
+            "com.samsung.SMT", "Samsung text-to-speech engine",
+            mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.MISSING_DATA, SpeechLanguage.SK to VoiceSupport.NOT_SUPPORTED),
+        )
+
+        val tts = FakeTts()
+        var stores = StoreAvailability(play = true, fdroid = true)
+        val vm = vm(destination = SettingsDestination.SOUND, tts = tts, stores = { stores })
+        assertThat(vm.ui.tts.guidance).isEqualTo(TtsGuidanceUi.Checking)
+
+        // Stock Pixel / Google TTS missing Czech voice data -> Download + needsDownload flag on language picker.
+        tts.inventoryResult = TtsInventory(listOf(googleMissing), googleMissing.packageName)
+        tts.state.value = AnnouncerState(ready = true, enginePackage = googleMissing.packageName)
+        advanceUntilIdle()
+        assertThat(vm.ui.tts.guidance).isEqualTo(
+            TtsGuidanceUi.Download(TtsVoiceLanguage.CS, "Speech Services by Google", KnownEngine.GOOGLE.packageName),
+        )
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.needsDownload).isTrue()
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.available).isFalse()
+
+        // Returning from voice download refreshes the engine language and promotes to Ready.
+        tts.inventoryResult = TtsInventory(listOf(googleReady), googleReady.packageName)
+        vm.refreshOnResume()
+        advanceUntilIdle()
+        assertThat(tts.languageRefreshes).isAtLeast(1)
+        assertThat(vm.ui.tts.guidance).isEqualTo(TtsGuidanceUi.Ready(TtsVoiceLanguage.CS, "Speech Services by Google"))
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.available).isTrue()
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.needsDownload).isFalse()
+
+        // GrapheneOS without Play Store: only F-Droid options.
+        stores = StoreAvailability(play = false, fdroid = true)
+        tts.inventoryResult = TtsInventory(listOf(graphene), graphene.packageName)
+        vm.recheckTts()
+        advanceUntilIdle()
+        assertThat(vm.ui.tts.guidance).isEqualTo(
+            TtsGuidanceUi.InstallEngine(
+                TtsVoiceLanguage.CS,
+                installed = listOf("GrapheneOS Speech Services"),
+                options = listOf(
+                    TtsInstallOptionUi(KnownEngine.RHVOICE.packageName, "RHVoice", TtsStore.F_DROID),
+                    TtsInstallOptionUi(KnownEngine.ESPEAK_NG.packageName, "eSpeak NG", TtsStore.F_DROID),
+                ),
+            ),
+        )
+
+        // GrapheneOS with sandboxed Play Store and Google TTS installed -> SwitchEngine.
+        stores = StoreAvailability(play = true, fdroid = true)
+        tts.inventoryResult = TtsInventory(listOf(graphene, googleReady), graphene.packageName)
+        vm.recheckTts()
+        advanceUntilIdle()
+        assertThat(vm.ui.tts.guidance).isInstanceOf(TtsGuidanceUi.SwitchEngine::class.java)
+        val switch = vm.ui.tts.guidance as TtsGuidanceUi.SwitchEngine
+        assertThat(switch.candidate.packageName).isEqualTo(KnownEngine.GOOGLE.packageName)
+        assertThat(switch.candidateReady).isTrue()
+
+        // GrapheneOS + RHVoice ready -> offers one-tap switch to RHVoice.
+        tts.inventoryResult = TtsInventory(listOf(graphene, rhvoice), graphene.packageName)
+        vm.recheckTts()
+        advanceUntilIdle()
+        assertThat((vm.ui.tts.guidance as TtsGuidanceUi.SwitchEngine).candidate.packageName).isEqualTo(KnownEngine.RHVOICE.packageName)
+
+        // Samsung TTS with Czech downloadable -> Download; Slovak unsupported -> InstallEngine with Google Play first.
+        tts.inventoryResult = TtsInventory(listOf(samsung), samsung.packageName)
+        vm.recheckTts()
+        advanceUntilIdle()
+        assertThat(vm.ui.tts.guidance).isEqualTo(TtsGuidanceUi.Download(TtsVoiceLanguage.CS, samsung.label, samsung.packageName))
+
+        settings.value = csSettings.copy(audio = csSettings.audio.copy(ttsLanguageTag = "sk-SK"))
+        advanceUntilIdle()
+        val skInstall = vm.ui.tts.guidance as TtsGuidanceUi.InstallEngine
+        assertThat(skInstall.language).isEqualTo(TtsVoiceLanguage.SK)
+        assertThat(skInstall.options.first()).isEqualTo(TtsInstallOptionUi(KnownEngine.GOOGLE.packageName, "Speech Services by Google", TtsStore.PLAY))
+    }
+
+    @Test fun ttsFailureStillProbesOtherInstalledEngines() = runTest(dispatcher) {
+        val rhvoice = EngineVoices(
+            KnownEngine.RHVOICE.packageName, "RHVoice",
+            mapOf(SpeechLanguage.EN to VoiceSupport.READY, SpeechLanguage.CS to VoiceSupport.READY, SpeechLanguage.SK to VoiceSupport.READY),
+        )
+        val tts = FakeTts().apply {
+            inventoryResult = TtsInventory(listOf(rhvoice), "broken.engine", currentFailed = true)
+        }
+        settings.value = settings.value.copy(audio = settings.value.audio.copy(ttsLanguageTag = "cs-CZ"))
+        val vm = vm(destination = SettingsDestination.SOUND, tts = tts)
+        tts.state.value = AnnouncerState(failed = true, enginePackage = "broken.engine")
+        advanceUntilIdle()
+        assertThat(vm.ui.tts.error).isEqualTo("TTS failed")
+        assertThat(vm.ui.tts.guidance).isInstanceOf(TtsGuidanceUi.SwitchEngine::class.java)
+        assertThat((vm.ui.tts.guidance as TtsGuidanceUi.SwitchEngine).candidate.packageName).isEqualTo(KnownEngine.RHVOICE.packageName)
     }
 
     @Test fun ttsFailureIsReported() = runTest(dispatcher) {

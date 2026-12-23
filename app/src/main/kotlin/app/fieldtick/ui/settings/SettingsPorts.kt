@@ -14,6 +14,9 @@ import app.fieldtick.backup.ShareableBackup
 import app.fieldtick.audio.Announcer
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.TtsEngineInfo
+import app.fieldtick.audio.TtsInventory
+import app.fieldtick.audio.TtsVoiceProbe
+import app.fieldtick.audio.speech.StoreAvailability
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.drive.DriveBackup
@@ -49,6 +52,10 @@ interface TtsPort {
     fun engines(): List<TtsEngineInfo>
     /** Locales the current engine has voice data for; empty until ready. */
     fun availableLanguages(): Set<Locale>
+    /** Re-applies the requested language (e.g. after returning from voice downloads). */
+    fun refreshLanguage() {}
+    /** Probes every installed speech engine for what it can speak; null if unavailable. */
+    suspend fun inventory(): TtsInventory? = null
 }
 
 /** Sound previews ("auditions") through the audio outputs. */
@@ -149,11 +156,12 @@ class SettingsDeps(
     val savedTarget: () -> Target? = { null },
     val offlineMaps: Flow<OfflineMapsSummary?> = emptyFlow(),
     val appVersion: String = "",
-    val canOpenRhVoice: Boolean = true,
     /** The last connected detector and its capabilities (Settings availability while disconnected). */
     val knownDetector: Flow<app.fieldtick.prefs.KnownDetector?> = kotlinx.coroutines.flow.flowOf(null),
     /** UI name of a connected detector (driver name + model). */
     val detectorName: (app.fieldtick.engine.DeviceInfo) -> String = { it.model },
+    /** Which stores this device can open for speech engine install suggestions. */
+    val stores: () -> StoreAvailability = { StoreAvailability(play = true, fdroid = true) },
     /** String lookup for the few texts that end up inside [app.fieldtick.settings.SettingsUiState]. */
     val strings: (Int) -> String = { "" },
     val io: CoroutineDispatcher = Dispatchers.IO,
@@ -163,10 +171,15 @@ class SettingsDeps(
 // Android implementations
 // ---------------------------------------------------------------------------------------------
 
-internal class AnnouncerTtsPort(private val announcer: Announcer) : TtsPort {
+internal class AnnouncerTtsPort(
+    private val announcer: Announcer,
+    private val probe: TtsVoiceProbe,
+) : TtsPort {
     override val state: StateFlow<AnnouncerState> get() = announcer.state
     override fun engines(): List<TtsEngineInfo> = runCatching { announcer.engines() }.getOrDefault(emptyList())
     override fun availableLanguages(): Set<Locale> = runCatching { announcer.availableLanguages() }.getOrDefault(emptySet())
+    override fun refreshLanguage() { runCatching { announcer.refreshLanguage() } }
+    override suspend fun inventory(): TtsInventory? = runCatching { probe.inventory(announcer) }.getOrNull()
 }
 
 internal class AudioAuditions(private val audio: AndroidAudioPort) : AuditionPort {

@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -175,10 +177,22 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
         verticalAlignment = Alignment.Top,
         supportingContent = {
             Column {
-                Text(s.detail ?: setupDescription(s.item))
-                if (s.status != SetupStatus.OK) {
-                    Spacer(Modifier.size(8.dp))
-                    FilledTonalButton(onClick = { actions.onFix(s.item) }) { Text(setupFixLabel(s.item)) }
+                val tts = s.tts
+                if (tts != null) {
+                    // Same text and buttons as Settings › Sound.
+                    Text(TtsGuidanceText.full(tts, guidanceResources()))
+                    if (TtsGuidanceText.needsAction(tts)) {
+                        Spacer(Modifier.size(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TtsGuidanceButtons(tts, actions, tonal = true)
+                        }
+                    }
+                } else {
+                    Text(s.detail ?: setupDescription(s.item))
+                    if (s.status != SetupStatus.OK) {
+                        Spacer(Modifier.size(8.dp))
+                        FilledTonalButton(onClick = { actions.onFix(s.item) }) { Text(setupFixLabel(s.item)) }
+                    }
                 }
             }
         },

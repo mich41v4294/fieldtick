@@ -44,6 +44,8 @@ import app.fieldtick.model.SoundMode
 import app.fieldtick.settings.AboutActions
 import app.fieldtick.settings.AboutUiState
 import app.fieldtick.settings.SettingsActions
+import app.fieldtick.settings.TtsGuidanceUi
+import app.fieldtick.settings.TtsInstallOptionUi
 import app.fieldtick.settings.FolderBackupUi
 import app.fieldtick.backup.BackupNaming
 import app.fieldtick.backup.BackupShare
@@ -155,17 +157,24 @@ fun SettingsRoute(
             override fun onAuditionSound(mode: SoundMode) = vm.auditionSound(mode)
             override fun onTestVoice() = vm.testVoice()
             override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
-            override fun onOpenRhVoice() = launch(Intent(Intent.ACTION_VIEW, Uri.parse(SettingsViewModel.RHVOICE_URL)))
             override fun onOpenSystemTtsSettings() {
-                if (!context.startSafely(Intent(TTS_SETTINGS_ACTION))) launch(Intent(Settings.ACTION_SETTINGS))
+                if (!TtsLinks.openTtsSettings(context)) vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
             }
 
             override fun onInstallTtsVoice(languageTag: String) {
-                val pkg = vm.currentTtsEnginePackage(current?.tts?.selectedEngine)
-                val install = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply { if (pkg != null) setPackage(pkg) }
-                // Engines that don't offer the install activity: the system TTS screen has the voice downloads.
-                if (!context.startSafely(install)) onOpenSystemTtsSettings()
+                val pkg = (current?.tts?.guidance as? TtsGuidanceUi.Download)?.enginePackage
+                    ?: vm.currentTtsEnginePackage(current?.tts?.selectedEngine)
+                // Engines without the install activity: the system TTS screen has the voice downloads.
+                if (!TtsLinks.installVoice(context, pkg)) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
             }
+
+            override fun onInstallTtsEngine(option: TtsInstallOptionUi) {
+                if (!TtsLinks.openStore(context, option)) vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+            }
+
+            override fun onRecheckTts() = vm.recheckTts()
 
             override fun onPingWatch() = vm.pingWatch()
             override fun onInstallWatchApp() {
@@ -299,7 +308,6 @@ internal fun aboutState(context: Context): AboutUiState {
     )
 }
 
-private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
 private const val RESTART_GRACE_MS = 1_500L
 private const val RESTART_STOP_TIMEOUT_MS = 8_000L
 

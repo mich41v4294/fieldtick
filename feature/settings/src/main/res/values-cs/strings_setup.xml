@@ -39,7 +39,7 @@
     <string name="setup_watch_app">Aplikace pro hodinky</string>
     <string name="setup_watch_app_desc">Nainstalujte FieldTick do hodinek a jednou je pingněte, ať ověříte spojení.</string>
     <string name="setup_tts">Jazyk hlášení</string>
-    <string name="setup_tts_desc">Zkontrolujte, že hlášení zní ve vašem jazyce. Čeština a slovenština potřebují hlasový modul RHVoice.</string>
+    <string name="setup_tts_desc">Zkontrolujte, že hlášení zní ve vašem jazyce.</string>
 
     <string name="safety_title">Než vyrazíte</string>
     <string name="safety_intro">FieldTick vám pomáhá hledat a měřit radioaktivní minerály. Přečtěte si to prosím aspoň jednou.</string>

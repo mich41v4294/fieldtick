@@ -97,6 +97,54 @@ data class TtsLanguageOption(
     val needsDownload: Boolean = false,
 )
 
+/** Phrase languages FieldTick speaks. */
+enum class TtsVoiceLanguage(val tag: String) { EN("en"), CS("cs"), SK("sk") }
+
+/** Where a suggested speech engine is installed from. */
+enum class TtsStore { PLAY, F_DROID }
+
+/** "Install [name] from [store]". */
+@Immutable
+data class TtsInstallOptionUi(val packageName: String, val name: String, val store: TtsStore)
+
+/**
+ * Speech-language guidance, computed from what the installed engines report (never a fixed engine list). Settings ›
+ * Sound and the setup checklist render the same value.
+ */
+@Immutable
+sealed interface TtsGuidanceUi {
+    /** Engines not asked yet. */
+    data object Checking : TtsGuidanceUi
+
+    /** [engineLabel] (the engine in use) speaks [language]. */
+    data class Ready(val language: TtsVoiceLanguage, val engineLabel: String) : TtsGuidanceUi
+
+    /** The engine in use knows [language], but its voice isn't downloaded. */
+    data class Download(val language: TtsVoiceLanguage, val engineLabel: String, val enginePackage: String) : TtsGuidanceUi
+
+    /**
+     * Another installed engine ([candidate]) has [language] ([candidateReady]) or offers it as a download.
+     * [currentCanDownload]: downloading the voice in the engine in use ([currentLabel]) is an option too.
+     */
+    data class SwitchEngine(
+        val language: TtsVoiceLanguage,
+        val candidate: TtsEngineOption,
+        val candidateReady: Boolean,
+        val currentLabel: String?,
+        val currentCanDownload: Boolean,
+    ) : TtsGuidanceUi
+
+    /** No installed engine has [language]. [installed] = labels of the engines checked (empty = none installed). */
+    data class InstallEngine(
+        val language: TtsVoiceLanguage,
+        val installed: List<String>,
+        val options: List<TtsInstallOptionUi>,
+    ) : TtsGuidanceUi
+
+    /** The engines didn't answer. */
+    data class Unknown(val language: TtsVoiceLanguage) : TtsGuidanceUi
+}
+
 @Immutable
 data class TtsUiState(
     val ready: Boolean = false,
@@ -104,10 +152,8 @@ data class TtsUiState(
     /** Package of the engine currently used, null = system default. */
     val selectedEngine: String? = null,
     val languages: List<TtsLanguageOption> = emptyList(),
-    /** Whether Czech or Slovak speech works with the current engine. */
-    val czechOrSlovakAvailable: Boolean = false,
-    /** Whether the F-Droid client (or a browser) can open the RHVoice page; hides the hint button if false. */
-    val canOpenRhVoice: Boolean = true,
+    /** What to do so that the wanted speech language is spoken (from the engines actually installed). */
+    val guidance: TtsGuidanceUi = TtsGuidanceUi.Checking,
     /** Language actually used when [AudioConfig.ttsLanguageTag] is unavailable (fallback). */
     val effectiveLanguage: String? = null,
     val error: String? = null,
@@ -501,7 +547,13 @@ enum class SetupStatus {
 }
 
 @Immutable
-data class SetupItemState(val item: SetupItem, val status: SetupStatus, val detail: String? = null)
+data class SetupItemState(
+    val item: SetupItem,
+    val status: SetupStatus,
+    val detail: String? = null,
+    /** [SetupItem.TTS_LANGUAGE] only: rendered like Settings › Sound (text and buttons). */
+    val tts: TtsGuidanceUi? = null,
+)
 
 @Immutable
 data class PermissionsUiState(

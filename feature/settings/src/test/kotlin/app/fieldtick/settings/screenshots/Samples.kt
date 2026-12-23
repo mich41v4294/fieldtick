@@ -39,8 +39,12 @@ import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.SetupItemState
 import app.fieldtick.settings.SetupStatus
 import app.fieldtick.settings.TtsEngineOption
+import app.fieldtick.settings.TtsGuidanceUi
+import app.fieldtick.settings.TtsInstallOptionUi
 import app.fieldtick.settings.TtsLanguageOption
+import app.fieldtick.settings.TtsStore
 import app.fieldtick.settings.TtsUiState
+import app.fieldtick.settings.TtsVoiceLanguage
 import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.settings.WatchLinkUiState
 import app.fieldtick.settings.logic.DeviceSignal
@@ -49,6 +53,16 @@ import app.fieldtick.settings.logic.DeviceSignal
 object Samples {
     private const val MIN = 60_000L
     private const val HOUR = 60 * MIN
+
+    val ttsGuidanceSample = TtsGuidanceUi.InstallEngine(
+        language = TtsVoiceLanguage.CS,
+        installed = listOf("GrapheneOS Speech Services"),
+        options = listOf(
+            TtsInstallOptionUi("com.google.android.tts", "Speech Services by Google", TtsStore.PLAY),
+            TtsInstallOptionUi("com.github.olga_yakovleva.rhvoice.android", "RHVoice", TtsStore.F_DROID),
+            TtsInstallOptionUi("com.reecedunn.espeak", "eSpeak NG", TtsStore.F_DROID),
+        ),
+    )
 
     val tts = TtsUiState(
         ready = true,
@@ -62,7 +76,7 @@ object Samples {
             TtsLanguageOption("cs-CZ", "Čeština (Česko)", available = false),
             TtsLanguageOption("sk-SK", "Slovenčina (Slovensko)", available = false),
         ),
-        czechOrSlovakAvailable = false,
+        guidance = ttsGuidanceSample,
         effectiveLanguage = "English",
     )
 
@@ -283,7 +297,7 @@ object Samples {
             SetupItemState(SetupItem.LIVE_UPDATES, SetupStatus.RECOMMENDED),
             SetupItemState(SetupItem.WATCH_FULL_SCREEN_ALARMS, SetupStatus.UNKNOWN),
             SetupItemState(SetupItem.WATCH_APP, SetupStatus.OK),
-            SetupItemState(SetupItem.TTS_LANGUAGE, SetupStatus.NEEDS_ACTION),
+            SetupItemState(SetupItem.TTS_LANGUAGE, SetupStatus.RECOMMENDED, tts = ttsGuidanceSample),
         ),
     )
 

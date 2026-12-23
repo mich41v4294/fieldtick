@@ -102,6 +102,7 @@ class LiveScreenshotTest {
     @Test fun sunlightDark() = shoot("live_sunlight_dark", LiveSamples.calm(DisplayConfig(sunlightMode = true)), dark = true)
     @Test fun glove() = shoot("live_glove", LiveSamples.notice(DisplayConfig(gloveMode = true)))
     @Test fun landscape() = shoot("live_landscape", LiveSamples.notice(), qualifiers = "w880dp-h400dp-land-xxhdpi")
+    @Test fun landscapeCalm() = shoot("live_landscape_calm", LiveSamples.calm(), qualifiers = "w880dp-h400dp-land-xxhdpi")
     @Test fun landscapeLost() = shoot("live_landscape_lost", LiveSamples.connectionLost(), qualifiers = "w880dp-h400dp-land-xxhdpi", dark = true)
     @Test fun tablet() = shoot("live_tablet", LiveSamples.danger(), qualifiers = "w840dp-h900dp-xhdpi")
     @Test fun fontScale150() = shoot("live_font_150", LiveSamples.notice(), fontScale = 1.5f, qualifiers = "w360dp-h780dp-xxhdpi")

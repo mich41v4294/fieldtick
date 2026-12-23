@@ -210,6 +210,14 @@ class LiveViewModelTest {
             assertThat(current(vm).watch).isEqualTo(WatchLinkUi.NONE)
             survey.update { it.copy(watch = app.fieldtick.engine.WatchInfo(nodes = listOf("watch"), reachable = false)) }
             assertThat(current(vm).watch).isEqualTo(WatchLinkUi.PROBLEM)
+            // An expected watch lost mid-survey (gone from the node list) must stay red, never "No watch".
+            survey.update {
+                it.copy(
+                    watch = app.fieldtick.engine.WatchInfo(nodes = emptyList(), reachable = false),
+                    health = app.fieldtick.engine.HealthInfo(watch = app.fieldtick.engine.WatchProblem.NOT_CONNECTED),
+                )
+            }
+            assertThat(current(vm).watch).isEqualTo(WatchLinkUi.PROBLEM)
         }
     }
 

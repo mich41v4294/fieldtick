@@ -155,7 +155,9 @@ object LiveMapping {
             ),
             watch = when {
                 s.watch.reachable -> WatchLinkUi.CONNECTED
-                // Nothing paired: the send "error" is just "no nodes" — neutral, not a red problem.
+                // An expected watch that stopped receiving (it may have dropped off the node list) is a problem.
+                s.health.watch != null -> WatchLinkUi.PROBLEM
+                // Nothing paired and none expected: the send "error" is just "no nodes" — neutral, not red.
                 s.watch.nodes.isEmpty() -> WatchLinkUi.NONE
                 s.watch.lastError != null || running -> WatchLinkUi.PROBLEM
                 else -> WatchLinkUi.NOT_CONNECTED

@@ -81,4 +81,17 @@ class ResourceEngineTextsTest {
         val name = app.fieldtick.ui.records.SpectrumSeriesFactory.defaultName(labels, wall, java.time.ZoneOffset.UTC)
         assertThat(name).isEqualTo("Spektrum 23. 12. 14:05")
     }
+
+    @Test
+    @Config(qualifiers = "sk")
+    fun slovakSnapshotNamesAreNumericToo() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val labels = SpectrumLabels(
+            snapshotPrefix = ctx.getString(app.fieldtick.R.string.rec_spectrum_prefix),
+            locale = Locale.forLanguageTag("sk"),
+            datePattern = ctx.getString(app.fieldtick.R.string.rec_spectrum_name_pattern),
+        )
+        val wall = java.time.ZonedDateTime.of(2026, 12, 23, 15, 49, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertThat(app.fieldtick.ui.records.SpectrumSeriesFactory.defaultName(labels, wall, java.time.ZoneOffset.UTC)).isEqualTo("Spektrum 23. 12. 15:49")
+    }
 }

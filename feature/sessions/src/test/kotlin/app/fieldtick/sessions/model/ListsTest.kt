@@ -20,6 +20,9 @@ class ListsTest {
         val noBg = f.copy(rock = FakeData.rockNoBg)
         assertThat(noBg.headlineDoseRate).isEqualTo(FakeData.rockNoBg.contactMicroSvH)
         assertThat(noBg.headlineRatio).isNull()
+        // A dud at background: net 0 ± noise is never headlined as negative.
+        val dud = f.copy(rock = f.rock!!.copy(netMicroSvH = -0.02))
+        assertThat(dud.headlineDoseRate).isEqualTo(0.0)
         // No rock: the peak.
         val plain = f.copy(rock = null)
         assertThat(plain.headlineDoseRate).isEqualTo(2.35)

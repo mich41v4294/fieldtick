@@ -159,9 +159,11 @@ data class FindItem(
 
     /**
      * The headline dose rate: with a rock measurement linked, its result (net at contact, or the contact reading
-     * when no background was known) rather than the peak seen while it was measured; else the peak.
+     * when no background was known) rather than the peak seen while it was measured; else the peak. A rock at
+     * background has a net of 0 ± noise: never shown below 0.
      */
-    val headlineDoseRate: Double get() = rock?.let { if (it.backgroundKnown) it.netMicroSvH else it.contactMicroSvH } ?: peakDoseRate
+    val headlineDoseRate: Double
+        get() = rock?.let { if (it.backgroundKnown) it.netMicroSvH.coerceAtLeast(0.0) else it.contactMicroSvH } ?: peakDoseRate
 
     /** × background matching [headlineDoseRate] (the rock's ratio when a rock is linked). */
     val headlineRatio: Double? get() = if (rock != null) rock.ratio else ratio

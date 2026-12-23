@@ -1,5 +1,6 @@
 package app.fieldtick.data
 
+import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.room.withTransaction
 import app.fieldtick.data.db.FieldTickDatabase
@@ -100,6 +101,7 @@ class SessionRecorder internal constructor(
     private val track = TrackBuilder(config.track)
     private var prev: Sample? = null
     private var s = SessionStats()
+    private var retryAtNanos = 0L
 
     private val ticker: Job = scope.launch(io) {
         while (isActive) {
@@ -123,13 +125,13 @@ class SessionRecorder internal constructor(
                     }
                     Cmd.Tick -> if (samples.isNotEmpty() || events.isNotEmpty()) flushBuffered()
                     is Cmd.Flush -> {
-                        flushBuffered()
+                        flushBuffered(force = true)
                         cmd.done.complete(Unit)
                     }
                     is Cmd.Finish -> {
                         withContext(NonCancellable) {
-                            flushBuffered()
-                            if (samples.isNotEmpty() || events.isNotEmpty()) flushBuffered() // one retry
+                            flushBuffered(force = true)
+                            if (samples.isNotEmpty() || events.isNotEmpty()) flushBuffered(force = true) // one retry
                             val end = cmd.endWallMs ?: s.lastSampleWallMs ?: nowWallMs()
                             runCatchingDb { db.sessionDao().setEnd(sessionId, end) }
                         }
@@ -225,12 +227,14 @@ class SessionRecorder internal constructor(
         }
     }
 
-    private suspend fun flushBuffered() {
+    private suspend fun flushBuffered(force: Boolean = false) {
         if (samples.isEmpty() && events.isEmpty() && s.flushedSamples == s.sampleCount) return
+        // While failing, back off instead of retrying on every append/tick.
+        if (!force && s.flushFailures > 0 && System.nanoTime() < retryAtNanos) return
         val rows = ArrayList(samples)
         val evs = ArrayList(events)
         val stats = s
-        val ok = runCatchingDb {
+        val error = tryDb {
             db.withTransaction {
                 if (rows.isNotEmpty()) db.sampleDao().insertAll(rows)
                 if (evs.isNotEmpty()) db.eventDao().insertAll(evs)
@@ -240,53 +244,75 @@ class SessionRecorder internal constructor(
                 )
             }
         }
-        if (ok) {
+        if (error == null) {
             samples.subList(0, rows.size).clear()
             events.subList(0, evs.size).clear()
+            if (s.flushFailures > 0) Log.i(TAG, "Session $sessionId: DB writes recovered after ${s.flushFailures} failures")
             s = s.copy(flushedSamples = s.flushedSamples + rows.size, flushFailures = 0)
         } else {
-            s = s.copy(flushFailures = s.flushFailures + 1)
-            // Repeated failure: salvage row by row so one poisoned row cannot block the session forever.
-            if (s.flushFailures >= 2) salvageRowByRow()
+            val failures = s.flushFailures + 1
+            s = s.copy(flushFailures = failures)
+            if (failures == 1 || failures % 20 == 0) Log.e(TAG, "Session $sessionId: flush failed ($failures×), ${samples.size} rows buffered", error)
+            val backoffMs = minOf(config.flushIntervalMs shl minOf(failures, 5), MAX_BACKOFF_MS)
+            retryAtNanos = System.nanoTime() + backoffMs * 1_000_000
+            // Only a constraint violation means "some row is unwritable"; anything else (disk full, I/O)
+            // is systemic and everything stays buffered for the next attempt.
+            if (error.isConstraintViolation()) salvageRowByRow()
         }
         _stats.value = s
     }
 
     /**
-     * Called after repeated batch failures. Inserts rows one by one; if *some* succeed the failing ones
-     * are poisoned (e.g. constraint violations) and are dropped. If none succeed the failure is systemic
-     * (disk full, locked DB) and everything stays buffered for the next attempt.
+     * After a constraint violation: inserts rows one by one and drops only those that violate a
+     * constraint. Stops (keeping the rest buffered) at the first non-constraint error.
      */
     private suspend fun salvageRowByRow() {
-        val failedRows = ArrayList<SamplePoint>()
         var written = 0
-        for (row in samples) {
-            if (runCatchingDb { db.sampleDao().insertAll(listOf(row)) }) written++ else failedRows += row
+        var dropped = 0
+        val sampleIt = samples.iterator()
+        while (sampleIt.hasNext()) {
+            val e = tryDb { db.sampleDao().insertAll(listOf(sampleIt.next())) }
+            when {
+                e == null -> { written++; sampleIt.remove() }
+                e.isConstraintViolation() -> { dropped++; sampleIt.remove() }
+                else -> break
+            }
         }
-        val failedEvents = ArrayList<SessionEvent>()
-        var writtenEvents = 0
-        for (ev in events) if (runCatchingDb { db.eventDao().insertAll(listOf(ev)) }) writtenEvents++ else failedEvents += ev
-        if (written == 0 && writtenEvents == 0) return // systemic: nothing was written, keep everything
-        val dropped = failedRows.size + failedEvents.size
-        samples.clear()
-        events.clear()
+        val eventIt = events.iterator()
+        while (eventIt.hasNext()) {
+            val e = tryDb { db.eventDao().insertAll(listOf(eventIt.next())) }
+            when {
+                e == null -> eventIt.remove()
+                e.isConstraintViolation() -> { dropped++; eventIt.remove() }
+                else -> break
+            }
+        }
         val st = s.copy(flushedSamples = s.flushedSamples + written, droppedInvalid = s.droppedInvalid + dropped)
-        val statsOk = runCatchingDb {
+        val statsErr = tryDb {
             db.sessionDao().updateStats(sessionId, st.maxDoseRate, st.maxCps, st.sessionDoseMicroSv, st.distanceM, st.flushedSamples)
         }
-        s = st.copy(flushFailures = if (statsOk) 0 else st.flushFailures)
-        Log.w(TAG, "Session $sessionId: salvaged $written rows, dropped $dropped poisoned rows")
+        s = if (statsErr == null && samples.isEmpty() && events.isEmpty()) st.copy(flushFailures = 0) else st
+        Log.w(TAG, "Session $sessionId: salvaged $written rows, dropped $dropped unwritable rows")
     }
 
-    private suspend fun runCatchingDb(block: suspend () -> Unit): Boolean = try {
+    /** Runs a DB block on [io]; returns the exception instead of throwing (cancellation still propagates). */
+    private suspend fun tryDb(block: suspend () -> Unit): Exception? = try {
         withContext(io) { block() }
-        true
+        null
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e(TAG, "Session $sessionId: DB write failed", e)
-        false
+        e
     }
+
+    private suspend fun runCatchingDb(block: suspend () -> Unit): Boolean {
+        val e = tryDb(block) ?: return true
+        Log.e(TAG, "Session $sessionId: DB write failed", e)
+        return false
+    }
+
+    private fun Throwable.isConstraintViolation(): Boolean =
+        generateSequence(this) { it.cause }.take(8).any { it is SQLiteConstraintException }
 
     private fun close() {
         if (!isClosed) {
@@ -310,5 +336,6 @@ class SessionRecorder internal constructor(
 
     private companion object {
         const val TAG = "SessionRecorder"
+        const val MAX_BACKOFF_MS = 30_000L
     }
 }

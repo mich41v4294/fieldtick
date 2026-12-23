@@ -185,4 +185,35 @@ class SessionRecorderTest {
             assertThat((to - from) / b).isLessThan(n.toLong())
         }
     }
+
+    @Test fun systemicWriteFailureKeepsRowsBufferedWithBackoffAndRecovers() = runBlocking<Unit> {
+        g.close()
+        g = TestGraph(recorderConfig = RecorderConfig(flushIntervalMs = 20, flushBatchSize = 5))
+        val rec = start()
+        g.db.openHelper.writableDatabase.execSQL("PRAGMA query_only = 1") // every write now fails (not a constraint)
+        repeat(200) { rec.append(sample(it * 0.5), null) }
+        eventually { rec.stats.value.flushFailures >= 2 }
+        Thread.sleep(300)
+        val failures = rec.stats.value.flushFailures
+        assertThat(failures).isLessThan(15) // backoff, not one attempt per append/tick
+        assertThat(rec.stats.value.droppedInvalid).isEqualTo(0)
+        assertThat(g.db.sampleDao().count(rec.sessionId)).isEqualTo(0)
+        g.db.openHelper.writableDatabase.execSQL("PRAGMA query_only = 0")
+        rec.finish()
+        assertThat(g.db.sampleDao().count(rec.sessionId)).isEqualTo(200)
+        assertThat(rec.stats.value.droppedInvalid).isEqualTo(0)
+    }
+
+    @Test fun constraintViolationsAreDroppedNotRetriedForever() = runBlocking<Unit> {
+        g.close()
+        g = TestGraph(recorderConfig = RecorderConfig(flushIntervalMs = 20, flushBatchSize = 5))
+        val rec = start()
+        rec.append(sample(0.0), null)
+        rec.flush()
+        g.db.sessionDao().delete(rec.sessionId) // FK now fails for every further row
+        repeat(20) { rec.append(sample(1.0 + it), null) }
+        eventually { rec.stats.value.droppedInvalid == 20 }
+        rec.finish()
+        assertThat(rec.isClosed).isTrue()
+    }
 }

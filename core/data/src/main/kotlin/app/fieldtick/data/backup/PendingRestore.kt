@@ -100,11 +100,12 @@ object PendingRestore {
     /** Moves any original files still in [old] back into place. */
     private fun rollback(dbFile: File, photosDir: File, old: File, stepOneComplete: Boolean) {
         File(dbFile.path + ".restoring").delete()
-        if (stepOneComplete) {
-            // Every live DB file / photo dir now belongs to the (partial) restore.
+        // Live files belong to the (partial) restore only if step 1 completed AND the originals are still
+        // here to replace them; otherwise (e.g. a resumed commit) the live data is the only copy — keep it.
+        if (stepOneComplete && File(old, dbFile.name).exists()) {
             for (suffix in DB_SUFFIXES) File(dbFile.path + suffix).delete()
-            photosDir.deleteRecursively()
         }
+        if (stepOneComplete && File(old, FileStore.PHOTOS).exists()) photosDir.deleteRecursively()
         for (suffix in DB_SUFFIXES) {
             val saved = File(old, dbFile.name + suffix)
             if (saved.exists()) {

@@ -3,13 +3,18 @@ package app.fieldtick.wear
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.WatchAction
+import app.fieldtick.wearbridge.WatchStatus
 import app.fieldtick.wearbridge.WearPaths
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -78,20 +83,58 @@ object PhoneLink {
         return pick(nodes)?.id ?: lastSourceNode
     }
 
-    suspend fun send(context: Context, action: WatchAction): SendResult {
-        val payload = byteArrayOf(action.ordinal.toByte())
+    suspend fun send(context: Context, action: WatchAction): SendResult =
+        send(context, WearPaths.ACTION, byteArrayOf(action.ordinal.toByte()), action.name)
+
+    private val guardReporting = AtomicBoolean(false)
+
+    /**
+     * Reports every guard state change to the phone ([WearPaths.GUARD]), so it can open the watch app when
+     * the guard couldn't be armed from the background. Idempotent; runs for the life of the process.
+     */
+    fun startGuardReporting(context: Context) {
+        if (!guardReporting.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        AlarmCenter.scope.launch {
+            // StateFlow: conflated and distinct. The first value is the current state.
+            LiveStore.guardState.collect { reportNow(app, it) }
+        }
+    }
+
+    /** Sends the current guard state once (e.g. in answer to the phone's open request). */
+    fun reportGuard(context: Context): Job {
+        val app = context.applicationContext
+        return AlarmCenter.scope.launch { reportNow(app, LiveStore.guardState.value) }
+    }
+
+    private suspend fun reportNow(context: Context, state: GuardState) {
+        val r = withTimeoutOrNull(9_000) {
+            send(context, WearPaths.GUARD, WatchStatus(state.toWire()).encode(), "guard $state")
+        }
+        if (r != SendResult.SENT) Log.i(TAG, "guard status $state not delivered: $r")
+    }
+
+    private fun GuardState.toWire(): GuardStatus = when (this) {
+        GuardState.IDLE -> GuardStatus.IDLE
+        GuardState.RUNNING -> GuardStatus.RUNNING
+        GuardState.REFUSED -> GuardStatus.REFUSED
+        GuardState.STOPPED_BY_USER -> GuardStatus.STOPPED_BY_USER
+        GuardState.AUTO_STOPPED -> GuardStatus.AUTO_STOPPED
+    }
+
+    private suspend fun send(context: Context, path: String, payload: ByteArray, label: String): SendResult {
         for (attempt in 0..1) {
             val node = resolve(context, forceRefresh = attempt > 0) ?: return SendResult.NO_PHONE
             val ok = runCatching {
                 withTimeoutOrNull(SEND_TIMEOUT_MS) {
-                    Wearable.getMessageClient(context).sendMessage(node, WearPaths.ACTION, payload).await()
+                    Wearable.getMessageClient(context).sendMessage(node, path, payload).await()
                 } != null
             }.onFailure {
                 if (it is CancellationException) throw it
-                Log.w(TAG, "action $action to $node failed", it)
+                Log.w(TAG, "$label to $node failed", it)
             }.getOrDefault(false)
             if (ok) {
-                Log.i(TAG, "action $action sent to $node")
+                Log.i(TAG, "$label sent to $node")
                 return SendResult.SENT
             }
             // Stale node id: forget it and retry once with a fresh capability lookup.

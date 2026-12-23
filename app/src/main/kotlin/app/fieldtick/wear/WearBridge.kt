@@ -1,20 +1,32 @@
 package app.fieldtick.wear
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
+import androidx.wear.remote.interactions.RemoteActivityHelper
 import app.fieldtick.app
 import app.fieldtick.engine.WatchInfo
 import app.fieldtick.engine.WatchPort
 import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
+import app.fieldtick.wearbridge.WatchStatus
 import app.fieldtick.wearbridge.WearPaths
+import com.google.common.util.concurrent.ListenableFuture
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -130,12 +142,118 @@ class WearBridge(context: Context) : WatchPort {
         return rtt
     }
 
+    /** The watch guard's state as last reported by the watch (null = never reported, e.g. an older watch build). */
+    val guard: StateFlow<GuardStatus?> get() = guardFlow.asStateFlow()
+
+    /**
+     * Makes sure the watch-side guard is armed at session start. The watch tries to start its guard itself when
+     * the first live frame arrives, but Android may refuse a foreground-service start from the background
+     * (Data Layer listener). An activity start is always allowed to start it, so if the watch doesn't report
+     * [GuardStatus.RUNNING] soon after the first delivered frame, this opens the watch app:
+     *  1. [RemoteActivityHelper.startRemoteActivity] with [WearPaths.OPEN_APP_URI] on each watch node (the
+     *     documented phone → watch "open on watch" API; the phone library hands the intent to the node's
+     *     companion app, `NodeClient.getCompanionPackageForNode`, which may not support it — Galaxy Wearable);
+     *  2. if the guard still isn't running, a [WearPaths.OPEN] message: the watch retries the start and, when
+     *     refused, posts a full-screen prompt that opens the app.
+     * At most one attempt per call (the engine calls it once per survey). Returns true if the guard runs.
+     */
+    override suspend fun openWatchApp(): Boolean {
+        val since = SystemClock.elapsedRealtime()
+        // 1. Wait for a frame to reach the watch (it arms the guard on its first frame). No watch → nothing to do.
+        val delivered = withTimeoutOrNull(FIRST_FRAME_WAIT_MS) {
+            while (lastDeliveredElapsed < since) delay(250)
+            true
+        } ?: false
+        if (!delivered) {
+            Log.i(TAG, "open watch app: no frame delivered, skipping")
+            return false
+        }
+        // 2. Give the watch a moment to report its guard state (an old watch build never reports).
+        val reported = withTimeoutOrNull(GUARD_REPORT_WAIT_MS) {
+            guardFlow.first { s -> s != null && s != GuardStatus.IDLE && guardReportedElapsed >= since }
+        }
+        if (reported == GuardStatus.RUNNING) return true
+        Log.i(TAG, "open watch app: guard is ${reported ?: "unreported"}")
+        // 3. Open the app on the watch(es).
+        val remoteOk = startRemoteApp()
+        if (remoteOk && awaitGuardRunning(since, GUARD_AFTER_OPEN_WAIT_MS)) return true
+        // 4. Fallback: ask the watch to arm itself / prompt the wearer.
+        if (!sendAll(WearPaths.OPEN, ByteArray(0))) return false
+        return awaitGuardRunning(since, GUARD_AFTER_OPEN_WAIT_MS)
+    }
+
+    private suspend fun awaitGuardRunning(since: Long, timeoutMs: Long): Boolean =
+        withTimeoutOrNull(timeoutMs) { guardFlow.first { it == GuardStatus.RUNNING && guardReportedElapsed >= since } } != null
+
+    /** RemoteActivityHelper on every target node. True if at least one companion accepted the intent. */
+    private suspend fun startRemoteApp(): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .setData(Uri.parse(WearPaths.OPEN_APP_URI))
+        val helper = try {
+            RemoteActivityHelper(appContext, Dispatchers.IO.asExecutor())
+        } catch (e: Exception) {
+            Log.w(TAG, "RemoteActivityHelper unavailable", e)
+            return false
+        }
+        var ok = false
+        for (n in nodes()) {
+            val r = try {
+                // The future never completes if the node's companion app has no remote-intent receiver.
+                withTimeoutOrNull(REMOTE_OPEN_TIMEOUT_MS) { helper.startRemoteActivity(intent, n.id).awaitDone(); true }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "remote open on ${n.displayName} failed: ${e.javaClass.simpleName}: ${e.message}")
+                null
+            }
+            Log.i(TAG, "remote open on ${n.displayName}: ${if (r == true) "sent" else "no answer"}")
+            if (r == true) ok = true
+        }
+        return ok
+    }
+
     companion object {
+        private const val TAG = "FieldTick"
+        const val FIRST_FRAME_WAIT_MS = 20_000L
+        const val GUARD_REPORT_WAIT_MS = 6_000L
+        const val GUARD_AFTER_OPEN_WAIT_MS = 8_000L
+        const val REMOTE_OPEN_TIMEOUT_MS = 5_000L
         const val CALL_TIMEOUT_MS = 3_000L
         const val NODE_CACHE_MS = 30_000L
         const val EMPTY_RECHECK_MS = 5_000L
         const val REACHABLE_MS = 5_000L
         @Volatile internal var pongWaiter: CompletableDeferred<Unit>? = null
+
+        /** Written by [PhoneMessageService] (watch → phone [WearPaths.GUARD]). */
+        internal val guardFlow = MutableStateFlow<GuardStatus?>(null)
+        @Volatile internal var guardReportedElapsed = 0L
+
+        internal fun onGuardStatus(s: WatchStatus) {
+            guardReportedElapsed = SystemClock.elapsedRealtime()
+            guardFlow.value = s.guard
+            Log.i(TAG, "watch guard: ${s.guard}")
+        }
+    }
+}
+
+/** Suspends until the future completes (result ignored); failures are rethrown, cancellation cancels it. */
+private suspend fun ListenableFuture<*>.awaitDone() {
+    if (isDone) {
+        get()
+        return
+    }
+    suspendCancellableCoroutine { cont ->
+        addListener({
+            try {
+                get()
+                cont.resumeWith(Result.success(Unit))
+            } catch (e: java.util.concurrent.ExecutionException) {
+                cont.resumeWith(Result.failure(e.cause ?: e))
+            } catch (e: Exception) {
+                cont.resumeWith(Result.failure(e))
+            }
+        }, Runnable::run)
+        cont.invokeOnCancellation { cancel(false) }
     }
 }
 
@@ -144,6 +262,7 @@ class PhoneMessageService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         when (event.path) {
             WearPaths.PONG -> WearBridge.pongWaiter?.complete(Unit)
+            WearPaths.GUARD -> WatchStatus.decode(event.data)?.let { WearBridge.onGuardStatus(it) }
             WearPaths.ACTION -> {
                 // Ordinals are the wire format: WatchAction must never be reordered.
                 val action = event.data.firstOrNull()?.toInt()?.let { WatchAction.entries.getOrNull(it) } ?: return

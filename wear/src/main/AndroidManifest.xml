@@ -31,6 +31,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Opened from the phone at session start (RemoteActivityHelper, WearPaths.OPEN_APP_URI), so the
+                 guard is armed from the foreground. Takes no parameters: opening the app is all it does. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:path="/open"
+                    android:scheme="fieldtick" />
+            </intent-filter>
         </activity>
 
         <activity

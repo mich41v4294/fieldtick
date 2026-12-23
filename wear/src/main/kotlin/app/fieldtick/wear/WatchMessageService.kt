@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import app.fieldtick.model.LinkState
+import app.fieldtick.wear.logic.FreshnessRules
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WearPaths
@@ -28,6 +29,7 @@ class WatchMessageService : WearableListenerService() {
                 ?: Log.w(TAG, "undecodable live frame (${event.data.size} B, v=${event.data.firstOrNull()})")
             WearPaths.ALARM -> AlarmMessage.decode(event.data)?.let { AlarmCenter.onPhoneAlarm(this, it) }
             WearPaths.PING -> Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, WearPaths.PONG, ByteArray(0))
+            WearPaths.OPEN -> onOpenRequest(this)
         }
     }
 
@@ -43,19 +45,42 @@ class WatchMessageService : WearableListenerService() {
     companion object {
         private const val TAG = "FieldTick"
 
+        /**
+         * The phone asks the watch to arm the guard (fallback for when it can't open the watch app remotely).
+         * Try a start; if Android refuses a background FGS start, [WatchGuardService] posts the "open FieldTick
+         * to arm the guard" notification (with a full-screen intent where allowed).
+         */
+        fun onOpenRequest(context: Context) {
+            Log.i(TAG, "phone asked to arm the guard (state ${LiveStore.guardState.value})")
+            if (LiveStore.guardState.value == GuardState.RUNNING) {
+                PhoneLink.reportGuard(context)
+                return
+            }
+            WatchGuardService.tryStart(context, fromForeground = false, force = true)
+        }
+
         fun onFrame(context: Context, f: LiveFrame) {
             val wasLost = LiveStore.phoneLost()
             val wasArmed = LiveStore.armed
-            LiveStore.update(f)
+            val gapMs = LiveStore.ageMs()
+            val sessionStarted = LiveStore.update(f)
             LiveStore.phoneReachable.value = true
+            PhoneLink.startGuardReporting(context)
+            // Frames (re)started while the guard already runs — e.g. a new session after the last one's final
+            // frame was lost. The guard state doesn't change then, so tell the phone explicitly, or it would open
+            // the watch app for nothing (WearBridge.openWatchApp).
+            if ((sessionStarted || gapMs > FreshnessRules.LAG_MS) && LiveStore.guardState.value == GuardState.RUNNING) {
+                PhoneLink.reportGuard(context)
+            }
             if (wasLost || AlarmCenter.localAlarmActive) AlarmCenter.onPhoneBack(context)
             if (f.link == LinkState.DISCONNECTED) {
                 // Session ended on the phone: the guard stops itself on its next tick.
                 AlarmCenter.onSessionEnded(context)
                 return
             }
-            // Every frame carries the phone's alarm level: repairs a dropped AlarmMessage.
-            AlarmCenter.onFrameLevel(context, f.alarm)
+            // Every frame carries the phone's alarm level (repairs a dropped AlarmMessage) and, from
+            // revision-3 phones, whether it was acknowledged on the phone.
+            AlarmCenter.onFrameLevel(context, f.alarm, f.alarmAcknowledged)
             if (!wasArmed || LiveStore.guardState.value != GuardState.RUNNING) {
                 WatchGuardService.tryStart(context)
             }

@@ -76,6 +76,9 @@ interface WatchPort {
     suspend fun sendAlarm(alarm: AlarmMessage): Boolean
 
     suspend fun ping(): Long?
+
+    /** Session start: open the watch app if its guard didn't arm by itself (see WearBridge). True = guard runs. */
+    suspend fun openWatchApp(): Boolean = false
 }
 
 /** High-importance alarm notification (also the redundant path to the watch via notification bridging). */

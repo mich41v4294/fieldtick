@@ -124,9 +124,12 @@ object AlarmCenter {
     fun onPhoneAlarm(context: Context, msg: AlarmMessage) =
         dispatch(context) { AlarmMachine.onPhoneMessage(it, msg.level, msg.text, System.currentTimeMillis(), now()) }
 
-    /** Alarm level carried by every live frame: repairs a dropped AlarmMessage. */
-    fun onFrameLevel(context: Context, level: AlarmLevel) =
-        dispatch(context) { AlarmMachine.onFrame(it, level, System.currentTimeMillis(), now()) }
+    /**
+     * Alarm level carried by every live frame: repairs a dropped AlarmMessage. [phoneAcked] (revision-3
+     * phones) mirrors an acknowledgement made on the phone, so the watch stops re-alerting too.
+     */
+    fun onFrameLevel(context: Context, level: AlarmLevel, phoneAcked: Boolean? = null) =
+        dispatch(context) { AlarmMachine.onFrame(it, level, System.currentTimeMillis(), now(), phoneAcked) }
 
     /** Raised by the guard when the phone went silent while armed. */
     fun onPhoneLost(context: Context) = dispatch(context) {

@@ -71,4 +71,17 @@ class FreshnessTest {
         // Reachable but quiet for a few seconds: no alarm yet.
         assertThat(FreshnessRules.phoneLost(true, 6_000, true)).isFalse()
     }
+
+    /** The phone relays at 1 Hz (SurveyEngine tuning.watchRelayMs); a few dropped frames must not flicker the UI. */
+    @Test fun oneHertzRelayToleratesDroppedFrames() {
+        val relayMs = 1_000L
+        val c = LinkState.CONNECTED
+        // Up to 4 consecutive frames lost (plus delivery jitter) still shows LIVE.
+        assertThat(FreshnessRules.classify(c, 5 * relayMs)).isEqualTo(Freshness.LIVE)
+        // The guard never calls the phone lost while it is reachable and less than 15 frames were missed.
+        assertThat(FreshnessRules.phoneLost(armed = true, ageMs = 15 * relayMs, phoneReachable = true)).isFalse()
+        assertThat(FreshnessRules.phoneLost(armed = true, ageMs = 15 * relayMs + 1, phoneReachable = true)).isTrue()
+        // Unreachable phone: lost after the lag window instead.
+        assertThat(FreshnessRules.phoneLost(armed = true, ageMs = 5 * relayMs + 1, phoneReachable = false)).isTrue()
+    }
 }

@@ -1,0 +1,279 @@
+package app.fieldtick.sessions.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.fieldtick.sessions.R
+import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.sessions.model.Lists
+import app.fieldtick.sessions.model.RockOrder
+import app.fieldtick.sessions.model.RockRankingUiState
+import app.fieldtick.sessions.model.RockUi
+import app.fieldtick.sessions.photo.PhotoImage
+import app.fieldtick.sessions.ui.common.EmptyState
+import app.fieldtick.sessions.ui.common.currentLocale
+import app.fieldtick.sessions.ui.common.tabular
+import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+
+/** Callbacks of [RockRankingScreen]. */
+@Stable
+interface RockRankingActions {
+    fun onBack() {}
+    fun onOrderChange(order: RockOrder) {}
+    fun onOnlySettledChange(onlySettled: Boolean) {}
+
+    /** Tapped a measurement linked to a find. */
+    fun onOpenFind(findId: Long) {}
+}
+
+/**
+ * Rock measurements ranked by device-independent net µSv/h (score), contact dose, × background or
+ * date, with score bars (and ±σ whiskers), detector, settled state and significance.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, modifier: Modifier = Modifier) {
+    val rocks = remember(state.rocks, state.order, state.onlySettled) { Lists.sortRocks(state.rocks, state.order, state.onlySettled) }
+    val best = rocks.maxOfOrNull { barValue(it, state.order) } ?: 0.0
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.st_rocks_title)) },
+                navigationIcon = { BackButton(actions::onBack) },
+                scrollBehavior = scroll,
+            )
+        },
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(340.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { RockChips(state, actions) }
+            when {
+                state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                }
+                rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(Icons.Rounded.Diamond, stringResource(R.string.st_rocks_empty_title), stringResource(R.string.st_rocks_empty_body))
+                }
+            }
+            items(rocks.withIndex().toList(), key = { it.value.id }) { (i, r) ->
+                RockRow(
+                    rock = r,
+                    rank = i + 1,
+                    order = state.order,
+                    fraction = Lists.barFraction(barValue(r, state.order), best),
+                    best = best,
+                    onClick = r.findId?.let { id -> { actions.onOpenFind(id) } },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+}
+
+private fun barValue(r: RockUi, order: RockOrder): Double = when (order) {
+    RockOrder.SCORE, RockOrder.NEWEST -> r.netMicroSvH
+    RockOrder.CONTACT_DOSE -> r.contactMicroSvH
+    RockOrder.RATIO -> r.ratio ?: 0.0
+}
+
+@Composable
+private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+        items(RockOrder.entries) { o ->
+            FilterChip(
+                selected = state.order == o,
+                onClick = { actions.onOrderChange(o) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (o) {
+                                RockOrder.SCORE -> R.string.st_rock_sort_score
+                                RockOrder.CONTACT_DOSE -> R.string.st_rock_sort_contact
+                                RockOrder.RATIO -> R.string.st_rock_sort_ratio
+                                RockOrder.NEWEST -> R.string.st_rock_sort_newest
+                            },
+                        ),
+                    )
+                },
+                leadingIcon = if (state.order == o) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+            )
+        }
+        item { VerticalDivider(Modifier.height(32.dp).padding(horizontal = 4.dp)) }
+        item {
+            FilterChip(
+                selected = state.onlySettled,
+                onClick = { actions.onOnlySettledChange(!state.onlySettled) },
+                label = { Text(stringResource(R.string.st_rocks_only_settled)) },
+                leadingIcon = { Icon(Icons.Rounded.Verified, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RockRow(
+    rock: RockUi,
+    rank: Int,
+    order: RockOrder,
+    fraction: Float,
+    best: Double,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val locale = currentLocale()
+    val zone = LocalDisplayZone.current
+    val content: @Composable () -> Unit = {
+        Row(Modifier.padding(12.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            // Rank in an expressive shape; the podium gets bolder shapes.
+            val shape = when (rank) {
+                1 -> MaterialShapes.Sunny
+                2 -> MaterialShapes.Cookie7Sided
+                3 -> MaterialShapes.Cookie6Sided
+                else -> MaterialShapes.Circle
+            }.toShape()
+            val podium = rank <= 3 && order != RockOrder.NEWEST
+            Box(
+                Modifier.size(44.dp).background(
+                    if (podium) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "$rank",
+                    style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
+                    color = if (podium) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.size(12.dp))
+            if (rock.findPhoto != null) {
+                PhotoImage(rock.findPhoto, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium), maxSidePx = 200)
+            } else {
+                Box(
+                    Modifier.size(56.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Diamond, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        rock.findName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.st_rock_unnamed, SessionFormat.shortDay(rock.wallMs, locale, zone)),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    RockStateChip(rock)
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale),
+                        style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                    Spacer(Modifier.size(4.dp))
+                    Text("µSv/h", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp))
+                    Spacer(Modifier.size(10.dp))
+                    Text(SessionFormat.ratio(rock.ratio, locale), style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.padding(bottom = 1.dp))
+                }
+                ScoreBar(fraction, if (order == RockOrder.SCORE || order == RockOrder.NEWEST) rock.netMicroSvHSigma else 0.0, best)
+                Text(
+                    listOf(
+                        rock.deviceModel.ifBlank { "?" },
+                        SessionFormat.sigma(rock.significance, locale),
+                        SessionFormat.duration((rock.durationS * 1000).toLong()),
+                        SessionFormat.date(rock.wallMs, locale, zone),
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    if (onClick != null) {
+        Surface(onClick = onClick, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+    } else {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+    }
+}
+
+/** Bar relative to the best in the list, with a ±1σ whisker when known. */
+@Composable
+private fun ScoreBar(fraction: Float, sigma: Double, best: Double) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val fill = MaterialTheme.colorScheme.tertiary
+    val whisker = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(track, Offset.Zero, Size(w, h), CornerRadius(h / 2))
+        val end = (w * fraction).coerceAtLeast(if (fraction > 0) h else 0f)
+        if (end > 0) drawRoundRect(fill, Offset.Zero, Size(end, h), CornerRadius(h / 2))
+        if (sigma > 0 && best > 0 && fraction > 0) {
+            val s = (sigma / best * w).toFloat()
+            drawLine(whisker, Offset((end - s).coerceAtLeast(0f), h / 2), Offset((end + s).coerceAtMost(w), h / 2), 2.dp.toPx())
+        }
+    }
+}

@@ -1,0 +1,262 @@
+package app.fieldtick.sessions.ui
+
+import android.content.ClipData
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.fieldtick.sessions.R
+import app.fieldtick.sessions.model.BlurChoices
+import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.FindExportFormat
+import app.fieldtick.sessions.model.SessionExportFormat
+import kotlinx.coroutines.launch
+
+/** Copies [text] to the clipboard (suspending Compose clipboard API). */
+@Composable
+internal fun rememberCopier(): (label: String, text: String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    return { label, text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }
+}
+
+private data class FormatInfo(val icon: ImageVector, val title: Int, val desc: Int)
+
+private fun info(f: SessionExportFormat) = when (f) {
+    SessionExportFormat.RCTRK -> FormatInfo(Icons.Rounded.Route, R.string.st_fmt_rctrk, R.string.st_fmt_rctrk_desc)
+    SessionExportFormat.CSV -> FormatInfo(Icons.Rounded.TableChart, R.string.st_fmt_csv, R.string.st_fmt_csv_desc)
+    SessionExportFormat.GPX -> FormatInfo(Icons.Rounded.TravelExplore, R.string.st_fmt_gpx, R.string.st_fmt_gpx_desc)
+    SessionExportFormat.KML -> FormatInfo(Icons.Rounded.Public, R.string.st_fmt_kml, R.string.st_fmt_kml_desc)
+    SessionExportFormat.GEOJSON -> FormatInfo(Icons.Rounded.Map, R.string.st_fmt_geojson, R.string.st_fmt_geojson_desc)
+}
+
+/** Formats that need GPS points to be meaningful. */
+internal fun SessionExportFormat.needsTrack(): Boolean = this != SessionExportFormat.CSV
+
+/** Export choices for a session; each row has Share and Save actions. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExportSheetContent(
+    hasTrack: Boolean,
+    exporting: SessionExportFormat?,
+    onExport: (SessionExportFormat, ExportTarget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Text(stringResource(R.string.st_export_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(
+            stringResource(R.string.st_export_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.size(8.dp))
+        for (f in SessionExportFormat.entries) {
+            val i = info(f)
+            val enabled = (hasTrack || !f.needsTrack()) && exporting == null
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(44.dp)) {
+                    Icon(i.icon, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+                Spacer(Modifier.size(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(i.title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (!hasTrack && f.needsTrack()) stringResource(R.string.st_needs_gps) else stringResource(i.desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (exporting == f) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                }
+                IconButton(onClick = { onExport(f, ExportTarget.SAVE) }, enabled = enabled) {
+                    Icon(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title))
+                }
+                FilledTonalIconButton(onClick = { onExport(f, ExportTarget.SHARE) }, enabled = enabled) {
+                    Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export_share) + " " + stringResource(i.title))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExportSheet(
+    hasTrack: Boolean,
+    exporting: SessionExportFormat?,
+    onExport: (SessionExportFormat, ExportTarget) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ExportSheetContent(hasTrack, exporting, onExport, Modifier.navigationBarsPadding())
+    }
+}
+
+/** Exact / 100 m / 500 m / 1 km segmented selector. */
+@Composable
+fun BlurSelector(blurMeters: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        BlurChoices.forEachIndexed { i, m ->
+            SegmentedButton(
+                selected = blurMeters == m,
+                onClick = { onChange(m) },
+                shape = SegmentedButtonDefaults.itemShape(i, BlurChoices.size),
+                label = { Text(blurLabel(m), maxLines = 1) },
+            )
+        }
+    }
+}
+
+@Composable
+fun blurLabel(m: Int): String = when {
+    m <= 0 -> stringResource(R.string.st_blur_exact)
+    m >= 1000 && m % 1000 == 0 -> stringResource(R.string.st_blur_km, (m / 1000).toString())
+    else -> stringResource(R.string.st_blur_m, m.toString())
+}
+
+/**
+ * The Žhavá místa explainer + flow: their publishing rules, the blur in effect, an explicit
+ * acknowledgement, then (optional) export, copy summary and open their map.
+ */
+@Composable
+fun ZhavaMistaContent(
+    blurMeters: Int,
+    onBlurChange: ((Int) -> Unit)?,
+    summary: String,
+    isPrivate: Boolean,
+    onOpenMap: () -> Unit,
+    modifier: Modifier = Modifier,
+    onExportTrack: (() -> Unit)? = null,
+) {
+    var ack by rememberSaveable { mutableStateOf(false) }
+    val copy = rememberCopier()
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.st_zhava_intro), style = MaterialTheme.typography.bodyMedium)
+        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large) {
+            Row(Modifier.padding(14.dp)) {
+                Icon(Icons.Rounded.GppMaybe, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                Spacer(Modifier.size(12.dp))
+                Column {
+                    Text(stringResource(R.string.st_zhava_rules_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(stringResource(R.string.st_zhava_rules), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
+        }
+        Text(
+            if (blurMeters > 0) stringResource(R.string.st_zhava_blur, blurLabel(blurMeters)) else stringResource(R.string.st_zhava_exact),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (blurMeters > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        )
+        if (onBlurChange != null) BlurSelector(blurMeters, onBlurChange)
+        if (isPrivate) {
+            Text(stringResource(R.string.st_zhava_private_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { ack = !ack },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(ack, null)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.st_zhava_ack), style = MaterialTheme.typography.bodyLarge)
+        }
+        if (onExportTrack != null) {
+            OutlinedButton(onClick = onExportTrack, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Route, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.st_zhava_step_export))
+            }
+        }
+        val copyLabel = stringResource(R.string.st_copy_summary)
+        OutlinedButton(onClick = { copy(copyLabel, summary) }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+            Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_copy) else copyLabel)
+        }
+        Button(onClick = { copy(copyLabel, summary); onOpenMap() }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+            Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_open) else stringResource(R.string.st_zhava_open))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ZhavaMistaSheet(
+    blurMeters: Int,
+    onBlurChange: ((Int) -> Unit)?,
+    summary: String,
+    isPrivate: Boolean,
+    onOpenMap: () -> Unit,
+    onDismiss: () -> Unit,
+    onExportTrack: (() -> Unit)? = null,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+            Text(stringResource(R.string.st_zhava_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
+            ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, onExportTrack = onExportTrack)
+        }
+    }
+}
+
+/** Export choices for a single find. */
+@Composable
+fun FindExportRow(enabled: Boolean, onExport: (FindExportFormat, ExportTarget) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (f in FindExportFormat.entries) {
+            OutlinedButton(onClick = { onExport(f, ExportTarget.SHARE) }, enabled = enabled) {
+                Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                Text(f.name)
+            }
+        }
+    }
+}

@@ -120,7 +120,14 @@ object IsotopeLibrary {
  * spectrum's background), low (5 %) for U, Th and Cs-137 (fallout is common in CZ/SK soils), and 1 % for
  * Am-241 (a man-made check source). An unsupported series still wins a peak that has no plausible alternative.
  */
-data class SeriesContext(val support: Map<Series, Double>) {
+data class SeriesContext(
+    val support: Map<Series, Double>,
+    /**
+     * 0..1: how strongly the context overrides a peak's own (context-free) ranking; weights are raised to this
+     * power. See [forPeak].
+     */
+    val strength: Double = 1.0,
+) {
     private val max = support.values.maxOrNull()?.takeIf { it > 0 }
 
     fun weight(series: Series): Double {
@@ -131,7 +138,20 @@ data class SeriesContext(val support: Map<Series, Double>) {
             Series.AM241 -> MAN_MADE_FLOOR
             else -> FLOOR
         }
-        return floor + (1 - floor) * ((support[f] ?: 0.0) / m).coerceIn(0.0, 1.0)
+        val w = floor + (1 - floor) * ((support[f] ?: 0.0) / m).coerceIn(0.0, 1.0)
+        return if (strength >= 1.0) w else Math.pow(w, strength.coerceAtLeast(0.0))
+    }
+
+    /**
+     * This context as applied to a peak of [significance]: the stronger the peak is compared with the evidence
+     * elsewhere (`strength = support / (support + significance)`), the more it speaks for itself — a 500σ
+     * Am-241 check-source peak isn't relabelled Th-234 because the background shows some uranium, while a
+     * 13σ peak in a uranium ore still follows the ore.
+     */
+    fun forPeak(significance: Double): SeriesContext {
+        val m = max ?: return this
+        val sig = if (significance.isFinite()) significance.coerceAtLeast(0.0) else 0.0
+        return copy(strength = m / (m + sig))
     }
 
     companion object {

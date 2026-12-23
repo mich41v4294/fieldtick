@@ -72,4 +72,31 @@ class PeakMatchingTest {
         assertThat(ctx.weight(Series.K40)).isAtLeast(0.5) // K-40 is everywhere
         assertThat(SeriesContext.fromMatches(listOf(listOf(ac911, bi934) to 12.0))).isEqualTo(SeriesContext.NONE)
     }
+
+    @Test fun am241CheckSourceStaysAm241InTheField() {
+        // Raw spectrum (no subtraction): the background's Bi-214 peaks give the U series context support.
+        for ((live, seed) in listOf(300.0 to 1, 1800.0 to 2, 3600.0 to 3)) {
+            val spec = RealisticSpectra.withBackground(RealisticSpectra.Mix(am = 1.0, scatter = 0.15), 200.0, live, seed)
+            val peaks = PeakSearch.find(spec, res)
+            println("am live=$live: " + peaks.joinToString { "%.1f(%.0fσ)=%s".format(it.energyKeV, it.significance, it.matches.joinToString("/") { m -> m.nuclide }) })
+            assertThat(peakNear(peaks, 60.0).bestMatch!!.nuclide).isEqualTo("Am-241")
+        }
+        // Check source laid on uranium ore: the uranium is confirmed by unambiguous Bi-214/Pb-214 peaks, but the
+        // huge 60 keV peak is still Am-241 (Th-234 63 keV would need its 93 keV twin at similar strength).
+        for (seed in 4..6) {
+            val spec = RealisticSpectra.withBackground(RealisticSpectra.Mix(am = 1.0, u = 0.15, scatter = 0.2), 400.0, 1800.0, seed)
+            val peaks = PeakSearch.find(spec, res)
+            println("am+u: " + peaks.joinToString { "%.1f(%.0fσ)=%s".format(it.energyKeV, it.significance, it.matches.joinToString("/") { m -> m.nuclide }) })
+            assertThat(peaks.any { p -> p.matches.isNotEmpty() && p.matches.all { SeriesContext.family(it.series) == Series.U238 } }).isTrue()
+            assertThat(peakNear(peaks, 60.0).bestMatch!!.nuclide).isEqualTo("Am-241")
+        }
+    }
+
+    @Test fun contextStrengthFollowsPeakSignificance() {
+        val ctx = SeriesContext.of(mapOf(Series.U238 to 50.0))
+        assertThat(ctx.forPeak(0.0).weight(Series.TH232)).isWithin(1e-9).of(0.05)
+        assertThat(ctx.forPeak(50.0).weight(Series.TH232)).isWithin(1e-9).of(Math.sqrt(0.05))
+        assertThat(ctx.forPeak(1e9).weight(Series.AM241)).isWithin(1e-3).of(1.0)
+        assertThat(SeriesContext.NONE.forPeak(10.0)).isEqualTo(SeriesContext.NONE)
+    }
 }

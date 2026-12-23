@@ -14,10 +14,13 @@ enum class HintConfidence { INSUFFICIENT, LOW, MEDIUM, HIGH }
 /** Fitted contribution of one source to the characteristic line signal. */
 data class ComponentShare(
     val series: Series,
-    /** Fraction (0..1) of the fitted full-energy-peak signal attributed to this source. */
+    /**
+     * Fraction (0..1) of the fitted full-energy-peak signal *inside the classifier's analysis windows*
+     * attributed to this source (lines outside every window, e.g. Th-234 63/93 keV, don't count).
+     */
     val share: Double,
     val shareSigma: Double,
-    /** Fitted amplitude (arbitrary units ∝ activity seen by the detector) and its 1σ. */
+    /** Fitted amplitude (arbitrary units ∝ activity seen by the detector) and its 1σ (Birge-scaled for misfit). */
     val amplitude: Double,
     val amplitudeSigma: Double,
 ) {
@@ -76,7 +79,7 @@ data class IsotopeHint(
  * ## Uncertainty model and confidence
  * Each window's variance = Poisson (gross + side bands) + `(continuumSystematic · continuum)²` for the error of
  * a straight-line continuum under a curved one + `(modelSystematic · predicted line signal)²` for template
- * error (efficiency curve, intensities, resolution). The continuum term is large (20 %) in the 195–410 keV group,
+ * error (efficiency curve, intensities, resolution). The continuum term is large (15 %) in the 195–410 keV group,
  * where backscatter bumps (~180–250 keV) and Compton edges make the scattered continuum strongly curved, and
  * 6 % around 583/609/662 keV (Compton edges of 609/662 near the 510–535 keV band); 3 % elsewhere. Shares are
  * fractions of the fitted line signal *inside the analysis windows*. If the fit is still worse than these
@@ -86,9 +89,11 @@ data class IsotopeHint(
  * Co-60 source) never gets HIGH.
  *
  * On realistic synthetic RC-110 spectra (test `ClassifierCalibrationTest`): uraninite 10 min (~900 k counts)
- * χ²/dof ≈ 0.6–1.2 → URANIUM HIGH; monazite → THORIUM HIGH; Cs-137 check source χ²/dof ≈ 2–3 → HIGH; K-feldspar
+ * χ²/dof ≈ 0.8–1.3 → URANIUM HIGH; monazite → THORIUM HIGH; Cs-137 check source χ²/dof ≈ 2–3 → HIGH; K-feldspar
  * 30 min at ~18 cps net → POTASSIUM, mostly LOW (a single high-energy line leaves U/Th, whose line signal is
- * mostly at low energy, poorly bounded *as a share*; that is real, not a χ² artefact).
+ * mostly at low energy, poorly bounded *as a share*; that is real, not a χ² artefact). Caveat: these systematics
+ * were chosen on the same synthetic generator the tests use (results are stable for 12–20 % in the low group),
+ * so they are a starting point, not a calibration.
  *
  * **To verify on real RC-110 spectra** (log `IsotopeHint.reducedChiSquare` and per-window pulls
  * `(y − model)/σ`): for clean K-salt, thorium (mantle/monazite), uranium (uraninite/glass) and Cs-137 sources
@@ -104,7 +109,7 @@ object IsotopeClassifier {
     private class Group(val leftBand: ClosedFloatingPointRange<Double>, val rightBand: ClosedFloatingPointRange<Double>, val bins: List<ClosedFloatingPointRange<Double>>, val systematic: Double)
 
     private val groups = listOf(
-        Group(195.0..212.0, 385.0..410.0, listOf(220.0..262.0, 275.0..318.0, 325.0..375.0), 0.20),
+        Group(195.0..212.0, 385.0..410.0, listOf(220.0..262.0, 275.0..318.0, 325.0..375.0), 0.15),
         Group(510.0..535.0, 700.0..730.0, listOf(555.0..595.0, 596.0..640.0, 645.0..690.0), 0.06),
         Group(830.0..860.0, 1010.0..1060.0, listOf(880.0..940.0, 941.0..1000.0), 0.03),
         Group(1040.0..1065.0, 1170.0..1200.0, listOf(1085.0..1160.0), 0.03),

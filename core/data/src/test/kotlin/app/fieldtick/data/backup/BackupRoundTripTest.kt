@@ -3,7 +3,9 @@ package app.fieldtick.data.backup
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.fieldtick.data.T0
 import app.fieldtick.data.TestGraph
 import app.fieldtick.data.db.DaoTest
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -126,6 +129,35 @@ class BackupRoundTripTest {
             d.close()
         } finally {
             g.close()
+        }
+    }
+
+    @get:Rule
+    val migrationHelper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), FieldTickDatabase::class.java)
+
+    /** Backups made by the first release (schema v1) restore and migrate to the current schema. */
+    @Test fun v1BackupRestoresAndMigrates() = runBlocking<Unit> {
+        val v1Name = "v1-backup-source.db"
+        migrationHelper.createDatabase(v1Name, 1).use { db ->
+            for ((uuid, bg, ratio) in listOf(Triple("known", 20.0, 6.0), Triple("unknown", 0.0, 0.0))) db.execSQL(
+                "INSERT INTO rock_measurements (uuid, wallMs, durationS, netCps, netCpsSigma, grossCps, backgroundCps, ratio, " +
+                    "contactMicroSvH, peakCps, deviceSerial, deviceModel, cpsPerMicroSvH, settled, score) " +
+                    "VALUES ('$uuid', 1, 60, 100, 2, 120, $bg, $ratio, 1.5, 130, 'RC-110-1', 'RC-110', 77, 1, 1.3)",
+            )
+        }
+        val f = File(ctx.cacheDir, "v1.zip")
+        zip(f, mapOf("manifest.json" to manifestJson(dbVersion = 1), "database/fieldtick.db" to ctx.getDatabasePath(v1Name).readBytes()))
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        assertThat(source(g, settings("v1")).stageRestore(f).dbVersion).isEqualTo(1)
+        g.close()
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isTrue()
+        val g2 = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val rocks = g2.db.rockDao().observeNewest(false).first().associateBy { it.uuid }
+            assertThat(rocks.getValue("known").backgroundKnown).isTrue()
+            assertThat(rocks.getValue("unknown").backgroundKnown).isFalse()
+        } finally {
+            g2.close()
         }
     }
 

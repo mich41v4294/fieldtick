@@ -100,7 +100,7 @@ object PeakSearch {
         // uranium ore's ~925 keV peak is Bi-214 934 rather than Ac-228 911 (and vice versa for thorium).
         val context = SeriesContext.fromMatches(kept.map { it.matches to it.significance })
         return kept
-            .map { if (context == SeriesContext.NONE || it.matches.size < 2) it else it.copy(matches = IsotopeLibrary.match(it.energyKeV, it.fwhmKeV / 2, context)) }
+            .map { if (context == SeriesContext.NONE || it.matches.size < 2) it else it.copy(matches = IsotopeLibrary.match(it.energyKeV, it.fwhmKeV / 2, context.forPeak(it.significance))) }
             .sortedBy { it.energyKeV }
     }
 }

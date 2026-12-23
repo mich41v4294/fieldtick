@@ -696,6 +696,10 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 | `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
 | `:core:drive` | Optional direct Google Drive sync (AppAuth, `drive.file`); shown only in builds with an OAuth client ID |
 | `:core:location`, `:core:designsystem`, `:core:model`, `:core:wearbridge` | GNSS, the shared theme (including sunlight mode), models, and the pinned phone↔watch wire contract |
+| `:feature:community` | Community-data abstraction: `CommunitySource` (+ `SourceInfo`: id, name, badge, attribution, licence, capabilities, coverage Bulk/Viewport, marker shape, politeness `GateConfig`, texts), normalised records (`CommunityPoint/Route/Station`, `Reading` with µSv/h only when convertible + documented `conversion`), shared plumbing (`PoliteHttpClient` with per-server `RequestGate`, coalescing, conditional GET; `ResponseCache`; `CachedLoader` TTL/revalidate/stale-fallback; `AreaGrid` quantised boxes), shared filter model, one `CommunityViewModel` for all sources (one selection, merged near me, search, per-source filters), shared UI (layer rows, status chips with source badges, detail sheet, legend, `CommunityMapPlugin` per source) |
+| `:feature:community-testkit` | `CommunitySourceContract`: the tests every source passes (MockWebServer, hand-made fixtures) |
+| `:feature:zhava` | Žhavá místa source (bulk list + routes in view + details + search; diamonds) |
+| `:feature:safecast` | Safecast source (viewport-driven `/measurements.json` circle per quantised box, ≥ zoom 11, ≤ 1000, captured ≥ 10 years; bGeigie drives on tap; import search; hexagons) |
 | `:feature:*` | live, map, sessions (rock ranking), spectrum (live and snapshot modes), settings |
 | `:app` | Engine (`SurveyEngine`), foreground service, BLE, CompanionDeviceManager presence, and the routes. User-visible engine texts follow the app locale (`ResourceEngineTexts`). |
 | `:wear` | Live screen, alarm haptics and screen, guard service with an Ongoing Activity, watch actions, test alarm |
@@ -725,7 +729,14 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
     silence, with a distinct final buzz and a notification;
   - the audio render loop restarts after a crash (bounded); the session wake lock is renewed hourly.
 
+**Community layers (Žhavá místa + Safecast)**
+- Adding a source = one module implementing `CommunitySource` + one line in `app/ui/map/CommunitySources.kt` (order = draw order; the last draws on top and gets taps first; `SurveyMap` now dispatches plugin taps topmost-first).
+- Safecast API facts (github.com/Safecast/safecastapi, api.safecast.org/en-US/home): no bbox query, only `latitude/longitude/distance` (metres); `per_page` ≤ 1000; reads need no key; no published rate limit ("finite capacity… be courteous", Tilemap README). Data CC0 (safecast.org/data). Tile layers (`s3.amazonaws.com/te512.safecast.org/{z}/{x}/{y}.png`) have no stated third-party policy → **not used**.
+- Conversion: 334 CPM/µSv/h for `cpm` with no device (bGeigie, LND 7317), per-device 350/100/132 from Safecast's export SQL; everything else raw. bGeigie readings are drives ~1 m above the road; the intro says so.
+- Žhavá regression check: 21 of 24 `MapZhavaScreenshotTest` images are pixel-identical before and after the refactor; the layers sheet (shape glyph, licence link) and legend (per-source rows, fixed "100" tick) changed on purpose. Community photos were never loaded on device before (no `LocalZhavaImageLoader` was provided); the Map tab now provides the loader.
+
 **Needs on-device verification** (phone, RC-110 and watch)
+- **Community layers:** Safecast hexagon SDF and Žhavá diamonds side by side in MapLibre (Robolectric screenshots use the schematic stand-in on a grid, not the real base map); taps on overlapping markers go to Žhavá (top); Safecast loads after zooming ≥ 11 and pans within a box don't re-request (`adb logcat` OkHttp / count requests); a drive opens and fits; Safecast `captured_at` format in real answers (parser accepts ISO and `yyyy/MM/dd HH:mm:ss Z`); Žhavá photos now load.
 - **Protocol and units:** µSv/h matches the detector screen. Measure the DATA_BUF record mix and rate, and collect captures as fixtures.
 - **Register writes** (SOUND_CTRL, VIBRO_CTRL, DR_LEV, display, dose reset, locator beep) were made from cdump semantics; the register read format is unverified. Check the logged read-back before and after a write.
 - **Device alarm events:** check the event payload units, and that DOSE_RATE_ALARM1/2 arrive when the DR_LEV thresholds are crossed.

@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import java.time.Instant
 
 /** Sanitized offline fixtures under `src/test/resources/zhava/` (invented placeholder data). */

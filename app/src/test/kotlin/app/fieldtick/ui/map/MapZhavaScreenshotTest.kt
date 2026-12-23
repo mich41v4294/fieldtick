@@ -20,9 +20,10 @@ import app.fieldtick.map.MapFind
 import app.fieldtick.map.MapTrackPoint
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
-import app.fieldtick.zhava.data.ZhavaImageLoader
-import app.fieldtick.zhava.ui.LocalZhavaImageLoader
-import app.fieldtick.zhava.ui.ZhavaUiState
+import app.fieldtick.community.data.CommunityImageLoader
+import app.fieldtick.community.ui.CommunityActions
+import app.fieldtick.community.ui.CommunityUiState
+import app.fieldtick.community.ui.LocalCommunityImageLoader
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +45,7 @@ import kotlin.math.sin
 class MapZhavaScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private val fakePhotos = ZhavaImageLoader { url, _ ->
+    private val fakePhotos = CommunityImageLoader { url, _ ->
         val bmp = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val h = url.hashCode()
@@ -73,7 +74,7 @@ class MapZhavaScreenshotTest {
 
     private fun shoot(
         name: String,
-        zhava: ZhavaUiState,
+        zhava: CommunityUiState,
         dark: Boolean = false,
         qualifiers: String? = null,
         display: DisplayConfig = DisplayConfig(dynamicColor = false),
@@ -88,7 +89,7 @@ class MapZhavaScreenshotTest {
                 darkTheme = dark,
                 colorScheme = if (display.sunlightMode) null else if (dark) FieldTickPalettes.dark else FieldTickPalettes.light,
             ) {
-                CompositionLocalProvider(LocalInspectionMode provides true, LocalZhavaImageLoader provides fakePhotos) {
+                CompositionLocalProvider(LocalInspectionMode provides true, LocalCommunityImageLoader provides fakePhotos) {
                     Surface(Modifier.fillMaxSize()) {
                         MapContent(
                             state = mapState(),
@@ -97,10 +98,10 @@ class MapZhavaScreenshotTest {
                             onViewport = {},
                             onCloseFocus = {},
                             onOpenOfflineMaps = {},
-                            zhava = zhava,
+                            community = zhava,
                             nowMs = ZhavaSamples.NOW,
                             layersOpen = layersOpen,
-                            zhavaActions = app.fieldtick.zhava.ui.ZhavaActions(onOpenOwnFind = {}),
+                            communityActions = CommunityActions(onOpenOwnFind = {}),
                         )
                     }
                 }
@@ -112,7 +113,7 @@ class MapZhavaScreenshotTest {
 
     @Test fun layerOn() = shoot("layer_on", ZhavaSamples.overview())
     @Test fun layerOnDark() = shoot("layer_on_dark", ZhavaSamples.overview(), dark = true)
-    @Test fun layerOff() = shoot("layer_off", ZhavaUiState(enabled = false))
+    @Test fun layerOff() = shoot("layer_off", ZhavaSamples.off())
     @Test fun layersSheet() = shoot("layers_sheet", ZhavaSamples.overview(), layersOpen = true)
     @Test fun layersSheetCs() = shoot("layers_sheet_cs", ZhavaSamples.overview(), layersOpen = true, qualifiers = "+cs")
     @Test fun intro() = shoot("intro", ZhavaSamples.intro())

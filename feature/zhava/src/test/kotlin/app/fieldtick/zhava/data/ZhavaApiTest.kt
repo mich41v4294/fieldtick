@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,18 +19,18 @@ import java.util.concurrent.TimeUnit
 class ZhavaApiTest {
     private val server = MockWebServer()
     private val clock = FakeClock()
-    private lateinit var politeness: Politeness
+    private lateinit var gate: RequestGate
     private lateinit var api: ZhavaApi
 
     @Before
     fun setUp() {
         (server.dispatcher as QueueDispatcher).setFailFast(true) // unexpected request → instant 404
         server.start()
-        politeness = clock.politeness()
+        gate = clock.gate()
         api = ZhavaApi(
             baseUrl = server.url("/").toString(),
             userAgent = ZhavaApi.userAgent("1.0"),
-            politeness = politeness,
+            gate = gate,
             now = clock::now,
         )
     }
@@ -89,7 +91,7 @@ class ZhavaApiTest {
         val req = take()
         assertThat(req.getHeader("If-None-Match")).isEqualTo("\"v1\"")
         assertThat(req.getHeader("If-Modified-Since")).isEqualTo("Wed, 23 Dec 2026 10:00:00 GMT")
-        assertThat(politeness.consecutiveFailures).isEqualTo(0)
+        assertThat(gate.consecutiveFailures).isEqualTo(0)
     }
 
     @Test
@@ -115,7 +117,7 @@ class ZhavaApiTest {
         assertThat(r).isInstanceOf(ApiResult.Ok::class.java)
         assertThat(clock.now() - before).isAtLeast(5_000) // waited out the back-off
         assertThat(server.requestCount).isEqualTo(2)
-        assertThat(politeness.consecutiveFailures).isEqualTo(0) // success resets
+        assertThat(gate.consecutiveFailures).isEqualTo(0) // success resets
         assertThat(api.backoffUntilMs).isEqualTo(0)
     }
 
@@ -128,7 +130,7 @@ class ZhavaApiTest {
         server.enqueue(json("oops", 503))
         assertThat(api.get(ZhavaUrls.pointDetailPath(2))).isEqualTo(ApiResult.HttpError(503, null))
         assertThat(api.backoffUntilMs).isGreaterThan(clock.now())
-        assertThat(politeness.consecutiveFailures).isEqualTo(1)
+        assertThat(gate.consecutiveFailures).isEqualTo(1)
     }
 
     @Test
@@ -136,7 +138,7 @@ class ZhavaApiTest {
         server.shutdown()
         val r = api.get(ZhavaUrls.pointsPath())
         assertThat(r).isInstanceOf(ApiResult.NetworkError::class.java)
-        assertThat(politeness.consecutiveFailures).isEqualTo(1)
+        assertThat(gate.consecutiveFailures).isEqualTo(1)
         assertThat(api.backoffUntilMs).isGreaterThan(clock.now())
     }
 
@@ -166,7 +168,7 @@ class ZhavaApiTest {
     }
 
     @Test
-    fun `request starts are spaced by the politeness gate`() = runBlocking {
+    fun `request starts are spaced by the gate gate`() = runBlocking {
         server.enqueue(json("[]"))
         server.enqueue(json("[]"))
         val t0 = clock.now()

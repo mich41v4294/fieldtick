@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.data.*
+
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.GeoMath
 import app.fieldtick.zhava.data.Fixtures.text
@@ -23,7 +25,7 @@ class ZhavaRepositoryTest {
 
     private val server = MockWebServer()
     private val clock = FakeClock()
-    private lateinit var cache: ZhavaCache
+    private lateinit var cache: ResponseCache
     private lateinit var repo: ZhavaRepository
 
     private val hour = ZhavaRepository.HOUR
@@ -32,12 +34,12 @@ class ZhavaRepositoryTest {
     fun setUp() {
         (server.dispatcher as QueueDispatcher).setFailFast(true)
         server.start()
-        cache = ZhavaCache(tmp.newFolder("cache"), now = clock::now)
+        cache = ResponseCache(tmp.newFolder("cache"), now = clock::now)
         repo = newRepo()
     }
 
     private fun newRepo() = ZhavaRepository(
-        api = ZhavaApi(server.url("/").toString(), ZhavaApi.userAgent("1.0"), politeness = clock.politeness(minIntervalMs = 0), now = clock::now),
+        api = ZhavaApi(server.url("/").toString(), ZhavaApi.userAgent("1.0"), gate = clock.gate(minIntervalMs = 0), now = clock::now),
         cache = cache,
         now = clock::now,
     )
@@ -56,7 +58,7 @@ class ZhavaRepositoryTest {
     }
 
     /** Primes the cache with the points fixture (ETag "v1") at the current clock. */
-    private fun primePoints(): Loaded<List<ZhavaPoint>> = runBlocking {
+    private fun primePoints(): Loaded<List<CommunityPoint>> = runBlocking {
         server.enqueue(ok(text("points_map.json")).setHeader("ETag", "\"v1\""))
         repo.points().ok().also { take() }
     }

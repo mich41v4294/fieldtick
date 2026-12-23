@@ -9,6 +9,9 @@ import org.maplibre.android.maps.Style
  * Extra content drawn **inside** [SurveyMap]'s MapLibre map (same instance, same base map, same
  * camera and controls) by another feature module, e.g. the Žhavá místa community layer.
  *
+ * Several plugins share one map: later plugins in [SurveyMap]'s list draw on top **and get taps
+ * first** (the schematic renderer follows the same order).
+ *
  * Lifecycle: [install] after every style load (first load and each base-map switch; a new style
  * starts empty), [detach] before the style goes away. Payload updates are the plugin's business
  * (keep the last payloads and re-apply them in [install], like FieldTick's own overlays).
@@ -29,7 +32,7 @@ interface MapOverlayPlugin {
     fun schematic(): Schematic = Schematic.EMPTY
 
     /** Marker shapes understood by the schematic renderer. */
-    enum class Shape { CIRCLE, DIAMOND, SQUARE }
+    enum class Shape { CIRCLE, DIAMOND, SQUARE, HEXAGON }
 
     data class SchematicMark(
         val at: LatLon,

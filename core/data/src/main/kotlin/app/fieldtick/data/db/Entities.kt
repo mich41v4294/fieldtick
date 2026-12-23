@@ -153,8 +153,12 @@ data class RockMeasurement(
     val netCps: Double,
     val netCpsSigma: Double,
     val grossCps: Double,
+    /** Background used for the net rate, cps; 0 when no background was known (see [backgroundKnown]). */
     val backgroundCps: Double,
-    /** gross / background. */
+    /**
+     * gross / background. **0 (not null) when the background was unknown** — check [backgroundKnown] before
+     * showing it; kept non-null for schema compatibility with v1.
+     */
     val ratio: Double,
     /** Contact dose rate, µSv/h. */
     val contactMicroSvH: Double,
@@ -167,6 +171,14 @@ data class RockMeasurement(
     val settled: Boolean,
     /** Device-independent ranking score (computed by :core:signal). */
     val score: Double,
+    /**
+     * A background was known when the measurement was taken, so [netCps], [ratio] and [score] are
+     * background-subtracted values (otherwise "net" equals gross and [ratio] is 0). Added in schema v2;
+     * rows migrated from v1 derive it from `ratio > 0 AND backgroundCps > 0` (the v1 writer stored 0 for both
+     * when the background was unknown). Defaults to the same derivation for callers that don't pass it.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val backgroundKnown: Boolean = ratio > 0.0 && backgroundCps > 0.0,
 )
 
 /**

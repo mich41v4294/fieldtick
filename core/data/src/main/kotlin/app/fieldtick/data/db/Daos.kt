@@ -141,6 +141,10 @@ interface EventDao {
     /** Kind of the last event written to a session (insertion order), or null. */
     @Query("SELECT kind FROM events WHERE sessionId = :sessionId ORDER BY id DESC LIMIT 1")
     suspend fun lastKind(sessionId: Long): String?
+
+    /** Finds an existing session whose event payload matches [pattern] (e.g. imported content-hash dedupe). */
+    @Query("SELECT sessionId FROM events WHERE kind = :kind AND payload LIKE :pattern LIMIT 1")
+    suspend fun findSessionByPayload(kind: String, pattern: String): Long?
 }
 
 @Dao

@@ -48,6 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.fieldtick.R
+import app.fieldtick.app
+import app.fieldtick.importer.OpenTarget
+import app.fieldtick.ui.importer.ImportHubRoute
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ProvideTickingNow
@@ -92,6 +95,8 @@ sealed interface AppRequest {
     data object OpenLive : AppRequest
     /** Show the map guiding to a point. */
     data class NavigateTo(val focus: MapFocus) : AppRequest
+    /** Open the Share / Open-With Import Hub. */
+    data object OpenImport : AppRequest
 }
 
 /**
@@ -130,6 +135,14 @@ internal fun AppShell(
     connectFlow: ConnectFlow = rememberConnectFlow(),
 ) {
     val focus by rememberUpdatedState(onMapFocus)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pendingImports by context.app.graph.pendingImportUris.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingImports, navigator) {
+        // Cold-start share intents wait in AppGraph until onboarding completes and AppShell mounts.
+        if (pendingImports.isNotEmpty() && navigator.current != Route.ImportHub) {
+            navigator.navigate(Route.ImportHub)
+        }
+    }
     LaunchedEffect(requests, navigator) {
         requests.collect { r ->
             when (r) {
@@ -138,6 +151,7 @@ internal fun AppShell(
                     focus(r.focus)
                     navigator.navigateIn(Tab.MAP, Route.Map)
                 }
+                AppRequest.OpenImport -> if (navigator.current != Route.ImportHub) navigator.navigate(Route.ImportHub)
             }
         }
     }
@@ -344,6 +358,32 @@ private fun appEntryProvider(
             entry<Route.Permissions> { PermissionsRoute(onBack = back) }
             entry<Route.About> { AboutRoute(onBack = back, onOpenSafety = { nav.navigate(Route.Safety) }) }
             entry<Route.Safety> { SafetyRoute(onBack = back) }
+            entry<Route.ImportHub> {
+                ImportHubRoute(
+                    onClose = back,
+                    onOpenTarget = { target ->
+                        nav.pop(Route.ImportHub)
+                        when (target) {
+                            OpenTarget.BackupSettings ->
+                                nav.navigateIn(Tab.SETTINGS, Route.SettingsSection(SettingsDestination.BACKUP))
+                            is OpenTarget.DetectorPreview ->
+                                nav.navigateIn(Tab.SETTINGS, Route.Device)
+                            is OpenTarget.Session ->
+                                nav.navigateIn(Tab.FINDS, Route.SessionDetail(target.sessionId))
+                            is OpenTarget.Spectrum ->
+                                nav.navigateIn(Tab.SPECTRUM, Route.SpectrumSnapshot(target.snapshotId))
+                            OpenTarget.SpectrumList ->
+                                nav.navigateIn(Tab.SPECTRUM, Route.SpectrumList)
+                            is OpenTarget.Find ->
+                                nav.navigateIn(Tab.FINDS, Route.FindDetail(target.findId))
+                            OpenTarget.Settings ->
+                                nav.navigateIn(Tab.SETTINGS, Route.Settings)
+                            OpenTarget.DetectorScreen ->
+                                nav.navigateIn(Tab.SETTINGS, Route.Device)
+                        }
+                    },
+                )
+            }
     }
 }
 

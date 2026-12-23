@@ -73,6 +73,10 @@
     <string name="backup_import_title">Obnoviť zo súboru so zálohou?</string>
     <string name="backup_import_text">Dáta z vybraného súboru nahradia nastavenia, merania a nálezy v tomto telefóne.</string>
     <string name="backup_import_choose">Vybrať súbor</string>
+    <string name="backup_app_settings_export">Exportovať nastavenia aplikácie (JSON)…</string>
+    <string name="backup_app_settings_export_summary">Uloží predvoľby alarmov, zvuku, displeja, hodiniek, mapy a zdieľania bez citlivých údajov</string>
+    <string name="backup_app_settings_import">Importovať súbor / nastavenia…</string>
+    <string name="backup_app_settings_import_summary">Otvorí Import Hub FieldTick pre náhľad nastavení, trás, spektier, záloh alebo fotiek</string>
 
     <string name="backup_advanced_title">Pokročilé: priama synchronizácia s Google Drive</string>
     <string name="backup_advanced_summary">Nahrávanie na pozadí cez OAuth klienta Google Cloud tejto zostavy</string>

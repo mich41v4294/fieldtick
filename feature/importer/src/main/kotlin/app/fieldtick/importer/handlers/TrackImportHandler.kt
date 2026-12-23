@@ -1,0 +1,153 @@
+package app.fieldtick.importer.handlers
+
+import app.fieldtick.data.db.DEFAULT_DRIVER
+import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.Session
+import app.fieldtick.export.RcTrackReader
+import app.fieldtick.importer.FileSniff
+import app.fieldtick.importer.ImportBackend
+import app.fieldtick.importer.ImportConfidence
+import app.fieldtick.importer.ImportErrorCode
+import app.fieldtick.importer.ImportException
+import app.fieldtick.importer.ImportHandler
+import app.fieldtick.importer.ImportKind
+import app.fieldtick.importer.ImportOptions
+import app.fieldtick.importer.ImportPreview
+import app.fieldtick.importer.ImportResult
+import app.fieldtick.importer.ImportSizeCaps
+import app.fieldtick.importer.OpenTarget
+import app.fieldtick.importer.StagedImportFile
+
+/**
+ * Handles RadiaCode track files (`.rctrk` Android TSV or iOS JSON with `markers`).
+ * Imports as a new completed session marked with `EventKinds.IMPORTED`, preserving device/serial
+ * metadata and deduplicating by SHA-256 content hash.
+ */
+class TrackImportHandler(
+    private val backend: ImportBackend,
+) : ImportHandler {
+    override val id: String = "radiacode.track"
+    override val kind: ImportKind = ImportKind.TRACK
+
+    override suspend fun detect(file: StagedImportFile, sniff: FileSniff): ImportConfidence = when {
+        sniff.looksLikeTsvTrack -> ImportConfidence.EXACT
+        sniff.looksLikeJsonObject && sniff.jsonSchema == null && sniff.jsonHasMarkers -> ImportConfidence.HIGH
+        else -> ImportConfidence.NONE
+    }
+
+    override suspend fun preview(file: StagedImportFile): ImportPreview {
+        val parsed = parseTrack(file)
+        val pts = parsed.track.points
+        val start = pts.minOfOrNull { it.wallMs }
+        val end = pts.maxOfOrNull { it.wallMs }
+        val maxDose = pts.maxOfOrNull { it.doseRateMicroSvH } ?: 0.0
+        val dupId = backend.findImportedSessionByHash(file.sha256)
+        val formatLabel = when (parsed.format) {
+            RcTrackReader.Format.ANDROID_TSV -> "RadiaCode track (TSV)"
+            RcTrackReader.Format.IOS_JSON -> "RadiaCode track (JSON)"
+        }
+        return ImportPreview.Track(
+            title = parsed.track.name.ifBlank { file.displayName },
+            fileName = file.displayName,
+            sizeBytes = file.sizeBytes,
+            formatLabel = formatLabel,
+            trackName = parsed.track.name,
+            deviceModel = parsed.track.deviceModel,
+            deviceSerial = parsed.track.deviceSerial,
+            pointCount = pts.size,
+            skippedRows = parsed.skippedRows,
+            startWallMs = start,
+            endWallMs = end,
+            maxDoseRateMicroSvH = maxDose,
+            duplicateSessionId = dupId,
+        )
+    }
+
+    override suspend fun import(file: StagedImportFile, options: ImportOptions): ImportResult = try {
+        val existingId = backend.findImportedSessionByHash(file.sha256)
+        if (existingId != null && !options.allowDuplicateTrack) {
+            ImportResult.Failure(kind, "This track was already imported (session #$existingId).")
+        } else {
+            val parsed = parseTrack(file)
+            val pts = parsed.track.points.sortedBy { it.wallMs }
+            if (pts.isEmpty()) {
+                ImportResult.Failure(kind, "Track contains no valid data points.")
+            } else {
+                val startMs = pts.first().wallMs
+                val endMs = pts.last().wallMs
+                val serial = parsed.track.deviceSerial.orEmpty()
+                val model = parsed.track.deviceModel.orEmpty()
+                val privacy = backend.currentSettings().sharing.privateByDefault
+                val note = buildString {
+                    if (parsed.track.comment.isNotBlank()) {
+                        append(parsed.track.comment.trim())
+                        append('\n')
+                    }
+                    append("Imported from ${file.displayName}")
+                }
+                val session = Session(
+                    startWallMs = startMs,
+                    endWallMs = endMs,
+                    deviceSerial = serial,
+                    deviceModel = model,
+                    firmware = "",
+                    name = parsed.track.name.ifBlank { file.displayName },
+                    note = note,
+                    isPrivate = privacy,
+                    deviceDriver = DEFAULT_DRIVER,
+                    deviceKey = serial,
+                )
+                val samples = pts.map { p ->
+                    SamplePoint(
+                        sessionId = 0,
+                        wallMs = p.wallMs,
+                        elapsedMs = (p.wallMs - startMs).coerceAtLeast(0L),
+                        cps = p.cps.takeIf { it.isFinite() } ?: 0.0,
+                        cpsErrPct = 0.0,
+                        doseRateMicroSvH = p.doseRateMicroSvH.takeIf { it.isFinite() } ?: 0.0,
+                        doseRateErrPct = 0.0,
+                        lat = p.lat,
+                        lon = p.lon,
+                        accuracyM = p.accuracyM?.toFloat()?.takeIf { it.isFinite() },
+                        altitudeM = p.altitudeM?.takeIf { it.isFinite() },
+                    )
+                }
+                val formatTag = when (parsed.format) {
+                    RcTrackReader.Format.ANDROID_TSV -> "android_tsv"
+                    RcTrackReader.Format.IOS_JSON -> "ios_json"
+                }
+                val sessionId = backend.importSession(
+                    session = session,
+                    samples = samples,
+                    contentHash = file.sha256,
+                    sourceLabel = file.displayName,
+                    format = formatTag,
+                )
+                ImportResult.Success(
+                    kind = kind,
+                    title = "Track imported",
+                    message = "Imported ${samples.size} points into session “${session.name}”.",
+                    openTarget = OpenTarget.Session(sessionId),
+                )
+            }
+        }
+    } catch (e: ImportException) {
+        ImportResult.Failure(kind, e.message)
+    } catch (e: Exception) {
+        ImportResult.Failure(kind, e.message ?: "Failed to import track")
+    }
+
+    private fun parseTrack(file: StagedImportFile): RcTrackReader.Result {
+        val text = file.file.readText(Charsets.UTF_8)
+        val isJson = text.removePrefix("\uFEFF").trimStart().startsWith("{")
+        val cap = ImportSizeCaps.capFor(ImportKind.TRACK, isJsonTrack = isJson)
+        if (file.sizeBytes > cap) {
+            throw ImportException(ImportErrorCode.TOO_LARGE, "Track file exceeds allowed size limit")
+        }
+        return try {
+            RcTrackReader.read(text)
+        } catch (e: Exception) {
+            throw ImportException(ImportErrorCode.CORRUPT_FILE, "Invalid RadiaCode track: ${e.message}", e)
+        }
+    }
+}

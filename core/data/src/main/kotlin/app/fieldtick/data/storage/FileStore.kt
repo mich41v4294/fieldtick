@@ -67,6 +67,21 @@ class FileStore(
         return File(photosDir, name)
     }
 
+    /** Writes a device-settings snapshot text file into [deviceSnapshotsDir] with a sanitized unique name. */
+    fun saveDeviceSnapshot(fileName: String, content: String): File {
+        ensureDir(deviceSnapshotsDir)
+        val safe = sanitizeFileName(fileName)
+        var target = File(deviceSnapshotsDir, safe)
+        if (target.exists()) {
+            val dot = safe.lastIndexOf('.')
+            val stem = if (dot > 0) safe.substring(0, dot) else safe
+            val ext = if (dot > 0) safe.substring(dot) else ""
+            target = File(deviceSnapshotsDir, "${stem}-${UUID.randomUUID().toString().take(8)}$ext")
+        }
+        target.writeText(content, Charsets.UTF_8)
+        return target
+    }
+
     /** Deletes the given photo names; returns how many files were removed. Missing files are ignored. */
     fun deletePhotos(names: Collection<String>): Int =
         names.count { name -> isSafeName(name) && File(photosDir, name).let { it.exists() && it.delete() } }

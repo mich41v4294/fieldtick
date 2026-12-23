@@ -89,6 +89,15 @@ fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetecto
             saveLauncher.launch(e.fileName)
         }
     }
+    // Consume detector-settings snapshots handed off from the Share / Open-With Import Hub.
+    val pendingSettings by context.app.graph.pendingDetectorSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingSettings, state.link, state.features.backup) {
+        val pending = pendingSettings ?: return@LaunchedEffect
+        if (state.link == app.fieldtick.model.LinkState.CONNECTED && state.features.backup) {
+            context.app.graph.pendingDetectorSettings.value = null
+            vm.previewRestore(pending.first, pending.second)
+        }
+    }
     LifecycleResumeEffect(vm) {
         vm.refreshSaved()
         vm.refreshCompanion()

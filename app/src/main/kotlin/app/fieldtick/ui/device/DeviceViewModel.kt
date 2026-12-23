@@ -603,7 +603,7 @@ class DeviceViewModel(
         commands.executeDetector(DetectorCommand.ReadSettingsSnapshot).map { snap ->
             val id = snap.identity
             val day = java.time.Instant.ofEpochMilli(snap.takenAtWallMs.takeIf { it > 0 } ?: now()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-            val name = "fieldtick-${id.model.ifBlank { id.driverId }}-${id.serial.takeLast(6)}-$day.json".replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val name = "fieldtick-${id.model.ifBlank { id.driverId }}-${id.serial.takeLast(6)}-$day.fieldtick-settings.json".replace(Regex("[^A-Za-z0-9._-]"), "_")
             exportChannel.trySend(SettingsExport(name, snap.toJson(includeSerial = true)))
             text.get(R.string.ft_dev_settings_read)
         }

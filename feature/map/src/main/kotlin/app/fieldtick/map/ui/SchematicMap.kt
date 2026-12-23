@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.drawTopoBackdrop
+import app.fieldtick.designsystem.topoColorsFrom
 import app.fieldtick.map.DetectorLastKnown
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoBounds
@@ -38,6 +40,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
+
+/**
+ * True = [SchematicMap] draws a decorative, invented topographic background
+ * ([app.fieldtick.designsystem.drawTopoBackdrop]) instead of the plain grid. Only for previews and
+ * README screenshots; never set in the app, where a fake terrain could be mistaken for a real map.
+ */
+val LocalSchematicTopoBackdrop = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
  * Canvas rendering of the overlays without a base map: used for Compose previews (MapView cannot
@@ -60,6 +69,7 @@ internal fun SchematicMap(
     val grid = MaterialTheme.colorScheme.outlineVariant
     val outline = MaterialTheme.colorScheme.surface
     val primary = MaterialTheme.colorScheme.primary
+    val topo = if (LocalSchematicTopoBackdrop.current) topoColorsFrom(MaterialTheme.colorScheme) else null
     Box(modifier.background(bg)) {
         Canvas(Modifier.matchParentSize()) {
             val pts = buildList {
@@ -77,9 +87,13 @@ internal fun SchematicMap(
             val ox = (size.width - (b.east - b.west) * s) / 2
             val oy = (size.height - (b.north - b.south) * s) / 2
             fun p(lat: Double, lon: Double) = Offset(((lon - b.west) * s + ox).toFloat(), ((b.north - lat) * s + oy).toFloat())
-            for (i in 1..5) {
-                drawLine(grid, Offset(size.width * i / 6, 0f), Offset(size.width * i / 6, size.height), 1f)
-                drawLine(grid, Offset(0f, size.height * i / 6), Offset(size.width, size.height * i / 6), 1f)
+            if (topo != null) {
+                drawTopoBackdrop(topo)
+            } else {
+                for (i in 1..5) {
+                    drawLine(grid, Offset(size.width * i / 6, 0f), Offset(size.width * i / 6, size.height), 1f)
+                    drawLine(grid, Offset(0f, size.height * i / 6), Offset(size.width, size.height * i / 6), 1f)
+                }
             }
             for (c in heatCells) {
                 val tl = p(c.bounds.north, c.bounds.west)

@@ -1,0 +1,36 @@
+name: Set up the FieldTick build
+description: JDK 21 (Temurin), the Android SDK packages the project compiles against (cached), and Gradle with its caches.
+inputs:
+  gradle-cache-read-only:
+    description: Only read the Gradle cache (no writes). Pass false only for builds of the default branch.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    # Keep in sync with compileSdk (release(37) { minorApiLevel = 2 }) and the build tools AGP uses.
+    - name: Cache Android SDK packages
+      id: sdk-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ env.ANDROID_HOME }}/platforms/android-37.2
+          ${{ env.ANDROID_HOME }}/build-tools/37.0.0
+        key: android-sdk-${{ runner.os }}-platforms-37.2-build-tools-37.0.0
+
+    - name: Install Android SDK packages
+      if: steps.sdk-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        yes | "$sdkmanager" --licenses > /dev/null || true
+        "$sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+        ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      with:
+        cache-read-only: ${{ inputs.gradle-cache-read-only }}

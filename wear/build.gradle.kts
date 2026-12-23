@@ -18,6 +18,26 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release signing from the root build (same key for phone and watch); unsigned when not configured.
+    @Suppress("UNCHECKED_CAST")
+    val releaseSigning = rootProject.extra["fieldtickReleaseSigning"] as Map<String, String>?
+    if (releaseSigning != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("storeFile"))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

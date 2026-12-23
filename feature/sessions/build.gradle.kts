@@ -37,6 +37,8 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.androidx.core.ktx)
 
+    // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
+    testImplementation(project(":tools:screenshot-kit"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)

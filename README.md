@@ -5,6 +5,33 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
 > [!WARNING]
 > **Pre-release.** FieldTick has only been tested against its built-in detector simulator and on emulators. It has not yet been validated on real hardware. Don't rely on it for your safety. Read the [safety notice](#safety-notice) before using it.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/readme/hero-dark.png">
+    <img src="docs/screenshots/readme/hero-light.png" alt="FieldTick on a phone (Live, Map, Spectrum, Finds) and on a Wear OS watch" width="900">
+  </picture>
+</p>
+
+## Screenshots
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/readme/phone-live.png" alt="Live screen, calm" width="260"> | <img src="docs/screenshots/readme/phone-live-hotspot.png" alt="Live screen with a hotspot alarm, dark theme" width="260"> | <img src="docs/screenshots/readme/phone-map.png" alt="Map with own track, finds and the Žhavá místa layer" width="260"> |
+| **Live**: dose rate, × background, σ, trend | **Hotspot**: significance-based alarm (dark theme) | **Map**: own track and finds, Žhavá místa layer |
+| <img src="docs/screenshots/readme/phone-spectrum.png" alt="Spectrum of a uraninite sample with U, Th and K line markers" width="260"> | <img src="docs/screenshots/readme/phone-spectrum-hint.png" alt="Isotope hint card, dark theme" width="260"> | <img src="docs/screenshots/readme/phone-rock-result.png" alt="Standard rock measurement result" width="260"> |
+| **Spectrum**: peaks and U/Th/K line markers | **Isotope hint**: indicative U/Th/K fractions | **Rock measurement**: counted until settled |
+| <img src="docs/screenshots/readme/phone-finds.png" alt="Finds leaderboard" width="260"> | <img src="docs/screenshots/readme/phone-session.png" alt="Session detail with dose-rate chart and map" width="260"> | <img src="docs/screenshots/readme/card-find.png" alt="Shareable find card" width="260"> |
+| **Finds**: a fair leaderboard across detectors | **Session**: chart, hotspots and track | **Find card**: ready to share, place blurred |
+| <img src="docs/screenshots/readme/phone-detector.png" alt="Detector details with the firmware card, dark theme" width="260"> | <img src="docs/screenshots/readme/phone-settings.png" alt="Settings" width="260"> | <img src="docs/screenshots/readme/phone-live-cs.png" alt="Live screen in Czech" width="260"> |
+| **Detector details**: firmware and diagnostics | **Settings** | **Čeština**: English, Czech and Slovak UI |
+
+| | | | |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/readme/watch-live.png" alt="Watch: live dose rate" width="190"> | <img src="docs/screenshots/readme/watch-actions.png" alt="Watch: actions" width="190"> | <img src="docs/screenshots/readme/watch-alarm.png" alt="Watch: warning alarm" width="190"> | <img src="docs/screenshots/readme/watch-tile.png" alt="Watch tile" width="190"> |
+| **Watch**: live value and gauge | **Actions**: mark find, mute, measure | **Alarm**: own vibration per level | **Tile** |
+
+<sub>Rendered from the app's own UI code with demo data (`./gradlew readmeScreenshots`, refreshed on every release). The map background in these images is a stand-in drawing: the app shows real OpenFreeMap / ČÚZK map tiles.</sub>
+
 ## Features
 
 - **Connection** to the detector over Bluetooth LE, with automatic reconnect. If data stops, a watchdog alarms after 5 s (warning) and 15 s (connection lost), so a silent link never looks like "all clear". A foreground service keeps it running with the screen off.
@@ -82,6 +109,7 @@ Steps:
 2. Build:
    ```sh
    ./gradlew build                 # everything: unit, Robolectric and screenshot tests, lint
+   ./gradlew readmeScreenshots     # re-render the README screenshots (docs/screenshots/readme/)
    ./gradlew :app:assembleDebug    # phone app
    ./gradlew :wear:assembleDebug   # watch app (same applicationId, same signing key as the phone)
    ```
@@ -108,8 +136,9 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 | `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
 | `feature/*` | Live, map, Žhavá místa viewer, sessions and finds, spectrum, settings |
 | `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |
+| `tools/screenshot-kit`, `tools/readme-composer` | README screenshot suite: test helpers and the image composer |
 
-[PLAN.md](PLAN.md) has the full design notes and implementation status.
+[PLAN.md](PLAN.md) has the full design notes and implementation status. [docs/RELEASING.md](docs/RELEASING.md) explains releases, signing and the screenshots.
 
 ## Not affiliated
 

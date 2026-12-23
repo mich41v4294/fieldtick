@@ -1,5 +1,10 @@
 package app.fieldtick.ui.shell
 
+import android.graphics.Color as AndroidColor
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -29,6 +34,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -109,6 +116,7 @@ fun FieldTickAppRoot(
 ) {
     val state by shell.state.collectAsStateWithLifecycle()
     FieldTickTheme(display = state.display) {
+        SystemBarsFollowTheme()
         ProvideTickingNow {
             Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
                 when {
@@ -120,6 +128,30 @@ fun FieldTickAppRoot(
         }
     }
 }
+
+/**
+ * Edge-to-edge system bars whose icons follow FieldTick's own theme. `enableEdgeToEdge()` alone picks
+ * light or dark icons from the *system* night mode, but the app can differ from it: sunlight mode is
+ * always light, so in a dark system the status-bar icons were white on white. The status bar stays
+ * transparent (every screen draws its top app bar or background behind it, see StatusBarTest); the
+ * gesture bar too, and the 3-button bar keeps the platform's scrim in the matching tone.
+ */
+@Composable
+internal fun SystemBarsFollowTheme() {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    DisposableEffect(activity, dark) {
+        activity.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark },
+            navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+        )
+        onDispose {}
+    }
+}
+
+/** The scrims `enableEdgeToEdge()` uses by default for the 3-button navigation bar. */
+private val LIGHT_SCRIM = AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DARK_SCRIM = AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 @Composable
 internal fun AppShell(

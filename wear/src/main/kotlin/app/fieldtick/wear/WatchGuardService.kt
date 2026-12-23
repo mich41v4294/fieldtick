@@ -13,7 +13,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
-import app.fieldtick.wearbridge.AlarmLevel
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.wearbridge.AlarmMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

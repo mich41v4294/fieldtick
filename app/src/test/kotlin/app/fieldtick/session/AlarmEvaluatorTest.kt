@@ -1,6 +1,6 @@
 package app.fieldtick.session
 
-import app.fieldtick.wearbridge.AlarmLevel
+import app.fieldtick.model.AlarmLevel
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

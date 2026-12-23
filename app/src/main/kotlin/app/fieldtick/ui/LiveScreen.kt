@@ -54,12 +54,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.service.formatDose
 import app.fieldtick.session.Reading
 import app.fieldtick.session.SessionState
 import app.fieldtick.wear.WatchLinkStatus
-import app.fieldtick.wearbridge.AlarmLevel
-import app.fieldtick.wearbridge.LinkState
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
 import kotlin.math.max
 
 data class LiveActions(

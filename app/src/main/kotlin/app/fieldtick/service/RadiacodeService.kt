@@ -21,9 +21,9 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.session.SessionState
 import app.fieldtick.wear.WearBridge
-import app.fieldtick.wearbridge.AlarmLevel
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.wearbridge.AlarmMessage
-import app.fieldtick.wearbridge.LinkState
+import app.fieldtick.model.LinkState
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
 import kotlinx.coroutines.Job

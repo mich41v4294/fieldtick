@@ -41,6 +41,7 @@ kotlin {
 dependencies {
     implementation(project(":core:protocol"))
     implementation(project(":core:wearbridge"))
+    implementation(project(":core:designsystem"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -1,0 +1,155 @@
+package app.fieldtick.model
+
+/**
+ * Shared domain types. Pure Kotlin, no Android. Every module agrees on these.
+ * Times: `elapsedMs` = monotonic (SystemClock.elapsedRealtime) for maths/ageing,
+ * `wallMs` = epoch millis UTC for display/recording/export.
+ */
+
+/** One live reading from the detector (RealTimeData), as received by the phone. */
+data class Sample(
+    val elapsedMs: Long,
+    val wallMs: Long,
+    /** Device-filtered count rate, counts per second. */
+    val cps: Double,
+    /** Relative 1σ error of [cps] reported by the device, percent. */
+    val cpsErrPct: Double,
+    val doseRateMicroSvH: Double,
+    val doseRateErrPct: Double,
+)
+
+/** A GPS fix. */
+data class GeoFix(
+    val wallMs: Long,
+    val elapsedMs: Long,
+    val lat: Double,
+    val lon: Double,
+    val accuracyM: Float,
+    val altitudeM: Double? = null,
+    val speedMps: Float? = null,
+    val bearingDeg: Float? = null,
+)
+
+enum class LinkState { DISCONNECTED, SCANNING, CONNECTING, CONNECTED, RECONNECTING, NO_DATA }
+
+/** Overall alarm severity, ordered from least to most urgent. */
+enum class AlarmLevel { NONE, NOTICE, WARNING, DANGER, CONNECTION_LOST }
+
+enum class Trend { FALLING, STEADY, RISING }
+
+enum class SoundMode {
+    OFF,
+    /** One tick per count (auto-divided at high rates). */
+    GEIGER,
+    /** Variometer: beep rate/pitch follow σ above background. */
+    VARIO,
+    /** Silent until a significant anomaly, then a rising chirp. */
+    ANOMALY_ONLY,
+    /** Soft ticks plus a pitch accent on anomalies (default). */
+    MIXED,
+}
+
+enum class DoseRateUnit(val label: String, private val perMicroSvH: Double) {
+    MICRO_SV_H("µSv/h", 1.0),
+    NANO_SV_H("nSv/h", 1000.0),
+    MICRO_R_H("µR/h", 100.0);
+
+    fun fromMicroSvH(v: Double): Double = v * perMicroSvH
+}
+
+enum class HeroValue { DOSE_RATE, CPS }
+
+/** Detector model characteristics relevant to statistics/thresholds. */
+data class DetectorProfile(
+    val model: String,
+    val serial: String,
+    /** Cs-137 sensitivity, cps per µSv/h (RC-110 ≈ 77, RC-103 ≈ 30, RC-103G ≈ 40). */
+    val cpsPerMicroSvH: Double,
+)
+
+// ---------------------------------------------------------------------------------------------
+// Settings (persisted by :core:data, consumed everywhere). All fields have safe defaults.
+// ---------------------------------------------------------------------------------------------
+
+data class AlarmConfig(
+    /** Absolute dose-rate safety ladder, µSv/h: NOTICE, WARNING, DANGER. */
+    val doseRateNotice: Double = 1.0,
+    val doseRateWarning: Double = 10.0,
+    val doseRateDanger: Double = 100.0,
+    val relativeEnabled: Boolean = true,
+    /** × background for an "interesting" find (NOTICE) and a "hot" find (WARNING). */
+    val relativeInteresting: Double = 3.0,
+    val relativeHot: Double = 10.0,
+    val hotspotEnabled: Boolean = true,
+    /** Significance threshold for the hotspot detector, in σ above background. */
+    val hotspotSigma: Double = 4.0,
+    val sessionDoseEnabled: Boolean = true,
+    val sessionDoseMicroSv: Double = 10.0,
+    val noDataWarnMs: Long = 5_000,
+    val noDataAlarmMs: Long = 15_000,
+    val detectorBatteryWarnPct: Int = 20,
+    val detectorBatteryCriticalPct: Int = 10,
+    val phoneBatteryWarnPct: Int = 20,
+    val phoneBatteryCriticalPct: Int = 10,
+    /** Also write dose-rate thresholds to the detector as a backup alarm (clicks off, alarm beep/vibration on). */
+    val writeDeviceAlarms: Boolean = true,
+)
+
+enum class AnnounceItem { DOSE_RATE, CPS, BACKGROUND_RATIO, TREND, SESSION_DOSE }
+
+data class AudioConfig(
+    val soundMode: SoundMode = SoundMode.MIXED,
+    /** 0..1 relative volume of ticks/tones. */
+    val volume: Float = 0.7f,
+    val announceEnabled: Boolean = true,
+    val announceIntervalS: Int = 60,
+    /** Only announce periodically if the value changed by more than this since the last announcement. */
+    val announceMinChangePct: Int = 20,
+    val announceItems: Set<AnnounceItem> = setOf(AnnounceItem.DOSE_RATE, AnnounceItem.BACKGROUND_RATIO, AnnounceItem.TREND),
+    /** Earbud play/pause tap announces the reading. */
+    val headsetButtonAnnounces: Boolean = true,
+    /** Alarms additionally on the phone speaker at alarm volume. */
+    val alarmsOnPhoneSpeaker: Boolean = false,
+    /** BCP-47 tag, null = phone default. */
+    val ttsLanguageTag: String? = null,
+    val speechRate: Float = 1.0f,
+)
+
+data class DisplayConfig(
+    val hero: HeroValue = HeroValue.DOSE_RATE,
+    val doseRateUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
+    val sunlightMode: Boolean = false,
+    val gloveMode: Boolean = false,
+    val keepScreenOn: Boolean = false,
+    val dynamicColor: Boolean = true,
+)
+
+data class WatchConfig(
+    val hapticGeiger: Boolean = false,
+    val relayHz: Int = 1,
+)
+
+enum class MapStyle { OSM_STANDARD, TOPO, SATELLITE }
+
+data class MapConfig(
+    val style: MapStyle = MapStyle.TOPO,
+    val heatCellMeters: Int = 4,
+    val recordTrack: Boolean = true,
+)
+
+data class SharingConfig(
+    /** New finds/sessions are private unless explicitly shared. */
+    val privateByDefault: Boolean = true,
+    /** Coordinates are rounded to this many metres when sharing (0 = exact). */
+    val blurMeters: Int = 0,
+    val observerName: String = "",
+)
+
+data class AppSettings(
+    val alarm: AlarmConfig = AlarmConfig(),
+    val audio: AudioConfig = AudioConfig(),
+    val display: DisplayConfig = DisplayConfig(),
+    val watch: WatchConfig = WatchConfig(),
+    val map: MapConfig = MapConfig(),
+    val sharing: SharingConfig = SharingConfig(),
+)

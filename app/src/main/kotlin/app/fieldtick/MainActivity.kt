@@ -18,7 +18,7 @@ import app.fieldtick.ble.FoundDevice
 import app.fieldtick.ble.RadiacodeScanner
 import app.fieldtick.service.RadiacodeService
 import app.fieldtick.session.Target
-import app.fieldtick.ui.FieldTickTheme
+import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.ui.LiveActions
 import app.fieldtick.ui.LiveScreen
 import kotlinx.coroutines.Job

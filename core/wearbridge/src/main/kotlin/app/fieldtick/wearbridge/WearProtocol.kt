@@ -1,5 +1,8 @@
 package app.fieldtick.wearbridge
 
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.Trend
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -17,11 +20,7 @@ object WearPaths {
     const val WATCH_CAPABILITY = "fieldtick_watch"
 }
 
-enum class LinkState { DISCONNECTED, SCANNING, CONNECTING, CONNECTED, RECONNECTING, NO_DATA }
-
-enum class AlarmLevel { NONE, NOTICE, WARNING, DANGER, CONNECTION_LOST }
-
-enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGROUND }
+enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGROUND, LOCATOR_BEEP, TOGGLE_RECORDING, START_ROCK_MEASUREMENT }
 
 /**
  * Compact live frame sent phone → watch about once per second.
@@ -32,11 +31,19 @@ data class LiveFrame(
     val doseRateMicroSvH: Float,
     val cps: Float,
     val cpsErrPct: Float,
+    /** Current rate / captured background (NaN = no background yet). */
     val backgroundRatio: Float,
     val link: LinkState,
     val alarm: AlarmLevel,
     val deviceBatteryPct: Int,
     val muted: Boolean,
+    /** Significance above background in σ (NaN = unknown). */
+    val sigma: Float = Float.NaN,
+    val trend: Trend = Trend.STEADY,
+    val sessionDoseMicroSv: Float = Float.NaN,
+    val recording: Boolean = false,
+    /** Progress of a running rock measurement 0..1, or -1 when none. */
+    val rockProgress: Float = -1f,
 ) {
     fun encode(): ByteArray = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
         .put(VERSION)
@@ -49,11 +56,16 @@ data class LiveFrame(
         .put(alarm.ordinal.toByte())
         .put(deviceBatteryPct.coerceIn(-1, 100).toByte())
         .put(if (muted) 1 else 0)
+        .putFloat(sigma)
+        .put(trend.ordinal.toByte())
+        .putFloat(sessionDoseMicroSv)
+        .put(if (recording) 1 else 0)
+        .putFloat(rockProgress)
         .array()
 
     companion object {
-        const val VERSION: Byte = 1
-        const val SIZE = 1 + 8 + 4 * 4 + 4
+        const val VERSION: Byte = 2
+        const val SIZE = 1 + 8 + 4 * 4 + 4 + 4 + 1 + 4 + 1 + 4
 
         fun decode(bytes: ByteArray): LiveFrame? {
             if (bytes.size < SIZE || bytes[0] != VERSION) return null
@@ -69,6 +81,11 @@ data class LiveFrame(
                 alarm = AlarmLevel.entries.getOrElse(b.get().toInt()) { AlarmLevel.NONE },
                 deviceBatteryPct = b.get().toInt(),
                 muted = b.get().toInt() != 0,
+                sigma = b.float,
+                trend = Trend.entries.getOrElse(b.get().toInt()) { Trend.STEADY },
+                sessionDoseMicroSv = b.float,
+                recording = b.get().toInt() != 0,
+                rockProgress = b.float,
             )
         }
     }

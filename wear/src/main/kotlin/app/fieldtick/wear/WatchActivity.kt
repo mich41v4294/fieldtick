@@ -33,8 +33,8 @@ import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import app.fieldtick.wearbridge.AlarmLevel
-import app.fieldtick.wearbridge.LinkState
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
 import app.fieldtick.wearbridge.WatchAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

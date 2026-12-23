@@ -13,8 +13,8 @@ import app.fieldtick.protocol.RadiacodeClient
 import app.fieldtick.protocol.Units
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.protocol.toHex
-import app.fieldtick.wearbridge.AlarmLevel
-import app.fieldtick.wearbridge.LinkState
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

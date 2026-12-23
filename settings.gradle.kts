@@ -15,7 +15,15 @@ dependencyResolutionManagement {
 
 rootProject.name = "FieldTick"
 
+include(":core:model")
 include(":core:protocol")
+include(":core:signal")
+include(":core:alarms")
+include(":core:export")
+include(":core:designsystem")
+include(":core:audio")
+include(":core:data")
+include(":feature:map")
 include(":core:wearbridge")
 include(":app")
 include(":wear")

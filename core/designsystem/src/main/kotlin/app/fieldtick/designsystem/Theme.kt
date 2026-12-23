@@ -1,4 +1,4 @@
-package app.fieldtick.ui
+package app.fieldtick.designsystem
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,7 +12,7 @@ import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import app.fieldtick.wearbridge.AlarmLevel
+import app.fieldtick.model.AlarmLevel
 
 /** Fixed, semantic radiation-level colours (never taken from the wallpaper). */
 object LevelColors {

@@ -1,5 +1,7 @@
 package app.fieldtick.wearbridge
 
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

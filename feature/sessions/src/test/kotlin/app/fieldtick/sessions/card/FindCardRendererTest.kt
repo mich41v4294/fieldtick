@@ -84,7 +84,7 @@ class FindCardRendererTest {
         if (System.getProperty("roborazzi.test.record") != "true") return
         val photo = SyntheticPhotos.rock(1600, 1200, seed = 3)
         val dir = File("screenshots").apply { mkdirs() }
-        val small = Size(540, 675)
+        val small = Size(432, 540)
         File(dir, "find_card_photo.png").outputStream().use { renderFindCard(photo, card(), style, small).compress(Bitmap.CompressFormat.PNG, 100, it) }
         File(dir, "find_card_no_photo.png").outputStream().use {
             renderFindCard(null, card(dose = 0.42, ratio = 3.4), style.copy(levelLabel = "Zvýšené", rockLine = null), small).compress(Bitmap.CompressFormat.PNG, 100, it)

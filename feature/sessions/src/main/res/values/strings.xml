@@ -198,7 +198,7 @@
     <string name="st_accuracy">±%1$s m</string>
     <string name="st_navigate">Navigate here</string>
     <string name="st_privacy">Privacy</string>
-    <string name="st_privacy_private_body">Private finds are never included in shares or exports to others.</string>
+    <string name="st_privacy_private_body">Private finds are not published anywhere. You can still share them yourself; cards hide the place by default and coordinates are blurred as chosen below.</string>
     <string name="st_privacy_public_body">This find may be shared. Coordinates are blurred as chosen below.</string>
     <string name="st_blur_title">Blur coordinates when sharing</string>
     <string name="st_blur_exact">Exact</string>

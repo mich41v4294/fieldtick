@@ -12,6 +12,7 @@ import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.photo.LocalPhotoLoader
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.sessions.ui.theme.SessionsPreviewTheme
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 
 /** Curated screenshots are committed under `feature/sessions/screenshots/`; the rest go to build/. */
@@ -43,5 +44,9 @@ fun ComposeContentTestRule.snap(
 ) {
     setContent { ShotFrame(dark, sunlight, fontScale, content) }
     waitForIdle()
-    onRoot().captureRoboImage(shotPath(name, curated))
+    // Curated references are committed, so they are stored downscaled (still legible, much smaller).
+    onRoot().captureRoboImage(
+        shotPath(name, curated),
+        roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = if (curated) 0.6 else 1.0)),
+    )
 }

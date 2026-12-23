@@ -198,7 +198,7 @@
     <string name="st_accuracy">±%1$s m</string>
     <string name="st_navigate">Navigovat sem</string>
     <string name="st_privacy">Soukromí</string>
-    <string name="st_privacy_private_body">Soukromé nálezy nejsou nikdy součástí sdílení ani exportů pro ostatní.</string>
+    <string name="st_privacy_private_body">Soukromé nálezy se nikde nezveřejňují. Sdílet je můžete jen sami; karty ve výchozím stavu skryjí místo a souřadnice se rozmažou podle volby níže.</string>
     <string name="st_privacy_public_body">Tento nález lze sdílet. Souřadnice se rozmažou podle volby níže.</string>
     <string name="st_blur_title">Rozmazat souřadnice při sdílení</string>
     <string name="st_blur_exact">Přesně</string>

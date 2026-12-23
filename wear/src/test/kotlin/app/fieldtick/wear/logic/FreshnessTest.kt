@@ -84,4 +84,28 @@ class FreshnessTest {
         // Unreachable phone: lost after the lag window instead.
         assertThat(FreshnessRules.phoneLost(armed = true, ageMs = 5 * relayMs + 1, phoneReachable = false)).isTrue()
     }
+
+    /** Regression (safety review #1): frames that keep arriving with the same reading are not live. */
+    @Test fun frozenReadingIsNotLiveEvenIfThePhoneSaysConnected() {
+        val c = LinkState.CONNECTED
+        assertThat(FreshnessRules.classify(c, 500, readingAgeMs = 1_000)).isEqualTo(Freshness.LIVE)
+        assertThat(FreshnessRules.classify(c, 500, readingAgeMs = 5_001)).isEqualTo(Freshness.LAGGING)
+        assertThat(FreshnessRules.classify(c, 500, readingAgeMs = 15_001)).isEqualTo(Freshness.DETECTOR_OFFLINE)
+        // Unknown reading age: the old rule.
+        assertThat(FreshnessRules.classify(c, 500)).isEqualTo(Freshness.LIVE)
+        // A silent phone stays SILENT.
+        assertThat(FreshnessRules.classify(c, 20_000, readingAgeMs = 20_000)).isEqualTo(Freshness.SILENT)
+    }
+
+    @Test fun readingAgeFollowsTimestampChangesOnTheWatchClock() {
+        // First frame: the reading is new.
+        var since = FreshnessRules.readingSince(null, null, 1_766_000_000_000, 10_000)
+        assertThat(since).isEqualTo(10_000)
+        // Same reading again 1 s later: still since 10 000.
+        since = FreshnessRules.readingSince(1_766_000_000_000, since, 1_766_000_000_000, 11_000)
+        assertThat(since).isEqualTo(10_000)
+        // A new reading (whatever the phone's wall clock says, even earlier than the watch's): since now.
+        since = FreshnessRules.readingSince(1_766_000_000_000, since, 1_765_000_000_000, 12_000)
+        assertThat(since).isEqualTo(12_000)
+    }
 }

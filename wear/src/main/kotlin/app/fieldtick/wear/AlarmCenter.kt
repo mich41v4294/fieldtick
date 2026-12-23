@@ -151,9 +151,10 @@ object AlarmCenter {
 
     /**
      * User acknowledged: stop vibrating, dismiss the alarm UI and tell the phone (which should
-     * silence its own alarm audio for this level). A local alarm stays acked until data resumes.
+     * silence its own alarm audio for this level). A local ("phone silent") alarm is snoozed: it alerts again
+     * after [AlarmMachine.LOCAL_SNOOZE_MS] while the phone stays silent.
      */
-    fun acknowledge(context: Context) = dispatch(context) { AlarmMachine.onAck(it) }
+    fun acknowledge(context: Context) = dispatch(context) { AlarmMachine.onAck(it, now()) }
 
     /** Re-vibrates (guard loop) without adding history. */
     fun buzz(context: Context, level: AlarmLevel) {

@@ -22,6 +22,12 @@ interface DetectorClock {
 /** What a driver gets from the app. */
 class DriverEnvironment(
     val clock: DetectorClock = DetectorClock.SYSTEM,
+    /**
+     * The user opted in to experimental driver features (developer settings). Drivers advertise
+     * capabilities backed by a single, unconfirmed protocol source only when this is true, and list
+     * them in [Capabilities.experimental] so the UI can badge them.
+     */
+    val experimentalFeatures: Boolean = false,
     val log: (String) -> Unit = {},
     /**
      * Optional sink for raw link data (decoder fixtures, Diagnostics → raw capture). Called on the

@@ -201,29 +201,50 @@ data class Capabilities(
     val deviceAlarms: DeviceAlarmSpec? = null,
     /** BCP-47 tags [DetectorCommand.SetDeviceLanguage] accepts (RadiaCode: "ru", "en"). */
     val deviceLanguages: List<String> = emptyList(),
+    /**
+     * The subset of [supported] that rests on unconfirmed protocol knowledge. Only offered after the
+     * user opted in ([DriverEnvironment.experimentalFeatures]); the UI shows an "experimental" badge.
+     */
+    val experimental: Set<Capability> = emptySet(),
 ) {
     operator fun contains(c: Capability): Boolean = c in supported
     fun supports(command: DetectorCommand<*>): Boolean = supported.containsAll(command.requires)
+    fun isExperimental(c: Capability): Boolean = c in experimental
+    /** True if [command] needs an experimental capability. */
+    fun isExperimental(command: DetectorCommand<*>): Boolean = command.requires.any { it in experimental }
 
     init {
         require(nominalReadingIntervalMs > 0) { "nominal interval must be > 0" }
         require((Capability.SPECTRUM in supported) == (spectrum != null)) { "SPECTRUM capability and spectrum info must agree" }
+        require(supported.containsAll(experimental)) { "experimental capabilities must be supported: ${experimental - supported}" }
     }
 }
 
 /** Device events that can beep/vibrate on the detector itself. */
 enum class AlertSource { BUTTONS, CLICKS, DOSE_RATE_ALARM_1, DOSE_RATE_ALARM_2, DOSE_RATE_OUT_OF_SCALE, DOSE_ALARM_1, DOSE_ALARM_2, DOSE_OUT_OF_SCALE }
 
-/** A spectrum with a polynomial energy calibration `E(ch) = Σ cᵢ·chⁱ` keV. */
+/**
+ * A spectrum with a polynomial energy calibration `E(ch) = Σ cᵢ·chⁱ` keV. Devices whose energy
+ * axis is not polynomial may add [energyTableKeV], the energy of every channel; [energyKeV] then
+ * interpolates it, and [calibration] remains the best polynomial approximation.
+ */
 class DetectorSpectrum(
     val counts: LongArray,
     val durationS: Long,
     val calibration: List<Double>,
     val accumulated: Boolean,
+    val energyTableKeV: DoubleArray? = null,
 ) {
+    init { require(energyTableKeV == null || energyTableKeV.size == counts.size) { "energy table must have one entry per channel" } }
+
     val channels: Int get() = counts.size
     val totalCounts: Long get() = counts.sum()
     fun energyKeV(channel: Double): Double {
+        val t = energyTableKeV
+        if (t != null && t.size >= 2) {
+            val i = channel.toInt().coerceIn(0, t.size - 2)
+            return t[i] + (t[i + 1] - t[i]) * (channel - i)
+        }
         var e = 0.0
         var p = 1.0
         for (c in calibration) { e += c * p; p *= channel }
@@ -234,6 +255,7 @@ class DetectorSpectrum(
 /**
  * The detector's own alarm configuration. Null fields = unknown (read) / leave unchanged (write).
  * Levels are in app units (µSv/h, µSv, cps) whatever unit the detector displays; index 0 = level 1.
+ * A level of [DEVICE_CHOSEN_LEVEL] means the device derives the threshold itself (Raysid "Dynamic").
  */
 data class DeviceAlarmSettings(
     val doseRateLevelsMicroSvH: List<Double>? = null,
@@ -243,4 +265,12 @@ data class DeviceAlarmSettings(
     val vibrationOn: Boolean? = null,
     val soundSources: Set<AlertSource>? = null,
     val vibrationSources: Set<AlertSource>? = null,
-)
+    /** Count-rate alarm switched on, for devices with a separate on/off per quantity. */
+    val countRateAlarmOn: Boolean? = null,
+    /** Dose-rate alarm switched on, for devices with a separate on/off per quantity. */
+    val doseRateAlarmOn: Boolean? = null,
+) {
+    companion object {
+        const val DEVICE_CHOSEN_LEVEL = 0.0
+    }
+}

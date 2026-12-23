@@ -1,0 +1,17 @@
+nullt3r/raysid-client — https://github.com/nullt3r/raysid-client
+Unofficial RaySID library by @nullt3r.
+
+Licence: the repository's LICENSE file is the Apache License, Version 2.0 (the same text as this
+project's LICENSE file; no copyright holder line is filled in). Its pyproject.toml declares
+"MIT". Both are permissive; FieldTick relies on the Apache-2.0 grant and keeps this attribution.
+
+Used in core/detector-raysid (reimplemented, no code copied):
+- the energy-calibration anchor tables per input range (raysid/calibration.py), as numeric facts
+  in RaysidCalibration.kt;
+- command and packet numbers and field offsets (raysid/protocol.py, handlers.py,
+  device_settings.py) used to cross-check the manufacturer's API.md: 0x06 dose, 0x11 version,
+  0x0A settings offsets 18 and 23, alarm commands 0x05–0x0A/0x13/0x14/0x17/0x18, dose reset 0x41,
+  input-range codes 8/4/2.
+
+The upstream README states that its constants were recovered from the official Raysid Android
+app; FieldTick takes them as facts only.

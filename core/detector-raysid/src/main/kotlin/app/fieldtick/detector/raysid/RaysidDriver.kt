@@ -18,8 +18,8 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.WriteType
 
 /**
- * Raysid (IN-NEW) wireless gamma spectrometer. Push device: after the HELLO it streams CPS/dose
- * (0x17) and status (0x02) frames; spectra come as compressed fragments after a 0x3E request.
+ * Raysid (IN-NEW) wireless gamma spectrometer. Push device: while pinged it streams CPS/dose
+ * (0x17, 4 Hz) and status (0x02) frames; spectra come as compressed fragments on the spectrum tab.
  * Protocol: [RaysidProtocol]; sources, licences and open questions: docs/drivers/RAYSID.md.
  */
 class RaysidDriver : DetectorDriver {
@@ -44,8 +44,9 @@ class RaysidDriver : DetectorDriver {
         const val UNKNOWN = "unknown"
 
         /**
-         * Microchip/ISSC Transparent UART. Writes with response (LuRaCs `response=True`); neither
-         * client requests a larger MTU and raysid-app logs 20-byte notifications, so 23 is kept.
+         * Microchip/ISSC Transparent UART. Writes with response (LuRaCs, and Vit882 on real
+         * hardware; the manufacturer's scripts write without, which works too). No client requests
+         * a larger MTU and raysid-app logs 20-byte notifications, so 23 is kept.
          * Device Information and the GAP name are optional reads for identity.
          */
         val PROFILE = GattProfile(
@@ -77,7 +78,9 @@ class RaysidDriver : DetectorDriver {
 
         /**
          * Manufacturer data (raysid.com, raysid.com/manual.html): 5 cm³ CsI(Tl), 200 cps per µSv/h
-         * (Cs-137), 25 keV–3 MeV, 200/600/1800 channels. Resolution not published.
+         * (Cs-137), 25 keV–3 MeV, 200/600/1800 channels. Resolution not published. The device's own
+         * dose rate is used for display; at background it reads ~300 cps per µSv/h (a captured
+         * frame: 38.5 cps ↔ 0.128 µSv/h), which is energy compensation, not a different Cs-137 figure.
          */
         val DETECTOR_PROFILE = DetectorProfile(
             cpsPerMicroSvH = 200.0,
@@ -90,16 +93,29 @@ class RaysidDriver : DetectorDriver {
                 "5 cm³ CsI(Tl), 25 keV–3 MeV, 1800 channels. Not verified with a check source.",
         )
 
-        val CAPABILITIES = Capabilities(
-            supported = setOf(
-                Capability.LIVE_COUNT_RATE, Capability.DOSE_RATE, Capability.BATTERY, Capability.TEMPERATURE,
-                Capability.SPECTRUM, Capability.DIAGNOSTICS, Capability.FIRMWARE_INFO, Capability.RSSI,
-            ),
-            nominalReadingIntervalMs = RaysidProtocol.NOMINAL_INTERVAL_MS,
-            spectrum = SpectrumInfo(channels = RaysidProtocol.FULL_CHANNELS, calibrationDegree = 1),
+        /** Confirmed by at least two independent sources (see docs/drivers/RAYSID.md). */
+        val STABLE: Set<Capability> = setOf(
+            Capability.LIVE_COUNT_RATE, Capability.DOSE_RATE, Capability.BATTERY, Capability.CHARGING_STATE, Capability.TEMPERATURE,
+            Capability.SPECTRUM, Capability.SPECTRUM_RESET, Capability.DOSE_RESET,
+            Capability.DEVICE_ALARM_LEVELS, Capability.DEVICE_ALARM_EVENTS, Capability.SOUND_CONTROL, Capability.VIBRATION_CONTROL,
+            Capability.DIAGNOSTICS, Capability.FIRMWARE_INFO, Capability.RSSI,
         )
 
-        /** Linear `E = 0.446 keV × channel` from raysid-app (Cs-137 at ~ch 1485). Approximate. */
-        val CALIBRATION = listOf(0.0, RaysidProtocol.KEV_PER_CHANNEL)
+        /**
+         * Read-only features with one unconfirmed source: the accumulated dose (0x06; the two
+         * sources disagree on its scale) and undocumented raw reads (version frame 0x11, raw
+         * settings, Dynamic alarm levels). Offered only after the user opts in.
+         */
+        val EXPERIMENTAL: Set<Capability> = setOf(Capability.ACCUMULATED_DOSE, Capability.EXPERIMENTAL_READS)
+
+        fun capabilities(experimental: Boolean): Capabilities = Capabilities(
+            supported = if (experimental) STABLE + EXPERIMENTAL else STABLE,
+            nominalReadingIntervalMs = RaysidProtocol.NOMINAL_INTERVAL_MS,
+            spectrum = SpectrumInfo(channels = RaysidProtocol.FULL_CHANNELS, calibrationDegree = RaysidCalibration.MAX_DEGREE),
+            deviceAlarmLevels = 1,
+            experimental = if (experimental) EXPERIMENTAL else emptySet(),
+        )
+
+        val CAPABILITIES: Capabilities = capabilities(experimental = false)
     }
 }

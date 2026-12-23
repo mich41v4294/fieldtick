@@ -4,7 +4,11 @@ import app.fieldtick.detector.Capability
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DetectorRejectedException
 import app.fieldtick.detector.DetectorTimeoutException
+import app.fieldtick.detector.DeviceAlarmKind
+import app.fieldtick.detector.DeviceAlarmSettings
+import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.LinkDiagnosticKind
@@ -12,6 +16,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
 import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.detector.raysid.RaysidProtocol.toHex
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -28,26 +33,69 @@ class RaysidConnectionTest {
     }
 
     @Test
-    fun handshakeSendsHelloTwiceAndReadsDeviceInformation() = runTest {
+    fun handshakePingsWithTheRealTimeAndRequestsSettings() = runTest {
         val d = RaysidSimulatedDetector(backgroundScope)
         val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
         val h = c.handshake()
-        assertThat(d.fake.helloCount).isEqualTo(2)
         assertThat(d.fake.invalidWrites).isEqualTo(0)
-        val writes = d.transport.writes.filter { it.second.contentEquals(RaysidProtocol.HELLO) }
-        assertThat(writes).hasSize(2)
+        // The manufacturer's minimal sequence: ping (main tab) + 1B 01; no fixed-time HELLO.
+        assertThat(d.transport.writes.none { it.second.contentEquals(RaysidProtocol.HELLO) }).isTrue()
+        assertThat(d.fake.received.map { it.toHex() }.take(2)).containsExactly("12 00 6B 2B B7 C0", "1B 01").inOrder()
+        assertThat(d.fake.received.none { it[0].toInt() == RaysidProtocol.C_VERSION }).isTrue() // experimental only
         assertThat(h.identity.serial).isEqualTo("RS-000123")
         assertThat(h.identity.storageKey).isEqualTo("raysid:RS-000123")
         assertThat(h.identity.applicationFirmware!!.version).isEqualTo("2.1.0")
         assertThat(h.identity.vendor).isEqualTo("IN-NEW")
         assertThat(h.profile.cpsPerMicroSvH).isEqualTo(200.0)
-        assertThat(Capability.SPECTRUM_RESET in h.capabilities).isFalse()
-        assertThat(Capability.CHARGING_STATE in h.capabilities).isFalse()
-        assertThat(runCatching { c.execute(DetectorCommand.ResetSpectrum) }.exceptionOrNull()).isInstanceOf(UnsupportedCapabilityException::class.java)
+        assertThat(h.capabilities.supported).containsAtLeast(Capability.SPECTRUM_RESET, Capability.CHARGING_STATE, Capability.DOSE_RESET,
+            Capability.DEVICE_ALARM_LEVELS, Capability.DEVICE_ALARM_EVENTS, Capability.SOUND_CONTROL, Capability.VIBRATION_CONTROL)
+        // without the opt-in nothing experimental is offered
+        assertThat(h.capabilities.experimental).isEmpty()
+        assertThat(Capability.ACCUMULATED_DOSE in h.capabilities).isFalse()
+        assertThat(runCatching { c.execute(DetectorCommand.LocatorBeep) }.exceptionOrNull()).isInstanceOf(UnsupportedCapabilityException::class.java)
 
         val fw = c.execute(DetectorCommand.ReadFirmwareInfo)
         val path = fw.updatePath as FirmwareUpdatePath.VendorApp
         assertThat(path.androidPackage).isEqualTo("pl.in_new.raysid")
+    }
+
+    @Test
+    fun experimentalOptInAddsTheVersionFrameAndAccumulatedDose() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock(), experimentalFeatures = true))
+        val h = c.handshake()
+        assertThat(h.capabilities.experimental).containsExactly(Capability.ACCUMULATED_DOSE, Capability.EXPERIMENTAL_READS)
+        assertThat(h.capabilities.isExperimental(DetectorCommand.ReadDiagnostics(experimental = true))).isTrue()
+        assertThat(h.capabilities.isExperimental(DetectorCommand.ResetDose)).isFalse()
+        // version frame → application firmware; DIS firmware kept as the module's; serial/storage key unchanged
+        assertThat(h.identity.applicationFirmware!!.version).isEqualTo("1.4.9645")
+        assertThat(h.identity.firmware.map { it.id to it.version }).contains(RaysidConnection.FW_BLE_MODULE to "2.1.0")
+        assertThat(h.identity.extra["device_id"]).isEqualTo("29A90001")
+        assertThat(h.identity.storageKey).isEqualTo("raysid:RS-000123")
+
+        val ev = mutableListOf<DetectorEvent>()
+        val job = backgroundScope.launch { c.events().collect { ev += it } }
+        advanceTimeBy(6_000); runCurrent()
+        val dose = ev.filterIsInstance<DetectorEvent.Status>().mapNotNull { it.accumulatedDoseMicroSv }
+        assertThat(dose).isNotEmpty()
+        assertThat(dose.first()).isWithin(0.01).of(1.0) // 360000 / 3600 µR = 1 µSv
+        val diag = c.execute(DetectorCommand.ReadDiagnostics(experimental = true))
+        job.cancel()
+        val keys = diag.section(DiagnosticSectionId.EXPERIMENTAL)!!.entries.map { it.key }
+        assertThat(keys).containsAtLeast("exp.settings_raw", "exp.version", "exp.dose")
+    }
+
+    @Test
+    fun accumulatedDoseStaysHiddenWithoutTheOptIn() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        val ev = mutableListOf<DetectorEvent>()
+        val job = backgroundScope.launch { c.events().collect { ev += it } }
+        advanceTimeBy(12_000); runCurrent()
+        job.cancel()
+        assertThat(ev.filterIsInstance<DetectorEvent.Status>().none { it.accumulatedDoseMicroSv != null }).isTrue()
+        assertThat(ev.filterIsInstance<DetectorEvent.Status>().any { it.batteryPct != null }).isTrue()
     }
 
     @Test
@@ -79,7 +127,7 @@ class RaysidConnectionTest {
         assertThat(h.identity.model).isEqualTo(RaysidDriver.MODEL)
         assertThat(h.identity.firmware.map { it.id to it.version }).contains(RaysidConnection.FW_BLE_MODULE to "1.0.6")
         val diag = c.execute(DetectorCommand.ReadDiagnostics())
-        val fw = diag.section(app.fieldtick.detector.DiagnosticSectionId.FIRMWARE)!!.entries
+        val fw = diag.section(DiagnosticSectionId.FIRMWARE)!!.entries
         assertThat(fw.first { it.key == app.fieldtick.detector.DiagnosticKeys.FW_BLUETOOTH }.value).isEqualTo("1.0.6")
         assertThat(fw.first { it.key == app.fieldtick.detector.DiagnosticKeys.FW_APPLICATION }.value).isEqualTo(RaysidDriver.UNKNOWN)
     }
@@ -106,20 +154,20 @@ class RaysidConnectionTest {
         advanceTimeBy(35_000); runCurrent()
         job.cancel()
         val r = ev.filterIsInstance<DetectorEvent.Reading>()
-        assertThat(r.size).isAtLeast(30)
+        assertThat(r.size).isAtLeast(120) // 4 Hz
         assertThat(r.map { it.cps!! }.sorted()[r.size / 2]).isWithin(20.0).of(200.0)
         assertThat(r.map { it.doseRateMicroSvH!! }.sorted()[r.size / 2]).isWithin(0.1).of(1.0)
         val st = ev.filterIsInstance<DetectorEvent.Status>()
         assertThat(st).isNotEmpty()
         assertThat(st.first().batteryPct).isEqualTo(87)
         assertThat(st.first().temperatureC).isWithin(1e-9).of(23.5)
-        assertThat(st.first().charging).isNull()
+        assertThat(st.first().charging).isFalse()
         assertThat(ev.filterIsInstance<DetectorEvent.LinkDiagnostic>().any { it.kind == LinkDiagnosticKind.INFO && "overload" in it.message }).isTrue()
-        // 2 HELLOs + one ping per 10 s
+        // the handshake ping + one per 4 s (the device drops the link after ~10 s without one)
         val pings = d.fake.received.filter { it[0].toInt() == RaysidProtocol.C_PING }
-        assertThat(pings.size).isAtLeast(5)
+        assertThat(pings.size).isAtLeast(9)
         assertThat(d.fake.lastTab).isEqualTo(RaysidProtocol.TAB_CPS)
-        assertThat(d.fake.lastPingTime!!).isIn(com.google.common.collect.Range.closed(1_798_027_220L, 1_798_027_235L))
+        assertThat(d.fake.lastPingTime!!).isIn(com.google.common.collect.Range.closed(1_798_027_228L, 1_798_027_235L))
     }
 
     @Test
@@ -134,7 +182,11 @@ class RaysidConnectionTest {
         assertThat(d.fake.spectrumRequests).isEqualTo(1)
         assertThat(s.counts.toList()).isEqualTo(d.fake.spectrum.toList())
         assertThat(s.durationS).isEqualTo(600L)
-        assertThat(s.energyKeV(1485.0)).isWithin(1.0).of(662.0)
+        // the app's axis for the 1000 keV range (energy table), and the polynomial close to it
+        assertThat(s.energyKeV(1500.0)).isWithin(1e-6).of(661.7)
+        assertThat(s.calibration).hasSize(5)
+        val poly = s.calibration.foldIndexed(0.0) { i, acc, k -> acc + k * Math.pow(1500.0, i.toDouble()) }
+        assertThat(poly).isWithin(0.06 * 661.7).of(661.7)
         // tab 1 for the read, back to tab 0 afterwards
         val tabs = d.fake.received.filter { it[0].toInt() == RaysidProtocol.C_PING }.map { it[1].toInt() }
         assertThat(tabs.takeLast(2)).containsExactly(RaysidProtocol.TAB_SPECTRUM, RaysidProtocol.TAB_CPS).inOrder()
@@ -168,7 +220,136 @@ class RaysidConnectionTest {
         job.cancel()
         val all = diag.sections.flatMap { it.entries }
         assertThat(all.filter { it.value.contains("RS-000123") || it.value.contains("01234") }.all { it.sensitive }).isTrue()
-        assertThat(all.map { it.key }).containsAtLeast("live.charging_candidates", "live.ch239", "link.frames")
+        assertThat(all.map { it.key }).containsAtLeast("live.charging", "live.ch239", "link.frames", "link.delimiters", "hw.input_range", "live.alarm2")
+        assertThat(all.first { it.key == "link.delimiters" }.raw).isEqualTo("0x10")
+        assertThat(all.first { it.key == "link.discarded" }.value).isEqualTo("0")
+        assertThat(diag.section(DiagnosticSectionId.EXPERIMENTAL)).isNull()
         assertThat(diag.firmware!!.components).isNotEmpty()
+    }
+
+    @Test
+    fun spectrumResetKeepsTheInputRange() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope, range = RaysidProtocol.EnergyRange.MID)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        c.execute(DetectorCommand.ResetSpectrum)
+        assertThat(d.fake.spectrumRestarts).isEqualTo(1)
+        // read the range, send it back unchanged, read again to check
+        val sent = d.fake.received.map { it.toHex() }
+        assertThat(sent).contains("10 04")
+        assertThat(sent.indexOf("10 04")).isGreaterThan(sent.indexOf("1B 01"))
+        assertThat(d.fake.currentSettings.energyRange).isEqualTo(RaysidProtocol.EnergyRange.MID)
+        assertThat(d.fake.spectrum.sum()).isEqualTo(0L)
+    }
+
+    @Test
+    fun spectrumResetRefusesWithoutAReadableRange() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        d.fake.answerSettings = false
+        val e = runCatching { c.execute(DetectorCommand.ResetSpectrum) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(DetectorTimeoutException::class.java)
+        assertThat(d.fake.spectrumRestarts).isEqualTo(0)
+        assertThat(d.fake.received.none { it[0].toInt() == RaysidProtocol.C_SPECTRUM_RESTART }).isTrue()
+        // an unknown range code is refused too
+        d.fake.answerSettings = true
+        d.fake.settings[18] = 5
+        assertThat(runCatching { c.execute(DetectorCommand.ResetSpectrum) }.exceptionOrNull()).isInstanceOf(DetectorRejectedException::class.java)
+        assertThat(d.fake.spectrumRestarts).isEqualTo(0)
+    }
+
+    @Test
+    fun doseResetSoundAndVibration() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        c.execute(DetectorCommand.ResetDose)
+        assertThat(d.fake.doseResets).isEqualTo(1)
+        c.execute(DetectorCommand.SetSoundEnabled(false))
+        c.execute(DetectorCommand.SetVibrationEnabled(false))
+        val s = d.fake.currentSettings
+        assertThat(s.tickBuzzer).isFalse()
+        assertThat(s.alarm1Sound || s.alarm2Sound).isFalse()
+        assertThat(s.alarm1Vibration || s.alarm2Vibration).isFalse()
+        assertThat(s.tickVibration).isFalse()
+        assertThat(d.fake.received.map { it.toHex() }.takeLast(5)).containsExactly("03 00", "06 00", "09 00", "07 00", "0A 00").inOrder()
+    }
+
+    @Test
+    fun deviceAlarmsRoundTrip() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        val before = c.execute(DetectorCommand.ReadDeviceAlarms)
+        assertThat(before.countRateAlarmOn).isFalse()
+        assertThat(before.countRateLevelsCps).containsExactly(DeviceAlarmSettings.DEVICE_CHOSEN_LEVEL) // Dynamic
+        assertThat(before.doseRateAlarmOn).isTrue()
+        assertThat(before.doseRateLevelsMicroSvH).containsExactly(0.5)
+        val after = c.execute(DetectorCommand.WriteDeviceAlarms(DeviceAlarmSettings(
+            countRateLevelsCps = listOf(200.0), countRateAlarmOn = true,
+            doseRateLevelsMicroSvH = listOf(0.2), soundOn = false,
+        )))
+        assertThat(after.countRateLevelsCps).containsExactly(200.0)
+        assertThat(after.countRateAlarmOn).isTrue()
+        assertThat(after.doseRateLevelsMicroSvH).containsExactly(0.2)
+        assertThat(after.soundOn).isFalse()
+        assertThat(after.vibrationOn).isTrue()
+        val sent = d.fake.received.map { it.toHex() }
+        assertThat(sent).containsAtLeast("13 00 C8", "14 00 14", "17 01", "06 00", "09 00").inOrder()
+        // unsupported parts are refused before anything is written
+        val n = d.fake.received.size
+        assertThat(runCatching { c.execute(DetectorCommand.WriteDeviceAlarms(DeviceAlarmSettings(doseLevelsMicroSv = listOf(10.0)))) }.exceptionOrNull())
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(runCatching { c.execute(DetectorCommand.WriteDeviceAlarms(DeviceAlarmSettings(countRateLevelsCps = listOf(-1.0)))) }.exceptionOrNull())
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(d.fake.received.size).isEqualTo(n)
+    }
+
+    @Test
+    fun deviceAlarmEventBecomesADeviceAlarm() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope, cps = 100.0)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        val ev = mutableListOf<DetectorEvent>()
+        val job = backgroundScope.launch { c.events().collect { ev += it } }
+        advanceTimeBy(2_000); runCurrent()
+        d.fake.raiseAlarmEvent()
+        advanceTimeBy(500); runCurrent()
+        job.cancel()
+        val a = ev.filterIsInstance<DetectorEvent.DeviceAlarm>().single()
+        // only the dose-rate alarm is on in the fake's settings, so that is the one that fired
+        assertThat(a.kind).isEqualTo(DeviceAlarmKind.DOSE_RATE)
+        assertThat(a.level).isEqualTo(1)
+        assertThat(a.vendorCode).isEqualTo(RaysidProtocol.EVENT_START)
+    }
+
+    @Test
+    fun pingsKeepALinkThatDropsAfterTenSilentSeconds() = runTest {
+        val d = RaysidSimulatedDetector(backgroundScope, linkTimeoutMs = RaysidProtocol.LINK_TIMEOUT_MS)
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        val ev = mutableListOf<DetectorEvent>()
+        var failure: Throwable? = null
+        val job = backgroundScope.launch { try { c.events().collect { ev += it } } catch (e: Throwable) { failure = e } }
+        advanceTimeBy(60_000); runCurrent()
+        assertThat(d.fake.linkDropped).isFalse()
+        assertThat(failure).isNull()
+        // stop collecting (no pings): the device hangs up
+        job.cancel()
+        advanceTimeBy(15_000); runCurrent()
+        assertThat(d.fake.linkDropped).isTrue()
+    }
+
+    @Test
+    fun aLongSpectrumReadKeepsTheLinkAliveWithoutACollector() = runTest {
+        // No fragments come, so the read waits the full 15 s; no events() collector pings meanwhile.
+        val d = RaysidSimulatedDetector(backgroundScope, linkTimeoutMs = RaysidProtocol.LINK_TIMEOUT_MS)
+        d.fake.answerSpectrum = false
+        val c = RaysidDriver().create(d.transport, DriverEnvironment(clock()))
+        c.handshake()
+        val e = runCatching { c.execute(DetectorCommand.ReadSpectrum()) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(DetectorTimeoutException::class.java) // not a lost link
+        assertThat(d.fake.linkDropped).isFalse()
     }
 }

@@ -46,6 +46,7 @@ import app.fieldtick.wear.logic.SurfaceFormat
 import app.fieldtick.wear.logic.SurfaceModel
 import app.fieldtick.wear.logic.SurfaceRules
 import app.fieldtick.wear.logic.SurfaceStatus
+import app.fieldtick.wear.logic.TileClicks
 import app.fieldtick.wearbridge.WatchAction
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
@@ -96,7 +97,7 @@ object DoseTile {
         val sessionOn = m.status == SurfaceStatus.LIVE || m.status == SurfaceStatus.LAGGING || m.status == SurfaceStatus.DETECTOR_OFFLINE
         val content = primaryLayout(
             titleSlot = { statusText(m, feedback) },
-            mainSlot = { main(m, levelArgb, nonce) },
+            mainSlot = { main(m, levelArgb, nonce, sessionOn) },
             bottomSlot = {
                 if (sessionOn) {
                     iconEdgeButton(
@@ -117,7 +118,13 @@ object DoseTile {
             startAngleDegrees = GAUGE_START,
             endAngleDegrees = GAUGE_START + GAUGE_SWEEP,
             strokeWidth = 6f,
-            colors = ProgressIndicatorColors(indicatorColor = levelArgb.argb, trackColor = colorScheme.surfaceContainerHigh),
+            // No reading: plain track (no level-coloured cap suggesting a value).
+            colors = ProgressIndicatorColors(
+                indicatorColor = if (m.showsRate) levelArgb.argb else colorScheme.surfaceContainerHigh,
+                trackColor = colorScheme.surfaceContainerHigh,
+            ),
+            // Explicit: inside a Box the default expand() collapses to the indicator's minimum size.
+            size = dp(deviceConfiguration.screenWidthDp.toFloat()),
         )
         return box(gauge, content, width = expand(), height = expand())
     }
@@ -142,7 +149,7 @@ object DoseTile {
         return text(s.layoutString, typography = Typography.LABEL_SMALL, color = color, maxLines = 1)
     }
 
-    private fun MaterialScope.main(m: SurfaceModel, levelArgb: Int, nonce: Long): LayoutElement {
+    private fun MaterialScope.main(m: SurfaceModel, levelArgb: Int, nonce: Long, sessionOn: Boolean): LayoutElement {
         val hero = SurfaceFormat.hero(m)
         val sub = when {
             m.showsRate -> if (m.heroCps) "${hero.unit} · ${SurfaceFormat.secondary(m)}" else "${hero.unit} · ${SurfaceFormat.cpsWithError(m)}"
@@ -163,7 +170,8 @@ object DoseTile {
                 add(spacer(height = dp(2f)))
                 add(text(doses.layoutString, typography = Typography.BODY_EXTRA_SMALL, color = colorScheme.onSurface, maxLines = 2))
             }
-            if (m.status != SurfaceStatus.NO_DATA) {
+            // Announce needs a phone in a session; without one the edge button already opens the app.
+            if (sessionOn) {
                 add(spacer(height = dp(4f)))
                 add(
                     row(

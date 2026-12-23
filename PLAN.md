@@ -613,6 +613,7 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 
 ### 15.3 Plan adjustments
 - **Watch scope:** Phase 3 drops the Tile and the complication and instead adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. **Unverified:** starting the guard from the Data Layer listener may be blocked by Android's background-start rules. Until the watch logs are checked for `guard start refused`, open the watch app once per session to arm it.
+- **Update (2026-12-23): tile and complications are back in**, at your request. Complications: "Dose rate" (µSv/h or cps, following the watch app's unit; short/long text and a log-scale gauge) and "Cumulative dose" (session dose; the long form adds the detector's own total). Tile: dose rate with a log gauge in the level colour, cps ± error, session and detector dose, Mark find, Announce and Open. The phone sends the detector total and the session-dose threshold in LiveFrame revision 4. A value older than 15 s is never shown as current: it changes to "–" plus its age.
 - **Phase 4:** adds `.rctrk` and spectrum-XML export, a **rock measurement leaderboard**, a shareable **find card** (photo plus value overlay) and the Žhavá místa export flow.
 - **Phase 4/6:** Drive backup moves to Phase 6, since it needs your OAuth client.
 

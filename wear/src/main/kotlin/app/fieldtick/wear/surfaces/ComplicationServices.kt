@@ -21,11 +21,11 @@ abstract class FieldTickComplicationService(private val kind: ComplicationKind) 
     override fun getPreviewData(type: ComplicationType): ComplicationData? = ComplicationFactory(this, tapAction = null).preview(kind, type)
 
     override fun onComplicationActivated(complicationInstanceId: Int, type: ComplicationType) {
-        Surfaces.onComplicationActivated(this, complicationInstanceId)
+        Surfaces.onComplicationActivated(this, "${kind.name}:$complicationInstanceId")
     }
 
     override fun onComplicationDeactivated(complicationInstanceId: Int) {
-        Surfaces.onComplicationDeactivated(this, complicationInstanceId)
+        Surfaces.onComplicationDeactivated(this, "${kind.name}:$complicationInstanceId")
     }
 }
 

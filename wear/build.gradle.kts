@@ -29,6 +29,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric tests for the tile and complications need the merged resources.
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -54,10 +56,24 @@ dependencies {
     implementation(libs.wear)
     implementation(libs.androidx.fragment)
 
+    // Tile + complications (watch-face surfaces).
+    implementation(libs.wear.tiles)
+    implementation(libs.wear.protolayout)
+    implementation(libs.wear.protolayout.expression)
+    implementation(libs.wear.protolayout.material3)
+    implementation(libs.wear.complications.data.source.ktx)
+    implementation(libs.wear.tiles.tooling.preview)
+    debugImplementation(libs.wear.tiles.tooling)
+
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.play.services.wearable)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.wear.tiles.testing)
+    testImplementation(libs.wear.tiles.renderer)
 }

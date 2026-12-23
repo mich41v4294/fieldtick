@@ -80,6 +80,7 @@ private fun AmbientClock(tick: Long) {
 @Composable
 fun LiveScreen(prefs: WatchPrefs) {
     val amb = LocalAmbient.current
+    val surfacesContext = androidx.compose.ui.platform.LocalContext.current
     val latestLive by LiveStore.latest.collectAsStateWithLifecycle()
     val heroCps by prefs.heroCps.collectAsStateWithLifecycle()
     val window by prefs.sparkWindow.collectAsStateWithLifecycle()
@@ -196,6 +197,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                     ambient = amb.ambient,
                     onToggleUnits = {
                         prefs.setHeroCps(!heroCps)
+                        app.fieldtick.wear.surfaces.Surfaces.refreshAll(surfacesContext)
                         haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     },
                     sparkline = {

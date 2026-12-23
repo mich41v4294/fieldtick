@@ -174,9 +174,10 @@ object Surfaces {
 
     // ---- Who is listening ----------------------------------------------------------------------------------
 
-    fun onComplicationActivated(context: Context, instanceId: Int) = updateActive(context) { it + instanceId.toString() }
+    /** [key] identifies one complication slot of one of our data sources, e.g. "DOSE_RATE:12". */
+    fun onComplicationActivated(context: Context, key: String) = updateActive(context) { it + key }
 
-    fun onComplicationDeactivated(context: Context, instanceId: Int) = updateActive(context) { it - instanceId.toString() }
+    fun onComplicationDeactivated(context: Context, key: String) = updateActive(context) { it - key }
 
     private fun updateActive(context: Context, change: (Set<String>) -> Set<String>) = synchronized(lock) {
         val p = prefs(context)

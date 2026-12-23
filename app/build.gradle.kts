@@ -110,6 +110,7 @@ dependencies {
     // RemoteActivityHelper: opens the watch app at session start so its guard starts from the foreground.
     implementation(libs.wear.remote.interactions)
 
+    testImplementation(project(":core:detector-testkit"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

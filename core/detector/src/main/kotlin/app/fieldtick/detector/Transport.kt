@@ -2,35 +2,69 @@ package app.fieldtick.detector
 
 import java.util.UUID
 
-/** One notification/indication payload as received, tagged with its characteristic. */
-class InboundPacket(val characteristic: UUID, val bytes: ByteArray) {
-    override fun toString(): String = "InboundPacket($characteristic, ${bytes.size} B)"
+/** One inbound payload as received, tagged with its logical [channel] (GATT characteristic or byte stream). */
+class InboundPacket(val channel: Channel, val bytes: ByteArray) {
+    /** Compatibility constructor for BLE GATT notifications/indications. */
+    constructor(characteristic: UUID, bytes: ByteArray) : this(Channel.Gatt(characteristic), bytes)
+
+    /** The GATT characteristic UUID when [channel] is [Channel.Gatt]; null for stream links. */
+    val characteristic: UUID? get() = (channel as? Channel.Gatt)?.uuid
+
+    override fun toString(): String = "InboundPacket($channel, ${bytes.size} B)"
 }
 
-/** Link-level events a transport reports to its connection. */
+/** Link-level events a transport reports to its connection and session. */
 sealed interface TransportEvent {
-    /** The link is gone (GATT disconnect, Bluetooth off, simulator dropped). Terminal. */
+    /** The link is gone (GATT disconnect, Bluetooth off, socket closed, simulator dropped). Terminal. */
     data class Disconnected(val reason: String, val status: Int? = null) : TransportEvent
-    /** The negotiated MTU changed. */
+
+    /** The negotiated ATT MTU changed (BLE GATT). */
     data class MtuChanged(val mtu: Int) : TransportEvent
+
+    /** Transport permission was revoked or denied (USB permission revoked, LAN permission denied, audio denied). */
+    data class PermissionLost(val reason: String) : TransportEvent
+
+    /** Physical device was detached (e.g. USB unplug). Terminal. */
+    data class Detached(val reason: String) : TransportEvent
+
+    /** Transport cannot reconnect while the phone is locked (GrapheneOS USB charging-only when locked). */
+    data class BlockedWhileLocked(val reason: String) : TransportEvent
 }
 
 /**
- * Byte pipe to one detector: BLE GATT on Android (Phase 2: `GattTransport` generalised to take a
- * [GattProfile]), a loopback in tests and demo mode ([LoopbackGattTransport]).
+ * Link-agnostic byte pipe to one detector: BLE GATT on Android (`GattTransport`), USB serial/bulk,
+ * Classic BT SPP, TCP/HTTP LAN, audio input, or an in-memory loopback (`LoopbackGattTransport`,
+ * `LoopbackStreamTransport`).
  *
  * Contract:
- * - [write] splits [data] according to [GattProfile.chunking] and the current [mtu] and suspends
+ * - [write] respects [maxWrite] (splitting per [GattProfile.chunking] on BLE GATT) and suspends
  *   until the stack accepted every chunk; writes are serialised.
- * - Inbound packets are delivered **in order**, one callback per notification, each a private copy.
- *   Handlers must not block (hand off to a channel).
- * - After [TransportEvent.Disconnected] every write fails with [DetectorLinkLostException].
+ * - Inbound packets are delivered **in order**, each a private copy. Handlers must not block
+ *   (hand off to a channel).
+ * - After a terminal link event ([TransportEvent.Disconnected], [TransportEvent.Detached],
+ *   [TransportEvent.PermissionLost], [TransportEvent.BlockedWhileLocked]) every write fails with
+ *   [DetectorLinkLostException].
  */
 interface DetectorTransport {
-    val profile: GattProfile
+    /** Declarative profile describing this transport's link type and parameters. */
+    val link: LinkProfile
 
-    /** Current ATT MTU (23 until negotiated). */
-    val mtu: Int
+    /** Legacy BLE GATT profile shortcut; throws on non-GATT transports. */
+    @Deprecated("Use link instead", ReplaceWith("(link as LinkProfile.BleGatt).gatt"))
+    val profile: GattProfile
+        get() = (link as? LinkProfile.BleGatt)?.gatt
+            ?: throw UnsupportedOperationException("Transport link ${link.name} is not BleGatt")
+
+    /** Maximum logical write size (chunk size / `MTU − 3` for BLE GATT, `maxPacket` for USB bulk, `Int.MAX_VALUE` for streams). */
+    val maxWrite: Int
+        get() = when (val l = link) {
+            is LinkProfile.BleGatt -> l.gatt.chunking.chunkSize(mtu)
+            is LinkProfile.UsbBulk -> l.maxPacket
+            else -> Int.MAX_VALUE
+        }
+
+    /** Current ATT MTU (23 until negotiated; not meaningful for non-BLE links). */
+    val mtu: Int get() = 23
 
     /** Installs the receiver of inbound packets (called once, by the connection). */
     fun setInboundHandler(handler: (InboundPacket) -> Unit)
@@ -38,23 +72,29 @@ interface DetectorTransport {
     /** Installs the receiver of link events (called once, by the connection). */
     fun setLinkListener(listener: (TransportEvent) -> Unit) {}
 
-    /** Writes one logical packet to [characteristic] (default: the profile's write characteristic). */
-    suspend fun write(data: ByteArray, characteristic: UUID = profile.writeCharacteristic.uuid)
+    /** Writes one logical packet to [channel] (default: the link's default write channel). */
+    suspend fun write(data: ByteArray, channel: Channel = link.defaultWriteChannel)
 
-    /** Reads a [CharacteristicRole.READ] characteristic (e.g. Device Information). */
-    suspend fun read(characteristic: UUID): ByteArray =
+    /** Legacy GATT write overload kept for compatibility with existing callers. */
+    suspend fun write(data: ByteArray, characteristic: UUID) = write(data, Channel.Gatt(characteristic))
+
+    /** Reads from [channel] (e.g. a GATT [CharacteristicRole.READ] characteristic). */
+    suspend fun read(channel: Channel): ByteArray =
         throw UnsupportedOperationException("read not supported by this transport")
+
+    /** Legacy GATT read overload kept for compatibility with existing callers. */
+    suspend fun read(characteristic: UUID): ByteArray = read(Channel.Gatt(characteristic))
 
     /** Current link RSSI, dBm, if the platform can tell. */
     suspend fun readRssi(): Int? = null
 
     /**
-     * The peer's Bluetooth address, if the transport knows it. Drivers of devices that report no
-     * serial over GATT (Atom family, MultiGeiger) derive a stable identity from it.
+     * The peer's address/identifier, if the transport knows it (BLE MAC, SPP MAC, USB serial/path,
+     * host:port). Drivers of devices that report no serial derive a stable identity from it.
      */
     val peerAddress: String? get() = null
 
-    /** The advertised/GAP name the transport connected to, if known (model hints for some drivers). */
+    /** The advertised/GAP/USB/mDNS name the transport connected to, if known. */
     val peerName: String? get() = null
 }
 
@@ -91,15 +131,17 @@ interface PeripheralLink {
  * ≤ `MTU − 3` on INBOUND characteristics, nothing after a disconnect. Offers fault injection.
  */
 class LoopbackGattTransport(
-    override val profile: GattProfile,
+    val gattProfile: GattProfile,
     private val peripheral: SimulatedPeripheral,
-    override val mtu: Int = profile.preferredMtu,
+    override val mtu: Int = gattProfile.preferredMtu,
     /** Skip the notification size check (for legacy simulators that pre-chunk at 20 bytes anyway). */
     private val enforceNotificationSize: Boolean = true,
     private val rssi: Int? = -58,
     override val peerAddress: String? = null,
     override val peerName: String? = null,
 ) : DetectorTransport {
+    override val link: LinkProfile.BleGatt = LinkProfile.BleGatt(gattProfile)
+
     private var inbound: (InboundPacket) -> Unit = {}
     private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile var disconnectedReason: String? = null
@@ -108,15 +150,15 @@ class LoopbackGattTransport(
     val writes = ArrayList<Pair<UUID, ByteArray>>()
 
     init {
-        profile.validate().let { require(it.isEmpty()) { "invalid profile ${profile.name}: $it" } }
+        gattProfile.validate().let { require(it.isEmpty()) { "invalid profile ${gattProfile.name}: $it" } }
         peripheral.attach(object : PeripheralLink {
             override val mtu: Int get() = this@LoopbackGattTransport.mtu
             override fun notify(characteristic: UUID, payload: ByteArray) {
                 if (disconnectedReason != null) return
-                val spec = profile.spec(characteristic)
+                val spec = gattProfile.spec(characteristic)
                 require(spec != null && CharacteristicRole.INBOUND in spec.roles) { "notify on non-inbound characteristic $characteristic" }
                 if (enforceNotificationSize) require(payload.size <= mtu - 3) { "notification of ${payload.size} B exceeds MTU $mtu" }
-                inbound(InboundPacket(characteristic, payload.copyOf()))
+                inbound(InboundPacket(Channel.Gatt(characteristic), payload.copyOf()))
             }
 
             override fun disconnect(reason: String) = drop(reason)
@@ -126,19 +168,23 @@ class LoopbackGattTransport(
     override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
     override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
-    override suspend fun write(data: ByteArray, characteristic: UUID) {
+    override suspend fun write(data: ByteArray, channel: Channel) {
+        val characteristic = (channel as? Channel.Gatt)?.uuid
+            ?: throw IllegalArgumentException("LoopbackGattTransport requires Channel.Gatt, got $channel")
         disconnectedReason?.let { throw DetectorLinkLostException(it) }
-        val spec = profile.spec(characteristic)
+        val spec = gattProfile.spec(characteristic)
         require(spec != null && CharacteristicRole.WRITE in spec.roles) { "write to non-writable characteristic $characteristic" }
-        for (chunk in splitForWrite(data, profile.chunking, mtu)) {
-            check(chunk.size <= profile.chunking.chunkSize(mtu)) { "chunk too large" }
+        for (chunk in splitForWrite(data, gattProfile.chunking, mtu)) {
+            check(chunk.size <= gattProfile.chunking.chunkSize(mtu)) { "chunk too large" }
             writes += characteristic to chunk
             peripheral.onWrite(characteristic, chunk)
             disconnectedReason?.let { throw DetectorLinkLostException(it) }
         }
     }
 
-    override suspend fun read(characteristic: UUID): ByteArray {
+    override suspend fun read(channel: Channel): ByteArray {
+        val characteristic = (channel as? Channel.Gatt)?.uuid
+            ?: throw IllegalArgumentException("LoopbackGattTransport requires Channel.Gatt, got $channel")
         disconnectedReason?.let { throw DetectorLinkLostException(it) }
         return peripheral.onRead(characteristic) ?: throw DetectorRejectedException("characteristic $characteristic not readable")
     }
@@ -155,7 +201,7 @@ class LoopbackGattTransport(
     }
 
     /** Delivers arbitrary bytes as if notified on [characteristic] (default: the first inbound one). */
-    fun inject(bytes: ByteArray, characteristic: UUID = profile.inboundCharacteristics.first().uuid) {
-        if (disconnectedReason == null) inbound(InboundPacket(characteristic, bytes.copyOf()))
+    fun inject(bytes: ByteArray, characteristic: UUID = gattProfile.inboundCharacteristics.first().uuid) {
+        if (disconnectedReason == null) inbound(InboundPacket(Channel.Gatt(characteristic), bytes.copyOf()))
     }
 }

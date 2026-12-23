@@ -336,7 +336,7 @@ class DetectorApiTest {
 private class FakeDriver(override val id: String, override val matcher: AdvertisementMatcher, simulator: Boolean = false) : DetectorDriver {
     override val displayName = id
     override val vendor = "v"
-    override val gattProfile = NordicUart.profile(id)
+    override val links = listOf(LinkProfile.BleGatt(NordicUart.profile(id)))
     override val isSimulator = simulator
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = FakeConnection()
 }

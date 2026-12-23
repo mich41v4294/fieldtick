@@ -3,9 +3,10 @@
 FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detector`. A new detector needs one driver module, a simulator for it, and a test class that passes the shared conformance kit. No app, engine or UI code branches on the detector type: features are switched on and off by **capabilities**.
 
 ```
-:core:detector            API: DetectorDriver, DetectorTransport, GattProfile, DetectorConnection,
-                          Capabilities, DetectorEvent, DetectorCommand, diagnostics, firmware types, framers
-:core:detector-testkit    DetectorConformanceSuite (JUnit) + SimulatedDetector harness interface
+:core:detector            API: DetectorDriver, DetectorTransport, LinkProfile, Channel, DiscoveredEndpoint,
+                          GattProfile, DetectorConnection, Capabilities, DetectorEvent, DetectorCommand,
+                          CustomDetectorConfig, DetectorConfigStore, diagnostics, firmware types, framers
+:core:detector-testkit    DetectorConformanceSuite (JUnit), SimulatedDetector, LoopbackStreamTransport
 :core:detector-radiacode  RadiacodeDriver, SimulatorDriver (reference implementation, polling)
 :core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
 :core:detector-raysid     RaysidDriver (push style, Microchip Transparent UART, compressed spectra; see RAYSID.md)
@@ -46,8 +47,11 @@ Fill in [`SCINTICORE_SPEC_TEMPLATE.md`](SCINTICORE_SPEC_TEMPLATE.md), or a copy 
 2. **`GattProfile`.**
    - Nordic UART devices: `NordicUart.profile(name, preferredMtu = …)`.
    - Other devices: list the characteristics with their roles. The transport performs discovery, CCCD writes (notify or indicate), the MTU request and write chunking from this description. Add optional Device Information characteristics through `extraServices`.
-3. **`DetectorDriver`.** Set `id` (stable, lower case, stored with the user's data), `displayName`, `vendor`, `gattProfile` and `matcher`. `storageKey(serial)` defaults to `"$id:$serial"`; don't override it.
-   - **Matcher rule:** a shared service such as Nordic UART goes in `genericServiceUuids`, never in `serviceUuids`. A generic service counts only together with a name or manufacturer-data match, so two NUS detectors never claim each other's devices. The same applies to other shared UART services, such as Microchip's Transparent UART used by Raysid. The kit rejects a bare-NUS advertisement.
+3. **`DetectorDriver`.** Set `id` (stable, lower case, stored with the user's data), `displayName`, `vendor`, `links` (`List<LinkProfile>`), and the matcher(s) for each link it supports (`matcher` for BLE, `usbMatcher`, `sppMatcher`, `nsdMatcher`). `storageKey(serial)` defaults to `"$id:$serial"`; don't override it.
+   - `gattProfile` is kept as a deprecated bridge returning the first `LinkProfile.BleGatt` profile for one release; new drivers override `links` directly.
+   - **BLE matcher rule:** a shared service such as Nordic UART goes in `genericServiceUuids`, never in `serviceUuids`. A generic service counts only together with a name or manufacturer-data match, so two NUS detectors never claim each other's devices. The same applies to other shared UART services, such as Microchip's Transparent UART used by Raysid. The kit rejects a bare-NUS advertisement.
+   - **USB matcher rule:** `UsbMatcher` requires `vid`, `pid`, **and** `interfaceClass` (never VID alone). `DriverRegistry.match(DiscoveredEndpoint.Usb)` and `UsbMatcher` refuse generic/shared chips and bootloaders listed in `UsbId.AMBIGUOUS_USB_IDS` (such as CH340 `1A86:7523`, STM32 DFU `0483:DF11`, CP210x `10C4:EA60`, FT232 `0403:6001`, PL2303 `067B:2303`) so unrelated hardware is never auto-claimed.
+   - **SPP / LAN / Audio rules:** `SppMatcher` requires a non-empty name prefix/pattern; `NsdMatcher` matches normalised mDNS service types plus optional name/TXT predicates; `DiscoveredEndpoint.Audio` is never auto-claimed (the user selects and configures it).
 4. **Protocol object.** A pure `object XProtocol` holding `encode…`, `decode…` and `parse…` functions plus a `newFramer()`. Unit-test it against captured fixtures.
 5. **`DetectorConnection`.** Extend `BaseDetectorConnection`, which already provides:
    - the capability guard: unadvertised commands throw `UnsupportedCapabilityException` and never reach your code;
@@ -107,6 +111,39 @@ Add the driver to the app's `DriverRegistry` (Phase 2, see [`PHASE2_WIRING_PLAN.
 - no `DOSE_RATE`: the app derives µSv/h from cps / sensitivity and labels it as estimated;
 - no `SPECTRUM`: the spectrum tab is hidden;
 - no `DEVICE_ALARM_LEVELS`: the "write alarms to the detector" option is hidden.
+
+## 5. Non-BLE links (USB, Classic SPP, LAN, Audio)
+
+`DetectorTransport` is link-agnostic:
+
+- **`LinkProfile`** declares what a driver speaks: `BleGatt`, `UsbSerial`, `UsbBulk`, `BtSpp`, `Tcp`, `HttpPoll`, and `AudioInput` (self-sourcing link for analog/USB-C mic pulse counters where the driver manages `AudioRecord` internally and writes nothing on `Channel.Stream`).
+- **`Channel`** is either `Channel.Gatt(uuid)` (BLE characteristics) or `Channel.Stream` (single byte stream). `InboundPacket(channel, bytes)` carries the channel; `characteristic` is a compatibility getter that returns the UUID for `Channel.Gatt` or `null` for `Channel.Stream`.
+- **`maxWrite`** is the maximum logical payload size per write (`MTU − 3` / chunk size on BLE GATT, `maxPacket` on USB bulk, `Int.MAX_VALUE` on streams).
+- **`TransportEvent`** reports `Disconnected`, `MtuChanged`, `PermissionLost` (USB revoked, LAN `ACCESS_LOCAL_NETWORK` denied, audio denied), `Detached` (USB unplug), and `BlockedWhileLocked` (GrapheneOS USB charging-only while locked).
+- **Session reconnect policies** (`DeviceSession` / `LinkReconnectPolicy`):
+  - `BleCdm`: backoff 1 → 15 s with CompanionDeviceManager `autoConnect` fallback.
+  - `UsbAttachWait`: no backoff loop; waits for USB attach and surfaces `LinkProblem.UnlockRequired` when locked.
+  - `SppBackoff`: socket reopen backoff 2 → 30 s.
+  - `LanPauseOnLoss`: pauses reconnect while Wi-Fi/LAN is unavailable (`onNetworkStateChanged`).
+- **Stream testing:** use `LoopbackStreamTransport` in `:core:detector-testkit`, which supports byte-at-a-time splitting, burst coalescing (e.g. 64 KiB), mid-frame drops, garbage injection, stall/unstall, and every terminal `TransportEvent`. Subclass `DetectorConformanceSuite` and override `linkProfile` when testing a non-BLE link.
+
+## 6. Custom detector configuration persistence
+
+Configurable drivers (generic text-line serial/SPP counters, audio click counters) store user-created profiles via `CustomDetectorConfig` and `DetectorConfigStore` (`:core:detector`), implemented in `:core:data` by `SettingsDetectorConfigStore` (`FieldTickData.detectorConfigs`).
+
+- Entries are stored in the `fieldtick_settings` Preferences DataStore under `device.custom.<id>`, so they are **automatically included** in local ZIP backups, folder backups, and Google Drive backup & restore without a Room schema migration.
+- Single-file import/export uses the `fieldtick.detector-config` v1 JSON envelope (`CustomDetectorConfig.encode` / `decode`):
+
+```json
+{
+  "schema": "fieldtick.detector-config",
+  "version": 1,
+  "driverId": "line-geiger",
+  "displayName": "ESP32 SBM-20",
+  "config": { "preset": "curiebt", "baud": 115200 },
+  "createdAt": 1798027200000
+}
+```
 
 ## Checklist
 

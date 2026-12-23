@@ -4,6 +4,7 @@ import app.fieldtick.detector.AdvertisementMatcher
 import app.fieldtick.detector.BaseDetectorConnection
 import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.CharacteristicRole
 import app.fieldtick.detector.CharacteristicSpec
 import app.fieldtick.detector.DetectorCommand
@@ -29,6 +30,7 @@ import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
@@ -54,19 +56,23 @@ class BGeigieDriver : DetectorDriver {
     override val displayName = "Safecast bGeigie"
     override val vendor = VENDOR
 
-    override val gattProfile = GattProfile(
-        name = "bGeigie (BLEbee serial)",
-        serviceUuid = BGeigieProtocol.SERVICE,
-        characteristics = listOf(
-            CharacteristicSpec(BGeigieProtocol.DATA_NOTIFY, setOf(CharacteristicRole.INBOUND), subscribe = SubscribeMode.NOTIFY,
-                label = "bGeigie data (firmware name: RX)"),
-            // Declared for completeness; FieldTick never writes to the device.
-            CharacteristicSpec(BGeigieProtocol.DATA_WRITE, setOf(CharacteristicRole.WRITE), writeType = WriteType.WITHOUT_RESPONSE,
-                required = false, label = "bGeigie TX (unused)"),
-        ),
-        preferredMtu = 23, // the firmware sends 20-byte segments regardless of MTU
-        highConnectionPriority = false,
-        extraServices = mapOf(GattProfile.DEVICE_INFORMATION_SERVICE to GattProfile.DEVICE_INFORMATION),
+    override val links: List<LinkProfile> = listOf(
+        LinkProfile.BleGatt(
+            GattProfile(
+                name = "bGeigie (BLEbee serial)",
+                serviceUuid = BGeigieProtocol.SERVICE,
+                characteristics = listOf(
+                    CharacteristicSpec(BGeigieProtocol.DATA_NOTIFY, setOf(CharacteristicRole.INBOUND), subscribe = SubscribeMode.NOTIFY,
+                        label = "bGeigie data (firmware name: RX)"),
+                    // Declared for completeness; FieldTick never writes to the device.
+                    CharacteristicSpec(BGeigieProtocol.DATA_WRITE, setOf(CharacteristicRole.WRITE), writeType = WriteType.WITHOUT_RESPONSE,
+                        required = false, label = "bGeigie TX (unused)"),
+                ),
+                preferredMtu = 23, // the firmware sends 20-byte segments regardless of MTU
+                highConnectionPriority = false,
+                extraServices = mapOf(GattProfile.DEVICE_INFORMATION_SERVICE to GattProfile.DEVICE_INFORMATION),
+            )
+        )
     )
 
     override val matcher = AdvertisementMatcher(
@@ -108,7 +114,7 @@ class BGeigieConnection(
 
     init {
         transport.setInboundHandler { p ->
-            if (p.characteristic != BGeigieProtocol.DATA_NOTIFY) return@setInboundHandler
+            if (p.channel !is LinkChannel.Stream && p.characteristic != BGeigieProtocol.DATA_NOTIFY) return@setInboundHandler
             for (out in framer.feed(p.bytes)) when (out) {
                 is FramerOutput.Frame -> when (val r = BGeigieProtocol.parse(String(out.bytes, Charsets.US_ASCII))) {
                     is BGeigieProtocol.Parsed.Ok -> { sentences++; last = r.sentence; first.complete(r.sentence); data.trySend(Item.Ok(r.sentence)) }

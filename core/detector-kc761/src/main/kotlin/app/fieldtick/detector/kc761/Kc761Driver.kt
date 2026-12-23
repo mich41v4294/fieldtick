@@ -4,6 +4,7 @@ import app.fieldtick.detector.AdvertisementMatcher
 import app.fieldtick.detector.BaseDetectorConnection
 import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
@@ -28,6 +29,7 @@ import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.HandOffPolicy
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
@@ -60,13 +62,17 @@ class Kc761Driver(serviceUuid: UUID = Kc761Protocol.SERVICE) : DetectorDriver {
     override val displayName = "KC761"
     override val vendor = VENDOR
 
-    override val gattProfile = NordicUart.profile(
-        name = "KC761",
-        preferredMtu = Kc761Protocol.PREFERRED_MTU,
-        // The examined device's RX has the "write" property (with response).
-        writeType = WriteType.WITH_RESPONSE,
-        serviceUuid = serviceUuid,
-        minimumMtu = Kc761Protocol.MIN_MTU,
+    override val links: List<LinkProfile> = listOf(
+        LinkProfile.BleGatt(
+            NordicUart.profile(
+                name = "KC761",
+                preferredMtu = Kc761Protocol.PREFERRED_MTU,
+                // The examined device's RX has the "write" property (with response).
+                writeType = WriteType.WITH_RESPONSE,
+                serviceUuid = serviceUuid,
+                minimumMtu = Kc761Protocol.MIN_MTU,
+            )
+        )
     )
 
     /**
@@ -129,7 +135,7 @@ class Kc761Connection(
 
     init {
         transport.setInboundHandler { p ->
-            if (p.characteristic != NordicUart.TX) return@setInboundHandler
+            if (p.channel !is LinkChannel.Stream && p.characteristic != NordicUart.TX) return@setInboundHandler
             for (out in framer.feed(p.bytes)) when (out) {
                 is FramerOutput.Frame -> route(out.bytes)
                 is FramerOutput.Discarded -> { discardedBytes += out.bytes.size; data.trySend(Item.Bad(out.reason)) }
@@ -226,8 +232,8 @@ class Kc761Connection(
     }
 
     override suspend fun doHandshake(): HandshakeResult {
-        // The device does not answer below MTU 185: fail clearly instead of timing out.
-        transport.profile.requireMinimumMtu(transport.mtu)
+        // Over BLE GATT, the device does not answer below MTU 185: fail clearly instead of timing out.
+        (transport.link as? LinkProfile.BleGatt)?.gatt?.requireMinimumMtu(transport.mtu)
         val i = Kc761Protocol.parseDeviceInfo(readOne(Kc761Protocol.CMD_GET_DEVICE_INFO, Kc761Protocol.FLAG_DEVICE_INFO))
             ?: throw DetectorProtocolException("KC761: malformed device info")
         info = i

@@ -184,13 +184,14 @@ class PausableTransport(private val inner: DetectorTransport) : DetectorTranspor
     @Volatile var unplugged = false
     /** Delays every request this long (a slow link): a bulk read then starves polling. */
     @Volatile var replyDelayMs = 0L
-    override val profile get() = inner.profile
+    override val link get() = inner.link
+    override val maxWrite: Int get() = inner.maxWrite
     override val mtu: Int get() = inner.mtu
     override fun setInboundHandler(handler: (InboundPacket) -> Unit) = inner.setInboundHandler(handler)
     override fun setLinkListener(listener: (TransportEvent) -> Unit) = inner.setLinkListener(listener)
-    override suspend fun write(data: ByteArray, characteristic: java.util.UUID) {
+    override suspend fun write(data: ByteArray, channel: app.fieldtick.detector.Channel) {
         if (replyDelayMs > 0) kotlinx.coroutines.delay(replyDelayMs)
-        if (!unplugged) inner.write(data, characteristic)
+        if (!unplugged) inner.write(data, channel)
     }
     override suspend fun readRssi(): Int? = inner.readRssi()
 }

@@ -28,6 +28,7 @@ import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
@@ -102,17 +103,21 @@ class MultiGeigerDriver : DetectorDriver {
     override val displayName = "MultiGeiger"
     override val vendor = VENDOR
 
-    override val gattProfile = GattProfile(
-        name = "MultiGeiger (Heart Rate service)",
-        serviceUuid = MultiGeigerProtocol.SERVICE,
-        characteristics = listOf(
-            CharacteristicSpec(MultiGeigerProtocol.MEASUREMENT, setOf(CharacteristicRole.INBOUND), subscribe = SubscribeMode.NOTIFY, label = "CPM (HR measurement)"),
-            CharacteristicSpec(MultiGeigerProtocol.SENSOR_LOCATION, setOf(CharacteristicRole.READ), required = false, label = "Tube type (sensor location)"),
-            // Declared for completeness; never written.
-            CharacteristicSpec(MultiGeigerProtocol.CONTROL_POINT, setOf(CharacteristicRole.WRITE), writeType = WriteType.WITH_RESPONSE, required = false, label = "HR control point"),
-        ),
-        preferredMtu = 23,
-        highConnectionPriority = false,
+    override val links: List<LinkProfile> = listOf(
+        LinkProfile.BleGatt(
+            GattProfile(
+                name = "MultiGeiger (Heart Rate service)",
+                serviceUuid = MultiGeigerProtocol.SERVICE,
+                characteristics = listOf(
+                    CharacteristicSpec(MultiGeigerProtocol.MEASUREMENT, setOf(CharacteristicRole.INBOUND), subscribe = SubscribeMode.NOTIFY, label = "CPM (HR measurement)"),
+                    CharacteristicSpec(MultiGeigerProtocol.SENSOR_LOCATION, setOf(CharacteristicRole.READ), required = false, label = "Tube type (sensor location)"),
+                    // Declared for completeness; never written.
+                    CharacteristicSpec(MultiGeigerProtocol.CONTROL_POINT, setOf(CharacteristicRole.WRITE), writeType = WriteType.WITH_RESPONSE, required = false, label = "HR control point"),
+                ),
+                preferredMtu = 23,
+                highConnectionPriority = false,
+            )
+        )
     )
 
     /**

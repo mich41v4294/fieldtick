@@ -5,6 +5,7 @@ import app.fieldtick.detector.BaseDetectorConnection
 import app.fieldtick.detector.Bonding
 import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.CharacteristicRole
 import app.fieldtick.detector.CharacteristicSpec
 import app.fieldtick.detector.Chunking
@@ -31,6 +32,7 @@ import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
@@ -52,20 +54,24 @@ class AtomDriver : DetectorDriver {
     override val displayName = "Atom (AtomFast / AtomSwift / AtomTag)"
     override val vendor = VENDOR
 
-    override val gattProfile = GattProfile(
-        name = "Atom",
-        serviceUuid = AtomProtocol.SERVICE,
-        characteristics = listOf(
-            CharacteristicSpec(AtomProtocol.DATA, setOf(CharacteristicRole.INBOUND), subscribe = SubscribeMode.NOTIFY, label = "Atom data"),
-            // Declared so the profile is complete; FieldTick never writes it (read-only driver).
-            CharacteristicSpec(AtomProtocol.SETTINGS, setOf(CharacteristicRole.WRITE), writeType = WriteType.WITH_RESPONSE, required = false, label = "Atom settings"),
-        ),
-        // The device ignores the MTU exchange (atomfast-esp32 live notes); 13-byte frames fit in 20.
-        preferredMtu = 23,
-        chunking = Chunking.MtuPayload,
-        bonding = Bonding.NONE,
-        highConnectionPriority = false,
-        extraServices = mapOf(GattProfile.DEVICE_INFORMATION_SERVICE to GattProfile.DEVICE_INFORMATION),
+    override val links: List<LinkProfile> = listOf(
+        LinkProfile.BleGatt(
+            GattProfile(
+                name = "Atom",
+                serviceUuid = AtomProtocol.SERVICE,
+                characteristics = listOf(
+                    CharacteristicSpec(AtomProtocol.DATA, setOf(CharacteristicRole.INBOUND), subscribe = SubscribeMode.NOTIFY, label = "Atom data"),
+                    // Declared so the profile is complete; FieldTick never writes it (read-only driver).
+                    CharacteristicSpec(AtomProtocol.SETTINGS, setOf(CharacteristicRole.WRITE), writeType = WriteType.WITH_RESPONSE, required = false, label = "Atom settings"),
+                ),
+                // The device ignores the MTU exchange (atomfast-esp32 live notes); 13-byte frames fit in 20.
+                preferredMtu = 23,
+                chunking = Chunking.MtuPayload,
+                bonding = Bonding.NONE,
+                highConnectionPriority = false,
+                extraServices = mapOf(GattProfile.DEVICE_INFORMATION_SERVICE to GattProfile.DEVICE_INFORMATION),
+            )
+        )
     )
 
     override val matcher = AdvertisementMatcher(
@@ -103,7 +109,7 @@ class AtomConnection(
 
     init {
         transport.setInboundHandler { p ->
-            if (p.characteristic != AtomProtocol.DATA) return@setInboundHandler
+            if (p.channel !is LinkChannel.Stream && p.characteristic != AtomProtocol.DATA) return@setInboundHandler
             when (val r = AtomProtocol.parse(p.bytes)) {
                 is AtomProtocol.Parsed.Ok -> { frames++; lastFrame = r.frame; data.trySend(Item.Data(r.frame)) }
                 is AtomProtocol.Parsed.Bad -> { badFrames++; data.trySend(Item.Bad(r.reason)) }

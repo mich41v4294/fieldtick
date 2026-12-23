@@ -1,6 +1,7 @@
 package app.fieldtick.detector.radiacode
 
 import app.fieldtick.detector.AdvertisementMatcher
+import app.fieldtick.detector.Channel
 import app.fieldtick.detector.CharacteristicRole
 import app.fieldtick.detector.CharacteristicSpec
 import app.fieldtick.detector.Chunking
@@ -11,6 +12,7 @@ import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.KnownFirmware
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedDetectorDriver
@@ -39,7 +41,7 @@ class RadiacodeDriver : DetectorDriver {
     override val id = ID
     override val displayName = "RadiaCode"
     override val vendor = "RadiaCode"
-    override val gattProfile = RadiacodeGattProfile
+    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(RadiacodeGattProfile))
     override val matcher = AdvertisementMatcher(
         serviceUuids = setOf(RadiacodeGatt.SERVICE),
         namePrefixes = RadiacodeGatt.NAME_PREFIXES,
@@ -64,7 +66,7 @@ class SimulatorDriver(
     override val id = ID
     override val displayName = "RadiaCode simulator"
     override val vendor = "FieldTick"
-    override val gattProfile = RadiacodeGattProfile
+    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(RadiacodeGattProfile))
     override val matcher = AdvertisementMatcher.NONE
     override val isSimulator = true
 
@@ -94,11 +96,13 @@ class SimulatedRadiacodePeripheral(val sim: SimulatedRadiacode) : SimulatedPerip
     override suspend fun onWrite(characteristic: UUID, chunk: ByteArray) = sim.write(chunk)
 }
 
-/** Bridges a [DetectorTransport] to the protocol client's [RadiacodeTransport]. */
+/** Bridges a [DetectorTransport] to the protocol client's [RadiacodeTransport] (BLE GATT or stream/USB bulk). */
 internal class RadiacodeTransportAdapter(private val transport: DetectorTransport) : RadiacodeTransport {
-    override suspend fun write(chunk: ByteArray) = transport.write(chunk, RadiacodeGatt.WRITE_CHAR)
+    override suspend fun write(chunk: ByteArray) = transport.write(chunk, transport.link.defaultWriteChannel)
     override fun setNotificationHandler(handler: (ByteArray) -> Unit) {
-        transport.setInboundHandler { if (it.characteristic == RadiacodeGatt.NOTIFY_CHAR) handler(it.bytes) }
+        transport.setInboundHandler {
+            if (it.channel is Channel.Stream || it.characteristic == RadiacodeGatt.NOTIFY_CHAR) handler(it.bytes)
+        }
     }
 }
 

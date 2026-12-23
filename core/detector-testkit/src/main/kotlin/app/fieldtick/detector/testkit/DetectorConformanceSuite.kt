@@ -15,8 +15,11 @@ import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DiagnosticSectionId
+import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DriverEnvironment
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MatchConfidence
+import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.UnsupportedCapabilityException
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -38,22 +41,25 @@ import kotlin.time.Duration.Companion.seconds
  * One simulated detector for one test, driven by virtual time.
  *
  * Implementations wrap the driver's simulator in a transport (normally a
- * [app.fieldtick.detector.LoopbackGattTransport] with the driver's real [app.fieldtick.detector.GattProfile],
- * so chunking and notification sizes are checked too).
+ * [app.fieldtick.detector.LoopbackGattTransport] for BLE GATT drivers or a
+ * [LoopbackStreamTransport] for serial/USB/SPP/LAN/Audio drivers).
  */
 interface SimulatedDetector {
     val transport: DetectorTransport
 
-    /** What the device advertises; null for built-in simulators that are never scanned. */
+    /** What the device advertises over BLE; null for simulators or non-BLE endpoints. */
     val advertisement: Advertisement?
+
+    /** Non-BLE discovered endpoint (USB/SPP/LAN/Audio) when testing non-BLE matching; defaults to [advertisement]. */
+    val endpoint: DiscoveredEndpoint? get() = advertisement?.let(DiscoveredEndpoint::Ble)
 
     /** The true count rate the simulator produces, cps; null skips the unit-sanity check. */
     val trueCps: Double?
 
-    /** The link drops: the transport must report [app.fieldtick.detector.TransportEvent.Disconnected]. */
+    /** The link drops: the transport must report a terminal [app.fieldtick.detector.TransportEvent]. */
     fun dropLink()
 
-    /** Delivers random bytes as inbound notifications. */
+    /** Delivers random bytes as inbound data. */
     fun injectGarbage(bytes: ByteArray)
 
     /** Makes the next reply/frame arrive incomplete. Returns false if the simulator can't. */
@@ -78,6 +84,9 @@ abstract class DetectorConformanceSuite {
     abstract val driver: DetectorDriver
 
     abstract fun newDetector(clock: DetectorClock, scope: CoroutineScope): SimulatedDetector
+
+    /** Link profile under test; defaults to the driver's first declared link. */
+    open val linkProfile: LinkProfile get() = driver.links.first()
 
     /** How long to stream in the data tests. */
     open val streamMs: Long = 20_000
@@ -131,28 +140,53 @@ abstract class DetectorConformanceSuite {
     // ---- static checks ---------------------------------------------------------------------------
 
     @Test
-    fun gattProfileIsValid() {
-        assertWithMessage("GATT profile problems").that(driver.gattProfile.validate()).isEmpty()
+    fun linkProfilesAreValid() {
+        assertWithMessage("driver must declare at least one link profile").that(driver.links).isNotEmpty()
+        for (link in driver.links) {
+            assertWithMessage("link profile '${link.name}' problems").that(link.validate()).isEmpty()
+        }
+        assertWithMessage("selected link profile problems").that(linkProfile.validate()).isEmpty()
         assertThat(driver.id).matches("[a-z][a-z0-9_-]*")
         assertThat(driver.displayName).isNotEmpty()
         assertThat(driver.storageKey("X")).isNotEmpty()
     }
 
     @Test
-    fun advertisementIsRecognisedAndStrangersAreNot() = conformanceTest {
-        val ad = rig().device.advertisement
+    fun endpointIsRecognisedAndStrangersAreNot() = conformanceTest {
+        val device = rig().device
         if (driver.isSimulator) {
             assertThat(driver.matcher.match(Advertisement("00:00:00:00:00:00", "RC-110-000001"))).isEqualTo(MatchConfidence.NONE)
             return@conformanceTest
         }
-        assertWithMessage("simulated device must advertise").that(ad).isNotNull()
-        assertThat(driver.matcher.match(ad!!)).isNotEqualTo(MatchConfidence.NONE)
-        assertThat(driver.matcher.match(Advertisement("11:22:33:44:55:66", "Mi Smart Band 8"))).isEqualTo(MatchConfidence.NONE)
-        assertThat(driver.matcher.match(Advertisement("11:22:33:44:55:66", null))).isEqualTo(MatchConfidence.NONE)
-        // A shared service (Nordic UART) without the device's name must not be claimed.
-        assertWithMessage("bare Nordic UART advertisement claimed")
-            .that(driver.matcher.match(Advertisement("11:22:33:44:55:66", "ESP32-UART", listOf(app.fieldtick.detector.NordicUart.SERVICE))))
-            .isEqualTo(MatchConfidence.NONE)
+        when (val ep = device.endpoint) {
+            is DiscoveredEndpoint.Ble -> {
+                assertThat(driver.matcher.match(ep.advertisement)).isNotEqualTo(MatchConfidence.NONE)
+                assertThat(driver.matcher.match(Advertisement("11:22:33:44:55:66", "Mi Smart Band 8"))).isEqualTo(MatchConfidence.NONE)
+                assertThat(driver.matcher.match(Advertisement("11:22:33:44:55:66", null))).isEqualTo(MatchConfidence.NONE)
+                // A shared service (Nordic UART) without the device's name must not be claimed.
+                assertWithMessage("bare Nordic UART advertisement claimed")
+                    .that(driver.matcher.match(Advertisement("11:22:33:44:55:66", "ESP32-UART", listOf(app.fieldtick.detector.NordicUart.SERVICE))))
+                    .isEqualTo(MatchConfidence.NONE)
+            }
+            is DiscoveredEndpoint.Usb -> {
+                assertThat(driver.usbMatcher.match(ep)).isNotEqualTo(MatchConfidence.NONE)
+                // Generic/ambiguous USB chips must never be auto-claimed.
+                val ch340 = DiscoveredEndpoint.Usb("ch340", 0x1A86, 0x7523, setOf(UsbId.CLASS_VENDOR))
+                val dfu = DiscoveredEndpoint.Usb("dfu", 0x0483, 0xDF11, setOf(UsbId.CLASS_VENDOR))
+                assertThat(driver.usbMatcher.match(ch340)).isEqualTo(MatchConfidence.NONE)
+                assertThat(driver.usbMatcher.match(dfu)).isEqualTo(MatchConfidence.NONE)
+            }
+            is DiscoveredEndpoint.Spp -> {
+                assertThat(driver.sppMatcher.match(ep)).isNotEqualTo(MatchConfidence.NONE)
+                assertThat(driver.sppMatcher.match(DiscoveredEndpoint.Spp("11:22:33:44:55:66", "JBL Flip 6"))).isEqualTo(MatchConfidence.NONE)
+            }
+            is DiscoveredEndpoint.Lan -> {
+                assertThat(driver.nsdMatcher.match(ep)).isNotEqualTo(MatchConfidence.NONE)
+                assertThat(driver.nsdMatcher.match(DiscoveredEndpoint.Lan("192.0.2.1", 80, "_printer._tcp", "LaserJet"))).isEqualTo(MatchConfidence.NONE)
+            }
+            is DiscoveredEndpoint.Audio -> Unit // audio inputs are user-configured, never auto-claimed
+            null -> assertWithMessage("non-simulator device must provide an endpoint or advertisement").fail()
+        }
     }
 
     // ---- handshake -------------------------------------------------------------------------------
@@ -303,16 +337,18 @@ abstract class DetectorConformanceSuite {
     fun destructiveCommandsNeedConfirmationAndSendNothingWithout() = conformanceTest {
         val r = connected()
         val caps = r.connection.capabilities!!
-        val loop = r.device.transport as? LoopbackGattTransport
+        val gattLoop = r.device.transport as? LoopbackGattTransport
+        val streamLoop = r.device.transport as? LoopbackStreamTransport
+        fun writeCount(): Int? = gattLoop?.writes?.size ?: streamLoop?.writes?.size
         for (cmd in DetectorCommand.destructiveSamples()) {
-            val writesBefore = loop?.writes?.size
+            val writesBefore = writeCount()
             val e = runCatching { r.connection.execute(cmd) }.exceptionOrNull()
             if (caps.supports(cmd)) {
                 assertWithMessage("${cmd.name} unconfirmed").that(e).isInstanceOf(ConfirmationRequiredException::class.java)
             } else {
                 assertWithMessage("${cmd.name} is not advertised").that(e).isInstanceOf(UnsupportedCapabilityException::class.java)
             }
-            if (loop != null) assertWithMessage("${cmd.name} must not touch the link").that(loop.writes.size).isEqualTo(writesBefore)
+            if (writesBefore != null) assertWithMessage("${cmd.name} must not touch the link").that(writeCount()).isEqualTo(writesBefore)
         }
     }
 

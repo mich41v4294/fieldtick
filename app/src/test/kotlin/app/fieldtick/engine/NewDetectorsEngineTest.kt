@@ -7,6 +7,7 @@ import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.bgeigie.BGeigieDriver
@@ -41,7 +42,7 @@ private class LoopbackDriver(
         private set
     override val displayName = real.displayName
     override val vendor = real.vendor
-    override val gattProfile = real.gattProfile
+    override val links = real.links
     override val matcher = real.matcher
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = real.create(transport, env)
     override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport = transport(scope).also { transports++ }
@@ -84,7 +85,9 @@ class NewDetectorsEngineTest {
     @Test
     fun kc761OnAPhoneWithASmallMtuReportsWhyAndDoesNotHammerTheLink() = runTest {
         // The phone's stack only negotiated 23: the KC761 would never answer.
-        val driver = LoopbackDriver(Kc761Driver(), "kc761-loop") { scope -> LoopbackGattTransport(Kc761Driver().gattProfile, FakeKc761(scope), mtu = 23) }
+        val driver = LoopbackDriver(Kc761Driver(), "kc761-loop") { scope ->
+            LoopbackGattTransport((Kc761Driver().links.first() as LinkProfile.BleGatt).gatt, FakeKc761(scope), mtu = 23)
+        }
         val h = H(this, driver)
         h.start("kc761-loop")
         h.advance(5_000)
@@ -98,7 +101,9 @@ class NewDetectorsEngineTest {
 
     @Test
     fun kc761WithALargeMtuConnects() = runTest {
-        val driver = LoopbackDriver(Kc761Driver(), "kc761-loop") { scope -> LoopbackGattTransport(Kc761Driver().gattProfile, FakeKc761(scope), mtu = 247) }
+        val driver = LoopbackDriver(Kc761Driver(), "kc761-loop") { scope ->
+            LoopbackGattTransport((Kc761Driver().links.first() as LinkProfile.BleGatt).gatt, FakeKc761(scope), mtu = 247)
+        }
         val h = H(this, driver)
         h.start("kc761-loop")
         h.advance(10_000)
@@ -111,7 +116,7 @@ class NewDetectorsEngineTest {
     @Test
     fun bGeigieGpsIsUsedWhenThePhoneHasNoFixOrAWorseOne() = runTest {
         val driver = LoopbackDriver(BGeigieDriver(), "bgeigie-loop") { scope ->
-            LoopbackGattTransport(BGeigieDriver().gattProfile, FakeBGeigie(scope), mtu = 23, peerName = "bGeigieBLE")
+            LoopbackGattTransport((BGeigieDriver().links.first() as LinkProfile.BleGatt).gatt, FakeBGeigie(scope), mtu = 23, peerName = "bGeigieBLE")
         }
         val h = H(this, driver)
         h.start("bgeigie-loop")

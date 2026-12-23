@@ -10,13 +10,32 @@ interface DetectorDriver {
     val displayName: String
     val vendor: String
 
-    /** GATT layout the Android transport uses. */
+    /** Link profiles this driver supports (BLE GATT, USB serial/bulk, Classic SPP, TCP/HTTP, Audio). */
+    val links: List<LinkProfile>
+        get() = listOf(LinkProfile.BleGatt(gattProfile))
+
+    /**
+     * Legacy BLE GATT layout getter kept for one release while callers migrate to [links].
+     * Drivers implementing non-BLE links should override [links] instead.
+     */
+    @Deprecated("Use links instead", ReplaceWith("links.filterIsInstance<LinkProfile.BleGatt>().first().gatt"))
     val gattProfile: GattProfile
+        get() = links.filterIsInstance<LinkProfile.BleGatt>().firstOrNull()?.gatt
+            ?: throw UnsupportedOperationException("Driver $id does not define a BleGatt link profile")
 
-    /** Scan-result recognition; [AdvertisementMatcher.NONE] for simulators. */
-    val matcher: AdvertisementMatcher
+    /** BLE scan-result recognition; [AdvertisementMatcher.NONE] for simulators or non-BLE drivers. */
+    val matcher: AdvertisementMatcher get() = AdvertisementMatcher.NONE
 
-    /** True for built-in simulators (not offered in BLE scans). */
+    /** USB endpoint recognition; [UsbMatcher.NONE] when the driver does not auto-match USB devices. */
+    val usbMatcher: UsbMatcher get() = UsbMatcher.NONE
+
+    /** Classic Bluetooth SPP recognition; [SppMatcher.NONE] when the driver does not auto-match SPP devices. */
+    val sppMatcher: SppMatcher get() = SppMatcher.NONE
+
+    /** LAN/mDNS service recognition; [NsdMatcher.NONE] when the driver does not auto-match LAN services. */
+    val nsdMatcher: NsdMatcher get() = NsdMatcher.NONE
+
+    /** True for built-in simulators (not offered in scans). */
     val isSimulator: Boolean get() = false
 
     /**
@@ -42,7 +61,7 @@ interface DetectorDriver {
 
 /**
  * A driver whose devices can be simulated in-process (demo mode, developer mode, tests): the session
- * connects to [newSimulatorTransport] instead of a GATT link.
+ * connects to [newSimulatorTransport] instead of a live hardware link.
  */
 interface SimulatedDetectorDriver : DetectorDriver {
     override val isSimulator: Boolean get() = true
@@ -73,7 +92,7 @@ class DriverRegistry(val drivers: List<DetectorDriver>) {
 
     fun byId(id: String): DetectorDriver? = drivers.firstOrNull { it.id == id }
 
-    /** Drivers that can be found by a BLE scan. */
+    /** Drivers that can be discovered on real links (everything except built-in simulators). */
     val scannable: List<DetectorDriver> get() = drivers.filter { !it.isSimulator }
 
     /** Built-in simulators. */
@@ -82,14 +101,36 @@ class DriverRegistry(val drivers: List<DetectorDriver>) {
     /** This registry without [DetectorDriver.experimental] drivers (what users see outside developer mode). */
     fun withoutExperimental(): DriverRegistry = DriverRegistry(drivers.filter { !it.experimental })
 
-    /** Service UUIDs worth filtering a scan on (scans should still run unfiltered as a fallback). */
+    /** Service UUIDs worth filtering a BLE scan on (scans should still run unfiltered as a fallback). */
     val scanServiceUuids: Set<java.util.UUID> get() = scannable.flatMapTo(LinkedHashSet()) { it.matcher.serviceUuids }
 
     data class Match(val driver: DetectorDriver, val confidence: MatchConfidence)
 
     /** The most confident driver for [ad], or null when none claims it. */
-    fun match(ad: Advertisement): Match? = scannable
-        .map { Match(it, it.matcher.match(ad)) }
-        .filter { it.confidence != MatchConfidence.NONE }
-        .maxWithOrNull(compareBy<Match> { it.confidence }.thenBy { -scannable.indexOf(it.driver) })
+    fun match(ad: Advertisement): Match? = match(DiscoveredEndpoint.Ble(ad))
+
+    /**
+     * The most confident driver for [endpoint], or null when none claims it.
+     *
+     * Ambiguous USB IDs ([UsbId.AMBIGUOUS_USB_IDS], such as CH340 `1A86:7523` or STM32 DFU
+     * `0483:DF11`) and audio input devices are never auto-claimed.
+     */
+    fun match(endpoint: DiscoveredEndpoint): Match? {
+        if (endpoint is DiscoveredEndpoint.Usb && UsbId.isAmbiguous(endpoint.vendorId, endpoint.productId)) {
+            return null
+        }
+        return scannable
+            .map { driver ->
+                val confidence = when (endpoint) {
+                    is DiscoveredEndpoint.Ble -> driver.matcher.match(endpoint.advertisement)
+                    is DiscoveredEndpoint.Usb -> driver.usbMatcher.match(endpoint)
+                    is DiscoveredEndpoint.Spp -> driver.sppMatcher.match(endpoint)
+                    is DiscoveredEndpoint.Lan -> driver.nsdMatcher.match(endpoint)
+                    is DiscoveredEndpoint.Audio -> MatchConfidence.NONE
+                }
+                Match(driver, confidence)
+            }
+            .filter { it.confidence != MatchConfidence.NONE }
+            .maxWithOrNull(compareBy<Match> { it.confidence }.thenBy { -scannable.indexOf(it.driver) })
+    }
 }

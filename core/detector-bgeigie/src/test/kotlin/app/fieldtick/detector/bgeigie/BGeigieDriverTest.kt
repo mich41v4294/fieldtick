@@ -8,6 +8,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.framing.FramerOutput
@@ -25,7 +26,7 @@ import kotlin.random.Random
 
 class BGeigieSimulatedDetector(scope: CoroutineScope, cps: Double = 10.0, warmUp: Boolean = false, silent: Boolean = false) : SimulatedDetector {
     val fake = FakeBGeigie(scope, cps, Random(6), warmUp = warmUp, dis = FakeBGeigie.dis("1.0.0"))
-    override val transport = LoopbackGattTransport(BGeigieDriver().gattProfile, fake, mtu = 23)
+    override val transport = LoopbackGattTransport((BGeigieDriver().links.first() as LinkProfile.BleGatt).gatt, fake, mtu = 23)
     override val advertisement = Advertisement("B6:00:00:00:21:08", "BLEbee-v1.0.0", rssi = -66)
     override val trueCps = cps
     init { if (silent) fake.stop() }

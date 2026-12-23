@@ -8,8 +8,10 @@ import app.fieldtick.data.backup.NoopBackupManager
 import app.fieldtick.data.backup.PendingRestore
 import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.settings.SettingsDetectorConfigStore
 import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.detector.DetectorConfigStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +54,8 @@ class FieldTickData internal constructor(
         SettingsRepository.createDataStore(appContext, appScope, settingsFileName),
         pendingImport = PendingRestore.settingsImportFile(appContext),
     )
+
+    val detectorConfigs: DetectorConfigStore = SettingsDetectorConfigStore(settings)
 
     val sessions: SessionRepository = SessionRepository(this.database, files, appScope, io, RecorderConfig(), nowWallMs)
     val finds: FindRepository = FindRepository(this.database, files, io, nowWallMs)

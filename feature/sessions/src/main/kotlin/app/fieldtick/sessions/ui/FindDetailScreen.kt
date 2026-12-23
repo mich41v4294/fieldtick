@@ -480,6 +480,7 @@ private fun RockBlock(rock: RockUi?, older: Int) {
 @Composable
 internal fun RockStateChip(rock: RockUi) {
     val (text, color) = when {
+        rock.compliant -> "✓ " + stringResource(R.string.st_rock_standard) to app.fieldtick.designsystem.LevelColors.calm
         !rock.backgroundKnown -> stringResource(R.string.st_rock_no_bg) to MaterialTheme.colorScheme.error
         rock.settled -> stringResource(R.string.st_rock_settled) to MaterialTheme.colorScheme.primary
         else -> stringResource(R.string.st_rock_cut_short) to MaterialTheme.colorScheme.secondary

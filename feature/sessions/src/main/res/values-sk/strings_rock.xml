@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Standard rock measurement (FieldTick Rock Protocol) on the leaderboards. -->
+    <string name="st_rock_standard">Štandardné</string>
+    <string name="st_rocks_only_standard">Len štandardné</string>
+    <string name="st_rocks_hidden_non_standard">Skryté neštandardné merania: %1$d</string>
+    <string name="st_rocks_show_all">Zobraziť všetko</string>
+    <string name="st_rock_help">Ako merať kameň</string>
+</resources>

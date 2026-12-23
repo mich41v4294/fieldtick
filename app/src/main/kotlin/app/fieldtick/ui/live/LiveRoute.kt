@@ -37,6 +37,7 @@ fun LiveRoute(
     onOpenDevice: () -> Unit,
     onNavigateTo: (MapFocus) -> Unit,
     onOpenFind: (Long) -> Unit,
+    onOpenRockWizard: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val app = context.app
@@ -45,6 +46,7 @@ fun LiveRoute(
     val connect by rememberUpdatedState(onConnect)
     val device by rememberUpdatedState(onOpenDevice)
     val navigate by rememberUpdatedState(onNavigateTo)
+    val rockWizard by rememberUpdatedState(onOpenRockWizard)
     val detectorLabel = androidx.compose.ui.res.stringResource(R.string.ft_detector_last_seen)
     val actions = remember(vm) {
         vm.actions(
@@ -52,6 +54,7 @@ fun LiveRoute(
             onOpenDevice = { device() },
             onNavigateToDetector = { fix -> fix?.let { navigate(MapFocus.Target(it.lat, it.lon, detectorLabel, isDetector = true)) } },
             onFixAlarmNotifications = { AlarmNotificationAccess.openSettings(context) },
+            onOpenRockWizard = { rockWizard() },
         )
     }
     LifecycleResumeEffect(vm) {

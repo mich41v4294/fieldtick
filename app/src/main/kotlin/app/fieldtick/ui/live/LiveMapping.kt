@@ -229,6 +229,8 @@ object LiveMapping {
     }
 
     private fun rock(r: RockInfo, x: LiveExtras, strings: LiveStrings): RockUiState? {
+        // A standard (protocol) measurement is shown by the wizard, not by the quick-measurement sheet.
+        if (r.protocol != null) return null
         val result = r.result
         if (r.running) {
             return RockUiState(

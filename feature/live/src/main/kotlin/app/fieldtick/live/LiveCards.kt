@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -331,6 +332,11 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                         text = { Text(stringResource(if (recording) R.string.live_stop_session else R.string.live_start_session)) },
                         leadingIcon = { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null) },
                         onClick = { menu = false; if (recording) actions.onStopRecording() else actions.onStartRecording() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.rw_title)) },
+                        leadingIcon = { Icon(Icons.Rounded.Verified, null) },
+                        onClick = { menu = false; actions.onStartStandardRockMeasurement() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.live_measure_rock)) },

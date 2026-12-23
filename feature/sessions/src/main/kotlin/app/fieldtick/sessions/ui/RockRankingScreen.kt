@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
@@ -71,6 +72,7 @@ interface RockRankingActions {
     fun onBack() {}
     fun onOrderChange(order: RockOrder) {}
     fun onOnlySettledChange(onlySettled: Boolean) {}
+    fun onOnlyStandardChange(onlyStandard: Boolean) {}
 
     /** Tapped a measurement linked to a find. */
     fun onOpenFind(findId: Long) {}
@@ -83,7 +85,10 @@ interface RockRankingActions {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, modifier: Modifier = Modifier) {
-    val rocks = remember(state.rocks, state.order, state.onlySettled) { Lists.sortRocks(state.rocks, state.order, state.onlySettled) }
+    val rocks = remember(state.rocks, state.order, state.onlySettled, state.onlyStandard) {
+        Lists.sortRocks(state.rocks, state.order, state.onlySettled, state.onlyStandard)
+    }
+    val hidden = if (state.onlyStandard) Lists.sortRocks(state.rocks, state.order, state.onlySettled).size - rocks.size else 0
     // Bars scale to the best *comparable* result: no-background rocks ("net" is really gross) don't set the scale.
     val scaleSet = if (state.order == RockOrder.SCORE || state.order == RockOrder.NEWEST) rocks.filter { it.backgroundKnown }.ifEmpty { rocks } else rocks
     val best = scaleSet.maxOfOrNull { barValue(it, state.order) } ?: 0.0
@@ -109,6 +114,14 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
             when {
                 state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                }
+                rocks.isEmpty() && hidden > 0 -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(
+                        Icons.Rounded.Verified,
+                        stringResource(R.string.st_rocks_empty_title),
+                        stringResource(R.string.st_rocks_hidden_non_standard, hidden),
+                        action = { TextButton(onClick = { actions.onOnlyStandardChange(false) }) { Text(stringResource(R.string.st_rocks_show_all)) } },
+                    )
                 }
                 rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(Icons.Rounded.Diamond, stringResource(R.string.st_rocks_empty_title), stringResource(R.string.st_rocks_empty_body))
@@ -160,10 +173,18 @@ private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
         item { VerticalDivider(Modifier.height(32.dp).padding(horizontal = 4.dp)) }
         item {
             FilterChip(
+                selected = state.onlyStandard,
+                onClick = { actions.onOnlyStandardChange(!state.onlyStandard) },
+                label = { Text(stringResource(R.string.st_rocks_only_standard)) },
+                leadingIcon = { Icon(Icons.Rounded.Verified, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
+        item {
+            FilterChip(
                 selected = state.onlySettled,
                 onClick = { actions.onOnlySettledChange(!state.onlySettled) },
                 label = { Text(stringResource(R.string.st_rocks_only_settled)) },
-                leadingIcon = { Icon(Icons.Rounded.Verified, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                leadingIcon = { Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) },
             )
         }
     }

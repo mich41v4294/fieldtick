@@ -103,8 +103,8 @@ object Lists {
      * Rock ranking order (`RockDao` tie-breaks). SCORE ranks measurements with a known background first,
      * like `RockRanking.rank` (the SQL ordering does not).
      */
-    fun sortRocks(rocks: List<RockUi>, order: RockOrder, onlySettled: Boolean): List<RockUi> {
-        val r = if (onlySettled) rocks.filter { it.settled } else rocks
+    fun sortRocks(rocks: List<RockUi>, order: RockOrder, onlySettled: Boolean, onlyStandard: Boolean = false): List<RockUi> {
+        val r = rocks.filter { (!onlySettled || it.settled) && (!onlyStandard || it.compliant) }
         return when (order) {
             RockOrder.SCORE -> r.sortedWith(
                 compareByDescending<RockUi> { it.backgroundKnown }.thenByDescending { it.netMicroSvH }.thenByDescending { it.wallMs },

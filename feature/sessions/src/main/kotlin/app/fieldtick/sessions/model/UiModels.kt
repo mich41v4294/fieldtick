@@ -111,6 +111,11 @@ data class RockUi(
      * values and [ratio] are background-subtracted. Defaults to `backgroundCps > 0` for hand-built values.
      */
     val backgroundKnown: Boolean = backgroundCps > 0,
+    /** Standard rock protocol version (null = quick measurement) and its compliance (schema v3). */
+    val protocolVersion: Int? = null,
+    val compliant: Boolean = false,
+    /** `RockGeometry` name (SPECIMEN / OUTCROP) of a standard measurement. */
+    val geometry: String? = null,
 ) {
     val significance: Double get() = if (netCpsSigma > 0) netCps / netCpsSigma else 0.0
     val comparable: ComparableScore get() = ComparableScore(netMicroSvH, netMicroSvHSigma, ratio, ratioSigma)
@@ -283,6 +288,8 @@ data class RockRankingUiState(
     val rocks: List<RockUi> = emptyList(),
     val order: RockOrder = RockOrder.SCORE,
     val onlySettled: Boolean = false,
+    /** Rank only standard-protocol (compliant) measurements — the fair comparison; on by default. */
+    val onlyStandard: Boolean = true,
     val loading: Boolean = false,
     val display: SessionsDisplay = SessionsDisplay(),
 )

@@ -1,0 +1,67 @@
+package app.fieldtick.ui.rock
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.fieldtick.FieldTickApp
+import app.fieldtick.R
+import app.fieldtick.app
+import app.fieldtick.live.rock.RockHelpScreen
+import app.fieldtick.live.rock.RockWizardScreen
+import app.fieldtick.live.systemReducedMotion
+import app.fieldtick.ui.live.GraphLiveRecords
+
+/** The guided standard rock measurement (FieldTick Rock Protocol). */
+@Composable
+fun RockWizardRoute(onClose: () -> Unit, onOpenHelp: () -> Unit, onOpenFind: (Long) -> Unit) {
+    val app = LocalContext.current.app
+    val res = LocalResources.current
+    val vm: RockWizardViewModel = viewModel(key = "rock-wizard", factory = factory(app) { rank, total -> res.getString(R.string.ft_rock_standard_rank, rank, total) })
+    val state by vm.state.collectAsStateWithLifecycle()
+    val close by rememberUpdatedState(onClose)
+    val help by rememberUpdatedState(onOpenHelp)
+    val find by rememberUpdatedState(onOpenFind)
+    LaunchedEffect(vm) {
+        vm.effects.collect { e ->
+            when (e) {
+                RockWizardEffect.Close -> close()
+                RockWizardEffect.OpenHelp -> help()
+                is RockWizardEffect.OpenFind -> find(e.findId)
+            }
+        }
+    }
+    androidx.activity.compose.BackHandler { vm.onBack() }
+    RockWizardScreen(state, vm)
+}
+
+/** "How to measure a rock". [onStart] null hides the start button (opened from the wizard itself). */
+@Composable
+fun RockHelpRoute(onBack: () -> Unit, onStart: (() -> Unit)?) {
+    RockHelpScreen(onBack = onBack, onStart = onStart)
+}
+
+private fun factory(app: FieldTickApp, rankText: (Int, Int) -> String) = viewModelFactory {
+    initializer {
+        val g = app.graph
+        val live = GraphLiveRecords(app)
+        RockWizardViewModel(
+            survey = g.state,
+            commands = g.commands,
+            settings = g.settings,
+            records = object : RockWizardRecords {
+                override suspend fun standardRank(rockId: Long) = g.dataAsync().rocks.rank(rockId, onlyCompliant = true)
+                override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) =
+                    live.discardRock(rockId, findId, spectrumId, startedAtWallMs)
+            },
+            rankText = rankText,
+            reduceMotion = systemReducedMotion(app),
+        )
+    }
+}

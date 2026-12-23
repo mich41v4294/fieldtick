@@ -22,6 +22,8 @@ data class LiveActions(
     val onStartRecording: () -> Unit = {},
     val onStopRecording: () -> Unit = {},
     val onStartRockMeasurement: () -> Unit = {},
+    /** Open the guided standard rock measurement (FieldTick Rock Protocol). */
+    val onStartStandardRockMeasurement: () -> Unit = {},
     /** Finish counting now; the state moves to [RockPhase.RESULT]. */
     val onStopRockMeasurement: () -> Unit = {},
     /** Abort a running measurement (sheet dismissed or Cancel) without a result. */

@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Diamond
@@ -95,6 +96,8 @@ interface FindsActions {
     fun onOpen(id: Long) {}
     fun onOrderChange(order: FindOrder) {}
     fun onOpenRocks() {}
+    /** "How to measure a rock" (standard rock protocol). */
+    fun onOpenRockHelp() {}
 }
 
 /**
@@ -131,6 +134,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                     ) {
                         Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
                     }
+                    IconButton(onClick = actions::onOpenRockHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help)) }
                     IconButton(onClick = actions::onOpenRocks) { Icon(Icons.Rounded.Diamond, stringResource(R.string.st_open_rocks)) }
                 },
                 scrollBehavior = scroll,

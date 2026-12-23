@@ -1,0 +1,114 @@
+package app.fieldtick.sessions.model
+
+import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.FindWithRock
+import app.fieldtick.data.db.RockMeasurement
+import app.fieldtick.data.db.Session
+import app.fieldtick.data.db.SessionEvent
+import app.fieldtick.data.db.SessionSummary
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.sessions.card.FindCardSharing
+import app.fieldtick.sessions.fixtures.FakeData
+import app.fieldtick.sessions.format.ShareText
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SessionsMapperTest {
+
+    private val session = Session(
+        id = 1, startWallMs = 1000, endWallMs = 5000, deviceSerial = "RC-110-000001", deviceModel = "RadiaCode-110",
+        name = "Halda", backgroundMicroSvH = 0.1, maxDoseRate = 1.2, isPrivate = false,
+    )
+
+    @Test fun sessionSummaryMapping() {
+        val item = SessionsMapper.sessionItem(SessionSummary(session, findCount = 3, eventCount = 7))
+        assertThat(item.deviceModel).isEqualTo("RC-110")
+        assertThat(item.findCount).isEqualTo(3)
+        assertThat(item.level).isEqualTo(AlarmLevel.WARNING) // ×12 ≥ hot (10)
+        assertThat(item.isPrivate).isFalse()
+        val noBg = SessionsMapper.sessionItem(SessionSummary(session.copy(backgroundMicroSvH = null, maxDoseRate = 0.5), 0, 0))
+        assertThat(noBg.level).isEqualTo(AlarmLevel.NONE)
+        assertThat(SessionsMapper.header(session).maxRatio!!).isWithin(1e-9).of(12.0)
+    }
+
+    private fun rock(k: Double, net: Double, sigma: Double, bg: Double) = RockMeasurement(
+        id = 5, findId = 9, wallMs = 0, durationS = 90.0, netCps = net, netCpsSigma = sigma, grossCps = net + bg,
+        backgroundCps = bg, ratio = if (bg > 0) (net + bg) / bg else 0.0, contactMicroSvH = 1.0, peakCps = 0.0,
+        deviceModel = "RC-103", deviceSerial = "RC-103-1", cpsPerMicroSvH = k, settled = true, score = 1.0,
+    )
+
+    @Test fun rockIsNormalisedBySensitivity() {
+        val rc110 = SessionsMapper.rock(rock(77.0, 154.0, 7.7, 11.0))
+        val rc103 = SessionsMapper.rock(rock(30.0, 60.0, 3.0, 4.3))
+        assertThat(rc110.netMicroSvH).isWithin(1e-9).of(2.0)
+        assertThat(rc103.netMicroSvH).isWithin(1e-9).of(2.0)
+        assertThat(rc110.netMicroSvHSigma).isWithin(1e-9).of(0.1)
+        assertThat(rc103.backgroundKnown).isTrue()
+        assertThat(rc103.deviceModel).isEqualTo("RC-103")
+        assertThat(rc110.significance).isWithin(1e-9).of(20.0)
+        val noBg = SessionsMapper.rock(rock(0.0, 10.0, 1.0, 0.0))
+        assertThat(noBg.backgroundKnown).isFalse()
+        assertThat(noBg.ratio).isNull()
+        assertThat(noBg.cpsPerMicroSvH).isEqualTo(SessionsMapper.DEFAULT_CPS_PER_USVH)
+    }
+
+    @Test fun findTakesDeviceFromRockThenSession() {
+        val f = Find(id = 9, wallMs = 0, name = "A", photoPaths = listOf("a.jpg"), peakDoseRate = 2.0, ratio = 12.0, sessionId = 1)
+        val withRock = SessionsMapper.find(FindWithRock(f, rock(30.0, 60.0, 3.0, 4.3)), { "/p/$it" }, session)
+        assertThat(withRock.deviceModel).isEqualTo("RC-103")
+        assertThat(withRock.photos.single().path).isEqualTo("/p/a.jpg")
+        assertThat(withRock.photos.single().name).isEqualTo("a.jpg")
+        assertThat(withRock.level).isEqualTo(AlarmLevel.WARNING)
+        val noRock = SessionsMapper.find(FindWithRock(f, null), { it }, session)
+        assertThat(noRock.deviceModel).isEqualTo("RC-110")
+        assertThat(noRock.sessionName).isEqualTo("Halda")
+        assertThat(noRock.hasLocation).isFalse()
+        val exp = SessionsMapper.exportFind(noRock)
+        assertThat(exp.lat.isNaN()).isTrue()
+        assertThat(exp.device).isEqualTo("RC-110-000001")
+    }
+
+    @Test fun eventsParseTolerantly() {
+        fun ev(kind: String, payload: String = "", level: AlarmLevel = AlarmLevel.NONE) =
+            SessionsMapper.event(SessionEvent(id = 1, sessionId = 1, wallMs = 0, kind = kind, level = level, payload = payload))
+        val alarm = ev(EventKinds.ALARM, """{"message":"×8 background","doseRate":1.1,"findId":0}""", AlarmLevel.NOTICE)
+        assertThat(alarm.kind).isEqualTo(TimelineKind.ALARM)
+        assertThat(alarm.detail).isEqualTo("×8 background")
+        assertThat(alarm.doseRate).isEqualTo(1.1)
+        assertThat(alarm.findId).isNull()
+        assertThat(ev(EventKinds.ALARM, """{"type":"HOTSPOT"}""").kind).isEqualTo(TimelineKind.HOTSPOT)
+        assertThat(ev(EventKinds.FIND, """{"name":"Žíla","findId":42}""").findId).isEqualTo(42L)
+        assertThat(ev(EventKinds.NOTE, "not json").detail).isNull()
+        assertThat(ev(EventKinds.NOTE, "{broken").kind).isEqualTo(TimelineKind.NOTE)
+        assertThat(ev("custom_thing").let { it.kind to it.detail }).isEqualTo(TimelineKind.OTHER to "custom_thing")
+        assertThat(ev(EventKinds.BACKGROUND_CAPTURED, """{"microSvH":0.14}""").doseRate).isEqualTo(0.14)
+        assertThat(ev(EventKinds.RECOVERED).kind).isEqualTo(TimelineKind.RECOVERED)
+    }
+
+    @Test fun shareTextBlursAndHandlesMissingPositions() {
+        val s = ShareText.sessionSummary(FakeData.jachymovHeader, "Halda Jáchymov", 50.372912, 12.91864, 500, FakeData.zone)
+        assertThat(s).contains("2.35 µSv/h (×17 background)")
+        assertThat(s).contains("approx. ±500 m")
+        assertThat(s).contains("https://mapa.zhavamista.cz/?lat=")
+        assertThat(s).doesNotContain("50.372912")
+        assertThat(s).contains("Distance: 4.23 km")
+        val noPos = ShareText.sessionSummary(FakeData.jachymovHeader, "X", null, null, 500, FakeData.zone)
+        assertThat(noPos).doesNotContain("Map:")
+        assertThat(ShareText.zhavaUrl(null, 1.0, 0)).isEqualTo("https://mapa.zhavamista.cz/")
+        assertThat(ShareText.zhavaUrl(99.0, 1.0, 0)).isEqualTo("https://mapa.zhavamista.cz/")
+        assertThat(ShareText.zhavaUrl(50.0, 14.0, 0)).contains("zoom=17")
+        assertThat(ShareText.zhavaUrl(50.0, 14.0, 1000)).contains("zoom=14")
+        val find = ShareText.findSummary(FakeData.findSmolnik, 500, FakeData.zone)
+        assertThat(find).doesNotContain("Location")
+        assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone)).contains("50.372912")
+    }
+
+    @Test fun cardFileNames() {
+        assertThat(FindCardSharing.fileName("Halda Jáchymov – šachta Svornost")).isEqualTo("fieldtick-halda-jachymov-sachta-svornost.png")
+        assertThat(FindCardSharing.fileName("???")).isEqualTo("fieldtick-find.png")
+    }
+}

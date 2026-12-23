@@ -77,6 +77,7 @@ fun DoseRateChart(
     val labelStyle = MaterialTheme.typography.labelSmall.tabular().copy(color = colors.onSurfaceVariant)
     val density = LocalDensity.current
     var scrubX by remember { mutableStateOf<Float?>(null) }
+    val bgLabel = stringResource(R.string.st_background_short)
 
     if (env.isEmpty()) {
         Box(modifier.fillMaxWidth().height(height * 0.5f), contentAlignment = Alignment.Center) {
@@ -174,7 +175,7 @@ fun DoseRateChart(
             backgroundMicroSvH?.takeIf { it > 0 }?.let { bg ->
                 val yy = y(bg)
                 drawLine(colors.onSurfaceVariant.copy(alpha = 0.7f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), hair, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())))
-                val m = measurer.measure("bg", labelStyle)
+                val m = measurer.measure(bgLabel, labelStyle)
                 drawText(m, topLeft = Offset(leftPad + plotW - m.size.width - 2.dp.toPx(), yy - m.size.height - 1.dp.toPx()))
             }
 

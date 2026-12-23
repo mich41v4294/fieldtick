@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="st_back">Späť</string>
+    <string name="st_more">Ďalšie možnosti</string>
+    <string name="st_cancel">Zrušiť</string>
+    <string name="st_save">Uložiť</string>
+    <string name="st_delete">Odstrániť</string>
+    <string name="st_undo">Späť</string>
+    <string name="st_close">Zavrieť</string>
+    <string name="st_share">Zdieľať</string>
+    <string name="st_rename">Premenovať</string>
+    <string name="st_name">Názov</string>
+    <string name="st_note">Poznámka</string>
+    <string name="st_private">Súkromné</string>
+    <string name="st_public">Zdieľateľné</string>
+    <string name="st_make_private">Označiť ako súkromné</string>
+    <string name="st_make_public">Povoliť zdieľanie</string>
+    <string name="st_private_cd">Súkromné: nezdieľa sa</string>
+    <string name="st_public_cd">Označené ako zdieľateľné</string>
+    <string name="st_recording">Nahrávanie</string>
+    <string name="st_unknown_device">Neznámy detektor</string>
+    <string name="st_no_location">Bez polohy GPS</string>
+    <string name="st_loading">Načítava sa</string>
+    <string name="st_copied">Skopírované do schránky</string>
+
+    <!-- Levels -->
+    <string name="st_level_none">Pozadie</string>
+    <string name="st_level_notice">Zvýšené</string>
+    <string name="st_level_warning">Vysoké</string>
+    <string name="st_level_danger">Veľmi vysoké</string>
+    <string name="st_level_lost">Bez dát</string>
+
+    <!-- Units / stat labels -->
+    <string name="st_max">Max</string>
+    <string name="st_peak">Špička</string>
+    <string name="st_dose">Dávka</string>
+    <string name="st_distance">Vzdialenosť</string>
+    <string name="st_duration">Trvanie</string>
+    <string name="st_background">Pozadie</string>
+    <string name="st_background_short">poz.</string>
+    <string name="st_times_background">%1$s pozadia</string>
+    <string name="st_samples">Vzorky</string>
+    <string name="st_device">Detektor</string>
+    <string name="st_firmware">Firmvér %1$s</string>
+    <string name="st_not_captured">nezmerané</string>
+    <string name="st_max_cps">Max. početnosť</string>
+
+    <!-- Sessions list -->
+    <string name="st_sessions_title">Záznamy</string>
+    <string name="st_search_sessions">Hľadať záznamy</string>
+    <string name="st_clear_search">Vymazať hľadanie</string>
+    <string name="st_filter_all">Všetko</string>
+    <string name="st_filter_with_finds">S nálezmi</string>
+    <string name="st_filter_elevated">Zvýšené</string>
+    <string name="st_filter_shared">Zdieľateľné</string>
+    <string name="st_session_fallback">Vychádzka %1$s</string>
+    <string name="st_sessions_empty_title">Zatiaľ žiadne záznamy</string>
+    <string name="st_sessions_empty_body">Spustite nahrávanie na obrazovke Naživo. Každá vychádzka sa sem uloží aj s grafom dávkového príkonu, trasou, nálezmi a alarmami.</string>
+    <string name="st_sessions_no_match_title">Nič nezodpovedá</string>
+    <string name="st_sessions_no_match_body">Skúste iný názov, miesto alebo dátum, alebo zrušte filter.</string>
+    <string name="st_session_deleted">Záznam odstránený</string>
+    <string name="st_delete_session_title">Odstrániť tento záznam?</string>
+    <string name="st_delete_session_body">Trasa, graf a udalosti sa odstránia. Nálezy zostanú, ak nezačiarknete políčko.</string>
+    <string name="st_delete_session_finds">Odstrániť aj jeho nálezy a fotky</string>
+    <string name="st_cannot_delete_active">Pred odstránením zastavte nahrávanie</string>
+    <string name="st_rename_session">Premenovať záznam</string>
+    <string name="st_open_finds">Rebríček nálezov</string>
+    <string name="st_open_rocks">Rebríček kameňov</string>
+    <string name="st_export">Export</string>
+
+    <!-- Session detail -->
+    <string name="st_session_dose">Dávka záznamu</string>
+    <string name="st_chart_title">Dávkový príkon</string>
+    <string name="st_chart_linear">Lineárna</string>
+    <string name="st_chart_log">Log</string>
+    <string name="st_chart_empty">Žiadne zaznamenané merania</string>
+    <string name="st_chart_cd">Graf dávkového príkonu od %1$s do %2$s, najvyšší %3$s o %4$s</string>
+    <string name="st_chart_scrub">%1$s · priem. %2$s · max %3$s</string>
+    <string name="st_map_title">Mapa</string>
+    <string name="st_no_track">Tento záznam nemá trasu GPS</string>
+    <string name="st_finds_title">Nálezy</string>
+    <string name="st_no_finds_in_session">Počas tejto vychádzky neboli označené žiadne nálezy.</string>
+    <string name="st_timeline_title">Časová os</string>
+    <string name="st_show_all_events">Zobraziť všetky (%1$d)</string>
+    <string name="st_show_fewer_events">Zobraziť menej</string>
+    <string name="st_ev_alarm">Alarm</string>
+    <string name="st_ev_alarm_cleared">Alarm skončil</string>
+    <string name="st_ev_hotspot">Horúce miesto</string>
+    <string name="st_ev_background">Pozadie zmerané</string>
+    <string name="st_ev_find">Nález označený</string>
+    <string name="st_ev_connected">Detektor pripojený</string>
+    <string name="st_ev_disconnected">Detektor odpojený</string>
+    <string name="st_ev_note">Poznámka</string>
+    <string name="st_ev_recovered">Nahrávanie obnovené po páde</string>
+    <string name="st_ev_rock">Kameň zmeraný</string>
+    <string name="st_ev_other">Udalosť</string>
+    <string name="st_share_zhava">Zdieľať na Žhavá místa</string>
+    <string name="st_session_note_hint">Čo, kde, s kým…</string>
+
+    <!-- Export sheet -->
+    <string name="st_export_title">Export záznamu</string>
+    <string name="st_export_subtitle">Súbory sa zapisujú v neutrálnom formáte (desatinná bodka, časy v UTC).</string>
+    <string name="st_export_share">Zdieľať</string>
+    <string name="st_export_save">Uložiť do…</string>
+    <string name="st_fmt_rctrk">Trasa RadiaCode (.rctrk)</string>
+    <string name="st_fmt_rctrk_desc">Otvorí sa v aplikácii RadiaCode; najlepší formát trasy pre Žhavá místa</string>
+    <string name="st_fmt_csv">Tabuľka CSV</string>
+    <string name="st_fmt_csv_desc">Každá vzorka s časom, polohou, µSv/h a cps</string>
+    <string name="st_fmt_gpx">GPX</string>
+    <string name="st_fmt_gpx_desc">Trasa a nálezy ako body pre GPS aplikácie a OsmAnd</string>
+    <string name="st_fmt_kml">KML</string>
+    <string name="st_fmt_kml_desc">Google Earth, farebne podľa dávkového príkonu</string>
+    <string name="st_fmt_geojson">GeoJSON</string>
+    <string name="st_fmt_geojson_desc">QGIS a webové mapy</string>
+    <string name="st_needs_gps">Vyžaduje GPS</string>
+    <string name="st_exporting">Exportuje sa…</string>
+
+    <!-- Žhavá místa -->
+    <string name="st_zhava_title">Zdieľať na Žhavá místa</string>
+    <string name="st_zhava_intro">Žhavá místa (zhavamista.cz) je verejná občianska mapa rádioaktívnych miest v Česku a na Slovensku. Automatické nahranie neexistuje: FieldTick pripraví dáta a otvorí ich mapu, formulár vyplníte vy.</string>
+    <string name="st_zhava_rules_title">Ich pravidlá zverejňovania</string>
+    <string name="st_zhava_rules">Nezverejňujte malé výskyty uránu či tória, miesta v chránených územiach ani otvorené banské diela. Zverejnenie presných miest môže prilákať zberateľov a ohroziť ľudí.</string>
+    <string name="st_zhava_blur">Súradnice sa budú zdieľať rozmazané na približne %1$s.</string>
+    <string name="st_zhava_exact">Súradnice sa budú zdieľať presne. Zvážte ich rozmazanie.</string>
+    <string name="st_zhava_ack">Overil(a) som, že toto miesto možno zverejniť</string>
+    <string name="st_zhava_step_export">1. Exportujte trasu (.rctrk)</string>
+    <string name="st_zhava_step_copy">2. Skopírujte súhrn</string>
+    <string name="st_zhava_step_open">3. Otvorte mapu a pridajte miesto</string>
+    <string name="st_zhava_open">Kopírovať súhrn a otvoriť mapu</string>
+    <string name="st_zhava_open_map">Otvoriť mapu</string>
+    <string name="st_zhava_private_warning">Táto položka je súkromná. Zdieľaním ju označíte ako zdieľateľnú.</string>
+
+    <!-- Finds leaderboard -->
+    <string name="st_finds_leaderboard">Nálezy</string>
+    <string name="st_sort_newest">Najnovšie</string>
+    <string name="st_sort_peak">Špička µSv/h</string>
+    <string name="st_sort_ratio">× pozadie</string>
+    <string name="st_sort_score">Skóre kameňa</string>
+    <string name="st_compare">Porovnať</string>
+    <string name="st_compare_hint">Vyberte dva nálezy na porovnanie</string>
+    <string name="st_compare_selected">Vybrané %1$d z 2</string>
+    <string name="st_compare_action">Porovnať vybrané</string>
+    <string name="st_exit_compare">Ukončiť porovnanie</string>
+    <string name="st_finds_empty_title">Zatiaľ žiadne nálezy</string>
+    <string name="st_finds_empty_body">Keď sa zastavíte pri anomálii, označte nález na obrazovke Naživo alebo na hodinkách. Zmerajte kameň a porovnajte ho s nálezmi priateľov.</string>
+    <string name="st_find_fallback">Nález %1$s</string>
+    <string name="st_rock_settled">Ustálené</string>
+    <string name="st_rock_cut_short">Prerušené</string>
+    <string name="st_rock_no_bg">Bez pozadia</string>
+    <string name="st_rank">#%1$d</string>
+    <string name="st_measured_by">Zmeral(a) %1$s</string>
+    <string name="st_me">ja</string>
+    <string name="st_photo_count">Fotky: %1$d</string>
+
+    <!-- Comparison -->
+    <string name="st_cmp_title">Porovnanie nálezov</string>
+    <string name="st_cmp_first_hotter">%1$s je aktívnejší</string>
+    <string name="st_cmp_indistinguishable">Nedá sa rozhodnúť</string>
+    <string name="st_cmp_diff_sigma">Rozdiel %1$s µSv/h, t. j. %2$s (treba viac ako %3$s)</string>
+    <string name="st_cmp_diff_within">Rozdiel %1$s µSv/h je v rozmedzí %2$s štatistického šumu. Merajte dlhšie, aby ste ich rozlíšili.</string>
+    <string name="st_cmp_peak_basis">Založené na jednotlivých špičkových hodnotách bez neistoty. Pre štatistický verdikt zmerajte oba kamene.</string>
+    <string name="st_cmp_peak_higher">%1$s ukazuje viac</string>
+    <string name="st_cmp_equal">Oba ukazujú rovnako</string>
+    <string name="st_cmp_factor">%1$s× silnejší</string>
+    <string name="st_cmp_net">Netto pri kontakte</string>
+    <string name="st_cmp_ratio">× pozadie</string>
+    <string name="st_cmp_peak">Špička</string>
+    <string name="st_cmp_sensitivity">%1$s · %2$s cps na µSv/h</string>
+    <string name="st_cmp_fair_title">Férovo naprieč detektormi</string>
+    <string name="st_cmp_fair_body">Nálezy sa porovnávajú v µSv/h a násobkoch miestneho pozadia, nikdy v surových cps: RC-110 na tom istom mieste napočíta zhruba 2,5× viac než RC-103. Neistoty vychádzajú zo štatistiky počtu impulzov; „aktívnejší“ vyžaduje aspoň %1$s.</string>
+    <string name="st_cmp_cross_device">Rôzne detektory: %1$s vs %2$s</string>
+
+    <!-- Find detail -->
+    <string name="st_find_title">Nález</string>
+    <string name="st_add_photo">Pridať fotku</string>
+    <string name="st_take_photo">Odfotiť</string>
+    <string name="st_pick_photo">Z galérie</string>
+    <string name="st_remove_photo">Odobrať fotku</string>
+    <string name="st_remove_photo_title">Odobrať túto fotku?</string>
+    <string name="st_photo_cd">Fotka %1$d z %2$d</string>
+    <string name="st_no_photos">Zatiaľ bez fotky. Z fotky kameňa vznikne karta na zdieľanie.</string>
+    <string name="st_edit_find">Upraviť nález</string>
+    <string name="st_values">Hodnoty</string>
+    <string name="st_peak_dose_rate">Špičkový dávkový príkon</string>
+    <string name="st_peak_cps">Špičková početnosť</string>
+    <string name="st_ratio">× pozadie</string>
+    <string name="st_rock_title">Meranie kameňa</string>
+    <string name="st_rock_net">Netto pri kontakte</string>
+    <string name="st_rock_gross">Brutto</string>
+    <string name="st_rock_significance">Významnosť</string>
+    <string name="st_rock_duration">Čas merania</string>
+    <string name="st_rock_none">Nezmerané. V režime kameňa priložte kameň k detektoru a získate ustálenú, porovnateľnú hodnotu.</string>
+    <string name="st_spectrum">Spektrum</string>
+    <string name="st_spectrum_open">Otvoriť spektrum</string>
+    <string name="st_spectrum_hint_indicative">Orientačný odhad, nie laboratórna analýza</string>
+    <string name="st_location">Poloha</string>
+    <string name="st_accuracy">±%1$s m</string>
+    <string name="st_navigate">Navigovať sem</string>
+    <string name="st_privacy">Súkromie</string>
+    <string name="st_privacy_private_body">Súkromné nálezy nie sú nikdy súčasťou zdieľania ani exportov pre ostatných.</string>
+    <string name="st_privacy_public_body">Tento nález možno zdieľať. Súradnice sa rozmažú podľa voľby nižšie.</string>
+    <string name="st_blur_title">Rozmazať súradnice pri zdieľaní</string>
+    <string name="st_blur_exact">Presne</string>
+    <string name="st_blur_m">%1$s m</string>
+    <string name="st_blur_km">%1$s km</string>
+    <string name="st_share_card">Zdieľať kartu s fotkou</string>
+    <string name="st_copy_summary">Kopírovať súhrn</string>
+    <string name="st_open_zhava">Otvoriť v Žhavá místa</string>
+    <string name="st_export_find">Exportovať nález</string>
+    <string name="st_delete_find_title">Odstrániť tento nález?</string>
+    <string name="st_delete_find_body">Odstránia sa aj jeho fotky, merania kameňa a spektrum.</string>
+    <string name="st_session_link">Zo záznamu</string>
+
+    <!-- Share card sheet -->
+    <string name="st_card_title">Zdieľať kartu s fotkou</string>
+    <string name="st_card_portrait">4:5</string>
+    <string name="st_card_square">1:1</string>
+    <string name="st_card_story">9:16</string>
+    <string name="st_card_include_place">Zobraziť miesto</string>
+    <string name="st_card_preview_cd">Náhľad karty na zdieľanie</string>
+    <string name="st_card_ratio_pattern">×%s pozadia</string>
+    <string name="st_card_rock_line">Kameň %1$s µSv/h netto · %2$s</string>
+
+    <!-- Rock ranking -->
+    <string name="st_rocks_title">Rebríček kameňov</string>
+    <string name="st_rocks_only_settled">Len ustálené</string>
+    <string name="st_rock_sort_score">Skóre</string>
+    <string name="st_rock_sort_contact">Kontakt µSv/h</string>
+    <string name="st_rock_sort_ratio">× pozadie</string>
+    <string name="st_rock_sort_newest">Najnovšie</string>
+    <string name="st_rocks_empty_title">Žiadne merania kameňov</string>
+    <string name="st_rocks_empty_body">Spustite režim kameňa na obrazovke Naživo a držte vzorku pri detektore, kým sa výsledok neustáli.</string>
+    <string name="st_rock_unnamed">Kameň %1$s</string>
+
+    <plurals name="st_finds_count">
+        <item quantity="one">%d nález</item>
+        <item quantity="few">%d nálezy</item>
+        <item quantity="many">%d nálezov</item>
+        <item quantity="other">%d nálezov</item>
+    </plurals>
+    <plurals name="st_rock_older">
+        <item quantity="one">%d staršie meranie</item>
+        <item quantity="few">%d staršie merania</item>
+        <item quantity="many">%d starších meraní</item>
+        <item quantity="other">%d starších meraní</item>
+    </plurals>
+    <plurals name="st_sessions_count">
+        <item quantity="one">%d záznam</item>
+        <item quantity="few">%d záznamy</item>
+        <item quantity="many">%d záznamov</item>
+        <item quantity="other">%d záznamov</item>
+    </plurals>
+</resources>

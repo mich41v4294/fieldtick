@@ -1,0 +1,165 @@
+package app.fieldtick.sessions.ui
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import app.fieldtick.sessions.fixtures.FakeData
+import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.FindDetailUiState
+import app.fieldtick.sessions.model.FindOrder
+import app.fieldtick.sessions.model.FindsUiState
+import app.fieldtick.sessions.model.SessionDetailUiState
+import app.fieldtick.sessions.model.SessionExportFormat
+import app.fieldtick.sessions.model.SessionsUiState
+import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w412dp-h900dp-xhdpi")
+class InteractionTest {
+    @get:Rule val rule = createComposeRule()
+
+    private class RecordingSessions : SessionsActions {
+        val deleted = mutableListOf<Pair<Long, Boolean>>()
+        val queries = mutableListOf<String>()
+        override fun onDelete(id: Long, deleteFinds: Boolean) { deleted += id to deleteFinds }
+        override fun onQueryChange(query: String) { queries += query }
+    }
+
+    /** Triggers the row's "Delete" custom accessibility action (same path TalkBack users take). */
+    private fun deleteViaAccessibility(title: String) {
+        val row = rule.onAllNodesWithText(title, substring = true).onFirst()
+        val actions = row.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        rule.runOnUiThread { actions.first { it.label == "Delete" }.action() }
+        rule.waitForIdle()
+    }
+
+    @Test fun deleteWithUndoNeverCallsDelete() {
+        val a = RecordingSessions()
+        rule.setContent { ShotFrame { SessionsScreen(SessionsUiState(FakeData.sessions), a) } }
+        deleteViaAccessibility("Příbram")
+        rule.onNodeWithText("Delete this session?").assertExists()
+        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Session deleted").assertExists()
+        rule.onAllNodesWithText("Příbram", substring = true).fetchSemanticsNodes().let { assertThat(it).isEmpty() }
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Příbram", substring = true).onFirst().assertExists()
+        rule.mainClock.advanceTimeBy(15_000)
+        assertThat(a.deleted).isEmpty()
+    }
+
+    @Test fun deleteCommitsAfterSnackbarTimeoutWithFindsChoice() {
+        val a = RecordingSessions()
+        rule.setContent { ShotFrame { SessionsScreen(SessionsUiState(FakeData.sessions), a) } }
+        deleteViaAccessibility("Halda Jáchymov")
+        rule.onNodeWithText("Also delete its finds and photos").performClick()
+        rule.onNodeWithText("Delete").performClick()
+        rule.mainClock.advanceTimeBy(12_000)
+        rule.waitForIdle()
+        assertThat(a.deleted).containsExactly(1L to true)
+    }
+
+    @Test fun pendingDeleteIsCommittedWhenScreenLeaves() {
+        val a = RecordingSessions()
+        var show by mutableStateOf(true)
+        rule.setContent {
+            ShotFrame {
+                if (show) SessionsScreen(SessionsUiState(FakeData.sessions), a) else Text("gone")
+            }
+        }
+        deleteViaAccessibility("Příbram")
+        rule.onNodeWithText("Delete").performClick()
+        rule.waitForIdle()
+        show = false
+        rule.waitForIdle()
+        assertThat(a.deleted).containsExactly(2L to false)
+    }
+
+    @Test fun activeSessionCannotBeDeleted() {
+        val a = RecordingSessions()
+        rule.setContent { ShotFrame { SessionsScreen(SessionsUiState(FakeData.sessions), a) } }
+        deleteViaAccessibility("Walk")
+        rule.onNodeWithText("Stop the recording before deleting it").assertExists()
+        rule.mainClock.advanceTimeBy(12_000)
+        assertThat(a.deleted).isEmpty()
+    }
+
+    @Test fun searchForwardsQuery() {
+        val a = RecordingSessions()
+        rule.setContent { ShotFrame { SessionsScreen(SessionsUiState(FakeData.sessions), a) } }
+        rule.onNodeWithText("Search sessions").performTextInput("vojna")
+        assertThat(a.queries).contains("vojna")
+    }
+
+    @Test fun compareTwoFindsShowsVerdict() {
+        rule.setContent { ShotFrame { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), object : FindsActions {}) } }
+        rule.onNodeWithContentDescription("Compare").performClick()
+        rule.onNodeWithText("Compare these").assertIsNotEnabled()
+        rule.onAllNodesWithText("Smolinec s autunitem").onFirst().performClick()
+        rule.onAllNodesWithText("Petrův vzorek – Krásno").onFirst().performClick()
+        rule.onNodeWithText("Compare these").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Too close to call").assertExists()
+        rule.onNodeWithText("Different detectors: RC-110 vs RC-103").assertExists()
+    }
+
+    @Test fun zhavaMistaNeedsAcknowledgementAndOpensBlurredMap() {
+        val urls = mutableListOf<String>()
+        val privacy = mutableListOf<Boolean>()
+        val actions = object : FindDetailActions {
+            override fun onOpenUrl(url: String) { urls += url }
+            override fun onSetPrivate(isPrivate: Boolean) { privacy += isPrivate }
+        }
+        rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = FakeData.findJachymov, blurMeters = 1000), actions) } }
+        rule.onNodeWithText("Open in Žhavá místa").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Copy summary & open map").assertIsNotEnabled()
+        rule.onNodeWithText("I have checked that this place may be published").performClick()
+        rule.onNodeWithText("Copy summary & open map").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        assertThat(urls).hasSize(1)
+        assertThat(urls.single()).startsWith("https://mapa.zhavamista.cz/?lat=")
+        assertThat(urls.single()).doesNotContain("50.372912")
+        assertThat(urls.single()).endsWith("zoom=14")
+        assertThat(privacy).containsExactly(false)
+    }
+
+    @Test fun exportSheetSharesChosenFormat() {
+        val got = mutableListOf<Pair<SessionExportFormat, ExportTarget>>()
+        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = false, exporting = null, onExport = { f, t -> got += f to t }) } }
+        rule.onNodeWithContentDescription("Share CSV spreadsheet").performClick()
+        rule.onNodeWithContentDescription("Share GPX").assertIsNotEnabled()
+        assertThat(got).containsExactly(SessionExportFormat.CSV to ExportTarget.SHARE)
+    }
+
+    @Test fun sessionDetailRendersAndChartIsDescribed() {
+        rule.setContent {
+            ShotFrame {
+                SessionDetailScreen(
+                    SessionDetailUiState(header = FakeData.jachymovHeader, chart = FakeData.chart, events = FakeData.events),
+                    object : SessionDetailActions {},
+                )
+            }
+        }
+        rule.onNode(hasContentDescription("Dose-rate chart", substring = true)).assertExists()
+    }
+}

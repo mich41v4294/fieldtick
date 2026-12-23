@@ -110,7 +110,15 @@ class AudioInputConnectionTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun refusesOtherTransports() {
-        AudioInputDriver().create(app.fieldtick.detector.LoopbackGattTransport(AudioInputTransport.PLACEHOLDER_PROFILE, object : app.fieldtick.detector.SimulatedPeripheral {
+        val dummyProfile = app.fieldtick.detector.GattProfile(
+            name = "Dummy",
+            serviceUuid = java.util.UUID.fromString("00000000-0000-0000-0000-00000000a0d1"),
+            characteristics = listOf(
+                app.fieldtick.detector.CharacteristicSpec(java.util.UUID.fromString("00000000-0000-0000-0000-00000000a0d2"), setOf(app.fieldtick.detector.CharacteristicRole.WRITE), writeType = app.fieldtick.detector.WriteType.WITHOUT_RESPONSE, label = "unused"),
+                app.fieldtick.detector.CharacteristicSpec(java.util.UUID.fromString("00000000-0000-0000-0000-00000000a0d3"), setOf(app.fieldtick.detector.CharacteristicRole.INBOUND), subscribe = app.fieldtick.detector.SubscribeMode.NOTIFY, label = "unused"),
+            ),
+        )
+        AudioInputDriver().create(app.fieldtick.detector.LoopbackGattTransport(dummyProfile, object : app.fieldtick.detector.SimulatedPeripheral {
             override fun attach(link: app.fieldtick.detector.PeripheralLink) {}
             override suspend fun onWrite(characteristic: java.util.UUID, chunk: ByteArray) {}
         }), DriverEnvironment())

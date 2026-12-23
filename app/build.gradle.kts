@@ -127,6 +127,7 @@ dependencies {
 
     // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
     testImplementation(project(":tools:screenshot-kit"))
+    testImplementation(project(":core:detector-testkit"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

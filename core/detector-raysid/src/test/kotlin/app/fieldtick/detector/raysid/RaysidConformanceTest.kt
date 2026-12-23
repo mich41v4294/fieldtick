@@ -3,6 +3,7 @@ package app.fieldtick.detector.raysid
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
@@ -24,7 +25,7 @@ class RaysidSimulatedDetector(
     linkTimeoutMs: Long? = null,
 ) : SimulatedDetector {
     val fake = FakeRaysid(scope, cps, Random(seed), deviceInformation, gapName, spectrumDivisor, delimiter, range, linkTimeoutMs = linkTimeoutMs)
-    override val transport = LoopbackGattTransport(RaysidDriver().gattProfile, fake, mtu = mtu)
+    override val transport = LoopbackGattTransport((RaysidDriver().links.first() as LinkProfile.BleGatt).gatt, fake, mtu = mtu)
 
     init { fake.onLinkTimeout = { transport.drop("no ping for $linkTimeoutMs ms") } }
     override val advertisement = Advertisement("C0:00:00:00:12:34", "Raysid 01234", listOf(RaysidProtocol.SERVICE), rssi = -66)

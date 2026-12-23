@@ -28,6 +28,7 @@ import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.TransportEvent
@@ -56,7 +57,8 @@ class ScintiCoreDriver : DetectorDriver {
 
     // TODO(spec): real service + characteristic UUIDs, write type, notify vs indicate, preferred MTU,
     //  bonding requirement. Nordic UART is a placeholder (common for ESP32/nRF hobby devices).
-    override val gattProfile = NordicUart.profile(name = "ScintiCore (placeholder NUS)", preferredMtu = 185)
+    private val bleProfile = NordicUart.profile(name = "ScintiCore (placeholder NUS)", preferredMtu = 185)
+    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(bleProfile))
 
     // TODO(spec): advertised name pattern / service UUID / manufacturer id (+ payload predicate).
     override val matcher = AdvertisementMatcher(
@@ -83,12 +85,12 @@ class ScintiCoreSimulatorDriver : SimulatedDetectorDriver {
     override val id = ID
     override val displayName = "ScintiCore simulator"
     override val vendor = "FieldTick"
-    override val gattProfile = ScintiCoreDriver().gattProfile
+    override val links: List<LinkProfile> = ScintiCoreDriver().links
     override val matcher = AdvertisementMatcher.NONE
     override val experimental = true
 
     override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport =
-        LoopbackGattTransport(gattProfile, FakeScintiCore(scope), mtu = 185)
+        LoopbackGattTransport((links.first() as LinkProfile.BleGatt).gatt, FakeScintiCore(scope), mtu = 185)
 
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
         ScintiCoreConnection(transport, env, ::storageKey, driverId = ID, simulated = true)

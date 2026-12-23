@@ -13,6 +13,7 @@ import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.GattProfile
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.SpectrumInfo
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.WriteType
@@ -26,7 +27,7 @@ class RaysidDriver : DetectorDriver {
     override val id = ID
     override val displayName = "Raysid"
     override val vendor = VENDOR
-    override val gattProfile = PROFILE
+    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(PROFILE))
     override val matcher = MATCHER
 
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =

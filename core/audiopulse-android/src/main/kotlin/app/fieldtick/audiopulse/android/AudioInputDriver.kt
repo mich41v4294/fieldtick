@@ -33,10 +33,10 @@ import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.FirmwareComponent
 import app.fieldtick.detector.FirmwareInfo
 import app.fieldtick.detector.FirmwareUpdatePath
-import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.HandOffPolicy
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SpectrumInfo
 import app.fieldtick.detector.TransportEvent
@@ -58,7 +58,7 @@ class AudioInputDriver : DetectorDriver {
     override val id = ID
     override val displayName = "Audio input"
     override val vendor = VENDOR
-    override val gattProfile: GattProfile = AudioInputTransport.PLACEHOLDER_PROFILE
+    override val links: List<LinkProfile> = listOf(LinkProfile.AudioInput("Audio input"))
     override val matcher = AdvertisementMatcher.NONE
 
     /** Nothing else can hold the input against us, and there is nothing to hand off. */
@@ -126,7 +126,16 @@ class AudioInputConnection(
     private var silentReported = false
 
     init {
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("audio input lost: ${it.reason}") }
+        transport.setLinkListener {
+            when (it) {
+                is TransportEvent.Disconnected -> abort("audio input lost: ${it.reason}")
+                is TransportEvent.Detached -> abort("audio input detached: ${it.reason}")
+                is TransportEvent.PermissionLost -> abort("audio permission lost: ${it.reason}")
+                is TransportEvent.BlockedWhileLocked,
+                is TransportEvent.MtuChanged,
+                -> Unit
+            }
+        }
     }
 
     override suspend fun doHandshake(): HandshakeResult {

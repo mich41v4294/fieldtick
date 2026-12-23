@@ -16,6 +16,7 @@ import app.fieldtick.audiopulse.TubePresets
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
+import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +95,7 @@ class AudioSimulatedDetector(scope: CoroutineScope, mode: InputMode, cps: Double
         ),
     )
     override val advertisement: Advertisement? = null
+    override val endpoint: DiscoveredEndpoint = DiscoveredEndpoint.Audio(source.inputKey, source.inputName, listOf(source.sampleRate))
     override val trueCps = cps
     override fun dropLink() = source.unplug()
     override fun injectGarbage(bytes: ByteArray) = transport.inject(bytes)

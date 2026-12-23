@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import app.fieldtick.detector.Bonding
+import app.fieldtick.detector.Channel
 import app.fieldtick.detector.CharacteristicRole
 import app.fieldtick.detector.CharacteristicSpec
 import app.fieldtick.detector.DetectorException
@@ -21,6 +22,7 @@ import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.InboundPacket
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MtuTooSmallException
 import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
@@ -52,11 +54,13 @@ open class GattException(message: String, val status: Int = -1) : DetectorExcept
 class GattTransport(
     private val context: Context,
     private val device: BluetoothDevice,
-    override val profile: GattProfile,
+    private val gattProfile: GattProfile,
     /** The advertised name the user picked (scan result / remembered target); drivers use it as a model hint. */
     private val advertisedName: String? = null,
     private val log: (String) -> Unit,
 ) : DetectorTransport {
+
+    override val link: LinkProfile.BleGatt = LinkProfile.BleGatt(gattProfile)
 
     override val peerAddress: String? get() = device.address
 
@@ -65,7 +69,7 @@ class GattTransport(
 
     private var gatt: BluetoothGatt? = null
     private val characteristics = HashMap<UUID, BluetoothGattCharacteristic>()
-    private val inboundUuids: Set<UUID> = profile.inboundCharacteristics.mapTo(HashSet()) { it.uuid }
+    private val inboundUuids: Set<UUID> = gattProfile.inboundCharacteristics.mapTo(HashSet()) { it.uuid }
     private val opLock = Mutex()
     private enum class OpKind { DESCRIPTOR, WRITE, MTU, READ, RSSI }
     private class PendingOp(val kind: OpKind, val result: CompletableDeferred<Int> = CompletableDeferred())
@@ -151,14 +155,14 @@ class GattTransport(
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            if (c.uuid in inboundUuids) inbound(InboundPacket(c.uuid, value.copyOf()))
+            if (c.uuid in inboundUuids) inbound(InboundPacket(Channel.Gatt(c.uuid), value.copyOf()))
         }
 
         @Deprecated("Pre-API 33 callback")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && c.uuid in inboundUuids) {
                 @Suppress("DEPRECATION")
-                inbound(InboundPacket(c.uuid, c.value?.copyOf() ?: return))
+                inbound(InboundPacket(Channel.Gatt(c.uuid), c.value?.copyOf() ?: return))
             }
         }
     }
@@ -184,14 +188,14 @@ class GattTransport(
         gatt = g
         withTimeoutOrNull(timeoutMs) { connected.await() }
             ?: throw GattException(if (autoConnect) "background connect timed out" else "connect timed out")
-        if (profile.bonding != Bonding.NONE) ensureBonded()
+        if (gattProfile.bonding != Bonding.NONE) ensureBonded()
         // Give the stack a moment before discovery; avoids sporadic status 129/133 on some phones.
         delay(300)
         if (!g.discoverServices()) throw GattException("discoverServices refused")
         val st = withTimeoutOrNull(10_000) { servicesDiscovered.await() } ?: throw GattException("service discovery timed out")
         if (st != BluetoothGatt.GATT_SUCCESS) throw GattException("service discovery failed", st)
-        val service = g.getService(profile.serviceUuid) ?: throw GattException("${profile.name} service not found")
-        for (spec in profile.characteristics) {
+        val service = g.getService(gattProfile.serviceUuid) ?: throw GattException("${gattProfile.name} service not found")
+        for (spec in gattProfile.characteristics) {
             val c = service.getCharacteristic(spec.uuid)
             if (c == null) {
                 if (spec.required) throw GattException("${spec.label.ifBlank { "characteristic" }} ${spec.uuid} missing")
@@ -199,27 +203,27 @@ class GattTransport(
             }
             characteristics[spec.uuid] = c
         }
-        for ((svc, specs) in profile.extraServices) {
+        for ((svc, specs) in gattProfile.extraServices) {
             val s = g.getService(svc) ?: continue
             specs.forEach { spec -> s.getCharacteristic(spec.uuid)?.let { characteristics[spec.uuid] = it } }
         }
 
-        val wantMtu = maxOf(profile.preferredMtu, profile.minimumMtu).coerceAtMost(MAX_MTU)
+        val wantMtu = maxOf(gattProfile.preferredMtu, gattProfile.minimumMtu).coerceAtMost(MAX_MTU)
         if (wantMtu > 23) {
             val s = runCatching { op("mtu", OpKind.MTU) { g.requestMtu(wantMtu) } }
                 .onFailure { log("MTU request $wantMtu failed: ${it.message}") }.getOrNull()
             log("MTU request $wantMtu → status ${s ?: "-"}, negotiated mtu=$mtu")
         }
-        if (!profile.mtuSufficient(mtu)) {
-            log("MTU $mtu below the ${profile.minimumMtu} ${profile.name} needs")
-            throw MtuTooSmallException(profile.name, profile.minimumMtu, mtu)
+        if (!gattProfile.mtuSufficient(mtu)) {
+            log("MTU $mtu below the ${gattProfile.minimumMtu} ${gattProfile.name} needs")
+            throw MtuTooSmallException(gattProfile.name, gattProfile.minimumMtu, mtu)
         }
-        for (spec in profile.inboundCharacteristics) {
+        for (spec in gattProfile.inboundCharacteristics) {
             val c = characteristics[spec.uuid] ?: continue
             subscribe(g, c, spec)
         }
-        if (profile.highConnectionPriority) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-        log("GATT ready (${profile.name}, mtu=$mtu)")
+        if (gattProfile.highConnectionPriority) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        log("GATT ready (${gattProfile.name}, mtu=$mtu)")
     }
 
     private suspend fun subscribe(g: BluetoothGatt, c: BluetoothGattCharacteristic, spec: CharacteristicSpec) {
@@ -258,7 +262,7 @@ class GattTransport(
         }
         context.registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), Context.RECEIVER_EXPORTED)
         try {
-            log("bonding (${profile.bonding})")
+            log("bonding (${gattProfile.bonding})")
             if (device.bondState != BluetoothDevice.BOND_BONDING && !device.createBond()) throw GattException("createBond refused")
             val ok = withTimeoutOrNull(BOND_TIMEOUT_MS) { bonded.await() } ?: throw GattException("bonding timed out")
             if (!ok) throw GattException("bonding rejected")
@@ -285,17 +289,19 @@ class GattTransport(
         }
     }
 
-    override suspend fun write(data: ByteArray, characteristic: UUID) {
+    override suspend fun write(data: ByteArray, channel: Channel) {
+        val characteristic = (channel as? Channel.Gatt)?.uuid
+            ?: throw GattException("GattTransport requires Channel.Gatt, got $channel")
         if (disconnected.isCompleted) throw DetectorLinkLostException("write: link lost")
         val g = gatt ?: throw GattException("not open")
-        val spec = profile.spec(characteristic)
+        val spec = gattProfile.spec(characteristic)
         if (spec == null || CharacteristicRole.WRITE !in spec.roles) throw GattException("$characteristic is not writable")
         val c = characteristics[characteristic] ?: throw GattException("$characteristic not resolved")
         val type = if (spec.writeType == WriteType.WITH_RESPONSE) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        val chunks = splitForWrite(data, profile.chunking, mtu)
+        val chunks = splitForWrite(data, gattProfile.chunking, mtu)
         chunks.forEachIndexed { i, chunk ->
-            if (i > 0 && profile.interChunkDelayMs > 0) delay(profile.interChunkDelayMs)
+            if (i > 0 && gattProfile.interChunkDelayMs > 0) delay(gattProfile.interChunkDelayMs)
             val status = op("write", OpKind.WRITE) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     g.writeCharacteristic(c, chunk, type) == BluetoothStatusCodes.SUCCESS
@@ -312,10 +318,12 @@ class GattTransport(
      * Reads a characteristic resolved at [open] (profile or extra-service characteristics that were discovered).
      * Fails fast, without a GATT operation, for anything else or after a disconnect.
      */
-    override suspend fun read(characteristic: UUID): ByteArray {
+    override suspend fun read(channel: Channel): ByteArray {
+        val characteristic = (channel as? Channel.Gatt)?.uuid
+            ?: throw GattException("GattTransport requires Channel.Gatt, got $channel")
         if (disconnected.isCompleted) throw DetectorLinkLostException("read: link lost")
         val g = gatt ?: throw GattException("not open")
-        if (profile.spec(characteristic) == null) throw GattException("$characteristic is not part of the ${profile.name} profile")
+        if (gattProfile.spec(characteristic) == null) throw GattException("$characteristic is not part of the ${gattProfile.name} profile")
         val c = characteristics[characteristic] ?: throw GattException("$characteristic not available on this device")
         lastRead = null
         @Suppress("DEPRECATION")

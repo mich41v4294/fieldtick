@@ -7,6 +7,7 @@ import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DriverEnvironment
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
@@ -30,7 +31,7 @@ class AtomSimulatedDetector(
     peerName: String? = null,
 ) : SimulatedDetector {
     val fake = if (dis == null) FakeAtom(scope, model, cps, Random(4)) else FakeAtom(scope, model, cps, Random(4), dis)
-    override val transport = LoopbackGattTransport(AtomDriver().gattProfile, fake, mtu = 23, peerAddress = peerAddress, peerName = peerName)
+    override val transport = LoopbackGattTransport((AtomDriver().links.first() as LinkProfile.BleGatt).gatt, fake, mtu = 23, peerAddress = peerAddress, peerName = peerName)
     override val advertisement = Advertisement("C4:00:00:00:00:01", "AtomFast 4711", rssi = -60)
     override val trueCps = cps
     override fun dropLink() { transport.drop(); fake.stop() }

@@ -8,6 +8,7 @@ import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DriverEnvironment
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.MtuTooSmallException
@@ -35,7 +36,7 @@ class Kc761SimulatedDetector(
     calibration: Kc761Protocol.Calibration = FakeKc761.DEFAULT_CALIBRATION,
 ) : SimulatedDetector {
     val fake = FakeKc761(scope, cps, autoUpload, channels, Random(8), calibration = calibration)
-    override val transport = LoopbackGattTransport(Kc761Driver().gattProfile, fake, mtu = mtu)
+    override val transport = LoopbackGattTransport((Kc761Driver().links.first() as LinkProfile.BleGatt).gatt, fake, mtu = mtu)
     override val advertisement = Advertisement("D7:61:00:00:47:11", "KC761B-4711", listOf(Kc761Protocol.SERVICE), rssi = -64)
     override val trueCps = cps
     override fun dropLink() { transport.drop(); fake.stop() }
@@ -246,15 +247,16 @@ class Kc761ProtocolTest {
     @Test
     fun matcherAndProfile() {
         val d = Kc761Driver()
-        assertThat(d.gattProfile.serviceUuid).isEqualTo(Kc761Protocol.SERVICE)
-        assertThat(d.gattProfile.minimumMtu).isEqualTo(185)
-        assertThat(d.gattProfile.writeCharacteristic.uuid).isEqualTo(NordicUart.RX)
+        val gatt = (d.links.first() as LinkProfile.BleGatt).gatt
+        assertThat(gatt.serviceUuid).isEqualTo(Kc761Protocol.SERVICE)
+        assertThat(gatt.minimumMtu).isEqualTo(185)
+        assertThat(gatt.writeCharacteristic.uuid).isEqualTo(NordicUart.RX)
         assertThat(d.handOffPolicy.exclusiveLink).isFalse()
         assertThat(d.matcher.match(Advertisement("x", null, listOf(Kc761Protocol.SERVICE)))).isEqualTo(MatchConfidence.SERVICE_UUID)
         assertThat(d.matcher.match(Advertisement("x", "KC761C", listOf(NordicUart.SERVICE)))).isEqualTo(MatchConfidence.NAME_AND_SERVICE)
         assertThat(d.matcher.match(Advertisement("x", "Raysid", listOf(NordicUart.SERVICE)))).isEqualTo(MatchConfidence.NONE)
         val other = UUID.randomUUID()
-        assertThat(Kc761Driver(other).gattProfile.serviceUuid).isEqualTo(other)
+        assertThat((Kc761Driver(other).links.first() as LinkProfile.BleGatt).gatt.serviceUuid).isEqualTo(other)
         assertThat(Kc761Driver(other).matcher.serviceUuids).containsExactly(other)
     }
 }

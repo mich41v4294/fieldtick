@@ -111,6 +111,37 @@ class SettingsRepository internal constructor(
 
     suspend fun clearBackground(serial: String) = updateDevice { it.copy(backgrounds = it.backgrounds - serial) }
 
+    /** Flow of string preferences whose key starts with [prefix] (applies any staged restore first). */
+    internal fun observePrefixedStrings(prefix: String): Flow<Map<String, String>> =
+        prefs.map { p ->
+            buildMap {
+                for ((key, value) in p.asMap()) {
+                    if (key.name.startsWith(prefix) && value is String) {
+                        put(key.name.removePrefix(prefix), value)
+                    }
+                }
+            }
+        }.distinctUntilChanged()
+
+    internal suspend fun getStringPref(key: String): String? {
+        applyPendingImport()
+        return dataStore.data.first()[stringPreferencesKey(key)]
+    }
+
+    internal suspend fun putStringPref(key: String, value: String) {
+        applyPendingImport()
+        dataStore.updateData { p ->
+            p.toMutablePreferences().also { it[stringPreferencesKey(key)] = value }.toPreferences()
+        }
+    }
+
+    internal suspend fun removePref(key: String) {
+        applyPendingImport()
+        dataStore.updateData { p ->
+            p.toMutablePreferences().also { it.remove(stringPreferencesKey(key)) }.toPreferences()
+        }
+    }
+
     /** Resets settings to defaults (device memory kept). */
     suspend fun resetSettings() = update { AppSettings() }
 

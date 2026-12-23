@@ -7,6 +7,7 @@ import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.GattProfile
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
@@ -23,7 +24,7 @@ import kotlin.random.Random
 
 class MultiGeigerSimulatedDetector(scope: CoroutineScope, cps: Double = 25.0, tube: Int = 3, peerName: String? = "ESP32-7654321") : SimulatedDetector {
     val fake = FakeMultiGeiger(scope, cps, tube, Random(10))
-    override val transport = LoopbackGattTransport(MultiGeigerDriver().gattProfile, fake, mtu = 23, peerName = peerName, peerAddress = "24:0A:C4:00:00:01")
+    override val transport = LoopbackGattTransport((MultiGeigerDriver().links.first() as LinkProfile.BleGatt).gatt, fake, mtu = 23, peerName = peerName, peerAddress = "24:0A:C4:00:00:01")
     override val advertisement = Advertisement("24:0A:C4:00:00:01", "ESP32-7654321", listOf(GattProfile.uuid16(0x180D)), rssi = -70)
     override val trueCps = cps
     override fun dropLink() { transport.drop(); fake.stop() }

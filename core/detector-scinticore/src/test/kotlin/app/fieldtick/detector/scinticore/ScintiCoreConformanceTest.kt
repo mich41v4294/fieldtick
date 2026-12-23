@@ -7,6 +7,7 @@ import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DriverEnvironment
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.framing.FramerOutput
@@ -27,7 +28,7 @@ import kotlin.random.Random
  */
 class ScintiCoreSimulatedDetector(scope: CoroutineScope, cps: Double = 40.0, mtu: Int = 23) : SimulatedDetector {
     val fake = FakeScintiCore(scope, cps, Random(2))
-    override val transport = LoopbackGattTransport(ScintiCoreDriver().gattProfile, fake, mtu = mtu)
+    override val transport = LoopbackGattTransport((ScintiCoreDriver().links.first() as LinkProfile.BleGatt).gatt, fake, mtu = mtu)
     override val advertisement = Advertisement("D0:00:00:00:00:42", "ScintiCore-42", listOf(NordicUart.SERVICE), rssi = -70)
     override val trueCps = cps
     override fun dropLink() { transport.drop(); fake.stop() }

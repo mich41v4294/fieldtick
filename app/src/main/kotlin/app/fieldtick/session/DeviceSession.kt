@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import app.fieldtick.ble.GattTransport
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
@@ -18,10 +19,13 @@ import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MtuTooSmallException
 import app.fieldtick.detector.RawFrame
 import app.fieldtick.detector.SimulatedDetectorDriver
+import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.UnsupportedFirmwareException
 import app.fieldtick.engine.PositionChoice
@@ -104,6 +108,10 @@ data class SessionState(
     /** The current/next attempt uses the stack's background connect (after repeated direct failures). */
     val autoConnect: Boolean = false,
     val bluetoothOn: Boolean = true,
+    /** Whether LAN/Wi-Fi connectivity is available (used by LAN pause-on-network-loss reconnect policy). */
+    val networkAvailable: Boolean = true,
+    /** Whether a USB detector is currently attached (used by USB attach-wait reconnect policy). */
+    val usbAttached: Boolean = true,
     val lastError: String? = null,
     /** Events received per kind ("Reading", "Status", "DeviceAlarm" …) this session. */
     val recordCounts: Map<String, Int> = emptyMap(),
@@ -116,10 +124,68 @@ data class SessionState(
     val identity: DetectorIdentity? get() = handshake?.identity
 }
 
+/** High-level transport family for reconnect policies and UI status. */
+enum class LinkKind { BLE, USB, SPP, LAN, AUDIO, SIMULATOR }
+
+/**
+ * Per-link reconnect policy used by [DeviceSession]:
+ * - [BleCdm]: existing BLE backoff (1 → 15 s) with CompanionDeviceManager `autoConnect` fallback;
+ * - [UsbAttachWait]: no backoff loop; wait for USB attach (and show an unlock hint on GrapheneOS);
+ * - [SppBackoff]: Classic BT SPP socket reopen backoff (2 → 30 s);
+ * - [LanPauseOnLoss]: backoff while the network is up, pause while Wi-Fi/LAN is unavailable;
+ * - [Simulator]: fast in-memory backoff (1 → 15 s).
+ */
+sealed interface LinkReconnectPolicy {
+    data class BleCdm(
+        val directFailuresBeforeAutoConnect: Int = DeviceSession.DIRECT_FAILURES_BEFORE_AUTOCONNECT,
+        val minBackoffMs: Long = 1_000L,
+        val maxBackoffMs: Long = 15_000L,
+    ) : LinkReconnectPolicy
+
+    data object UsbAttachWait : LinkReconnectPolicy
+
+    data class SppBackoff(
+        val minBackoffMs: Long = 2_000L,
+        val maxBackoffMs: Long = 30_000L,
+    ) : LinkReconnectPolicy
+
+    data class LanPauseOnLoss(
+        val minBackoffMs: Long = 1_000L,
+        val maxBackoffMs: Long = 15_000L,
+    ) : LinkReconnectPolicy
+
+    data class Simulator(
+        val minBackoffMs: Long = 1_000L,
+        val maxBackoffMs: Long = 15_000L,
+    ) : LinkReconnectPolicy
+}
+
+/** Maps a [Target] and its active [LinkProfile] to the appropriate [LinkReconnectPolicy]. */
+fun reconnectPolicyFor(target: Target, link: LinkProfile?): LinkReconnectPolicy = when {
+    target.isSimulated -> LinkReconnectPolicy.Simulator()
+    link is LinkProfile.UsbSerial || link is LinkProfile.UsbBulk -> LinkReconnectPolicy.UsbAttachWait
+    link is LinkProfile.BtSpp -> LinkReconnectPolicy.SppBackoff()
+    link is LinkProfile.Tcp || link is LinkProfile.HttpPoll -> LinkReconnectPolicy.LanPauseOnLoss()
+    link is LinkProfile.AudioInput -> LinkReconnectPolicy.UsbAttachWait
+    else -> LinkReconnectPolicy.BleCdm()
+}
+
 /** A connection problem retrying can't fix, for a specific message instead of "reconnecting…". */
 sealed interface LinkProblem {
     /** The phone's Bluetooth stack negotiated a smaller MTU than the detector needs (KC761: 185). */
     data class MtuTooSmall(val detector: String, val required: Int, val actual: Int) : LinkProblem
+
+    /** Required transport permission was revoked or denied (USB, LAN ACCESS_LOCAL_NETWORK, audio). */
+    data class PermissionDenied(val link: LinkKind, val reason: String) : LinkProblem
+
+    /** GrapheneOS blocked USB reconnect while the phone is locked. */
+    data class UnlockRequired(val reason: String) : LinkProblem
+
+    /** Physical USB detector was unplugged. */
+    data class Detached(val reason: String) : LinkProblem
+
+    /** LAN/Wi-Fi network is currently unavailable. */
+    data object NetworkUnavailable : LinkProblem
 }
 
 /** What the session produces, delivered in order on the acquisition coroutine via [DeviceSession.sink]. */
@@ -340,6 +406,46 @@ class DeviceSession(
         }
     }
 
+    /** LAN/Wi-Fi network availability changed (from `ConnectivityManager.NetworkCallback`). */
+    fun onNetworkStateChanged(available: Boolean) {
+        _state.update {
+            it.copy(
+                networkAvailable = available,
+                problem = if (available && it.problem is LinkProblem.NetworkUnavailable) null else it.problem,
+            )
+        }
+        if (available) {
+            log("network available: resuming LAN reconnect")
+            kick()
+        } else {
+            log("network unavailable: pausing LAN reconnect")
+            connection?.abort("network lost")
+        }
+    }
+
+    /** USB attach/detach or lock-state update (from USB broadcast receivers). */
+    fun onUsbAttachChanged(attached: Boolean, blockedWhileLocked: Boolean = false) {
+        _state.update {
+            val nextProblem = when {
+                attached && (it.problem is LinkProblem.Detached || it.problem is LinkProblem.UnlockRequired) -> null
+                !attached && blockedWhileLocked -> LinkProblem.UnlockRequired("Unlock phone to reconnect USB")
+                !attached -> LinkProblem.Detached("USB device detached")
+                else -> it.problem
+            }
+            it.copy(usbAttached = attached, problem = nextProblem)
+        }
+        if (attached) {
+            log("USB attached: reconnecting now")
+            kick()
+        } else if (blockedWhileLocked) {
+            log("USB detached while locked: waiting for unlock")
+            connection?.abort("unlock phone to reconnect USB")
+        } else {
+            log("USB detached: waiting for attach")
+            connection?.abort("USB device detached")
+        }
+    }
+
     /**
      * Runs [command] on the live connection in the caller's coroutine and returns its result. Bulk commands
      * hold the link; the engine excludes that time from the no-data watchdog. Throws [DetectorStateException]
@@ -416,17 +522,49 @@ class DeviceSession(
                     throw BluetoothOffException()
                 }
                 updateIf(gen) { it.copy(bluetoothOn = true) }
+                val bleProfile = driver.links.filterIsInstance<LinkProfile.BleGatt>().firstOrNull()?.gatt
+                    ?: throw DetectorStateException("${driver.id} has no BleGatt link profile")
                 log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
-                val g = GattTransport(context, adapter.getRemoteDevice(target.address), driver.gattProfile, target.name) { log(it) }
+                val g = GattTransport(context, adapter.getRemoteDevice(target.address), bleProfile, target.name) { log(it) }
                 g to g
             }
         }
+
+    /** Wraps [inner] so session observes link-level events (detach, permission loss, locked USB) without replacing the driver's listener. */
+    private class ObservingTransport(
+        private val inner: DetectorTransport,
+        private val onEvent: (TransportEvent) -> Unit,
+    ) : DetectorTransport {
+        override val link: LinkProfile get() = inner.link
+        override val maxWrite: Int get() = inner.maxWrite
+        override val mtu: Int get() = inner.mtu
+        override val peerAddress: String? get() = inner.peerAddress
+        override val peerName: String? get() = inner.peerName
+        override fun setInboundHandler(handler: (InboundPacket) -> Unit) = inner.setInboundHandler(handler)
+        override fun setLinkListener(listener: (TransportEvent) -> Unit) = inner.setLinkListener { ev ->
+            onEvent(ev)
+            listener(ev)
+        }
+        override suspend fun write(data: ByteArray, channel: LinkChannel) = inner.write(data, channel)
+        override suspend fun read(channel: LinkChannel): ByteArray = inner.read(channel)
+        override suspend fun readRssi(): Int? = inner.readRssi()
+    }
+
+    private fun linkKindOf(link: LinkProfile?): LinkKind = when (link) {
+        is LinkProfile.BleGatt -> LinkKind.BLE
+        is LinkProfile.UsbSerial, is LinkProfile.UsbBulk -> LinkKind.USB
+        is LinkProfile.BtSpp -> LinkKind.SPP
+        is LinkProfile.Tcp, is LinkProfile.HttpPoll -> LinkKind.LAN
+        is LinkProfile.AudioInput -> LinkKind.AUDIO
+        null -> LinkKind.BLE
+    }
 
     private suspend fun runLoop(target: Target, gen: Int) {
         var backoffMs = 1_000L
         var attempt = 0
         var directFailures = 0
         var everConnected = false
+        var activePolicy: LinkReconnectPolicy = reconnectPolicyFor(target, null)
         while (currentCoroutineContext().isActive) {
             attempt++
             var gatt: GattTransport? = null
@@ -435,6 +573,8 @@ class DeviceSession(
             var unsupportedFirmware = false
             var mtuTooSmall = false
             var poweredOff = false
+            var terminalEvent: TransportEvent? = null
+            var activeLink: LinkProfile? = null
             val useAuto = target is Target.Ble && directFailures >= DIRECT_FAILURES_BEFORE_AUTOCONNECT
             try {
                 updateIf(gen) {
@@ -444,8 +584,19 @@ class DeviceSession(
                     )
                 }
                 val driver = drivers.byId(target.driverId) ?: throw DetectorStateException("unknown detector driver '${target.driverId}'")
-                val (transport, g) = transportFor(target, driver, useAuto, attempt, gen)
+                val (rawTransport, g) = transportFor(target, driver, useAuto, attempt, gen)
                 gatt = g
+                activeLink = rawTransport.link
+                activePolicy = reconnectPolicyFor(target, activeLink)
+                val transport = ObservingTransport(rawTransport) { ev ->
+                    when (ev) {
+                        is TransportEvent.PermissionLost,
+                        is TransportEvent.Detached,
+                        is TransportEvent.BlockedWhileLocked,
+                        -> terminalEvent = ev
+                        else -> Unit
+                    }
+                }
                 // Before open(): the connection installs its inbound handler and link listener, so a push device's
                 // first notification and a drop during setup both reach it.
                 val env = DriverEnvironment(detectorClock, log = { log(it) }, rawFrames = { capture(it) })
@@ -469,7 +620,13 @@ class DeviceSession(
                         (id.extra["layouts"]?.let { "; layouts: $it" } ?: "") + " [${driver.id}]",
                 )
                 connection = conn
-                backoffMs = 1_000L
+                backoffMs = when (val p = activePolicy) {
+                    is LinkReconnectPolicy.SppBackoff -> p.minBackoffMs
+                    is LinkReconnectPolicy.BleCdm -> p.minBackoffMs
+                    is LinkReconnectPolicy.LanPauseOnLoss -> p.minBackoffMs
+                    is LinkReconnectPolicy.Simulator -> p.minBackoffMs
+                    LinkReconnectPolicy.UsbAttachWait -> 1_000L
+                }
                 directFailures = 0
                 val reconnected = everConnected
                 everConnected = true
@@ -499,7 +656,16 @@ class DeviceSession(
                     mtuTooSmall = e is MtuTooSmallException
                     val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
                     if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
-                    val problem = (e as? MtuTooSmallException)?.let { LinkProblem.MtuTooSmall(it.profileName, it.required, it.actual) }
+                    val problem = when (val ev = terminalEvent) {
+                        is TransportEvent.PermissionLost -> LinkProblem.PermissionDenied(linkKindOf(activeLink), ev.reason)
+                        is TransportEvent.BlockedWhileLocked -> LinkProblem.UnlockRequired(ev.reason)
+                        is TransportEvent.Detached -> LinkProblem.Detached(ev.reason)
+                        else -> when {
+                            e is MtuTooSmallException -> LinkProblem.MtuTooSmall(e.profileName, e.required, e.actual)
+                            activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable -> LinkProblem.NetworkUnavailable
+                            else -> null
+                        }
+                    }
                     updateIf(gen) { it.copy(lastError = msg, link = LinkState.RECONNECTING, problem = problem) }
                     if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
                 }
@@ -513,13 +679,30 @@ class DeviceSession(
                 !_state.value.bluetoothOn && target is Target.Ble ->
                     // Nothing to do until Bluetooth comes back; the state receiver kicks us.
                     waitOrKick(BT_OFF_RECHECK_MS)
+                activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable ->
+                    // Pause reconnect loop while Wi-Fi/LAN is lost; NetworkCallback kicks us when back.
+                    waitOrKick(NETWORK_OFF_RECHECK_MS)
+                activePolicy is LinkReconnectPolicy.UsbAttachWait ||
+                    terminalEvent is TransportEvent.Detached ||
+                    terminalEvent is TransportEvent.BlockedWhileLocked ||
+                    terminalEvent is TransportEvent.PermissionLost ->
+                    // No backoff loop for USB detach / locked phone / revoked permission: wait for attach/unlock/user kick.
+                    waitOrKick(USB_WAIT_RECHECK_MS)
                 // Retrying fast cannot help; the user updates the detector (and taps reconnect / it reappears).
                 unsupportedFirmware -> waitOrKick(UNSUPPORTED_FIRMWARE_RECHECK_MS)
                 // Neither can it here: this phone's stack won't negotiate the MTU the detector needs.
                 mtuTooSmall -> waitOrKick(UNSUPPORTED_FIRMWARE_RECHECK_MS)
                 else -> {
-                    waitOrKick(backoffMs)
-                    backoffMs = (backoffMs * 2).coerceAtMost(15_000L)
+                    val (minB, maxB) = when (val p = activePolicy) {
+                        is LinkReconnectPolicy.SppBackoff -> p.minBackoffMs to p.maxBackoffMs
+                        is LinkReconnectPolicy.BleCdm -> p.minBackoffMs to p.maxBackoffMs
+                        is LinkReconnectPolicy.LanPauseOnLoss -> p.minBackoffMs to p.maxBackoffMs
+                        is LinkReconnectPolicy.Simulator -> p.minBackoffMs to p.maxBackoffMs
+                        LinkReconnectPolicy.UsbAttachWait -> 1_000L to 15_000L
+                    }
+                    val delayMs = backoffMs.coerceIn(minB, maxB)
+                    waitOrKick(delayMs)
+                    backoffMs = (delayMs * 2).coerceAtMost(maxB)
                 }
             }
         }
@@ -665,6 +848,8 @@ class DeviceSession(
         const val DIRECT_FAILURES_BEFORE_AUTOCONNECT = 2
         const val AUTOCONNECT_TIMEOUT_MS = 45_000L
         const val BT_OFF_RECHECK_MS = 30_000L
+        const val NETWORK_OFF_RECHECK_MS = 30_000L
+        const val USB_WAIT_RECHECK_MS = 60_000L
         const val UNSUPPORTED_FIRMWARE_RECHECK_MS = 60_000L
         /**
          * A bulk command never pauses the watchdogs for longer than this (running or completed — capping only the

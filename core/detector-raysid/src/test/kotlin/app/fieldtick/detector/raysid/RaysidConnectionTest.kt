@@ -12,6 +12,7 @@ import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
@@ -138,7 +139,7 @@ class RaysidConnectionTest {
             override fun attach(link: PeripheralLink) {}
             override suspend fun onWrite(characteristic: UUID, chunk: ByteArray) {}
         }
-        val t = LoopbackGattTransport(RaysidDriver().gattProfile, silent)
+        val t = LoopbackGattTransport((RaysidDriver().links.first() as LinkProfile.BleGatt).gatt, silent)
         val e = runCatching { RaysidDriver().create(t, DriverEnvironment(clock())).handshake() }.exceptionOrNull()
         assertThat(e).isInstanceOf(DetectorTimeoutException::class.java)
     }

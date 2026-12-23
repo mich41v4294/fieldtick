@@ -33,16 +33,17 @@ data class DeviceInformation(
 }
 
 /**
- * Best-effort read of the Device Information strings the [DetectorTransport.profile] declares
- * (add them with `extraServices = mapOf(DEVICE_INFORMATION_SERVICE to DEVICE_INFORMATION)`).
- * Never throws for a missing or unreadable characteristic; a lost link still throws
- * [DetectorLinkLostException]. Each read is bounded by [timeoutMs].
+ * Best-effort read of the Device Information strings the [DetectorTransport.link] declares for BLE
+ * GATT links (add them with `extraServices = mapOf(DEVICE_INFORMATION_SERVICE to DEVICE_INFORMATION)`).
+ * Returns empty immediately on non-BLE links. Never throws for a missing or unreadable characteristic;
+ * a lost link still throws [DetectorLinkLostException]. Each read is bounded by [timeoutMs].
  */
 suspend fun DetectorTransport.readDeviceInformation(timeoutMs: Long = 3_000): DeviceInformation {
+    val gatt = (link as? LinkProfile.BleGatt)?.gatt ?: return DeviceInformation()
     suspend fun one(uuid: java.util.UUID): String? {
-        if (profile.spec(uuid) == null) return null
+        if (gatt.spec(uuid) == null) return null
         return try {
-            DeviceInformation.decode(withTimeoutOrNull(timeoutMs) { read(uuid) })
+            DeviceInformation.decode(withTimeoutOrNull(timeoutMs) { read(Channel.Gatt(uuid)) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: DetectorLinkLostException) {

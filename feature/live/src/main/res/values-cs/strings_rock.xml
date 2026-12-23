@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rw_title">Měření kamene</string>
+    <string name="rw_title">Standardní měření</string>
     <string name="rw_protocol">FieldTick Rock Protocol v1</string>
     <string name="rw_help">Jak měřit</string>
     <string name="rw_back">Zpět</string>

@@ -186,11 +186,11 @@ class I18nResourcesTest {
 
         /**
          * A plain space between a number (or a numeric placeholder) and a unit. Single-letter units (s, m, h) are
-         * only checked after numeric placeholders: after a digit they can be the Czech/Slovak preposition "s"
+         * only checked after %d/%f placeholders: after a digit or %s they can be the Czech/Slovak preposition "s"
          * ("RC-110 s vymyšlenými hodnotami").
          */
         val UNIT_AFTER_PLAIN_SPACE = Regex(
-            "(\\d|%(\\d+\\$)?[-#+0,(]*\\d*(\\.\\d+)?[df]) (µSv/h|µSv|nSv/h|µR/h|cps|cpm|keV|°C|dBm|ms|min|km|MB|kB|GB|Hz|%%|%)(?![\\p{L}\\d/])" +
+            "(\\d|%(\\d+\\$)?[-#+0,(]*\\d*(\\.\\d+)?[dfs]) (µSv/h|µSv|nSv/h|µR/h|cps|cpm|keV|°C|dBm|ms|min|km|MB|kB|GB|Hz|%%|%)(?![\\p{L}\\d/])" +
                 "|%(\\d+\\$)?[df] (s|m|h)(?![\\p{L}/])",
         )
 

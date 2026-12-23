@@ -33,6 +33,12 @@ class FindsShotTest {
         FindsScreen(FindsUiState(FakeData.finds, FindOrder.PEAK_DOSE), actions)
     }
 
+    /** Slovak "Vrchol µSv/h" sort chip on a narrow phone. */
+    @Config(qualifiers = "sk-rSK-w360dp-h800dp-xhdpi")
+    @Test fun leaderboard_sk_360() = rule.snap("finds_leaderboard_sk_360") {
+        FindsScreen(FindsUiState(FakeData.finds, FindOrder.PEAK_DOSE), actions)
+    }
+
     @Test fun empty() = rule.snap("finds_empty") { FindsScreen(FindsUiState(emptyList()), actions) }
 
     @Config(qualifiers = "w412dp-h1200dp-xhdpi")

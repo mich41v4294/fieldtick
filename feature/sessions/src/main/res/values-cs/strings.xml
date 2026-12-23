@@ -202,12 +202,12 @@
     <string name="st_privacy_private_body">Soukromé nálezy se nikde nezveřejňují. Sdílet je můžete jen sami; karty ve výchozím stavu skryjí místo a souřadnice se rozmažou podle volby níže.</string>
     <string name="st_privacy_public_body">Tento nález lze sdílet. Souřadnice se rozmažou podle volby níže.</string>
     <string name="st_blur_title">Rozmazat souřadnice při sdílení</string>
-    <string name="st_blur_exact">Přesně</string>
+    <string name="st_blur_exact">Bez</string>
     <string name="st_blur_m">%1$s\u00A0m</string>
     <string name="st_blur_km">%1$s\u00A0km</string>
     <string name="st_share_card">Sdílet kartu s fotkou</string>
     <string name="st_copy_summary">Kopírovat souhrn</string>
-    <string name="st_open_zhava">Otevřít na webu Žhavá místa</string>
+    <string name="st_open_zhava">Otevřít Žhavá místa</string>
     <string name="st_export_find">Exportovat nález</string>
     <string name="st_delete_find_title">Smazat tento nález?</string>
     <string name="st_delete_find_body">Smažou se i jeho fotky, měření kamene a spektrum.</string>

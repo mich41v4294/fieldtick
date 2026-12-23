@@ -125,7 +125,13 @@ fun SpectrumScreen(
                 },
                 title = {
                     Column {
-                        Text(stringResource(R.string.sp_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            state.snapshotName?.takeIf { state.isSnapshot && it.isNotBlank() } ?: stringResource(R.string.sp_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             subtitle(state),
                             style = MaterialTheme.typography.labelMedium,

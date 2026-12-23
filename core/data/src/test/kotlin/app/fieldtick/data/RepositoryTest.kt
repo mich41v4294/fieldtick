@@ -68,6 +68,13 @@ class RepositoryTest {
         assertThat(f.spectrumId).isNull()
     }
 
+    @Test fun spectraListSortsByEndTime() = runBlocking<Unit> {
+        // A long accumulation started first but finished last: the list (and the UI's "saved at") follow the end.
+        val long = g.spectra.save(DaoTest.spectrum(LongArray(8)).copy(startWallMs = T0, endWallMs = T0 + 3_600_000, name = "long"))
+        val short = g.spectra.save(DaoTest.spectrum(LongArray(8)).copy(startWallMs = T0 + 600_000, endWallMs = T0 + 660_000, name = "short"))
+        assertThat(g.spectra.observeList().first().map { it.id }).containsExactly(long, short).inOrder()
+    }
+
     @Test fun attachRockToFind() = runBlocking<Unit> {
         val fid = g.finds.create(Find(wallMs = T0))
         val rid = g.rocks.save(DaoTest.rock(score = 1.0))

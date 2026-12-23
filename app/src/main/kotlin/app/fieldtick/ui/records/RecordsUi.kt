@@ -43,6 +43,7 @@ import app.fieldtick.data.storage.FileStore
 import app.fieldtick.sessions.photo.DecodingPhotoLoader
 import app.fieldtick.sessions.photo.LocalPhotoLoader
 import app.fieldtick.sessions.photo.PhotoLoader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -181,7 +182,9 @@ internal fun RecordsEffects(
                 is RecordsEffect.Message -> toast(e.res, *e.args.toTypedArray())
                 is RecordsEffect.ShareFile -> {
                     // FileProvider resolves canonical paths (disk reads): not on the main thread.
+                    // runCatching would swallow the collector's cancellation (screen left mid-share): rethrow it.
                     val uri = runCatching { withContext(Dispatchers.IO) { files.uriFor(e.file) } }
+                        .onFailure { if (it is CancellationException) throw it }
                     val ok = runCatching {
                         val uri = uri.getOrThrow()
                         val send = Intent(Intent.ACTION_SEND)
@@ -192,7 +195,7 @@ internal fun RecordsEffects(
                         e.subject?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
                         e.text?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
                         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    }.onFailure { Log.w("Records", "share failed", it) }.isSuccess
+                    }.onFailure { if (it is CancellationException) throw it; Log.w("Records", "share failed", it) }.isSuccess
                     if (!ok) toast(R.string.rec_error_no_app)
                 }
                 is RecordsEffect.SaveFile -> {

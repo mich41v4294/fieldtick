@@ -112,6 +112,8 @@ data class SpectrumUiState(
     val mode: SpectrumMode = SpectrumMode.LIVE,
     /** [SpectrumMode.SNAPSHOT]: when the snapshot was taken (end of accumulation), epoch ms; null = unknown. */
     val snapshotWallMs: Long? = null,
+    /** [SpectrumMode.SNAPSHOT]: the snapshot's name (its default name when unnamed), shown as the title. */
+    val snapshotName: String? = null,
 ) {
     val isSnapshot: Boolean get() = mode == SpectrumMode.SNAPSHOT
 

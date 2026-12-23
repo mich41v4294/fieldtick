@@ -229,13 +229,13 @@ interface SpectrumDao {
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
-             deviceSerial, deviceModel, name, note, isBackground FROM spectra ORDER BY startWallMs DESC""",
+             deviceSerial, deviceModel, name, note, isBackground FROM spectra ORDER BY endWallMs DESC, id DESC""",
     )
     fun observeSummaries(): Flow<List<SpectrumSummary>>
 
     @Query(
         """SELECT id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, channels, totalCounts,
-             deviceSerial, deviceModel, name, note, isBackground FROM spectra WHERE findId = :findId ORDER BY startWallMs DESC""",
+             deviceSerial, deviceModel, name, note, isBackground FROM spectra WHERE findId = :findId ORDER BY endWallMs DESC, id DESC""",
     )
     fun observeSummariesForFind(findId: Long): Flow<List<SpectrumSummary>>
 

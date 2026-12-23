@@ -132,7 +132,7 @@ fun SessionDetailRoute(
 // Finds
 // =================================================================================================
 
-/** The finds leaderboard is a top-level destination (no back arrow); sessions are reached from the shell's navigation. */
+/** The finds leaderboard is a top-level destination (no back arrow); its top bar opens the sessions list. */
 @Composable
 fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit) {
     val deps = rememberRecordsDeps()
@@ -141,16 +141,17 @@ fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessio
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)
     val rocks by rememberUpdatedState(onOpenRocks)
+    val sessions by rememberUpdatedState(onOpenSessions)
     val actions = remember(vm) {
         object : FindsActions by vm {
             override fun onOpen(id: Long) = open(id)
             override fun onOpenRocks() = rocks()
+            override fun onOpenSessions() = sessions()
         }
     }
     RecordsHost(deps, snackbar) {
         FindsScreen(state, actions, showBack = false)
     }
-    // FindsScreen has no "sessions" action; onOpenSessions is reached through the shell's navigation.
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
 

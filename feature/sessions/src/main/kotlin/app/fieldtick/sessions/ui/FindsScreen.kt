@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -46,6 +47,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -95,6 +97,7 @@ interface FindsActions {
     fun onOpen(id: Long) {}
     fun onOrderChange(order: FindOrder) {}
     fun onOpenRocks() {}
+    fun onOpenSessions() {}
 }
 
 /**
@@ -124,6 +127,12 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                 },
                 navigationIcon = { BackButton(if (showBack) actions::onBack else null) },
                 actions = {
+                    // Recorded walks live behind the Finds tab: a labelled entry, not just an icon.
+                    TextButton(onClick = actions::onOpenSessions) {
+                        Icon(Icons.Rounded.Route, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.st_sessions_title))
+                    }
                     IconToggleButton(
                         checked = compareMode,
                         onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },

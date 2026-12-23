@@ -35,8 +35,10 @@ class SpectrumModeTest {
     @Test fun snapshotHidesDetectorControlsAndDescribesTheSnapshot() {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Prague"))
         var backs = 0
-        val snap = live.copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000)
+        val snap = live.copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000, snapshotName = "Monazite pebble")
         rule.setContent { TestThemed(TestTheme.LIGHT) { SpectrumScreen(snap, SpectrumActions.None, onBack = { backs++ }) } }
+        // The title names the snapshot, not the generic "Spectrum".
+        rule.onNodeWithText("Monazite pebble").assertIsDisplayed()
         rule.onNodeWithText("Reset spectrum on detector").assertDoesNotExist()
         rule.onNodeWithText("Save snapshot").assertDoesNotExist()
         rule.onNodeWithText("Source").assertDoesNotExist()

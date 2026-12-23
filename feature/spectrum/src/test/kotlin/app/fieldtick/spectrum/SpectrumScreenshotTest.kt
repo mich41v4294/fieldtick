@@ -194,7 +194,7 @@ class SpectrumScreenshotTest {
     fun u_snapshot_light() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
         val s = series("snap", SyntheticSpectra.monazite(), "Monazite pebble, Písek")
-        val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000, deviceLabel = "RC-110 · RC-110-001234")
+        val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000, deviceLabel = "RC-110 · RC-110-001234", snapshotName = "Monazite pebble, Písek")
         shot("u_snapshot_light", TestTheme.LIGHT) { SpectrumScreen(st, SpectrumActions.None, onBack = {}) }
     }
 
@@ -203,7 +203,7 @@ class SpectrumScreenshotTest {
     fun v_snapshot_dark_cs_360() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
         val s = series("snap", SyntheticSpectra.uraninite(), "Uraninit, Jáchymov")
-        val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000)
+        val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000, snapshotName = "Uraninit, Jáchymov")
         shot("v_snapshot_dark_cs_360", TestTheme.DARK) { SpectrumScreen(st, SpectrumActions.None, onBack = {}) }
     }
 }

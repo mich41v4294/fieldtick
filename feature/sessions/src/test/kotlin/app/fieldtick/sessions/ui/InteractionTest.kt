@@ -111,6 +111,14 @@ class InteractionTest {
         assertThat(a.queries).contains("vojna")
     }
 
+    @Test fun findsTopBarOpensSessions() {
+        var opened = 0
+        val actions = object : FindsActions { override fun onOpenSessions() { opened++ } }
+        rule.setContent { ShotFrame { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), actions, showBack = false) } }
+        rule.onNodeWithText("Sessions").assertExists().performClick()
+        assertThat(opened).isEqualTo(1)
+    }
+
     @Test fun compareTwoFindsShowsVerdict() {
         rule.setContent { ShotFrame { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), object : FindsActions {}) } }
         rule.onNodeWithContentDescription("Compare").performClick()

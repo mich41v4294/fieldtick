@@ -281,6 +281,7 @@ class SurveyEngine(
         if (userVisible) enableAudioInternal() else publishAudio()
         surveyJobs += scope.launch { tickLoop() }
         surveyJobs += scope.launch { relayLoop() }
+        surveyJobs += scope.launch { guarded("open watch app") { watch.openWatchApp() } }
         surveyJobs += scope.launch {
             try {
                 location.fixes().collect { /* LocationPort.lastFix carries the latest */ }
@@ -672,6 +673,8 @@ class SurveyEngine(
             sessionDoseMicroSv = s.sessionDoseMicroSv.toFloat(),
             recording = s.recording.active,
             rockProgress = if (s.rock.running) s.rock.progress.coerceIn(0f, 1f) else -1f,
+            // Every alarm at the top level acknowledged (phone UI, earbuds, notification or watch): the watch stops too.
+            alarmAcknowledged = s.alarms.active.filter { it.level == s.alarms.level }.let { top -> top.isNotEmpty() && top.all { it.acknowledged } },
         )
     }
 

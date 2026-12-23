@@ -16,6 +16,7 @@ object WatchNotifications {
 
     /** Alarms: high importance for heads-up/full-screen; silent because [Haptics] owns vibration. */
     const val CHANNEL_ALARM = "alarms_v2"
+    private const val ARM_PROMPT_TIMEOUT_MS = 5 * 60_000L
     const val CHANNEL_GUARD = "guard"
     const val CHANNEL_SETUP = "setup"
     private const val LEGACY_CHANNEL_ALARM = "alarm"
@@ -145,9 +146,28 @@ object WatchNotifications {
      * The guard could not start from the background. A user tap on this notification (or its
      * action) is allowed to start the foreground service.
      */
-    fun postArmGuard(context: Context) {
+    fun postArmGuard(context: Context, fullScreen: Boolean = false) {
         ensureChannels(context)
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        if (fullScreen && canUseFullScreenIntent(context)) {
+            // The phone asked for the watch app (session start) and couldn't open it remotely: open it via a
+            // full-screen intent (screen off) or a heads-up (screen on). The alarm channel is the high-importance
+            // one; it has no sound/vibration of its own.
+            val n = NotificationCompat.Builder(context, CHANNEL_ALARM)
+                .setSmallIcon(R.drawable.ic_stat_radiation)
+                .setContentTitle(context.getString(R.string.guard_refused_title))
+                .setContentText(context.getString(R.string.guard_refused_text))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.guard_refused_text)))
+                .setContentIntent(openAppIntent(context))
+                .setFullScreenIntent(openAppIntent(context), true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setTimeoutAfter(ARM_PROMPT_TIMEOUT_MS)
+                .build()
+            runCatching { nm.notify(ID_ARM_GUARD, n) }.onFailure { Log.w(TAG, "cannot post arm-guard prompt", it) }
+            return
+        }
         val arm = PendingIntent.getForegroundService(
             context, 3, Intent(context, WatchGuardService::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

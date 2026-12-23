@@ -24,6 +24,12 @@ data class AlarmState(
     val lastMessageElapsed: Long = Long.MIN_VALUE / 2,
     /** Consecutive frames whose alarm level disagrees with [phone]. */
     val mismatchFrames: Int = 0,
+    /**
+     * The phone's acknowledgement of [phone] as last reported by a live frame (null = not reported yet for
+     * this slot, or a revision-2 phone). Reset whenever [phone] is replaced, so only a true → false *edge*
+     * within one slot counts as "the phone's acknowledgement lapsed".
+     */
+    val phoneAckSeen: Boolean? = null,
 ) {
     /** What the UI should present: an unacknowledged alarm first, local (phone lost) before phone. */
     val current: AlarmSlot?
@@ -77,18 +83,56 @@ object AlarmMachine {
         return applyPhoneLevel(base, level, text, wallMs, nowElapsed, fromFrame = false)
     }
 
-    /** Alarm level carried by a live frame: repairs a dropped AlarmMessage. */
-    fun onFrame(s: AlarmState, level: AlarmLevel, wallMs: Long, nowElapsed: Long): Result {
+    /**
+     * Alarm level (and, from revision-3 phones, its acknowledgement) carried by a live frame: repairs a
+     * dropped AlarmMessage and mirrors an acknowledgement made on the phone (UI, earbuds, notification).
+     *
+     * @param phoneAcked the frame's [app.fieldtick.wearbridge.LiveFrame.alarmAcknowledged]; null = unknown.
+     */
+    fun onFrame(s: AlarmState, level: AlarmLevel, wallMs: Long, nowElapsed: Long, phoneAcked: Boolean? = null): Result {
         val serious = AlarmPolicy.isSerious(level)
         val matches = if (serious) s.phone?.level == level else s.phone == null
-        if (matches) return Result(if (s.mismatchFrames == 0) s else s.copy(mismatchFrames = 0), emptyList())
-        if (nowElapsed - s.lastMessageElapsed < MESSAGE_GRACE_MS) return Result(s, emptyList())
+        val inGrace = nowElapsed - s.lastMessageElapsed < MESSAGE_GRACE_MS
+        if (matches) {
+            val base = if (s.mismatchFrames == 0) s else s.copy(mismatchFrames = 0)
+            // Frames sent just before a message may arrive after it and describe the previous alarm.
+            if (!serious || phoneAcked == null || inGrace) return Result(base, emptyList())
+            return reconcileAck(base, phoneAcked, wallMs, nowElapsed)
+        }
+        if (inGrace) return Result(s, emptyList())
         val n = s.mismatchFrames + 1
         if (n < MISMATCH_FRAMES) return Result(s.copy(mismatchFrames = n), emptyList())
         val base = s.copy(mismatchFrames = 0)
         // A NOTICE seen only in frames is not re-announced; it just means "no serious alarm".
         val effective = if (serious) level else AlarmLevel.NONE
-        return applyPhoneLevel(base, effective, "", wallMs, nowElapsed, fromFrame = true)
+        return applyPhoneLevel(base, effective, "", wallMs, nowElapsed, fromFrame = true, phoneAcked = phoneAcked)
+    }
+
+    /** Same serious level on both sides: follow the phone's acknowledgement. [AlarmState.phone] is non-null. */
+    private fun reconcileAck(s: AlarmState, phoneAcked: Boolean, wallMs: Long, nowElapsed: Long): Result {
+        val phone = s.phone ?: return Result(s, emptyList())
+        val prevSeen = s.phoneAckSeen
+        val ns = s.copy(phoneAckSeen = phoneAcked)
+        val localActive = s.local != null && !s.local.acked
+        return when {
+            phoneAcked && !phone.acked -> {
+                // Acknowledged on the phone: silence the watch too. No SendAck (the phone already knows).
+                val fx = if (localActive) emptyList() else listOf(AlarmEffect.StopVibration, AlarmEffect.CancelSerious)
+                Result(ns.copy(phone = phone.copy(acked = true)), fx)
+            }
+            !phoneAcked && prevSeen == true && phone.acked -> {
+                // The phone's acknowledgement lapsed at the same level (DANGER/LOST snooze ended, or another rule
+                // at this level was raised) and its re-alert message didn't arrive: alert again. If the message
+                // comes later it lands within DUPLICATE_MS and only updates the text.
+                val slot = AlarmSlot(phone.level, phone.text, wallMs, nowElapsed)
+                val fx = ArrayList<AlarmEffect>()
+                fx += AlarmEffect.Record(AlarmEvent(slot.level, slot.text, wallMs))
+                fx += AlarmEffect.Buzz(slot.level)
+                if (!localActive) fx += AlarmEffect.ShowSerious(slot, local = false)
+                Result(ns.copy(phone = slot), fx)
+            }
+            else -> Result(ns, emptyList())
+        }
     }
 
     private fun applyPhoneLevel(
@@ -98,6 +142,7 @@ object AlarmMachine {
         wallMs: Long,
         nowElapsed: Long,
         fromFrame: Boolean,
+        phoneAcked: Boolean? = null,
     ): Result {
         val fx = ArrayList<AlarmEffect>()
         val localActive = s.local != null && !s.local.acked
@@ -116,7 +161,7 @@ object AlarmMachine {
                     fx += AlarmEffect.CancelNotice
                     if (prev != null || !fromFrame) fx += AlarmEffect.Record(AlarmEvent(level, text, wallMs))
                 }
-                return Result(s.copy(phone = null), fx)
+                return Result(s.copy(phone = null, phoneAckSeen = null), fx)
             }
             prev != null && prev.level == level && nowElapsed - prev.raisedElapsed < DUPLICATE_MS -> {
                 // Same alarm seen again (frame first, then the message): keep state, update text.
@@ -125,8 +170,10 @@ object AlarmMachine {
                 return Result(s.copy(phone = updated), fx)
             }
             else -> {
-                // Stepping down within an acknowledged episode (DANGER → WARNING) stays acknowledged.
-                val inheritAck = prev != null && prev.acked && rank(level) in 1 until rank(prev.level)
+                // Stepping down within an acknowledged episode (DANGER → WARNING) stays acknowledged; so does an
+                // alarm the phone reports as already acknowledged (e.g. the watch app restarted mid-episode).
+                val stepDown = prev != null && prev.acked && rank(level) in 1 until rank(prev.level)
+                val inheritAck = stepDown || (fromFrame && phoneAcked == true)
                 val slot = AlarmSlot(level, text, wallMs, nowElapsed, acked = inheritAck)
                 fx += AlarmEffect.Record(AlarmEvent(level, text, wallMs))
                 if (!inheritAck) {
@@ -135,7 +182,7 @@ object AlarmMachine {
                 } else if (!localActive) {
                     fx += AlarmEffect.CancelSerious
                 }
-                return Result(s.copy(phone = slot), fx)
+                return Result(s.copy(phone = slot, phoneAckSeen = if (fromFrame) phoneAcked else null), fx)
             }
         }
     }

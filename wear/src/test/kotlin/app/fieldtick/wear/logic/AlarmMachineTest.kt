@@ -20,7 +20,9 @@ class AlarmMachineTest {
     }
 
     private fun msg(level: AlarmLevel, text: String = level.name) = apply(AlarmMachine.onPhoneMessage(s, level, text, t, t))
-    private fun frame(level: AlarmLevel) = apply(AlarmMachine.onFrame(s, level, t, t))
+    private fun frame(level: AlarmLevel, acked: Boolean? = null) = apply(AlarmMachine.onFrame(s, level, t, t, acked))
+    /** Revision-3 frames at 1 Hz for [seconds] s. */
+    private fun frames(level: AlarmLevel, acked: Boolean?, seconds: Int) = repeat(seconds) { advance(1_000); frame(level, acked) }
     private fun lost() = apply(AlarmMachine.onPhoneLost(s, "No data from phone", t, t))
     private fun back() = apply(AlarmMachine.onPhoneBack(s, "Phone back", t))
     private fun ack() = apply(AlarmMachine.onAck(s))
@@ -179,6 +181,169 @@ class AlarmMachineTest {
         assertThat(s.current).isNull()
         assertThat(fx).containsAtLeast(AlarmEffect.CancelSerious, AlarmEffect.CancelNotice, AlarmEffect.StopVibration)
         apply(AlarmMachine.onSessionEnded(s))
+        assertThat(fx).isEmpty()
+    }
+
+    // ---- Phone-side acknowledgement (LiveFrame r3) --------------------------------------------------------
+
+    @Test fun phoneAckStopsWatchAlarmWithoutEchoingAck() {
+        msg(WARNING, "Hot ×10")
+        frames(WARNING, false, 4)
+        assertThat(s.needsAttention).isTrue()
+        advance(1_000); frame(WARNING, true) // acknowledged on the phone / earbuds
+        assertThat(s.needsAttention).isFalse()
+        assertThat(s.phone!!.acked).isTrue()
+        assertThat(fx).containsExactly(AlarmEffect.StopVibration, AlarmEffect.CancelSerious)
+        assertThat(fx).doesNotContain(AlarmEffect.SendAck)
+        // Further acked frames change nothing.
+        frames(WARNING, true, 3)
+        assertThat(fx).isEmpty()
+        // The watch's own ack afterwards doesn't send another ACK_ALARM either.
+        ack()
+        assertThat(fx).doesNotContain(AlarmEffect.SendAck)
+    }
+
+    @Test fun staleAckedFramesRightAfterANewAlarmAreIgnored() {
+        msg(WARNING); frames(WARNING, true, 5) // phone-acked WARNING
+        assertThat(s.needsAttention).isFalse()
+        advance(30_000); msg(WARNING, "Again") // phone re-alert: a new alarm
+        assertThat(s.needsAttention).isTrue()
+        // A frame built before the re-alert arrives after the message: still says acked.
+        advance(300); frame(WARNING, true)
+        assertThat(s.needsAttention).isTrue()
+        advance(1_000); frame(WARNING, false)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(fx).isEmpty()
+    }
+
+    @Test fun phoneAckAppliesOnlyToTheSameLevel() {
+        msg(DANGER)
+        // A stale WARNING-acked frame after the grace doesn't ack DANGER (it is a level mismatch).
+        advance(4_000); frame(WARNING, true)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(s.phone!!.level).isEqualTo(DANGER)
+    }
+
+    @Test fun escalationAfterPhoneAckAlertsAgain() {
+        msg(WARNING); frames(WARNING, true, 4)
+        assertThat(s.needsAttention).isFalse()
+        advance(5_000); msg(DANGER)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(buzzes()).containsExactly(DANGER)
+        frames(DANGER, false, 5)
+        assertThat(s.needsAttention).isTrue()
+    }
+
+    @Test fun escalationSeenOnlyInFramesAlertsEvenWhenPrevWasAcked() {
+        msg(WARNING); frames(WARNING, true, 4)
+        frames(DANGER, false, 2) // DANGER message lost
+        assertThat(s.needsAttention).isTrue()
+        assertThat(s.phone!!.level).isEqualTo(DANGER)
+        assertThat(buzzes()).containsExactly(DANGER)
+    }
+
+    @Test fun ackLapseEdgeReAlertsOnceEvenIfTheMessageFollows() {
+        msg(DANGER); frames(DANGER, true, 4)
+        assertThat(s.needsAttention).isFalse()
+        // Snooze over on the phone; its REALERT message was dropped or is late.
+        advance(120_000); frame(DANGER, false)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(buzzes()).containsExactly(DANGER)
+        // The late REALERT message only updates the text.
+        advance(2_000); msg(DANGER, "Dose rate 120 µSv/h")
+        assertThat(buzzes()).isEmpty()
+        assertThat(s.current!!.text).isEqualTo("Dose rate 120 µSv/h")
+    }
+
+    @Test fun realertMessageFirstThenFramesBuzzesOnce() {
+        msg(DANGER); frames(DANGER, true, 4)
+        advance(120_000); msg(DANGER, "again")
+        assertThat(buzzes()).containsExactly(DANGER)
+        frames(DANGER, false, 5)
+        assertThat(fx).isEmpty()
+        assertThat(s.needsAttention).isTrue()
+    }
+
+    @Test fun watchAckSurvivesFramesThatHaveNotSeenItYet() {
+        msg(WARNING); frames(WARNING, false, 4)
+        ack()
+        assertThat(fx).contains(AlarmEffect.SendAck)
+        // The phone hasn't processed ACK_ALARM yet: no edge (the phone never reported acked), so no re-alert.
+        frames(WARNING, false, 3)
+        assertThat(s.needsAttention).isFalse()
+        assertThat(buzzes()).isEmpty()
+        frames(WARNING, true, 2)
+        assertThat(fx).isEmpty()
+        assertThat(s.needsAttention).isFalse()
+    }
+
+    @Test fun frameRepairOfAnAlreadyAcknowledgedAlarmIsSilent() {
+        // E.g. the watch app process restarted mid-episode: frames carry an acknowledged DANGER.
+        frame(DANGER, true); advance(1_000); frame(DANGER, true)
+        assertThat(s.phone!!.level).isEqualTo(DANGER)
+        assertThat(s.phone!!.acked).isTrue()
+        assertThat(s.needsAttention).isFalse()
+        assertThat(buzzes()).isEmpty()
+        assertThat(shows()).isEmpty()
+        // ...but if the phone's ack later lapses, the watch alerts.
+        advance(1_000); frame(DANGER, false)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(buzzes()).containsExactly(DANGER)
+    }
+
+    @Test fun r2FramesWithoutAckInfoKeepTheOldBehaviour() {
+        msg(WARNING)
+        frames(WARNING, null, 10)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(fx).isEmpty()
+    }
+
+    @Test fun phoneAckDuringLocalAlarmDoesNotSilenceTheLocalAlarm() {
+        msg(WARNING); advance(5_000)
+        lost()
+        assertThat(s.currentIsLocal).isTrue()
+        // Frames resume (phone back) and say the WARNING was acknowledged on the phone.
+        back()
+        assertThat(shows().single().slot.level).isEqualTo(WARNING)
+        frame(WARNING, true)
+        assertThat(s.needsAttention).isFalse()
+        assertThat(fx).containsExactly(AlarmEffect.StopVibration, AlarmEffect.CancelSerious)
+    }
+
+    @Test fun phoneAckWhileLocalAlarmUnackedOnlyMarksThePhoneSlot() {
+        msg(WARNING); advance(5_000)
+        lost()
+        apply(AlarmMachine.onFrame(s, WARNING, t, t, true)) // e.g. a late frame while the guard says lost
+        assertThat(s.phone!!.acked).isTrue()
+        assertThat(s.currentIsLocal).isTrue()
+        assertThat(s.needsAttention).isTrue()
+        assertThat(fx).isEmpty()
+    }
+
+    @Test fun clearResetsTheAckEdgeTracking() {
+        msg(WARNING); frames(WARNING, true, 4)
+        assertThat(s.phoneAckSeen).isTrue()
+        advance(10_000); msg(NONE)
+        assertThat(s.phoneAckSeen).isNull()
+        advance(30_000); msg(WARNING)
+        assertThat(s.phoneAckSeen).isNull()
+        frames(WARNING, false, 4)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(buzzes()).isEmpty()
+    }
+
+    @Test fun staleAckedFrameAfterTheGraceSelfHealsWithinASecond() {
+        // No episode id on the wire: a stale acked frame delayed beyond the grace (Bluetooth stall) can silence a
+        // re-alert, but the next fresh frame (acked = false) is a true → false edge and alerts again.
+        msg(WARNING); frames(WARNING, true, 4)
+        advance(30_000); msg(WARNING, "Again")
+        assertThat(buzzes()).containsExactly(WARNING)
+        advance(4_000); frame(WARNING, true) // stale, after MESSAGE_GRACE_MS
+        assertThat(s.needsAttention).isFalse()
+        advance(1_000); frame(WARNING, false)
+        assertThat(s.needsAttention).isTrue()
+        assertThat(buzzes()).containsExactly(WARNING)
+        frames(WARNING, false, 3)
         assertThat(fx).isEmpty()
     }
 }

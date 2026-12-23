@@ -248,27 +248,36 @@ class WatchGuardService : Service() {
          * Starts the guard. Starting a foreground service from the background (Data Layer
          * listener) may be refused on Android 12+; then the UI says "open FieldTick on the watch
          * to arm the guard" and a notification offers a one-tap arm (user taps may start FGS).
+         *
+         * @param force the phone explicitly asked (WearPaths.OPEN): skip the retry throttle and, if refused,
+         *   prompt again with a full-screen intent that opens the app.
          */
-        fun tryStart(context: Context, fromForeground: Boolean = false) {
+        fun tryStart(context: Context, fromForeground: Boolean = false, force: Boolean = false) {
             val now = SystemClock.elapsedRealtime()
-            if (!fromForeground && now - lastAttempt < RETRY_MS && LiveStore.guardState.value == GuardState.REFUSED) return
+            if (!fromForeground && !force && now - lastAttempt < RETRY_MS && LiveStore.guardState.value == GuardState.REFUSED) return
             lastAttempt = now
+            PhoneLink.startGuardReporting(context)
             try {
                 context.startForegroundService(Intent(context, WatchGuardService::class.java))
             } catch (e: Exception) {
                 Log.w(TAG, "guard start refused: ${e.javaClass.simpleName}: ${e.message}")
-                onRefused(context)
+                onRefused(context, prompt = force)
             }
         }
 
-        /** Background FGS start refused: tell the wearer once (buzz + notification + STATUS page). */
-        private fun onRefused(context: Context) {
+        /**
+         * Background FGS start refused: tell the wearer once (buzz + notification + STATUS page), or again
+         * with a full-screen prompt when the phone explicitly asked ([prompt]).
+         */
+        private fun onRefused(context: Context, prompt: Boolean = false) {
             val first = LiveStore.guardState.value != GuardState.REFUSED
             LiveStore.guardState.value = GuardState.REFUSED
-            if (first) {
-                WatchNotifications.postArmGuard(context)
+            if (first || prompt) {
+                WatchNotifications.postArmGuard(context, fullScreen = prompt)
                 Haptics.play(context, AlarmLevel.NOTICE)
             }
+            // The phone may be waiting for this to decide whether to open the watch app.
+            if (!first) PhoneLink.reportGuard(context)
         }
 
         /** "Stop guard" from the watch UI while the phone is silent. */

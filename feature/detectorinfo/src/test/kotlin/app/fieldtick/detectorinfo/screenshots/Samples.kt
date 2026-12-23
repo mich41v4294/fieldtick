@@ -3,7 +3,6 @@ package app.fieldtick.detectorinfo.screenshots
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorDiagnostics
-import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSectionId
@@ -15,9 +14,6 @@ import app.fieldtick.detector.radiacode.RadiacodeModels
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.protocol.sim.Scenarios
 import app.fieldtick.protocol.sim.SimulatedRadiacode
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 
@@ -39,9 +35,18 @@ object Samples {
         }
         val c = driver.create(driver.newTransport(sim), DriverEnvironment(clock))
         c.handshake()
-        // a few real polls so the data-buffer section has numbers
-        c.events().filter { it is DetectorEvent.Reading }.take(3).toList()
-        c.execute(DetectorCommand.ReadDiagnostics(experimental)).also { c.close() }
+        val d = c.execute(DetectorCommand.ReadDiagnostics(experimental)).also { c.close() }
+        // Fixed data-buffer statistics (a real poll count would make screenshots flaky).
+        d.copy(sections = d.sections.map { s ->
+            if (s.id != DiagnosticSectionId.DATA_BUFFER) s else s.copy(entries = s.entries.map { e ->
+                when (e.key) {
+                    DiagnosticKeys.BUF_POLLS -> e.copy(value = "1840")
+                    DiagnosticKeys.BUF_RECORDS -> e.copy(value = "DoseCounter 92, Rare 92, RealTime 1838")
+                    DiagnosticKeys.BUF_INCOMPLETE -> e.copy(value = "0")
+                    else -> e
+                }
+            })
+        })
     }
 
     /** As a real RC-110 would show it (simulator markers replaced). */

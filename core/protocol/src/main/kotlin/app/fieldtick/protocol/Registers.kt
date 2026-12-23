@@ -31,6 +31,8 @@ data class SfrInfo(
     val scale: Double = 1.0,
     /** Writing (or even touching) it triggers an action: never batch-read. */
     val action: Boolean = false,
+    /** False when the address itself is uncertain: listed, never read automatically. */
+    val readable: Boolean = true,
     val note: String? = null,
 ) {
     val addressHex: String get() = hex32(address)
@@ -183,7 +185,7 @@ object VsfrCatalog {
         u(0xFFFF000BL.toInt(), "SYS_STATUS"),
         i(0xFFFF000CL.toInt(), "SYS_MCU_VREF", unit = "mV"),
         i(0xFFFF000DL.toInt(), "SYS_MCU_TEMP", unit = "°C", scale = 0.01, note = "centi-°C on the wire"),
-        u(0xFFFF0010L.toInt(), "SYS_FW_VER_BT", note = "Bluetooth module firmware; encoding unverified"),
+        u(0xFFFF0010L.toInt(), "SYS_FW_VER_BT", note = "address uncertain (cdump writes 0xFFFF010): not read").copy(readable = false),
     )
 
     private val index = entries.associateBy { it.address }
@@ -199,7 +201,7 @@ object VsfrCatalog {
         if (dev.isEmpty()) return entries
         return dev.map { d ->
             val c = index[d.address] ?: return@map d
-            d.copy(unit = d.unit ?: c.unit, scale = if (d.scale != 1.0) d.scale else c.scale, action = d.action || c.action, note = d.note ?: c.note)
+            d.copy(unit = d.unit ?: c.unit, scale = if (d.scale != 1.0) d.scale else c.scale, action = d.action || c.action, readable = d.readable && c.readable, note = d.note ?: c.note)
         }
     }
 }

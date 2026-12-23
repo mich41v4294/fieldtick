@@ -198,7 +198,8 @@ Files: `engine/SurveyEngine.kt`, `engine/SurveyState.kt`, `engine/SurveyCommands
    - Connect sheet with mixed drivers.
    - Detector details already recorded (`feature/detectorinfo/screenshots`).
 3. **On hardware (RC-110, Example Phone)**
-   - The FW_SIGNATURE / RD_FLASH / BT version values match the official app's Device info screen.
+   - The FW_SIGNATURE and RD_FLASH values match the official app's Device info screen.
+   - Capture the official app's `RD_VIRT_SFR SYS_FW_VER_BT` request bytes (HCI snoop) to settle the address (`0xFFFF0010` vs `0x0FFFF010`). Then enable it in `RadiacodeConnection.firmwareInfo()` and mark the catalogue entry `readable`.
    - RD_FLASH decodes with `signatureValid = true`; record the 460 B reply as a fixture with the serial redacted.
    - The SFR directory parses. Record its real format and replace the synthetic fixture.
    - Register batch decoding is sane (DISP_BRT equals the device setting, which confirms the low-byte rule).

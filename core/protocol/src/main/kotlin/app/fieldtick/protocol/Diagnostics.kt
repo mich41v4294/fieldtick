@@ -117,7 +117,7 @@ suspend fun RadiacodeClient.readVsfrBatch(ids: List<Int>): List<Long?> {
 
 /** Reads every readable register of [directory] (action registers are skipped) and decodes it. */
 suspend fun RadiacodeClient.readRegisters(directory: List<SfrInfo>): List<RegisterReading> {
-    val readable = directory.filter { !it.action && it.address !in VsfrCatalog.actionAddresses }
+    val readable = directory.filter { !it.action && it.readable && it.address !in VsfrCatalog.actionAddresses }
     val raws = readVsfrBatch(readable.map { it.address })
     return readable.zip(raws) { info, raw -> RegisterReading(info, raw) }
 }
@@ -159,7 +159,11 @@ suspend fun RadiacodeClient.readHardwareConfigRaw(): RawBlob = RawBlob(execute(C
  */
 suspend fun RadiacodeClient.readFirmwareImageInfoRaw(): RawBlob = RawBlob(execute(Cmd.FW_IMAGE_GET_INFO))
 
-/** `RD_VIRT_SFR SYS_FW_VER_BT`: the Bluetooth module firmware version, raw u32 (encoding unverified). */
+/**
+ * `RD_VIRT_SFR SYS_FW_VER_BT`: the Bluetooth module firmware version, raw u32. The official app reads
+ * it, but the address is uncertain (cdump/radiacode.js write `0xFFFF010`, write-ups `0xFFFF0010`) and
+ * no raw capture settles it, so nothing calls this automatically. Verify on hardware first.
+ */
 suspend fun RadiacodeClient.readBluetoothFirmwareRaw(): Long = readVsfr(Vsfr.SYS_FW_VER_BT)
 
 /** `RD_FLASH` area 1 ("public API" area). */

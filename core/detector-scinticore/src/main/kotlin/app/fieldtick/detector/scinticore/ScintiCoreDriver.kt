@@ -57,7 +57,7 @@ class ScintiCoreDriver : DetectorDriver {
 
     // TODO(spec): advertised name pattern / service UUID / manufacturer id (+ payload predicate).
     override val matcher = AdvertisementMatcher(
-        serviceUuids = setOf(NordicUart.SERVICE),
+        genericServiceUuids = setOf(NordicUart.SERVICE), // NUS alone must never claim a device
         namePrefixes = listOf("ScintiCore"),
     )
 

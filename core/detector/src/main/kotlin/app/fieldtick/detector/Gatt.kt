@@ -171,15 +171,19 @@ data class Advertisement(
 )
 
 /** How sure a driver is that an advertisement is its device, weakest first. */
-enum class MatchConfidence { NONE, NAME, SERVICE_UUID, MANUFACTURER_DATA }
+enum class MatchConfidence { NONE, NAME, SERVICE_UUID, NAME_AND_SERVICE, MANUFACTURER_DATA }
 
 /**
- * Declarative advertisement matcher. A manufacturer-data predicate beats a service UUID, which beats
- * a name prefix/pattern (names are user-editable on some devices and not every firmware advertises
- * its service UUID).
+ * Declarative advertisement matcher. A manufacturer-data predicate beats name + service, which beats
+ * a vendor-specific service UUID alone, which beats a name prefix/pattern alone (names are
+ * user-editable on some devices and not every firmware advertises its service UUID).
+ *
+ * [genericServiceUuids] are services many unrelated devices share (Nordic UART): alone they never
+ * match, they only strengthen a name match. Never put NUS in [serviceUuids].
  */
 class AdvertisementMatcher(
     val serviceUuids: Set<UUID> = emptySet(),
+    val genericServiceUuids: Set<UUID> = emptySet(),
     val namePrefixes: List<String> = emptyList(),
     val namePattern: Regex? = null,
     val manufacturerData: Map<Int, (ByteArray) -> Boolean> = emptyMap(),
@@ -189,13 +193,17 @@ class AdvertisementMatcher(
             val data = ad.manufacturerData[company] ?: continue
             if (runCatching { predicate(data) }.getOrDefault(false)) return MatchConfidence.MANUFACTURER_DATA
         }
-        if (ad.serviceUuids.any { it in serviceUuids }) return MatchConfidence.SERVICE_UUID
         val name = ad.name?.trim().orEmpty()
-        if (name.isNotEmpty()) {
-            if (namePrefixes.any { name.startsWith(it, ignoreCase = true) }) return MatchConfidence.NAME
-            if (namePattern?.containsMatchIn(name) == true) return MatchConfidence.NAME
+        val nameMatch = name.isNotEmpty() &&
+            (namePrefixes.any { name.startsWith(it, ignoreCase = true) } || namePattern?.containsMatchIn(name) == true)
+        val specific = ad.serviceUuids.any { it in serviceUuids }
+        val generic = ad.serviceUuids.any { it in genericServiceUuids }
+        return when {
+            nameMatch && (specific || generic) -> MatchConfidence.NAME_AND_SERVICE
+            specific -> MatchConfidence.SERVICE_UUID
+            nameMatch -> MatchConfidence.NAME
+            else -> MatchConfidence.NONE
         }
-        return MatchConfidence.NONE
     }
 
     companion object {

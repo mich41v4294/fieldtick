@@ -106,4 +106,9 @@
     <string name="dinfo_k_buf_last_stop">Last decoding stop</string>
     <string name="dinfo_k_exp_fw_descriptor">Firmware descriptor</string>
     <string name="dinfo_raw">raw %1$s</string>
+    <string name="dinfo_note_encoding_unverified">encoding unverified</string>
+    <string name="dinfo_note_meaning_unverified">meaning unverified</string>
+    <string name="dinfo_note_manufacturer_spec">manufacturer specification (approximate)</string>
+    <string name="dinfo_note_raw_index">raw index</string>
+    <string name="dinfo_unit_cps_per_usvh">cps per µSv/h</string>
 </resources>

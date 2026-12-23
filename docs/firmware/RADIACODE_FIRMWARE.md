@@ -25,7 +25,7 @@ Reconsider only if the manufacturer publishes an update protocol and grants perm
 
 - `GET_VERSION`: application version and build date; boot loader version and build date. "Bluetooth update possible" means boot loader major ≥ 4; otherwise USB OTG is needed.
 - `FW_SIGNATURE`: CRC, file name (e.g. `rc-110.bin`) and ID string (cdump layout).
-- `RD_VIRT_SFR SYS_FW_VER_BT` (0xFFFF0010): the BLE module firmware, shown as raw u32 because its encoding is unverified.
+- `SYS_FW_VER_BT` (the BLE module firmware): **not read yet.** The official app reads it, but the address is unconfirmed: cdump and radiacode.js write `0xFFFF010`, while the write-ups say `0xFFFF0010`, and no raw capture settles it. `readBluetoothFirmwareRaw()` exists, but nothing calls it until a hardware capture confirms the address.
 - `RD_FLASH` area 1: product name, target file, USB VID:PID, manufacturer, target ID, boot signature and product serial. The serial is marked sensitive and left out of exports and share images. The reply is masked with a Borland `rand()` stream; the layout was reimplemented from the PhytonUtils (MIT) documentation and no code was copied.
 - `FW_IMAGE_GET_INFO`: 16 raw bytes, labelled "meaning unverified". It is unknown whether this describes the running image or a staged one.
 - `RD_HW_CONFIG`: raw bytes.

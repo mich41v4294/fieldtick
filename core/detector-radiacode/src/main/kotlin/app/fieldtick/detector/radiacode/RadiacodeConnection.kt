@@ -30,6 +30,7 @@ import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.NoticeKind
+import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.RegisterDirectory
 import app.fieldtick.detector.RegisterRow
@@ -58,7 +59,6 @@ import app.fieldtick.protocol.Vsfr
 import app.fieldtick.protocol.VsfrCatalog
 import app.fieldtick.protocol.bootDisplay
 import app.fieldtick.protocol.hex32
-import app.fieldtick.protocol.readBluetoothFirmwareRaw
 import app.fieldtick.protocol.readConfigurationText
 import app.fieldtick.protocol.readFirmwareImageInfoRaw
 import app.fieldtick.protocol.readFirmwareSignature
@@ -96,7 +96,7 @@ class RadiacodeConnection(
     private var firmware: FirmwareVersion? = null
 
     // data-buffer statistics for the details screen
-    private val recordCounts = LinkedHashMap<String, Int>()
+    private val recordCounts = java.util.concurrent.ConcurrentHashMap<String, Int>()
     @Volatile private var polls = 0
     @Volatile private var incompleteBuffers = 0
     @Volatile private var lastStopReason: String? = null
@@ -157,7 +157,7 @@ class RadiacodeConnection(
                 if (!result.complete) {
                     incompleteBuffers++
                     lastStopReason = result.stopReason
-                    emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.INCOMPLETE_BUFFER, result.stopReason, recordCounts.toMap()))
+                    emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.INCOMPLETE_BUFFER, result.stopReason, recordCounts.toSortedMap()))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -180,7 +180,7 @@ class RadiacodeConnection(
         var rt = 0
         for (r in records) {
             val key = r.javaClass.simpleName + (if (r is DataRecord.Skipped) ":${r.eid}/${r.gid}" else "")
-            recordCounts[key] = (recordCounts[key] ?: 0) + 1
+            recordCounts.merge(key, 1, Int::plus)
             when (r) {
                 is DataRecord.RealTime -> {
                     val s = stamps[rt++]
@@ -335,17 +335,15 @@ class RadiacodeConnection(
     private suspend fun firmwareInfo(errors: MutableList<String>): FirmwareInfo {
         val v = attempt(errors, "GET_VERSION") { client.readFirmwareVersion() }?.also { firmware = it } ?: firmware
         val sig = attempt(errors, "FW_SIGNATURE") { client.readFirmwareSignature() }
-        val bt = attempt(errors, "SYS_FW_VER_BT") { client.readBluetoothFirmwareRaw() }
         val model = identity?.model ?: "RadiaCode"
-        val components = (v?.let(::components).orEmpty()) +
-            listOfNotNull(bt?.let { FirmwareComponent("bluetooth", "0x%08X".format(it), null) })
+        // SYS_FW_VER_BT is not read: its address is unconfirmed (see readBluetoothFirmwareRaw).
+        val components = v?.let(::components).orEmpty()
         val details = buildList {
             sig?.let {
                 add(DiagnosticEntry(K.FW_SIGNATURE, "Firmware CRC", it.signatureHex))
                 add(DiagnosticEntry(K.FW_FILE, "Firmware file", it.fileName))
                 add(DiagnosticEntry(K.FW_ID_STRING, "Firmware id", it.idString))
             }
-            bt?.let { add(DiagnosticEntry(K.FW_BLUETOOTH, "Bluetooth module firmware", "0x%08X".format(it), note = "encoding unverified")) }
         }
         val otaPossible = v?.let { it.bootMajor >= 4 }
         return FirmwareInfo(
@@ -380,8 +378,8 @@ class RadiacodeConnection(
                 type = typeLabel(r.info),
                 sizeBytes = r.info.sizeBytes, rawHex = r.rawHex, decoded = r.display, valid = r.valid, note = r.info.note,
             )
-        } + infos.filter { it.action }.map {
-            RegisterRow(it.addressHex, it.name, typeLabel(it), it.sizeBytes, null, "—", false, "action register: not read")
+        } + infos.filter { it.action || !it.readable }.map {
+            RegisterRow(it.addressHex, it.name, typeLabel(it), it.sizeBytes, null, "—", false, it.note ?: "not read")
         }
         return RegisterDirectory(if (dir != null) "device" else "catalog", rows, dir?.unparsedLines.orEmpty()) to readings
     }
@@ -412,8 +410,8 @@ class RadiacodeConnection(
             ?: attempt(errors, "CONFIGURATION") { client.readConfigurationText() }
         val descriptor = if (experimental) attempt(errors, "FW_DESCRIPTOR") { ExperimentalReads.firmwareDescriptor(client) } else null
 
-        fun e(key: String, label: String, value: String?, raw: String? = null, unit: String? = null, note: String? = null, sensitive: Boolean = false) =
-            value?.let { DiagnosticEntry(key, label, it, raw, unit, note, sensitive) }
+        fun e(key: String, label: String, value: String?, raw: String? = null, unit: String? = null, note: String? = null, sensitive: Boolean = false, noteKey: String? = null) =
+            value?.let { DiagnosticEntry(key, label, it, raw, unit, note, sensitive, noteKey) }
 
         val sections = listOf(
             DiagnosticSection(DiagnosticSectionId.IDENTITY, listOfNotNull(
@@ -427,11 +425,12 @@ class RadiacodeConnection(
                 (fw.updatePath as? FirmwareUpdatePath.VendorApp)?.bluetoothPossible?.let { e(K.FW_OTA_POSSIBLE, "Update over Bluetooth", if (it) "yes" else "no (USB OTG)") },
                 fw.status?.latestKnown?.let { e(K.FW_LATEST_KNOWN, "Latest known firmware", it) },
             ) + fw.details + listOfNotNull(
-                imageInfo?.let { e(K.FW_IMAGE_INFO, "Image info", "${it.size} B", it.hex, note = "meaning unverified") },
+                imageInfo?.let { e(K.FW_IMAGE_INFO, "Image info", "${it.size} B", it.hex, note = "meaning unverified", noteKey = NoteKeys.MEANING_UNVERIFIED) },
             )),
             DiagnosticSection(DiagnosticSectionId.HARDWARE, listOfNotNull(
                 e(K.HW_SENSOR, "Sensor", listOfNotNull(profile.sensor, profile.sensorVolumeCm3?.let { "$it cm³" }).joinToString(" ").ifBlank { null }),
-                e(K.HW_SENSITIVITY, "Sensitivity (Cs-137)", "%.0f".format(java.util.Locale.ROOT, profile.cpsPerMicroSvH), unit = "cps per µSv/h", note = profile.source),
+                e(K.HW_SENSITIVITY, "Sensitivity (Cs-137)", "%.0f".format(java.util.Locale.ROOT, profile.cpsPerMicroSvH), unit = "cps per µSv/h", note = profile.source,
+                    noteKey = NoteKeys.MANUFACTURER_SPEC.takeIf { profile.source.startsWith("manufacturer spec") }),
                 flash?.let { e(K.HW_PRODUCT_NAME, "Product", it.productName) },
                 flash?.let { e(K.HW_TARGET_FILE, "Target file", it.targetFileName) },
                 flash?.let { e(K.HW_USB_IDS, "USB VID:PID", "%04X:%04X".format(it.usbVendorId, it.usbProductId)) },
@@ -446,7 +445,7 @@ class RadiacodeConnection(
                 health?.mcuTemperatureC?.let { e(K.LIVE_MCU_TEMPERATURE, "MCU temperature", "%.1f".format(java.util.Locale.ROOT, it), unit = "°C") },
                 health?.mcuVrefMv?.let { e(K.LIVE_MCU_VREF, "MCU reference", "$it", unit = "mV") },
                 health?.sipmBiasMv?.let { e(K.LIVE_SIPM_BIAS, "SiPM bias", "$it", unit = "mV") },
-                txPower?.let { e(K.LIVE_BLE_TX_POWER, "Bluetooth TX power", "${it and 0xFF}", "0x%08X".format(it), note = "raw index") },
+                txPower?.let { e(K.LIVE_BLE_TX_POWER, "Bluetooth TX power", "${it and 0xFF}", "%08x".format(it), note = "raw index", noteKey = NoteKeys.RAW_INDEX) },
                 rssi?.let { e(K.LIVE_RSSI, "Signal (RSSI)", "$it", unit = "dBm") },
                 status?.let { e(K.LIVE_STATUS_FLAGS, "Status flags", it.hex) },
                 text?.let { e(K.LIVE_TEXT_MESSAGE, "Device message", it.ifBlank { null }) },
@@ -459,7 +458,7 @@ class RadiacodeConnection(
             )),
             DiagnosticSection(DiagnosticSectionId.DATA_BUFFER, listOfNotNull(
                 e(K.BUF_POLLS, "Polls", "$polls"),
-                e(K.BUF_RECORDS, "Records", recordCounts.entries.joinToString { "${it.key} ${it.value}" }.ifBlank { "0" }),
+                e(K.BUF_RECORDS, "Records", recordCounts.toSortedMap().entries.joinToString { "${it.key} ${it.value}" }.ifBlank { "0" }),
                 e(K.BUF_INCOMPLETE, "Incomplete buffers", "$incompleteBuffers"),
                 e(K.BUF_LAST_STOP, "Last decode stop", lastStopReason),
             )),

@@ -75,6 +75,7 @@ import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSection
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.FirmwareTexts
+import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.RegisterRow
 import java.time.Instant
@@ -320,12 +321,12 @@ private fun EntryRow(e: DiagnosticEntry, labels: (String, String) -> String) {
             Text(labels(e.key, e.label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.45f))
             Spacer(Modifier.width(12.dp))
             Text(
-                listOfNotNull(e.value, e.unit).joinToString(" "),
+                listOfNotNull(e.value, e.unit?.let { localUnit(it) }).joinToString(" "),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(0.55f),
             )
         }
-        e.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)) }
+        (e.noteKey?.let { noteText(it) } ?: e.note)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)) }
         e.raw?.let {
             Text(
                 stringResource(R.string.dinfo_raw, it.chunked(2).chunked(8).joinToString("  ") { g -> g.joinToString(" ") }),
@@ -480,6 +481,18 @@ private fun ColumnScope.Bullet(text: String) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+@Composable
+private fun noteText(key: String): String? = when (key) {
+    NoteKeys.MEANING_UNVERIFIED -> stringResource(R.string.dinfo_note_meaning_unverified)
+    NoteKeys.ENCODING_UNVERIFIED -> stringResource(R.string.dinfo_note_encoding_unverified)
+    NoteKeys.MANUFACTURER_SPEC -> stringResource(R.string.dinfo_note_manufacturer_spec)
+    NoteKeys.RAW_INDEX -> stringResource(R.string.dinfo_note_raw_index)
+    else -> null
+}
+
+@Composable
+private fun localUnit(unit: String): String = if (unit == "cps per µSv/h") stringResource(R.string.dinfo_unit_cps_per_usvh) else unit
 
 @Composable
 private fun precautionText(id: String): String? = when (id) {

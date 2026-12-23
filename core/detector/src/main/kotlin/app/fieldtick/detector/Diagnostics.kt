@@ -16,7 +16,17 @@ data class DiagnosticEntry(
     val note: String? = null,
     /** Personal/unique data (serials): left out of shared exports unless the user opts in. */
     val sensitive: Boolean = false,
+    /** Stable id of a recurring [note] ([NoteKeys]) so the UI can localise it. */
+    val noteKey: String? = null,
 )
+
+/** Recurring diagnostic notes the UI localises (fallback: the English note). */
+object NoteKeys {
+    const val MEANING_UNVERIFIED = "meaning_unverified"
+    const val ENCODING_UNVERIFIED = "encoding_unverified"
+    const val MANUFACTURER_SPEC = "manufacturer_spec"
+    const val RAW_INDEX = "raw_index"
+}
 
 data class DiagnosticSection(val id: DiagnosticSectionId, val entries: List<DiagnosticEntry>)
 

@@ -103,6 +103,19 @@ class DetectorApiTest {
         assertThat(reg.scanServiceUuids).containsExactly(svcA)
     }
 
+    @Test
+    fun twoNordicUartDriversAreToldApartByName() {
+        val nus = listOf(NordicUart.SERVICE)
+        val raysid = FakeDriver("raysid", AdvertisementMatcher(genericServiceUuids = setOf(NordicUart.SERVICE), namePrefixes = listOf("Raysid")))
+        val sc = FakeDriver("scinticore", AdvertisementMatcher(genericServiceUuids = setOf(NordicUart.SERVICE), namePrefixes = listOf("ScintiCore")))
+        val reg = DriverRegistry(listOf(raysid, sc))
+        assertThat(reg.match(Advertisement("x", "ScintiCore-1", nus))?.driver?.id).isEqualTo("scinticore")
+        assertThat(reg.match(Advertisement("x", "Raysid 1234", nus))?.let { it.driver.id to it.confidence })
+            .isEqualTo("raysid" to MatchConfidence.NAME_AND_SERVICE)
+        assertThat(reg.match(Advertisement("x", "ESP32", nus))).isNull()
+        assertThat(reg.scanServiceUuids).isEmpty() // generic services are no scan filter
+    }
+
     // ---- connection base ------------------------------------------------------------------
 
     @Test

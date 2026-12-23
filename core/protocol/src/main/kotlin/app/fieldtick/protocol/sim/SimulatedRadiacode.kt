@@ -125,7 +125,10 @@ class SimulatedRadiacode(
             if (id == Vsfr.PLAY_SIGNAL) locatorBeeps++
             ok()
         }
-        Cmd.RD_VIRT_SFR -> ByteWriter().i32(1).i32(registerValue(ByteReader(args).i32()) ?: 0).toByteArray()
+        Cmd.RD_VIRT_SFR -> ByteReader(args).i32().let { id ->
+            // Unchanged for settings registers (unwritten = 0); defaults only for read-only diagnostics.
+            ByteWriter().i32(1).i32(registers[id] ?: (if (id in DIAGNOSTIC_ONLY) registerValue(id) else null) ?: 0).toByteArray()
+        }
         Cmd.RD_FLASH -> if (ByteReader(args).i32() == FlashPublicArea.AREA) FlashPublicArea.encode(FLASH_AREA, 0x2468ACE1) else ByteWriter().i32(12).toByteArray()
         Cmd.RD_VIRT_SFR_BATCH -> batchRead(args)
         Cmd.GET_SERIAL -> ByteWriter().i32(8).i32(0x00350041).i32(0x3133_5009).toByteArray()
@@ -326,6 +329,7 @@ class SimulatedRadiacode(
             "RadiaCode RC-110 (simulated)", 0, 290, 0x0483, 0xF123, "FieldTick", 0x0110, 3000, 0,
         )
         const val SIG_ID = "FieldTick simulator"
+        private val DIAGNOSTIC_ONLY = setOf(Vsfr.VBIAS_mV, Vsfr.SYS_MCU_TEMP, Vsfr.SYS_MCU_VREF, Vsfr.SYS_FW_VER_BT)
         /** GET_SERIAL reply of the simulator, as displayed. */
         const val HW_SERIAL = "00350041-31335009"
         const val FRAME_MS = 500L

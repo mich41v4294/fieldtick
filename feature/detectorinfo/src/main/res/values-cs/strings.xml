@@ -106,4 +106,9 @@
     <string name="dinfo_k_buf_last_stop">Poslední zastavení dekódování</string>
     <string name="dinfo_k_exp_fw_descriptor">Popisovač firmwaru</string>
     <string name="dinfo_raw">surově %1$s</string>
+    <string name="dinfo_note_encoding_unverified">kódování neověřeno</string>
+    <string name="dinfo_note_meaning_unverified">význam neověřen</string>
+    <string name="dinfo_note_manufacturer_spec">specifikace výrobce (přibližně)</string>
+    <string name="dinfo_note_raw_index">surový index</string>
+    <string name="dinfo_unit_cps_per_usvh">cps na µSv/h</string>
 </resources>

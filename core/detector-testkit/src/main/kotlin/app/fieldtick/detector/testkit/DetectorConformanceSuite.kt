@@ -146,6 +146,10 @@ abstract class DetectorConformanceSuite {
         assertThat(driver.matcher.match(ad!!)).isNotEqualTo(MatchConfidence.NONE)
         assertThat(driver.matcher.match(Advertisement("11:22:33:44:55:66", "Mi Smart Band 8"))).isEqualTo(MatchConfidence.NONE)
         assertThat(driver.matcher.match(Advertisement("11:22:33:44:55:66", null))).isEqualTo(MatchConfidence.NONE)
+        // A shared service (Nordic UART) without the device's name must not be claimed.
+        assertWithMessage("bare Nordic UART advertisement claimed")
+            .that(driver.matcher.match(Advertisement("11:22:33:44:55:66", "ESP32-UART", listOf(app.fieldtick.detector.NordicUart.SERVICE))))
+            .isEqualTo(MatchConfidence.NONE)
     }
 
     // ---- handshake -------------------------------------------------------------------------------

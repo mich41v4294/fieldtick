@@ -10,17 +10,17 @@
     <string name="live_waiting">Čekání na data</string>
     <string name="live_reconnecting">Znovu se připojuje</string>
     <string name="live_attempt">Pokus %1$d</string>
-    <string name="live_attempt_next">Pokus %1$d · další za %2$d s</string>
+    <string name="live_attempt_next">Pokus %1$d · další za %2$d\u00A0s</string>
     <string name="live_not_connected">Nepřipojeno</string>
     <string name="live_connect">Připojit detektor</string>
     <string name="live_simulator">SIMULÁTOR</string>
-    <string name="live_hotspot">HORKÉ MÍSTO</string>
+    <string name="live_hotspot">ANOMÁLIE</string>
     <string name="live_trend_rising">roste</string>
     <string name="live_trend_falling">klesá</string>
     <string name="live_trend_steady">stabilní</string>
     <string name="live_hero_toggle_to_cps">Zobrazit četnost</string>
     <string name="live_hero_toggle_to_dose">Zobrazit dávkový příkon</string>
-    <string name="live_hero_desc_ratio">%1$s násobek pozadí</string>
+    <string name="live_hero_desc_ratio">%1$snásobek pozadí</string>
     <string name="live_level_none">normální</string>
     <string name="live_level_notice">zvýšené</string>
     <string name="live_level_warning">vysoké</string>
@@ -38,9 +38,9 @@
     <string name="live_tile_no_bg">bez pozadí</string>
 
     <!-- Status row -->
-    <string name="live_status_battery" tools:ignore="PluralsCandidate">Baterie detektoru %1$d %%</string>
+    <string name="live_status_battery" tools:ignore="PluralsCandidate">Baterie detektoru %1$d\u00A0%%</string>
     <string name="live_status_battery_unknown">Stav baterie detektoru neznámý</string>
-    <string name="live_status_temp">Teplota detektoru %1$s °C</string>
+    <string name="live_status_temp">Teplota detektoru %1$s\u00A0°C</string>
     <plurals name="live_status_gps_fix">
         <item quantity="one">Přesnost GPS %d metr</item>
         <item quantity="few">Přesnost GPS %d metry</item>
@@ -84,7 +84,7 @@
     <string name="live_record_options">Možnosti nahrávání</string>
     <string name="live_start_session">Spustit záznam</string>
     <string name="live_stop_session">Zastavit záznam</string>
-    <string name="live_measure_rock">Změřit horninu</string>
+    <string name="live_measure_rock">Změřit kámen</string>
     <string name="live_not_recording">Nenahrává se</string>
     <string name="live_session_hint">Ukládá se trasa, dávka a nálezy</string>
     <string name="live_recording">Nahrávání</string>
@@ -98,15 +98,15 @@
     <!-- Background capture -->
     <string name="live_bg_capturing">Měření pozadí</string>
     <string name="live_bg_capturing_hint">Držte detektor ve výšce měření, dál od kamenů.</string>
-    <string name="live_bg_avg">Zatím průměr %1$s cps</string>
+    <string name="live_bg_avg">Zatím průměr %1$s\u00A0cps</string>
     <string name="live_cancel">Zrušit</string>
     <string name="live_bg_missing_title">Zatím bez pozadí</string>
-    <string name="live_bg_missing_hint">Změřte 60 s na běžném terénu a uvidíte × pozadí a σ.</string>
+    <string name="live_bg_missing_hint">Změřte 60\u00A0s na běžném terénu a uvidíte × pozadí a σ.</string>
     <string name="live_bg_unsteady_title">Pozadí kolísalo – změřit znovu?</string>
-    <string name="live_bg_unsteady_hint">Během měření se hodnoty měnily víc, než odpovídá šumu (hotspot nebo měnící se terén). Odlehlé hodnoty byly vynechány, spolehlivější je ale nové měření na běžném terénu.</string>
+    <string name="live_bg_unsteady_hint">Během měření se hodnoty měnily víc, než odpovídá šumu (anomálie nebo měnící se terén). Odlehlé hodnoty byly vynechány, spolehlivější je ale nové měření na běžném terénu.</string>
     <string name="live_bg_unsteady_recapture">Změřit znovu</string>
     <string name="live_bg_unsteady_keep">Ponechat</string>
-    <string name="live_bg_set">Pozadí %1$s cps · před %2$s</string>
+    <string name="live_bg_set">Pozadí %1$s\u00A0cps · před %2$s</string>
 
     <!-- Find my detector -->
     <string name="live_find_title">Najděte svůj detektor</string>
@@ -129,14 +129,14 @@
     <string name="live_ago">před %1$s</string>
 
     <!-- Rock measurement -->
-    <string name="live_rock_title">Měření horniny</string>
+    <string name="live_rock_title">Měření kamene</string>
     <string name="live_rock_measuring">Měří se…</string>
     <string name="live_rock_settled">Ustáleno</string>
     <string name="live_rock_result">Výsledek</string>
     <string name="live_rock_net">netto cps</string>
     <string name="live_rock_background">pozadí</string>
-    <string name="live_rock_target">cíl ±%1$d %%</string>
-    <string name="live_rock_hint">Přiložte horninu k detektoru a držte ji v klidu.</string>
+    <string name="live_rock_target">cíl ±%1$d\u00A0%%</string>
+    <string name="live_rock_hint">Přiložte kámen k detektoru a držte ho v klidu.</string>
     <string name="live_rock_settled_hint">Dostatečně přesné. Měřte dál pro větší přesnost, nebo zastavte.</string>
     <string name="live_rock_save">Uložit jako nález</string>
     <string name="live_rock_discard">Zahodit</string>

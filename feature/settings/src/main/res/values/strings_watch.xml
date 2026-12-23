@@ -13,7 +13,7 @@
     <string name="watch_status_connected_detail">Alarms will vibrate your wrist.</string>
     <string name="watch_status_pinging">Pinging…</string>
     <string name="watch_status_pinging_detail">Waiting for the watch to answer</string>
-    <string name="watch_ping_rtt">Ping %1$d ms</string>
+    <string name="watch_ping_rtt">Ping %1$d\u00A0ms</string>
     <string name="watch_last_seen">seen %1$s</string>
     <string name="watch_ping">Ping watch</string>
     <string name="watch_install">Install on watch</string>
@@ -24,7 +24,7 @@
     <string name="watch_relay">Live updates</string>
     <string name="watch_relay_summary">How often values are sent while the watch app is open. Faster is smoother but uses more battery on both devices.</string>
     <string name="watch_alarms_always">Alarms always vibrate the watch, whatever these settings, and also arrive as a phone notification as a second path.</string>
-    <string name="unit_hz">%1$d Hz</string>
+    <string name="unit_hz">%1$d\u00A0Hz</string>
 
     <string name="watch_trouble_title">Watch not connecting on GrapheneOS?</string>
     <string name="watch_trouble_body">1. Allow “Nearby devices” for Google Play services.\n2. Allow “Nearby devices” for Galaxy Wearable too.\n3. Do both in the Owner profile, where the watch is paired.\n4. Open FieldTick on the watch once, then tap Ping watch.\n5. For notification alarms, give Galaxy Wearable notification access.</string>

@@ -6,7 +6,7 @@
 
     <string name="ft_settings_msg_stop_survey_to_audition">Najprv ukončite meranie: ukážkové zvuky by sa miešali so živým zvukom.</string>
     <string name="ft_settings_msg_settings_save_failed">Nastavenia sa nepodarilo uložiť: %1$s</string>
-    <string name="ft_settings_msg_ping_ok">Hodinky odpovedali za %1$d ms</string>
+    <string name="ft_settings_msg_ping_ok">Hodinky odpovedali za %1$d\u00A0ms</string>
     <string name="ft_settings_msg_ping_failed">Hodinky neodpovedali</string>
     <string name="ft_settings_msg_no_app">V telefóne nie je aplikácia, ktorá by to otvorila</string>
     <string name="ft_settings_msg_app_not_installed">Táto aplikácia nie je v telefóne nainštalovaná</string>
@@ -21,7 +21,7 @@
     <string name="ft_settings_msg_list_failed">Zálohy sa nepodarilo načítať: %1$s</string>
     <string name="ft_settings_msg_restore_failed">Obnovenie zlyhalo: %1$s</string>
     <string name="ft_settings_msg_schedule_failed">Automatické zálohy sa nepodarilo zmeniť: %1$s</string>
-    <string name="ft_settings_msg_export_done">Záloha uložená: merania %1$d, nálezy %2$d</string>
+    <string name="ft_settings_msg_export_done">Záloha uložená: záznamy %1$d, nálezy %2$d</string>
     <string name="ft_settings_msg_export_failed">Uloženie zálohy zlyhalo: %1$s</string>
     <string name="ft_settings_msg_import_failed">Obnovenie zlyhalo: %1$s</string>
 

@@ -2,7 +2,7 @@
 <resources>
     <string name="alarms_title">Alarms</string>
     <string name="alarms_restore_defaults">Restore default alarms</string>
-    <string name="alarms_restore_defaults_text">Thresholds go back to 1 / 10 / 100 µSv/h, ×3 / ×10 background, 4 σ, 10 µSv per session and a 5 s / 15 s connection watchdog.</string>
+    <string name="alarms_restore_defaults_text">Thresholds go back to 1 / 10 / 100\u00A0µSv/h, ×3 / ×10 background, 4\u00A0σ, 10\u00A0µSv per session and a 5\u00A0s / 15\u00A0s connection watchdog.</string>
     <string name="alarms_invalid_title">Some alarm settings don\'t make sense</string>
     <string name="alarms_edit_value">Edit %1$s</string>
 
@@ -22,7 +22,7 @@
 
     <string name="alarms_hotspot_header">Hotspot detector</string>
     <string name="alarms_hotspot_enabled">Statistical hotspot alert</string>
-    <string name="alarms_hotspot_enabled_summary">Chirps when counts in a 2 s window rise significantly above background, even at low levels</string>
+    <string name="alarms_hotspot_enabled_summary">Chirps when counts in a 2\u00A0s window rise significantly above background, even at low levels</string>
     <string name="alarms_hotspot_sigma">Threshold</string>
     <string name="alarms_sigma_tradeoff">%1$s at steady background · %2$s</string>
     <string name="alarms_sigma_explainer">Lower values catch weaker anomalies sooner but raise more false alarms. Higher values only fire on strong, certain anomalies. Estimate is approximate.</string>
@@ -31,12 +31,12 @@
         <item quantity="other">≈ %d false alarms per hour</item>
     </plurals>
     <plurals name="false_alarm_every_hours">
-        <item quantity="one">≈ 1 false alarm every hour</item>
-        <item quantity="other">≈ 1 false alarm every %d hours</item>
+        <item quantity="one">≈\u00A01 false alarm every hour</item>
+        <item quantity="other">≈\u00A01 false alarm every %d hours</item>
     </plurals>
     <plurals name="false_alarm_every_days">
-        <item quantity="one">≈ 1 false alarm a day</item>
-        <item quantity="other">≈ 1 false alarm every %d days</item>
+        <item quantity="one">≈\u00A01 false alarm a day</item>
+        <item quantity="other">≈\u00A01 false alarm every %d days</item>
     </plurals>
     <string name="false_alarm_rare">False alarms practically never</string>
     <string name="sigma_sensitivity_very_high">very sensitive, noisy</string>
@@ -73,10 +73,10 @@
     <string name="issue_danger_above_warning">Danger must be higher than warning.</string>
     <string name="issue_interesting_above_one">“Interesting” must be above ×1 background.</string>
     <string name="issue_hot_above_interesting">“Hot” must be higher than “interesting”.</string>
-    <string name="issue_sigma_noisy">Below 3 σ expect several false alarms per hour.</string>
-    <string name="issue_sigma_range">The threshold must be between 2 and 8 σ.</string>
+    <string name="issue_sigma_noisy">Below 3\u00A0σ expect several false alarms per hour.</string>
+    <string name="issue_sigma_range">The threshold must be between 2 and 8\u00A0σ.</string>
     <string name="issue_session_positive">The session dose limit must be above zero.</string>
-    <string name="issue_no_data_short">The warning delay must be at least 1 s.</string>
+    <string name="issue_no_data_short">The warning delay must be at least 1\u00A0s.</string>
     <string name="issue_no_data_order">The alarm must come after the warning.</string>
     <string name="issue_battery_order">Critical must be lower than warn.</string>
     <string name="alarms_edit_between">Between %1$s and %2$s.</string>

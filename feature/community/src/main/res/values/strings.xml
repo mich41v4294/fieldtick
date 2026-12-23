@@ -62,7 +62,7 @@
     <string name="cm_near_center">Near the map centre</string>
     <string name="cm_near_center_hint">No GPS position yet, so distances are measured from the map centre.</string>
     <string name="cm_near_locating">Waiting for the map or a GPS position…</string>
-    <string name="cm_near_none">Nothing within 50 km.</string>
+    <string name="cm_near_none">Nothing within 50\u00A0km.</string>
     <string name="cm_has_photo">Has a photo</string>
     <string name="cm_legend">Legend</string>
     <string name="cm_legend_scale">µSv/h. Colours follow your FieldTick alarm levels and background, so community places and your own finds look alike.</string>
@@ -92,8 +92,8 @@
     <string name="cm_photo_n">Photo %1$d of %2$s</string>
     <string name="cm_untitled_point">Measurement</string>
     <string name="cm_other_not_shown">This kind of entry is not drawn in FieldTick; open it on %1$s.</string>
-    <string name="cm_ratio_own_bg">≈ ×%1$s your captured background</string>
-    <string name="cm_ratio_typical_bg">≈ ×%1$s typical background (%2$s µSv/h)</string>
+    <string name="cm_ratio_own_bg">≈\u00A0×%1$s your captured background</string>
+    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s typical background (%2$s\u00A0µSv/h)</string>
     <string name="cm_unit_not_convertible">Count rate depends on the detector, so it can\'t be converted to µSv/h.</string>
     <string name="cm_flag_temporary">Temporary</string>
     <string name="cm_flag_obsolete">Outdated</string>
@@ -108,7 +108,7 @@
     <string name="cm_info_duration">Duration</string>
     <string name="cm_info_live_time">Live time</string>
     <string name="cm_compare_title">Your finds nearby</string>
-    <string name="cm_compare_none">None of your finds within 2 km.</string>
+    <string name="cm_compare_none">None of your finds within 2\u00A0km.</string>
     <string name="cm_compare_ratio">×%1$s of this place</string>
     <string name="cm_station_updated">Updated %1$s</string>
     <string name="cm_station_history">Last days</string>
@@ -117,12 +117,12 @@
     <string name="cm_stat_avg">Average</string>
     <string name="cm_stat_max">Max</string>
     <plurals name="cm_ago_min">
-        <item quantity="one">%1$d min ago</item>
-        <item quantity="other">%1$d min ago</item>
+        <item quantity="one">%1$d\u00A0min ago</item>
+        <item quantity="other">%1$d\u00A0min ago</item>
     </plurals>
     <plurals name="cm_ago_h">
-        <item quantity="one">%1$d h ago</item>
-        <item quantity="other">%1$d h ago</item>
+        <item quantity="one">%1$d\u00A0h ago</item>
+        <item quantity="other">%1$d\u00A0h ago</item>
     </plurals>
     <plurals name="cm_ago_d">
         <item quantity="one">%1$d day ago</item>

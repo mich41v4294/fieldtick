@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dinfo_title">Podrobnosti detektoru</string>
+    <string name="dinfo_title">Podrobnosti o detektoru</string>
     <string name="dinfo_back">Zpět</string>
     <string name="dinfo_refresh">Obnovit</string>
     <string name="dinfo_export">Exportovat jako text</string>
@@ -105,7 +105,7 @@
     <string name="dinfo_k_buf_incomplete">Neúplné buffery</string>
     <string name="dinfo_k_buf_last_stop">Poslední zastavení dekódování</string>
     <string name="dinfo_k_exp_fw_descriptor">Popisovač firmwaru</string>
-    <string name="dinfo_raw">surově %1$s</string>
+    <string name="dinfo_raw">surová data %1$s</string>
     <string name="dinfo_note_encoding_unverified">kódování neověřeno</string>
     <string name="dinfo_note_meaning_unverified">význam neověřen</string>
     <string name="dinfo_note_manufacturer_spec">specifikace výrobce (přibližně)</string>
@@ -113,7 +113,7 @@
     <string name="dinfo_unit_cps_per_usvh">cps na µSv/h</string>
     <string name="dinfo_return_title">Zpět z aplikace výrobce</string>
     <string name="dinfo_return_waiting_title">Detektor předán aplikaci výrobce</string>
-    <string name="dinfo_return_waiting_body">FieldTick uložil tvoje nastavení a uvolnil detektor. Aktualizuj ho v aplikaci výrobce pak se vrať a klepni na tlačítko níže: FieldTick se znovu připojí a porovná.</string>
+    <string name="dinfo_return_waiting_body">FieldTick uložil vaše nastavení a uvolnil detektor. Aktualizujte ho v aplikaci výrobce, pak se vraťte a klepněte na tlačítko níže: FieldTick se znovu připojí a porovná.</string>
     <string name="dinfo_return_checking">Připojuji se a čtu verze a nastavení…</string>
     <string name="dinfo_return_fw_changed">Firmware %1$s → %2$s</string>
     <string name="dinfo_return_fw_same">Firmware beze změny (%1$s)</string>
@@ -124,7 +124,7 @@
     <string name="dinfo_return_restore_calibration">Obnovit kalibraci…</string>
     <string name="dinfo_return_done">Hotovo</string>
     <string name="dinfo_return_calibration_q">Obnovit energetickou kalibraci?</string>
-    <string name="dinfo_return_calibration_text">Přepíše energetickou kalibraci detektoru hodnotami uloženými před aktualizací. Dělej to jen tehdy, když ji aktualizace vynulovala: špatná kalibrace posune všechny píky ve spektru. Zápis se zpětně přečte a ověří.</string>
+    <string name="dinfo_return_calibration_text">Přepíše energetickou kalibraci detektoru hodnotami uloženými před aktualizací. Udělejte to jen tehdy, když ji aktualizace vynulovala: špatná kalibrace posune všechny píky ve spektru. Zápis se zpětně přečte a ověří.</string>
     <string name="dinfo_return_calibration_confirm">Obnovit kalibraci</string>
     <string name="dinfo_return_check">Hotovo v aplikaci výrobce: připojit a porovnat</string>
 </resources>

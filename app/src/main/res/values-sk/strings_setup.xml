@@ -22,7 +22,7 @@
     <string name="ft_setup_dev_read_needs_write">Načítanie nastavení detektora zároveň zapisuje jeho záložné alarmy. Povoľte ich v nastaveniach alarmov (záložné alarmy v detektore).</string>
     <string name="ft_setup_dev_alarms_only_applied">Detektor nastavený len na alarmy: cvakanie vypnuté, pípanie a vibrácie pri alarme zapnuté</string>
     <string name="ft_setup_dev_brightness_set">Jas displeja nastavený na %1$d</string>
-    <string name="ft_setup_dev_display_off_set">Displej sa vypne po %1$d s</string>
+    <string name="ft_setup_dev_display_off_set">Displej sa vypne po %1$d\u00A0s</string>
     <string name="ft_setup_dev_sound_on">Zvuk detektora zapnutý</string>
     <string name="ft_setup_dev_sound_off">Zvuk detektora vypnutý</string>
     <string name="ft_setup_dev_vibration_on">Vibrácie detektora zapnuté</string>
@@ -51,7 +51,7 @@
     <string name="ft_setup_connect_stop">Zastaviť</string>
     <string name="ft_setup_connect_simulator">Simulátor</string>
     <string name="ft_setup_connect_simulator_summary">Simulovaný RC-110 s vymyslenými hodnotami</string>
-    <string name="ft_setup_connect_rssi">%1$d dBm</string>
+    <string name="ft_setup_connect_rssi">%1$d\u00A0dBm</string>
     <string name="ft_setup_connect_permission_title">Povoľte Zariadenia v okolí</string>
     <string name="ft_setup_connect_permission_body">FieldTick potrebuje povolenie Zariadenia v okolí, aby našiel váš detektor. Poloha je voliteľná: bez nej pobeží meranie bez GPS stopy.</string>
     <string name="ft_setup_connect_grant">Povoliť</string>
@@ -59,7 +59,7 @@
 
     <string name="ft_setup_diag_copied">Záznam skopírovaný</string>
     <string name="ft_setup_diag_cleared">Záznam vymazaný</string>
-    <string name="ft_setup_diag_capture_deleted">Záznam dát zmazaný</string>
+    <string name="ft_setup_diag_capture_deleted">Záznam dát odstránený</string>
     <string name="ft_setup_diag_capture_exported">Záznam dát uložený</string>
     <string name="ft_setup_diag_bundle_ready">Ladiaci balík je pripravený</string>
     <string name="ft_setup_diag_share_bundle">Zdieľať ladiaci balík</string>
@@ -67,7 +67,7 @@
     <string name="ft_setup_diag_debug_screen">Ladiaca obrazovka</string>
     <string name="ft_setup_diag_sim_stopped">Simulátor zastavený</string>
     <string name="ft_setup_debug_title">Ladenie</string>
-    <string name="ft_setup_debug_ping_ok">Hodinky odpovedali za %1$d ms</string>
+    <string name="ft_setup_debug_ping_ok">Hodinky odpovedali za %1$d\u00A0ms</string>
     <string name="ft_setup_debug_ping_fail">Hodinky neodpovedali. Je v nich FieldTick nainštalovaný?</string>
 
     <string name="ft_setup_detail_bt_ok">Zariadenia v okolí povolené a Bluetooth zapnutý</string>

@@ -4,7 +4,7 @@
     <string name="rec_copied">Skopírované do schránky</string>
     <string name="rec_error_generic">Niečo sa pokazilo: %1$s</string>
     <string name="rec_error_load">Nedá sa načítať: %1$s</string>
-    <string name="rec_error_delete">Nedá sa zmazať: %1$s</string>
+    <string name="rec_error_delete">Nedá sa odstrániť: %1$s</string>
     <string name="rec_error_export">Export zlyhal: %1$s</string>
     <string name="rec_error_save">Súbor sa nepodarilo uložiť</string>
     <string name="rec_error_share">Zdieľanie zlyhalo: %1$s</string>
@@ -14,7 +14,7 @@
     <string name="rec_error_no_camera">Nie je k dispozícii fotoaparát ani výber fotiek</string>
     <string name="rec_export_no_gps">Táto vychádzka nemá polohy GPS, exportovať sa dá len CSV</string>
 
-    <string name="rec_session_recording_cant_delete">Pred zmazaním vychádzky ukončite nahrávanie</string>
+    <string name="rec_session_recording_cant_delete">Pred odstránením vychádzky ukončite nahrávanie</string>
 
     <string name="rec_map_session_cd">Mapa vychádzky s trasou dávkového príkonu a nálezmi</string>
     <string name="rec_map_find_cd">Mapa s polohou nálezu</string>
@@ -31,11 +31,11 @@
     <string name="rec_spectrum_live_only">Dostupné len pre živé spektrum z detektora</string>
     <string name="rec_spectrum_nothing">Zatiaľ žiadne spektrum</string>
     <string name="rec_spectrum_not_found">Toto spektrum už neexistuje</string>
-    <string name="rec_spectrum_deleted">Spektrum zmazané</string>
+    <string name="rec_spectrum_deleted">Spektrum odstránené</string>
     <string name="rec_spectrum_background_set">Nastavené ako pozadie pre tento detektor</string>
 
     <string name="rec_hint_format">%1$s · %2$s</string>
-    <string name="rec_hint_none">Nenašli sa žiadne charakteristické línie</string>
+    <string name="rec_hint_none">Nenašli sa žiadne charakteristické čiary</string>
     <string name="rec_hint_insufficient">Príliš málo impulzov na odhad izotopu</string>
     <string name="rec_hint_potassium">Draslík (K-40)</string>
     <string name="rec_hint_uranium">Uránový rad</string>

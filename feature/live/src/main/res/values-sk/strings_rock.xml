@@ -18,22 +18,22 @@
     <string name="rw_geometry_specimen">Vzorka do ruky</string>
     <string name="rw_geometry_outcrop">Výchoz / balvan</string>
     <string name="rw_geometry_specimen_hint">Voľný kameň, ktorý udržíte v ruke. Značku senzora na jeho najaktívnejšie miesto.</string>
-    <string name="rw_geometry_outcrop_hint">Skalná plocha aspoň 50 cm. Položte na ňu detektor naplocho.</string>
+    <string name="rw_geometry_outcrop_hint">Skalná plocha aspoň 50\u00A0cm. Položte na ňu detektor naplocho.</string>
     <string name="rw_check_case">Detektor je vybratý z ochranného puzdra</string>
     <string name="rw_check_case_hint">Puzdro pridá pár mm vzdialenosti a to pri kontakte výrazne mení údaj.</string>
     <string name="rw_check_bag">Kameň je v tenkom igelitovom vrecku</string>
     <string name="rw_check_bag_hint">Chráni detektor pred prachom. Údaj nemení.</string>
     <string name="rw_check_mark">Viem, kde je značka senzora</string>
-    <string name="rw_check_mark_hint">Kryštál je pod označeným miestom na krabičke. Týmto miestom sa dotýkajte kameňa.</string>
+    <string name="rw_check_mark_hint">Kryštál je pod označeným miestom na kryte detektora. Týmto miestom sa dotýkajte kameňa.</string>
     <string name="rw_case_on_warning">S puzdrom sa výsledok uloží, ale nebude v rebríčku.</string>
 
     <string name="rw_bg_title">Pozadie</string>
-    <string name="rw_bg_body">Držte detektor tam, kde budete merať, a rovnako ako pri meraní. Všetky kamene aspoň 5 m ďaleko.</string>
+    <string name="rw_bg_body">Držte detektor tam, kde budete merať, a rovnako ako pri meraní. Všetky kamene aspoň 5\u00A0m ďaleko.</string>
     <string name="rw_bg_ok">Pozadie zmerané pred %1$s</string>
     <string name="rw_bg_missing">Pozadie zatiaľ nie je zmerané</string>
     <string name="rw_bg_auto">Len automatický odhad — na štandardné meranie nestačí</string>
     <string name="rw_bg_stale">Pozadie je staré %1$s — zmerajte ho tu znova</string>
-    <string name="rw_bg_measure">Zmerať pozadie (%1$d s)</string>
+    <string name="rw_bg_measure">Zmerať pozadie (%1$d\u00A0s)</string>
     <string name="rw_bg_again">Zmerať znova</string>
     <string name="rw_bg_use">Použiť</string>
     <string name="rw_bg_skip">Preskočiť (neštandardné)</string>
@@ -41,20 +41,20 @@
     <string name="rw_cancel">Zrušiť</string>
 
     <string name="rw_search_title">Nájdite najaktívnejšie miesto</string>
-    <string name="rw_search_body">Pomaly prechádzajte nad kameňom vo vrecku značkou senzora ku kameňu. Riaďte sa cvakaním a pruhom.</string>
+    <string name="rw_search_body">Pomaly prechádzajte nad kameňom vo vrecku, značkou senzora ku kameňu. Riaďte sa cvakaním a pruhom.</string>
     <string name="rw_search_outcrop_body">Prechádzajte detektorom po skale a vyberte najaktívnejšie rovné miesto.</string>
-    <string name="rw_search_peak">Maximum %1$s cps</string>
+    <string name="rw_search_peak">Maximum %1$s\u00A0cps</string>
     <string name="rw_search_reset_peak">Vynulovať maximum</string>
     <string name="rw_search_place">Pritlačte značku senzora na najaktívnejšie miesto a ničím nehýbte.</string>
     <string name="rw_start_counting">Začať merať</string>
 
     <string name="rw_measure_warmup">Ustaľujem…</string>
     <string name="rw_measure_left">zostáva</string>
-    <string name="rw_measure_extending">Slabý kameň: meriam dlhšie kvôli ±%1$d %%</string>
+    <string name="rw_measure_extending">Slabý kameň: meriam dlhšie kvôli ±%1$d\u00A0%%</string>
     <string name="rw_measure_keep_still">Kameňom ani detektorom nehýbte.</string>
     <string name="rw_measure_counted">Zmerané %1$s z %2$s</string>
     <string name="rw_stop_early">Ukončiť skôr</string>
-    <string name="rw_stop_early_hint">Ukončenie pred 3 min = neštandardné meranie.</string>
+    <string name="rw_stop_early_hint">Ukončenie pred 3\u00A0min = neštandardné meranie.</string>
     <string name="rw_repeat_badge">Opakované priloženie</string>
 
     <string name="rw_result_net">čistá hodnota pri kontakte</string>
@@ -62,7 +62,7 @@
     <string name="rw_result_non_standard">Neštandardné — mimo rebríčka</string>
     <string name="rw_result_checking">Kontrolujem…</string>
     <string name="rw_result_ratio">%1$s pozadia</string>
-    <string name="rw_result_netcps">%1$s ± %2$s cps čistých</string>
+    <string name="rw_result_netcps">%1$s ±\u00A0%2$s\u00A0cps netto</string>
     <string name="rw_result_counted">Merané %1$s · %2$s</string>
     <string name="rw_result_spectrum">Spektrum</string>
     <string name="rw_result_spectrum_pending">Čítam spektrum…</string>
@@ -92,11 +92,11 @@
     <string name="rw_flag_background_unknown">Bez pozadia</string>
     <string name="rw_flag_background_not_captured">Pozadie nezmerané</string>
     <string name="rw_flag_background_stale">Pozadie je staré</string>
-    <string name="rw_flag_too_short">Merané kratšie než 3 min</string>
+    <string name="rw_flag_too_short">Merané kratšie než 3\u00A0min</string>
     <string name="rw_flag_moved">Pohyb počas merania</string>
     <string name="rw_flag_interrupted">Výpadky dát</string>
     <string name="rw_flag_precision">Cieľová presnosť nedosiahnutá</string>
-    <string name="rw_flag_not_significant">Nad pozadím nepreukázateľne</string>
+    <string name="rw_flag_not_significant">Nepreukázateľne nad pozadím</string>
     <string name="rw_flag_high_rate">Veľmi vysoká početnosť (mŕtvy čas)</string>
     <string name="rw_flag_not_bagged">Bez vrecka</string>
     <string name="rw_flag_spectrum_missing">Bez spektra</string>
@@ -106,18 +106,18 @@
     <string name="rh_intro">Údaje pri kontakte silne závisia od toho, ako sa detektor kameňa dotýka. Postupujte podľa týchto krokov, aby sa čísla všetkých dali porovnať.</string>
     <string name="rh_s1_title">1 · Príprava</string>
     <string name="rh_s1_body">Vyberte detektor z puzdra. Dajte kameň do tenkého igelitového vrecka. Pri drobivých a prašných mineráloch použite rukavice.</string>
-    <string name="rh_s2_title">2 · Pozadie, 1 min</string>
-    <string name="rh_s2_body">Na mieste merania, kamene ≥ 5 m ďaleko, držte detektor rovnako ako pri meraní. Opakujte každých 30 min alebo keď sa presuniete inam.</string>
+    <string name="rh_s2_title">2 · Pozadie, 1\u00A0min</string>
+    <string name="rh_s2_body">Na mieste merania, kamene ≥\u00A05\u00A0m ďaleko, držte detektor rovnako ako pri meraní. Opakujte každých 30\u00A0min alebo keď sa presuniete inam.</string>
     <string name="rh_s3_title">3 · Nájdite najaktívnejšie miesto</string>
-    <string name="rh_s3_body">Pomaly prechádzajte nad kameňom značkou senzora ku kameňu. Vedie vás cvakanie a násobok pozadia.</string>
+    <string name="rh_s3_body">Pomaly prechádzajte nad kameňom, značkou senzora ku kameňu. Vedie vás cvakanie a násobok pozadia.</string>
     <string name="rh_s4_title">4 · Priložte</string>
-    <string name="rh_s4_body">Pritlačte značku senzora naplocho na najaktívnejšie miesto. Na veľkej skale (≥ 50 cm) detektor položte naplocho — zvoľte „Výchoz“.</string>
+    <string name="rh_s4_body">Pritlačte značku senzora naplocho na najaktívnejšie miesto. Na veľkej skale (≥\u00A050\u00A0cm) detektor položte naplocho — zvoľte „Výchoz“.</string>
     <string name="rh_s5_title">5 · Merajte 3 minúty</string>
-    <string name="rh_s5_body">Nehýbte sa. Aplikácia meria aspoň 3 min, pri slabých kameňoch dlhšie (max. 10 min), a uloží spektrum.</string>
+    <string name="rh_s5_body">Nehýbte sa. Aplikácia meria aspoň 3\u00A0min, pri slabých kameňoch dlhšie (max. 10\u00A0min), a uloží spektrum.</string>
     <string name="rh_s6_title">6 · Zopakujte (odporúčané)</string>
-    <string name="rh_s6_body">Zdvihnite detektor, priložte ho znova na to isté miesto a zmerajte znova. Obe hodnoty by sa mali líšiť najviac asi o 20 %.</string>
+    <string name="rh_s6_body">Zdvihnite detektor, priložte ho znova na to isté miesto a zmerajte znova. Obe hodnoty by sa mali líšiť najviac asi o 20\u00A0%.</string>
     <string name="rh_s7_title">7 · Uložte a porovnajte</string>
-    <string name="rh_s7_body">Pridajte fotku a poznámku. Rebríček používa čistý príkon v µSv/h pri kontakte zo štandardných meraní. Rôzne modely detektorov sa zhodujú zhruba na 15 %. Vzorky a výchozy sa spolu neporovnávajú.</string>
+    <string name="rh_s7_body">Pridajte fotku a poznámku. Rebríček používa čistý príkon v µSv/h pri kontakte zo štandardných meraní. Rôzne modely detektorov sa od seba líšia zhruba o 15\u00A0%. Vzorky a výchozy sa spolu neporovnávajú.</string>
     <string name="rh_limits_title">Čo vreckový detektor nevie</string>
     <string name="rh_limits_body">Neurčí ppm uránu ani tória — na to treba kalibračné bloky a veľký výchoz. Odhad izotopov je orientačný. Malá vzorka vždy ukáže menej než veľký kameň rovnakej kvality.</string>
     <string name="rh_safety_title">Bezpečnosť</string>

@@ -110,6 +110,7 @@ class AudioInputDevices(context: Context) {
         }
 
         /** Decides the tick route from the media output device types, most specific first. */
+        @android.annotation.SuppressLint("InlinedApi") // plain int comparisons; newer types never occur on older devices
         fun routeOf(outputTypes: List<Int>): TickOutputRoute {
             val other = setOf(
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,

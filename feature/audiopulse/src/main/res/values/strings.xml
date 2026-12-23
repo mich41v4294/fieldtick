@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ap_title">Audio input</string>
+    <string name="ap_subtitle">Count clicks and pulses from a cable or the microphone</string>
+
+    <string name="ap_perm_title">Microphone access needed</string>
+    <string name="ap_perm_body">FieldTick listens to the audio input only while you count from it. Nothing is recorded or sent anywhere.</string>
+    <string name="ap_perm_denied_body">Microphone access was denied. Allow it in the system settings to use the audio input.</string>
+    <string name="ap_perm_allow">Allow microphone</string>
+
+    <string name="ap_feedback_mute_title">Ticks will be muted while counting</string>
+    <string name="ap_feedback_mute_body">The phone speaker plays FieldTick\'s ticks and the microphone would count them again. Use earbuds to keep hearing ticks.</string>
+    <string name="ap_feedback_warn_title">Headphones on the same adapter</string>
+    <string name="ap_feedback_warn_body">Ticks on wired headphones can leak into the input. FieldTick ignores its own echoes, but Bluetooth earbuds are safer.</string>
+    <string name="ap_feedback_detected_title">FieldTick hears its own ticks</string>
+    <string name="ap_feedback_detected_body">Echoes of the ticks reach the input. They are ignored, but mute the ticks or use earbuds for best accuracy.</string>
+    <string name="ap_tick_settings">Sound settings</string>
+    <string name="ap_silent_title">No signal</string>
+    <string name="ap_silent_body">The input delivers silence. Check the microphone toggle in quick settings, the cable and the adapter.</string>
+    <string name="ap_clipping">Input is clipping: lower the level (attenuator) or move the phone away from the speaker.</string>
+
+    <string name="ap_input_header">Input</string>
+    <string name="ap_input_footer">Phones without a headphone jack need a USB-C audio adapter with a microphone input (4-pole TRRS).</string>
+    <string name="ap_input_none">No input found</string>
+    <string name="ap_kind_builtin">Built-in microphone</string>
+    <string name="ap_kind_usb">USB-C adapter</string>
+    <string name="ap_kind_usb_interface">USB audio interface</string>
+    <string name="ap_kind_wired">Headset jack</string>
+    <string name="ap_kind_line">Line input</string>
+    <string name="ap_rates">%1$s</string>
+
+    <string name="ap_mode_header">What is connected</string>
+    <string name="ap_mode">Mode</string>
+    <string name="ap_mode_wired">Pulses</string>
+    <string name="ap_mode_acoustic">Microphone</string>
+    <string name="ap_mode_pha">Spectrum</string>
+    <string name="ap_mode_wired_summary">A counter\'s pulse or earphone output through a cable. Most accurate.</string>
+    <string name="ap_mode_acoustic_summary">The phone listens to a counter\'s clicks. Quiet places only; clicks merge above about 15 per second.</string>
+    <string name="ap_mode_pha_summary">Scintillator with a preamplifier into a line input: counts and a pulse-height spectrum.</string>
+
+    <string name="ap_live_header">Live</string>
+    <string name="ap_live_start">Listen</string>
+    <string name="ap_live_stop">Stop</string>
+    <string name="ap_live_idle">Tap Listen to see the signal and set the threshold.</string>
+    <string name="ap_live_threshold">threshold</string>
+    <string name="ap_live_last_pulse">last pulse</string>
+    <string name="ap_live_waveform_cd">Input waveform with the threshold line</string>
+    <string name="ap_live_level">Level %1$s dBFS (peak %2$s)</string>
+    <string name="ap_live_cps">%1$s cps</string>
+    <string name="ap_live_err">± %1$s %% (1σ, this second)</string>
+    <string name="ap_live_rate_none">– cps</string>
+    <string name="ap_live_rate_hz">%1$d Hz</string>
+
+    <string name="ap_detection_header">Detection</string>
+    <string name="ap_polarity">Pulse polarity</string>
+    <string name="ap_polarity_auto">Auto</string>
+    <string name="ap_polarity_pos">Positive</string>
+    <string name="ap_polarity_neg">Negative</string>
+    <string name="ap_polarity_learned">Detected: %1$s</string>
+    <string name="ap_threshold">Threshold</string>
+    <string name="ap_threshold_sigma">%1$s σ</string>
+    <string name="ap_threshold_summary">Multiples of the input noise. Higher ignores more noise but may miss weak pulses.</string>
+    <string name="ap_threshold_fixed">Calibrated threshold</string>
+    <string name="ap_threshold_fixed_value">%1$s dBFS</string>
+    <string name="ap_threshold_adaptive">Use adaptive</string>
+    <string name="ap_calibrate">Calibrate threshold</string>
+    <string name="ap_calibrate_summary">Listens to the background for 30 s and puts the threshold between the noise and the pulses.</string>
+    <string name="ap_calibrate_running">Listening to the background… %1$d %%</string>
+    <string name="ap_cancel">Cancel</string>
+    <string name="ap_apply">Use it</string>
+    <string name="ap_cal_threshold">Proposed threshold: %1$s dBFS</string>
+    <string name="ap_cal_good_title">Pulses stand clear of the noise</string>
+    <string name="ap_cal_good_body">%1$d pulses heard, %2$s dB above the proposed threshold.</string>
+    <string name="ap_cal_no_pulses_title">No pulses heard</string>
+    <string name="ap_cal_no_pulses_body">The threshold is set just above the noise. Check the cable and the counter\'s volume, or listen longer.</string>
+    <string name="ap_cal_noisy_title">Noise as loud as the pulses</string>
+    <string name="ap_cal_noisy_body">Hum or interference reaches the pulse level. Try another adapter, unplug the charger, or use the pulse output instead of the speaker.</string>
+    <string name="ap_cal_clipping_title">The input clips</string>
+    <string name="ap_cal_clipping_body">Pulses are too strong for the input. Add an attenuator (for example 10 kΩ in series, 1 kΩ to ground).</string>
+    <string name="ap_cal_silent_title">Silence</string>
+    <string name="ap_cal_silent_body">No signal at all. Is the microphone blocked in quick settings, or the wrong input picked?</string>
+
+    <string name="ap_conversion_header">Conversion to dose rate</string>
+    <string name="ap_conversion_footer">Geiger tubes respond differently to different energies. These factors are for Cs-137, so the dose rate is an estimate and is labelled as one.</string>
+    <string name="ap_tube_custom">Custom factor</string>
+    <string name="ap_tube_factor">%1$s CPM per µSv/h</string>
+
+    <string name="ap_pha_header">Spectrum and energy calibration</string>
+    <string name="ap_pha_empty">The spectrum fills while you listen.</string>
+    <string name="ap_pha_cd">Pulse-height spectrum</string>
+    <string name="ap_pha_time">%1$s s, %2$s %% pile-up rejected</string>
+    <string name="ap_pha_peak">Peak %1$d: %2$s</string>
+    <string name="ap_pha_peak_value">channel %1$s → %2$s keV</string>
+    <string name="ap_pha_peak_unset">tap the peak in the spectrum</string>
+    <string name="ap_pha_result">E = %1$s + %2$s × channel keV</string>
+    <string name="ap_pha_reset">Clear spectrum</string>
+
+    <string name="ap_safety">Counts from an audio input are only as good as the counter and the cable. This is not a substitute for a calibrated dosimeter.</string>
+</resources>

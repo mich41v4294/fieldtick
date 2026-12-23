@@ -212,7 +212,7 @@ class AtomConnection(
                 )),
                 DiagnosticSection(DiagnosticSectionId.HARDWARE, listOfNotNull(
                     model.sensor?.let { DiagnosticEntry(DiagnosticKeys.HW_SENSOR, "Sensor", it) },
-                    DiagnosticEntry(DiagnosticKeys.HW_SENSITIVITY, "Sensitivity", "%.2f".format(model.cpsPerMicroSvH), unit = "cps per µSv/h", note = model.source),
+                    DiagnosticEntry(DiagnosticKeys.HW_SENSITIVITY, "Sensitivity", "%.2f".format(java.util.Locale.ROOT, model.cpsPerMicroSvH), unit = "cps per µSv/h", note = model.source),
                 )),
                 DiagnosticSection(DiagnosticSectionId.LIVE, listOfNotNull(
                     f?.let { DiagnosticEntry(DiagnosticKeys.LIVE_TEMPERATURE, "Temperature", "${it.temperatureC}", unit = "°C") },

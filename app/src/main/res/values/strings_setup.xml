@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detector screen, connect sheet, diagnostics and setup (app module: ft_setup_ prefix is mandatory). -->
+
+    <!-- Common -->
+    <string name="ft_setup_action_settings">Settings</string>
+    <string name="ft_setup_back">Back</string>
+    <string name="ft_setup_ok">OK</string>
+    <string name="ft_setup_failed">Didn\'t work: %1$s</string>
+    <string name="ft_setup_error_unknown">unknown error</string>
+    <string name="ft_setup_no_app">No app on this phone can open this</string>
+
+    <!-- Permission gate -->
+    <string name="ft_setup_gate_bt_denied">FieldTick needs the Nearby devices permission to find and connect to the detector.</string>
+    <string name="ft_setup_gate_bt_denied_forever">The Nearby devices permission is off. Allow it in the app settings.</string>
+    <string name="ft_setup_gate_bt_off">Bluetooth is off. Turn it on to connect the detector.</string>
+    <string name="ft_setup_gate_no_location">No location permission: the survey runs without a GPS track and find positions.</string>
+    <string name="ft_setup_scan_failed">Search failed (%1$s)</string>
+
+    <!-- Detector screen -->
+    <string name="ft_setup_dev_simulator_name">Simulator</string>
+    <string name="ft_setup_dev_unknown_value" translatable="false">—</string>
+    <string name="ft_setup_dev_locator_sent">Locator beep sent. Listen for the detector.</string>
+    <string name="ft_setup_dev_time_synced">Detector clock synchronised</string>
+    <string name="ft_setup_dev_dose_reset">Detector dose counter reset</string>
+    <string name="ft_setup_dev_spectrum_reset">Detector spectrum reset</string>
+    <string name="ft_setup_dev_settings_read">Detector settings read and backup alarms checked</string>
+    <string name="ft_setup_dev_read_needs_write">Reading the detector settings also writes its backup alarms. Turn on detector backup alarms in Alarm settings to allow it.</string>
+    <string name="ft_setup_dev_alarms_only_applied">Detector set to alarms only: clicks off, alarm beep and vibration on</string>
+    <string name="ft_setup_dev_brightness_set">Display brightness set to %1$d</string>
+    <string name="ft_setup_dev_display_off_set">Display turns off after %1$d s</string>
+    <string name="ft_setup_dev_sound_on">Detector sound on</string>
+    <string name="ft_setup_dev_sound_off">Detector sound off</string>
+    <string name="ft_setup_dev_vibration_on">Detector vibration on</string>
+    <string name="ft_setup_dev_vibration_off">Detector vibration off</string>
+    <string name="ft_setup_dev_released">Detector released. The official RadiaCode app can connect now.</string>
+    <string name="ft_setup_dev_reconnecting">Connecting to %1$s…</string>
+    <string name="ft_setup_dev_no_saved">No remembered detector. Search for one first.</string>
+    <string name="ft_setup_dev_forgotten">Detector forgotten</string>
+    <string name="ft_setup_dev_simulator_started">Simulator started</string>
+    <string name="ft_setup_dev_busy">Wait for the previous command to finish</string>
+    <string name="ft_setup_dev_associated">Paired with Android: the detector reconnects automatically when in range</string>
+    <string name="ft_setup_dev_not_associated">Not paired with Android; FieldTick connects directly</string>
+    <string name="ft_setup_dev_not_connected">Connect the detector first</string>
+
+    <!-- Connect sheet -->
+    <string name="ft_setup_connect_title">Connect a detector</string>
+    <string name="ft_setup_connect_subtitle">Switch the detector on and keep it near the phone. Close the official RadiaCode app first: the detector accepts one connection at a time.</string>
+    <string name="ft_setup_connect_remembered">Remembered detector</string>
+    <string name="ft_setup_connect_connect">Connect</string>
+    <string name="ft_setup_connect_connected">Connected</string>
+    <string name="ft_setup_connect_in_use">In use</string>
+    <string name="ft_setup_connect_scanning">Searching for detectors…</string>
+    <string name="ft_setup_connect_found">Nearby detectors</string>
+    <string name="ft_setup_connect_none">No detector found. Is it switched on, with Bluetooth enabled, and not connected to another phone?</string>
+    <string name="ft_setup_connect_search">Search</string>
+    <string name="ft_setup_connect_search_again">Search again</string>
+    <string name="ft_setup_connect_stop">Stop</string>
+    <string name="ft_setup_connect_simulator">Simulator</string>
+    <string name="ft_setup_connect_simulator_summary">A simulated RC-110 with made-up readings</string>
+    <string name="ft_setup_connect_rssi">%1$d dBm</string>
+    <string name="ft_setup_connect_permission_title">Allow Nearby devices</string>
+    <string name="ft_setup_connect_permission_body">FieldTick needs the Nearby devices permission to find your detector. Location is optional: without it the survey runs without a GPS track.</string>
+    <string name="ft_setup_connect_grant">Allow</string>
+    <string name="ft_setup_connect_cdm_note">When you pick a new detector, Android offers to pair it with FieldTick, so it reconnects automatically when it comes into range.</string>
+
+    <!-- Diagnostics -->
+    <string name="ft_setup_diag_copied">Log copied</string>
+    <string name="ft_setup_diag_cleared">Log cleared</string>
+    <string name="ft_setup_diag_capture_deleted">Capture deleted</string>
+    <string name="ft_setup_diag_capture_exported">Capture saved</string>
+    <string name="ft_setup_diag_bundle_ready">Debug bundle ready</string>
+    <string name="ft_setup_diag_share_bundle">Share debug bundle</string>
+    <string name="ft_setup_diag_share_capture">Share capture</string>
+    <string name="ft_setup_diag_debug_screen">Debug screen</string>
+    <string name="ft_setup_diag_sim_stopped">Simulator stopped</string>
+    <string name="ft_setup_debug_title">Debug</string>
+    <string name="ft_setup_debug_ping_ok">Watch answered in %1$d ms</string>
+    <string name="ft_setup_debug_ping_fail">The watch didn\'t answer. Is FieldTick installed on the watch?</string>
+
+    <!-- Setup checklist details -->
+    <string name="ft_setup_detail_bt_ok">Nearby devices allowed and Bluetooth on</string>
+    <string name="ft_setup_detail_bt_missing">Needed to find and connect to the detector</string>
+    <string name="ft_setup_detail_bt_off">Allowed, but Bluetooth is off</string>
+    <string name="ft_setup_detail_notif_ok">Alarms and the live reading can be shown</string>
+    <string name="ft_setup_detail_notif_missing">Without notifications, alarms and the live reading stay hidden</string>
+    <string name="ft_setup_detail_notif_disabled">Notifications for FieldTick are turned off</string>
+    <string name="ft_setup_detail_notif_alarm_channel">The Alarms notification category is turned off</string>
+    <string name="ft_setup_detail_loc_ok">Precise location allowed</string>
+    <string name="ft_setup_detail_loc_coarse">Only approximate location: the track and find positions will be imprecise</string>
+    <string name="ft_setup_detail_loc_missing">Optional. Without it the survey runs without a GPS track and find positions.</string>
+    <string name="ft_setup_detail_loc_off">Allowed, but location is turned off on the phone</string>
+    <string name="ft_setup_detail_battery_ok">FieldTick can keep running with the screen off</string>
+    <string name="ft_setup_detail_battery_missing">Battery optimisation can pause the survey with the screen off</string>
+    <string name="ft_setup_detail_live_ok">The reading can show as a Live Update chip in the status bar</string>
+    <string name="ft_setup_detail_live_off">Live Updates are off: the reading stays in the normal notification</string>
+    <string name="ft_setup_detail_live_unsupported">Needs Android 16 or newer; the ongoing notification is used instead</string>
+    <string name="ft_setup_detail_watch_fullscreen">Can\'t be checked from the phone. On the watch, allow full-screen alarms for FieldTick so alarms appear over the watch face.</string>
+    <string name="ft_setup_detail_watch_ok">The watch app answers</string>
+    <string name="ft_setup_detail_watch_none">No watch connected. Pair a watch to get alarms on your wrist.</string>
+    <string name="ft_setup_detail_watch_unreachable">The watch app doesn\'t answer. Install FieldTick on the watch and open it once.</string>
+    <string name="ft_setup_detail_tts_ok">A Czech or Slovak voice is installed</string>
+    <string name="ft_setup_detail_tts_missing">No Czech or Slovak voice, so announcements are in English. RHVoice adds Czech and Slovak.</string>
+    <string name="ft_setup_detail_tts_checking">Checking the speech engine…</string>
+    <string name="ft_setup_detail_tts_failed">No speech engine works on this phone. Install one, for example RHVoice.</string>
+    <string name="ft_setup_watch_fs_title">Full-screen alarms on the watch</string>
+    <string name="ft_setup_watch_fs_body">On the watch, open Settings → Apps → FieldTick → Permissions and allow full-screen notifications (on some watches it is under Notifications). Then try a test alarm from Settings → Alarms.</string>
+
+    <!-- Onboarding: last step -->
+    <string name="ft_setup_ready_title">Ready to go</string>
+    <string name="ft_setup_ready_body">Connect your RadiaCode from the Live tab. No detector at hand? Try FieldTick with a simulated RC-110 first.</string>
+    <string name="ft_setup_ready_finish">Start using FieldTick</string>
+    <string name="ft_setup_ready_simulator">Try with simulator</string>
+    <string name="ft_setup_ready_sim_note">The simulator shows made-up readings. You can turn it off in Diagnostics.</string>
+</resources>

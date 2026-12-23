@@ -1,0 +1,187 @@
+package app.fieldtick.ui.settings
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.StringRes
+import app.fieldtick.audio.AnnouncerState
+import app.fieldtick.audio.Announcer
+import app.fieldtick.audio.AudioAlert
+import app.fieldtick.audio.TtsEngineInfo
+import app.fieldtick.data.FieldTickData
+import app.fieldtick.data.backup.BackupManifest
+import app.fieldtick.drive.DriveBackup
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.engine.android.AndroidAudioPort
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.SoundMode
+import app.fieldtick.session.Target
+import app.fieldtick.settings.OfflineMapsSummary
+import app.fieldtick.wearbridge.WearPaths
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.IOException
+import java.util.Locale
+
+/** A transient message for the snackbar, resolved from string resources by the route. */
+data class SettingsMessage(@param:StringRes val res: Int, val args: List<Any> = emptyList())
+
+/** The speech engine as Settings sees it (engines, languages, readiness). */
+interface TtsPort {
+    val state: StateFlow<AnnouncerState>
+    /** Installed engines; empty until the engine has bound. May block briefly (binder). */
+    fun engines(): List<TtsEngineInfo>
+    /** Locales the current engine has voice data for; empty until ready. */
+    fun availableLanguages(): Set<Locale>
+}
+
+/** Sound previews ("auditions") through the audio outputs. */
+interface AuditionPort {
+    fun playSoundMode(mode: SoundMode)
+    fun speakSample()
+    fun playAlert(alert: AudioAlert)
+    fun cancel()
+}
+
+/** What the Data Layer currently sees of the watch, without sending anything. */
+data class WatchProbeResult(
+    /** Connected (paired, in range) nodes, by display name. */
+    val connectedNodes: List<String> = emptyList(),
+    /** Reachable nodes advertising the FieldTick watch app capability. */
+    val appNodes: List<String> = emptyList(),
+    /** The Data Layer could not be queried (Play services missing / no permission). */
+    val unavailable: Boolean = false,
+)
+
+fun interface WatchProbe {
+    suspend fun probe(): WatchProbeResult
+}
+
+/** Local (SAF) backup export / import. */
+interface LocalBackupPort {
+    /** Writes a full backup ZIP to [uri]. */
+    suspend fun exportTo(uri: Uri): BackupManifest
+    /** Validates the ZIP at [uri] and stages it for restore on the next process start. */
+    suspend fun stageFrom(uri: Uri): BackupManifest
+}
+
+/**
+ * Everything [SettingsViewModel] needs, as plain values, flows and lambdas (tests build this by hand).
+ * Optional parts are null when the section doesn't use them, so e.g. the root list never creates the TTS engine.
+ */
+class SettingsDeps(
+    val settings: Flow<AppSettings>,
+    /** Persists the whole settings object. */
+    val persistSettings: suspend (AppSettings) -> Unit,
+    /** Long-lived scope for settings writes (an edit made just before leaving the screen still lands). */
+    val writeScope: CoroutineScope,
+    val survey: StateFlow<SurveyState>,
+    /** Selected TTS engine package (null = system default). */
+    val ttsEngine: Flow<String?> = emptyFlow(),
+    val saveTtsEngine: suspend (String?) -> Unit = {},
+    /** Created on first use, on the main thread (binds the TTS engine). Null = section doesn't show speech. */
+    val tts: (() -> TtsPort)? = null,
+    /** Resolved off the main thread. Null = section doesn't show backups. */
+    val drive: (suspend () -> DriveBackup)? = null,
+    val pingWatch: suspend () -> Long? = { null },
+    /** Null = section doesn't show the watch status. */
+    val watchProbe: WatchProbe? = null,
+    val audition: AuditionPort? = null,
+    val localBackup: LocalBackupPort? = null,
+    /** Stops a running survey (before a restore restart). */
+    val stopSurvey: () -> Unit = {},
+    /** Number of missing runtime permissions the app can't work without. */
+    val missingPermissions: () -> Int = { 0 },
+    /** The remembered detector (reads warmed SharedPreferences; called off the main thread). */
+    val savedTarget: () -> Target? = { null },
+    val offlineMaps: Flow<OfflineMapsSummary?> = emptyFlow(),
+    val appVersion: String = "",
+    val canOpenRhVoice: Boolean = true,
+    /** String lookup for the few texts that end up inside [app.fieldtick.settings.SettingsUiState]. */
+    val strings: (Int) -> String = { "" },
+    val io: CoroutineDispatcher = Dispatchers.IO,
+)
+
+// ---------------------------------------------------------------------------------------------
+// Android implementations
+// ---------------------------------------------------------------------------------------------
+
+internal class AnnouncerTtsPort(private val announcer: Announcer) : TtsPort {
+    override val state: StateFlow<AnnouncerState> get() = announcer.state
+    override fun engines(): List<TtsEngineInfo> = runCatching { announcer.engines() }.getOrDefault(emptyList())
+    override fun availableLanguages(): Set<Locale> = runCatching { announcer.availableLanguages() }.getOrDefault(emptySet())
+}
+
+internal class AudioAuditions(private val audio: AndroidAudioPort) : AuditionPort {
+    override fun playSoundMode(mode: SoundMode) = audio.audition { demo, _ -> demo.playScenario(mode) }
+
+    override fun speakSample() = audio.audition { demo, _ -> demo.speakSampleReading(); null }
+
+    override fun playAlert(alert: AudioAlert) = audio.audition(holdMs = 9_000) { _, outputs ->
+        // Earcons only play inside a session (see AudioOutputs.onAlert); the audition stops it afterwards.
+        outputs.start()
+        outputs.onAlert(alert)
+        null
+    }
+
+    override fun cancel() = audio.cancelAudition()
+}
+
+internal class DataLayerWatchProbe(context: Context) : WatchProbe {
+    private val appContext = context.applicationContext
+
+    override suspend fun probe(): WatchProbeResult = try {
+        val connected = withTimeoutOrNull(TIMEOUT_MS) { Wearable.getNodeClient(appContext).connectedNodes.await() }
+        val capable = withTimeoutOrNull(TIMEOUT_MS) {
+            Wearable.getCapabilityClient(appContext)
+                .getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE).await().nodes
+        }
+        WatchProbeResult(
+            connectedNodes = connected.orEmpty().map { it.displayName },
+            appNodes = capable.orEmpty().map { it.displayName },
+            unavailable = connected == null && capable == null,
+        )
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        WatchProbeResult(unavailable = true)
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 3_000L
+    }
+}
+
+internal class SafLocalBackup(
+    context: Context,
+    private val data: suspend () -> FieldTickData,
+) : LocalBackupPort {
+    private val appContext = context.applicationContext
+
+    override suspend fun exportTo(uri: Uri): BackupManifest = withContext(Dispatchers.IO) {
+        val dir = File(appContext.cacheDir, "export").apply { mkdirs() }
+        val tmp = File(dir, "fieldtick-export-${System.nanoTime()}.zip")
+        try {
+            val archive = data().backupSource.createBackup(tmp)
+            val out = appContext.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open the chosen file")
+            out.use { o -> archive.file.inputStream().use { it.copyTo(o) } }
+            archive.manifest
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    override suspend fun stageFrom(uri: Uri): BackupManifest = withContext(Dispatchers.IO) {
+        val input = appContext.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open the chosen file")
+        input.use { data().backupSource.stageRestore(it) }
+    }
+}

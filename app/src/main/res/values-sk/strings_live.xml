@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_alarm_no_data">Žiadne dáta z detektora</string>
+    <string name="ft_alarm_connection_lost">Spojenie s detektorom stratené</string>
+    <string name="ft_alarm_dose_rate_notice">Príkon dávky nad úrovňou upozornenia</string>
+    <string name="ft_alarm_dose_rate_warning">Vysoký príkon dávky: vzdiaľte sa</string>
+    <string name="ft_alarm_dose_rate_danger">Nebezpečný príkon dávky: ihneď odíďte</string>
+    <string name="ft_alarm_relative_interesting">Zaujímavé: nad pozadím</string>
+    <string name="ft_alarm_relative_hot">Horúce miesto: ďaleko nad pozadím</string>
+    <string name="ft_alarm_hotspot">Významná anomália</string>
+    <string name="ft_alarm_session_dose">Dosiahnutý limit dávky prieskumu</string>
+    <string name="ft_alarm_detector_battery">Slabá batéria detektora</string>
+    <string name="ft_alarm_phone_battery">Slabá batéria telefónu</string>
+    <string name="ft_alarm_device_dose_rate">Alarm príkonu dávky detektora</string>
+    <string name="ft_alarm_device_dose">Alarm dávky detektora</string>
+    <string name="ft_alarm_device_count_rate">Alarm početnosti detektora</string>
+    <string name="ft_alarm_device_temperature">Alarm teploty detektora</string>
+    <string name="ft_alarm_device_battery">Alarm batérie detektora</string>
+    <string name="ft_alarm_detail_no_data">Nič neprišlo %1$d s</string>
+    <string name="ft_alarm_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
+    <string name="ft_alarm_detail_ratio">%1$s × pozadie</string>
+    <string name="ft_alarm_detail_sigma">%1$s nad pozadím</string>
+    <string name="ft_alarm_detail_session_dose">%1$s µSv za prieskum</string>
+    <string name="ft_alarm_detail_battery">zostáva %1$d %%</string>
+    <string name="ft_alarm_detail_temperature">%1$.0f °C</string>
+    <string name="ft_rock_rank">%1$d. z %2$d zmeraných kameňov</string>
+    <string name="ft_live_find_saved">Nález č. %1$d uložený</string>
+    <string name="ft_live_find_not_saved">Nález neuložený: zatiaľ žiadne dáta z detektora</string>
+    <string name="ft_live_rock_saved">Meranie kameňa uložené ako nález</string>
+    <string name="ft_live_rock_discarded">Meranie kameňa zahodené</string>
+    <string name="ft_live_error">Niečo sa pokazilo: %1$s</string>
+    <string name="ft_action_open">Otvoriť</string>
+    <string name="ft_detector_last_seen">Detektor (posledné dáta)</string>
+</resources>

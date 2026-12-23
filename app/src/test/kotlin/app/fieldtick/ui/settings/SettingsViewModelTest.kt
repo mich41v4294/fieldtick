@@ -1,0 +1,448 @@
+package app.fieldtick.ui.settings
+
+import android.app.Application
+import android.net.Uri
+import app.fieldtick.R
+import app.fieldtick.audio.AlertKind
+import app.fieldtick.audio.AnnouncerState
+import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.drive.DriveBackupInfo
+import app.fieldtick.drive.DriveBackupState
+import app.fieldtick.engine.DeviceInfo
+import app.fieldtick.engine.LinkInfo
+import app.fieldtick.engine.SurveyPhase
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.engine.WatchInfo
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.SoundMode
+import app.fieldtick.session.Target
+import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.WatchLinkStatus
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Locale
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class SettingsViewModelTest {
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val settings = MutableStateFlow(AppSettings())
+    private val survey = MutableStateFlow(SurveyState())
+    private val persisted = mutableListOf<AppSettings>()
+    private val messages = mutableListOf<SettingsMessage>()
+
+    @Before fun setUp() { Dispatchers.setMain(dispatcher) }
+    @After fun tearDown() { Dispatchers.resetMain() }
+
+    private fun strings(id: Int): String = when (id) {
+        R.string.ft_settings_google_account -> "Google account"
+        R.string.ft_settings_detector_simulator -> "Simulator"
+        R.string.ft_settings_tts_failed -> "TTS failed"
+        else -> "?"
+    }
+
+    private fun TestScope.vm(
+        destination: SettingsDestination = SettingsDestination.ROOT,
+        settingsFlow: Flow<AppSettings> = settings,
+        persist: suspend (AppSettings) -> Unit = { s -> persisted += s; settings.value = s },
+        drive: FakeDrive? = null,
+        tts: FakeTts? = null,
+        ttsEngine: Flow<String?> = MutableStateFlow(null),
+        probe: WatchProbe? = null,
+        ping: suspend () -> Long? = { null },
+        audition: FakeAudition = FakeAudition(),
+        localBackup: FakeLocalBackup? = null,
+        missing: Int = 0,
+        saved: Target? = null,
+        stopSurvey: () -> Unit = {},
+    ): SettingsViewModel {
+        val vm = SettingsViewModel(
+            destination,
+            SettingsDeps(
+                settings = settingsFlow,
+                persistSettings = persist,
+                writeScope = CoroutineScope(dispatcher),
+                survey = survey,
+                ttsEngine = ttsEngine,
+                tts = tts?.let { t -> { t } },
+                drive = drive?.let { d -> { d } },
+                pingWatch = ping,
+                watchProbe = probe,
+                audition = audition,
+                localBackup = localBackup,
+                stopSurvey = stopSurvey,
+                missingPermissions = { missing },
+                savedTarget = { saved },
+                appVersion = "0.1.0",
+                strings = ::strings,
+                io = dispatcher,
+            ),
+        )
+        backgroundScope.launch { vm.state.collect {} }
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        return vm
+    }
+
+    private val SettingsViewModel.ui: SettingsUiState get() = state.value!!
+
+    // ---- settings ---------------------------------------------------------------------------
+
+    @Test fun stateIsNullUntilSettingsAreRead() = runTest(dispatcher) {
+        val source = MutableSharedFlow<AppSettings>(replay = 1)
+        val vm = vm(settingsFlow = source)
+        assertThat(vm.state.value).isNull()
+        source.emit(AppSettings())
+        assertThat(vm.state.value).isNotNull()
+        assertThat(vm.ui.appVersion).isEqualTo("0.1.0")
+    }
+
+    @Test fun rapidEditsAreShownImmediatelyAndNoneIsLost() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val vm = vm(persist = { s -> gate.await(); persisted += s; settings.value = s })
+        // Edit 1 is in flight (the store hasn't answered); edit 2 is built from what the screen shows.
+        val edit1 = vm.ui.settings.let { it.copy(display = it.display.copy(gloveMode = true)) }
+        vm.onSettingsChange(edit1)
+        assertThat(vm.ui.settings.display.gloveMode).isTrue()
+        val edit2 = vm.ui.settings.let { it.copy(audio = it.audio.copy(speechRate = 1.5f)) }
+        vm.onSettingsChange(edit2)
+        val edit3 = vm.ui.settings.let { it.copy(alarm = it.alarm.copy(doseRateNotice = 2.0)) }
+        vm.onSettingsChange(edit3)
+        assertThat(vm.ui.settings).isEqualTo(edit3)
+        gate.complete(Unit)
+
+        val last = persisted.last()
+        assertThat(last.display.gloveMode).isTrue()
+        assertThat(last.audio.speechRate).isEqualTo(1.5f)
+        assertThat(last.alarm.doseRateNotice).isEqualTo(2.0)
+        // Conflated: the middle edit may be skipped, but never written after a newer one.
+        assertThat(persisted.size).isAtMost(3)
+        assertThat(vm.ui.settings).isEqualTo(edit3)
+    }
+
+    @Test fun failedWriteFallsBackToStoreAndReports() = runTest(dispatcher) {
+        val vm = vm(persist = { throw java.io.IOException("disk full") })
+        vm.onSettingsChange(AppSettings().let { it.copy(display = it.display.copy(gloveMode = true)) })
+        assertThat(vm.ui.settings.display.gloveMode).isFalse()
+        assertThat(messages.map { it.res }).contains(R.string.ft_settings_msg_settings_save_failed)
+        assertThat(messages.last().args).containsExactly("disk full")
+    }
+
+    // ---- backup -----------------------------------------------------------------------------
+
+    @Test fun backupStatesMapAndKeepTheAccountWhileRunning() = runTest(dispatcher) {
+        val drive = FakeDrive(DriveBackupState.NotConfigured("no client id"))
+        val vm = vm(drive = drive)
+        assertThat(vm.ui.backup.driveConfigured).isFalse()
+        assertThat(vm.ui.backup.account).isNull()
+
+        drive.driveState.value = DriveBackupState.SignedOut()
+        assertThat(vm.ui.backup.driveConfigured).isTrue()
+        assertThat(vm.ui.backup.account).isNull()
+
+        drive.driveState.value = DriveBackupState.Idle(lastBackupAt = 1_000, lastBackupSize = 10, accountEmail = "me@example.com")
+        assertThat(vm.ui.backup.account).isEqualTo("me@example.com")
+        assertThat(vm.ui.backup.lastBackupWallMs).isEqualTo(1_000)
+        assertThat(vm.ui.backup.status).isEqualTo(BackupStatus.IDLE)
+        assertThat(vm.ui.backup.autoBackup).isTrue()
+
+        drive.driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, 0.5f)
+        assertThat(vm.ui.backup.status).isEqualTo(BackupStatus.RUNNING)
+        assertThat(vm.ui.backup.account).isEqualTo("me@example.com")
+        assertThat(vm.ui.backup.lastBackupWallMs).isEqualTo(1_000)
+
+        drive.driveState.value = DriveBackupState.Error("quota", retryable = true, accountEmail = null)
+        assertThat(vm.ui.backup.status).isEqualTo(BackupStatus.FAILED)
+        assertThat(vm.ui.backup.lastError).isEqualTo("quota")
+        assertThat(vm.ui.backup.account).isEqualTo("me@example.com")
+
+        drive.driveState.value = DriveBackupState.SignedOut("token expired")
+        assertThat(vm.ui.backup.account).isNull()
+        assertThat(vm.ui.backup.lastError).isEqualTo("token expired")
+    }
+
+    @Test fun connectedWithoutEmailUsesGenericAccountLabel() = runTest(dispatcher) {
+        val vm = vm(drive = FakeDrive(DriveBackupState.Idle(null, null, null)))
+        assertThat(vm.ui.backup.account).isEqualTo("Google account")
+    }
+
+    @Test fun backupSectionLoadsListOnConnectAndAfterABackup() = runTest(dispatcher) {
+        val drive = FakeDrive(DriveBackupState.SignedOut())
+        drive.list = Result.success(listOf(DriveBackupInfo("id1", "fieldtick-1.zip", 2048, 5_000, null, null, null, null, null, null)))
+        val vm = vm(destination = SettingsDestination.BACKUP, drive = drive)
+        assertThat(drive.listCalls).isEqualTo(0)
+
+        drive.driveState.value = DriveBackupState.Idle(null, null, "me@example.com")
+        assertThat(drive.listCalls).isEqualTo(1)
+        assertThat(vm.ui.backup.backups.single().id).isEqualTo("id1")
+        assertThat(vm.ui.backup.backups.single().sizeBytes).isEqualTo(2048)
+
+        drive.driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, null)
+        drive.driveState.value = DriveBackupState.Idle(9_000, 1, "me@example.com")
+        assertThat(drive.listCalls).isEqualTo(2)
+    }
+
+    @Test fun driveActions() = runTest(dispatcher) {
+        val drive = FakeDrive(DriveBackupState.Idle(null, null, "me@example.com"))
+        val vm = vm(destination = SettingsDestination.BACKUP, drive = drive)
+
+        vm.backupNow()
+        assertThat(drive.backupNowCalls).isEqualTo(1)
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_backup_scheduled)
+
+        vm.setAutoBackup(false)
+        assertThat(drive.schedule.value.periodicEnabled).isFalse()
+        assertThat(vm.ui.backup.autoBackup).isFalse()
+
+        vm.restoreBackup("id9")
+        assertThat(drive.restored).containsExactly("id9")
+        assertThat(vm.restartPending.value).isTrue()
+        vm.dismissRestart()
+        assertThat(vm.restartPending.value).isFalse()
+
+        drive.restoreResult = Result.failure(IllegalStateException("corrupt"))
+        vm.restoreBackup("id8")
+        assertThat(vm.restartPending.value).isFalse()
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_restore_failed)
+
+        assertThat(vm.driveSignInIntent()?.action).isEqualTo("test.SIGN_IN")
+        vm.onDriveSignInResult(android.content.Intent())
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_drive_connected)
+        drive.signInResult = Result.failure(Exception("x"))
+        vm.onDriveSignInResult(null)
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_drive_cancelled)
+
+        drive.configured = false
+        assertThat(vm.driveSignInIntent()).isNull()
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_drive_not_configured)
+
+        vm.disconnectDrive()
+        assertThat(drive.disconnected).isEqualTo(1)
+        assertThat(vm.ui.backup.account).isNull()
+        assertThat(vm.ui.backup.backups).isEmpty()
+    }
+
+    @Test fun localExportAndImport() = runTest(dispatcher) {
+        val local = FakeLocalBackup()
+        val vm = vm(destination = SettingsDestination.BACKUP, localBackup = local)
+        val uri = Uri.parse("content://docs/backup.zip")
+        vm.exportLocal(uri)
+        assertThat(local.exported).containsExactly(uri)
+        assertThat(messages.last()).isEqualTo(SettingsMessage(R.string.ft_settings_msg_export_done, listOf(3, 7)))
+        assertThat(vm.ui.backup.localBusy).isFalse()
+
+        vm.importLocal(uri)
+        assertThat(local.staged).containsExactly(uri)
+        assertThat(vm.restartPending.value).isTrue()
+
+        vm.dismissRestart()
+        local.failure = app.fieldtick.data.backup.BackupException("Not a FieldTick backup (no manifest)")
+        vm.importLocal(uri)
+        assertThat(vm.restartPending.value).isFalse()
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_import_failed)
+        assertThat(messages.last().args).containsExactly("Not a FieldTick backup (no manifest)")
+    }
+
+    @Test fun restartStopsARunningSurvey() = runTest(dispatcher) {
+        var stops = 0
+        val vm = vm(stopSurvey = { stops++ })
+        vm.prepareRestart()
+        assertThat(stops).isEqualTo(0)
+        survey.value = SurveyState(phase = SurveyPhase.RUNNING)
+        vm.prepareRestart()
+        assertThat(stops).isEqualTo(1)
+    }
+
+    // ---- watch ------------------------------------------------------------------------------
+
+    @Test fun watchStatusFromProbeAndPing() = runTest(dispatcher) {
+        var probeResult = WatchProbeResult()
+        val pingGate = CompletableDeferred<Long?>()
+        val vm = vm(destination = SettingsDestination.WATCH, probe = { probeResult }, ping = { pingGate.await() })
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.NO_WATCH)
+
+        probeResult = WatchProbeResult(connectedNodes = listOf("Example Watch"))
+        vm.refreshOnResume()
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.APP_NOT_INSTALLED)
+        assertThat(vm.ui.watch.watchName).isEqualTo("Example Watch")
+
+        probeResult = WatchProbeResult(connectedNodes = listOf("Example Watch"), appNodes = listOf("Example Watch"))
+        vm.refreshOnResume()
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.CONNECTED)
+
+        vm.pingWatch()
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.PINGING)
+        pingGate.complete(null)
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.UNREACHABLE)
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_ping_failed)
+    }
+
+    @Test fun successfulPingShowsRoundTrip() = runTest(dispatcher) {
+        val vm = vm(destination = SettingsDestination.WATCH, probe = { WatchProbeResult(listOf("W"), listOf("W")) }, ping = { 42L })
+        vm.pingWatch()
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.CONNECTED)
+        assertThat(vm.ui.watch.lastPingRttMs).isEqualTo(42L)
+        assertThat(messages.last()).isEqualTo(SettingsMessage(R.string.ft_settings_msg_ping_ok, listOf(42L)))
+    }
+
+    @Test fun dataLayerUnavailable() = runTest(dispatcher) {
+        val vm = vm(probe = { WatchProbeResult(unavailable = true) })
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.UNAVAILABLE)
+    }
+
+    @Test fun liveFramesMeanConnected() = runTest(dispatcher) {
+        val vm = vm(probe = { WatchProbeResult() })
+        val watch = WatchInfo(nodes = listOf("W"), reachable = true, lastDeliveredWallMs = 7, framesSent = 12)
+        survey.value = SurveyState(phase = SurveyPhase.RUNNING, watch = watch)
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.CONNECTED)
+        assertThat(vm.ui.watch.framesSent).isEqualTo(12)
+        assertThat(vm.ui.watch.lastSeenWallMs).isEqualTo(7)
+
+        // After the survey stops nothing refreshes WatchInfo: don't trust its stale "reachable".
+        survey.value = SurveyState(phase = SurveyPhase.IDLE, watch = watch)
+        assertThat(vm.ui.watch.status).isEqualTo(WatchLinkStatus.NO_WATCH)
+    }
+
+    @Test fun requestedLanguageThatFellBackIsNotAvailable() = runTest(dispatcher) {
+        val tts = FakeTts().apply { voices = setOf(Locale.US, Locale.forLanguageTag("cs-CZ")) }
+        val vm = vm(destination = SettingsDestination.SOUND, tts = tts)
+        tts.state.value = AnnouncerState(ready = true, requestedLanguageTag = "cs-CZ", languageFallback = true)
+        assertThat(vm.ui.tts.languages.first { it.tag == "cs-CZ" }.available).isFalse()
+        assertThat(vm.ui.tts.czechOrSlovakAvailable).isFalse()
+        assertThat(vm.ui.tts.effectiveLanguage).isEqualTo(displayName("en"))
+    }
+
+    // ---- sound ------------------------------------------------------------------------------
+
+    @Test fun auditionsAreRefusedDuringASurvey() = runTest(dispatcher) {
+        val audition = FakeAudition()
+        val vm = vm(destination = SettingsDestination.SOUND, audition = audition)
+        vm.auditionSound(SoundMode.VARIO)
+        vm.testVoice()
+        assertThat(audition.played).containsExactly(SoundMode.VARIO)
+        assertThat(audition.samples).isEqualTo(1)
+
+        survey.value = SurveyState(phase = SurveyPhase.RUNNING)
+        vm.auditionSound(SoundMode.GEIGER)
+        vm.testVoice()
+        vm.testAlarm(AlarmLevel.WARNING, AppSettings().alarm)
+        assertThat(audition.played).containsExactly(SoundMode.VARIO)
+        assertThat(audition.samples).isEqualTo(1)
+        assertThat(audition.alerts).isEmpty()
+        assertThat(messages.map { it.res }.distinct()).containsExactly(R.string.ft_settings_msg_stop_survey_to_audition)
+    }
+
+    @Test fun testAlarmUsesTheUsersThresholds() = runTest(dispatcher) {
+        val audition = FakeAudition()
+        val vm = vm(destination = SettingsDestination.ALARMS, audition = audition)
+        val alarm = AppSettings().alarm.copy(doseRateNotice = 0.5, doseRateWarning = 5.0, doseRateDanger = 50.0)
+        vm.testAlarm(AlarmLevel.NOTICE, alarm)
+        vm.testAlarm(AlarmLevel.DANGER, alarm)
+        vm.testAlarm(AlarmLevel.CONNECTION_LOST, alarm)
+        assertThat(audition.alerts.map { it.doseRateMicroSvH }).containsExactly(0.5, 50.0, null).inOrder()
+        assertThat(audition.alerts.last().kind).isEqualTo(AlertKind.CONNECTION_LOST)
+    }
+
+    @Test fun ttsListsAppearOnceTheEngineBinds() = runTest(dispatcher) {
+        val tts = FakeTts()
+        val engine = MutableStateFlow<String?>(null)
+        val vm = vm(destination = SettingsDestination.SOUND, tts = tts, ttsEngine = engine)
+        assertThat(vm.ui.tts.ready).isFalse()
+        assertThat(vm.ui.tts.engines).isEmpty()
+        assertThat(vm.ui.tts.languages).isEmpty()
+
+        tts.state.value = AnnouncerState(ready = true, enginePackage = "org.grapheneos.tts")
+        assertThat(vm.ui.tts.ready).isTrue()
+        assertThat(vm.ui.tts.engines.single().label).isEqualTo("GrapheneOS Speech")
+        assertThat(vm.ui.tts.languages.map { it.tag }).containsExactly("cs-CZ", "sk-SK", "en-US").inOrder()
+        assertThat(vm.ui.tts.languages.first { it.tag == "en-US" }.available).isTrue()
+        assertThat(vm.ui.tts.czechOrSlovakAvailable).isFalse()
+
+        // Install RHVoice, switch to it: lists are re-queried after the rebind.
+        tts.engineList = tts.engineList + app.fieldtick.audio.TtsEngineInfo("com.github.olga_yakovleva.rhvoice.android", "RHVoice", false)
+        tts.voices = setOf(Locale.US, Locale.forLanguageTag("cs-CZ"))
+        engine.value = "com.github.olga_yakovleva.rhvoice.android"
+        tts.state.value = AnnouncerState(ready = false, enginePackage = "com.github.olga_yakovleva.rhvoice.android")
+        tts.state.value = AnnouncerState(ready = true, enginePackage = "com.github.olga_yakovleva.rhvoice.android", resolvedLanguage = SpeechLanguage.CS)
+        assertThat(vm.ui.tts.selectedEngine).isEqualTo("com.github.olga_yakovleva.rhvoice.android")
+        assertThat(vm.ui.tts.engines).hasSize(2)
+        assertThat(vm.ui.tts.czechOrSlovakAvailable).isTrue()
+        assertThat(vm.currentTtsEnginePackage(null)).isEqualTo("org.grapheneos.tts")
+        assertThat(vm.currentTtsEnginePackage("x")).isEqualTo("x")
+    }
+
+    @Test fun ttsFailureIsReported() = runTest(dispatcher) {
+        val tts = FakeTts().apply { state.value = AnnouncerState(failed = true) }
+        val vm = vm(destination = SettingsDestination.SOUND, tts = tts)
+        assertThat(vm.ui.tts.error).isEqualTo("TTS failed")
+    }
+
+    @Test fun selectingAnEngineIsPersisted() = runTest(dispatcher) {
+        var saved: String? = "none"
+        val vm = SettingsViewModel(
+            SettingsDestination.SOUND,
+            SettingsDeps(settings, { }, CoroutineScope(dispatcher), survey, saveTtsEngine = { saved = it }, io = dispatcher),
+        )
+        vm.selectTtsEngine("com.github.olga_yakovleva.rhvoice.android")
+        assertThat(saved).isEqualTo("com.github.olga_yakovleva.rhvoice.android")
+        vm.selectTtsEngine(null)
+        assertThat(saved).isNull()
+    }
+
+    // ---- root -------------------------------------------------------------------------------
+
+    @Test fun detectorSummaryAndSetupIssues() = runTest(dispatcher) {
+        val vm = vm(missing = 2, saved = Target.Ble("AA:BB", "RC-110 #1234"))
+        assertThat(vm.ui.setupIssues).isEqualTo(2)
+        assertThat(vm.ui.detectorSummary?.model).isEqualTo("RC-110 #1234")
+        assertThat(vm.ui.detectorSummary?.link).isEqualTo(LinkState.DISCONNECTED)
+
+        survey.value = SurveyState(
+            phase = SurveyPhase.RUNNING,
+            link = LinkInfo(state = LinkState.CONNECTED),
+            device = DeviceInfo(serial = "RC-110-0042", model = "RC-110", firmware = "4.15", firmwareBuild = "1", cpsPerMicroSvH = 77.0, batteryPct = 81),
+        )
+        val d = vm.ui.detectorSummary!!
+        assertThat(d.model).isEqualTo("RC-110")
+        assertThat(d.serial).isEqualTo("RC-110-0042")
+        assertThat(d.batteryPct).isEqualTo(81)
+        assertThat(d.link).isEqualTo(LinkState.CONNECTED)
+    }
+
+    @Test fun simulatorTargetIsLabelled() = runTest(dispatcher) {
+        val vm = vm(saved = Target.Simulator)
+        assertThat(vm.ui.detectorSummary?.model).isEqualTo("Simulator")
+    }
+
+    @Test fun clearingTheViewModelCancelsItsAudition() = runTest(dispatcher) {
+        val audition = FakeAudition()
+        val store = androidx.lifecycle.ViewModelStore()
+        val vm = vm(destination = SettingsDestination.SOUND, audition = audition)
+        store.put("vm", vm)
+        vm.auditionSound(SoundMode.MIXED)
+        store.clear()
+        assertThat(audition.cancels).isEqualTo(1)
+    }
+}

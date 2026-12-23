@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings integration (app module). The ft_settings_ prefix keeps these from overriding :feature:settings. -->
+
+    <!-- Texts placed inside the settings state -->
+    <string name="ft_settings_tts_failed">The speech engine did not start. Pick another engine or check the system text-to-speech settings.</string>
+    <string name="ft_settings_detector_simulator">Simulator</string>
+    <string name="ft_settings_google_account">Google account</string>
+
+    <!-- Snackbar messages -->
+    <string name="ft_settings_msg_stop_survey_to_audition">Stop the survey first: demo sounds would mix with the live audio.</string>
+    <string name="ft_settings_msg_settings_save_failed">Could not save the settings: %1$s</string>
+    <string name="ft_settings_msg_ping_ok">The watch answered in %1$d ms</string>
+    <string name="ft_settings_msg_ping_failed">The watch did not answer</string>
+    <string name="ft_settings_msg_no_app">No app on this phone can open this</string>
+    <string name="ft_settings_msg_app_not_installed">That app is not installed on this phone</string>
+    <string name="ft_settings_msg_drive_not_configured">Google Drive backup is not set up in this build</string>
+    <string name="ft_settings_msg_drive_loading">Google Drive is still starting, try again in a moment</string>
+    <string name="ft_settings_msg_drive_connected">Connected to Google Drive</string>
+    <string name="ft_settings_msg_drive_cancelled">Sign-in cancelled</string>
+    <string name="ft_settings_msg_drive_connect_failed">Could not connect to Google Drive: %1$s</string>
+    <string name="ft_settings_msg_drive_disconnected">Disconnected from Google Drive. Your backups stay on Drive.</string>
+    <string name="ft_settings_msg_backup_scheduled">Backup started. It continues in the background.</string>
+    <string name="ft_settings_msg_backup_failed">Backup failed: %1$s</string>
+    <string name="ft_settings_msg_list_failed">Could not load the backups: %1$s</string>
+    <string name="ft_settings_msg_restore_failed">Restore failed: %1$s</string>
+    <string name="ft_settings_msg_schedule_failed">Could not change automatic backups: %1$s</string>
+    <string name="ft_settings_msg_export_done">Backup saved: %1$d sessions, %2$d finds</string>
+    <string name="ft_settings_msg_export_failed">Export failed: %1$s</string>
+    <string name="ft_settings_msg_import_failed">Import failed: %1$s</string>
+
+    <!-- Restart after a restore -->
+    <string name="ft_settings_restart_title">Restore ready</string>
+    <string name="ft_settings_restart_body">The backup is checked and unpacked. FieldTick has to restart to switch to it; a running survey stops. If you choose Later, it is applied the next time the app starts.</string>
+    <string name="ft_settings_restart_now">Restart now</string>
+    <string name="ft_settings_restart_later">Later</string>
+
+    <!-- Installing the watch app -->
+    <string name="ft_settings_watch_install_title">Install FieldTick on the watch</string>
+    <string name="ft_settings_watch_install_body">FieldTick is not on Google Play, so the watch app is installed from a computer:\n\n1. On the watch, turn on Developer options → ADB debugging and Wireless debugging.\n2. Wireless debugging → Pair new device, then on the computer: adb pair &lt;IP&gt;:&lt;pairing port&gt; &lt;code&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (the port shown on the Wireless debugging screen)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nThe phone and watch apps must be signed with the same key, otherwise they cannot talk to each other.</string>
+    <string name="ft_settings_ok">OK</string>
+</resources>

@@ -32,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -323,14 +322,22 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
     val vm = mapViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val viewport by vm.viewport.collectAsStateWithLifecycle()
-    val manager = remember { OfflineMapManager.get(context.applicationContext) }
-    CompositionLocalProvider {
-        OfflineRegionsRoute(
-            manager = manager,
-            baseMap = state.baseMap,
-            visibleViewport = viewport,
-            onBack = onBack,
-            onShowOnMap = onShowOnMap,
-        )
+    // The map engine is native; if it can't load (unsupported ABI, tests) say so instead of crashing.
+    val manager = remember { runCatching { OfflineMapManager.get(context.applicationContext) }.getOrNull() }
+    if (manager == null) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.ft_map_offline_unavailable), style = MaterialTheme.typography.bodyLarge)
+                TextButton(onClick = onBack) { Text(stringResource(R.string.ft_action_back)) }
+            }
+        }
+        return
     }
+    OfflineRegionsRoute(
+        manager = manager,
+        baseMap = state.baseMap,
+        visibleViewport = viewport,
+        onBack = onBack,
+        onShowOnMap = onShowOnMap,
+    )
 }

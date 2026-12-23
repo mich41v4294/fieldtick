@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_tab_live">Naživo</string>
+    <string name="ft_tab_map">Mapa</string>
+    <string name="ft_tab_finds">Nálezy</string>
+    <string name="ft_tab_spectrum">Spektrum</string>
+    <string name="ft_tab_settings">Nastavenia</string>
+    <string name="ft_channel_live">Aktuálne meranie</string>
+    <string name="ft_channel_live_desc">Prebiehajúci prieskum s aktuálnym príkonom dávky</string>
+    <string name="ft_channel_alarm">Alarmy</string>
+    <string name="ft_channel_alarm_desc">Radiačné alarmy a výpadky spojenia</string>
+</resources>

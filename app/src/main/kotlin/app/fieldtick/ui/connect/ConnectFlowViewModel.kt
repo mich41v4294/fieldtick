@@ -1,0 +1,121 @@
+package app.fieldtick.ui.connect
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.fieldtick.FieldTickApp
+import app.fieldtick.ble.FoundDevice
+import app.fieldtick.engine.SurveyCommands
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.model.LinkState
+import app.fieldtick.prefs.UiPrefs
+import app.fieldtick.session.Target
+import app.fieldtick.settings.ScanUiState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the "Connect a detector" sheet shows. */
+data class ConnectUiState(
+    /** The remembered detector (one-tap reconnect); null = none. */
+    val remembered: Target.Ble? = null,
+    /** RSSI of [remembered] when the current scan saw it. */
+    val rememberedRssi: Int? = null,
+    val running: Boolean = false,
+    val runningTarget: Target? = null,
+    val link: LinkState = LinkState.DISCONNECTED,
+    /** Scan results without [remembered] (it has its own card). */
+    val scan: ScanUiState = ScanUiState(),
+    /** A scan ran (or runs) since the sheet opened: distinguishes "nothing found" from "not searched yet". */
+    val searched: Boolean = false,
+    val showSimulator: Boolean = false,
+) {
+    fun isCurrent(t: Target): Boolean = running && runningTarget == t
+}
+
+internal fun mapConnectUiState(s: SurveyState, saved: Target?, scan: ScanUiState, prefs: UiPrefs, searched: Boolean): ConnectUiState {
+    val remembered = saved as? Target.Ble
+    val seen = remembered?.let { r -> scan.devices.firstOrNull { it.address.equals(r.address, ignoreCase = true) } }
+    return ConnectUiState(
+        remembered = remembered,
+        rememberedRssi = seen?.rssiDbm,
+        running = s.isRunning,
+        runningTarget = s.target.takeIf { s.isRunning },
+        link = if (s.isRunning) s.link.state else LinkState.DISCONNECTED,
+        scan = scan.copy(devices = scan.devices.filterNot { it.address.equals(remembered?.address, ignoreCase = true) }),
+        searched = searched,
+        showSimulator = prefs.simulatorEnabled || prefs.developerMode || (s.isRunning && s.target == Target.Simulator),
+    )
+}
+
+/** State and actions of the connect sheet. Dialogs (permissions, CDM, battery) are launched by [ConnectFlowHost]. */
+class ConnectFlowViewModel(
+    survey: StateFlow<SurveyState>,
+    private val commands: SurveyCommands,
+    prefs: Flow<UiPrefs>,
+    private val memory: DetectorMemory,
+    text: TextResolver,
+    scanSource: () -> Flow<FoundDevice> = commands::scan,
+) : ViewModel() {
+    val scan = ScanController(scanSource, viewModelScope, describeError = { scanErrorText(text, it) })
+    private val saved = MutableStateFlow<Target?>(null)
+    private val searched = MutableStateFlow(false)
+
+    val state: StateFlow<ConnectUiState> = combine(survey, saved, scan.state, prefs, searched) { s, sv, sc, p, se ->
+        mapConnectUiState(s, sv, sc, p, se)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectUiState())
+
+    /** The sheet opened: reload the remembered detector. */
+    fun onOpen() {
+        searched.value = false
+        scan.setConnecting(null)
+        scan.clearError()
+        viewModelScope.launch { saved.value = memory.savedTarget() }
+    }
+
+    fun onClose() {
+        scan.stop()
+        scan.setConnecting(null)
+    }
+
+    fun startScan() {
+        searched.value = true
+        scan.start()
+    }
+
+    fun stopScan() = scan.stop()
+
+    fun prepareConnect(address: String): Target.Ble {
+        scan.stop()
+        scan.setConnecting(address)
+        return Target.Ble(address, scan.nameOf(address) ?: address)
+    }
+
+    fun cancelConnect() = scan.setConnecting(null)
+
+    fun connect(target: Target) {
+        scan.stop()
+        commands.start(target)
+        saved.value = target
+        scan.setConnecting(null)
+    }
+
+    override fun onCleared() {
+        scan.stop()
+    }
+
+    companion object {
+        fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val g = app.graph
+                ConnectFlowViewModel(g.state, g.commands, g.uiPrefs.prefs, AppDetectorMemory(app), TextResolver.of(app.resources))
+            }
+        }
+    }
+}

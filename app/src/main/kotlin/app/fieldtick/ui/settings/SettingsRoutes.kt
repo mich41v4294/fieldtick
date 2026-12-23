@@ -1,12 +1,57 @@
 package app.fieldtick.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.fieldtick.R
+import app.fieldtick.app
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.SoundMode
+import app.fieldtick.settings.AboutActions
+import app.fieldtick.settings.AboutUiState
+import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.settings.ui.AboutScreen
+import app.fieldtick.settings.ui.SettingsSection
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Settings root and sections (ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP).
@@ -20,11 +65,206 @@ fun SettingsRoute(
     onOpenOfflineMaps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Settings $destination") }
+    val context = LocalContext.current
+    val app = context.app
+    val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(app, destination))
+    val state by vm.state.collectAsStateWithLifecycle()
+    val restartPending by vm.restartPending.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showWatchInstall by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(vm) {
+        vm.messages.collect { m ->
+            val text = context.getString(m.res, *m.args.toTypedArray())
+            snackbar.showSnackbar(text)
+        }
+    }
+    LifecycleResumeEffect(vm) {
+        vm.refreshOnResume()
+        onPauseOrDispose { }
+    }
+
+    val signIn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> vm.onDriveSignInResult(r.data) }
+    val exportDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) vm.exportLocal(uri)
+    }
+    val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importLocal(uri)
+    }
+
+    val navigate by rememberUpdatedState(onNavigate)
+    val back by rememberUpdatedState(onBack)
+    val openMaps by rememberUpdatedState(onOpenOfflineMaps)
+    val current by rememberUpdatedState(state)
+
+    val actions = remember(vm, context) {
+        object : SettingsActions {
+            fun launch(intent: Intent) {
+                if (!context.startSafely(intent)) vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+            }
+
+            override fun onSettingsChange(settings: AppSettings) = vm.onSettingsChange(settings)
+            override fun onNavigate(destination: SettingsDestination) = navigate(destination)
+            override fun onBack() = back()
+
+            override fun onTestAlarm(level: AlarmLevel) = vm.testAlarm(level, (current?.settings ?: AppSettings()).alarm)
+            override fun onAuditionSound(mode: SoundMode) = vm.auditionSound(mode)
+            override fun onTestVoice() = vm.testVoice()
+            override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
+            override fun onOpenRhVoice() = launch(Intent(Intent.ACTION_VIEW, Uri.parse(SettingsViewModel.RHVOICE_URL)))
+            override fun onOpenSystemTtsSettings() {
+                if (!context.startSafely(Intent(TTS_SETTINGS_ACTION))) launch(Intent(Settings.ACTION_SETTINGS))
+            }
+
+            override fun onInstallTtsVoice(languageTag: String) {
+                val pkg = vm.currentTtsEnginePackage(current?.tts?.selectedEngine)
+                val install = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply { if (pkg != null) setPackage(pkg) }
+                // Engines that don't offer the install activity: the system TTS screen has the voice downloads.
+                if (!context.startSafely(install)) onOpenSystemTtsSettings()
+            }
+
+            override fun onPingWatch() = vm.pingWatch()
+            override fun onInstallWatchApp() {
+                showWatchInstall = true
+            }
+
+            override fun onOpenAppPermissions(packageName: String) {
+                val ok = context.startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                if (!ok) vm.showMessage(SettingsMessage(R.string.ft_settings_msg_app_not_installed))
+            }
+
+            override fun onOpenOfflineMaps() = openMaps()
+
+            override fun onDriveConnect() {
+                val intent = vm.driveSignInIntent() ?: return
+                try {
+                    signIn.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
+            }
+
+            override fun onDriveDisconnect() = vm.disconnectDrive()
+            override fun onBackupNow() = vm.backupNow()
+            override fun onRefreshBackups() = vm.refreshBackups()
+            override fun onRestoreBackup(id: String) = vm.restoreBackup(id)
+            override fun onAutoBackupChange(enabled: Boolean) = vm.setAutoBackup(enabled)
+
+            override fun onExportLocal() {
+                try {
+                    exportDoc.launch(exportFileName())
+                } catch (_: ActivityNotFoundException) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
+            }
+
+            override fun onImportLocal() {
+                try {
+                    importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                } catch (_: ActivityNotFoundException) {
+                    vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+                }
+            }
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        // Nothing until the stored settings are read: an edit made on defaults would overwrite them.
+        state?.let { s -> SettingsSection(destination, s, actions) }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+
+    if (restartPending) {
+        AlertDialog(
+            onDismissRequest = vm::dismissRestart,
+            title = { Text(stringResource(R.string.ft_settings_restart_title)) },
+            text = { Text(stringResource(R.string.ft_settings_restart_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.prepareRestart()
+                    scope.launch {
+                        delay(RESTART_GRACE_MS) // let a stopping survey close its session file
+                        restartProcess(context)
+                    }
+                }) { Text(stringResource(R.string.ft_settings_restart_now)) }
+            },
+            dismissButton = { TextButton(onClick = vm::dismissRestart) { Text(stringResource(R.string.ft_settings_restart_later)) } },
+        )
+    }
+
+    if (showWatchInstall) {
+        AlertDialog(
+            onDismissRequest = { showWatchInstall = false },
+            title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
+            text = {
+                Text(stringResource(R.string.ft_settings_watch_install_body), Modifier.verticalScroll(rememberScrollState()))
+            },
+            confirmButton = { TextButton(onClick = { showWatchInstall = false }) { Text(stringResource(R.string.ft_settings_ok)) } },
+        )
+    }
 }
 
 /** About screen. CONTRACT. */
 @Composable
 fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("About") }
+    val context = LocalContext.current
+    val state = remember(context) { aboutState(context) }
+    val back by rememberUpdatedState(onBack)
+    val safety by rememberUpdatedState(onOpenSafety)
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val actions = remember(context) {
+        object : AboutActions {
+            override fun onBack() = back()
+            override fun onOpenSafety() = safety()
+            override fun onOpenUrl(url: String) {
+                if (!context.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) {
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.ft_settings_msg_no_app)) }
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AboutScreen(state, actions)
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+}
+
+/** Version and build type of the installed app. */
+internal fun aboutState(context: Context): AboutUiState {
+    val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+    val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    return AboutUiState(
+        versionName = info?.versionName.orEmpty(),
+        versionCode = info?.longVersionCode ?: 0L,
+        buildType = if (debuggable) "debug" else "release",
+    )
+}
+
+private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
+private const val RESTART_GRACE_MS = 600L
+
+/** Starts [intent]; false if no activity handles it (or the start was refused). */
+internal fun Context.startSafely(intent: Intent): Boolean = try {
+    startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
+}
+
+private fun exportFileName(): String =
+    "fieldtick-backup-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(Date()) + ".zip"
+
+/**
+ * Restarts the app so a staged restore is applied before the database opens: relaunch the launcher
+ * activity in a fresh task, then end this process (the system starts a new one for the pending launch).
+ */
+internal fun restartProcess(context: Context) {
+    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    val component = launch?.component
+    if (component != null) context.startActivity(Intent.makeRestartActivityTask(component))
+    Runtime.getRuntime().exit(0)
 }

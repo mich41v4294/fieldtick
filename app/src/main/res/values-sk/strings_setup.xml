@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_setup_action_settings">Nastavenia</string>
+    <string name="ft_setup_back">Späť</string>
+    <string name="ft_setup_ok">OK</string>
+    <string name="ft_setup_failed">Nepodarilo sa: %1$s</string>
+    <string name="ft_setup_error_unknown">neznáma chyba</string>
+    <string name="ft_setup_no_app">V telefóne nie je aplikácia, ktorá by to otvorila</string>
+
+    <string name="ft_setup_gate_bt_denied">FieldTick potrebuje povolenie Zariadenia v okolí, aby našiel detektor a pripojil sa k nemu.</string>
+    <string name="ft_setup_gate_bt_denied_forever">Povolenie Zariadenia v okolí je vypnuté. Povoľte ho v nastaveniach aplikácie.</string>
+    <string name="ft_setup_gate_bt_off">Bluetooth je vypnutý. Zapnite ho, aby sa detektor mohol pripojiť.</string>
+    <string name="ft_setup_gate_no_location">Bez povolenia na polohu: meranie pobeží bez GPS stopy a bez polohy nálezov.</string>
+    <string name="ft_setup_scan_failed">Hľadanie zlyhalo (%1$s)</string>
+
+    <string name="ft_setup_dev_simulator_name">Simulátor</string>
+    <string name="ft_setup_dev_locator_sent">Pípnutie odoslané. Počúvajte, kde je detektor.</string>
+    <string name="ft_setup_dev_time_synced">Hodiny detektora sú synchronizované</string>
+    <string name="ft_setup_dev_dose_reset">Počítadlo dávky v detektore je vynulované</string>
+    <string name="ft_setup_dev_spectrum_reset">Spektrum v detektore je vynulované</string>
+    <string name="ft_setup_dev_settings_read">Nastavenia detektora načítané a záložné alarmy skontrolované</string>
+    <string name="ft_setup_dev_read_needs_write">Načítanie nastavení detektora zároveň zapisuje jeho záložné alarmy. Povoľte ich v nastaveniach alarmov (záložné alarmy v detektore).</string>
+    <string name="ft_setup_dev_alarms_only_applied">Detektor nastavený len na alarmy: cvakanie vypnuté, pípanie a vibrácie pri alarme zapnuté</string>
+    <string name="ft_setup_dev_brightness_set">Jas displeja nastavený na %1$d</string>
+    <string name="ft_setup_dev_display_off_set">Displej sa vypne po %1$d s</string>
+    <string name="ft_setup_dev_sound_on">Zvuk detektora zapnutý</string>
+    <string name="ft_setup_dev_sound_off">Zvuk detektora vypnutý</string>
+    <string name="ft_setup_dev_vibration_on">Vibrácie detektora zapnuté</string>
+    <string name="ft_setup_dev_vibration_off">Vibrácie detektora vypnuté</string>
+    <string name="ft_setup_dev_released">Detektor uvoľnený. Teraz sa k nemu môže pripojiť oficiálna aplikácia RadiaCode.</string>
+    <string name="ft_setup_dev_reconnecting">Pripája sa k %1$s…</string>
+    <string name="ft_setup_dev_no_saved">Žiadny zapamätaný detektor. Najprv nejaký vyhľadajte.</string>
+    <string name="ft_setup_dev_forgotten">Detektor zabudnutý</string>
+    <string name="ft_setup_dev_simulator_started">Simulátor spustený</string>
+    <string name="ft_setup_dev_busy">Počkajte, kým sa dokončí predchádzajúci príkaz</string>
+    <string name="ft_setup_dev_associated">Spárované s Androidom: detektor sa v dosahu pripojí automaticky</string>
+    <string name="ft_setup_dev_not_associated">Nespárované s Androidom; FieldTick sa pripája priamo</string>
+    <string name="ft_setup_dev_not_connected">Najprv pripojte detektor</string>
+
+    <string name="ft_setup_connect_title">Pripojiť detektor</string>
+    <string name="ft_setup_connect_subtitle">Zapnite detektor a držte ho pri telefóne. Najprv zatvorte oficiálnu aplikáciu RadiaCode: detektor prijíma len jedno pripojenie.</string>
+    <string name="ft_setup_connect_remembered">Zapamätaný detektor</string>
+    <string name="ft_setup_connect_connect">Pripojiť</string>
+    <string name="ft_setup_connect_connected">Pripojené</string>
+    <string name="ft_setup_connect_in_use">Používa sa</string>
+    <string name="ft_setup_connect_scanning">Hľadám detektory…</string>
+    <string name="ft_setup_connect_found">Detektory v okolí</string>
+    <string name="ft_setup_connect_none">Nenašiel sa žiadny detektor. Je zapnutý, má zapnutý Bluetooth a nie je pripojený k inému telefónu?</string>
+    <string name="ft_setup_connect_search">Hľadať</string>
+    <string name="ft_setup_connect_search_again">Hľadať znova</string>
+    <string name="ft_setup_connect_stop">Zastaviť</string>
+    <string name="ft_setup_connect_simulator">Simulátor</string>
+    <string name="ft_setup_connect_simulator_summary">Simulovaný RC-110 s vymyslenými hodnotami</string>
+    <string name="ft_setup_connect_rssi">%1$d dBm</string>
+    <string name="ft_setup_connect_permission_title">Povoľte Zariadenia v okolí</string>
+    <string name="ft_setup_connect_permission_body">FieldTick potrebuje povolenie Zariadenia v okolí, aby našiel váš detektor. Poloha je voliteľná: bez nej pobeží meranie bez GPS stopy.</string>
+    <string name="ft_setup_connect_grant">Povoliť</string>
+    <string name="ft_setup_connect_cdm_note">Keď vyberiete nový detektor, Android ponúkne jeho spárovanie s FieldTickom, aby sa v dosahu pripájal automaticky.</string>
+
+    <string name="ft_setup_diag_copied">Záznam skopírovaný</string>
+    <string name="ft_setup_diag_cleared">Záznam vymazaný</string>
+    <string name="ft_setup_diag_capture_deleted">Záznam dát zmazaný</string>
+    <string name="ft_setup_diag_capture_exported">Záznam dát uložený</string>
+    <string name="ft_setup_diag_bundle_ready">Ladiaci balík je pripravený</string>
+    <string name="ft_setup_diag_share_bundle">Zdieľať ladiaci balík</string>
+    <string name="ft_setup_diag_share_capture">Zdieľať záznam dát</string>
+    <string name="ft_setup_diag_debug_screen">Ladiaca obrazovka</string>
+    <string name="ft_setup_diag_sim_stopped">Simulátor zastavený</string>
+    <string name="ft_setup_debug_title">Ladenie</string>
+    <string name="ft_setup_debug_ping_ok">Hodinky odpovedali za %1$d ms</string>
+    <string name="ft_setup_debug_ping_fail">Hodinky neodpovedali. Je v nich FieldTick nainštalovaný?</string>
+
+    <string name="ft_setup_detail_bt_ok">Zariadenia v okolí povolené a Bluetooth zapnutý</string>
+    <string name="ft_setup_detail_bt_missing">Potrebné na nájdenie detektora a pripojenie k nemu</string>
+    <string name="ft_setup_detail_bt_off">Povolené, ale Bluetooth je vypnutý</string>
+    <string name="ft_setup_detail_notif_ok">Alarmy a aktuálna hodnota sa môžu zobraziť</string>
+    <string name="ft_setup_detail_notif_missing">Bez upozornení zostanú alarmy a aktuálna hodnota skryté</string>
+    <string name="ft_setup_detail_notif_disabled">Upozornenia FieldTicku sú vypnuté</string>
+    <string name="ft_setup_detail_notif_alarm_channel">Kategória upozornení Alarmy je vypnutá</string>
+    <string name="ft_setup_detail_loc_ok">Presná poloha povolená</string>
+    <string name="ft_setup_detail_loc_coarse">Len približná poloha: stopa a polohy nálezov budú nepresné</string>
+    <string name="ft_setup_detail_loc_missing">Voliteľné. Bez polohy pobeží meranie bez GPS stopy a bez polohy nálezov.</string>
+    <string name="ft_setup_detail_loc_off">Povolené, ale poloha je v telefóne vypnutá</string>
+    <string name="ft_setup_detail_battery_ok">FieldTick môže bežať aj so zhasnutou obrazovkou</string>
+    <string name="ft_setup_detail_battery_missing">Optimalizácia batérie môže meranie so zhasnutou obrazovkou pozastaviť</string>
+    <string name="ft_setup_detail_live_ok">Hodnota sa môže zobraziť ako živá aktualizácia v stavovom riadku</string>
+    <string name="ft_setup_detail_live_off">Živé aktualizácie sú vypnuté: hodnota zostane v bežnom upozornení</string>
+    <string name="ft_setup_detail_live_unsupported">Vyžaduje Android 16 alebo novší; namiesto toho sa použije trvalé upozornenie</string>
+    <string name="ft_setup_detail_watch_fullscreen">Z telefónu sa to nedá overiť. V hodinkách povoľte FieldTicku alarmy na celú obrazovku, aby sa zobrazili cez ciferník.</string>
+    <string name="ft_setup_detail_watch_ok">Aplikácia v hodinkách odpovedá</string>
+    <string name="ft_setup_detail_watch_none">Nie sú pripojené žiadne hodinky. Spárujte hodinky a alarmy budete mať na zápästí.</string>
+    <string name="ft_setup_detail_watch_unreachable">Aplikácia v hodinkách neodpovedá. Nainštalujte FieldTick do hodiniek a raz ho otvorte.</string>
+    <string name="ft_setup_detail_tts_ok">Český alebo slovenský hlas je nainštalovaný</string>
+    <string name="ft_setup_detail_tts_missing">Chýba český aj slovenský hlas, hlásenia budú po anglicky. Slovenčinu a češtinu pridá RHVoice.</string>
+    <string name="ft_setup_detail_tts_checking">Kontrolujem hlasový modul…</string>
+    <string name="ft_setup_detail_tts_failed">V telefóne nefunguje žiadny hlasový modul. Nainštalujte si nejaký, napríklad RHVoice.</string>
+    <string name="ft_setup_watch_fs_title">Alarmy na celú obrazovku v hodinkách</string>
+    <string name="ft_setup_watch_fs_body">V hodinkách otvorte Nastavenia → Aplikácie → FieldTick → Povolenia a povoľte upozornenia na celú obrazovku (pri niektorých hodinkách je to v časti Upozornenia). Potom vyskúšajte testovací alarm v Nastavenia → Alarmy.</string>
+
+    <string name="ft_setup_ready_title">Môžete vyraziť</string>
+    <string name="ft_setup_ready_body">RadiaCode pripojíte na karte Naživo. Nemáte detektor poruke? Vyskúšajte FieldTick najprv so simulovaným RC-110.</string>
+    <string name="ft_setup_ready_finish">Začať používať FieldTick</string>
+    <string name="ft_setup_ready_simulator">Vyskúšať so simulátorom</string>
+    <string name="ft_setup_ready_sim_note">Simulátor ukazuje vymyslené hodnoty. Vypnúť ho môžete v Diagnostike.</string>
+</resources>

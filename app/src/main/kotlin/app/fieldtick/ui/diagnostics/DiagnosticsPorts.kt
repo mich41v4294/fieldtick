@@ -1,0 +1,131 @@
+package app.fieldtick.ui.diagnostics
+
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import app.fieldtick.FieldTickApp
+import app.fieldtick.prefs.UiPrefs
+import app.fieldtick.prefs.UiPrefsStore
+import app.fieldtick.settings.CaptureFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** App-shell preferences, as a small interface (tests use an in-memory one). */
+interface UiPrefsAccess {
+    val prefs: Flow<UiPrefs>
+    suspend fun update(transform: (UiPrefs) -> UiPrefs)
+}
+
+fun UiPrefsStore.access(): UiPrefsAccess = object : UiPrefsAccess {
+    override val prefs: Flow<UiPrefs> get() = this@access.prefs
+    override suspend fun update(transform: (UiPrefs) -> UiPrefs) = this@access.update(transform)
+}
+
+/** Raw captures and the debug bundle. Every call does its own IO off the main thread. */
+interface DiagnosticsFiles {
+    suspend fun listCaptures(): List<CaptureFile>
+    suspend fun delete(name: String): Boolean
+
+    /** content:// Uri of a capture (FileProvider), for sharing. */
+    suspend fun shareUri(name: String): Uri
+
+    /** Copies a capture to a SAF document. */
+    suspend fun copyTo(name: String, target: Uri)
+
+    /** The settings as JSON (settings repository snapshot). */
+    suspend fun settingsSnapshot(): String
+
+    /** App, phone and OS details for the bundle. */
+    fun appInfo(): String
+
+    /**
+     * Writes a ZIP of [texts] (entry name → content) plus the [captureCount] newest captures (≤ [MAX_CAPTURE_BYTES]
+     * in total) to the shareable exports folder; returns its content Uri.
+     */
+    suspend fun writeBundle(texts: Map<String, String>, captureCount: Int = 3): Uri
+
+    companion object {
+        const val MAX_CAPTURE_BYTES = 20L * 1024 * 1024
+
+        /** Only plain file names from the capture listing (no paths). */
+        fun isSafeName(name: String): Boolean =
+            name.isNotBlank() && !name.contains('/') && !name.contains('\\') && name != "." && name != ".."
+    }
+}
+
+class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
+    private val dir: File? get() = app.graph.session.capturesDir
+
+    private fun file(name: String): File {
+        require(DiagnosticsFiles.isSafeName(name)) { "bad capture name" }
+        val d = dir ?: throw IllegalStateException("no captures folder")
+        return File(d, name)
+    }
+
+    override suspend fun listCaptures(): List<CaptureFile> = withContext(Dispatchers.IO) {
+        (dir?.listFiles()?.toList() ?: emptyList())
+            .filter { it.isFile }
+            .sortedByDescending { it.lastModified() }
+            .map { CaptureFile(it.name, it.length(), it.lastModified()) }
+    }
+
+    override suspend fun delete(name: String): Boolean = withContext(Dispatchers.IO) { file(name).delete() }
+
+    override suspend fun shareUri(name: String): Uri = withContext(Dispatchers.IO) {
+        val f = file(name)
+        check(f.isFile) { "capture not found" }
+        app.graph.dataAsync().files.uriFor(f)
+    }
+
+    override suspend fun copyTo(name: String, target: Uri) = withContext(Dispatchers.IO) {
+        val f = file(name)
+        val out = app.contentResolver.openOutputStream(target, "wt") ?: throw IllegalStateException("cannot write the document")
+        out.use { o -> f.inputStream().use { it.copyTo(o) } }
+        Unit
+    }
+
+    override suspend fun settingsSnapshot(): String = app.graph.dataAsync().settings.exportSnapshot()
+
+    override fun appInfo(): String = buildString {
+        val pm = app.packageManager
+        val pi = runCatching {
+            if (Build.VERSION.SDK_INT >= 33) pm.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
+            else @Suppress("DEPRECATION") pm.getPackageInfo(app.packageName, 0)
+        }.getOrNull()
+        appendLine("app=${app.packageName} version=${pi?.versionName} (${pi?.longVersionCode})")
+        appendLine("device=${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+        appendLine("android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} build=${Build.DISPLAY}")
+        appendLine("locale=${Locale.getDefault().toLanguageTag()}")
+        appendLine("time=${Date()}")
+    }
+
+    override suspend fun writeBundle(texts: Map<String, String>, captureCount: Int): Uri = withContext(Dispatchers.IO) {
+        val data = app.graph.dataAsync()
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+        val zip = data.files.newExportFile("fieldtick-debug-$stamp.zip")
+        ZipOutputStream(zip.outputStream().buffered()).use { z ->
+            for ((name, text) in texts) {
+                z.putNextEntry(ZipEntry(name))
+                z.write(text.toByteArray(Charsets.UTF_8))
+                z.closeEntry()
+            }
+            var budget = DiagnosticsFiles.MAX_CAPTURE_BYTES
+            val captures = (dir?.listFiles()?.toList() ?: emptyList()).filter { it.isFile }.sortedByDescending { it.lastModified() }
+            for (f in captures.take(captureCount)) {
+                if (f.length() > budget) continue
+                budget -= f.length()
+                z.putNextEntry(ZipEntry("captures/${f.name}"))
+                f.inputStream().use { it.copyTo(z) }
+                z.closeEntry()
+            }
+        }
+        data.files.uriFor(zip)
+    }
+}

@@ -121,6 +121,21 @@ class FieldTickApp : Application() {
         if (t is Target.Ble) graph.appScope.launch { runCatching { graph.data.settings.rememberDevice(t.address, t.name) } }
     }
 
+    /**
+     * Forgets the remembered detector (Detector → Forget): no target, no auto-resume. Disk IO: call off the main
+     * thread. The settings' device memory and the CompanionDeviceManager association are cleared by the caller.
+     */
+    fun forgetTarget() {
+        getSharedPreferences("device", Context.MODE_PRIVATE).edit()
+            .remove("address").remove("name").putBoolean("sim", false).putBoolean("autoResume", false)
+            .commit()
+    }
+
+    /** Drops the simulator as the remembered target (the previous real detector, if any, is remembered again). */
+    fun clearSimulatorTarget() {
+        getSharedPreferences("device", Context.MODE_PRIVATE).edit().putBoolean("sim", false).commit()
+    }
+
     companion object {
         private const val TAG = "FieldTick"
         const val CHANNEL_LIVE = "live"

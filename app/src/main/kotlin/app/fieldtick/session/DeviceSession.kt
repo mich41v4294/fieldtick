@@ -188,6 +188,11 @@ class DeviceSession(
         _log.update { (it + line).takeLast(300) }
     }
 
+    /** Empties the diagnostics log (Diagnostics → Clear). */
+    fun clearLog() {
+        _log.value = emptyList()
+    }
+
     @Synchronized
     fun start(target: Target) {
         val gen = ++generation

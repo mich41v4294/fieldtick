@@ -1,0 +1,228 @@
+package app.fieldtick.ui.diagnostics
+
+import android.net.Uri
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.fieldtick.FieldTickApp
+import app.fieldtick.R
+import app.fieldtick.engine.SurveyCommands
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.session.Target
+import app.fieldtick.settings.CaptureFile
+import app.fieldtick.settings.DiagnosticsUiState
+import app.fieldtick.ui.connect.AppDetectorMemory
+import app.fieldtick.ui.connect.DetectorMemory
+import app.fieldtick.ui.connect.TextResolver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** One-shot effects the route performs (they need an activity). */
+sealed interface DiagnosticsEvent {
+    data class Message(val text: String) : DiagnosticsEvent
+    data class Share(val uri: Uri, val mimeType: String, val title: String) : DiagnosticsEvent
+}
+
+/**
+ * Diagnostics: the session log (parsed into levelled lines), record counters, packet rate, raw captures, debug
+ * bundle and the developer switches. All file work runs in [DiagnosticsFiles] (IO dispatcher).
+ */
+class DiagnosticsViewModel(
+    private val survey: StateFlow<SurveyState>,
+    private val commands: SurveyCommands,
+    private val prefs: UiPrefsAccess,
+    private val files: DiagnosticsFiles,
+    private val memory: DetectorMemory,
+    private val clearSessionLog: () -> Unit,
+    private val text: TextResolver,
+    private val elapsedMs: () -> Long = SystemClock::elapsedRealtime,
+    private val wallMs: () -> Long = System::currentTimeMillis,
+    tickMs: Long = 1_000,
+) : ViewModel() {
+
+    private val captures = MutableStateFlow<List<CaptureFile>>(emptyList())
+    private val exporting = MutableStateFlow(false)
+    private val meter = PacketRateMeter()
+    private val events = Channel<DiagnosticsEvent>(Channel.BUFFERED)
+    val effects: Flow<DiagnosticsEvent> = events.receiveAsFlow()
+
+    private val ticker = flow {
+        while (true) {
+            emit(Unit)
+            delay(tickMs)
+        }
+    }
+
+    private val logLines = survey.map { it.log }.distinctUntilChanged().map { DiagnosticsLogic.parse(it, wallMs()) }
+
+    private val rate = combine(survey.map { DiagnosticsLogic.realTimeCount(it) }, ticker) { count, _ -> meter.update(elapsedMs(), count) }
+        .distinctUntilChanged()
+
+    val state: StateFlow<DiagnosticsUiState> = combine(
+        combine(logLines, survey.map { it.device?.recordCounts.orEmpty() }.distinctUntilChanged(), rate) { l, c, r -> Triple(l, c, r) },
+        captures,
+        prefs.prefs,
+        exporting,
+    ) { (log, counts, pps), caps, p, exp ->
+        DiagnosticsUiState(
+            log = log,
+            recordCounts = counts,
+            captures = caps,
+            capturing = p.rawCapture,
+            simulatorEnabled = p.simulatorEnabled,
+            developerMode = p.developerMode,
+            exportingBundle = exp,
+            packetsPerSecond = pps,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiagnosticsUiState())
+
+    init {
+        refreshCaptures()
+    }
+
+    private fun message(id: Int, vararg args: Any) { events.trySend(DiagnosticsEvent.Message(text.get(id, *args))) }
+
+    private fun failed(e: Throwable) =
+        message(R.string.ft_setup_failed, e.message?.takeIf { it.isNotBlank() } ?: text.get(R.string.ft_setup_error_unknown))
+
+    /** Runs [block], reporting failures as a snackbar (cancellation propagates). */
+    private fun launchSafely(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed(e)
+            }
+        }
+    }
+
+    fun refreshCaptures() = launchSafely { captures.value = files.listCaptures() }
+
+    /** After the route copied the text to the clipboard (Android 13+ shows its own confirmation). */
+    fun onLogCopied(showMessage: Boolean) { if (showMessage) message(R.string.ft_setup_diag_copied) }
+
+    fun clearLog() {
+        clearSessionLog()
+        message(R.string.ft_setup_diag_cleared)
+    }
+
+    fun shareCapture(name: String) = launchSafely {
+        val uri = files.shareUri(name)
+        events.trySend(DiagnosticsEvent.Share(uri, "text/plain", text.get(R.string.ft_setup_diag_share_capture)))
+    }
+
+    fun exportCapture(name: String, target: Uri) = launchSafely {
+        files.copyTo(name, target)
+        message(R.string.ft_setup_diag_capture_exported)
+    }
+
+    fun deleteCapture(name: String) = launchSafely {
+        if (files.delete(name)) message(R.string.ft_setup_diag_capture_deleted)
+        captures.value = files.listCaptures()
+    }
+
+    fun setCapture(enabled: Boolean) = launchSafely { prefs.update { it.copy(rawCapture = enabled) } }
+
+    fun setDeveloperMode(enabled: Boolean) = launchSafely { prefs.update { it.copy(developerMode = enabled) } }
+
+    /** Turning the simulator off also stops a simulator survey and forgets it as the remembered target. */
+    fun setSimulator(enabled: Boolean) = launchSafely {
+        prefs.update { it.copy(simulatorEnabled = enabled) }
+        if (!enabled) {
+            val s = survey.value
+            val wasRunning = s.isRunning && s.target == Target.Simulator
+            if (wasRunning) commands.stop()
+            if (memory.savedTarget() == Target.Simulator) memory.clearSimulator()
+            if (wasRunning) message(R.string.ft_setup_diag_sim_stopped)
+        }
+    }
+
+    /** Log, state dump, device registers, settings, prefs and the newest captures in one ZIP, then shared. */
+    fun exportBundle() {
+        if (exporting.value) return
+        exporting.value = true
+        viewModelScope.launch {
+            try {
+                val s = survey.value
+                val p = prefs.prefs.first()
+                val settingsJson = runCatching { files.settingsSnapshot() }.getOrElse { "{\"error\":\"${it.message}\"}" }
+                val texts = linkedMapOf(
+                    "README.txt" to "FieldTick debug bundle\n\n" + files.appInfo(),
+                    "log.txt" to s.log.joinToString("\n"),
+                    "state.txt" to DiagnosticsLogic.stateDump(s),
+                    "device.txt" to deviceText(s),
+                    "settings.json" to settingsJson,
+                    "ui_prefs.txt" to p.toString(),
+                )
+                val uri = files.writeBundle(texts)
+                message(R.string.ft_setup_diag_bundle_ready)
+                events.trySend(DiagnosticsEvent.Share(uri, "application/zip", text.get(R.string.ft_setup_diag_share_bundle)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed(e)
+            } finally {
+                exporting.value = false
+            }
+        }
+    }
+
+    private fun deviceText(s: SurveyState): String = buildString {
+        appendLine("target=${s.target}")
+        val d = s.device
+        if (d == null) {
+            appendLine("no detector info")
+        } else {
+            appendLine("model=${d.model} serial=${d.serial} firmware=${d.firmware} (${d.firmwareBuild})")
+            appendLine("cpsPerMicroSvH=${d.cpsPerMicroSvH} configSource=${d.configSource}")
+            appendLine("battery=${d.batteryPct} charging=${d.charging} temperatureC=${d.temperatureC} deviceDoseMicroSv=${d.deviceDoseMicroSv}")
+            appendLine("incompleteBuffers=${d.incompleteBuffers}")
+            appendLine("recordCounts=${d.recordCounts}")
+            val r = d.alarmRegisters
+            if (r == null) {
+                appendLine("registers: not read")
+            } else {
+                appendLine("SOUND_CTRL=${r.soundCtrl?.let { "0x" + it.toString(16) }} VIBRO_CTRL=${r.vibroCtrl?.let { "0x" + it.toString(16) }}")
+                appendLine("SOUND_ON=${r.soundOn} VIBRO_ON=${r.vibroOn}")
+                appendLine("DR_LEV1=${r.doseRateLevel1MicroRH} µR/h DR_LEV2=${r.doseRateLevel2MicroRH} µR/h")
+                appendLine("backupAlarmsWritten=${r.backupAlarmsWritten} error=${r.error}")
+            }
+        }
+        appendLine("link=${s.link}")
+    }
+
+    companion object {
+        fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val g = app.graph
+                DiagnosticsViewModel(
+                    survey = g.state,
+                    commands = g.commands,
+                    prefs = g.uiPrefs.access(),
+                    files = AppDiagnosticsFiles(app),
+                    memory = AppDetectorMemory(app),
+                    clearSessionLog = { g.session.clearLog() },
+                    text = TextResolver.of(app.resources),
+                )
+            }
+        }
+    }
+}

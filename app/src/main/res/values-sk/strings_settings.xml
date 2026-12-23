@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_settings_tts_failed">Hlasový modul sa nespustil. Vyberte iný modul alebo skontrolujte systémové nastavenia prevodu textu na reč.</string>
+    <string name="ft_settings_detector_simulator">Simulátor</string>
+    <string name="ft_settings_google_account">Účet Google</string>
+
+    <string name="ft_settings_msg_stop_survey_to_audition">Najprv ukončite meranie: ukážkové zvuky by sa miešali so živým zvukom.</string>
+    <string name="ft_settings_msg_settings_save_failed">Nastavenia sa nepodarilo uložiť: %1$s</string>
+    <string name="ft_settings_msg_ping_ok">Hodinky odpovedali za %1$d ms</string>
+    <string name="ft_settings_msg_ping_failed">Hodinky neodpovedali</string>
+    <string name="ft_settings_msg_no_app">V telefóne nie je aplikácia, ktorá by to otvorila</string>
+    <string name="ft_settings_msg_app_not_installed">Táto aplikácia nie je v telefóne nainštalovaná</string>
+    <string name="ft_settings_msg_drive_not_configured">Záloha na Disk Google nie je v tejto zostave nastavená</string>
+    <string name="ft_settings_msg_drive_loading">Disk Google sa ešte spúšťa, skúste to o chvíľu</string>
+    <string name="ft_settings_msg_drive_connected">Pripojené k Disku Google</string>
+    <string name="ft_settings_msg_drive_cancelled">Prihlásenie zrušené</string>
+    <string name="ft_settings_msg_drive_connect_failed">K Disku Google sa nepodarilo pripojiť: %1$s</string>
+    <string name="ft_settings_msg_drive_disconnected">Odpojené od Disku Google. Zálohy na Disku zostávajú.</string>
+    <string name="ft_settings_msg_backup_scheduled">Záloha sa spustila a pokračuje na pozadí.</string>
+    <string name="ft_settings_msg_backup_failed">Zálohovanie zlyhalo: %1$s</string>
+    <string name="ft_settings_msg_list_failed">Zálohy sa nepodarilo načítať: %1$s</string>
+    <string name="ft_settings_msg_restore_failed">Obnovenie zlyhalo: %1$s</string>
+    <string name="ft_settings_msg_schedule_failed">Automatické zálohy sa nepodarilo zmeniť: %1$s</string>
+    <string name="ft_settings_msg_export_done">Záloha uložená: merania %1$d, nálezy %2$d</string>
+    <string name="ft_settings_msg_export_failed">Export zlyhal: %1$s</string>
+    <string name="ft_settings_msg_import_failed">Import zlyhal: %1$s</string>
+
+    <string name="ft_settings_restart_title">Obnovenie je pripravené</string>
+    <string name="ft_settings_restart_body">Záloha je skontrolovaná a rozbalená. Aby sa použila, musí sa FieldTick reštartovať; prebiehajúce meranie sa ukončí. Keď zvolíte Neskôr, použije sa pri ďalšom spustení aplikácie.</string>
+    <string name="ft_settings_restart_now">Reštartovať</string>
+    <string name="ft_settings_restart_later">Neskôr</string>
+
+    <string name="ft_settings_watch_install_title">Inštalácia FieldTicku do hodiniek</string>
+    <string name="ft_settings_watch_install_body">FieldTick nie je na Google Play, takže sa aplikácia pre hodinky inštaluje z počítača:\n\n1. V hodinkách zapnite Možnosti pre vývojárov → Ladenie ADB a Bezdrôtové ladenie.\n2. Bezdrôtové ladenie → Spárovať nové zariadenie, potom v počítači: adb pair &lt;IP&gt;:&lt;port na párovanie&gt; &lt;kód&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (port uvedený na obrazovke Bezdrôtové ladenie)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nAplikácie v telefóne a v hodinkách musia byť podpísané rovnakým kľúčom, inak spolu nemôžu komunikovať.</string>
+    <string name="ft_settings_ok">OK</string>
+</resources>

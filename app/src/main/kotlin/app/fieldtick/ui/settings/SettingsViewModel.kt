@@ -1,0 +1,698 @@
+package app.fieldtick.ui.settings
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.fieldtick.FieldTickApp
+import app.fieldtick.R
+import app.fieldtick.audio.AlertKind
+import app.fieldtick.audio.AnnouncerState
+import app.fieldtick.audio.AudioAlert
+import app.fieldtick.audio.TtsEngineInfo
+import app.fieldtick.audio.speech.SpeechLanguage
+import app.fieldtick.drive.DriveBackup
+import app.fieldtick.drive.DriveBackupInfo
+import app.fieldtick.drive.DriveBackupState
+import app.fieldtick.drive.DriveSchedule
+import app.fieldtick.engine.AudioInfo
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.engine.WatchInfo
+import app.fieldtick.map.OfflineMapManager
+import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.SoundMode
+import app.fieldtick.session.Target
+import app.fieldtick.settings.BackupEntry
+import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.BackupUiState
+import app.fieldtick.settings.DetectorSummary
+import app.fieldtick.settings.OfflineMapsSummary
+import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.TtsEngineOption
+import app.fieldtick.settings.TtsLanguageOption
+import app.fieldtick.settings.TtsUiState
+import app.fieldtick.settings.WatchLinkStatus
+import app.fieldtick.settings.WatchLinkUiState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/**
+ * State and side effects of the settings root and its sections ([SettingsDestination.isSettingsSection]).
+ * One instance per navigation entry; only what [destination] renders is started (the root list never
+ * binds the TTS engine, only MAP opens the offline map database, …).
+ *
+ * Settings edits are applied optimistically (the screens build each edit from the state they show, so a
+ * second edit must already see the first) and written by a single conflated writer: latest wins, nothing
+ * is lost, and an edit made just before leaving the screen still lands ([SettingsDeps.writeScope]).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModel(
+    val destination: SettingsDestination,
+    private val deps: SettingsDeps,
+) : ViewModel() {
+
+    // ---- settings edits ----------------------------------------------------------------------
+    /** Edit not yet confirmed by the store; shown instead of the persisted value. */
+    private val pendingEdit = MutableStateFlow<AppSettings?>(null)
+    private val edits = Channel<AppSettings>(Channel.CONFLATED)
+
+    // ---- transient section state -------------------------------------------------------------
+    private data class Local(
+        val pinging: Boolean = false,
+        val lastPing: PingOutcome? = null,
+        val probe: WatchProbeResult? = null,
+        val backups: List<BackupEntry> = emptyList(),
+        val loadingList: Boolean = false,
+        val localBusy: Boolean = false,
+        val setupIssues: Int = 0,
+        val savedTarget: Target? = null,
+        val engines: List<TtsEngineInfo> = emptyList(),
+        val voices: Set<Locale> = emptySet(),
+    )
+
+    private val local = MutableStateFlow(Local())
+    private val _messages = Channel<SettingsMessage>(Channel.BUFFERED)
+    /** One-shot snackbar messages. */
+    val messages: Flow<SettingsMessage> = _messages.receiveAsFlow()
+
+    private val _restartPending = MutableStateFlow(false)
+    /** A restore was staged; the route asks the user to restart. */
+    val restartPending: StateFlow<Boolean> = _restartPending.asStateFlow()
+
+    private var driveInstance: DriveBackup? = null
+    private val driveFlow: Flow<DriveBackup?> = deps.drive?.let { get ->
+        flow {
+            val d = runCatching { withContext(deps.io) { get() } }.getOrNull()
+            driveInstance = d
+            emit(d)
+        }
+    } ?: flowOf(null)
+
+    private val ttsPort: TtsPort? by lazy { deps.tts?.invoke() }
+    private var auditionStarted = false
+
+    init {
+        // Single writer: drains the conflated edits; ends after the VM is cleared and the last edit is written.
+        deps.writeScope.launch {
+            for (s in edits) {
+                try {
+                    deps.persistSettings(s)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    pendingEdit.compareAndSet(s, null)
+                    _messages.trySend(SettingsMessage(R.string.ft_settings_msg_settings_save_failed, listOf(e.message ?: e.javaClass.simpleName)))
+                }
+            }
+        }
+        // The store caught up with the optimistic edit: show the store again.
+        viewModelScope.launch { deps.settings.collect { p -> pendingEdit.compareAndSet(p, null) } }
+        refreshOnResume()
+        if (deps.tts != null) startTts()
+        if (destination == SettingsDestination.BACKUP && deps.drive != null) watchDriveForList()
+    }
+
+    // ---- state -------------------------------------------------------------------------------
+
+    private data class SurveyBits(
+        val running: Boolean,
+        val watch: WatchInfo,
+        val detector: DetectorBits,
+        val audio: AudioInfo,
+    )
+
+    private val surveyBits: Flow<SurveyBits> = deps.survey.map { s ->
+        SurveyBits(
+            running = s.isRunning,
+            watch = s.watch,
+            detector = DetectorBits(s.device?.model, s.device?.serial, s.device?.batteryPct, s.target, s.link.state),
+            audio = s.audio,
+        )
+    }.distinctUntilChanged()
+
+    private val settingsView: Flow<AppSettings> = combine(deps.settings, pendingEdit) { p, edit -> edit ?: p }
+
+    private val announcerState: Flow<AnnouncerState?> =
+        if (deps.tts == null) flowOf(null) else flow { emitAll(ttsPort!!.state) }.catch { emit(AnnouncerState(failed = true)) }
+
+    private val backupView: Flow<BackupView> = driveFlow.flatMapLatest { d ->
+        if (d == null) {
+            flowOf(BackupView())
+        } else {
+            combine(d.driveState.scan(DriveMemo(), ::reduceDrive), d.schedule) { memo, schedule -> BackupView(memo, schedule) }
+        }
+    }
+
+    private val offline: Flow<OfflineMapsSummary?> = deps.offlineMaps.onStart { emit(null) }.catch { emit(null) }
+
+    private val ttsEngineSelected: Flow<String?> = deps.ttsEngine.onStart { emit(null) }.distinctUntilChanged()
+
+    /** Null until the settings were read (editing defaults would overwrite the stored settings). */
+    val state: StateFlow<SettingsUiState?> = combine(
+        combine(settingsView, surveyBits, local) { s, b, l -> Triple(s, b, l) },
+        combine(announcerState, ttsEngineSelected) { a, e -> a to e },
+        backupView,
+        offline,
+    ) { (settings, bits, l), (announcer, engine), backup, maps ->
+        SettingsUiState(
+            settings = settings,
+            tts = mapTts(announcer, l.engines, l.voices, engine, bits.audio, deps.canOpenRhVoice, deps.strings(R.string.ft_settings_tts_failed)),
+            watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running),
+            backup = mapBackup(backup, deps.strings(R.string.ft_settings_google_account), LocalBits(l.backups, l.loadingList, l.localBusy)),
+            detectorSummary = detectorSummary(bits.detector, l.savedTarget, deps.strings(R.string.ft_settings_detector_simulator)),
+            setupIssues = l.setupIssues,
+            offlineMaps = maps,
+            appVersion = deps.appVersion,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // ---- settings ----------------------------------------------------------------------------
+
+    fun onSettingsChange(settings: AppSettings) {
+        pendingEdit.value = settings
+        edits.trySend(settings)
+    }
+
+    // ---- lifecycle ---------------------------------------------------------------------------
+
+    /** Re-checks things that can change while the app was in the background (permissions, watch, voices). */
+    fun refreshOnResume() {
+        viewModelScope.launch {
+            val missing = withContext(deps.io) { runCatching { deps.missingPermissions() }.getOrDefault(0) }
+            val saved = withContext(deps.io) { runCatching { deps.savedTarget() }.getOrNull() }
+            local.update { it.copy(setupIssues = missing, savedTarget = saved) }
+        }
+        probeWatch()
+        if (deps.tts != null && ttsPort?.state?.value?.ready == true) queryTts()
+    }
+
+    // ---- speech ------------------------------------------------------------------------------
+
+    private fun startTts() {
+        viewModelScope.launch {
+            val port = runCatching { ttsPort }.getOrNull() ?: return@launch
+            // engines() is empty until the engine has bound; re-query when it (re)binds or switches.
+            port.state.map { it.ready to it.enginePackage }.distinctUntilChanged().collect { (ready, _) -> if (ready) queryTts() }
+        }
+    }
+
+    private fun queryTts() {
+        val port = ttsPort ?: return
+        viewModelScope.launch {
+            val (engines, voices) = withContext(deps.io) { port.engines() to port.availableLanguages() }
+            local.update { it.copy(engines = engines, voices = voices) }
+        }
+    }
+
+    fun selectTtsEngine(packageName: String?) {
+        viewModelScope.launch { runCatching { deps.saveTtsEngine(packageName) } }
+    }
+
+    /** Package of the engine in use (selected or system default), for voice-data install requests. */
+    fun currentTtsEnginePackage(selected: String?): String? =
+        selected ?: local.value.engines.firstOrNull { it.isDefault }?.packageName ?: ttsPort?.state?.value?.enginePackage
+
+    fun auditionSound(mode: SoundMode) {
+        val a = deps.audition ?: return
+        if (refuseDuringSurvey()) return
+        auditionStarted = true
+        a.playSoundMode(mode)
+    }
+
+    fun testVoice() {
+        val a = deps.audition ?: return
+        // The sample feeds a fake reading into the outputs; during a survey that would be spoken as live.
+        if (refuseDuringSurvey()) return
+        auditionStarted = true
+        a.speakSample()
+    }
+
+    fun testAlarm(level: AlarmLevel, alarm: AlarmConfig) {
+        val a = deps.audition ?: return
+        if (refuseDuringSurvey()) return
+        auditionStarted = true
+        a.playAlert(testAlertFor(level, alarm))
+    }
+
+    private fun refuseDuringSurvey(): Boolean {
+        if (!deps.survey.value.isRunning) return false
+        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_stop_survey_to_audition))
+        return true
+    }
+
+    // ---- watch -------------------------------------------------------------------------------
+
+    private fun probeWatch() {
+        val probe = deps.watchProbe ?: return
+        viewModelScope.launch {
+            val r = runCatching { probe.probe() }.getOrElse { WatchProbeResult(unavailable = true) }
+            local.update { l ->
+                // A probe that sees no watch (or no app) invalidates an older successful ping.
+                val ping = when {
+                    r.connectedNodes.isEmpty() && r.appNodes.isEmpty() -> null
+                    r.appNodes.isEmpty() && l.lastPing is PingOutcome.Ok -> null
+                    else -> l.lastPing
+                }
+                l.copy(probe = r, lastPing = ping)
+            }
+        }
+    }
+
+    fun pingWatch() {
+        if (local.value.pinging) return
+        local.update { it.copy(pinging = true) }
+        viewModelScope.launch {
+            val rtt = try {
+                deps.pingWatch()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                null
+            }
+            local.update { it.copy(pinging = false, lastPing = if (rtt != null) PingOutcome.Ok(rtt) else PingOutcome.Failed) }
+            _messages.trySend(
+                if (rtt != null) SettingsMessage(R.string.ft_settings_msg_ping_ok, listOf(rtt))
+                else SettingsMessage(R.string.ft_settings_msg_ping_failed),
+            )
+            if (deps.watchProbe != null) {
+                val r = runCatching { deps.watchProbe.probe() }.getOrNull()
+                if (r != null) local.update { it.copy(probe = r) }
+            }
+        }
+    }
+
+    // ---- Drive -------------------------------------------------------------------------------
+
+    /** The sign-in intent, or null (with a message) when Drive isn't available. */
+    fun driveSignInIntent(): Intent? {
+        val d = driveInstance
+        if (d == null) {
+            _messages.trySend(SettingsMessage(if (deps.drive == null) R.string.ft_settings_msg_drive_not_configured else R.string.ft_settings_msg_drive_loading))
+            return null
+        }
+        return try {
+            d.createSignInIntent()
+        } catch (e: IllegalStateException) {
+            _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_not_configured))
+            null
+        }
+    }
+
+    fun onDriveSignInResult(data: Intent?) {
+        val d = driveInstance ?: return
+        viewModelScope.launch {
+            val r = try {
+                withContext(deps.io) { d.handleSignInResult(data) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Result.failure(e)
+            }
+            r.onSuccess {
+                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_connected))
+                refreshBackups()
+            }.onFailure { e ->
+                _messages.trySend(
+                    if (data == null) SettingsMessage(R.string.ft_settings_msg_drive_cancelled)
+                    else SettingsMessage(R.string.ft_settings_msg_drive_connect_failed, listOf(e.message ?: e.javaClass.simpleName)),
+                )
+            }
+        }
+    }
+
+    fun disconnectDrive() = withDrive { d ->
+        runCatching { withContext(deps.io) { d.disconnect() } }
+        local.update { it.copy(backups = emptyList()) }
+        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_disconnected))
+    }
+
+    fun backupNow() = withDrive { d ->
+        runCatching { withContext(deps.io) { d.scheduleBackupNow() } }
+            .onSuccess { _messages.trySend(SettingsMessage(R.string.ft_settings_msg_backup_scheduled)) }
+            .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_backup_failed, listOf(e.message ?: "?"))) }
+    }
+
+    fun refreshBackups() = withDrive { d ->
+        if (local.value.loadingList) return@withDrive
+        local.update { it.copy(loadingList = true) }
+        val r = try {
+            withContext(deps.io) { d.listDetailed() }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+        r.onSuccess { list -> local.update { it.copy(loadingList = false, backups = list.map(DriveBackupInfo::toEntry)) } }
+            .onFailure { e ->
+                local.update { it.copy(loadingList = false) }
+                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_list_failed, listOf(e.message ?: "?")))
+            }
+    }
+
+    fun restoreBackup(id: String) = withDrive { d ->
+        val r = try {
+            withContext(deps.io) { d.restore(id) }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
+        r.onSuccess { _restartPending.value = true }
+            .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_restore_failed, listOf(e.message ?: "?"))) }
+    }
+
+    fun setAutoBackup(enabled: Boolean) = withDrive { d ->
+        runCatching { withContext(deps.io) { d.updateSchedule(d.schedule.value.copy(periodicEnabled = enabled)) } }
+            .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_schedule_failed, listOf(e.message ?: "?"))) }
+    }
+
+    private fun withDrive(block: suspend (DriveBackup) -> Unit) {
+        viewModelScope.launch {
+            val d = driveInstance ?: deps.drive?.let { get -> runCatching { withContext(deps.io) { get() } }.getOrNull() }
+            if (d == null) {
+                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_not_configured))
+                return@launch
+            }
+            driveInstance = d
+            block(d)
+        }
+    }
+
+    /** BACKUP: load the list once connected, and again after each backup finishes. */
+    private fun watchDriveForList() {
+        viewModelScope.launch {
+            driveFlow.collect { d ->
+                if (d == null) return@collect
+                var wasConnected = false
+                var wasRunning = false
+                d.driveState.collect { s ->
+                    val connected = s is DriveBackupState.Idle || (s is DriveBackupState.Error && s.accountEmail != null)
+                    val running = s is DriveBackupState.Running
+                    if ((connected && !wasConnected) || (wasRunning && s is DriveBackupState.Idle)) refreshBackups()
+                    if (s is DriveBackupState.SignedOut || s is DriveBackupState.NotConfigured) local.update { it.copy(backups = emptyList()) }
+                    wasConnected = connected || (wasConnected && running)
+                    wasRunning = running
+                }
+            }
+        }
+    }
+
+    // ---- local backup ------------------------------------------------------------------------
+
+    fun exportLocal(uri: Uri) {
+        val port = deps.localBackup ?: return
+        local.update { it.copy(localBusy = true) }
+        viewModelScope.launch {
+            try {
+                val m = port.exportTo(uri)
+                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_export_done, listOf(m.sessions, m.finds)))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_export_failed, listOf(e.message ?: e.javaClass.simpleName)))
+            } finally {
+                local.update { it.copy(localBusy = false) }
+            }
+        }
+    }
+
+    fun importLocal(uri: Uri) {
+        val port = deps.localBackup ?: return
+        local.update { it.copy(localBusy = true) }
+        viewModelScope.launch {
+            try {
+                port.stageFrom(uri)
+                _restartPending.value = true
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_import_failed, listOf(e.message ?: e.javaClass.simpleName)))
+            } finally {
+                local.update { it.copy(localBusy = false) }
+            }
+        }
+    }
+
+    fun dismissRestart() {
+        _restartPending.value = false
+    }
+
+    /** Called right before the process restarts: ends a running survey cleanly. */
+    fun prepareRestart() {
+        if (deps.survey.value.isRunning) runCatching { deps.stopSurvey() }
+    }
+
+    /** Message to show (e.g. a failed intent launch from the route). */
+    fun showMessage(message: SettingsMessage) {
+        _messages.trySend(message)
+    }
+
+    override fun onCleared() {
+        edits.close()
+        if (auditionStarted) runCatching { deps.audition?.cancel() }
+    }
+
+    companion object {
+        const val RHVOICE_URL = "https://f-droid.org/packages/com.github.olga_yakovleva.rhvoice.android/"
+
+        fun factory(app: FieldTickApp, destination: SettingsDestination): ViewModelProvider.Factory = viewModelFactory {
+            initializer { SettingsViewModel(destination, androidDeps(app, destination)) }
+        }
+
+        /** Real dependencies; only what [destination] renders is wired (no TTS bind or map DB for the root list). */
+        internal fun androidDeps(app: FieldTickApp, destination: SettingsDestination): SettingsDeps {
+            val g = app.graph
+            return SettingsDeps(
+                settings = g.settings,
+                persistSettings = { s -> g.updateSettings { s } },
+                writeScope = g.appScope,
+                survey = g.state,
+                ttsEngine = g.uiPrefs.prefs.map { it.ttsEngine },
+                saveTtsEngine = { pkg -> g.uiPrefs.update { it.copy(ttsEngine = pkg) } },
+                tts = if (destination == SettingsDestination.SOUND) ({ AnnouncerTtsPort(g.audio.announcer()) }) else null,
+                drive = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) ({ g.drive }) else null,
+                pingWatch = { g.commands.pingWatch() },
+                watchProbe = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.WATCH) DataLayerWatchProbe(app) else null,
+                audition = if (destination == SettingsDestination.SOUND || destination == SettingsDestination.ALARMS) AudioAuditions(g.audio) else null,
+                localBackup = if (destination == SettingsDestination.BACKUP) SafLocalBackup(app) { g.dataAsync() } else null,
+                stopSurvey = { g.commands.stop() },
+                missingPermissions = { missingRequiredPermissions(app) },
+                savedTarget = { app.savedTarget() },
+                offlineMaps = if (destination == SettingsDestination.MAP) offlineMapsSummary(app) else flowOf(null),
+                appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
+                canOpenRhVoice = canOpen(app, Intent(Intent.ACTION_VIEW, Uri.parse(RHVOICE_URL)).addCategory(Intent.CATEGORY_BROWSABLE)),
+                strings = app::getString,
+            )
+        }
+
+        private fun offlineMapsSummary(context: Context): Flow<OfflineMapsSummary?> = flow {
+            // MapLibre's offline manager must be created on the main thread.
+            val manager = withContext(kotlinx.coroutines.Dispatchers.Main) { OfflineMapManager.get(context) }
+            emitAll(
+                manager.state.map { s -> if (s.regions.isEmpty()) null else OfflineMapsSummary(s.regions.size, s.regionBytes) },
+            )
+        }
+
+        private fun canOpen(context: Context, intent: Intent): Boolean =
+            runCatching { intent.resolveActivity(context.packageManager) != null }.getOrDefault(true)
+    }
+}
+
+/** Result of the last watch ping. */
+internal sealed interface PingOutcome {
+    data class Ok(val rttMs: Long) : PingOutcome
+    data object Failed : PingOutcome
+}
+
+/** Runtime permissions FieldTick can't work without (BLE scan/connect; notifications on 33+). */
+internal fun requiredPermissions(sdk: Int = Build.VERSION.SDK_INT): List<String> = buildList {
+    add(Manifest.permission.BLUETOOTH_SCAN)
+    add(Manifest.permission.BLUETOOTH_CONNECT)
+    if (sdk >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+}
+
+internal fun missingRequiredPermissions(context: Context): Int =
+    requiredPermissions().count { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+
+// ---------------------------------------------------------------------------------------------
+// Pure mapping (unit-tested)
+// ---------------------------------------------------------------------------------------------
+
+/** What Settings remembers across Drive states that don't carry it (Running has no account). */
+internal data class DriveMemo(
+    val state: DriveBackupState? = null,
+    /** Connected account; [CONNECTED_UNKNOWN] when connected but the e-mail is unknown. */
+    val account: String? = null,
+    val lastBackupAt: Long? = null,
+)
+
+internal const val CONNECTED_UNKNOWN = "\u0000"
+
+internal fun reduceDrive(memo: DriveMemo, s: DriveBackupState): DriveMemo = when (s) {
+    is DriveBackupState.NotConfigured, is DriveBackupState.SignedOut -> DriveMemo(state = s)
+    is DriveBackupState.Connecting -> memo.copy(state = s)
+    is DriveBackupState.Idle -> DriveMemo(
+        state = s,
+        account = s.accountEmail ?: memo.account ?: CONNECTED_UNKNOWN,
+        lastBackupAt = s.lastBackupAt ?: memo.lastBackupAt,
+    )
+    // Backups and restores only run while connected.
+    is DriveBackupState.Running -> memo.copy(state = s, account = memo.account ?: CONNECTED_UNKNOWN)
+    is DriveBackupState.Error -> memo.copy(state = s, account = s.accountEmail ?: memo.account)
+}
+
+internal data class BackupView(val memo: DriveMemo = DriveMemo(), val schedule: DriveSchedule? = null)
+
+/** Local list/busy flags that live in the ViewModel. */
+internal data class LocalBits(val backups: List<BackupEntry>, val loadingList: Boolean, val localBusy: Boolean)
+
+internal fun mapBackup(v: BackupView, accountFallback: String, local: LocalBits = LocalBits(emptyList(), false, false)): BackupUiState {
+    val s = v.memo.state
+    return BackupUiState(
+        driveConfigured = s != null && s !is DriveBackupState.NotConfigured,
+        account = v.memo.account?.let { if (it == CONNECTED_UNKNOWN) accountFallback else it },
+        status = when (s) {
+            is DriveBackupState.Running, DriveBackupState.Connecting -> BackupStatus.RUNNING
+            is DriveBackupState.Error -> BackupStatus.FAILED
+            else -> BackupStatus.IDLE
+        },
+        lastBackupWallMs = v.memo.lastBackupAt,
+        lastError = when (s) {
+            is DriveBackupState.Error -> s.message
+            is DriveBackupState.SignedOut -> s.reason
+            is DriveBackupState.NotConfigured -> s.reason
+            else -> null
+        },
+        backups = if (v.memo.account == null) emptyList() else local.backups,
+        loadingList = local.loadingList,
+        localBusy = local.localBusy,
+        autoBackup = v.schedule?.periodicEnabled ?: false,
+    )
+}
+
+internal fun DriveBackupInfo.toEntry() = BackupEntry(id = id, name = name, createdWallMs = createdAt, sizeBytes = sizeBytes)
+
+internal fun mapWatch(
+    info: WatchInfo,
+    probe: WatchProbeResult?,
+    pinging: Boolean,
+    lastPing: PingOutcome?,
+    surveyRunning: Boolean,
+): WatchLinkUiState {
+    // WatchInfo is only refreshed by sends (live frames), so it goes stale once the survey stops.
+    val live = surveyRunning && info.reachable
+    val connected = probe?.connectedNodes.orEmpty().ifEmpty { if (surveyRunning) info.nodes else emptyList() }
+    val appNodes = probe?.appNodes.orEmpty()
+    val status = when {
+        pinging -> WatchLinkStatus.PINGING
+        live -> WatchLinkStatus.CONNECTED
+        lastPing is PingOutcome.Ok -> WatchLinkStatus.CONNECTED
+        probe?.unavailable == true && connected.isEmpty() && appNodes.isEmpty() -> WatchLinkStatus.UNAVAILABLE
+        connected.isEmpty() && appNodes.isEmpty() -> WatchLinkStatus.NO_WATCH
+        probe != null && appNodes.isEmpty() -> WatchLinkStatus.APP_NOT_INSTALLED
+        lastPing == PingOutcome.Failed -> WatchLinkStatus.UNREACHABLE
+        probe != null -> WatchLinkStatus.CONNECTED
+        else -> WatchLinkStatus.UNREACHABLE
+    }
+    return WatchLinkUiState(
+        status = status,
+        watchName = appNodes.firstOrNull() ?: connected.firstOrNull(),
+        lastPingRttMs = (lastPing as? PingOutcome.Ok)?.rttMs ?: info.lastPingMs,
+        lastSeenWallMs = info.lastDeliveredWallMs,
+        framesSent = info.framesSent,
+        lastError = if (status == WatchLinkStatus.CONNECTED || status == WatchLinkStatus.PINGING) null else info.lastError,
+    )
+}
+
+/** Speech languages FieldTick has phrases for, with the tag stored in [app.fieldtick.model.AudioConfig.ttsLanguageTag]. */
+internal val SpeechLanguageTags = listOf(SpeechLanguage.CS to "cs-CZ", SpeechLanguage.SK to "sk-SK", SpeechLanguage.EN to "en-US")
+
+private fun Locale.speaks(lang: SpeechLanguage): Boolean {
+    val want = lang.locale
+    if (language.equals(want.language, ignoreCase = true)) return true
+    return runCatching { isO3Language.equals(want.isO3Language, ignoreCase = true) }.getOrDefault(false)
+}
+
+internal fun displayName(tag: String, locale: Locale = Locale.getDefault()): String =
+    Locale.forLanguageTag(tag).getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+
+internal fun mapTts(
+    announcer: AnnouncerState?,
+    engines: List<TtsEngineInfo>,
+    voices: Set<Locale>,
+    selectedEngine: String?,
+    audio: AudioInfo,
+    canOpenRhVoice: Boolean,
+    failedText: String,
+    locale: Locale = Locale.getDefault(),
+): TtsUiState {
+    val ready = announcer?.ready ?: audio.ttsReady
+    // The engine tried the requested language and fell back: its voice isn't usable even if listed.
+    val failedLanguage = announcer?.takeIf { it.ready && it.languageFallback }?.requestedLanguageTag?.let(SpeechLanguage::forTag)
+    val languages = if (!ready) emptyList() else SpeechLanguageTags.map { (lang, tag) ->
+        TtsLanguageOption(
+            tag = tag,
+            displayName = displayName(tag, locale),
+            available = lang != failedLanguage && voices.any { it.speaks(lang) },
+        )
+    }
+    val effective = announcer?.takeIf { it.ready }?.resolvedLanguage?.tag ?: audio.speechLanguage
+    return TtsUiState(
+        ready = ready,
+        engines = engines.map { TtsEngineOption(it.packageName, it.label) },
+        selectedEngine = selectedEngine,
+        languages = languages,
+        czechOrSlovakAvailable = languages.any { it.available && (it.tag.startsWith("cs") || it.tag.startsWith("sk")) },
+        canOpenRhVoice = canOpenRhVoice,
+        effectiveLanguage = displayName(effective, locale),
+        error = if (announcer?.failed == true || (announcer == null && audio.ttsFailed)) failedText else null,
+    )
+}
+
+/** Detector fields the root list shows. */
+internal data class DetectorBits(val model: String?, val serial: String?, val battery: Int?, val target: Target?, val link: LinkState)
+
+internal fun detectorSummary(d: DetectorBits, saved: Target?, simulatorLabel: String): DetectorSummary? {
+    if (d.model != null) return DetectorSummary(model = d.model, serial = d.serial.orEmpty(), link = d.link, batteryPct = d.battery)
+    return when (val t = d.target ?: saved) {
+        is Target.Ble -> DetectorSummary(model = t.name, serial = t.address, link = d.link)
+        Target.Simulator -> DetectorSummary(model = simulatorLabel, serial = "", link = d.link)
+        null -> null
+    }
+}
+
+/** The alert a "test alarm" button plays: the user's own thresholds, so it sounds exactly like the real one. */
+internal fun testAlertFor(level: AlarmLevel, alarm: AlarmConfig): AudioAlert = when (level) {
+    AlarmLevel.NOTICE -> AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.NOTICE, doseRateMicroSvH = alarm.doseRateNotice)
+    AlarmLevel.WARNING -> AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.WARNING, doseRateMicroSvH = alarm.doseRateWarning)
+    AlarmLevel.DANGER -> AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.DANGER, doseRateMicroSvH = alarm.doseRateDanger)
+    AlarmLevel.CONNECTION_LOST -> AudioAlert(AlertKind.CONNECTION_LOST, AlarmLevel.CONNECTION_LOST)
+    AlarmLevel.NONE -> AudioAlert(AlertKind.BACK_TO_NORMAL, AlarmLevel.NONE)
+}

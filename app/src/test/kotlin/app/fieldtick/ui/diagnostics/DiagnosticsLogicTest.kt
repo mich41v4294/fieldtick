@@ -89,7 +89,7 @@ class DiagnosticsLogicTest {
     }
 
     @Test fun `state dump summarises history and spectrum`() {
-        val dump = DiagnosticsLogic.stateDump(SurveyState(log = listOf("a", "b")))
+        val dump = DiagnosticsLogic.stateDump(SurveyState(log = listOf("a", "b")), DebugRedactor("salt"))
         assertThat(dump).contains("phase=IDLE")
         assertThat(dump).contains("log=2 lines")
         assertThat(dump).contains("history=0 points")
@@ -117,6 +117,7 @@ class DiagnosticsViewModelTest {
         override suspend fun copyTo(name: String, target: Uri) = Unit
         override suspend fun settingsSnapshot(): String = "{}"
         override fun appInfo(): String = "test"
+        override fun redactor(): DebugRedactor = DebugRedactor("test-salt")
         override suspend fun writeBundle(texts: Map<String, String>, captureCount: Int): Uri { bundles++; throw IllegalStateException("disk full") }
     }
 

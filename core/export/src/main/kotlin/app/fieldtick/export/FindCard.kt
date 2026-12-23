@@ -4,6 +4,7 @@ import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
+import app.fieldtick.model.SharingConfig
 import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.ZoneId
@@ -20,7 +21,7 @@ import java.util.Locale
  * @property unit unit of [value], e.g. `µSv/h` or `cps`.
  * @property ratio `×12 background`-style line, or `null` if no background was captured.
  * @property secondary the other quantity, e.g. `182 cps` when the hero is dose rate.
- * @property device device line, e.g. `RadiaCode-110 · RC-110-000001`.
+ * @property device device line, e.g. `RadiaCode-110 · fw 4.15` (never the serial).
  * @property date localised date and time.
  * @property place optional place line (user-entered place name and/or blurred coordinates).
  * @property level severity of the value per the user's alarm ladder, for the fixed level colours.
@@ -58,8 +59,13 @@ data class FindCard(
          * @param hero which value is big (dose rate by default, cps optionally).
          * @param doseUnit unit for dose rate (µSv/h by default).
          * @param locale for the decimal separator and date format (user-facing, so **not** ROOT).
-         * @param placeName optional human place name ("Jáchymov, Rovnost dump").
-         * @param blurMeters coordinates on the card are blurred by this; `null` hides coordinates.
+         * @param placeName optional human place name ("Jáchymov, Rovnost dump"). When given, the place line
+         *   shows only the name (no coordinates).
+         * @param blurMeters coordinates on the card are blurred by this, never by less than
+         *   [SharingConfig.MIN_PUBLISH_BLUR_M] (a picture can't carry an "exact location" confirmation), and
+         *   printed with coarse decimals; `null` hides coordinates.
+         * @param firmware detector firmware of the measurement (from its session), e.g. `4.15`: the device line
+         *   reads `RadiaCode-110 · fw 4.15`. Unknown → model only. The serial is never printed on a card.
          */
         fun build(
             find: ExportFind,
@@ -71,6 +77,7 @@ data class FindCard(
             blurMeters: Int? = null,
             alarms: AlarmConfig = AlarmConfig(),
             labels: Labels = Labels(),
+            firmware: String? = null,
         ): FindCard {
             val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator
             fun loc(s: String) = if (sep == '.') s else s.replace('.', sep)
@@ -84,19 +91,21 @@ data class FindCard(
             }
             val ratio = find.ratio?.takeIf { it.isFinite() && it > 0 }
                 ?.let { labels.ratioPattern.replace("%s", loc(FindValues.ratio(it))) }
-            val device = find.device?.trim()?.takeIf { it.isNotEmpty() }?.let { d ->
-                val model = RadiaCodeNames.modelName(null, d)
-                if (RadiaCodeNames.isSerial(d) && model != null) "$model · $d" else d
-            }
+            val model = RadiaCodeNames.publicDevice(find.device)
+            val fw = firmware?.trim()?.removePrefix("fw")?.removePrefix("v")?.trim()?.takeIf { it.isNotEmpty() }?.let { "fw $it" }
+            val device = listOfNotNull(model, fw).joinToString(" · ").ifEmpty { null }
             val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(locale).withZone(zone).format(Instant.ofEpochMilli(find.wallMs))
-            val coords = if (blurMeters != null && find.lat.isFinite() && find.lon.isFinite()) {
-                CoordinateBlur.blur(find.lat, find.lon, blurMeters).format()
+            val name = placeName?.trim()?.takeIf { it.isNotEmpty() }
+            val coords = if (name == null && blurMeters != null && find.lat.isFinite() && find.lon.isFinite() &&
+                find.lat in -90.0..90.0 && find.lon in -180.0..180.0
+            ) {
+                val m = maxOf(blurMeters, SharingConfig.MIN_PUBLISH_BLUR_M)
+                CoordinateBlur.blur(find.lat, find.lon, m).let { it.copy(decimals = CoordinateBlur.coarseDecimalsFor(m)) }.format()
             } else {
                 null
             }
-            val place = listOfNotNull(placeName?.trim()?.takeIf { it.isNotEmpty() }, coords)
-                .joinToString(" · ").ifEmpty { null }
+            val place = name ?: coords
             return FindCard(
                 title = find.name.trim().ifEmpty { labels.findFallbackTitle },
                 value = value,

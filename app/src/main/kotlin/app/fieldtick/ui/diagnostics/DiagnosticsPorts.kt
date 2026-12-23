@@ -45,6 +45,9 @@ interface DiagnosticsFiles {
     /** App, phone and OS details for the bundle. */
     fun appInfo(): String
 
+    /** Redacts personal data from bundle texts and capture names (salt random per install). */
+    fun redactor(): DebugRedactor
+
     /**
      * Writes a ZIP of [texts] (entry name → content) plus the [captureCount] newest captures (≤ [MAX_CAPTURE_BYTES]
      * in total) to the shareable exports folder; returns its content Uri.
@@ -93,6 +96,13 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
 
     override suspend fun settingsSnapshot(): String = app.graph.dataAsync().settings.exportSnapshot()
 
+    @Volatile private var cachedRedactor: DebugRedactor? = null
+
+    /** Salt kept in noBackupFilesDir: never in backups or device transfers, so hashes can't be matched elsewhere. */
+    override fun redactor(): DebugRedactor = cachedRedactor ?: synchronized(this) {
+        cachedRedactor ?: DebugRedactor(redactionSalt(File(app.noBackupFilesDir, "diag_salt"))).also { cachedRedactor = it }
+    }
+
     override fun appInfo(): String = buildString {
         val pm = app.packageManager
         val pi = runCatching {
@@ -121,7 +131,8 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
             for (f in captures.take(captureCount)) {
                 if (f.length() > budget) continue
                 budget -= f.length()
-                z.putNextEntry(ZipEntry("captures/${f.name}"))
+                // Capture names carry the detector serial (config-<serial>-<firmware>.txt).
+                z.putNextEntry(ZipEntry("captures/" + redactor().text(f.name)))
                 f.inputStream().use { it.copyTo(z) }
                 z.closeEntry()
             }
@@ -129,3 +140,12 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
         data.files.uriFor(zip)
     }
 }
+
+/** Reads (or creates) a random per-install salt for [DebugRedactor]. Falls back to a process-random salt. */
+internal fun redactionSalt(file: File): String = runCatching {
+    if (file.isFile) file.readText().trim().takeIf { it.length >= 16 }?.let { return@runCatching it }
+    val salt = java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID().toString()
+    file.parentFile?.mkdirs()
+    file.writeText(salt)
+    salt
+}.getOrElse { java.util.UUID.randomUUID().toString() }

@@ -50,11 +50,20 @@ class FileStoreTest {
         assertThat(photo.exists()).isTrue()
     }
 
-    @Test fun newExportFileReplacesExisting() {
-        val a = store.newExportFile("same.gpx").apply { writeText("old") }
-        val b = store.newExportFile("same.gpx")
-        assertThat(b).isEqualTo(a)
-        assertThat(b.exists()).isFalse()
+    @Test fun newExportFileNeverReplacesAnEarlierFileOfTheSameName() {
+        // e.g. the exact export and the "-shared" one of the same session in the same minute: a share Uri
+        // granted for the first must keep pointing at the first file's content.
+        val a = store.newExportFile("same.gpx").apply { writeText("exact") }
+        val b = store.newExportFile("same.gpx").apply { writeText("blurred") }
+        assertThat(b).isNotEqualTo(a)
+        assertThat(a.name).isEqualTo("same.gpx")
+        assertThat(b.name).isEqualTo("same.gpx")
+        assertThat(a.readText()).isEqualTo("exact")
+        assertThat(b.readText()).isEqualTo("blurred")
+        assertThat(a.parentFile!!.parentFile).isEqualTo(store.exportsDir)
+        val c = store.newBackupFile("b.zip")
+        assertThat(c).isNotEqualTo(store.newBackupFile("b.zip"))
+        assertThat(c.parentFile!!.parentFile).isEqualTo(store.backupsDir)
     }
 
     @Test fun authorityUsesPackageName() {

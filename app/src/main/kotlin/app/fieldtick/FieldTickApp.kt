@@ -47,6 +47,8 @@ class FieldTickApp : Application() {
             getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
             // Close sessions left open by a crash, clean transient files — before any survey records.
             runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
+            // A staged restore was held back (data recorded since it was prepared): say so, don't apply silently.
+            runCatching { if (graph.data.restoreBlockedOnStart) notifyRestoreBlocked() }.onFailure { Log.w(TAG, "restore notice", it) }
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
             runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
@@ -99,6 +101,28 @@ class FieldTickApp : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         runCatching { createChannels() }
+    }
+
+    /** "Backup restore held back" → opens the app (Settings › Backup shows the banner with Apply / Discard). */
+    private fun notifyRestoreBlocked() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        val pi = android.app.PendingIntent.getActivity(
+            this, RESTORE_BLOCKED_NOTIFICATION_ID, launch,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = getString(R.string.ft_restore_blocked_text)
+        val n = androidx.core.app.NotificationCompat.Builder(this, CHANNEL_LIVE)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentTitle(getString(R.string.ft_restore_blocked_title))
+            .setContentText(text)
+            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(RESTORE_BLOCKED_NOTIFICATION_ID, n)
     }
 
     /** Debug builds: log main-thread disk/network access and leaked closeables/activities. */
@@ -155,6 +179,7 @@ class FieldTickApp : Application() {
         private const val TAG = "FieldTick"
         const val CHANNEL_LIVE = "live"
         const val CHANNEL_ALARM = "alarm"
+        private const val RESTORE_BLOCKED_NOTIFICATION_ID = 0x5E57
     }
 }
 

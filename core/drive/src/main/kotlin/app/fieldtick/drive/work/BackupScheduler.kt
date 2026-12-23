@@ -60,7 +60,7 @@ class WorkManagerBackupScheduler(context: Context) : BackupScheduler {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
-            .setInputData(workDataOf(DriveBackupWorker.KEY_TRIGGER to DriveBackupWorker.TRIGGER_NOW))
+            .setInputData(workDataOf(DriveBackupWorker.KEY_TRIGGER to DriveBackupWorker.TRIGGER_NOW, DriveBackupWorker.KEY_REQUESTED_AT to System.currentTimeMillis()))
             .addTag(TAG)
             .build()
         wm.enqueueUniqueWork(WORK_NOW, ExistingWorkPolicy.KEEP, request)
@@ -77,7 +77,7 @@ class WorkManagerBackupScheduler(context: Context) : BackupScheduler {
             // Debounce: a session that is stopped and quickly resumed produces one backup.
             .setInitialDelay(AFTER_SESSION_DELAY_MIN, TimeUnit.MINUTES)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-            .setInputData(workDataOf(DriveBackupWorker.KEY_TRIGGER to DriveBackupWorker.TRIGGER_AFTER_SESSION))
+            .setInputData(workDataOf(DriveBackupWorker.KEY_TRIGGER to DriveBackupWorker.TRIGGER_AFTER_SESSION, DriveBackupWorker.KEY_REQUESTED_AT to System.currentTimeMillis()))
             .addTag(TAG)
             .build()
         wm.enqueueUniqueWork(WORK_AFTER_SESSION, ExistingWorkPolicy.REPLACE, request)

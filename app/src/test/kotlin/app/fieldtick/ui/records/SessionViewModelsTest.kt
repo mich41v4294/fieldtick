@@ -116,7 +116,8 @@ class SessionViewModelsTest : RecordsTestBase() {
             advanceUntilIdle()
             val share = lastEffect<RecordsEffect.ShareFile>()
             assertThat(share.file.name).endsWith("." + format.extension)
-            assertThat(share.file.parentFile!!.canonicalFile).isEqualTo(files.exportsDir.canonicalFile)
+            // Each export gets its own directory (no same-minute name collisions).
+            assertThat(share.file.parentFile!!.parentFile!!.canonicalFile).isEqualTo(files.exportsDir.canonicalFile)
             when (format) {
                 SessionExportFormat.RCTRK -> {
                     val r = RcTrackReader.read(share.file.readText())
@@ -188,20 +189,60 @@ class SessionViewModelsTest : RecordsTestBase() {
             assertThat(e.getAttribute("lat").toDouble()).isWithin(1e-7).of(b.lat)
         }
         assertThat(gpx.getElementsByTagNameNS("*", "ele").length).isEqualTo(0)
+        // The serial identifies the owner's detector: never in a published file, in any format.
+        for (format in SessionExportFormat.entries) {
+            vm.onExportForSharing(format, 500)
+            advanceUntilIdle()
+            val t = lastEffect<RecordsEffect.ShareFile>().file.readText()
+            assertThat(t).doesNotContain("RC-110-000123")
+            assertThat(t).doesNotContain("000123")
+        }
+        assertThat(RcTrackReader.read(run {
+            vm.onExportForSharing(SessionExportFormat.RCTRK, 500); advanceUntilIdle(); lastEffect<RecordsEffect.ShareFile>().file.readText()
+        }).track.deviceSerial).isNull()
+    }
+
+    @Test fun sameMinuteExactAndSharedExportsNeverOverwriteEachOther() = test {
+        val sid = seed()
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        vm.onExport(SessionExportFormat.RCTRK, ExportTarget.SHARE)
+        advanceUntilIdle()
+        val exact = lastEffect<RecordsEffect.ShareFile>().file
+        val exactText = exact.readText()
+        vm.onExport(SessionExportFormat.RCTRK, ExportTarget.SHARE)
+        advanceUntilIdle()
+        val again = lastEffect<RecordsEffect.ShareFile>().file
+        vm.onExportForSharing(SessionExportFormat.RCTRK, 1000)
+        advanceUntilIdle()
+        val shared = lastEffect<RecordsEffect.ShareFile>().file
+        assertThat(again).isNotEqualTo(exact)
+        assertThat(shared).isNotEqualTo(exact)
+        assertThat(exact.exists()).isTrue()
+        assertThat(exact.readText()).isEqualTo(exactText) // a lazily read share Uri still gets what it was made for
+        assertThat(shared.readText()).isNotEqualTo(exactText)
     }
 
     @Test fun publishingWithoutBlurStillDropsNotesAndPrivateFinds() = test {
         val sid = seed()
         val vm = track(detail(sid)).also { track(it, it.state) }
         advanceUntilIdle()
+        // "Exact" without the per-share confirmation: still clamped to 100 m.
         vm.onExportForSharing(SessionExportFormat.RCTRK, 0)
+        advanceUntilIdle()
+        val clamped = lastEffect<RecordsEffect.ShareFile>().file
+        val cp = RcTrackReader.read(clamped.readText()).track.points[0]
+        assertThat(cp.lat).isWithin(1e-7).of(CoordinateBlur.blur(lat0, lon0, 100).lat)
+        assertThat(cp.accuracyM).isWithin(0.01).of(100.0)
+        // Confirmed for this share: exact coordinates (the user chose that), but nothing private.
+        vm.onExportForSharing(SessionExportFormat.RCTRK, 0, exactConfirmed = true)
         advanceUntilIdle()
         val rctrk = lastEffect<RecordsEffect.ShareFile>().file
         assertThat(rctrk.name).contains("-shared")
         assertThat(rctrk.readText()).doesNotContain("private note")
-        // Exact coordinates at blur 0 (the user chose that), but nothing private.
+        assertThat(rctrk.readText()).doesNotContain("RC-110-000123")
         assertThat(RcTrackReader.read(rctrk.readText()).track.points[0].lat).isWithin(1e-7).of(lat0)
-        vm.onExportForSharing(SessionExportFormat.KML, 0)
+        vm.onExportForSharing(SessionExportFormat.KML, 0, exactConfirmed = true)
         advanceUntilIdle()
         val kml = lastEffect<RecordsEffect.ShareFile>().file.readText()
         assertThat(kml).doesNotContain("Uraninite?")

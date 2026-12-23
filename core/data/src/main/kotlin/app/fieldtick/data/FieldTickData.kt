@@ -6,6 +6,7 @@ import app.fieldtick.data.backup.BackupManager
 import app.fieldtick.data.backup.BackupSource
 import app.fieldtick.data.backup.NoopBackupManager
 import app.fieldtick.data.backup.PendingRestore
+import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
@@ -38,6 +39,12 @@ class FieldTickData internal constructor(
 
     /** True if this process start applied a restored backup. */
     val restoredOnStart: Boolean = database == null && PendingRestore.applyIfPresent(appContext, photosDir = files.photosDir)
+
+    /**
+     * A staged restore was **not** applied at this start because data newer than its staging was recorded
+     * (e.g. a background cold start mid-survey); it stays pending until the user applies or discards it.
+     */
+    val restoreBlockedOnStart: Boolean = database == null && PendingRestore.status(appContext) == PendingRestoreStatus.BLOCKED
 
     val database: FieldTickDatabase = database ?: FieldTickDatabase.build(appContext)
 

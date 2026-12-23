@@ -59,6 +59,7 @@ class DriveBackupWorkTest {
             scheduler = FakeScheduler(),
             workDir = tmp.newFolder(),
             appProperties = { emptyMap() },
+            installId = { "install-under-test" },
             scope = CoroutineScope(Dispatchers.Unconfined),
         ).also { DriveBackupManager.setInstanceForTests(it) }
 

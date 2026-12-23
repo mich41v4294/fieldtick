@@ -39,6 +39,7 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.ProvideGloveMode
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.AlarmValidation
 import app.fieldtick.settings.logic.Fmt
@@ -66,6 +67,9 @@ fun SettingsScreen(
             onBack = if (showBack) actions::onBack else null,
             modifier = modifier,
         ) {
+            if (state.pendingRestore != app.fieldtick.settings.PendingRestoreUi.NONE) {
+                block("pending_restore", topPadding = false) { PendingRestoreBanner(state, actions) }
+            }
             group("detect", header = { stringResource(R.string.settings_group_field) }) {
                 row {
                     val a = s.alarm

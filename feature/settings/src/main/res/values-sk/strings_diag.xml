@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="diag_title">Diagnostika</string>
-    <string name="diag_bundle_summary">Ak spojenie v teréne zlyháva, exportuj ladiaci balík (log, počítadlá, zachytené dáta, nastavenia bez osobných údajov) a prilož ho k hláseniu chyby.</string>
+    <string name="diag_bundle_summary">Ak spojenie v teréne zlyháva, exportuj ladiaci balík a prilož ho k hláseniu chyby. Obsahuje log spojenia, počítadlá, surové dáta z detektora, verzie telefónu a aplikácie a tvoje neosobné nastavenia. Polohy, poznámky a mená v ňom nie sú; sériové číslo detektora, Bluetooth adresa a ID hodiniek sú nahradené kódmi.</string>
     <string name="diag_bundle">Exportovať ladiaci balík</string>
     <string name="diag_records_header">Prijaté záznamy</string>
     <string name="diag_records_by_type">Podľa typu záznamu</string>

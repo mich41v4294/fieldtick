@@ -141,7 +141,60 @@ class InteractionTest {
         assertThat(urls.single()).startsWith("https://mapa.zhavamista.cz/?lat=")
         assertThat(urls.single()).doesNotContain("50.372912")
         assertThat(urls.single()).endsWith("zoom=14")
+        // Opening the map never flips privacy by itself; the user is asked afterwards.
+        assertThat(privacy).isEmpty()
+        rule.onNodeWithText("Did you publish it?").assertExists()
+        rule.onNodeWithText("Not yet").performClick()
+        rule.waitForIdle()
+        assertThat(privacy).isEmpty()
+    }
+
+    @Test fun zhavaMistaMarkPublishedOnlyWhenTheUserSaysSo() {
+        val privacy = mutableListOf<Boolean>()
+        val actions = object : FindDetailActions {
+            override fun onSetPrivate(isPrivate: Boolean) { privacy += isPrivate }
+        }
+        rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = FakeData.findJachymov, blurMeters = 1000), actions) } }
+        rule.onNodeWithText("Open in Žhavá místa").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("I have checked that this place may be published").performClick()
+        rule.onNodeWithText("Copy summary & open map").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Mark as shareable").performClick()
+        rule.waitForIdle()
         assertThat(privacy).containsExactly(false)
+    }
+
+    @Test fun exactBlurAsksOnEveryShareAndRoundsWhenDeclined() {
+        val urls = mutableListOf<String>()
+        val actions = object : FindDetailActions {
+            override fun onOpenUrl(url: String) { urls += url }
+        }
+        rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = FakeData.findJachymov, blurMeters = 0), actions) } }
+        rule.onNodeWithText("Open in Žhavá místa").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("I have checked that this place may be published").performClick()
+        // Declined → rounded to 100 m.
+        rule.onNodeWithText("Copy summary & open map").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Share the exact location?").assertExists()
+        rule.onNodeWithText("Round to 100 m").performClick()
+        rule.waitForIdle()
+        assertThat(urls).hasSize(1)
+        assertThat(urls.single()).doesNotContain("50.372912")
+        assertThat(urls.single()).endsWith("zoom=16")
+        // Asked again on the next share; confirmed → exact, for this share only.
+        rule.onNodeWithText("Open in Žhavá místa").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("I have checked that this place may be published").performClick()
+        rule.onNodeWithText("Copy summary & open map").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Share the exact location?").assertExists()
+        rule.onNodeWithText("Share exact location").performClick()
+        rule.waitForIdle()
+        assertThat(urls).hasSize(2)
+        assertThat(urls[1]).contains("50.37")
+        assertThat(urls[1]).endsWith("zoom=17")
     }
 
     @Test fun exportSheetSharesChosenFormat() {
@@ -155,8 +208,13 @@ class InteractionTest {
     @Test fun zhavaTrackExportGoesThroughBlurredCallback() {
         val blurred = mutableListOf<Pair<SessionExportFormat, Int>>()
         val exact = mutableListOf<SessionExportFormat>()
+        val privacy = mutableListOf<Boolean>()
         val actions = object : SessionDetailActions {
-            override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int) { blurred += format to blurMeters }
+            override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean) {
+                assertThat(exactConfirmed).isFalse()
+                blurred += format to blurMeters
+            }
+            override fun onSetPrivate(isPrivate: Boolean) { privacy += isPrivate }
             override fun onExport(format: SessionExportFormat, target: ExportTarget) { exact += format }
         }
         rule.setContent {
@@ -176,6 +234,10 @@ class InteractionTest {
         rule.onNodeWithText("1. Export the track (.rctrk)").performClick()
         assertThat(blurred).containsExactly(SessionExportFormat.RCTRK to 500)
         assertThat(exact).isEmpty()
+        rule.onNodeWithText("3. Open the map and add the place").performClick()
+        rule.waitForIdle()
+        assertThat(privacy).isEmpty() // never flipped automatically
+        rule.onNodeWithText("Did you publish it?").assertExists()
     }
 
     @Test fun sessionDetailRendersAndChartIsDescribed() {

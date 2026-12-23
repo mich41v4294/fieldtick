@@ -205,4 +205,14 @@ object RadiaCodeNames {
 
     /** True if [s] looks like a RadiaCode serial number (`RC-110-000001`). */
     fun isSerial(s: String?): Boolean = s != null && SERIAL.matches(s.trim())
+
+    /**
+     * What a device string may show in public text: a serial becomes its model (`RC-110-000001` →
+     * `RadiaCode-110`), a model is normalised (`RC-110` → `RadiaCode-110`), anything else is returned
+     * trimmed. Null/blank → null.
+     */
+    fun publicDevice(device: String?): String? {
+        val d = device?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (isSerial(d)) modelName(null, d) else modelName(d, null)
+    }
 }

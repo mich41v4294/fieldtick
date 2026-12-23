@@ -23,7 +23,9 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -41,6 +43,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -145,7 +149,56 @@ fun ExportSheet(
     }
 }
 
-/** Exact / 100 m / 500 m / 1 km segmented selector. */
+/**
+ * Runs publish actions (copy summary, open the map, share a file). With blur `0` ("exact") every action first
+ * asks "Share the exact location?" — the confirmation is per share and never stored. Declining rounds to
+ * 100 m (`SharingConfig.publishBlur` with `exactConfirmed = false`); dismissing cancels.
+ */
+@Stable
+class ExactLocationGuard internal constructor() {
+    internal var pending by mutableStateOf<((Boolean) -> Unit)?>(null)
+
+    /** Runs [action] now (blurred) or after the confirmation dialog when [blurMeters] is exact. */
+    fun run(blurMeters: Int, action: (exactConfirmed: Boolean) -> Unit) {
+        if (blurMeters > 0) action(false) else pending = action
+    }
+}
+
+/** An [ExactLocationGuard] with its confirmation dialog. */
+@Composable
+fun rememberExactLocationGuard(): ExactLocationGuard {
+    val guard = remember { ExactLocationGuard() }
+    guard.pending?.let { action ->
+        AlertDialog(
+            onDismissRequest = { guard.pending = null },
+            icon = { Icon(Icons.Rounded.GppMaybe, null) },
+            title = { Text(stringResource(R.string.st_exact_confirm_title)) },
+            text = { Text(stringResource(R.string.st_exact_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = { guard.pending = null; action(true) }) { Text(stringResource(R.string.st_exact_confirm_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { guard.pending = null; action(false) }) { Text(stringResource(R.string.st_exact_confirm_round)) }
+            },
+        )
+    }
+    return guard
+}
+
+/** "Did you publish it?" — asked after the Žhavá místa map was opened for a private item; never flips by itself. */
+@Composable
+fun PublishedQuestionDialog(onMarkPublished: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Public, null) },
+        title = { Text(stringResource(R.string.st_published_title)) },
+        text = { Text(stringResource(R.string.st_published_body)) },
+        confirmButton = { TextButton(onClick = { onMarkPublished(); onDismiss() }) { Text(stringResource(R.string.st_published_yes)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.st_published_no)) } },
+    )
+}
+
+/** Exact / 100 m / 500 m / 1 km / 5 km segmented selector. */
 @Composable
 fun BlurSelector(blurMeters: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
@@ -169,20 +222,23 @@ fun blurLabel(m: Int): String = when {
 
 /**
  * The Žhavá místa explainer + flow: their publishing rules, the blur in effect, an explicit
- * acknowledgement, then (optional) export, copy summary and open their map.
+ * acknowledgement, then (optional) export, copy summary and open their map. Every action is a publish:
+ * with an "exact" blur each one asks for confirmation first ([rememberExactLocationGuard]), and the
+ * callbacks get that per-share decision. Opening the map never changes the item's privacy.
  */
 @Composable
 fun ZhavaMistaContent(
     blurMeters: Int,
     onBlurChange: ((Int) -> Unit)?,
-    summary: String,
+    summary: (exactConfirmed: Boolean) -> String,
     isPrivate: Boolean,
-    onOpenMap: () -> Unit,
+    onOpenMap: (exactConfirmed: Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    onExportTrack: (() -> Unit)? = null,
+    onExportTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
 ) {
     var ack by rememberSaveable { mutableStateOf(false) }
     val copy = rememberCopier()
+    val guard = rememberExactLocationGuard()
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.st_zhava_intro), style = MaterialTheme.typography.bodyMedium)
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large) {
@@ -213,17 +269,21 @@ fun ZhavaMistaContent(
             Text(stringResource(R.string.st_zhava_ack), style = MaterialTheme.typography.bodyLarge)
         }
         if (onExportTrack != null) {
-            OutlinedButton(onClick = onExportTrack, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { guard.run(blurMeters, onExportTrack) }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Route, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_zhava_step_export))
             }
         }
         val copyLabel = stringResource(R.string.st_copy_summary)
-        OutlinedButton(onClick = { copy(copyLabel, summary) }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_copy) else copyLabel)
         }
-        Button(onClick = { copy(copyLabel, summary); onOpenMap() }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)); onOpenMap(exact) } },
+            enabled = ack,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_open) else stringResource(R.string.st_zhava_open))
         }
@@ -235,11 +295,11 @@ fun ZhavaMistaContent(
 fun ZhavaMistaSheet(
     blurMeters: Int,
     onBlurChange: ((Int) -> Unit)?,
-    summary: String,
+    summary: (exactConfirmed: Boolean) -> String,
     isPrivate: Boolean,
-    onOpenMap: () -> Unit,
+    onOpenMap: (exactConfirmed: Boolean) -> Unit,
     onDismiss: () -> Unit,
-    onExportTrack: (() -> Unit)? = null,
+    onExportTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {

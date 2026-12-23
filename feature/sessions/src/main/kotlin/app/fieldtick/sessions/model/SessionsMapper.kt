@@ -152,6 +152,7 @@ object SessionsMapper {
             sharedAt = x.sharedAt,
             deviceModel = model,
             deviceSerial = rock?.deviceSerial?.takeIf { it.isNotBlank() } ?: session?.deviceSerial.orEmpty(),
+            deviceFirmware = session?.firmware?.trim().orEmpty(),
             observer = observer,
             sessionId = x.sessionId,
             sessionName = session?.name,

@@ -3,11 +3,12 @@
     <string name="ft_map_offline">Offline mapy</string>
     <string name="ft_map_recording">Nahrávání</string>
     <string name="ft_map_add_find_title">Přidat sem nález?</string>
-    <string name="ft_map_add_find_body">Na %1$s. Během průzkumu se připojí aktuální měření.</string>
+    <string name="ft_map_add_find_body">Na %1$s. Aktuální měření se připojí, jen pokud tam během průzkumu stojíte (do 20 m); jinak se nález umístí na mapu bez měření.</string>
     <string name="ft_map_add_find_note">Poznámka (nepovinná)</string>
     <string name="ft_map_add_find_confirm">Přidat nález</string>
     <string name="ft_map_find_saved">Nález přidán na mapu</string>
     <string name="ft_map_find_not_saved">Nález se nepodařilo uložit</string>
     <string name="ft_map_offline_unavailable">Offline mapy nejsou na tomto zařízení k dispozici</string>
     <string name="ft_action_back">Zpět</string>
+    <string name="ft_map_find_placed">Umístěno na mapě</string>
 </resources>

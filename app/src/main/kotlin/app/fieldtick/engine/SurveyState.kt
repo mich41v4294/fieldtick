@@ -190,7 +190,13 @@ data class RecordingInfo(
     val maxCps: Double = 0.0,
     /** Writes that failed and are being retried (storage trouble). */
     val flushFailures: Int = 0,
-)
+) {
+    /**
+     * The session new data belongs to: [sessionId] only while recording. After "stop recording" the finished
+     * session's id (and stats) stay for display, but finds, spectra and the live map track must not attach to it.
+     */
+    val activeSessionId: Long? get() = sessionId.takeIf { active }
+}
 
 data class RockInfo(
     val running: Boolean = false,

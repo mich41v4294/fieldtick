@@ -193,6 +193,37 @@ class SpectrumXmlTest {
         assertThrows(ExportFormatException::class.java) { SpectrumXmlReader.read("not xml") }
     }
 
+    /**
+     * Android's parser silently ignores `disallow-doctype-decl`, so the reader must refuse DTDs itself, before
+     * parsing — the message proves the pre-check (not the JVM parser) rejected it.
+     */
+    @Test
+    fun import_refusesDoctypeBeforeParsing_inEveryDisguise() {
+        val body = "<ResultDataFile/>"
+        val variants = mapOf(
+            "after xml declaration" to "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE ResultDataFile>$body".toByteArray(Charsets.UTF_8),
+            "mixed case" to "<!dOcTyPe ResultDataFile [<!ENTITY a \"b\">]>$body".toByteArray(Charsets.UTF_8),
+            "BOM and whitespace" to (byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "  \r\n\t<!DOCTYPE x>$body".toByteArray(Charsets.UTF_8)),
+            "UTF-16 with BOM" to "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-16\"?><!DOCTYPE x>$body".toByteArray(Charsets.UTF_16BE),
+            "UTF-16LE without BOM" to "<?xml version=\"1.0\" encoding=\"UTF-16LE\"?><!DOCTYPE x>$body".toByteArray(Charsets.UTF_16LE),
+            "entity only" to "<?xml version=\"1.0\"?><!ENTITY x \"y\">$body".toByteArray(Charsets.UTF_8),
+        )
+        for ((name, bytes) in variants) {
+            val e = assertThrows(name, ExportFormatException::class.java) { SpectrumXmlReader.readAll(bytes.inputStream()) }
+            assertThat(e).hasMessageThat().contains("DOCTYPE")
+        }
+        assertThat(SpectrumXmlReader.containsDoctype("<ResultDataFile><Comment>doctype</Comment></ResultDataFile>".toByteArray())).isFalse()
+    }
+
+    @Test
+    fun import_bomAndUtf16FilesStillRead() {
+        val xml = SpectrumXmlWriter.toString(Spectra.fg())
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + xml.toByteArray(Charsets.UTF_8)
+        assertThat(SpectrumXmlReader.read(bom.inputStream()).counts).isEqualTo(Spectra.fg().counts)
+        val utf16 = xml.replaceFirst(Regex("encoding=\"[^\"]*\""), "encoding=\"UTF-16\"").let { "\uFEFF" + it }.toByteArray(Charsets.UTF_16BE)
+        assertThat(SpectrumXmlReader.read(utf16.inputStream()).counts).isEqualTo(Spectra.fg().counts)
+    }
+
     @Test
     fun anyChannelCount_andNegativeCountsClamped() {
         val s = Spectra.fg().copy(counts = longArrayOf(1, -5, 3))

@@ -55,6 +55,10 @@ interface SettingsActions {
     fun onExportLocal() {}
     /** Launch SAF OpenDocument for a ZIP import (the host confirms nothing more; the UI already did). */
     fun onImportLocal() {}
+    /** Restart now and apply the staged restore (stops a running survey first). */
+    fun onApplyPendingRestore() {}
+    /** Throw the staged restore away; the current data stays. */
+    fun onDiscardPendingRestore() {}
 }
 
 /** Device screen side effects. */

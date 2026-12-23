@@ -138,6 +138,8 @@ data class FindItem(
     /** Detector short model, e.g. `RC-110` (from the rock measurement or the session). */
     val deviceModel: String = "",
     val deviceSerial: String = "",
+    /** Detector firmware of the session the find belongs to (e.g. `4.15`); blank = unknown. */
+    val deviceFirmware: String = "",
     /** Who measured it: null/blank = me, otherwise a friend's name (imported finds). */
     val observer: String? = null,
     val sessionId: Long? = null,
@@ -148,6 +150,12 @@ data class FindItem(
     val hasLocation: Boolean
         get() = lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
     val coverPhoto: PhotoRef? get() = photos.firstOrNull()
+
+    /**
+     * False for a find "placed on map" away from the user (stored without a reading as 0/0; a real detector
+     * never reads 0 cps): screens show "—" instead of 0 µSv/h.
+     */
+    val hasReading: Boolean get() = peakDoseRate > 0.0 || peakCps > 0.0 || rock != null
 }
 
 /** Leaderboard orderings (mirrors `FindSort` in :core:data). */
@@ -279,5 +287,5 @@ data class RockRankingUiState(
     val display: SessionsDisplay = SessionsDisplay(),
 )
 
-/** Blur choices offered in the UI, metres. */
-val BlurChoices: List<Int> = listOf(0, 100, 500, 1000)
+/** Blur choices offered in the UI, metres (the same list as Settings; `0` = exact, confirmed per share). */
+val BlurChoices: List<Int> = app.fieldtick.model.SharingConfig.BLUR_CHOICES

@@ -59,7 +59,7 @@ class SessionDetailShotTest {
 
     @Test fun zhava_sheet() = rule.snap("zhava_sheet") {
         Box(Modifier.padding(24.dp)) {
-            ZhavaMistaContent(500, {}, "summary", isPrivate = true, onOpenMap = {}, onExportTrack = {})
+            ZhavaMistaContent(500, {}, { "summary" }, isPrivate = true, onOpenMap = {}, onExportTrack = {})
         }
     }
 }

@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.WatchAction
+import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wearbridge.WatchStatus
 import app.fieldtick.wearbridge.WearPaths
 import com.google.android.gms.wearable.CapabilityClient
@@ -14,6 +15,7 @@ import com.google.android.gms.wearable.Wearable
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -96,8 +98,9 @@ object PhoneLink {
         if (!guardReporting.compareAndSet(false, true)) return
         val app = context.applicationContext
         AlarmCenter.scope.launch {
-            // StateFlow: conflated and distinct. The first value is the current state.
-            LiveStore.guardState.collect { reportNow(app, it) }
+            // StateFlows: conflated and distinct. The first value is the current state. The watch speaker's state
+            // rides along (WatchStatus revision 2), so the phone can leave ticks/readings to the watch.
+            LiveStore.guardState.combine(WatchAudio.status) { g, _ -> g }.collect { reportNow(app, it) }
         }
     }
 
@@ -109,7 +112,7 @@ object PhoneLink {
 
     private suspend fun reportNow(context: Context, state: GuardState) {
         val r = withTimeoutOrNull(9_000) {
-            send(context, WearPaths.GUARD, WatchStatus(state.toWire()).encode(), "guard $state")
+            send(context, WearPaths.GUARD, WatchStatus(state.toWire(), WatchAudio.status.value).encode(), "guard $state")
         }
         if (r != SendResult.SENT) Log.i(TAG, "guard status $state not delivered: $r")
     }

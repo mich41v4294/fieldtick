@@ -13,6 +13,8 @@ import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
+import app.fieldtick.wearbridge.WatchAudioStatus
+import app.fieldtick.wearbridge.WatchSettingsMessage
 import app.fieldtick.wearbridge.WatchStatus
 import app.fieldtick.wearbridge.WearPaths
 import com.google.common.util.concurrent.ListenableFuture
@@ -130,6 +132,11 @@ class WearBridge(context: Context) : WatchPort {
 
     override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean = sendAll(WearPaths.ALARM_TEST, alarm.encode())
 
+    override suspend fun sendWatchSettings(settings: WatchSettingsMessage): Boolean =
+        sendAll(WearPaths.WATCH_SETTINGS, settings.encode())
+
+    override val watchAudio: StateFlow<WatchAudioStatus?> get() = watchAudioFlow.asStateFlow()
+
     /** Round-trip test: phone → watch "/ping", watch answers "/pong". */
     override suspend fun ping(): Long? {
         invalidateNodes()
@@ -235,9 +242,13 @@ class WearBridge(context: Context) : WatchPort {
         internal val guardFlow = MutableStateFlow<GuardReport?>(null)
         private val guardSeq = AtomicLong()
 
+        /** The watch speaker's state from the last [WatchStatus] (null = an older watch build, or none yet). */
+        internal val watchAudioFlow = MutableStateFlow<WatchAudioStatus?>(null)
+
         internal fun onGuardStatus(s: WatchStatus) {
             guardFlow.value = GuardReport(s.guard, SystemClock.elapsedRealtime(), guardSeq.incrementAndGet())
-            Log.i(TAG, "watch guard: ${s.guard}")
+            watchAudioFlow.value = s.audio
+            Log.i(TAG, "watch guard: ${s.guard}, speaker: ${s.audio}")
         }
     }
 }

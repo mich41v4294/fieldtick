@@ -127,7 +127,28 @@ data class DisplayConfig(
 data class WatchConfig(
     val hapticGeiger: Boolean = false,
     val relayHz: Int = 1,
+    /** What the watch plays on its own speaker (or on earbuds paired to the watch). Mirrored to the watch. */
+    val speaker: WatchSpeakerMode = WatchSpeakerMode.OFF,
+    /**
+     * Wall-clock time [speaker] was last changed on the phone (0 = never). The mode can also be changed on the
+     * watch; the newer change wins (see `WatchSettingsMessage`).
+     */
+    val speakerChangedAtMs: Long = 0L,
 )
+
+/**
+ * Optional audio on the watch's speaker. **Wire format = ordinal** (WatchSettingsMessage, WatchStatus): append
+ * only, never reorder or remove.
+ */
+enum class WatchSpeakerMode {
+    OFF,
+    /** Alarm earcons and spoken alarms, plus the watch's own "phone silent" alarm. */
+    ALARMS,
+    /** Alarms plus spoken readings (periodic, on-change). */
+    ALARMS_AND_READINGS,
+    /** Alarms, readings and Geiger ticks. */
+    EVERYTHING,
+}
 
 enum class MapStyle { OSM_STANDARD, TOPO, SATELLITE }
 

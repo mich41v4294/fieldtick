@@ -4,6 +4,7 @@ import app.fieldtick.alarms.ActiveAlarm
 import app.fieldtick.alarms.EnglishAlarmFormatter
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
+import app.fieldtick.audio.WatchCoverage
 import app.fieldtick.audio.media.HeadsetGesture
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.Find
@@ -19,7 +20,10 @@ import app.fieldtick.model.Sample
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
+import app.fieldtick.wearbridge.WatchAudioStatus
+import app.fieldtick.wearbridge.WatchSettingsMessage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -48,6 +52,9 @@ interface AudioPort {
     fun onFindMarked(number: Int?)
     fun onRockProgress(elapsedS: Int, relErrPct: Double?)
     fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?)
+
+    /** What the watch speaker currently covers; the phone defers those when it plays on its own speaker. */
+    fun setWatchCoverage(coverage: WatchCoverage) {}
 }
 
 /** Observable audio facts (see [AudioInfo]). */
@@ -89,7 +96,15 @@ interface WatchPort {
      * True when a watch received it.
      */
     suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean = false
+
+    /** Settings for the watch's own speaker ([app.fieldtick.wearbridge.WearPaths.WATCH_SETTINGS]). True when delivered. */
+    suspend fun sendWatchSettings(settings: WatchSettingsMessage): Boolean = false
+
+    /** The watch speaker's state as last reported by the watch (null = unknown / older watch build). */
+    val watchAudio: StateFlow<WatchAudioStatus?> get() = NO_WATCH_AUDIO
 }
+
+private val NO_WATCH_AUDIO: StateFlow<WatchAudioStatus?> = MutableStateFlow(null)
 
 /** High-importance alarm notification (also the redundant path to the watch via notification bridging). */
 interface AlarmNotifier {

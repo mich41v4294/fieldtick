@@ -45,10 +45,12 @@ import kotlin.random.Random
  *
  * @param sampleRate output sample rate (normally the device's native rate, e.g. 48000).
  * @param random randomness for tick placement; inject a seeded one in tests.
+ * @param tickDivider the tick divider (the watch uses a lower ceiling than the phone).
  */
 class SonificationSynth(
     val sampleRate: Int,
     random: Random = Random.Default,
+    tickDivider: TickDivider = TickDivider(),
 ) {
     private sealed interface Cmd
     private data class SetModeCmd(val mode: SoundMode) : Cmd
@@ -75,7 +77,7 @@ class SonificationSynth(
     private var lastUpdatePos = Long.MIN_VALUE / 2
     private val staleSamples = sampleRate * 2L
 
-    private val ticks = TickGenerator(sampleRate, random)
+    private val ticks = TickGenerator(sampleRate, random, tickDivider)
     private val hardClick = ClickShape(sampleRate, peakHz = 2_600.0)
     private val softClick = ClickShape(sampleRate, peakHz = 1_700.0)
     private val clickStart = LongArray(MAX_ACTIVE_CLICKS)

@@ -69,7 +69,10 @@ data class AudioEngineState(
  *   (`ERROR_DEAD_OBJECT`, e.g. audio server restart), it is rebuilt.
  * - **Phone-speaker alarms.** [playEarcon] with `alsoOnSpeaker = true` plays the earcon a second
  *   time through a short-lived `USAGE_ALARM` track pinned to the built-in speaker (alarm
- *   volume, works in DND "alarms only"), unless the main stream is already on the speaker.
+ *   volume, works in DND "alarms only"). When the main stream is itself on the speaker (no
+ *   earbuds) the earcon plays **only** on that alarm track: the main stream is at the speaker's
+ *   media volume, which may be low or zero, and "alarms on the phone speaker" promises alarm
+ *   volume. If the alarm track can't be created, the main stream plays it as before.
  *
  * ## Threading
  * All public methods are thread-safe. Parameter calls only enqueue commands for the synth.
@@ -114,6 +117,7 @@ class AudioEngine(
     @Volatile private var released = false
     @Volatile private var userMuted = false
     @Volatile private var headsetLost = false
+    @Volatile private var ticksDeferred = false
     private var callbackThread: HandlerThread? = null
     private var callbackHandler: Handler? = null
     private var alarmTrack: AudioTrack? = null
@@ -188,6 +192,16 @@ class AudioEngine(
     /** Ducks ticks/tones while speech plays. */
     fun setDucked(ducked: Boolean) = synth.setDucked(ducked)
 
+    /**
+     * Silences ticks/tones because another device (the watch speaker) plays them; earcons still play. Not the
+     * user's mute: [AudioEngineState.muted] is unaffected. Idempotent and cheap (call per reading).
+     */
+    fun setTicksDeferred(deferred: Boolean) {
+        if (deferred == ticksDeferred) return
+        ticksDeferred = deferred
+        applyMute()
+    }
+
     /** Mutes ticks and tones (earcons still play). */
     fun mute() { userMuted = true; applyMute() }
 
@@ -200,8 +214,12 @@ class AudioEngine(
      * speaker at alarm volume (skipped when the main stream is already on the speaker).
      */
     fun playEarcon(kind: Earcon, alsoOnSpeaker: Boolean = false) {
+        if (alsoOnSpeaker && running) {
+            val onSpeaker = _state.value.route == OutputRoute.SPEAKER
+            // Main stream already on the speaker: alarm volume instead of (not on top of) media volume.
+            if (playOnSpeaker(kind) && onSpeaker) return
+        }
         synth.playEarcon(kind)
-        if (alsoOnSpeaker && running && _state.value.route != OutputRoute.SPEAKER) playOnSpeaker(kind)
     }
 
     /** Duration of [kind] in ms (to sequence speech after it). */
@@ -212,7 +230,7 @@ class AudioEngine(
     private fun applyMute() = synchronized(muteLock) {
         // Locked so that concurrent callers can't enqueue mute commands out of order.
         val suspended = headsetLost && suspendTicksWhenHeadsetLost
-        synth.setMuted(userMuted || suspended)
+        synth.setMuted(userMuted || suspended || ticksDeferred)
         _state.update { it.copy(muted = userMuted, ticksSuspended = suspended) }
     }
 
@@ -324,10 +342,11 @@ class AudioEngine(
         }
     }
 
-    private fun playOnSpeaker(kind: Earcon): Unit = synchronized(lock) {
-        if (!running) return // stop() won the race; nothing would release the track
+    /** Plays [kind] on a `USAGE_ALARM` track pinned to the built-in speaker. Returns true if it started. */
+    private fun playOnSpeaker(kind: Earcon): Boolean = synchronized(lock) {
+        if (!running) return false // stop() won the race; nothing would release the track
         val speaker = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } ?: return false
         releaseAlarmTrack()
         val pcm = synth.earconPcm(kind)
         try {
@@ -356,11 +375,14 @@ class AudioEngine(
                 // Released after it finished, or by stop() if that comes first.
                 val delay = pcm.size * 1000L / sampleRate + 300
                 callbackHandler?.postDelayed({ synchronized(lock) { if (alarmTrack === t) releaseAlarmTrack() } }, delay)
+                true
             } else {
                 t.release()
+                false
             }
         } catch (e: Exception) {
             Log.w(TAG, "speaker alarm failed", e)
+            false
         }
     }
 

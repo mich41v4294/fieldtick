@@ -1,6 +1,7 @@
 package app.fieldtick.audio
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.SystemClock
 import app.fieldtick.audio.media.HeadsetButtonController
 import app.fieldtick.audio.media.HeadsetButtonState
@@ -45,6 +46,12 @@ import kotlinx.coroutines.flow.StateFlow
  *   when it is off the media session is inactive and earbud buttons stay with music apps.
  * - Phrases are built in the language the TTS engine actually speaks
  *   ([AnnouncerState.resolvedLanguage]).
+ * - Periodic readings pause during a phone or VoIP call (the platform already mutes media-usage ticks for
+ *   apps without focus during calls; navigation-usage speech would otherwise talk over the call). Alerts
+ *   still speak.
+ * - **Watch speaker:** when the watch reports it plays ticks and/or speaks readings ([setWatchCoverage]) and
+ *   this phone's output is its own speaker (no earbuds), the phone leaves those to the watch so the user
+ *   doesn't hear everything twice ([PhoneWatchAudioRules]). Alerts always sound on both.
  *
  * ## Threading
  * All methods are thread-safe (serialised by an internal lock). Callbacks
@@ -82,6 +89,8 @@ class AudioOutputs(
     private var lastReading: AudioReading? = null
     private var sessionActive = false
     private var released = false
+    @Volatile private var watchCoverage = WatchCoverage.NONE
+    private val audioManager = context.applicationContext.getSystemService(AudioManager::class.java)
 
     val engineState: StateFlow<AudioEngineState> get() = engine.state
     val announcerState: StateFlow<AnnouncerState> get() = announcer.state
@@ -147,11 +156,15 @@ class AudioOutputs(
         lastReading = r
         // Outside a session the engine isn't rendering; queued input would play in a burst later.
         if (!sessionActive) return
+        val route = engine.state.value.route
+        engine.setTicksDeferred(PhoneWatchAudioRules.phoneDefersTicks(route, watchCoverage))
         engine.update(r.cps, r.countsInInterval, r.intensity, r.intervalMs)
         val spoken = r.toSpoken()
         // With the headset gone (ticks suspended), don't chatter from the pocket speaker.
         if (engine.state.value.ticksSuspended) return
+        if (PhoneWatchAudioRules.phoneDefersReadings(route, watchCoverage)) return
         if (scheduler.onReading(r.elapsedMs, spoken)) {
+            if (isCallMode(audioManager?.mode ?: AudioManager.MODE_NORMAL)) return
             val items = config.announceItems
             val u = unit
             if (announcer.speak(SpeechPriority.PERIODIC) { lang -> PhraseBuilder(lang, u).reading(spoken, items) }) {
@@ -182,7 +195,7 @@ class AudioOutputs(
                     pendingAlarmSpeech = maxOf(0, pendingAlarmSpeech - 1)
                     if (pendingAlarmSpeech == 0) scheduler.alarmSpeechFinished(clock())
                 }
-            }, text = text)
+            }, severity = severityOf(a), text = text)
         } else {
             scheduler.markOtherSpeech(now)
             announcer.speak(SpeechPriority.REQUESTED, leadIn, text = text)
@@ -249,6 +262,14 @@ class AudioOutputs(
 
     val isMuted: Boolean get() = engine.isMuted
 
+    /**
+     * What the watch currently plays on its own speaker (or watch-paired earbuds), as it reported. Pass
+     * [WatchCoverage.NONE] when the watch hasn't been reachable recently.
+     */
+    fun setWatchCoverage(coverage: WatchCoverage) {
+        watchCoverage = coverage
+    }
+
     // ---- internals -------------------------------------------------------------------------
 
     private fun onGesture(g: HeadsetGesture) {
@@ -281,6 +302,23 @@ class AudioOutputs(
             -> a.level >= AlarmLevel.NOTICE
             else -> false
         }
+
+        /**
+         * Rank for alert speech ([SpeechQueuePolicy]): a more severe alert interrupts a less severe one, never the
+         * other way round. A radiological DANGER outranks a lost link.
+         */
+        fun severityOf(a: AudioAlert): Int = when (a.level) {
+            AlarmLevel.NONE -> 0
+            AlarmLevel.NOTICE -> 1
+            AlarmLevel.WARNING -> 2
+            AlarmLevel.CONNECTION_LOST -> 3
+            AlarmLevel.DANGER -> 4
+        }
+
+        /** True while a phone or VoIP call owns the audio (periodic readings wait). */
+        fun isCallMode(mode: Int): Boolean =
+            mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION ||
+                mode == AudioManager.MODE_CALL_SCREENING
 
         /** The earcon for an alert, or null for none. */
         fun earconFor(a: AudioAlert): Earcon? = when (a.kind) {

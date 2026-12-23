@@ -3,7 +3,12 @@ package app.fieldtick.wear
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import app.fieldtick.model.AnnounceItem
+import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.WatchSpeakerMode
 import app.fieldtick.wear.logic.SparkWindow
+import app.fieldtick.wear.logic.WatchSpeakerRules
+import app.fieldtick.wearbridge.WatchSettingsMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +29,47 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
     fun setHapticGeiger(v: Boolean) { _hapticGeiger.value = v; sp.edit { putBoolean(KEY_HAPTIC_GEIGER, v) } }
     fun setSparkWindow(v: SparkWindow) { _sparkWindow.value = v; sp.edit { putInt(KEY_SPARK_WINDOW, v.ordinal) } }
 
+    private val _speaker = MutableStateFlow(
+        WatchSpeakerMode.entries.getOrElse(sp.getInt(KEY_SPEAKER, 0)) { WatchSpeakerMode.OFF },
+    )
+    /** Watch speaker mode (see `WatchSpeakerRules`). Set on the watch or mirrored from the phone. */
+    val speaker: StateFlow<WatchSpeakerMode> = _speaker.asStateFlow()
+
+    /** Wall-clock time of the last speaker-mode change (either side), for last-writer-wins mirroring. */
+    val speakerChangedAtMs: Long get() = sp.getLong(KEY_SPEAKER_AT, 0L)
+
+    /** Changed on the watch. */
+    fun setSpeaker(v: WatchSpeakerMode, nowWallMs: Long = System.currentTimeMillis()) {
+        _speaker.value = v
+        sp.edit { putInt(KEY_SPEAKER, v.ordinal); putLong(KEY_SPEAKER_AT, nowWallMs) }
+    }
+
+    /** What the phone asked to be announced (interval 0 = no periodic readings), in its dose-rate unit. */
+    data class Announce(val intervalS: Int, val minChangePct: Int, val items: Set<AnnounceItem>, val unit: DoseRateUnit)
+
+    @Volatile var announce: Announce = Announce(
+        sp.getInt(KEY_ANN_INTERVAL, 60), sp.getInt(KEY_ANN_CHANGE, 20),
+        AnnounceItem.entries.filter { sp.getInt(KEY_ANN_ITEMS, 0b1101) and (1 shl it.ordinal) != 0 }.toSet(),
+        DoseRateUnit.entries.getOrElse(sp.getInt(KEY_ANN_UNIT, 0)) { DoseRateUnit.MICRO_SV_H },
+    )
+        private set
+
+    /** Settings mirrored from the phone ([WatchSettingsMessage]): the mode only if newer, the rest always. */
+    fun applyPhone(m: WatchSettingsMessage) {
+        WatchSpeakerRules.mergePhoneMode(speakerChangedAtMs, m)?.let { (mode, at) ->
+            _speaker.value = mode
+            sp.edit { putInt(KEY_SPEAKER, mode.ordinal); putLong(KEY_SPEAKER_AT, at) }
+        }
+        val a = Announce(m.announceIntervalS, m.announceMinChangePct, m.announceItems, m.unit)
+        announce = a
+        var bits = 0
+        for (i in a.items) bits = bits or (1 shl i.ordinal)
+        sp.edit {
+            putInt(KEY_ANN_INTERVAL, a.intervalS); putInt(KEY_ANN_CHANGE, a.minChangePct)
+            putInt(KEY_ANN_ITEMS, bits); putInt(KEY_ANN_UNIT, a.unit.ordinal)
+        }
+    }
+
     var alarmHistory: String?
         get() = sp.getString(KEY_ALARM_HISTORY, null)
         set(v) = sp.edit { putString(KEY_ALARM_HISTORY, v) }
@@ -33,6 +79,12 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         private const val KEY_HAPTIC_GEIGER = "haptic_geiger"
         private const val KEY_SPARK_WINDOW = "spark_window"
         private const val KEY_ALARM_HISTORY = "alarm_history"
+        private const val KEY_SPEAKER = "speaker_mode"
+        private const val KEY_SPEAKER_AT = "speaker_changed_at"
+        private const val KEY_ANN_INTERVAL = "announce_interval_s"
+        private const val KEY_ANN_CHANGE = "announce_min_change_pct"
+        private const val KEY_ANN_ITEMS = "announce_items"
+        private const val KEY_ANN_UNIT = "announce_unit"
 
         @Volatile private var instance: WatchPrefs? = null
 

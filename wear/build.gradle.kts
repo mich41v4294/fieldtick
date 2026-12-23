@@ -38,6 +38,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core:wearbridge"))
+    // Pure synth + phrase tables for the optional watch speaker (shared with the phone).
+    implementation(project(":core:audiologic"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

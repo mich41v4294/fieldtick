@@ -7,7 +7,9 @@ import android.util.Log
 import app.fieldtick.model.LinkState
 import app.fieldtick.wear.logic.FreshnessRules
 import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wearbridge.LiveFrame
+import app.fieldtick.wearbridge.WatchSettingsMessage
 import app.fieldtick.wearbridge.WearPaths
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.MessageEvent
@@ -31,6 +33,7 @@ class WatchMessageService : WearableListenerService() {
             WearPaths.ALARM_TEST -> AlarmMessage.decode(event.data)?.let { onTestAlarm(this, it) }
             WearPaths.PING -> Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, WearPaths.PONG, ByteArray(0))
             WearPaths.OPEN -> onOpenRequest(this)
+            WearPaths.WATCH_SETTINGS -> WatchSettingsMessage.decode(event.data)?.let { WatchAudio.onPhoneSettings(this, it) }
         }
     }
 
@@ -69,6 +72,7 @@ class WatchMessageService : WearableListenerService() {
             Log.i(TAG, "test alarm ${m.level}")
             if (AlarmCenter.active.value != null) return // a real alarm owns the vibrator and the screen
             Haptics.play(context, m.level)
+            WatchAudio.onTestAlarm(context, m.level)
             WatchNotifications.postTest(context, m.level, m.text)
         }
 

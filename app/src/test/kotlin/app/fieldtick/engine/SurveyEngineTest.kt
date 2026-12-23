@@ -704,4 +704,53 @@ class SurveyEngineTest {
         h.advance(500)
         assertThat(h.store.finds.last().note).isEqualTo("z hodinek")
     }
+
+    // ---- Watch speaker -------------------------------------------------------------------------------------
+
+    @Test
+    fun surveyStartSendsWatchSpeakerSettings() = runTest {
+        val settings = AppSettings(watch = app.fieldtick.model.WatchConfig(speaker = app.fieldtick.model.WatchSpeakerMode.ALARMS, speakerChangedAtMs = 7))
+        val h = Harness(this, settings)
+        h.start()
+        h.advance(2_000)
+        assertThat(h.watch.settings).isNotEmpty()
+        assertThat(h.watch.settings.last().speaker).isEqualTo(app.fieldtick.model.WatchSpeakerMode.ALARMS)
+        assertThat(h.watch.settings.last().speakerChangedAtMs).isEqualTo(7)
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
+
+    @Test
+    fun watchCoverageIsForwardedOnlyWhileTheWatchIsReachable() = runTest {
+        val h = Harness(this)
+        h.watch.audioReport.value = app.fieldtick.wearbridge.WatchAudioStatus(
+            app.fieldtick.model.WatchSpeakerMode.EVERYTHING, ticks = true, readings = true, alarms = true, tts = true,
+        )
+        h.start()
+        h.advance(3_000)
+        assertThat(h.audio.coverage).isEqualTo(app.fieldtick.audio.WatchCoverage(ticks = true, readings = true))
+        h.watch.reachable = false
+        h.watch.frames.clear() // FakeWatch: deliveredRecently needs a delivered frame
+        h.advance(2_000)
+        h.watch.frames.clear()
+        h.advance(1_000)
+        assertThat(h.audio.coverage).isEqualTo(app.fieldtick.audio.WatchCoverage.NONE)
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
+
+    @Test
+    fun framesTellTheWatchWhetherThePhonePlaysInEarbuds() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(2_000)
+        h.audio.status.value = h.audio.status.value.copy(outputRoute = "BLUETOOTH")
+        h.advance(2_000)
+        assertThat(h.watch.frames.last().phoneAudioOnHeadset).isTrue()
+        h.audio.status.value = h.audio.status.value.copy(outputRoute = "SPEAKER")
+        h.advance(2_000)
+        assertThat(h.watch.frames.last().phoneAudioOnHeadset).isFalse()
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
 }

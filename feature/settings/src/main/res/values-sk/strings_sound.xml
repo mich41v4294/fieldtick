@@ -57,4 +57,10 @@
 
     <string name="unit_seconds_short">%1$d s</string>
     <string name="unit_minutes_short">%1$d min</string>
+    <string name="sound_watch_speaker">Reproduktor hodiniek</string>
+    <string name="sound_watch_speaker_summary">Zvuk priamo z hodiniek, keď nemáte slúchadlá. Ak telefón hrá do slúchadiel, hodinky ozvučia len alarmy.</string>
+    <string name="sound_watch_speaker_off">Vyp.</string>
+    <string name="sound_watch_speaker_alarms">Alarmy</string>
+    <string name="sound_watch_speaker_readings">+ Hlas</string>
+    <string name="sound_watch_speaker_all">Všetko</string>
 </resources>

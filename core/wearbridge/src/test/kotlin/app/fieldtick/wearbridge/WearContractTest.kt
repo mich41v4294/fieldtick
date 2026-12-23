@@ -1,8 +1,11 @@
 package app.fieldtick.wearbridge
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AnnounceItem
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Trend
+import app.fieldtick.model.WatchSpeakerMode
 import com.google.common.truth.Truth.assertThat
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -37,6 +40,7 @@ class WearContractTest {
         assertThat(WearPaths.ACTION).isEqualTo("/fieldtick/action")
         assertThat(WearPaths.GUARD).isEqualTo("/fieldtick/guard")
         assertThat(WearPaths.OPEN).isEqualTo("/fieldtick/open")
+        assertThat(WearPaths.WATCH_SETTINGS).isEqualTo("/fieldtick/watch_settings")
         assertThat(WearPaths.OPEN_APP_URI).isEqualTo("fieldtick://watch/open")
         assertThat(WearPaths.PHONE_CAPABILITY).isEqualTo("fieldtick_phone")
         assertThat(WearPaths.WATCH_CAPABILITY).isEqualTo("fieldtick_watch")
@@ -44,7 +48,7 @@ class WearContractTest {
 
     @Test fun everyMessagePathIsUnderTheWatchManifestPrefix() {
         // The watch's WearableListenerService filters on pathPrefix="/fieldtick".
-        listOf(WearPaths.LIVE, WearPaths.ALARM, WearPaths.ALARM_TEST, WearPaths.PING, WearPaths.OPEN).forEach {
+        listOf(WearPaths.LIVE, WearPaths.ALARM, WearPaths.ALARM_TEST, WearPaths.PING, WearPaths.OPEN, WearPaths.WATCH_SETTINGS).forEach {
             assertThat(it).startsWith(WearPaths.PREFIX + "/")
         }
     }
@@ -67,6 +71,15 @@ class WearContractTest {
         ).inOrder()
         assertThat(GuardStatus.entries.map { it.name to it.ordinal }).containsExactly(
             "IDLE" to 0, "RUNNING" to 1, "REFUSED" to 2, "STOPPED_BY_USER" to 3, "AUTO_STOPPED" to 4,
+        ).inOrder()
+        assertThat(WatchSpeakerMode.entries.map { it.name to it.ordinal }).containsExactly(
+            "OFF" to 0, "ALARMS" to 1, "ALARMS_AND_READINGS" to 2, "EVERYTHING" to 3,
+        ).inOrder()
+        assertThat(AnnounceItem.entries.map { it.name to it.ordinal }).containsExactly(
+            "DOSE_RATE" to 0, "CPS" to 1, "BACKGROUND_RATIO" to 2, "TREND" to 3, "SESSION_DOSE" to 4,
+        ).inOrder()
+        assertThat(DoseRateUnit.entries.map { it.name to it.ordinal }).containsExactly(
+            "MICRO_SV_H" to 0, "NANO_SV_H" to 1, "MICRO_R_H" to 2,
         ).inOrder()
     }
 
@@ -184,6 +197,7 @@ class WearContractTest {
         assertThat(hex(WatchStatus(GuardStatus.RUNNING).encode())).isEqualTo("0101")
         // Trailing bytes from a later revision are ignored; unknown versions/statuses are rejected.
         assertThat(WatchStatus.decode(byteArrayOf(1, 2, 0x55))).isEqualTo(WatchStatus(GuardStatus.REFUSED))
+        assertThat(WatchStatus.decode(byteArrayOf(1, 2, 0x00, 3, 0x55))).isEqualTo(WatchStatus(GuardStatus.REFUSED))
         assertThat(WatchStatus.decode(byteArrayOf(2, 1))).isNull()
         assertThat(WatchStatus.decode(byteArrayOf(1, 77))).isNull()
         assertThat(WatchStatus.decode(byteArrayOf(1))).isNull()
@@ -197,5 +211,61 @@ class WearContractTest {
             val payload = byteArrayOf(a.ordinal.toByte())
             assertThat(WatchAction.entries.getOrNull(payload[0].toInt())).isEqualTo(a)
         }
+    }
+
+    // ---- Revision 4 LiveFrame flags: phone audio on a headset ---------------------------------------------
+
+    @Test fun r4HeadsetFlagsUseReservedBitsOnly() {
+        assertThat(hex(sample.copy(phoneAudioOnHeadset = false).encode())).isEqualTo(goldenR2 + "04")
+        assertThat(hex(sample.copy(phoneAudioOnHeadset = true).encode())).isEqualTo(goldenR2 + "0c")
+        assertThat(hex(sample.copy(alarmAcknowledged = true, phoneAudioOnHeadset = true).encode())).isEqualTo(goldenR2 + "0f")
+        for (h in listOf(null, false, true)) for (ack in listOf(null, false, true)) {
+            val f = sample.copy(alarmAcknowledged = ack, phoneAudioOnHeadset = h)
+            assertThat(LiveFrame.decode(f.encode())).isEqualTo(f)
+        }
+        // An r3 decoder only looks at bits 0–1: the ack decodes unchanged.
+        val flags = sample.copy(alarmAcknowledged = false, phoneAudioOnHeadset = true).encode()[LiveFrame.SIZE_R2].toInt()
+        assertThat(flags and 0x01).isEqualTo(0x01)
+        assertThat(flags and 0x02).isEqualTo(0)
+        // r3 frames (no audio bits) decode as "unknown".
+        assertThat(LiveFrame.decode(unhex(goldenR2 + "03"))!!.phoneAudioOnHeadset).isNull()
+    }
+
+    // ---- WatchStatus revision 2: watch speaker -------------------------------------------------------------
+
+    @Test fun watchStatusWithAudioIsPinnedAndReadableByRevision1() {
+        val a = WatchAudioStatus(WatchSpeakerMode.ALARMS_AND_READINGS, ticks = false, readings = true, alarms = true, tts = true)
+        val bytes = WatchStatus(GuardStatus.RUNNING, a).encode()
+        assertThat(hex(bytes)).isEqualTo("01011d02")
+        assertThat(WatchStatus.decode(bytes)).isEqualTo(WatchStatus(GuardStatus.RUNNING, a))
+        // A revision-1 phone: version check, guard at byte 1, trailing bytes ignored.
+        assertThat(bytes.size >= 2 && bytes[0] == 1.toByte() && bytes[1] == GuardStatus.RUNNING.ordinal.toByte()).isTrue()
+        // A revision-1 watch sends no audio.
+        assertThat(WatchStatus.decode(byteArrayOf(1, 1))!!.audio).isNull()
+        // Unknown mode ordinal from a later build: OFF.
+        assertThat(WatchStatus.decode(byteArrayOf(1, 1, 0x01, 9))!!.audio!!.mode).isEqualTo(WatchSpeakerMode.OFF)
+    }
+
+    // ---- WatchSettingsMessage ------------------------------------------------------------------------------
+
+    @Test fun watchSettingsLayoutIsPinned() {
+        val m = WatchSettingsMessage(
+            WatchSpeakerMode.EVERYTHING, 0x0102030405060708L, announceIntervalS = 60, announceMinChangePct = 20,
+            announceItems = setOf(AnnounceItem.DOSE_RATE, AnnounceItem.TREND), unit = DoseRateUnit.NANO_SV_H,
+        )
+        assertThat(m.encode()).hasLength(WatchSettingsMessage.SIZE)
+        assertThat(hex(m.encode())).isEqualTo("0103" + "0807060504030201" + "3c00" + "14" + "09" + "01")
+        assertThat(WatchSettingsMessage.decode(m.encode())).isEqualTo(m)
+    }
+
+    @Test fun watchSettingsDecodesShortAndFutureMessages() {
+        val m = WatchSettingsMessage(WatchSpeakerMode.ALARMS, 5L)
+        val short = m.encode().copyOf(WatchSettingsMessage.MIN_SIZE)
+        assertThat(WatchSettingsMessage.decode(short)).isEqualTo(m)
+        assertThat(WatchSettingsMessage.decode(m.encode() + byteArrayOf(1, 2, 3))).isEqualTo(m)
+        val unknownMode = m.encode().also { it[1] = 42 }
+        assertThat(WatchSettingsMessage.decode(unknownMode)!!.speaker).isNull()
+        assertThat(WatchSettingsMessage.decode(m.encode().also { it[0] = 2 })).isNull()
+        assertThat(WatchSettingsMessage.decode(ByteArray(9))).isNull()
     }
 }

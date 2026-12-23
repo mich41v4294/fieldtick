@@ -1,8 +1,11 @@
 package app.fieldtick.wearbridge
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AnnounceItem
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Trend
+import app.fieldtick.model.WatchSpeakerMode
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -29,6 +32,11 @@ object WearPaths {
      * Empty payload. The watch tries to start the guard and, if Android refuses, asks the wearer to open the app.
      */
     const val OPEN = "$PREFIX/open"
+    /**
+     * Phone → watch settings the watch needs for its own speaker ([WatchSettingsMessage]): sent at survey start
+     * and whenever they change. Older watch builds ignore unknown paths.
+     */
+    const val WATCH_SETTINGS = "$PREFIX/watch_settings"
     /** Deep link that opens the watch app (RemoteActivityHelper needs ACTION_VIEW + BROWSABLE + a data URI). */
     const val OPEN_APP_URI = "fieldtick://watch/open"
     /** Capability the phone app advertises (see res/values/wear.xml). */
@@ -70,8 +78,10 @@ enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGR
  * | 38 | 1 | recording (0/1) | r2 |
  * | 39 | 4 | rockProgress (f32) | r2 |
  * | 43 | 1 | flags: bit0 = alarm-ack known, bit1 = alarm acknowledged; other bits reserved (write 0, ignore) | r3 |
+ * | 43 | (1) | flags bit2 = phone-audio state known, bit3 = the phone's audio plays on a headset (earbuds) | r4 |
  *
- * Revision 2 frames are [SIZE_R2] = 43 bytes, revision 3 frames [SIZE] = 44 bytes.
+ * Revision 2 frames are [SIZE_R2] = 43 bytes, revision 3 and 4 frames [SIZE] = 44 bytes (r4 only defines two
+ * more flag bits, which r3 decoders already ignore).
  */
 data class LiveFrame(
     val timestampMs: Long,
@@ -97,6 +107,12 @@ data class LiveFrame(
      * alarm screen when this turns true; escalations arrive as a new [AlarmMessage] and alert again.
      */
     val alarmAcknowledged: Boolean? = null,
+    /**
+     * r4: the phone's ticks/speech currently play on a headset (earbuds, wired, hearing aid) rather than the phone
+     * speaker. null = unknown (an older phone, or audio not running). The watch speaker then stays at alarms only,
+     * so the user doesn't hear readings twice (see `WatchSpeakerRules` on the watch).
+     */
+    val phoneAudioOnHeadset: Boolean? = null,
 ) {
     fun encode(): ByteArray = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
         .put(VERSION)
@@ -121,6 +137,8 @@ data class LiveFrame(
         var f = 0
         if (alarmAcknowledged != null) f = f or FLAG_ACK_KNOWN
         if (alarmAcknowledged == true) f = f or FLAG_ACKED
+        if (phoneAudioOnHeadset != null) f = f or FLAG_AUDIO_KNOWN
+        if (phoneAudioOnHeadset == true) f = f or FLAG_AUDIO_ON_HEADSET
         return f.toByte()
     }
 
@@ -128,7 +146,7 @@ data class LiveFrame(
         /** Major version (byte 0). Bump only for a layout change old decoders must reject. */
         const val VERSION: Byte = 2
         /** Newest revision this build writes (see the layout table). */
-        const val REVISION = 3
+        const val REVISION = 4
         /** Revision-2 frame (the minimum a decoder accepts). */
         const val SIZE_R2 = 1 + 8 + 4 * 4 + 4 + 4 + 1 + 4 + 1 + 4
         /** Revision-3 frame (what [encode] writes). */
@@ -136,6 +154,8 @@ data class LiveFrame(
 
         const val FLAG_ACK_KNOWN = 0x01
         const val FLAG_ACKED = 0x02
+        const val FLAG_AUDIO_KNOWN = 0x04
+        const val FLAG_AUDIO_ON_HEADSET = 0x08
 
         fun decode(bytes: ByteArray): LiveFrame? {
             if (bytes.size < SIZE_R2 || bytes[0] != VERSION) return null
@@ -158,6 +178,7 @@ data class LiveFrame(
             // r3 tail (absent in r2 frames). Unknown flag bits and any later bytes are ignored.
             val flags = if (b.remaining() >= 1) b.get().toInt() and 0xFF else 0
             val acked = if (flags and FLAG_ACK_KNOWN != 0) flags and FLAG_ACKED != 0 else null
+            val onHeadset = if (flags and FLAG_AUDIO_KNOWN != 0) flags and FLAG_AUDIO_ON_HEADSET != 0 else null
             return LiveFrame(
                 timestampMs = timestampMs,
                 doseRateMicroSvH = doseRate,
@@ -174,6 +195,7 @@ data class LiveFrame(
                 recording = recording,
                 rockProgress = rock,
                 alarmAcknowledged = acked,
+                phoneAudioOnHeadset = onHeadset,
             )
         }
     }
@@ -194,20 +216,135 @@ enum class GuardStatus {
 }
 
 /**
- * Watch → phone status. Layout: `[version = 1][GuardStatus ordinal]`; decoders ignore trailing bytes
- * (append-only, like [LiveFrame]) and map an unknown status ordinal to null.
+ * What the watch speaker is doing, reported watch → phone inside [WatchStatus].
+ * @property mode the mode set on the watch.
+ * @property ticks the watch is rendering Geiger ticks now.
+ * @property readings the watch speaks periodic readings now (it has a usable TTS voice).
+ * @property alarms the watch sounds alarms (earcons, and speech if it has a voice).
+ * @property tts the watch has a working TTS engine.
  */
-data class WatchStatus(val guard: GuardStatus) {
-    fun encode(): ByteArray = byteArrayOf(VERSION, guard.ordinal.toByte())
+data class WatchAudioStatus(
+    val mode: WatchSpeakerMode,
+    val ticks: Boolean,
+    val readings: Boolean,
+    val alarms: Boolean,
+    val tts: Boolean,
+)
+
+/**
+ * Watch → phone status.
+ *
+ * | offset | size | field | since |
+ * |---|---|---|---|
+ * | 0 | 1 | version = 1 | r1 |
+ * | 1 | 1 | [GuardStatus] ordinal | r1 |
+ * | 2 | 1 | audio flags: bit0 = audio status present, bit1 = ticks, bit2 = readings, bit3 = alarms, bit4 = TTS | r2 |
+ * | 3 | 1 | [WatchSpeakerMode] ordinal (unknown → OFF) | r2 |
+ *
+ * Decoders ignore trailing bytes (append-only, like [LiveFrame]) and map an unknown status ordinal to null.
+ * A revision-1 phone reads only the guard; a revision-1 watch sends no audio ([audio] = null).
+ */
+data class WatchStatus(val guard: GuardStatus, val audio: WatchAudioStatus? = null) {
+    fun encode(): ByteArray {
+        val a = audio ?: return byteArrayOf(VERSION, guard.ordinal.toByte())
+        var flags = AUDIO_PRESENT
+        if (a.ticks) flags = flags or AUDIO_TICKS
+        if (a.readings) flags = flags or AUDIO_READINGS
+        if (a.alarms) flags = flags or AUDIO_ALARMS
+        if (a.tts) flags = flags or AUDIO_TTS
+        return byteArrayOf(VERSION, guard.ordinal.toByte(), flags.toByte(), a.mode.ordinal.toByte())
+    }
 
     companion object {
         const val VERSION: Byte = 1
         const val SIZE = 2
+        const val SIZE_R2 = 4
+        const val AUDIO_PRESENT = 0x01
+        const val AUDIO_TICKS = 0x02
+        const val AUDIO_READINGS = 0x04
+        const val AUDIO_ALARMS = 0x08
+        const val AUDIO_TTS = 0x10
 
         fun decode(bytes: ByteArray): WatchStatus? {
             if (bytes.size < SIZE || bytes[0] != VERSION) return null
             val guard = GuardStatus.entries.getOrNull(bytes[1].toInt() and 0xFF) ?: return null
-            return WatchStatus(guard)
+            val audio = if (bytes.size >= SIZE_R2 && (bytes[2].toInt() and AUDIO_PRESENT) != 0) {
+                val f = bytes[2].toInt() and 0xFF
+                WatchAudioStatus(
+                    mode = WatchSpeakerMode.entries.getOrElse(bytes[3].toInt() and 0xFF) { WatchSpeakerMode.OFF },
+                    ticks = f and AUDIO_TICKS != 0,
+                    readings = f and AUDIO_READINGS != 0,
+                    alarms = f and AUDIO_ALARMS != 0,
+                    tts = f and AUDIO_TTS != 0,
+                )
+            } else null
+            return WatchStatus(guard, audio)
+        }
+    }
+}
+
+/**
+ * Phone → watch settings for the watch's own speaker ([WearPaths.WATCH_SETTINGS]).
+ *
+ * | offset | size | field |
+ * |---|---|---|
+ * | 0 | 1 | version = 1 |
+ * | 1 | 1 | [WatchSpeakerMode] ordinal (unknown → null: keep the watch's own) |
+ * | 2 | 8 | speakerChangedAtMs (i64, wall clock; 0 = never changed on the phone) |
+ * | 10 | 2 | announceIntervalS (u16) |
+ * | 12 | 1 | announceMinChangePct (u8) |
+ * | 13 | 1 | announce items: bit n = [AnnounceItem] ordinal n |
+ * | 14 | 1 | [DoseRateUnit] ordinal (unknown → µSv/h) |
+ *
+ * Little-endian. Append-only: decoders ignore trailing bytes and default missing trailing fields.
+ *
+ * **Speaker mode, two editors:** the mode can be changed on the phone and on the watch. The watch applies
+ * [speaker] only if [speakerChangedAtMs] is newer than its own last local change (last writer wins), so the
+ * phone re-sending its settings at every survey start doesn't undo a change made on the wrist. The announce
+ * fields always apply: they only shape what the watch says.
+ */
+data class WatchSettingsMessage(
+    val speaker: WatchSpeakerMode?,
+    val speakerChangedAtMs: Long,
+    val announceIntervalS: Int = 60,
+    val announceMinChangePct: Int = 20,
+    val announceItems: Set<AnnounceItem> = setOf(AnnounceItem.DOSE_RATE, AnnounceItem.BACKGROUND_RATIO, AnnounceItem.TREND),
+    val unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
+) {
+    fun encode(): ByteArray {
+        var items = 0
+        for (i in announceItems) items = items or (1 shl i.ordinal)
+        return ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
+            .put(VERSION)
+            .put((speaker ?: WatchSpeakerMode.OFF).ordinal.toByte())
+            .putLong(speakerChangedAtMs)
+            .putShort(announceIntervalS.coerceIn(0, 0xFFFF).toShort())
+            .put(announceMinChangePct.coerceIn(0, 255).toByte())
+            .put(items.toByte())
+            .put(unit.ordinal.toByte())
+            .array()
+    }
+
+    companion object {
+        const val VERSION: Byte = 1
+        const val SIZE = 15
+        /** Version, mode and timestamp are required. */
+        const val MIN_SIZE = 10
+
+        fun decode(bytes: ByteArray): WatchSettingsMessage? {
+            if (bytes.size < MIN_SIZE || bytes[0] != VERSION) return null
+            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            b.get()
+            val speaker = WatchSpeakerMode.entries.getOrNull(b.get().toInt() and 0xFF)
+            val changedAt = b.long
+            val d = WatchSettingsMessage(speaker, changedAt)
+            if (b.remaining() < 5) return d
+            val interval = b.short.toInt() and 0xFFFF
+            val minChange = b.get().toInt() and 0xFF
+            val bits = b.get().toInt() and 0xFF
+            val items = AnnounceItem.entries.filter { bits and (1 shl it.ordinal) != 0 }.toSet()
+            val unit = DoseRateUnit.entries.getOrElse(b.get().toInt() and 0xFF) { DoseRateUnit.MICRO_SV_H }
+            return d.copy(announceIntervalS = interval, announceMinChangePct = minChange, announceItems = items, unit = unit)
         }
     }
 }

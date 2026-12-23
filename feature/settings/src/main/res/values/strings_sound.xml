@@ -57,4 +57,10 @@
 
     <string name="unit_seconds_short">%1$d s</string>
     <string name="unit_minutes_short">%1$d min</string>
+    <string name="sound_watch_speaker">Watch speaker</string>
+    <string name="sound_watch_speaker_summary">Sound on the watch itself, for when you don\'t wear earbuds. While the phone plays in earbuds, the watch sounds alarms only.</string>
+    <string name="sound_watch_speaker_off">Off</string>
+    <string name="sound_watch_speaker_alarms">Alarms</string>
+    <string name="sound_watch_speaker_readings">+ Speech</string>
+    <string name="sound_watch_speaker_all">All</string>
 </resources>

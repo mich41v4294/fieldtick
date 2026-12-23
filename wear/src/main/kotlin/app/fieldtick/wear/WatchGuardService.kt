@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wear.logic.AlarmPolicy
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.logic.Freshness
@@ -138,10 +139,12 @@ class WatchGuardService : Service() {
             val active = AlarmCenter.active.value
             if (active != null && AlarmPolicy.shouldRepeat(active.level, active.acked, AlarmCenter.lastBuzzElapsed, now)) {
                 AlarmCenter.buzz(this, active.level)
+                runCatching { WatchAudio.onAlarmRepeat(this, active.level) }
                 // Re-fire the full-screen intent in case the alarm screen was left or timed out.
                 if (!AlarmActivity.visible) AlarmCenter.reshow(this)
             }
             publishStatus(statusText(age, lost), now)
+            runCatching { WatchAudio.onSecond(this) }.onFailure { Log.w(TAG, "watch audio failed", it) }
         }
     }
 
@@ -228,6 +231,7 @@ class WatchGuardService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        WatchAudio.stopAll()
         Wearable.getCapabilityClient(this).removeListener(capabilityListener)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null

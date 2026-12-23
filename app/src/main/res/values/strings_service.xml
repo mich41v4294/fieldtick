@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ongoing survey notification -->
+    <string name="ft_notif_connection_lost">Detector connection LOST</string>
+    <string name="ft_notif_no_data">No data from the detector</string>
+    <string name="ft_notif_reconnecting">Reconnecting…</string>
+    <string name="ft_notif_connecting">Connecting…</string>
+    <string name="ft_notif_disconnected">Detector disconnected</string>
+    <!-- Status-bar chip (Live Update): very short -->
+    <string name="ft_notif_chip_lost">LOST</string>
+    <string name="ft_notif_chip_no_data">NO DATA</string>
+    <string name="ft_notif_chip_off">OFF</string>
+    <string name="ft_notif_recording">recording</string>
+    <string name="ft_notif_stop">Stop</string>
+    <string name="ft_notif_enable_audio">Enable audio</string>
+    <string name="ft_notif_stopped">FieldTick stopped. Tap to resume monitoring</string>
+    <!-- Alarm notification -->
+    <string name="ft_notif_acknowledge">Acknowledge</string>
+    <string name="ft_notif_alarm_lost">Detector connection lost</string>
+    <string name="ft_notif_alarm_danger">FieldTick: DANGER</string>
+    <string name="ft_notif_alarm_warning">FieldTick: warning</string>
+    <string name="ft_notif_alarm_notice">FieldTick: notice</string>
+    <string name="ft_notif_alarm_normal">FieldTick: back to normal</string>
+</resources>

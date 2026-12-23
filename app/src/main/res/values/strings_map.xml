@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_map_offline">Offline maps</string>
+    <string name="ft_map_recording">Recording</string>
+    <string name="ft_map_add_find_title">Add a find here?</string>
+    <string name="ft_map_add_find_body">At %1$s. The current reading is attached while a survey runs.</string>
+    <string name="ft_map_add_find_note">Note (optional)</string>
+    <string name="ft_map_add_find_confirm">Add find</string>
+    <string name="ft_map_find_saved">Find added on the map</string>
+    <string name="ft_map_find_not_saved">The find could not be saved</string>
+</resources>

@@ -15,19 +15,26 @@ import app.fieldtick.model.GeoFix
 import app.fieldtick.model.Sample
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
-/** [SurveyStore] over the process-wide `core:data` graph. */
-class FieldTickStore(private val data: FieldTickData) : SurveyStore {
-    override val settings: Flow<AppSettings> = data.settings.settings
+/**
+ * [SurveyStore] over the process-wide `core:data` graph. The graph is obtained lazily through [data]
+ * (off the main thread), so building the engine from UI code never opens the database on the main thread.
+ */
+class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStore {
+    constructor(data: FieldTickData) : this({ data })
+
+    override val settings: Flow<AppSettings> = flow { emitAll(data().settings.settings) }
 
     override suspend fun loadBackground(serial: String): DeviceBackground? =
-        data.settings.currentDevice().backgrounds[serial]
+        data().settings.currentDevice().backgrounds[serial]
 
     override suspend fun saveBackground(serial: String, background: DeviceBackground) =
-        data.settings.saveBackground(serial, background)
+        data().settings.saveBackground(serial, background)
 
     override suspend fun clearBackground(serial: String) {
-        data.settings.clearBackground(serial)
+        data().settings.clearBackground(serial)
     }
 
     override suspend fun startRecording(
@@ -39,16 +46,16 @@ class FieldTickStore(private val data: FieldTickData) : SurveyStore {
         backgroundMicroSvH: Double?,
         backgroundCapturedAt: Long?,
     ): RecorderPort = Recorder(
-        data.sessions.startSession(
+        data().sessions.startSession(
             deviceSerial = serial, deviceModel = model, firmware = firmware, isPrivate = isPrivate,
             backgroundCps = backgroundCps, backgroundMicroSvH = backgroundMicroSvH, backgroundCapturedAt = backgroundCapturedAt,
         ),
     )
 
-    override suspend fun createFind(find: Find): Long = data.finds.create(find)
-    override suspend fun saveRock(rock: RockMeasurement): Long = data.rocks.save(rock)
-    override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data.spectra.save(spectrum)
-    override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = data.spectra.latestBackground(serial)
+    override suspend fun createFind(find: Find): Long = data().finds.create(find)
+    override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
+    override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data().spectra.save(spectrum)
+    override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = data().spectra.latestBackground(serial)
 
     private class Recorder(private val r: SessionRecorder) : RecorderPort {
         override val sessionId: Long get() = r.sessionId

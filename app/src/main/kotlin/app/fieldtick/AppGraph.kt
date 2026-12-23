@@ -71,7 +71,7 @@ open class AppGraph(private val app: FieldTickApp) {
     val engine: SurveyEngine by lazy {
         SurveyEngine(
             device = session,
-            store = FieldTickStore(data),
+            store = FieldTickStore { dataAsync() },
             audio = audio,
             watch = wear,
             notifier = AndroidAlarmNotifier(app),

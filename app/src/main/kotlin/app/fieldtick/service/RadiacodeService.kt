@@ -106,7 +106,7 @@ class RadiacodeService : LifecycleService() {
                     this, AndroidAlarmNotifier.ALARM_NOTIF_ID,
                     NotificationCompat.Builder(this, FieldTickApp.CHANNEL_ALARM)
                         .setSmallIcon(R.drawable.ic_stat_radiation)
-                        .setContentTitle("FieldTick stopped — tap to resume monitoring")
+                        .setContentTitle(getString(R.string.ft_notif_stopped))
                         .setCategory(NotificationCompat.CATEGORY_ERROR)
                         .setAutoCancel(true)
                         .setContentIntent(tap)
@@ -172,19 +172,19 @@ class RadiacodeService : LifecycleService() {
         val r = s.reading
         val link = s.link.state
         val (title, chip) = when {
-            s.alarms.level == AlarmLevel.CONNECTION_LOST -> "Detector connection LOST" to "LOST"
+            s.alarms.level == AlarmLevel.CONNECTION_LOST -> getString(R.string.ft_notif_connection_lost) to getString(R.string.ft_notif_chip_lost)
             link == LinkState.CONNECTED && r != null ->
                 "${formatDose(r.doseRateMicroSvH)} µSv/h · ${r.cps.toInt()} cps" + (r.smoothedRatio?.let { " · ×${formatRatio(it)}" } ?: "") to
                     formatDose(r.doseRateMicroSvH)
-            link == LinkState.NO_DATA -> "No data from detector" to "NO DATA"
-            link == LinkState.RECONNECTING -> "Reconnecting…" to "…"
-            link == LinkState.CONNECTING -> "Connecting…" to "…"
-            else -> "Detector disconnected" to "OFF"
+            link == LinkState.NO_DATA -> getString(R.string.ft_notif_no_data) to getString(R.string.ft_notif_chip_no_data)
+            link == LinkState.RECONNECTING -> getString(R.string.ft_notif_reconnecting) to "…"
+            link == LinkState.CONNECTING -> getString(R.string.ft_notif_connecting) to "…"
+            else -> getString(R.string.ft_notif_disconnected) to getString(R.string.ft_notif_chip_off)
         }
         val sub = buildList {
             add(s.device?.serial ?: "FieldTick")
             if (s.alarms.level != AlarmLevel.NONE) s.alarms.top?.let { add(it.text) }
-            if (s.recording.active) add("recording")
+            if (s.recording.active) add(getString(R.string.ft_notif_recording))
         }.joinToString(" · ")
         val stop = PendingIntent.getService(
             this, 1, Intent(this, RadiacodeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
@@ -197,7 +197,7 @@ class RadiacodeService : LifecycleService() {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
-            .addAction(0, "Stop", stop)
+            .addAction(0, getString(R.string.ft_notif_stop), stop)
         if (s.audio.backgroundAudioBlocked) {
             // Via the activity: audio (and the location FGS type) may only start from a visible context.
             val enable = PendingIntent.getActivity(
@@ -205,7 +205,7 @@ class RadiacodeService : LifecycleService() {
                 MainActivity.openLiveIntent(this).setAction(ACTION_ENABLE_AUDIO),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-            b.addAction(0, "Enable audio", enable)
+            b.addAction(0, getString(R.string.ft_notif_enable_audio), enable)
         }
         if (Build.VERSION.SDK_INT >= 36) {
             // Android 16+ Live Update: status-bar chip, kept even (especially) when the link is in trouble.

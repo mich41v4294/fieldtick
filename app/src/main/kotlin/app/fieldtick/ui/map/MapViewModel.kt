@@ -1,0 +1,267 @@
+package app.fieldtick.ui.map
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.fieldtick.FieldTickApp
+import app.fieldtick.data.FindSort
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.FindWithRock
+import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.map.BaseMap
+import app.fieldtick.map.DetectorLastKnown
+import app.fieldtick.map.DoseColorScale
+import app.fieldtick.map.LatLon
+import app.fieldtick.map.MapFind
+import app.fieldtick.map.MapPosition
+import app.fieldtick.map.MapTrackPoint
+import app.fieldtick.map.MapViewport
+import app.fieldtick.map.toMapPosition
+import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.GeoFix
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** Everything the Map tab renders. */
+data class MapUiState(
+    val baseMap: BaseMap = BaseMap.forStyle(AppSettings().map.style),
+    val track: List<MapTrackPoint> = emptyList(),
+    val heatCellMeters: Int = 4,
+    val finds: List<MapFind> = emptyList(),
+    val position: MapPosition? = null,
+    val detectorLastKnown: DetectorLastKnown? = null,
+    /** Navigate-to target (find or detector) or an area to show. */
+    val focus: MapFocus? = null,
+    val colorScale: DoseColorScale = DoseColorScale(),
+    val recording: Boolean = false,
+    val surveying: Boolean = false,
+    /** Current dose rate for the live value bubble (null when not surveying / no data). */
+    val liveDoseRateMicroSvH: Double? = null,
+    val liveLevel: AlarmLevel = AlarmLevel.NONE,
+    val settings: AppSettings = AppSettings(),
+)
+
+/** Persistence and location the map needs (the graph in the app, fakes in tests). */
+interface MapSources {
+    val settings: Flow<AppSettings>
+    fun finds(): Flow<List<FindWithRock>>
+    /** Samples of [sessionId] after [afterRowId] (insertion order), at most [limit]. */
+    suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint>
+    /** Own GPS fixes (only collected while no survey runs; the engine tracks during a survey). */
+    fun fixes(): Flow<GeoFix>
+    suspend fun createFind(find: Find): Long
+}
+
+sealed interface MapMessage {
+    data class FindSaved(val findId: Long) : MapMessage
+    data object FindNotSaved : MapMessage
+}
+
+/**
+ * Map tab: the recording's live track (incremental reads), finds, the phone position, the detector's
+ * last-known position and the navigate-to target. Activity-scoped (survives tab switches).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MapViewModel(
+    private val survey: StateFlow<SurveyState>,
+    private val sources: MapSources,
+    private val focusStore: MutableStateFlow<MapFocus?>,
+    private val nowWallMs: () -> Long = System::currentTimeMillis,
+    private val pollMs: Long = 2_000,
+) : ViewModel() {
+
+    /** Last idle viewport (for "download visible area"). */
+    private val _viewport = MutableStateFlow<MapViewport?>(null)
+    val viewport: StateFlow<MapViewport?> = _viewport.asStateFlow()
+
+    /** Long-press point waiting for confirmation. */
+    private val _pendingFind = MutableStateFlow<LatLon?>(null)
+    val pendingFind: StateFlow<LatLon?> = _pendingFind.asStateFlow()
+
+    /** Alarm ladder for track point levels (kept current by a collector). */
+    @Volatile private var alarmConfig = AlarmConfig()
+
+    private val _messages = Channel<MapMessage>(Channel.BUFFERED)
+    val messages: Flow<MapMessage> = _messages.receiveAsFlow()
+
+    private val track: Flow<List<MapTrackPoint>> = survey
+        .map { it.recording.sessionId }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else trackOf(id) }
+
+    private val position: Flow<GeoFix?> = survey
+        .map { it.isRunning }
+        .distinctUntilChanged()
+        .flatMapLatest { running ->
+            if (running) survey.map { it.gps.lastFix }.distinctUntilChanged()
+            else sources.fixes().map<GeoFix, GeoFix?> { it }.onStart { emit(survey.value.gps.lastFix) }
+        }
+
+    val state: StateFlow<MapUiState> = combine(
+        survey,
+        sources.settings.distinctUntilChanged(),
+        sources.finds().onStart { emit(emptyList()) },
+        combine(track.onStart { emit(emptyList()) }, position) { t, p -> t to p },
+        focusStore,
+    ) { s, settings, finds, (trackPoints, fix), focus ->
+        val alarm = settings.alarm
+        // Quantised so a slowly drifting background estimate doesn't re-colour the whole track every tick.
+        val bg = s.background.doseRateMicroSvH?.takeIf { s.background.known }?.let { (it * 1000).roundToInt() / 1000.0 }
+        val now = nowWallMs()
+        MapUiState(
+            baseMap = BaseMap.forStyle(settings.map.style),
+            track = if (settings.map.recordTrack) trackPoints else emptyList(),
+            heatCellMeters = settings.map.heatCellMeters.coerceIn(1, 50),
+            finds = finds.mapNotNull { it.find.toMapFind(alarm) },
+            position = fix?.toMapPosition(stale = now - fix.wallMs > STALE_FIX_MS),
+            detectorLastKnown = (focus as? MapFocus.Target)?.takeIf { it.isDetector }?.let { DetectorLastKnown(it.lat, it.lon, now) },
+            focus = focus,
+            colorScale = DoseColorScale(alarm = alarm, backgroundMicroSvH = bg),
+            recording = s.recording.active,
+            surveying = s.isRunning,
+            liveDoseRateMicroSvH = s.reading?.smoothedDoseRateMicroSvH?.takeIf { s.isRunning && it.isFinite() },
+            liveLevel = if (s.isRunning) s.alarms.level else AlarmLevel.NONE,
+            settings = settings,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapUiState())
+
+    private fun trackOf(sessionId: Long): Flow<List<MapTrackPoint>> = flow {
+        val points = ArrayList<MapTrackPoint>()
+        var after = 0L
+        emit(emptyList())
+        while (true) {
+            val page = runCatching { sources.samplesAfter(sessionId, after, PAGE) }.getOrDefault(emptyList())
+            if (page.isNotEmpty()) {
+                after = page.last().rowId
+                val alarm = alarmConfig
+                page.forEach { p -> p.toTrackPoint(alarm)?.let(points::add) }
+                emit(points.toList())
+            }
+            // Catch up quickly on a long session, then follow the recorder's ~2 s flushes.
+            if (page.size < PAGE) delay(pollMs)
+        }
+    }
+
+    init {
+        viewModelScope.launch { sources.settings.collect { alarmConfig = it.alarm } }
+    }
+
+    fun onViewport(v: MapViewport) {
+        _viewport.value = v
+    }
+
+    fun onLongPress(at: LatLon) {
+        if (at.isValid) _pendingFind.value = at
+    }
+
+    fun cancelPendingFind() {
+        _pendingFind.value = null
+    }
+
+    /** Saves a find at the long-pressed point (with the current reading when surveying). */
+    fun confirmPendingFind(note: String) {
+        val at = _pendingFind.value ?: return
+        _pendingFind.value = null
+        val s = survey.value
+        val r = s.reading?.takeIf { s.isRunning }
+        val bg = s.background.cps?.takeIf { s.background.known && it > 0 }
+        viewModelScope.launch {
+            val find = Find(
+                sessionId = s.recording.sessionId,
+                wallMs = nowWallMs(),
+                lat = at.lat,
+                lon = at.lon,
+                accuracyM = null,
+                note = note,
+                peakDoseRate = r?.smoothedDoseRateMicroSvH?.takeIf { it.isFinite() } ?: 0.0,
+                peakCps = r?.smoothedCps?.takeIf { it.isFinite() } ?: 0.0,
+                ratio = if (r != null && bg != null) (r.smoothedCps / bg).takeIf { it.isFinite() } else null,
+            )
+            val id = runCatching { sources.createFind(find) }.getOrNull()
+            _messages.trySend(if (id != null) MapMessage.FindSaved(id) else MapMessage.FindNotSaved)
+        }
+    }
+
+    fun clearFocus() {
+        focusStore.value = null
+    }
+
+    companion object {
+        const val PAGE = 2_000
+        const val STALE_FIX_MS = 15_000L
+
+        fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val g = app.graph
+                MapViewModel(
+                    survey = g.state,
+                    sources = object : MapSources {
+                        override val settings: Flow<AppSettings> = g.settings
+                        override fun finds(): Flow<List<FindWithRock>> =
+                            flow { emitAll(g.dataAsync().finds.observeFinds(FindSort.NEWEST)) }
+                        override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint> =
+                            g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
+                        override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()
+                        override suspend fun createFind(find: Find): Long = g.dataAsync().finds.create(find)
+                    },
+                    focusStore = g.mapFocus,
+                )
+            }
+        }
+
+        internal fun levelOf(doseRateMicroSvH: Double, alarm: AlarmConfig): AlarmLevel = when {
+            doseRateMicroSvH >= alarm.doseRateDanger -> AlarmLevel.DANGER
+            doseRateMicroSvH >= alarm.doseRateWarning -> AlarmLevel.WARNING
+            doseRateMicroSvH >= alarm.doseRateNotice -> AlarmLevel.NOTICE
+            else -> AlarmLevel.NONE
+        }
+
+        private fun SamplePoint.toTrackPoint(alarm: AlarmConfig): MapTrackPoint? {
+            val la = lat ?: return null
+            val lo = lon ?: return null
+            if (!la.isFinite() || !lo.isFinite()) return null
+            // Poor fixes smear the track and the heat grid.
+            if ((accuracyM ?: 0f) > MAX_TRACK_ACCURACY_M) return null
+            return MapTrackPoint(la, lo, doseRateMicroSvH, levelOf(doseRateMicroSvH, alarm), elapsedMs)
+        }
+
+        private fun Find.toMapFind(alarm: AlarmConfig): MapFind? {
+            val la = lat ?: return null
+            val lo = lon ?: return null
+            return MapFind(
+                id = id.toString(),
+                lat = la,
+                lon = lo,
+                title = name.ifBlank { note.ifBlank { "#$id" } },
+                doseRateMicroSvH = peakDoseRate.takeIf { it > 0 },
+                level = levelOf(peakDoseRate, alarm),
+            )
+        }
+
+        private const val MAX_TRACK_ACCURACY_M = 30f
+    }
+}

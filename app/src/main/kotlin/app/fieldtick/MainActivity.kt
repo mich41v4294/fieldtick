@@ -45,6 +45,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // A survey started in the background (CDM presence, restart) waits for a visible moment to start audio:
+        // opening the app is that moment.
+        val s = app.graph.state.value
+        if (s.isRunning && s.audio.backgroundAudioBlocked) app.graph.commands.enableAudio()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)

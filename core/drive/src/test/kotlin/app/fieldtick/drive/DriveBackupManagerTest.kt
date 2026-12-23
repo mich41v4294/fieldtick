@@ -1,0 +1,282 @@
+package app.fieldtick.drive
+
+import android.content.Context
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import app.fieldtick.data.backup.BackupState
+import app.fieldtick.drive.api.DriveApi
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.security.MessageDigest
+
+@RunWith(RobolectricTestRunner::class)
+class DriveBackupManagerTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val ctx = ApplicationProvider.getApplicationContext<Context>()
+    private val drive = FakeDrive()
+    private val auth = FakeAuth()
+    private val archives = FakeArchives()
+    private val scheduler = FakeScheduler()
+    private lateinit var prefs: DrivePrefs
+    private var now = 1_766_500_000_000L
+
+    @Before fun setUp() {
+        drive.start()
+        prefs = DrivePrefs(ctx.getSharedPreferences("drive-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+    }
+
+    @After fun tearDown() = drive.stop()
+
+    private fun manager(
+        config: DriveClientConfig.ParseResult = DriveClientConfig.parse("123-abc.apps.googleusercontent.com"),
+        chunk: Long = DriveApi.CHUNK_GRANULARITY,
+    ) = DriveBackupManager(
+        configResult = config,
+        auth = auth,
+        api = DriveApi(OkHttpClient(), auth, baseUrl = drive.baseUrl, chunkSize = chunk, maxAttempts = 3, sleeper = {}),
+        archives = archives,
+        prefs = prefs,
+        scheduler = scheduler,
+        workDir = tmp.newFolder("work"),
+        appProperties = { mapOf(DriveBackupManager.PROP_DEVICE to "Example Phone", DriveBackupManager.PROP_APP_VERSION to "0.1.0") },
+        clock = { now },
+        scope = CoroutineScope(Dispatchers.Unconfined),
+    )
+
+    private fun md5(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b).joinToString("") { "%02x".format(it) }
+
+    @Test fun backupNow_createsFolderUploadsAndRecords() = runBlocking<Unit> {
+        val m = manager()
+        val seen = mutableListOf<DriveBackupState>()
+        val job = CoroutineScope(Dispatchers.Unconfined).launch { m.driveState.collect { seen += it } }
+        val result = m.backupNow()
+        job.cancel()
+
+        val remote = result.getOrThrow()
+        assertThat(drive.folders().map { it.name }).containsExactly("FieldTick Backups")
+        val folder = drive.folders().single()
+        val uploaded = drive.backupsIn(folder.id).single()
+        assertThat(remote.id).isEqualTo(uploaded.id)
+        assertThat(uploaded.bytes).isEqualTo(archives.createdBytes.single())
+        assertThat(uploaded.appProperties).containsAtLeast(
+            "fieldtick", "1", "deviceModel", "Example Phone", "appVersion", "0.1.0", "schema", "3", "sessions", "12", "finds", "4",
+        )
+        assertThat(archives.created.single().exists()).isFalse() // local zip cleaned up
+        assertThat(m.driveState.value).isEqualTo(DriveBackupState.Idle(now, 700_000, "prospector@example.com"))
+        assertThat(m.state.value).isEqualTo(BackupState.LastSuccess(now, 700_000))
+        // Progress went through preparing → uploading (several steps) → cleaning up → idle.
+        val uploads = seen.filterIsInstance<DriveBackupState.Running>().filter { it.phase == DriveBackupState.Phase.UPLOADING }
+        assertThat(uploads.size).isAtLeast(3)
+        assertThat(uploads.last().progress).isEqualTo(1f)
+        assertThat(seen.filterIsInstance<DriveBackupState.Running>().first().phase).isEqualTo(DriveBackupState.Phase.PREPARING)
+    }
+
+    @Test fun backup_reusesCachedFolder() = runBlocking<Unit> {
+        val m = manager()
+        m.backupNow().getOrThrow()
+        m.backupNow().getOrThrow()
+        assertThat(drive.folders()).hasSize(1)
+        assertThat(drive.requests.count { it == "POST /drive/v3/files" }).isEqualTo(1)
+        assertThat(drive.backupsIn(drive.folders().single().id)).hasSize(2)
+    }
+
+    @Test fun backup_recreatesDeletedFolder() = runBlocking<Unit> {
+        val m = manager()
+        m.backupNow().getOrThrow()
+        drive.folders().single().trashed = true
+        m.backupNow().getOrThrow()
+        assertThat(drive.folders()).hasSize(1)
+        assertThat(drive.backupsIn(drive.folders().single().id)).hasSize(1)
+    }
+
+    @Test fun backup_prunesOldBackupsButKeepsForeignFiles() = runBlocking<Unit> {
+        val m = manager()
+        m.updateSchedule(DriveSchedule(keepCount = 3))
+        val ids = mutableListOf(m.backupNow().getOrThrow().id)
+        val folder = drive.folders().single().id
+        val foreign = drive.put("notes.txt", folder) // no FieldTick marker
+        repeat(4) { ids += m.backupNow().getOrThrow().id }
+        val left = drive.backupsIn(folder)
+        // Exactly the newest three FieldTick backups survive; the foreign file is untouched.
+        assertThat(left.filter { it.appProperties["fieldtick"] == "1" }.map { it.id }).containsExactlyElementsIn(ids.takeLast(3))
+        assertThat(left.map { it.id }).contains(foreign.id)
+    }
+
+    @Test fun backup_checksumMismatchFailsAndRemovesUpload() = runBlocking<Unit> {
+        val m = manager()
+        drive.corruptMd5 = true
+        val r = m.backupNow()
+        assertThat(r.isFailure).isTrue()
+        val e = r.exceptionOrNull() as DriveBackupException
+        assertThat(e.retryable).isTrue()
+        assertThat(drive.backupsIn(drive.folders().single().id)).isEmpty()
+        assertThat(m.driveState.value).isInstanceOf(DriveBackupState.Error::class.java)
+        assertThat(m.state.value).isInstanceOf(BackupState.Failed::class.java)
+    }
+
+    @Test fun backup_revokedGrantSignsOut() = runBlocking<Unit> {
+        val m = manager()
+        auth.revoked = true
+        val r = m.backupNow()
+        assertThat((r.exceptionOrNull() as DriveBackupException).retryable).isFalse()
+        val s = m.driveState.value
+        assertThat(s).isInstanceOf(DriveBackupState.SignedOut::class.java)
+        assertThat((s as DriveBackupState.SignedOut).reason).contains("revoked")
+        assertThat(m.isAvailable).isFalse()
+        assertThat(m.state.value).isEqualTo(BackupState.NotConfigured)
+    }
+
+    @Test fun notConfigured() = runBlocking<Unit> {
+        val m = manager(config = DriveClientConfig.parse(""))
+        assertThat(m.driveState.value).isInstanceOf(DriveBackupState.NotConfigured::class.java)
+        assertThat(m.isAvailable).isFalse()
+        assertThat(m.backupNow().isFailure).isTrue()
+        assertThat(m.listBackups().isFailure).isTrue()
+        assertThrows(IllegalStateException::class.java) { m.createSignInIntent() }
+        assertThat(drive.requests).isEmpty()
+    }
+
+    @Test fun signedOut_operationsFailWithoutNetwork() = runBlocking<Unit> {
+        auth.signedIn = false
+        val m = manager()
+        assertThat(m.driveState.value).isEqualTo(DriveBackupState.SignedOut(null))
+        assertThat(m.backupNow().exceptionOrNull()!!.message).contains("Not connected")
+        m.scheduleBackupNow()
+        m.onSessionEnded()
+        assertThat(scheduler.calls).isEmpty()
+        assertThat(drive.requests).isEmpty()
+    }
+
+    @Test fun signIn_successSchedulesAndBecomesIdle() = runBlocking<Unit> {
+        auth.signedIn = false
+        val m = manager()
+        assertThat(m.createSignInIntent().action).isEqualTo("fake.SIGN_IN")
+        assertThat(m.handleSignInResult(Intent()).isSuccess).isTrue()
+        assertThat(m.driveState.value).isEqualTo(DriveBackupState.Idle(null, null, "prospector@example.com"))
+        assertThat(m.state.value).isEqualTo(BackupState.Idle)
+        assertThat(scheduler.calls).containsExactly("periodic:true")
+    }
+
+    @Test fun signIn_cancelledStaysSignedOut() = runBlocking<Unit> {
+        auth.signedIn = false
+        val m = manager()
+        val r = m.handleSignInResult(null)
+        assertThat(r.isFailure).isTrue()
+        assertThat((m.driveState.value as DriveBackupState.SignedOut).reason).contains("cancelled")
+    }
+
+    @Test fun disconnect_cancelsWorkAndSignsOut() = runBlocking<Unit> {
+        val m = manager()
+        m.backupNow().getOrThrow()
+        m.disconnect()
+        assertThat(auth.signOuts).isEqualTo(1)
+        assertThat(scheduler.calls).contains("cancelAll")
+        assertThat(m.driveState.value).isEqualTo(DriveBackupState.SignedOut(null))
+        assertThat(prefs.lastBackupAt).isNull()
+        assertThat(prefs.folderId).isNull()
+    }
+
+    @Test fun listDetailed_parsesMetadataNewestFirst() = runBlocking<Unit> {
+        val m = manager()
+        assertThat(m.listDetailed().getOrThrow()).isEmpty() // no folder yet: no request creates one
+        assertThat(drive.folders()).isEmpty()
+        m.backupNow().getOrThrow()
+        now += 1000
+        m.backupNow().getOrThrow()
+        drive.put("foreign.zip", drive.folders().single().id)
+        val list = m.listDetailed().getOrThrow()
+        assertThat(list).hasSize(2)
+        val first = list.first()
+        assertThat(first.deviceModel).isEqualTo("Example Phone")
+        assertThat(first.appVersion).isEqualTo("0.1.0")
+        assertThat(first.schema).isEqualTo(3)
+        assertThat(first.sessions).isEqualTo(12)
+        assertThat(first.finds).isEqualTo(4)
+        assertThat(first.sizeBytes).isEqualTo(700_000)
+        assertThat(first.md5).hasLength(32)
+        assertThat(m.listBackups().getOrThrow().map { it.id }).isEqualTo(list.map { it.id })
+    }
+
+    @Test fun restore_downloadsVerifiesAndStages() = runBlocking<Unit> {
+        val m = manager()
+        val folder = drive.put("FieldTick Backups", "root", mime = FakeDrive.FOLDER).id
+        val payload = ByteArray(300_000) { (it % 251).toByte() }
+        val backup = drive.put("fieldtick-backup-x.zip", folder, mapOf("fieldtick" to "1"), payload)
+        val manifest = m.restore(backup.id).getOrThrow()
+        assertThat(manifest).isEqualTo(archives.manifest)
+        assertThat(archives.staged).isEqualTo(payload)
+        assertThat(m.driveState.value).isInstanceOf(DriveBackupState.Idle::class.java)
+        assertThat(tmp.root.resolve("work").listFiles()!!.toList()).isEmpty() // temp download removed
+        assertThat(md5(payload)).hasLength(32)
+    }
+
+    @Test fun restore_checksumMismatchDoesNotStage() = runBlocking<Unit> {
+        val m = manager()
+        val folder = drive.put("FieldTick Backups", "root", mime = FakeDrive.FOLDER).id
+        val backup = drive.put("b.zip", folder, mapOf("fieldtick" to "1"), ByteArray(1000) { 1 })
+        drive.corruptMd5 = true
+        assertThat(m.restore(backup.id).isFailure).isTrue()
+        assertThat(archives.staged).isNull()
+        assertThat(m.driveState.value).isInstanceOf(DriveBackupState.Error::class.java)
+    }
+
+    @Test fun delete_removesFile() = runBlocking<Unit> {
+        val m = manager()
+        val r = m.backupNow().getOrThrow()
+        m.delete(r.id).getOrThrow()
+        assertThat(drive.files[r.id]).isNull()
+    }
+
+    @Test fun schedule_persistsClampsAndApplies() {
+        val m = manager()
+        m.updateSchedule(DriveSchedule(periodicEnabled = true, intervalHours = 0, requireCharging = false, keepCount = 0, backupAfterSession = true))
+        val s = m.schedule.value
+        assertThat(s.intervalHours).isEqualTo(1)
+        assertThat(s.keepCount).isEqualTo(1)
+        assertThat(prefs.schedule).isEqualTo(s)
+        assertThat(scheduler.lastPeriodic).isEqualTo(s)
+        m.onSessionEnded()
+        assertThat(scheduler.calls).contains("afterSession")
+        m.scheduleBackupNow()
+        assertThat(scheduler.calls).contains("now")
+    }
+
+    @Test fun sessionEnd_ignoredWhenDisabled() {
+        val m = manager()
+        m.onSessionEnded()
+        assertThat(scheduler.calls).doesNotContain("afterSession")
+    }
+
+    @Test fun skipIfBusy_doesNotRunConcurrently() = runBlocking<Unit> {
+        val m = manager()
+        archives.gate = CompletableDeferred()
+        val first = async(Dispatchers.IO) { m.backupNow() }
+        archives.entered.await()
+        // A scheduled run while a backup is in progress is skipped, not queued behind it.
+        assertThat(m.runBackup(skipIfBusy = true).getOrThrow()).isNull()
+        archives.gate!!.complete(Unit)
+        assertThat(first.await().isSuccess).isTrue()
+        assertThat(archives.created).hasSize(1)
+    }
+
+    @Test fun appPropertiesAreTruncatedToDriveLimit() {
+        val long = "x".repeat(300)
+        val v = DriveBackupManager.fitProperty("deviceModel", long)
+        assertThat((v + "deviceModel").toByteArray().size).isAtMost(124)
+        assertThat(DriveBackupManager.fitProperty("k", "short")).isEqualTo("short")
+    }
+}

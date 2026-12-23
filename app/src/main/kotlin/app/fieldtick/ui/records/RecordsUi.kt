@@ -44,6 +44,7 @@ import app.fieldtick.sessions.photo.DecodingPhotoLoader
 import app.fieldtick.sessions.photo.LocalPhotoLoader
 import app.fieldtick.sessions.photo.PhotoLoader
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -179,8 +180,10 @@ internal fun RecordsEffects(
             when (e) {
                 is RecordsEffect.Message -> toast(e.res, *e.args.toTypedArray())
                 is RecordsEffect.ShareFile -> {
+                    // FileProvider resolves canonical paths (disk reads): not on the main thread.
+                    val uri = runCatching { withContext(Dispatchers.IO) { files.uriFor(e.file) } }
                     val ok = runCatching {
-                        val uri = files.uriFor(e.file)
+                        val uri = uri.getOrThrow()
                         val send = Intent(Intent.ACTION_SEND)
                             .setType(e.mime)
                             .putExtra(Intent.EXTRA_STREAM, uri)

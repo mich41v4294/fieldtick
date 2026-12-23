@@ -42,7 +42,9 @@ import app.fieldtick.spectrum.SpectrumActions
 import app.fieldtick.spectrum.SpectrumListActions
 import app.fieldtick.spectrum.SpectrumListScreen
 import app.fieldtick.spectrum.SpectrumScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -196,14 +198,19 @@ fun FindDetailRoute(
             }
 
             override fun onTakePhoto() {
-                val file = runCatching { deps.files.newPhotoFile("find") }.getOrNull() ?: return
-                pendingPhoto = file.absolutePath
-                try {
-                    takePicture.launch(deps.files.uriFor(file))
-                } catch (e: ActivityNotFoundException) {
-                    file.delete()
-                    pendingPhoto = null
-                    scope.launch { snackbar.showSnackbar(noCamera) }
+                scope.launch {
+                    // File creation (mkdirs) and the FileProvider URI (canonical paths) touch the disk: not on main.
+                    val (file, uri) = withContext(Dispatchers.IO) {
+                        runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
+                    } ?: return@launch
+                    pendingPhoto = file.absolutePath
+                    try {
+                        takePicture.launch(uri)
+                    } catch (e: ActivityNotFoundException) {
+                        withContext(Dispatchers.IO) { file.delete() }
+                        pendingPhoto = null
+                        snackbar.showSnackbar(noCamera)
+                    }
                 }
             }
 

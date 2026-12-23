@@ -15,8 +15,8 @@ import android.os.StrictMode
 import androidx.annotation.VisibleForTesting
 import app.fieldtick.drive.DriveBackupManager
 import kotlinx.coroutines.Dispatchers
-import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.session.Target
+import app.fieldtick.ui.records.SharedRecordsPrefs
 import kotlinx.coroutines.launch
 
 /** Application: notification channels, process-wide [graph], data start-up housekeeping. */
@@ -44,6 +44,7 @@ class FieldTickApp : Application() {
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
             getSharedPreferences("device", Context.MODE_PRIVATE).all
+            getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
             // Close sessions left open by a crash, clean transient files — before any survey records.
             runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
@@ -61,8 +62,9 @@ class FieldTickApp : Application() {
             runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.audio.setTtsEngine(p.ttsEngine) } }
                 .onFailure { Log.w(TAG, "ui prefs", it) }
         }
-        runCatching { FieldTickMaps.init(this, FieldTickMaps.defaultUserAgent(this)) }
-            .onFailure { Log.e(TAG, "map init failed", it) }
+        // The map engine (MapLibre native library, ~0.5 s of main-thread disk reads) is initialised lazily by
+        // the map composables and OfflineMapManager (FieldTickMaps.ensure), not on every cold start: a service-only
+        // start (detector presence, process restart) never needs it.
         // Reconnect immediately when Bluetooth comes back (instead of waiting out the backoff).
         registerReceiver(
             object : BroadcastReceiver() {

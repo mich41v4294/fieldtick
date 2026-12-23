@@ -2,6 +2,7 @@ package app.fieldtick.map
 
 import android.content.Context
 import android.os.Looper
+import android.os.StrictMode
 import android.util.Log
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -11,8 +12,8 @@ import org.maplibre.android.offline.OfflineManager
 import java.util.concurrent.TimeUnit
 
 /**
- * One-time map engine setup. Call from `Application.onCreate()` (main thread); the composables
- * and [OfflineMapManager] also call [ensure] defensively, so forgetting it is not fatal.
+ * One-time map engine setup on the main thread. The composables and [OfflineMapManager] call [ensure]
+ * lazily, so the app does not pay for the native library on cold starts that never show a map.
  */
 object FieldTickMaps {
     private const val TAG = "FieldTickMaps"
@@ -33,7 +34,14 @@ object FieldTickMaps {
         synchronized(this) {
             if (initialized) return
             val app = context.applicationContext
-            MapLibre.getInstance(app)
+            // MapLibre must be initialised on the main thread; loading its native library reads the APK.
+            // Unavoidable (and once per process), so don't let StrictMode flag it.
+            val policy = StrictMode.allowThreadDiskReads()
+            try {
+                MapLibre.getInstance(app)
+            } finally {
+                StrictMode.setThreadPolicy(policy)
+            }
             val base = OkHttpClient.Builder()
                 .dispatcher(
                     Dispatcher().apply {

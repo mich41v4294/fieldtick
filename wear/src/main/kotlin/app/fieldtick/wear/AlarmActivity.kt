@@ -143,25 +143,26 @@ private fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                     autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 28.sp, stepSize = 1.sp),
                 )
                 if (a.text.isNotEmpty() && a.text != title) {
-                    Text(
+                    // Shrinks (down to 11 sp) rather than losing its second line: on a small round screen the
+                    // reason ("Hot: ×13.6 background") was cut to "Hot:" by the space left above the button.
+                    BasicText(
                         a.text,
-                        color = fg,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        style = TextStyle(color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp, stepSize = 1.sp),
                     )
                 }
                 Spacer(Modifier.height(2.dp))
                 if (a.local) {
-                    Text(
+                    BasicText(
                         stringResource(R.string.alarm_local_hint),
-                        color = fg,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        style = TextStyle(color = fg, fontSize = 12.sp, textAlign = TextAlign.Center),
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = 1.sp),
                     )
                 } else if (f != null && f.doseRateMicroSvH.isFinite()) {
                     Text(
@@ -181,7 +182,14 @@ private fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White, iconColor = Color.White),
             ) {
                 Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                Text(stringResource(R.string.action_acknowledge))
+                // One line, shrinking if needed: "Acknowledge" used to break mid-word ("Acknowle|dge").
+                BasicText(
+                    stringResource(R.string.action_acknowledge),
+                    style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp, stepSize = 1.sp),
+                )
             }
         }
     }

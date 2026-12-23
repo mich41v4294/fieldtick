@@ -160,7 +160,7 @@ class SharedRecordsPrefs(context: Context) : MemoryRecordsPrefs() {
         sp.edit().putString("rocks.order", o.name).putBoolean("rocks.onlySettled", onlySettled).apply()
     }
 
-    private companion object {
+    internal companion object {
         const val FILE = "records_ui"
     }
 }

@@ -8,12 +8,16 @@ plugins {
 android {
     namespace = "app.fieldtick.map"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
-    defaultConfig { minSdk = 31 }
+    defaultConfig {
+        minSdk = 31
+        consumerProguardFiles("consumer-rules.pro")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 kotlin {
@@ -21,6 +25,7 @@ kotlin {
 }
 
 dependencies {
+    api(project(":core:model"))
     implementation(project(":core:designsystem"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -28,6 +33,19 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.kotlinx.coroutines.android)
+
+    // Map rendering + offline database (MapLibre Native, BSD-2). Pinned to the stable 13.x line;
+    // the "*-globe" artifacts on Maven Central are pre-releases.
+    implementation(libs.maplibre.android.sdk)
+    // MapLibre declares OkHttp as runtime-only; we need it at compile time for the custom
+    // User-Agent / proxy interceptor (same version MapLibre ships with).
+    implementation(libs.okhttp)
+    // JSON tree API only (no compiler plugin) for style rewriting; pure Kotlin so it is unit-testable.
+    implementation(libs.kotlinx.serialization.json)
+
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

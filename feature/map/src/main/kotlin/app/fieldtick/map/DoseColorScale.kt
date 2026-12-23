@@ -1,0 +1,141 @@
+package app.fieldtick.map
+
+import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AlarmLevel
+import kotlin.math.log10
+
+/** Map colour bands, ordered from least to most significant. */
+enum class MapBand {
+    /** Normal background. */
+    CALM,
+
+    /** Clearly above typical background but below the first alarm. */
+    ELEVATED,
+
+    /** "Interesting": ≥ notice dose rate or ≥ ×interesting background. */
+    NOTICE,
+
+    /** "Hot": ≥ warning dose rate or ≥ ×hot background. */
+    WARNING,
+
+    /** Safety: ≥ danger dose rate. */
+    DANGER,
+}
+
+/**
+ * Maps dose rate to a colour band using the same breakpoints as the alarm engine
+ * ([AlarmConfig] defaults: 1 / 10 / 100 µSv/h, ×3 / ×10 background).
+ *
+ * Absolute bands: < [elevatedMicroSvH] calm, then elevated, then the alarm ladder.
+ * If a background is known (and [AlarmConfig.relativeEnabled]), the ratio bands are evaluated too
+ * and the more significant of the two wins, so a ×4 pile on a 0.08 µSv/h background still shows as
+ * NOTICE although it is well below 1 µSv/h. Pure Kotlin; colours are ARGB ints.
+ */
+data class DoseColorScale(
+    val alarm: AlarmConfig = AlarmConfig(),
+    /** Captured background in µSv/h, or null if not captured yet. */
+    val backgroundMicroSvH: Double? = null,
+    /** Absolute "above typical background" threshold (CZ/SK outdoor background ≈ 0.08–0.2 µSv/h). */
+    val elevatedMicroSvH: Double = 0.3,
+    /** Ratio counted as "elevated" when a background is known. */
+    val elevatedRatio: Double = 1.5,
+) {
+    private val bg: Double? = backgroundMicroSvH?.takeIf { it.isFinite() && it > 0.0 }
+
+    fun ratio(doseMicroSvH: Double): Double? = bg?.let { doseMicroSvH / it }
+
+    fun band(doseMicroSvH: Double): MapBand {
+        if (!doseMicroSvH.isFinite() || doseMicroSvH < 0) return MapBand.CALM
+        val abs = when {
+            doseMicroSvH >= alarm.doseRateDanger -> MapBand.DANGER
+            doseMicroSvH >= alarm.doseRateWarning -> MapBand.WARNING
+            doseMicroSvH >= alarm.doseRateNotice -> MapBand.NOTICE
+            doseMicroSvH >= elevatedMicroSvH -> MapBand.ELEVATED
+            else -> MapBand.CALM
+        }
+        val r = if (alarm.relativeEnabled) ratio(doseMicroSvH) else null
+        val rel = when {
+            r == null -> MapBand.CALM
+            r >= alarm.relativeHot -> MapBand.WARNING
+            r >= alarm.relativeInteresting -> MapBand.NOTICE
+            r >= elevatedRatio -> MapBand.ELEVATED
+            else -> MapBand.CALM
+        }
+        return maxOf(abs, rel)
+    }
+
+    /** Band, raised to at least what the app's alarm engine said at that moment. */
+    fun band(doseMicroSvH: Double, level: AlarmLevel): MapBand = maxOf(band(doseMicroSvH), level.toBand())
+
+    fun colorArgb(band: MapBand): Int = BAND_ARGB[band.ordinal]
+
+    /**
+     * Continuous colour for the heat grid: interpolates between band colours on a log scale so
+     * that gradients *inside* a band (0.4 vs 0.9 µSv/h on a dump) stay visible.
+     */
+    fun heatColorArgb(doseMicroSvH: Double): Int {
+        val v = if (doseMicroSvH.isFinite() && doseMicroSvH > 0) doseMicroSvH else 1e-3
+        val r = if (alarm.relativeEnabled) ratio(v) else null
+        // Anchor values for CALM..DANGER on each scale.
+        val absAnchors = doubleArrayOf(elevatedMicroSvH / 2.5, elevatedMicroSvH, alarm.doseRateNotice, alarm.doseRateWarning, alarm.doseRateDanger)
+        val absPos = position(v, absAnchors)
+        val pos = if (r != null) {
+            val relAnchors = doubleArrayOf(1.0, elevatedRatio, alarm.relativeInteresting, alarm.relativeHot, alarm.relativeHot * 10)
+            // Ratio scale tops out at WARNING (the danger band is absolute-only).
+            maxOf(absPos, position(r, relAnchors).coerceAtMost(MapBand.WARNING.ordinal.toDouble()))
+        } else absPos
+        val i = pos.toInt().coerceIn(0, BAND_ARGB.size - 1)
+        if (i >= BAND_ARGB.size - 1) return BAND_ARGB.last()
+        return lerpArgb(BAND_ARGB[i], BAND_ARGB[i + 1], (pos - i).coerceIn(0.0, 1.0))
+    }
+
+    companion object {
+        /**
+         * Same values as `app.fieldtick.designsystem.LevelColors` (calm/notice/warning/danger) plus an
+         * olive "elevated" step; kept as ints so this file stays JVM-testable. A unit test asserts
+         * they match LevelColors.
+         */
+        val BAND_ARGB = intArrayOf(
+            0xFF2E7D5B.toInt(), // CALM = LevelColors.calm
+            0xFF8A9A1E.toInt(), // ELEVATED
+            0xFFC77700.toInt(), // NOTICE = LevelColors.notice
+            0xFFD84315.toInt(), // WARNING = LevelColors.warning
+            0xFFB71C1C.toInt(), // DANGER = LevelColors.danger
+        )
+
+        /** Fractional band position of [v] against ascending [anchors] (log interpolation). */
+        internal fun position(v: Double, anchors: DoubleArray): Double {
+            if (v <= anchors.first()) return 0.0
+            for (i in 0 until anchors.size - 1) {
+                val lo = anchors[i]
+                val hi = anchors[i + 1]
+                if (v < hi) {
+                    if (hi <= lo) return (i + 1).toDouble()
+                    return i + (log10(v) - log10(lo)) / (log10(hi) - log10(lo))
+                }
+            }
+            return (anchors.size - 1).toDouble()
+        }
+
+        fun lerpArgb(a: Int, b: Int, t: Double): Int {
+            fun ch(c: Int, s: Int) = (c ushr s) and 0xFF
+            fun mix(s: Int) = (ch(a, s) + (ch(b, s) - ch(a, s)) * t).toInt().coerceIn(0, 255)
+            return (mix(24) shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+        }
+
+        /** "#RRGGBB" for MapLibre expressions. */
+        fun hex(argb: Int): String {
+            val digits = "0123456789abcdef"
+            val sb = StringBuilder(7).append('#')
+            for (shift in intArrayOf(20, 16, 12, 8, 4, 0)) sb.append(digits[(argb ushr shift) and 0xF])
+            return sb.toString()
+        }
+    }
+}
+
+fun AlarmLevel.toBand(): MapBand = when (this) {
+    AlarmLevel.NONE, AlarmLevel.CONNECTION_LOST -> MapBand.CALM
+    AlarmLevel.NOTICE -> MapBand.NOTICE
+    AlarmLevel.WARNING -> MapBand.WARNING
+    AlarmLevel.DANGER -> MapBand.DANGER
+}

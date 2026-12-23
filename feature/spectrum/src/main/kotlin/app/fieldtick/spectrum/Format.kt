@@ -31,12 +31,30 @@ internal object Fmt {
         else String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
     }
 
+    /**
+     * Thousands are grouped with a narrow no-break space (1 522), never a comma: in Czech/Slovak "1,522" reads
+     * as 1.522, a thousandfold misreading of a count rate.
+     */
     fun rate(cps: Double): String = when {
-        cps >= 10_000 -> String.format(Locale.ROOT, "%,.0f", cps)
-        cps >= 100 -> String.format(Locale.ROOT, "%,.0f", cps)
+        cps >= 100 -> groupThousands(String.format(Locale.ROOT, "%.0f", cps))
         cps >= 10 -> String.format(Locale.ROOT, "%.1f", cps)
         else -> String.format(Locale.ROOT, "%.2f", cps)
     }
+
+    /** Inserts [THIN_NBSP] every three digits into a plain integer string ("-1234567" → "-1 234 567"). */
+    fun groupThousands(digits: String): String {
+        val neg = digits.startsWith('-')
+        val d = if (neg) digits.substring(1) else digits
+        val sb = StringBuilder()
+        for ((i, ch) in d.withIndex()) {
+            if (i > 0 && (d.length - i) % 3 == 0) sb.append(THIN_NBSP)
+            sb.append(ch)
+        }
+        return if (neg) "-$sb" else sb.toString()
+    }
+
+    /** U+202F NARROW NO-BREAK SPACE: the language-neutral thousands separator (SI / ISO 80000). */
+    const val THIN_NBSP = '\u202F'
 
     fun percent(f: Double): String = String.format(Locale.ROOT, "%.0f", f * 100)
 

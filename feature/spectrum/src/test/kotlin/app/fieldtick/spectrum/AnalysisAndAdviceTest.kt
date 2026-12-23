@@ -152,7 +152,12 @@ class AnalysisAndAdviceTest {
         assertThat(Fmt.duration(3900.0)).isEqualTo("1 h 05 min")
         assertThat(Fmt.clock(65.0)).isEqualTo("1:05")
         assertThat(Fmt.clock(3611.0)).isEqualTo("1:00:11")
-        assertThat(Fmt.rate(1521.7)).isEqualTo("1,522")
+        assertThat(Fmt.rate(1521.7)).isEqualTo("1\u202F522")
+        // Never a comma: "1,522" reads as 1.522 in Czech/Slovak.
+        assertThat(Fmt.rate(123_456.4)).isEqualTo("123\u202F456")
+        assertThat(Fmt.rate(999.6)).isEqualTo("1\u202F000")
+        assertThat(Fmt.groupThousands("-1234567")).isEqualTo("-1\u202F234\u202F567")
+        assertThat(Fmt.groupThousands("123")).isEqualTo("123")
         assertThat(Fmt.rate(19.94)).isEqualTo("19.9")
         assertThat(Fmt.rate(0.456)).isEqualTo("0.46")
         assertThat(Fmt.date(0L, java.util.TimeZone.getTimeZone("UTC"))).isEqualTo("1 Jan 1970, 00:00")

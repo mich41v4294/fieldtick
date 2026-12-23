@@ -194,13 +194,13 @@ object PlotMath {
         return if (s.contains('.')) s.trimEnd('0').trimEnd('.') else s
     }
 
-    /** Count totals for stats: 980, 12.3k, 1.23 M. */
+    /** Count totals for stats: 980, 9 876 (narrow no-break space), 12.3 k, 1.23 M. */
     fun countsLabel(v: Double): String {
         val a = abs(v)
         return when {
             a >= 1e6 -> String.format(Locale.ROOT, "%.2f M", v / 1e6)
             a >= 1e4 -> String.format(Locale.ROOT, "%.1f k", v / 1e3)
-            else -> String.format(Locale.ROOT, "%,d", v.roundToInt())
+            else -> app.fieldtick.spectrum.Fmt.groupThousands(v.roundToInt().toString())
         }
     }
 }

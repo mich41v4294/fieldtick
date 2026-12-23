@@ -753,7 +753,7 @@ internal class PlotPainter {
             val raw = m.rawCounts[ch]
             val sig = m.rawSigma[ch]
             val cnt = if (m.subtracted) strings.format(strings.net, PlotMath.compactNumber(raw.roundToInt().toDouble()), PlotMath.compactNumber(sig.roundToInt().toDouble()))
-                else strings.format(strings.counts, String.format(java.util.Locale.ROOT, "%,d", raw.roundToInt()))
+                else strings.format(strings.counts, app.fieldtick.spectrum.Fmt.groupThousands(raw.roundToInt().toString()))
             if (m.unit == YUnit.CPS_PER_KEV) "$cnt · ${PlotMath.compactNumber(m.main.values[idx].toDouble())} cps/keV" else cnt
         } else PlotMath.compactNumber(m.main.values[idx].toDouble())
         val near = nearestLine(cur, c.resolution)

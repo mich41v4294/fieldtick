@@ -50,6 +50,22 @@ interface PcmSource {
     /** Human-readable input name ("USB-C to 3.5mm adapter", "Built-in microphone"). */
     val inputName: String
 
+    /** Stable, non-personal key of the input kind ("usb-headset", "builtin-mic"), for storage keys. */
+    val inputKey: String get() = "input"
+
+    /** True for synthetic sources (demo, tests). */
+    val simulated: Boolean get() = false
+
+    /** Facts for diagnostics (audio source, requested vs actual rate, encoding …), key → value. */
+    val details: Map<String, String> get() = emptyMap()
+
+    /**
+     * The capture frame that was (or will be) at the microphone at [monotonicNanos]
+     * (`System.nanoTime` / `SystemClock.elapsedRealtimeNanos` base as documented by the source), or null
+     * if unknown. Used to map our own tick times onto the capture timeline.
+     */
+    fun frameAt(monotonicNanos: Long): Long? = null
+
     fun start(sink: (PcmBlock) -> Unit, events: (PcmSourceEvent) -> Unit)
 
     fun stop()

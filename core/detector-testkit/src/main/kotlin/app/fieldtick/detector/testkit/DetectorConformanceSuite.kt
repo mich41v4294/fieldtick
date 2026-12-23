@@ -82,6 +82,14 @@ abstract class DetectorConformanceSuite {
     /** Allowed relative deviation of the median cps from [SimulatedDetector.trueCps]. */
     open val cpsTolerance: Double = 0.4
 
+    /**
+     * False for drivers that are never found by a BLE scan although they are real devices (the audio
+     * input reads the phone's microphone or a cable). They are checked like simulators: their matcher
+     * must not claim BLE advertisements. Until WP-0 adds per-link discovery this is the only
+     * BLE-specific test in the kit.
+     */
+    open val discoveredByBleScan: Boolean = true
+
     // ---- harness -------------------------------------------------------------------------------
 
     protected class Rig(val device: SimulatedDetector, val connection: DetectorConnection, val log: MutableList<String>)
@@ -138,7 +146,7 @@ abstract class DetectorConformanceSuite {
     @Test
     fun advertisementIsRecognisedAndStrangersAreNot() = conformanceTest {
         val ad = rig().device.advertisement
-        if (driver.isSimulator) {
+        if (driver.isSimulator || !discoveredByBleScan) {
             assertThat(driver.matcher.match(Advertisement("00:00:00:00:00:00", "RC-110-000001"))).isEqualTo(MatchConfidence.NONE)
             return@conformanceTest
         }

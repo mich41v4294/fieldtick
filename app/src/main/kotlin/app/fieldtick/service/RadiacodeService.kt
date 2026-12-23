@@ -45,11 +45,10 @@ class RadiacodeService : LifecycleService() {
     private var notifJob: Job? = null
     private var inForeground = false
     private var locationTypeHeld = false
-    private var lastStartId = 0
+    private val stopGate = StopGate()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        lastStartId = startId
         val engine = app.graph.engine
         when (intent?.action) {
             ACTION_STOP -> {
@@ -62,6 +61,8 @@ class RadiacodeService : LifecycleService() {
                 return if (inForeground) START_STICKY else START_NOT_STICKY
             }
         }
+        // A survey start: a stop still finishing must not take the service down after it.
+        stopGate.onStartRequested()
         val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
         if (!goForeground(userVisible)) {
             stopSelf()
@@ -126,10 +127,16 @@ class RadiacodeService : LifecycleService() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FieldTick:session")
             .apply { setReferenceCounted(false); acquire(MAX_SESSION_MS) }
+        val renewal = WakeLockRenewal(WAKELOCK_RENEW_MS, android.os.SystemClock.elapsedRealtime())
         notifJob = lifecycleScope.launch {
             // 1 Hz ongoing notification refresh (notifications are rate limited).
             while (isActive) {
-                AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(app.graph.state.value))
+                val s = app.graph.state.value
+                AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(s))
+                // The wake lock's timeout is only a leak cap: renew it while a survey runs.
+                if (renewal.due(android.os.SystemClock.elapsedRealtime(), s.isRunning)) {
+                    runCatching { wakeLock?.acquire(MAX_SESSION_MS) }
+                }
                 delay(1_000)
             }
         }
@@ -144,15 +151,18 @@ class RadiacodeService : LifecycleService() {
         // Keep the foreground state (and the wake lock) until the engine has finished the recording and
         // delivered the session-ended frame to the watch — otherwise the CPU may freeze mid-way and the
         // watch raises a false "phone silent" alarm.
+        stopGate.onStopRequested()
         val job = app.graph.engine.stopSurvey()
-        val stopId = lastStartId
         job.invokeOnCompletion {
             mainHandler.post {
-                // A newer start (user tapped Start again) keeps the service: stopSelfResult then returns false.
-                if (stopSelfResult(stopId)) {
+                // A newer survey start (user tapped Start again) keeps the service. Anything else that arrived
+                // meanwhile (an alarm acknowledgement, another stop) must not: stopSelfResult(capturedId) would fail
+                // then and leave a foreground service without a survey.
+                if (stopGate.shouldStop(app.graph.engine.isRunning)) {
                     notifJob?.cancel()
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     inForeground = false
+                    stopSelf()
                 }
             }
         }
@@ -232,8 +242,9 @@ class RadiacodeService : LifecycleService() {
         const val ACTION_ENABLE_AUDIO = "app.fieldtick.ENABLE_AUDIO"
         /** The start comes from a visible activity or a user action (location type + audio allowed). */
         const val EXTRA_USER_VISIBLE = "app.fieldtick.USER_VISIBLE"
-        /** Safety cap for the CPU wake lock (sessions are ~4 h). */
+        /** Safety cap for the CPU wake lock (sessions are ~4 h); renewed every [WAKELOCK_RENEW_MS] while a survey runs. */
         const val MAX_SESSION_MS = 10 * 60 * 60 * 1000L
+        const val WAKELOCK_RENEW_MS = 60 * 60 * 1000L
 
         /** Throws (e.g. ForegroundServiceStartNotAllowedException) when not allowed from the current state. */
         fun start(context: Context, userVisible: Boolean) {

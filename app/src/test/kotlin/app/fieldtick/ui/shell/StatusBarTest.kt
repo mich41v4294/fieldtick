@@ -10,7 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.core.view.WindowCompat
@@ -99,18 +104,37 @@ class StatusBarTest {
             compose.runOnIdle { navigator.navigateIn(tab, route) }
             compose.mainClock.advanceTimeBy(1_500)
             compose.waitForIdle()
-            val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
             val name = route.toString().substringBefore('(').substringAfterLast('.').substringBefore('@')
-            File("build/outputs/statusbar").apply { mkdirs() }.resolve("${variant}_$name.png")
-                .outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            val status = (STATUS_BAR_DP * bmp.density / 160f).toInt()
-            // A column right of centre: empty in the status band and just below it on every top app bar.
-            val x = (bmp.width * 0.7f).toInt()
-            val above = bmp.getPixel(x, status / 2)
-            val below = bmp.getPixel(x, status + 2)
-            if (!close(above, below)) bad += "$name: status bar #${hex(above)} vs top area #${hex(below)}"
+            bad += mismatches("${variant}_$name")
+            // Scrolled: collapsing top bars switch to their scrolled colour, which must reach behind the status bar too.
+            // (Live has no top bar: its content scrolls up to a status band in the screen background, by design.)
+            if (route == Route.Live) continue
+            val scrollers = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
+            if (scrollers.isNotEmpty()) {
+                val px = 600 * app.resources.displayMetrics.density
+                compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+                    .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
+                compose.mainClock.advanceTimeBy(1_000)
+                compose.waitForIdle()
+                bad += mismatches("${variant}_${name}_scrolled")
+            }
         }
         assertWithMessage("status bar colour differs from the screen's top area ($variant)").that(bad).isEmpty()
+    }
+
+    /** Saves the capture as [name] and compares the status band with the area just below it at three columns. */
+    private fun mismatches(name: String): List<String> {
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File("build/outputs/statusbar").apply { mkdirs() }.resolve("$name.png")
+            .outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val status = (STATUS_BAR_DP * bmp.density / 160f).toInt()
+        // Columns right of centre: empty in the status band and in the top padding of every top app bar.
+        return listOf(0.55f, 0.7f, 0.85f).mapNotNull { f ->
+            val x = (bmp.width * f).toInt()
+            val above = bmp.getPixel(x, status / 2)
+            val below = bmp.getPixel(x, status + 2)
+            if (close(above, below)) null else "$name @x=$x: status bar #${hex(above)} vs top area #${hex(below)}"
+        }
     }
 
     @Test fun light() = check("light")

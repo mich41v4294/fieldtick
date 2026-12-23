@@ -259,12 +259,12 @@ class WearContractTest {
         }
     }
 
-    // ---- Revision 4 LiveFrame flags: phone audio on a headset ---------------------------------------------
+    // ---- Revision 4 LiveFrame flags: phone audio on a headset (the r4 dose floats follow the flags byte) ---------------------------------------------
 
     @Test fun r4HeadsetFlagsUseReservedBitsOnly() {
-        assertThat(hex(sample.copy(phoneAudioOnHeadset = false).encode())).isEqualTo(goldenR2 + "04")
-        assertThat(hex(sample.copy(phoneAudioOnHeadset = true).encode())).isEqualTo(goldenR2 + "0c")
-        assertThat(hex(sample.copy(alarmAcknowledged = true, phoneAudioOnHeadset = true).encode())).isEqualTo(goldenR2 + "0f")
+        assertThat(hex(sample.copy(phoneAudioOnHeadset = false).encode()).take(2 * LiveFrame.SIZE_R3)).isEqualTo(goldenR2 + "04")
+        assertThat(hex(sample.copy(phoneAudioOnHeadset = true).encode()).take(2 * LiveFrame.SIZE_R3)).isEqualTo(goldenR2 + "0c")
+        assertThat(hex(sample.copy(alarmAcknowledged = true, phoneAudioOnHeadset = true).encode()).take(2 * LiveFrame.SIZE_R3)).isEqualTo(goldenR2 + "0f")
         for (h in listOf(null, false, true)) for (ack in listOf(null, false, true)) {
             val f = sample.copy(alarmAcknowledged = ack, phoneAudioOnHeadset = h)
             assertThat(LiveFrame.decode(f.encode())).isEqualTo(f)

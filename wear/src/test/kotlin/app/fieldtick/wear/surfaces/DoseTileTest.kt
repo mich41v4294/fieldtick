@@ -11,8 +11,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.wear.protolayout.DeviceParametersBuilders
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ProtoLayoutScope
-import androidx.wear.protolayout.material3.ColorScheme
-import androidx.wear.protolayout.material3.createMaterialScope
 import androidx.wear.protolayout.material3.materialScopeWithResources
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.renderer.TileRenderer
@@ -101,10 +99,9 @@ class DoseTileTest {
         render(build(states.getValue("live"), TileFeedback(app.fieldtick.wear.R.string.tile_find_marked)), "live_feedback")
     }
 
-    private fun scope() = createMaterialScope(context, device, allowDynamicTheme = false, defaultColorScheme = ColorScheme(), protoLayoutScope = ProtoLayoutScope())
 
     @Test fun liveTileHasAnExpiringLiveEntryAndAStaleFallback() {
-        val tile = DoseTile.tile(scope(), model(), null, nowWallMs = wall0, nonce = 1)
+        val tile = DoseTile.tile(context, device, ProtoLayoutScope(), model(), null, nowWallMs = wall0, nonce = 1, dynamicTheme = false)
         val entries = tile.tileTimeline!!.timelineEntries
         assertThat(entries).hasSize(2)
         val live = entries.first { it.validity != null }
@@ -113,7 +110,7 @@ class DoseTileTest {
         assertThat(entries.count { it.validity == null }).isEqualTo(1)
         assertThat(tile.freshnessIntervalMillis).isEqualTo(60_000)
 
-        val stale = DoseTile.tile(scope(), model(ageMs = 60_000), null, nowWallMs = wall0 + 60_000, nonce = 1)
+        val stale = DoseTile.tile(context, device, ProtoLayoutScope(), model(ageMs = 60_000), null, nowWallMs = wall0 + 60_000, nonce = 1, dynamicTheme = false)
         assertThat(stale.tileTimeline!!.timelineEntries).hasSize(1)
         assertThat(stale.freshnessIntervalMillis).isEqualTo(0)
     }

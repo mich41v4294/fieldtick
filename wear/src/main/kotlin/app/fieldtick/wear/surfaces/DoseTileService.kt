@@ -2,6 +2,7 @@ package app.fieldtick.wear.surfaces
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.annotation.StringRes
 import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.tiles.EventBuilders
@@ -31,7 +32,7 @@ class DoseTileService : Material3TileService() {
         Surfaces.setTileActive(ctx, true)
         val feedback = handleClick(ctx, requestParams.currentState.lastClickableId)
         val now = System.currentTimeMillis()
-        return DoseTile.tile(this, Surfaces.model(ctx, nowWallMs = now), feedback, now, nonce = now)
+        return DoseTile.tile(ctx, deviceConfiguration, protoLayoutScope, Surfaces.model(ctx, nowWallMs = now), feedback, now, nonce = now)
     }
 
     override fun onTileAddEvent(requestParams: EventBuilders.TileAddEvent) {
@@ -61,7 +62,7 @@ class DoseTileService : Material3TileService() {
             val action = TileClicks.parse(clickableId) ?: return null
             val d = deduper(context)
             if (!d.firstTime(clickableId!!)) return null
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SEEN, d.encode()).apply()
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_SEEN, d.encode()) }
             val app = context.applicationContext
             val result = withTimeoutOrNull(SEND_TIMEOUT_MS) { PhoneLink.send(app, action) } ?: SendResult.FAILED
             Log.i(TAG, "tile $action → $result")

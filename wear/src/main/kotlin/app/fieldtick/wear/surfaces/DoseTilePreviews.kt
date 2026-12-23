@@ -2,8 +2,6 @@ package app.fieldtick.wear.surfaces
 
 import android.content.Context
 import androidx.wear.protolayout.ProtoLayoutScope
-import androidx.wear.protolayout.material3.ColorScheme
-import androidx.wear.protolayout.material3.createMaterialScope
 import androidx.wear.tiles.tooling.preview.Preview
 import androidx.wear.tiles.tooling.preview.TilePreviewData
 import androidx.wear.tooling.preview.devices.WearDevices
@@ -18,7 +16,7 @@ private fun preview(context: Context, m: SurfaceModel): TilePreviewData {
     return TilePreviewData(onTileResourceRequest = { scope.collectResources() }) { request ->
         val now = System.currentTimeMillis()
         val model = m.copy(receivedWallMs = now, staleAtWallMs = if (m.showsRate) now + 15_000 else null)
-        DoseTile.tile(createMaterialScope(context, request.deviceConfiguration, true, ColorScheme(), scope), model, null, now, nonce = 0)
+        DoseTile.tile(context, request.deviceConfiguration, scope, model, null, now, nonce = 0)
     }
 }
 

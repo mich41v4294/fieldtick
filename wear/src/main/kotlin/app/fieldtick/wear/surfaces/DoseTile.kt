@@ -18,6 +18,9 @@ import androidx.wear.protolayout.layout.row
 import androidx.wear.protolayout.layout.spacer
 import androidx.wear.protolayout.material3.ButtonColors
 import androidx.wear.protolayout.material3.MaterialScope
+import androidx.wear.protolayout.material3.materialScopeWithResources
+import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
+import androidx.wear.protolayout.ProtoLayoutScope
 import androidx.wear.protolayout.material3.ProgressIndicatorColors
 import androidx.wear.protolayout.material3.Typography
 import androidx.wear.protolayout.material3.circularProgressIndicator
@@ -76,18 +79,33 @@ object DoseTile {
     private const val GAUGE_START = 235f
     private const val GAUGE_SWEEP = 250f
 
-    fun tile(scope: MaterialScope, m: SurfaceModel, feedback: TileFeedback?, nowWallMs: Long, nonce: Long): Tile {
+    /**
+     * @param protoLayoutScope collects the icons used (the tile request's scope in the service).
+     * @param dynamicTheme follow the system colour theme for chrome (level colours are always fixed).
+     */
+    fun tile(
+        context: Context,
+        device: DeviceParameters,
+        protoLayoutScope: ProtoLayoutScope,
+        m: SurfaceModel,
+        feedback: TileFeedback?,
+        nowWallMs: Long,
+        nonce: Long,
+        dynamicTheme: Boolean = true,
+    ): Tile {
+        fun layoutFor(model: SurfaceModel, fb: TileFeedback?) =
+            materialScopeWithResources(context, protoLayoutScope, device, allowDynamicTheme = dynamicTheme) { layout(model, fb, nonce) }
         val staleAt = m.staleAtWallMs
         return if (staleAt == null) {
-            tile(timeline(timelineEntry(scope.layout(m, feedback, nonce))), freshness = null)
+            tile(timeline(timelineEntry(layoutFor(m, feedback))), freshness = null)
         } else {
             val until = staleAt + GRACE_MS
             val live = timelineEntry(
-                scope.layout(m, feedback, nonce),
+                layoutFor(m, feedback),
                 TimeInterval.Builder().setStartMillis(nowWallMs.coerceAtMost(until - 1)).setEndMillis(until).build(),
             )
             // No validity = the fallback once the live entry has expired.
-            val stale = timelineEntry(scope.layout(m.asStale(), feedback = null, nonce))
+            val stale = timelineEntry(layoutFor(m.asStale(), null))
             tile(timeline(live, stale), freshness = LIVE_FRESHNESS)
         }
     }

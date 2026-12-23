@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
@@ -159,7 +160,8 @@ object Surfaces {
             screenReceiverRegistered = true
         }
         runCatching {
-            context.registerReceiver(
+            ContextCompat.registerReceiver(
+                context,
                 object : BroadcastReceiver() {
                     override fun onReceive(c: Context, intent: Intent) {
                         val m = model(c)
@@ -167,7 +169,7 @@ object Surfaces {
                     }
                 },
                 IntentFilter(Intent.ACTION_SCREEN_ON),
-                Context.RECEIVER_NOT_EXPORTED,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }.onFailure { Log.w(TAG, "screen receiver failed", it) }
     }

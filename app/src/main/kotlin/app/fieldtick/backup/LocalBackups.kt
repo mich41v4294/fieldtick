@@ -12,6 +12,8 @@ import app.fieldtick.data.storage.FileStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -42,6 +44,8 @@ class LocalBackups(
     private val backupsDir: () -> File,
     private val createArchive: suspend (File) -> BackupArchive,
     private val stageRestore: suspend (File) -> BackupManifest,
+    /** Drops a staged restore (BackupSource.cancelPendingRestore); used when the user cancels mid-staging. */
+    private val discardPendingRestore: () -> Unit = {},
     private val prefs: BackupPrefsStore?,
     private val appVersion: String?,
     private val nowWallMs: () -> Long = System::currentTimeMillis,
@@ -92,8 +96,18 @@ class LocalBackups(
             val size = sizeOf(uri)
             val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open the chosen file")
             input.use { inp -> tmp.outputStream().use { copyWithProgress(inp, it, size, onProgress) } }
+            currentCoroutineContext().ensureActive()
             onProgress(null)
-            stageRestore(tmp)
+            // Staging is blocking and may complete (READY written) after the user cancelled: drop it then, or a
+            // restore the user cancelled would be applied silently at the next start.
+            try {
+                val manifest = stageRestore(tmp)
+                currentCoroutineContext().ensureActive()
+                manifest
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) { runCatching { discardPendingRestore() } }
+                throw e
+            }
         } finally {
             tmp.delete()
         }
@@ -165,6 +179,7 @@ class LocalBackups(
                 backupsDir = { File(app.cacheDir, FileStore.BACKUPS) },
                 createArchive = { f -> data().backupSource.createBackup(f) },
                 stageRestore = { f -> data().backupSource.stageRestore(f) },
+                discardPendingRestore = { FieldTickData.get(app).backupSource.cancelPendingRestore() },
                 prefs = BackupPrefsStore.get(app),
                 appVersion = appVersion,
             )

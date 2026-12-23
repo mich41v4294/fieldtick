@@ -142,6 +142,31 @@ class LocalBackupsTest {
         assertThat(dir.listFiles().orEmpty().filter { it.name.startsWith(".restore") }).isEmpty()
     }
 
+    @Test fun cancellingDuringStagingDiscardsTheStagedRestore() = runTest {
+        val uri = FakeDocs.doc("cancel-restore.zip")
+        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(ByteArray(1000)))
+        val staging = CompletableDeferred<Unit>()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var discarded = 0
+        val b = LocalBackups(
+            resolver = context.contentResolver,
+            backupsDir = { dir },
+            createArchive = fakeArchive(),
+            // Like BackupSource: blocking work that finishes even if the coroutine is cancelled meanwhile.
+            stageRestore = { f -> staging.complete(Unit); latch.await(); staged += f.readBytes(); manifest },
+            discardPendingRestore = { discarded++ },
+            prefs = prefs,
+            appVersion = "0.1.0",
+        )
+        val job = async(Dispatchers.IO) { b.restoreFrom(uri) }
+        staging.await()
+        job.cancel()
+        latch.countDown()
+        job.join()
+        assertThat(job.isCancelled).isTrue()
+        assertThat(discarded).isEqualTo(1)
+    }
+
     @Test fun shareCopyLivesInTheFileProviderBackupsDirWithAFriendlyName() = runTest {
         val shared = backups().prepareShare()
         assertThat(shared.file.parentFile).isEqualTo(dir)

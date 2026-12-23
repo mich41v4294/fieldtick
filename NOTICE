@@ -1,5 +1,7 @@
 FieldTick
 =========
+Copyright 2026 FieldTick contributors.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 Protocol knowledge and test fixtures in core/protocol are derived from the following
 MIT-licensed projects:

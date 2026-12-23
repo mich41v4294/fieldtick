@@ -90,7 +90,9 @@ class SettingsScreenshotTest {
     }
 
     @Config(qualifiers = PHONE)
-    @Test fun alarms_edit_dialog_cs() = rule.shoot("alarms_edit_dialog", dialog = true, before = {
+    // The dialog's field starts focused with its value selected; the selection handles' popups never idle in
+    // Robolectric, so the clock is driven by hand only.
+    @Test fun alarms_edit_dialog_cs() = rule.shoot("alarms_edit_dialog", dialog = true, idleAfterBefore = false, before = {
         mainClock.autoAdvance = false
         onNode(androidx.compose.ui.test.hasContentDescription("Edit Notice", substring = true)).performClick()
         repeat(5) {

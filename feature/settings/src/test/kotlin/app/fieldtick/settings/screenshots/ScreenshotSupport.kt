@@ -25,6 +25,8 @@ fun ComposeContentTestRule.shoot(
     glove: Boolean = false,
     fontScale: Float? = null,
     dialog: Boolean = false,
+    /** False when [before] leaves something that never idles under Robolectric (a dialog's text-selection handles). */
+    idleAfterBefore: Boolean = true,
     before: ComposeContentTestRule.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -36,7 +38,7 @@ fun ComposeContentTestRule.shoot(
     }
     waitForIdle()
     before()
-    waitForIdle()
+    if (idleAfterBefore) waitForIdle()
     val options = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = if (curated) 0.5 else 1.0))
     val path = if (curated) "$CURATED_DIR/$name.png" else "build/outputs/roborazzi/$name.png"
     if (dialog) captureScreenRoboImage(path, roborazziOptions = options)

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tile and complications. Kept in their own file so they merge cleanly with strings.xml. -->
+<resources>
+    <!-- Names shown in the watch-face complication picker and the tile picker -->
+    <string name="complication_dose_rate">Dose rate</string>
+    <string name="complication_cumulative_dose">Cumulative dose</string>
+    <string name="tile_label">Dose rate and dose</string>
+    <string name="tile_description">Live dose rate, session dose and detector total, with Mark find and Announce.</string>
+
+    <!-- Complication texts. ^1 is replaced by the watch face with a time difference such as "4m". -->
+    <string name="surf_age_short">^1</string>
+    <string name="surf_no_data_for">No data · ^1</string>
+    <string name="surf_ago">^1 ago</string>
+    <string name="surf_short_offline">offline</string>
+    <string name="surf_short_dose">dose</string>
+    <string name="surf_no_session">No session</string>
+    <string name="surf_detector_offline">Detector offline</string>
+    <string name="surf_session_ended">Session ended</string>
+    <string name="surf_dose_long">Session %1$s · detector %2$s</string>
+    <string name="surf_dose_long_session">Session %1$s</string>
+    <string name="surf_dose_long_detector">Detector %1$s</string>
+    <string name="surf_dose_alarm_at">Alarm at %1$s</string>
+    <string name="surf_ratio_background">%1$s background</string>
+    <string name="cd_surf_rate">Dose rate %1$s</string>
+    <string name="cd_surf_dose">Session dose %1$s</string>
+    <string name="cd_surf_no_data">FieldTick: no current reading</string>
+
+    <!-- Tile -->
+    <string name="tile_live">Live</string>
+    <string name="tile_lagging">Delayed %1$s</string>
+    <string name="tile_no_data_since">No data since %1$s</string>
+    <string name="tile_ended_at">Session ended %1$s</string>
+    <string name="tile_no_session">No session</string>
+    <string name="tile_start_hint">Start a session in FieldTick on the phone</string>
+    <string name="tile_session">Session</string>
+    <string name="tile_detector">Detector</string>
+    <string name="tile_open_app">Open FieldTick</string>
+    <string name="tile_find_marked">Find marked</string>
+    <string name="tile_announced">Announcing</string>
+    <string name="tile_not_confirmed">Not confirmed</string>
+</resources>

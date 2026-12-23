@@ -128,13 +128,25 @@ class SignalProcessor(
         vario.reset()
     }
 
+    /** Last valid dose rate seen (fallback substitute when the calibration factor is unusable). */
+    private var lastValidDose = Double.NaN
+
     /**
      * Ingest one sample. Samples with non-finite/negative cps or non-increasing `elapsedMs` are ignored
      * (the previous snapshot is returned, or null if there is none).
+     *
+     * A sample with a non-finite or negative dose rate is still accepted (its count rate is valid), but its dose
+     * is **unknown**: the snapshot carries NaN in [SignalSnapshot.doseRateMicroSvH] and
+     * [SignalSnapshot.smoothedDoseRateMicroSvH] (shown as "–"; the dose-rate alarm rules freeze) — never 0, which
+     * would read as "all clear" and clear an active dose-rate alarm. Internally the accumulators (smoothing,
+     * background, rock, hotspot) are fed the calibrated estimate cps / [DetectorProfile.cpsPerMicroSvH] instead,
+     * so one bad reading can't poison them with NaN.
      */
     fun onSample(sample: Sample): SignalSnapshot? {
         if (!sample.cps.isFinite() || sample.cps < 0.0 || sample.elapsedMs <= lastElapsed) return snapshot
-        val clean = if (sample.doseRateMicroSvH.isFinite() && sample.doseRateMicroSvH >= 0.0) sample else sample.copy(doseRateMicroSvH = 0.0)
+        val doseKnown = sample.doseRateMicroSvH.isFinite() && sample.doseRateMicroSvH >= 0.0
+        if (doseKnown) lastValidDose = sample.doseRateMicroSvH
+        val clean = if (doseKnown) sample else sample.copy(doseRateMicroSvH = substituteDose(sample.cps))
         val afterGap = lastElapsed != Long.MIN_VALUE && clean.elapsedMs - lastElapsed > config.gapResetMs
         // Close a hotspot that was open when the stream stopped, so consumers always see ENTERED → EXITED.
         val gapExit = if (afterGap) hotspot.forceExit(lastElapsed) else null
@@ -160,11 +172,11 @@ class SignalProcessor(
             wallMs = clean.wallMs,
             cps = clean.cps,
             cpsErrPct = clean.cpsErrPct,
-            doseRateMicroSvH = clean.doseRateMicroSvH,
+            doseRateMicroSvH = if (doseKnown) clean.doseRateMicroSvH else Double.NaN,
             countingTimeS = teff,
             cpsSigma = cpsSigma,
             smoothedCps = sm.cps,
-            smoothedDoseRateMicroSvH = sm.doseRateMicroSvH,
+            smoothedDoseRateMicroSvH = if (doseKnown) sm.doseRateMicroSvH else Double.NaN,
             background = bg,
             ratio = ratio,
             smoothedRatio = smoothedRatio,
@@ -179,5 +191,12 @@ class SignalProcessor(
             rock = rock,
             afterGap = afterGap,
         ).also { snapshot = it }
+    }
+
+    /** Internal stand-in for an unknown dose rate (never shown): calibrated estimate, else the last valid value. */
+    private fun substituteDose(cps: Double): Double {
+        val k = profile.cpsPerMicroSvH
+        if (k.isFinite() && k > 0.0) return cps / k
+        return if (lastValidDose.isFinite()) lastValidDose else 0.0
     }
 }

@@ -1,0 +1,105 @@
+package app.fieldtick.ui.diagnostics
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import java.security.MessageDigest
+import java.util.Locale
+
+/**
+ * Strips personal data from the debug bundle: coordinates, notes and names are removed; identifiers
+ * (detector serial, Bluetooth MAC, watch node ids) become short **salted** hashes. The salt is random per
+ * install ([AppDiagnosticsFiles.redactor]), so the same detector maps to the same hash in every bundle of
+ * this phone — enough to correlate reports — while a 6-digit serial or the 24 device bits of a MAC can't be
+ * recovered by trying every value.
+ */
+class DebugRedactor(private val salt: String) {
+
+    /** `#1a2b3c4d`: stable for this install, not reversible without the salt. Blank → `""`. */
+    fun hash(value: String?): String {
+        val v = value?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        if (v.isEmpty()) return ""
+        val d = MessageDigest.getInstance("SHA-256").digest((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
+        return "#" + d.take(4).joinToString("") { "%02x".format(it) }
+    }
+
+    /** A RadiaCode serial keeps its model prefix (`RC-110-#1a2b3c4d`), which is useful and not identifying. */
+    fun serial(value: String?): String {
+        val v = value?.trim().orEmpty()
+        if (v.isEmpty()) return ""
+        val m = SERIAL.find(v)?.takeIf { it.range.first == 0 && it.range.last == v.lastIndex }
+        return if (m != null) "RC-${m.groupValues[1].uppercase(Locale.ROOT)}-${hash(v)}" else "serial${hash(v)}"
+    }
+
+    /**
+     * Free text (log lines, error messages, `toString()` dumps, file names): MAC addresses, RadiaCode
+     * serials, `lat=`/`lon=`/`alt=` values, coordinate pairs and `note=`/`name=` values are replaced.
+     */
+    fun text(s: String): String {
+        var t = s
+        t = MAC.replace(t) { "MAC" + hash(it.value.replace('-', ':')) }
+        t = SERIAL.replace(t) { serial(it.value) }
+        t = GEO_FIELD.replace(t) { it.groupValues[1] + "=<redacted>" }
+        t = COORD_PAIR.replace(t, "<coordinates>")
+        t = TEXT_FIELD.replace(t) { it.groupValues[1] + "=<redacted>" }
+        return t
+    }
+
+    /**
+     * Settings snapshot (`SettingsRepository.exportSnapshot`) reduced to an allow-list of non-personal keys;
+     * per-detector backgrounds become a count, other keys are listed by name only.
+     */
+    fun settings(snapshotJson: String): String {
+        val root = runCatching { Json.parseToJsonElement(snapshotJson).jsonObject }.getOrElse {
+            return JsonObject(mapOf("error" to JsonPrimitive("unreadable settings snapshot"))).toString()
+        }
+        val entries = (root["entries"] as? JsonObject) ?: JsonObject(emptyMap())
+        val kept = LinkedHashMap<String, kotlinx.serialization.json.JsonElement>()
+        val omitted = ArrayList<String>()
+        var backgrounds = 0
+        for ((k, v) in entries) {
+            when {
+                k in SETTINGS_ALLOW -> kept[k] = v
+                k.startsWith(BG_PREFIX) -> backgrounds++
+                else -> omitted += k
+            }
+        }
+        return JsonObject(
+            buildMap {
+                root["format"]?.let { put("format", it) }
+                put("entries", JsonObject(kept))
+                put("deviceBackgrounds", JsonPrimitive(backgrounds))
+                put("omittedKeys", JsonArray(omitted.sorted().map(::JsonPrimitive)))
+            },
+        ).toString()
+    }
+
+    companion object {
+        private val MAC = Regex("""\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b""")
+        private val SERIAL = Regex("""\bRC-(\d{3}[A-Za-z]?)-\d{3,}\b""", RegexOption.IGNORE_CASE)
+        private val GEO_FIELD = Regex("""\b(lat|lon|lng|latitude|longitude|alt|altitude|altitudeM)\s*=\s*-?\d+(?:\.\d+)?(?:E-?\d+)?""", RegexOption.IGNORE_CASE)
+        private val COORD_PAIR = Regex("""-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}""")
+        /** `note=…`/`name=…` up to the next `, field=` or closing bracket (data-class `toString` layout). */
+        private val TEXT_FIELD = Regex("""\b(note|name|observer|observerName|sessionName|title)=(.*?)(?=, [A-Za-z]+=|\)|$)""", RegexOption.MULTILINE)
+        private const val BG_PREFIX = "device.bg."
+
+        /** Settings that hold no personal data (no names, addresses, positions or per-detector values). */
+        val SETTINGS_ALLOW: Set<String> = setOf(
+            "alarm.detectorBatteryCriticalPct", "alarm.detectorBatteryWarnPct", "alarm.doseRateDanger", "alarm.doseRateNotice",
+            "alarm.doseRateWarning", "alarm.hotspotEnabled", "alarm.hotspotSigma", "alarm.noDataAlarmMs", "alarm.noDataWarnMs",
+            "alarm.phoneBatteryCriticalPct", "alarm.phoneBatteryWarnPct", "alarm.relativeEnabled", "alarm.relativeHot",
+            "alarm.relativeInteresting", "alarm.sessionDoseEnabled", "alarm.sessionDoseMicroSv", "alarm.writeDeviceAlarms",
+            "audio.alarmsOnPhoneSpeaker", "audio.announceEnabled", "audio.announceIntervalS", "audio.announceItems",
+            "audio.announceMinChangePct", "audio.headsetButtonAnnounces", "audio.soundMode", "audio.speechRate",
+            "audio.ttsLanguageTag", "audio.volume",
+            "device.autoResume",
+            "display.doseRateUnit", "display.dynamicColor", "display.gloveMode", "display.hero", "display.keepScreenOn",
+            "display.sunlightMode",
+            "map.heatCellMeters", "map.recordTrack", "map.style",
+            "sharing.blurMeters", "sharing.privateByDefault",
+            "watch.hapticGeiger", "watch.relayHz",
+        )
+    }
+}

@@ -73,6 +73,20 @@ fun interface WatchProbe {
     suspend fun probe(): WatchProbeResult
 }
 
+/** A staged backup restore (production: `BackupSource` / `PendingRestore`). Calls do their own IO. */
+interface PendingRestorePort {
+    suspend fun status(): app.fieldtick.data.backup.PendingRestoreStatus
+
+    /** BLOCKED: newest live data that applying would remove, epoch ms. */
+    suspend fun blockedByDataAt(): Long?
+
+    /** The user restarts now to apply it (call after the survey stopped, right before the restart). */
+    suspend fun confirm(): Boolean
+
+    /** Throws the staged restore away. False if an interrupted apply must finish first. */
+    suspend fun discard(): Boolean
+}
+
 /** Backups without an account: share sheet, SAF document, SAF folder; restore from a SAF document. */
 interface LocalBackupPort {
     /** "Save to…": writes a full backup ZIP to [uri]; progress null while building, then 0..1. */
@@ -120,6 +134,8 @@ class SettingsDeps(
     /** True when there is something worth backing up (sessions or finds); called off the main thread. */
     val hasBackupData: suspend () -> Boolean = { false },
     val nowWallMs: () -> Long = System::currentTimeMillis,
+    /** Null = section doesn't show the staged-restore banner. */
+    val pendingRestore: PendingRestorePort? = null,
     /** Stops a running survey (before a restore restart). */
     val stopSurvey: () -> Unit = {},
     /** Number of missing runtime permissions the app can't work without. */
@@ -217,4 +233,11 @@ internal class SafLocalBackup(
             pm.resolveContentProvider(uri.authority ?: return@runCatching null, 0)?.applicationInfo?.loadLabel(pm)?.toString()
         }.getOrNull()
     }
+}
+
+internal class DataPendingRestore(private val data: suspend () -> FieldTickData) : PendingRestorePort {
+    override suspend fun status() = withContext(Dispatchers.IO) { data().backupSource.pendingRestoreStatus() }
+    override suspend fun blockedByDataAt() = withContext(Dispatchers.IO) { data().backupSource.pendingRestoreBlockedAt() }
+    override suspend fun confirm() = withContext(Dispatchers.IO) { data().backupSource.confirmPendingRestore() }
+    override suspend fun discard() = withContext(Dispatchers.IO) { data().backupSource.cancelPendingRestore() }
 }

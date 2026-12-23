@@ -28,7 +28,22 @@ data class SettingsUiState(
     /** Summary for the "Offline maps" row, e.g. downloaded regions; null = none. */
     val offlineMaps: OfflineMapsSummary? = null,
     val appVersion: String = "",
+    /** A staged backup restore waits for a restart (banner on the root and Backup screens). */
+    val pendingRestore: PendingRestoreUi = PendingRestoreUi.NONE,
+    /** BLOCKED: newest data recorded after staging (that applying the restore would remove), epoch ms. */
+    val pendingRestoreBlockedAtMs: Long? = null,
 )
+
+/** State of a staged backup restore (see the host's `PendingRestore`). */
+enum class PendingRestoreUi {
+    NONE,
+
+    /** Applied at the next restart. */
+    PENDING,
+
+    /** Not applied: data was recorded after it was staged; needs "Apply anyway" or "Discard". */
+    BLOCKED,
+}
 
 @Immutable
 data class DetectorSummary(val model: String, val serial: String, val link: LinkState, val batteryPct: Int? = null)

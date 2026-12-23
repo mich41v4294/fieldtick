@@ -18,4 +18,7 @@
     <string name="ft_notif_alarm_warning">FieldTick: varovanie</string>
     <string name="ft_notif_alarm_notice">FieldTick: upozornenie</string>
     <string name="ft_notif_alarm_normal">FieldTick: opäť v norme</string>
+    <string name="ft_notif_audio_off">Zvuk vypnutý – alarmy nie je počuť</string>
+    <string name="ft_notif_watch_lost">Hodinky nie sú pripojené</string>
+    <string name="ft_notif_watch_guard_off">Stráženie na hodinkách nie je zapnuté</string>
 </resources>

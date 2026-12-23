@@ -18,6 +18,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
+import app.fieldtick.map.Attribution
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -98,15 +101,23 @@ fun SurveyMap(
     initialCenter: LatLon? = null,
     initialZoom: Double = 16.0,
     showControls: Boolean = true,
+    plugins: List<MapOverlayPlugin> = emptyList(),
+    onMapClick: (LatLon) -> Unit = {},
+    extraAttributions: List<Attribution> = emptyList(),
+    nightMode: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.4f,
 ) {
     Box(modifier) {
         if (LocalInspectionMode.current) {
-            SchematicMap(track, heatCells, finds, position, selectedFindId, detectorLastKnown, colorScale, Modifier.fillMaxSize())
+            SchematicMap(
+                track, heatCells, finds, position, selectedFindId, detectorLastKnown, colorScale, Modifier.fillMaxSize(),
+                plugins = plugins.map { it.schematic() },
+            )
         } else {
             MapLibreSurface(
                 baseMap, track, heatCells, finds, position, selectedFindId, detectorLastKnown, navigationTarget, colorScale,
                 showTrack, showHeat, followPosition, onFollowPositionChange, orientation, onLongPress, onFindClick,
                 onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom,
+                plugins, onMapClick, nightMode,
             )
         }
         if (showControls) {
@@ -121,7 +132,7 @@ fun SurveyMap(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
             )
         }
-        AttributionBar(baseMap, Modifier.align(Alignment.BottomStart).padding(8.dp))
+        AttributionBar(baseMap, Modifier.align(Alignment.BottomStart).padding(8.dp), extra = extraAttributions)
     }
 }
 
@@ -133,6 +144,8 @@ private class MapHolder {
     var map: MapLibreMap? = null
     val overlays = MapOverlays()
     var styleUrl: String? = null
+    var installedPlugins: MutableSet<MapOverlayPlugin> = HashSet()
+    var style: Style? = null
     var lastOrientation: MapOrientation? = null
     var lastFollow: Boolean? = null
 }
@@ -163,6 +176,9 @@ private fun MapLibreSurface(
     controller: SurveyMapController,
     initialCenter: LatLon?,
     initialZoom: Double,
+    plugins: List<MapOverlayPlugin>,
+    onEmptyClick: (LatLon) -> Unit,
+    nightMode: Boolean,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -183,6 +199,8 @@ private fun MapLibreSurface(
     val detectorClick by rememberUpdatedState(onDetectorClick)
     val viewportChange by rememberUpdatedState(onViewportChange)
     val ctrl by rememberUpdatedState(controller)
+    val currentPlugins by rememberUpdatedState(plugins)
+    val emptyClick by rememberUpdatedState(onEmptyClick)
 
     val mapView = remember(context, lifecycleOwner) {
         val start = initialCenter?.takeIf { it.isValid }
@@ -240,7 +258,8 @@ private fun MapLibreSurface(
                 when {
                     find != null -> { findClick(find.getStringProperty(OverlayGeoJson.P_ID)); true }
                     hits.any { it.hasProperty(OverlayGeoJson.P_KIND) } -> { detectorClick(); true }
-                    else -> false
+                    currentPlugins.any { p -> runCatching { p.onMapClick(map, latLng, density) }.getOrDefault(false) } -> true
+                    else -> { emptyClick(LatLon(latLng.latitude, latLng.longitude)); false }
                 }
             }
             map.addOnMapLongClickListener { latLng ->
@@ -252,6 +271,9 @@ private fun MapLibreSurface(
         }
         onDispose {
             holder.overlays.detach()
+            holder.installedPlugins.forEach { it.detach() }
+            holder.installedPlugins.clear()
+            holder.style = null
             holder.map = null
         }
     }
@@ -263,14 +285,34 @@ private fun MapLibreSurface(
     }
 
     // Base style (and re-style on change). Overlays are re-installed with their last payloads.
-    LaunchedEffect(mapReady, baseMap) {
+    // The key includes the night flag: switching theme reloads the style, then re-applies the treatment.
+    val styleKey = baseMap.styleUrl + if (nightMode) "#night" else ""
+    LaunchedEffect(mapReady, styleKey) {
         val map = mapReady ?: return@LaunchedEffect
-        if (holder.styleUrl == baseMap.styleUrl) return@LaunchedEffect
-        holder.styleUrl = baseMap.styleUrl
+        if (holder.styleUrl == styleKey) return@LaunchedEffect
+        holder.styleUrl = styleKey
         holder.overlays.detach()
+        holder.installedPlugins.forEach { it.detach() }
+        holder.installedPlugins.clear()
+        holder.style = null
         map.setStyle(Style.Builder().fromUri(baseMap.styleUrl)) { style ->
-            if (holder.map == null || holder.styleUrl != baseMap.styleUrl) return@setStyle
+            if (holder.map == null || holder.styleUrl != styleKey) return@setStyle
+            if (nightMode) runCatching { MapNight.apply(style, satellite = baseMap == BaseMap.SATELLITE) }
             holder.overlays.install(style, density)
+            holder.style = style
+            for (p in currentPlugins) {
+                runCatching { p.install(map, style, SurveyMapLayers.BELOW_OWN_CONTENT) }
+                holder.installedPlugins += p
+            }
+        }
+    }
+    // Plugins added after the style loaded (the list is expected to be stable; hide content instead of removing).
+    LaunchedEffect(mapReady, plugins) {
+        val map = mapReady ?: return@LaunchedEffect
+        val style = holder.style ?: return@LaunchedEffect
+        for (p in plugins) if (p !in holder.installedPlugins && style.isFullyLoaded) {
+            runCatching { p.install(map, style, SurveyMapLayers.BELOW_OWN_CONTENT) }
+            holder.installedPlugins += p
         }
     }
 
@@ -348,7 +390,7 @@ private fun MapLibreSurface(
 
 /** Forwards lifecycle events to the MapView exactly once each; destroys it on dispose. */
 @Composable
-private fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: Context) {
+internal fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: Context) {
     DisposableEffect(mapView, lifecycle) {
         var started = false
         var resumed = false

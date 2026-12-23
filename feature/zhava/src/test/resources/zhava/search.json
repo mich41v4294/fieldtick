@@ -1,0 +1,10 @@
+{"status": "ok", "results": [
+  {"type": "point", "id": 101, "title": "Halda X", "lat": "50.1", "lng": "14.4"},
+  {"type": "route", "id": 555, "title": "Procházka po haldách", "lat": null, "lng": null},
+  {"type": "area", "id": 3, "title": "Jáchymov", "lat": 50.37, "lng": 12.91},
+  {"type": "monitoring", "id": 11, "title": "Stanice Praha", "lat": 50.08, "lng": 14.42},
+  {"type": "item", "id": 4, "title": "", "lat": 0, "lng": 0},
+  {"type": "specter", "id": 77, "title": "Smolinec"},
+  {"type": "user", "id": 9, "title": "Nobody"},
+  {"type": "point", "id": 105, "title": "Private", "private": 1}
+]}

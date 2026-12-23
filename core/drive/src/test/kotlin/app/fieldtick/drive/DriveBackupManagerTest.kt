@@ -44,6 +44,7 @@ class DriveBackupManagerTest {
     private fun manager(
         config: DriveClientConfig.ParseResult = DriveClientConfig.parse("123-abc.apps.googleusercontent.com"),
         chunk: Long = DriveApi.CHUNK_GRANULARITY,
+        install: String = "install-a",
     ) = DriveBackupManager(
         configResult = config,
         auth = auth,
@@ -53,6 +54,7 @@ class DriveBackupManagerTest {
         scheduler = scheduler,
         workDir = tmp.newFolder("work"),
         appProperties = { mapOf(DriveBackupManager.PROP_DEVICE to "Example Phone", DriveBackupManager.PROP_APP_VERSION to "0.1.0") },
+        installId = { install },
         clock = { now },
         scope = CoroutineScope(Dispatchers.Unconfined),
     )
@@ -357,6 +359,80 @@ class DriveBackupManagerTest {
         // The lock was released: another backup can run.
         archives.gate = null
         assertThat(m.backupNow().isSuccess).isTrue()
+    }
+
+    @Test fun pruneOnlyDeletesThisInstallationsBackups() = runBlocking<Unit> {
+        // Two phones on one Google account share the folder: each keeps its own newest N.
+        val a = manager(install = "install-a")
+        a.updateSchedule(DriveSchedule(keepCount = 2))
+        val aIds = mutableListOf(a.backupNow().getOrThrow().id)
+        val folder = drive.folders().single().id
+        val otherPhone = (1..3).map { drive.put("fieldtick-backup-other-$it.zip", folder, mapOf("fieldtick" to "1", "installId" to "install-b")) }
+        val untagged = drive.put("fieldtick-backup-old.zip", folder, mapOf("fieldtick" to "1"))
+        repeat(3) { aIds += a.backupNow().getOrThrow().id }
+        val left = drive.backupsIn(folder).map { it.id }
+        assertThat(left).containsAtLeastElementsIn(otherPhone.map { it.id })
+        assertThat(left).contains(untagged.id)
+        assertThat(left.filter { it in aIds }).containsExactlyElementsIn(aIds.takeLast(2))
+        assertThat(drive.files[aIds.last()]!!.appProperties).containsEntry("installId", "install-a")
+    }
+
+    @Test fun backupNowDropsAStaleInterruptedUploadWhenDataChanged() = runBlocking<Unit> {
+        val m = manager()
+        drive.chunkBudget = 1
+        assertThat(m.backupNow().isFailure).isTrue()
+        val stale = prefs.pendingUpload!!
+        // A session was recorded after that snapshot: "Backup now" must not upload the old archive.
+        now += 60_000
+        archives.changedAt = now
+        archives.createdAt = now
+        drive.chunkBudget = Int.MAX_VALUE
+        val done = m.backupNow().getOrThrow()
+        assertThat(archives.created).hasSize(2)
+        assertThat(drive.files[done.id]!!.bytes).isEqualTo(archives.createdBytes.last())
+        assertThat(java.io.File(stale.path).exists()).isFalse()
+        assertThat(prefs.pendingUpload).isNull()
+    }
+
+    @Test fun periodicRunStillResumesAfterDataChanged() = runBlocking<Unit> {
+        val m = manager()
+        drive.chunkBudget = 1
+        assertThat(m.runBackup(skipIfBusy = true).isFailure).isTrue()
+        archives.changedAt = now + 1
+        drive.chunkBudget = Int.MAX_VALUE
+        drive.requests.clear()
+        m.runBackup(skipIfBusy = true).getOrThrow()
+        assertThat(archives.created).hasSize(1) // resumed (the next periodic run picks up the change)
+        assertThat(drive.requests.count { it == "POST /upload/drive/v3/files" }).isEqualTo(0)
+    }
+
+    @Test fun retriesOfARequestedBackupKeepResumingAnArchiveMadeAfterTheRequest() = runBlocking<Unit> {
+        val m = manager()
+        val requestedAt = now - 1
+        drive.chunkBudget = 1
+        assertThat(m.runBackup(skipIfBusy = true, freshSince = requestedAt).isFailure).isTrue()
+        // Recording continues during the retry (data changes every second), but this archive is newer than the request.
+        archives.changedAt = now + 5_000
+        now += 10_000
+        drive.chunkBudget = Int.MAX_VALUE
+        drive.requests.clear()
+        m.runBackup(skipIfBusy = true, freshSince = requestedAt).getOrThrow()
+        assertThat(archives.created).hasSize(1)
+        assertThat(drive.requests.count { it == "POST /upload/drive/v3/files" }).isEqualTo(0)
+    }
+
+    @Test fun interruptedUploadIsNotResumedIntoATrashedFolder() = runBlocking<Unit> {
+        val m = manager()
+        drive.chunkBudget = 1
+        assertThat(m.backupNow().isFailure).isTrue()
+        val oldFolder = drive.folders().single()
+        oldFolder.trashed = true // the user binned "FieldTick Backups" meanwhile
+        drive.chunkBudget = Int.MAX_VALUE
+        val done = m.backupNow().getOrThrow()
+        val live = drive.folders().single { !it.trashed }
+        assertThat(live.id).isNotEqualTo(oldFolder.id)
+        assertThat(drive.backupsIn(live.id).map { it.id }).containsExactly(done.id)
+        assertThat(archives.created).hasSize(2) // fresh archive, fresh session
     }
 
     @Test fun appPropertiesAreTruncatedToDriveLimit() {

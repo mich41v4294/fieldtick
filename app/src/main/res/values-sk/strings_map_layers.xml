@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map tab layer switches (own overlays + Žhavá místa community layer). -->
+<resources>
+    <string name="ft_map_layers">Vrstvy mapy</string>
+    <string name="ft_map_layer_track">Moja trasa</string>
+    <string name="ft_map_layer_heat">Tepelná mriežka</string>
+    <string name="ft_map_layer_finds">Moje nálezy</string>
+</resources>

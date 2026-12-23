@@ -28,6 +28,17 @@ class LiveFormatTest {
         assertThat(LiveFormat.doseRate(0.12, locale = Locale.forLanguageTag("cs-CZ"))).isEqualTo("0,12")
     }
 
+    /** Chart threshold labels: "×3.0" → "×3" in every locale (was "×3,0" in Czech). */
+    @Test fun trimZerosHandlesBothDecimalSeparators() {
+        assertThat("×3.0".trimZeros()).isEqualTo("×3")
+        assertThat("×3,0".trimZeros()).isEqualTo("×3")
+        assertThat("2,50".trimZeros()).isEqualTo("2,5")
+        assertThat("2.51".trimZeros()).isEqualTo("2.51")
+        assertThat("100".trimZeros()).isEqualTo("100")
+        assertThat("×240".trimZeros()).isEqualTo("×240")
+        assertThat("12\u202F000".trimZeros()).isEqualTo("12\u202F000")
+    }
+
     @Test fun cpsRatioSigma() {
         assertThat(LiveFormat.cps(18.44, L)).isEqualTo("18.4")
         assertThat(LiveFormat.cps(2280.0, L)).isEqualTo("2280")
@@ -147,13 +158,14 @@ class ChartMathTest {
         assertThat(s.max).isWithin(1e-12).of(0.6)
         assertThat(ChartMath.ticks(s)).hasSize(4)
         assertThat(ChartMath.tickLabel(0.0, s)).isEqualTo("0")
-        assertThat(ChartMath.tickLabel(0.4, s)).isEqualTo("0.4")
+        assertThat(ChartMath.tickLabel(0.4, s, Locale.ROOT)).isEqualTo("0.4")
+        assertThat(ChartMath.tickLabel(0.4, s, Locale.forLanguageTag("cs-CZ"))).isEqualTo("0,4")
         val big = ChartMath.scale(10.0, 2_300.0, log = false)
         assertThat(big.step).isEqualTo(1000.0)
         assertThat(ChartMath.tickLabel(2000.0, big)).isEqualTo("2000")
         val quarter = ChartMath.scale(0.0, 0.9, log = false)
         assertThat(quarter.step).isWithin(1e-12).of(0.25)
-        assertThat(ChartMath.tickLabel(0.75, quarter)).isEqualTo("0.75")
+        assertThat(ChartMath.tickLabel(0.75, quarter, Locale.ROOT)).isEqualTo("0.75")
         val s250 = ChartMath.Scale(0.0, 1000.0, false, 250.0)
         assertThat(ChartMath.tickLabel(750.0, s250)).isEqualTo("750")
     }

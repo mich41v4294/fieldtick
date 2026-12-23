@@ -18,9 +18,14 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.MainActivity
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.engine.AudioProblem
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.engine.WatchProblem
 import app.fieldtick.engine.android.AndroidAlarmNotifier
+import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.DisplayConfig
+import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -44,11 +49,13 @@ class RadiacodeService : LifecycleService() {
     private var notifJob: Job? = null
     private var inForeground = false
     private var locationTypeHeld = false
-    private var lastStartId = 0
+    private val stopGate = StopGate()
+    /** The newest start id delivered (every command, whatever its action). */
+    private var latestStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        lastStartId = startId
+        latestStartId = startId
         val engine = app.graph.engine
         when (intent?.action) {
             ACTION_STOP -> {
@@ -57,10 +64,14 @@ class RadiacodeService : LifecycleService() {
             }
             ACTION_ACK -> {
                 engine.acknowledgeAlarms()
+                // Delivered while a survey stop was finishing: that stop may complete now.
+                maybeFinishStop()
                 if (!inForeground) stopSelf()
                 return if (inForeground) START_STICKY else START_NOT_STICKY
             }
         }
+        // A survey start: a stop still finishing must not take the service down after it.
+        stopGate.onStartRequested()
         val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
         if (!goForeground(userVisible)) {
             stopSelf()
@@ -125,10 +136,18 @@ class RadiacodeService : LifecycleService() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FieldTick:session")
             .apply { setReferenceCounted(false); acquire(MAX_SESSION_MS) }
+        val renewal = WakeLockRenewal(WAKELOCK_RENEW_MS, android.os.SystemClock.elapsedRealtime())
         notifJob = lifecycleScope.launch {
+            // The reading follows the user's display choice (hero value and dose-rate unit), like the Live screen.
+            launch { runCatching { app.graph.settings.collect { display = it.display } } }
             // 1 Hz ongoing notification refresh (notifications are rate limited).
             while (isActive) {
-                AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(app.graph.state.value))
+                val s = app.graph.state.value
+                AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(s))
+                // The wake lock's timeout is only a leak cap: renew it while a survey runs.
+                if (renewal.due(android.os.SystemClock.elapsedRealtime(), s.isRunning)) {
+                    runCatching { wakeLock?.acquire(MAX_SESSION_MS) }
+                }
                 delay(1_000)
             }
         }
@@ -143,17 +162,28 @@ class RadiacodeService : LifecycleService() {
         // Keep the foreground state (and the wake lock) until the engine has finished the recording and
         // delivered the session-ended frame to the watch — otherwise the CPU may freeze mid-way and the
         // watch raises a false "phone silent" alarm.
+        stopGate.onStopRequested()
         val job = app.graph.engine.stopSurvey()
-        val stopId = lastStartId
         job.invokeOnCompletion {
             mainHandler.post {
-                // A newer start (user tapped Start again) keeps the service: stopSelfResult then returns false.
-                if (stopSelfResult(stopId)) {
-                    notifJob?.cancel()
-                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    inForeground = false
-                }
+                stopGate.onStopCompleted()
+                maybeFinishStop()
             }
+        }
+    }
+
+    /**
+     * Ends the service after a completed survey stop, unless a survey start arrived meanwhile. Uses the newest
+     * delivered start id: a command issued but not delivered yet makes stopSelfResult fail, and its delivery
+     * calls this again (an acknowledgement) or keeps the service (a start) — see [StopGate].
+     */
+    private fun maybeFinishStop() {
+        if (!stopGate.shouldFinish(app.graph.engine.isRunning)) return
+        if (stopSelfResult(latestStartId)) {
+            stopGate.onFinished()
+            notifJob?.cancel()
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            inForeground = false
         }
     }
 
@@ -168,15 +198,17 @@ class RadiacodeService : LifecycleService() {
         super.onDestroy()
     }
 
+    @Volatile private var display = DisplayConfig()
+
     private fun buildNotification(s: SurveyState): Notification {
         val r = s.reading
         val link = s.link.state
         val (title, chip) = when {
             s.alarms.level == AlarmLevel.CONNECTION_LOST -> getString(R.string.ft_notif_connection_lost) to getString(R.string.ft_notif_chip_lost)
-            link == LinkState.CONNECTED && r != null ->
-                "${formatDose(r.doseRateMicroSvH)} µSv/h · ${r.cps.toInt()} cps" + (r.smoothedRatio?.let { " · ×${formatRatio(it)}" } ?: "") to
-                    formatDose(r.doseRateMicroSvH)
-            link == LinkState.NO_DATA -> getString(R.string.ft_notif_no_data) to getString(R.string.ft_notif_chip_no_data)
+            // A reading older than the no-data warning is never shown as the current value.
+            link == LinkState.CONNECTED && r != null && !s.link.readingStale ->
+                notificationReading(r.doseRateMicroSvH, r.cps, r.smoothedRatio, display, resources.configuration.locales[0] ?: Locale.getDefault())
+            link == LinkState.NO_DATA || s.link.readingStale -> getString(R.string.ft_notif_no_data) to getString(R.string.ft_notif_chip_no_data)
             link == LinkState.RECONNECTING -> getString(R.string.ft_notif_reconnecting) to "…"
             link == LinkState.CONNECTING -> getString(R.string.ft_notif_connecting) to "…"
             else -> getString(R.string.ft_notif_disconnected) to getString(R.string.ft_notif_chip_off)
@@ -184,6 +216,13 @@ class RadiacodeService : LifecycleService() {
         val sub = buildList {
             add(s.device?.serial ?: "FieldTick")
             if (s.alarms.level != AlarmLevel.NONE) s.alarms.top?.let { add(it.text) }
+            // Silent failures of the outputs the user relies on with the phone in the pocket (see HealthInfo).
+            if (s.health.audio != null) add(getString(R.string.ft_notif_audio_off))
+            when (s.health.watch) {
+                WatchProblem.NOT_CONNECTED -> add(getString(R.string.ft_notif_watch_lost))
+                WatchProblem.GUARD_NOT_ARMED -> add(getString(R.string.ft_notif_watch_guard_off))
+                null -> Unit
+            }
             if (s.recording.active) add(getString(R.string.ft_notif_recording))
         }.joinToString(" · ")
         val stop = PendingIntent.getService(
@@ -198,8 +237,9 @@ class RadiacodeService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
             .addAction(0, getString(R.string.ft_notif_stop), stop)
-        if (s.audio.backgroundAudioBlocked) {
-            // Via the activity: audio (and the location FGS type) may only start from a visible context.
+        if (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD) {
+            // Via the activity: audio (and the location FGS type) may only start from a visible context. Also
+            // restarts an output that died.
             val enable = PendingIntent.getActivity(
                 this, 3,
                 MainActivity.openLiveIntent(this).setAction(ACTION_ENABLE_AUDIO),
@@ -223,8 +263,9 @@ class RadiacodeService : LifecycleService() {
         const val ACTION_ENABLE_AUDIO = "app.fieldtick.ENABLE_AUDIO"
         /** The start comes from a visible activity or a user action (location type + audio allowed). */
         const val EXTRA_USER_VISIBLE = "app.fieldtick.USER_VISIBLE"
-        /** Safety cap for the CPU wake lock (sessions are ~4 h). */
+        /** Safety cap for the CPU wake lock (sessions are ~4 h); renewed every [WAKELOCK_RENEW_MS] while a survey runs. */
         const val MAX_SESSION_MS = 10 * 60 * 60 * 1000L
+        const val WAKELOCK_RENEW_MS = 60 * 60 * 1000L
 
         /** Throws (e.g. ForegroundServiceStartNotAllowedException) when not allowed from the current state. */
         fun start(context: Context, userVisible: Boolean) {
@@ -241,6 +282,27 @@ class RadiacodeService : LifecycleService() {
                 context.app.graph.engine.stopSurvey()
             }
         }
+    }
+}
+
+/**
+ * Ongoing-notification title and Live Update chip for a reading: the hero value first, in the chosen unit and
+ * the app's locale (decimal comma in Czech), e.g. "0,21 µSv/h · 16,0 cps · ×0,5" and chip "0,21".
+ */
+internal fun notificationReading(
+    doseRateMicroSvH: Double,
+    cps: Double,
+    ratio: Double?,
+    display: DisplayConfig,
+    locale: Locale,
+): Pair<String, String> {
+    val dose = LiveFormat.doseRate(doseRateMicroSvH, display.doseRateUnit, locale) + " " + display.doseRateUnit.label
+    val rate = LiveFormat.cps(cps, locale) + " cps"
+    val ratioText = ratio?.let { " · " + LiveFormat.ratio(it, locale) } ?: ""
+    return if (display.hero == HeroValue.CPS) {
+        "$rate · $dose$ratioText" to LiveFormat.cps(cps, locale)
+    } else {
+        "$dose · $rate$ratioText" to LiveFormat.doseRate(doseRateMicroSvH, display.doseRateUnit, locale)
     }
 }
 

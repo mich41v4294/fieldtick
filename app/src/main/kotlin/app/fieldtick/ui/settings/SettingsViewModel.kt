@@ -56,6 +56,8 @@ import app.fieldtick.settings.DetectorSummary
 import app.fieldtick.settings.OfflineMapsSummary
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.PendingRestoreUi
+import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.settings.TtsEngineOption
 import app.fieldtick.settings.TtsLanguageOption
 import app.fieldtick.settings.TtsUiState
@@ -123,6 +125,8 @@ class SettingsViewModel(
         val savedTarget: Target? = null,
         val engines: List<TtsEngineInfo> = emptyList(),
         val voices: Set<Locale> = emptySet(),
+        val pendingRestore: PendingRestoreUi = PendingRestoreUi.NONE,
+        val pendingRestoreBlockedAt: Long? = null,
     )
 
     private val local = MutableStateFlow(Local())
@@ -234,6 +238,8 @@ class SettingsViewModel(
             setupIssues = l.setupIssues,
             offlineMaps = maps,
             appVersion = deps.appVersion,
+            pendingRestore = l.pendingRestore,
+            pendingRestoreBlockedAtMs = l.pendingRestoreBlockedAt,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -254,6 +260,7 @@ class SettingsViewModel(
             val hasData = deps.backupPrefs != null && withContext(deps.io) { runCatching { deps.hasBackupData() }.getOrDefault(false) }
             local.update { it.copy(setupIssues = missing, savedTarget = saved, hasBackupData = hasData) }
         }
+        refreshPendingRestore()
         probeWatch()
         if (deps.tts != null && ttsPort?.state?.value?.ready == true) queryTts()
     }
@@ -434,7 +441,7 @@ class SettingsViewModel(
             if (e is CancellationException) throw e
             Result.failure(e)
         }
-        r.onSuccess { _restartPending.value = true }
+        r.onSuccess { _restartPending.value = true; refreshPendingRestore() }
             .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_restore_failed, listOf(e.message ?: "?"))) }
     }
 
@@ -492,6 +499,7 @@ class SettingsViewModel(
     fun importLocal(uri: Uri) = runLocalTask(LocalBackupTask.RESTORE) { port ->
         port.stageFrom(uri) { p -> setProgress(LocalBackupTask.RESTORE, p) }
         _restartPending.value = true
+        refreshPendingRestore()
     }
 
     /** Cancels the running share/save/restore preparation (a half-written document is deleted). */
@@ -528,6 +536,7 @@ class SettingsViewModel(
             } finally {
                 local.update { it.copy(progress = null) }
                 localTask = null
+                if (task == LocalBackupTask.RESTORE) refreshPendingRestore()
             }
         }
     }
@@ -619,9 +628,37 @@ class SettingsViewModel(
         viewModelScope.launch { runCatching { deps.updateBackupPrefs { it.copy(reminderDays = days.coerceIn(0, 365)) } } }
     }
 
+    /** Hides the "restore ready" dialog; the restore stays staged and the banner keeps offering it. */
     fun dismissRestart() {
         _restartPending.value = false
     }
+
+    /** Re-reads whether a restore is staged / held back (banner). */
+    fun refreshPendingRestore() {
+        val port = deps.pendingRestore ?: return
+        viewModelScope.launch {
+            val status = runCatching { port.status() }.getOrNull() ?: return@launch
+            val blockedAt = if (status == PendingRestoreStatus.BLOCKED) runCatching { port.blockedByDataAt() }.getOrNull() else null
+            local.update { it.copy(pendingRestore = status.toUi(), pendingRestoreBlockedAt = blockedAt) }
+        }
+    }
+
+    /** "Discard restore": the current data stays. */
+    fun discardPendingRestore() {
+        _restartPending.value = false
+        val port = deps.pendingRestore ?: return
+        viewModelScope.launch {
+            val ok = runCatching { port.discard() }.getOrDefault(false)
+            _messages.trySend(SettingsMessage(if (ok) R.string.ft_settings_msg_restore_discarded else R.string.ft_settings_msg_restore_busy))
+            refreshPendingRestore()
+        }
+    }
+
+    /**
+     * The user chose to restart now: records the confirmation (data up to now may be replaced) so the next
+     * start applies the restore even if it was held back. Call after the survey stopped, right before restarting.
+     */
+    suspend fun confirmPendingRestore(): Boolean = runCatching { deps.pendingRestore?.confirm() ?: false }.getOrDefault(false)
 
     /** Called right before the process restarts: ends a running survey cleanly. */
     fun prepareRestart() {
@@ -669,6 +706,11 @@ class SettingsViewModel(
                 hasBackupData = {
                     val d = g.dataAsync()
                     d.database.sessionDao().count() > 0 || d.database.findDao().count() > 0
+                },
+                pendingRestore = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) {
+                    DataPendingRestore { g.dataAsync() }
+                } else {
+                    null
                 },
                 stopSurvey = { g.commands.stop() },
                 missingPermissions = { missingRequiredPermissions(app) },
@@ -919,4 +961,10 @@ internal fun testAlertFor(level: AlarmLevel, alarm: AlarmConfig): AudioAlert = w
     AlarmLevel.DANGER -> AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.DANGER, doseRateMicroSvH = alarm.doseRateDanger)
     AlarmLevel.CONNECTION_LOST -> AudioAlert(AlertKind.CONNECTION_LOST, AlarmLevel.CONNECTION_LOST)
     AlarmLevel.NONE -> AudioAlert(AlertKind.BACK_TO_NORMAL, AlarmLevel.NONE)
+}
+
+internal fun PendingRestoreStatus.toUi(): PendingRestoreUi = when (this) {
+    PendingRestoreStatus.NONE -> PendingRestoreUi.NONE
+    PendingRestoreStatus.PENDING -> PendingRestoreUi.PENDING
+    PendingRestoreStatus.BLOCKED -> PendingRestoreUi.BLOCKED
 }

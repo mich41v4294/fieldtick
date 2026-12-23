@@ -126,11 +126,38 @@ class SessionsMapperTest {
         assertThat(noPos).doesNotContain("Map:")
         assertThat(ShareText.zhavaUrl(null, 1.0, 0)).isEqualTo("https://mapa.zhavamista.cz/")
         assertThat(ShareText.zhavaUrl(99.0, 1.0, 0)).isEqualTo("https://mapa.zhavamista.cz/")
-        assertThat(ShareText.zhavaUrl(50.0, 14.0, 0)).contains("zoom=17")
+        // "Exact" without a per-share confirmation is still 100 m; confirmed → exact.
+        assertThat(ShareText.zhavaUrl(50.0, 14.0, 0)).contains("zoom=16")
+        assertThat(ShareText.zhavaUrl(50.0, 14.0, 0, exactConfirmed = true)).contains("zoom=17")
         assertThat(ShareText.zhavaUrl(50.0, 14.0, 1000)).contains("zoom=14")
         val find = ShareText.findSummary(FakeData.findSmolnik, 500, FakeData.zone)
         assertThat(find).doesNotContain("Location")
-        assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone)).contains("50.372912")
+        assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone)).doesNotContain("50.372912")
+        assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone, exactConfirmed = true)).contains("50.372912")
+    }
+
+    @Test fun publicTextNeverCarriesSerialOrNote() {
+        val j = FakeData.findJachymov
+        for (exact in listOf(false, true)) {
+            val f = ShareText.findSummary(j, 0, FakeData.zone, exactConfirmed = exact)
+            assertThat(f).doesNotContain("RC-110-000001")
+            assertThat(f).doesNotContain(j.note.take(12))
+            assertThat(f).contains("Device: RadiaCode-110")
+        }
+        val s = ShareText.sessionSummary(FakeData.jachymovHeader, "Halda", 50.372912, 12.91864, 0, FakeData.zone)
+        assertThat(s).doesNotContain("RC-110-000001")
+        assertThat(s).contains("Device: RadiaCode-110")
+        assertThat(s).doesNotContain("50.372912")
+        assertThat(s).contains("approx. ±100 m")
+    }
+
+    @Test fun placedOnMapFindsHaveNoReading() {
+        val placed = FakeData.findQuarry.copy(peakDoseRate = 0.0, peakCps = 0.0, ratio = null, rock = null, name = "Placed on map")
+        assertThat(placed.hasReading).isFalse()
+        assertThat(FakeData.findQuarry.hasReading).isTrue()
+        val text = ShareText.findSummary(placed.copy(lat = 50.1, lon = 14.1), 500, FakeData.zone)
+        assertThat(text).contains("— µSv/h")
+        assertThat(text).doesNotContain("0 µSv/h")
     }
 
     @Test fun sharePrivacyBlursTracksAndFinds() {

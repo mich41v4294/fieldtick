@@ -239,7 +239,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
 // Sharing & privacy
 // ---------------------------------------------------------------------------------------------
 
-internal val BlurChoices = listOf(0, 100, 500, 1000, 5000)
+internal val BlurChoices = SharingConfig.BLUR_CHOICES
 
 @Composable
 fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {

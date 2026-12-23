@@ -119,18 +119,35 @@ class ZhavaMistaTest {
     }
 
     @Test
-    fun summary_exact() {
-        assertThat(ZhavaMista.findSummary(find, 0, prague)).isEqualTo(
+    fun summary_exactOnlyWhenConfirmed_andNeverSerialOrNote() {
+        // "Exact" (blur 0) confirmed for this share: exact coordinates, still no serial and no private note.
+        assertThat(ZhavaMista.findSummary(find, 0, prague, exactConfirmed = true)).isEqualTo(
             """
             Find: Smolník dump, uraninite
             2.35 µSv/h (×12 background), 182 cps
-            Device: RC-110-000123
+            Device: RadiaCode-110
             Measured: 2025-12-23 14:05 CET
             Location: 50.371235, 12.912346
             Map: https://mapa.zhavamista.cz/?lat=50.371235&lng=12.912346&zoom=17
-            Note: Under the big rock
             """.trimIndent(),
         )
+        // The note only when explicitly asked for (the app never does for public text).
+        assertThat(ZhavaMista.findSummary(find, 500, prague, includeNote = true)).contains("Note: Under the big rock")
+    }
+
+    @Test
+    fun summary_exactWithoutConfirmationIsClampedTo100m() {
+        for (blur in listOf(0, -5, 10, 99)) {
+            val s = ZhavaMista.findSummary(find, blur, prague)
+            assertThat(s).contains("(approx. ±100 m)")
+            assertThat(s).doesNotContain("50.37123")
+            assertThat(s).doesNotContain("12.91234")
+            assertThat(s).doesNotContain("RC-110-000123")
+            assertThat(s).doesNotContain("big rock")
+            assertThat(s).contains("&zoom=16")
+        }
+        // The default blur is the model's default (500 m), not exact.
+        assertThat(ZhavaMista.findSummary(find, zone = prague)).contains("(approx. ±500 m)")
     }
 
     @Test
@@ -146,7 +163,7 @@ class ZhavaMistaTest {
     @Test
     fun summary_minimalFind() {
         val s = ZhavaMista.findSummary(
-            ExportFind("", 0, 50.0, 14.0, 0.15), 0, ZoneId.of("UTC"), includeMapLink = false,
+            ExportFind("", 0, 50.0, 14.0, 0.15), 0, ZoneId.of("UTC"), includeMapLink = false, exactConfirmed = true,
         )
         assertThat(s).isEqualTo("Find: —\n0.15 µSv/h\nMeasured: 1970-01-01 00:00 UTC\nLocation: 50.000000, 14.000000")
     }
@@ -171,13 +188,44 @@ class FindCardTest {
         assertThat(c.unit).isEqualTo("µSv/h")
         assertThat(c.ratio).isEqualTo("×12 pozadí")
         assertThat(c.secondary).isEqualTo("182 cps")
-        assertThat(c.device).isEqualTo("RadiaCode-110 · RC-110-000123")
+        assertThat(c.device).isEqualTo("RadiaCode-110") // model only by default
         assertThat(c.date).contains("2025")
         assertThat(c.date).contains("14:05")
-        assertThat(c.place).startsWith("Jáchymov · 50.37")
-        assertThat(c.place).doesNotContain("50.3712345")
+        assertThat(c.place).isEqualTo("Jáchymov") // a place name replaces the coordinates
         assertThat(c.level).isEqualTo(AlarmLevel.WARNING) // ×12 ≥ hot (10)
         assertThat(c.lines().first()).isEqualTo("Rovnost dump")
+    }
+
+    @Test
+    fun card_showsModelAndFirmware_neverTheSerial() {
+        val c = FindCard.build(find, locale = Locale.US, zone = prague, firmware = "4.15")
+        assertThat(c.device).isEqualTo("RadiaCode-110 · fw 4.15")
+        assertThat(c.lines().joinToString()).doesNotContain("000123")
+        assertThat(FindCard.build(find, locale = Locale.US, zone = prague, firmware = " ").device).isEqualTo("RadiaCode-110")
+        assertThat(FindCard.build(find.copy(device = "RC-110"), locale = Locale.US, zone = prague).device).isEqualTo("RadiaCode-110")
+        assertThat(FindCard.build(find.copy(device = null), locale = Locale.US, zone = prague, firmware = "4.14").device).isEqualTo("fw 4.14")
+    }
+
+    @Test
+    fun card_coordinatesAreNeverExact_andCoarse() {
+        for (blur in listOf(0, 50, 100)) {
+            val c = FindCard.build(find, locale = Locale.US, zone = prague, blurMeters = blur)
+            // ≥ 100 m and at most 3 decimals (≈ 100 m): "50.371, 12.912"-style, never the 6-decimal position.
+            assertThat(c.place).matches("""-?\d+\.\d{1,3}, -?\d+\.\d{1,3}""")
+            assertThat(c.place).doesNotContain("50.3712")
+        }
+        val km = FindCard.build(find, locale = Locale.US, zone = prague, blurMeters = 5_000)
+        assertThat(km.place).matches("""-?\d+\.\d, -?\d+\.\d""")
+        assertThat(FindCard.build(find, locale = Locale.US, zone = prague, blurMeters = null).place).isNull()
+    }
+
+    @Test
+    fun publicDevice() {
+        assertThat(RadiaCodeNames.publicDevice("RC-110-000123")).isEqualTo("RadiaCode-110")
+        assertThat(RadiaCodeNames.publicDevice(" RC-103 ")).isEqualTo("RadiaCode-103")
+        assertThat(RadiaCodeNames.publicDevice("Some meter")).isEqualTo("Some meter")
+        assertThat(RadiaCodeNames.publicDevice("  ")).isNull()
+        assertThat(RadiaCodeNames.publicDevice(null)).isNull()
     }
 
     @Test

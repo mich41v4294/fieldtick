@@ -27,7 +27,10 @@ enum class SpeechPriority {
      * while an alarm is speaking they queue after it instead.
      */
     REQUESTED,
-    /** Alarms: flush everything else and speak immediately. */
+    /**
+     * Alarms: flush everything less important and speak immediately; an alarm of the same or higher severity
+     * that is already speaking finishes first (see [SpeechQueuePolicy]).
+     */
     ALERT,
 }
 
@@ -68,7 +71,10 @@ data class AnnouncerState(
  *   there is a phrase table *and* the engine has the voice (`isLanguageAvailable`). Otherwise
  *   it falls back to English, so a Czech phrase is never read by an English voice. GrapheneOS's
  *   default engine is English-only; Czech/Slovak need e.g. RHVoice. See [state].
- * - **Priorities:** see [SpeechPriority].
+ * - **Priorities:** see [SpeechPriority] and [SpeechQueuePolicy].
+ * - **Recovery:** an engine that fails to initialise, never answers `onInit` ([TtsRetryPolicy.INIT_TIMEOUT_MS]),
+ *   dies mid-session (`speak()` returns ERROR) or hangs (an utterance's watchdog fires) is re-bound with
+ *   [TtsRetryPolicy] backoff. Speech requested meanwhile waits like speech before the first init.
  *
  * ## Threading
  * Thread-safe. TTS callbacks arrive on a binder thread; `onDone` callbacks passed to [speak]
@@ -96,8 +102,18 @@ class Announcer(
     /** Settles utterances the engine never reports on (engine crash/unbind), see [speak]. */
     private val watchdog = Handler(Looper.getMainLooper())
 
-    private class Utterance(val priority: SpeechPriority, val onDone: ((Boolean) -> Unit)?, val isLeadIn: Boolean)
-    private class PendingSpeech(val text: (SpeechLanguage) -> String, val priority: SpeechPriority, val leadInMs: Long, val onDone: ((Boolean) -> Unit)?)
+    private class Utterance(val priority: SpeechPriority, val onDone: ((Boolean) -> Unit)?, val isLeadIn: Boolean, val severity: Int = 0)
+    private class PendingSpeech(
+        val text: (SpeechLanguage) -> String,
+        val priority: SpeechPriority,
+        val leadInMs: Long,
+        val onDone: ((Boolean) -> Unit)?,
+        val severity: Int = 0,
+    )
+
+    /** Consecutive failed (re)binds, for [TtsRetryPolicy]; reset by a successful init. */
+    private var retryAttempt = 0
+    private var retryScheduled = false
 
     private val _state = MutableStateFlow(AnnouncerState(enginePackage = enginePackage))
     val state: StateFlow<AnnouncerState> = _state.asStateFlow()
@@ -123,8 +139,49 @@ class Announcer(
         languageApplied = false
         requestedEngine = enginePackage
         val gen = ++generation
+        retryScheduled = false
         _state.update { it.copy(ready = false, failed = false, enginePackage = enginePackage) }
         tts = TextToSpeech(appContext, { status -> onInit(gen, status) }, enginePackage)
+        // An engine that never answers would otherwise hold queued (alarm) speech forever.
+        watchdog.postDelayed({ onInitTimeout(gen) }, TtsRetryPolicy.INIT_TIMEOUT_MS)
+    }
+
+    private fun onInitTimeout(gen: Int) {
+        val pending: PendingSpeech?
+        synchronized(lock) {
+            if (shutDown || gen != generation || ready || _state.value.failed) return
+            Log.w(TAG, "TTS init timed out")
+            _state.update { it.copy(ready = false, failed = true) }
+            pending = pendingBeforeReady
+            pendingBeforeReady = null
+            scheduleRebindLocked()
+        }
+        pending?.onDone?.invoke(false)
+    }
+
+    /** Re-creates the engine after [TtsRetryPolicy.delayMs]; at most one rebind is scheduled at a time. */
+    private fun scheduleRebindLocked() {
+        if (shutDown || retryScheduled) return
+        retryScheduled = true
+        val gen = generation
+        val delay = TtsRetryPolicy.delayMs(retryAttempt++)
+        watchdog.postDelayed({ rebind(gen) }, delay)
+    }
+
+    private fun rebind(gen: Int) {
+        val old: TextToSpeech?
+        synchronized(lock) {
+            if (shutDown || gen != generation) return
+            retryScheduled = false
+            // The engine answered after the init timeout (late onInit, same generation): keep the working engine.
+            if (ready) return
+            Log.i(TAG, "re-binding TTS engine ${requestedEngine ?: "(default)"}")
+            old = tts
+            tts = null
+            // Speech already handed to the dead engine is settled by its watchdogs; new speech queues as pending.
+            initEngineLocked(requestedEngine)
+        }
+        runCatching { old?.shutdown() }
     }
 
     private fun onInit(gen: Int, status: Int) {
@@ -140,7 +197,9 @@ class Announcer(
             if (engine == null || !ok) {
                 Log.w(TAG, "TTS init failed: $status")
                 _state.update { it.copy(ready = false, failed = true) }
+                scheduleRebindLocked()
             } else {
+                retryAttempt = 0
                 engine.setAudioAttributes(attributes)
                 engine.setOnUtteranceProgressListener(progressListener)
                 engine.setSpeechRate(speechRate)
@@ -154,7 +213,7 @@ class Announcer(
         }
         pending?.let { p ->
             // The text is built now, in the language the engine resolved during init.
-            if (ok) speak(p.priority, p.leadInMs, p.onDone, p.text) else p.onDone?.invoke(false)
+            if (ok) speak(p.priority, p.leadInMs, p.onDone, p.severity, p.text) else p.onDone?.invoke(false)
         }
     }
 
@@ -189,6 +248,7 @@ class Announcer(
             old = tts
             tts = null
             dropped = dropAllLocked()
+            retryAttempt = 0
             initEngineLocked(enginePackage)
         }
         old?.shutdown()
@@ -238,6 +298,7 @@ class Announcer(
      * @param leadInMs silence before the text, in the same queue (e.g. the duration of the
      *   alarm earcon, so the phrase starts after it).
      * @param onDone called once with `true` when spoken, `false` when dropped, flushed or failed.
+     * @param severity for [SpeechPriority.ALERT]: higher interrupts lower, never the other way round.
      * @return false if dropped immediately (lower priority than what's playing, or TTS failed).
      */
     fun speak(
@@ -245,7 +306,8 @@ class Announcer(
         priority: SpeechPriority,
         leadInMs: Long = 0,
         onDone: ((Boolean) -> Unit)? = null,
-    ): Boolean = speak(priority, leadInMs, onDone) { text }
+        severity: Int = 0,
+    ): Boolean = speak(priority, leadInMs, onDone, severity) { text }
 
     /**
      * Like [speak], but the text is built for the language actually in use at the moment it is
@@ -256,6 +318,7 @@ class Announcer(
         priority: SpeechPriority,
         leadInMs: Long = 0,
         onDone: ((Boolean) -> Unit)? = null,
+        severity: Int = 0,
         text: (SpeechLanguage) -> String,
     ): Boolean {
         var rejected = false
@@ -268,24 +331,23 @@ class Announcer(
                 !ready || engine == null -> {
                     // Keep only the most important request until the engine is up.
                     val p = pendingBeforeReady
-                    if (p == null || priority >= p.priority) {
+                    if (p == null || priority > p.priority || (priority == p.priority && severity >= p.severity)) {
                         p?.let { flushed += Utterance(it.priority, it.onDone, false) }
-                        pendingBeforeReady = PendingSpeech(text, priority, leadInMs, onDone)
+                        pendingBeforeReady = PendingSpeech(text, priority, leadInMs, onDone, severity)
                     } else {
                         rejected = true
                     }
                     return@synchronized
                 }
                 else -> {
-                    val top = inFlight.values.maxOfOrNull { it.priority }
-                    val mode = when (priority) {
-                        SpeechPriority.ALERT -> TextToSpeech.QUEUE_FLUSH
-                        SpeechPriority.REQUESTED ->
-                            if (top == SpeechPriority.ALERT) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
-                        SpeechPriority.PERIODIC -> if (top != null) {
+                    val queued = inFlight.values.filter { !it.isLeadIn }.map { SpeechQueuePolicy.InFlight(it.priority, it.severity) }
+                    val mode = when (SpeechQueuePolicy.decide(priority, severity, queued)) {
+                        SpeechQueuePolicy.Action.FLUSH -> TextToSpeech.QUEUE_FLUSH
+                        SpeechQueuePolicy.Action.ADD -> TextToSpeech.QUEUE_ADD
+                        SpeechQueuePolicy.Action.REJECT -> {
                             rejected = true
                             return@synchronized
-                        } else TextToSpeech.QUEUE_ADD
+                        }
                     }
                     if (mode == TextToSpeech.QUEUE_FLUSH) {
                         // The engine will report onStop for these; settle them now so callers
@@ -303,7 +365,7 @@ class Announcer(
                         engine.playSilentUtterance(leadInMs, queueMode, leadId)
                         queueMode = TextToSpeech.QUEUE_ADD
                     }
-                    inFlight[id] = Utterance(priority, onDone, isLeadIn = false)
+                    inFlight[id] = Utterance(priority, onDone, isLeadIn = false, severity = severity)
                     val params = Bundle()
                     val spokenText = text(_state.value.resolvedLanguage)
                     val r = engine.speak(spokenText, queueMode, params, id)
@@ -313,6 +375,11 @@ class Announcer(
                         rejected = true
                         if (inFlight.isEmpty()) abandonFocusLocked()
                         becameSpeaking = false
+                        // Typically the engine process died: TextToSpeech never reconnects by itself.
+                        Log.w(TAG, "TTS speak failed ($r); re-binding the engine")
+                        ready = false
+                        _state.update { it.copy(ready = false) }
+                        scheduleRebindLocked()
                     } else {
                         _state.update { it.copy(speaking = true) }
                         // If the engine dies or hangs, no onDone/onStop ever comes: ticks would
@@ -321,7 +388,8 @@ class Announcer(
                         val timeout = leadInMs + spokenText.length * 150L + WATCHDOG_MARGIN_MS
                         watchdog.postDelayed({
                             finished(id + "_lead", false)
-                            finished(id, false)
+                            // Still unanswered: the engine hangs or died without telling us. Re-bind it.
+                            if (finished(id, false)) synchronized(lock) { scheduleRebindLocked() }
                         }, timeout)
                     }
                 }
@@ -373,11 +441,12 @@ class Announcer(
         return dropped
     }
 
-    private fun finished(id: String, success: Boolean) {
+    /** Settles utterance [id]; returns false if it was already settled. */
+    private fun finished(id: String, success: Boolean): Boolean {
         val u: Utterance?
         var drained = false
         synchronized(lock) {
-            u = inFlight.remove(id) ?: return
+            u = inFlight.remove(id) ?: return false
             if (inFlight.isEmpty()) {
                 drained = true
                 abandonFocusLocked()
@@ -386,15 +455,16 @@ class Announcer(
         }
         u?.onDone?.invoke(success)
         if (drained) onSpeakingChanged?.invoke(false)
+        return true
     }
 
     private val progressListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) {}
-        override fun onDone(utteranceId: String) = finished(utteranceId, true)
+        override fun onDone(utteranceId: String) { finished(utteranceId, true) }
         @Deprecated("Deprecated in Java")
-        override fun onError(utteranceId: String) = finished(utteranceId, false)
-        override fun onError(utteranceId: String, errorCode: Int) = finished(utteranceId, false)
-        override fun onStop(utteranceId: String, interrupted: Boolean) = finished(utteranceId, false)
+        override fun onError(utteranceId: String) { finished(utteranceId, false) }
+        override fun onError(utteranceId: String, errorCode: Int) { finished(utteranceId, false) }
+        override fun onStop(utteranceId: String, interrupted: Boolean) { finished(utteranceId, false) }
     }
 
     private fun requestFocusLocked() {

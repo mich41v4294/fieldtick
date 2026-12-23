@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wear.logic.AlarmEffect
 import app.fieldtick.wear.logic.AlarmEvent
 import app.fieldtick.wear.logic.AlarmHistory
@@ -90,6 +91,8 @@ object AlarmCenter {
             val cur = r.state.current
             _active.value = cur?.let { ActiveAlarm(it.level, it.text, it.wallMs, r.state.currentIsLocal, it.acked) }
             for (e in r.effects) execute(app, e)
+            // The optional watch speaker follows the same decisions (earcon + speech, or silence on ack).
+            runCatching { WatchAudio.onAlarmEffects(app, r.effects) }.onFailure { Log.w(TAG, "watch audio failed", it) }
         }
     }
 
@@ -151,9 +154,10 @@ object AlarmCenter {
 
     /**
      * User acknowledged: stop vibrating, dismiss the alarm UI and tell the phone (which should
-     * silence its own alarm audio for this level). A local alarm stays acked until data resumes.
+     * silence its own alarm audio for this level). A local ("phone silent") alarm is snoozed: it alerts again
+     * after [AlarmMachine.LOCAL_SNOOZE_MS] while the phone stays silent.
      */
-    fun acknowledge(context: Context) = dispatch(context) { AlarmMachine.onAck(it) }
+    fun acknowledge(context: Context) = dispatch(context) { AlarmMachine.onAck(it, now()) }
 
     /** Re-vibrates (guard loop) without adding history. */
     fun buzz(context: Context, level: AlarmLevel) {

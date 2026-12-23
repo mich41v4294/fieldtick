@@ -1,0 +1,13 @@
+{"status": "ok", "item": {
+  "id": 77,
+  "name": "Smolinec",
+  "description": "Spektrum <b>vzorku</b>",
+  "chart_data": [{"energy": 0, "counts": 0}, {"energy": "185,7", "counts": "1200"}, {"energy": 609.3, "counts": 800}, {"energy": "x", "counts": 1}, [1764.5, 30]],
+  "device": "RadiaCode-110",
+  "measurement_time": "3600",
+  "created": "2026-05-01 12:00:00",
+  "private": 0,
+  "laboratory": null,
+  "lat": "50.1",
+  "lng": "14.4"
+}}

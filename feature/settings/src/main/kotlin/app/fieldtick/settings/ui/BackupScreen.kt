@@ -66,6 +66,7 @@ import app.fieldtick.settings.BackupUiState
 import app.fieldtick.settings.FolderIssue
 import app.fieldtick.settings.LastBackupUi
 import app.fieldtick.settings.LocalBackupTask
+import app.fieldtick.settings.PendingRestoreUi
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
@@ -106,7 +107,11 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
     val driveRunning = b.status == BackupStatus.RUNNING
 
     SettingsScaffold(title = stringResource(R.string.backup_title), onBack = actions::onBack, modifier = modifier) {
-        block("hero", topPadding = false) { BackupHero(b, actions) }
+        val restorePending = state.pendingRestore != PendingRestoreUi.NONE
+        if (restorePending) {
+            block("pending_restore", topPadding = false) { PendingRestoreBanner(state, actions) }
+        }
+        block("hero", topPadding = restorePending) { BackupHero(b, actions) }
 
         // ---- automatic folder backup -------------------------------------------------------------
         b.folderIssue?.let { issue ->
@@ -536,5 +541,31 @@ internal fun BackupReminderCard(b: BackupUiState, onOpen: () -> Unit) {
         body = stringResource(R.string.backup_reminder_body),
         icon = Icons.Outlined.Backup,
         actions = { Button(onClick = onOpen) { Text(stringResource(R.string.backup_now)) } },
+    )
+}
+
+/**
+ * Shown on the settings root and the Backup screen while a staged restore waits: "Restart now" (or
+ * "Apply anyway" when a start held it back because newer data was recorded) and "Discard restore".
+ */
+@Composable
+internal fun PendingRestoreBanner(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+    val blocked = state.pendingRestore == PendingRestoreUi.BLOCKED
+    NoticeCard(
+        kind = if (blocked) NoticeKind.ERROR else NoticeKind.WARNING,
+        title = stringResource(if (blocked) R.string.backup_blocked_title else R.string.backup_pending_title),
+        body = if (blocked) {
+            stringResource(R.string.backup_blocked_body, state.pendingRestoreBlockedAtMs?.let { relativeTime(it) } ?: "—")
+        } else {
+            stringResource(R.string.backup_pending_body)
+        },
+        icon = Icons.Outlined.Restore,
+        modifier = modifier,
+        actions = {
+            TextButton(onClick = actions::onDiscardPendingRestore) { Text(stringResource(R.string.backup_pending_discard)) }
+            TextButton(onClick = actions::onApplyPendingRestore) {
+                Text(stringResource(if (blocked) R.string.backup_blocked_apply else R.string.backup_pending_apply))
+            }
+        },
     )
 }

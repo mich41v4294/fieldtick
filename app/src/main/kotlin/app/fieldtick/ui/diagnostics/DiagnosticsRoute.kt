@@ -103,7 +103,8 @@ fun DiagnosticsRoute(onBack: () -> Unit, onOpenDebug: () -> Unit) {
             override fun onBack() = back()
             override fun onCopyLog(text: String) {
                 val cm = context.getSystemService(ClipboardManager::class.java)
-                cm?.setPrimaryClip(ClipData.newPlainText("FieldTick log", text))
+                // Usually pasted into a bug report: same redaction as the debug bundle (serial, MAC, positions).
+                cm?.setPrimaryClip(ClipData.newPlainText("FieldTick log", vm.redactForSharing(text)))
                 // Android 13+ confirms clipboard writes itself.
                 vm.onLogCopied(showMessage = Build.VERSION.SDK_INT < 33)
             }

@@ -57,6 +57,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.SharingConfig
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.card.FindCardFormat
 import app.fieldtick.sessions.card.FindCardRequest
@@ -71,7 +72,11 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelLabel
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 
-/** Builds the localised card text and style for [find]. */
+/**
+ * Builds the localised card text and style for [find]. The card is a picture that travels: its coordinates
+ * are never exact (≥ 100 m, coarse decimals; a place name replaces them), and the device line shows the
+ * model and firmware (`RadiaCode-110 · fw 4.15`), never the serial.
+ */
 @Composable
 fun rememberFindCard(
     find: FindItem,
@@ -87,8 +92,12 @@ fun rememberFindCard(
         ratioPattern = stringResource(R.string.st_card_ratio_pattern),
         footer = "FieldTick",
     )
+    val exported = SessionsMapper.exportFind(find).let {
+        if (find.hasReading) it else it.copy(doseRateMicroSvH = Double.NaN, cps = null, ratio = null)
+    }
     val card = FindCard.build(
-        SessionsMapper.exportFind(find),
+        // Model (and firmware below), never the serial: it identifies the owner's detector.
+        exported.copy(device = find.deviceModel.ifBlank { null }),
         hero = display.hero,
         doseUnit = display.doseUnit,
         locale = locale,
@@ -97,6 +106,7 @@ fun rememberFindCard(
         blurMeters = if (includePlace) blurMeters else null,
         alarms = display.alarms,
         labels = labels,
+        firmware = find.deviceFirmware.ifBlank { null },
     )
     val observer = find.observer?.takeIf { it.isNotBlank() } ?: display.observerName.takeIf { it.isNotBlank() }
     val rockLine = find.rock?.let { r ->
@@ -213,7 +223,7 @@ fun ShareCardContent(
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.st_card_include_place), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        if (blurMeters > 0) stringResource(R.string.st_zhava_blur, blurLabel(blurMeters)) else stringResource(R.string.st_zhava_exact),
+                        stringResource(R.string.st_card_place_blur, blurLabel(maxOf(blurMeters, SharingConfig.MIN_PUBLISH_BLUR_M))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -251,8 +261,8 @@ fun ShareCardSheet(
 private fun FindCardImagePreview() {
     val card = FindCard(
         title = "Halda Jáchymov – šachta Svornost", value = "2,35", unit = "µSv/h", ratio = "×17 pozadí",
-        secondary = "182 cps", device = "RadiaCode-110 · RC-110-000001", date = "19. 12. 2026 11:57",
-        place = "Jáchymov · 50.373, 12.922", level = AlarmLevel.WARNING, footer = "FieldTick",
+        secondary = "182 cps", device = "RadiaCode-110 · fw 4.15", date = "19. 12. 2026 11:57",
+        place = "Jáchymov", level = AlarmLevel.WARNING, footer = "FieldTick",
     )
     FindCardImage(null, card, FindCardStyle(levelLabel = "Vysoké", rockLine = "Kámen 1,84 ± 0,06 µSv/h netto · ustáleno"), FindCardFormat.PORTRAIT)
 }

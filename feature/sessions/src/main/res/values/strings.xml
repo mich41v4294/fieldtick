@@ -122,14 +122,14 @@
     <string name="st_zhava_rules_title">Their publishing rules</string>
     <string name="st_zhava_rules">Do not publish small uranium or thorium occurrences, places in protected areas, or open mine workings. Publishing exact spots can attract collectors and put people at risk.</string>
     <string name="st_zhava_blur">Coordinates will be shared blurred to about %1$s.</string>
-    <string name="st_zhava_exact">Coordinates will be shared exactly. Consider blurring them.</string>
+    <string name="st_zhava_exact">Exact location selected: you will be asked to confirm every share. Consider blurring it.</string>
     <string name="st_zhava_ack">I have checked that this place may be published</string>
     <string name="st_zhava_step_export">1. Export the track (.rctrk)</string>
     <string name="st_zhava_step_copy">2. Copy the summary</string>
     <string name="st_zhava_step_open">3. Open the map and add the place</string>
     <string name="st_zhava_open">Copy summary &amp; open map</string>
     <string name="st_zhava_open_map">Open map</string>
-    <string name="st_zhava_private_warning">This item is private. Sharing it will mark it as shareable.</string>
+    <string name="st_zhava_private_warning">This item is private. FieldTick does not change that by itself: after you publish it, you can mark it as shareable.</string>
 
     <!-- Finds leaderboard -->
     <string name="st_finds_leaderboard">Finds</string>
@@ -249,4 +249,14 @@
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
     </plurals>
+    <string name="st_exact_confirm_title">Share the exact location?</string>
+    <string name="st_exact_confirm_body">Žhavá místa asks not to publish small uranium or thorium occurrences, protected areas or open mine workings precisely. Anyone who gets this will see the exact spot.</string>
+    <string name="st_exact_confirm_yes">Share exact location</string>
+    <string name="st_exact_confirm_round">Round to 100 m</string>
+    <string name="st_published_title">Did you publish it?</string>
+    <string name="st_published_body">If you added this to Žhavá místa, mark it as shareable so your records show it is public. Otherwise it stays private.</string>
+    <string name="st_published_yes">Mark as shareable</string>
+    <string name="st_published_no">Not yet</string>
+    <string name="st_card_place_blur">Rounded to about %1$s (never exact on a card).</string>
+    <string name="st_placed_on_map">Placed on map (no reading)</string>
 </resources>

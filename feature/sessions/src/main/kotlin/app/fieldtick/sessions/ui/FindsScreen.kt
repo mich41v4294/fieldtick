@@ -327,7 +327,7 @@ fun FindCardRow(
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        SessionFormat.doseRate(find.peakDoseRate, locale, display.doseUnit),
+                        if (find.hasReading) SessionFormat.doseRate(find.peakDoseRate, locale, display.doseUnit) else "—",
                         style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(find.level),
                     )

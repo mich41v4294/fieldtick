@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Watch UI polish (kept apart from strings.xml for clean merges). -->
+<resources>
+    <string name="live_ended_hint">Start a new session on the phone</string>
+    <string name="action_ack_short">OK</string>
+    <string name="status_notifications_off">Notifications off</string>
+    <string name="status_fsi_off">Full-screen alarms off</string>
+    <string name="status_tap_to_allow">Tap to allow</string>
+</resources>

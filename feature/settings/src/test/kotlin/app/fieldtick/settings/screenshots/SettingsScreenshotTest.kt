@@ -12,6 +12,7 @@ import app.fieldtick.settings.BackupProgressUi
 import app.fieldtick.settings.BackupUiState
 import app.fieldtick.settings.FolderIssue
 import app.fieldtick.settings.LocalBackupTask
+import app.fieldtick.settings.PendingRestoreUi
 import app.fieldtick.settings.NoAboutActions
 import app.fieldtick.settings.NoDeviceActions
 import app.fieldtick.settings.NoDiagnosticsActions
@@ -172,6 +173,19 @@ class SettingsScreenshotTest {
     @Test fun backup_restore_confirm() = rule.shoot("backup_restore_confirm", dialog = true, before = {
         clickAfterScroll(this, "Restore from file…")
     }) { BackupSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Test fun backup_restore_held_back() = rule.shoot("backup_restore_held_back") {
+        BackupSettingsScreen(
+            Samples.settings.copy(backup = Samples.backupDue, pendingRestore = PendingRestoreUi.BLOCKED, pendingRestoreBlockedAtMs = NOW - 2 * 3_600_000L),
+            NoSettingsActions,
+        )
+    }
+
+    /** A pending restore and an overdue backup at once: only the restore decision is shown on the root. */
+    @Config(qualifiers = ROOT)
+    @Test fun root_restore_pending_and_backup_due() = rule.shoot("settings_root_restore_pending") {
+        SettingsScreen(Samples.settings.copy(backup = Samples.backupDue, pendingRestore = PendingRestoreUi.PENDING), NoSettingsActions, onOpenSessions = {})
+    }
 
     @Config(qualifiers = ROOT)
     @Test fun root_backup_reminder() = rule.shoot("settings_root_backup_reminder") {

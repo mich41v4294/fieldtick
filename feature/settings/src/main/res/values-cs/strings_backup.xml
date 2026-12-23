@@ -99,4 +99,11 @@
     <string name="backup_refresh">Obnovit seznam</string>
     <string name="backup_restore_title">Obnovit tuto zálohu?</string>
     <string name="backup_restore_text">Nastavení, měření a nálezy v tomto telefonu nahradí záloha z %1$s. Tuto akci nelze vrátit.</string>
+    <string name="backup_pending_title">Obnovení čeká na restart</string>
+    <string name="backup_pending_body">Zkontrolovaná záloha je připravená nahradit tvá současná data. Použije se, jen když odsud FieldTick restartuješ; pokud se mezitím nahrají novější data, nepoužije se, aby je nepřepsala.</string>
+    <string name="backup_blocked_title">Obnovení pozdrženo</string>
+    <string name="backup_blocked_body">Po přípravě obnovení se nahrála nová data (poslední %1$s). Použitím obnovení by se smazala. Obnovení zahoď, nebo ho přesto použij, pokud nová data nepotřebuješ.</string>
+    <string name="backup_pending_apply">Restartovat</string>
+    <string name="backup_blocked_apply">Přesto použít</string>
+    <string name="backup_pending_discard">Zahodit obnovení</string>
 </resources>

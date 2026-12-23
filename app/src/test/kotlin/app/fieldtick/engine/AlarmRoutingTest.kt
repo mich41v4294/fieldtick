@@ -109,4 +109,43 @@ class AlarmRoutingTest {
         assertThat(p).isEqualTo("{\"kind\":\"DOSE_RATE\",\"type\":\"RAISED\",\"from\":\"NONE\"}")
         org.json.JSONObject(p) // parses
     }
+
+    // ---- One update → audio batch -------------------------------------------------------------------------
+
+    @Test
+    fun twoClearsInOneUpdateSayBackToNormalOnce() {
+        val events = listOf(
+            ev(AlarmEventType.CLEARED, AlarmKind.DOSE_RATE, AlarmLevel.NONE),
+            ev(AlarmEventType.CLEARED, AlarmKind.RELATIVE, AlarmLevel.NONE),
+        )
+        val out = AlarmRouting.audioAlerts(events, ctx)
+        assertThat(out.map { it.kind }).containsExactly(AlertKind.BACK_TO_NORMAL)
+    }
+
+    @Test
+    fun raisesInOneUpdateAreSpokenMostSevereFirst() {
+        val events = listOf(
+            ev(AlarmEventType.RAISED, AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 5.0),
+            ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.DANGER, 120.0),
+            ev(AlarmEventType.RAISED, AlarmKind.RELATIVE, AlarmLevel.WARNING, 11.0),
+        )
+        val out = AlarmRouting.audioAlerts(events, ctx.copy(overallAfter = AlarmLevel.DANGER))
+        assertThat(out.map { it.level }).containsExactly(AlarmLevel.DANGER, AlarmLevel.WARNING, AlarmLevel.NOTICE).inOrder()
+    }
+
+    @Test
+    fun restoredLinkAndARaiseKeepBoth() {
+        val events = listOf(
+            ev(AlarmEventType.CLEARED, AlarmKind.CONNECTION, AlarmLevel.NONE),
+            ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.5),
+        )
+        val out = AlarmRouting.audioAlerts(events, ctx.copy(overallAfter = AlarmLevel.NOTICE))
+        assertThat(out.map { it.kind }).containsExactly(AlertKind.DOSE_RATE, AlertKind.CONNECTION_RESTORED).inOrder()
+    }
+
+    @Test
+    fun quietEventsStayQuietInBatches() {
+        val out = AlarmRouting.audioAlerts(listOf(ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, announce = false)), ctx)
+        assertThat(out).isEmpty()
+    }
 }

@@ -1,0 +1,7 @@
+{"status": "ok", "items": [
+  {"id": 555, "type": "route", "name": "Procházka po haldách", "max": "2.4", "min": "0.09", "counts": "6", "device": "RadiaCode-110", "created": "2026-05-01 12:00:00", "nickname": "geiger_fan", "private": 0, "shared": 1},
+  {"id": 557, "type": "route", "name": "", "max": 0.5, "min": 0.1, "counts": 120, "device": {"name": "Raysid"}, "created": "2026-12-01 08:00:00", "nickname": "walker@example.invalid", "private": "0", "shared": 0},
+  {"id": 900, "type": "point", "name": "Bod v seznamu", "max": 1.0},
+  {"id": 558, "type": "route", "name": "Soukromá trasa", "private": 1},
+  {"id": 555, "type": "route", "name": "Duplicate", "private": 0}
+], "pages": 1, "total": 2}

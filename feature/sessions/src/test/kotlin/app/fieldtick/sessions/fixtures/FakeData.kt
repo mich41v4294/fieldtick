@@ -142,7 +142,7 @@ object FakeData {
         id = 101, name = "Smolinec s autunitem", note = "Kus z odvalu pod šachtou Svornost, žlutozelené povlaky, černá žilka.",
         wallMs = at(2026, 12, 19, 11, 57), lat = 50.372912, lon = 12.918640, accuracyM = 4f, altitudeM = 712.0,
         peakDoseRate = 2.35, peakCps = 182.0, ratio = 16.8, photos = listOf(photoJachymov, photoJachymov2), rock = rockJachymov,
-        isPrivate = true, deviceModel = "RC-110", deviceSerial = "RC-110-000001", sessionId = 1,
+        isPrivate = true, deviceModel = "RC-110", deviceSerial = "RC-110-000001", deviceFirmware = "4.15", sessionId = 1,
         sessionName = "Halda Jáchymov – šachta Svornost", spectrumId = 7, level = AlarmLevel.WARNING,
     )
     val findVojna = FindItem(

@@ -13,6 +13,8 @@ import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
+import app.fieldtick.wearbridge.WatchAudioStatus
+import app.fieldtick.wearbridge.WatchSettingsMessage
 import app.fieldtick.wearbridge.WatchStatus
 import app.fieldtick.wearbridge.WearPaths
 import com.google.common.util.concurrent.ListenableFuture
@@ -61,6 +63,29 @@ class WearBridge(context: Context) : WatchPort {
 
     @Volatile override var onAction: ((WatchAction) -> Unit)? = null
 
+    private val prefs by lazy { appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    @Volatile private var seenCached: Boolean? = null
+
+    /**
+     * A watch *running FieldTick* was seen — it advertised the watch capability or reported its guard — now or
+     * in an earlier session (persisted). A plain delivery doesn't count: messages to a node without the app
+     * succeed too.
+     */
+    override val watchExpected: Boolean
+        get() {
+            val seen = seenCached ?: runCatching { prefs.getBoolean(KEY_WATCH_SEEN, false) }.getOrDefault(false).also { seenCached = it }
+            if (!seen && guardFlow.value != null) markWatchSeen()
+            return seen || guardFlow.value != null
+        }
+
+    private fun markWatchSeen() {
+        if (seenCached == true) return
+        seenCached = true
+        runCatching { prefs.edit().putBoolean(KEY_WATCH_SEEN, true).apply() }
+    }
+
+    override fun guardArmed(): Boolean? = guardFlow.value?.let { it.status == GuardStatus.RUNNING }
+
     override fun deliveredRecently(withinMs: Long): Boolean =
         lastDeliveredElapsed > 0 && SystemClock.elapsedRealtime() - lastDeliveredElapsed <= withinMs
 
@@ -78,6 +103,7 @@ class WearBridge(context: Context) : WatchPort {
                 capabilities.getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE).await().nodes.toList()
             }
             if (capable == null) failed = true
+            if (!capable.isNullOrEmpty()) markWatchSeen()
             capable.orEmpty().ifEmpty {
                 withTimeoutOrNull(CALL_TIMEOUT_MS) { nodeClient.connectedNodes.await() } ?: emptyList<Node>().also { failed = true }
             }
@@ -129,6 +155,11 @@ class WearBridge(context: Context) : WatchPort {
     override suspend fun sendAlarm(alarm: AlarmMessage): Boolean = sendAll(WearPaths.ALARM, alarm.encode())
 
     override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean = sendAll(WearPaths.ALARM_TEST, alarm.encode())
+
+    override suspend fun sendWatchSettings(settings: WatchSettingsMessage): Boolean =
+        sendAll(WearPaths.WATCH_SETTINGS, settings.encode())
+
+    override val watchAudio: StateFlow<WatchAudioStatus?> get() = watchAudioFlow.asStateFlow()
 
     /** Round-trip test: phone → watch "/ping", watch answers "/pong". */
     override suspend fun ping(): Long? {
@@ -217,6 +248,8 @@ class WearBridge(context: Context) : WatchPort {
 
     companion object {
         private const val TAG = "FieldTick"
+        private const val PREFS = "fieldtick_wear_bridge"
+        private const val KEY_WATCH_SEEN = "watch_seen"
         const val FIRST_FRAME_WAIT_MS = 20_000L
         const val GUARD_REPORT_WAIT_MS = 6_000L
         const val GUARD_AFTER_OPEN_WAIT_MS = 8_000L
@@ -235,9 +268,13 @@ class WearBridge(context: Context) : WatchPort {
         internal val guardFlow = MutableStateFlow<GuardReport?>(null)
         private val guardSeq = AtomicLong()
 
+        /** The watch speaker's state from the last [WatchStatus] (null = an older watch build, or none yet). */
+        internal val watchAudioFlow = MutableStateFlow<WatchAudioStatus?>(null)
+
         internal fun onGuardStatus(s: WatchStatus) {
             guardFlow.value = GuardReport(s.guard, SystemClock.elapsedRealtime(), guardSeq.incrementAndGet())
-            Log.i(TAG, "watch guard: ${s.guard}")
+            watchAudioFlow.value = s.audio
+            Log.i(TAG, "watch guard: ${s.guard}, speaker: ${s.audio}")
         }
     }
 }

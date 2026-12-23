@@ -19,6 +19,7 @@ import app.fieldtick.model.MapStyle
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.model.SoundMode
 import app.fieldtick.model.WatchConfig
+import app.fieldtick.model.WatchSpeakerMode
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -37,7 +38,7 @@ class SettingsCodecTest {
             headsetButtonAnnounces = false, alarmsOnPhoneSpeaker = true, ttsLanguageTag = "cs-CZ", speechRate = 1.3f,
         ),
         display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false),
-        watch = WatchConfig(hapticGeiger = true, relayHz = 2),
+        watch = WatchConfig(hapticGeiger = true, relayHz = 2, speaker = WatchSpeakerMode.ALARMS_AND_READINGS, speakerChangedAtMs = 1_766_000_000_000),
         map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
         sharing = SharingConfig(privateByDefault = false, blurMeters = 100, observerName = "Alex Č."),
     )

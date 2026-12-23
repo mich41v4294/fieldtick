@@ -15,6 +15,8 @@ import androidx.core.app.ServiceCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.wear.logic.AlarmMachine
+import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wear.logic.AlarmPolicy
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.logic.Freshness
@@ -126,29 +128,35 @@ class WatchGuardService : Service() {
             val age = LiveStore.ageMs(now)
             val lost = LiveStore.phoneLost(now)
             if (lost) {
-                AlarmCenter.onPhoneLost(this) // once per silent episode
-                if (AlarmCenter.localAlarmAcked && age > AUTO_DISARM_MS) {
-                    // Session probably ended out of range (final DISCONNECTED frame never arrived).
-                    Log.i(TAG, "guard auto-stopped: phone silent ${age / 1000}s after acknowledged alarm")
+                // Once per silent episode; an acknowledged one is only snoozed (AlarmMachine.LOCAL_SNOOZE_MS).
+                AlarmCenter.onPhoneLost(this)
+                if (AlarmMachine.shouldAutoStop(age)) {
+                    // Session probably ended out of range (final DISCONNECTED frame never arrived). Never silently:
+                    // a distinct final buzz and a notification that stays.
+                    Log.i(TAG, "guard auto-stopped: phone silent ${age / 1000}s")
                     LiveStore.disarm(GuardState.AUTO_STOPPED)
                     AlarmCenter.onSessionEnded(this)
+                    Haptics.playGuardStopped(this)
+                    WatchNotifications.postGuardStopped(this)
                     continue
                 }
             }
             val active = AlarmCenter.active.value
             if (active != null && AlarmPolicy.shouldRepeat(active.level, active.acked, AlarmCenter.lastBuzzElapsed, now)) {
                 AlarmCenter.buzz(this, active.level)
+                runCatching { WatchAudio.onAlarmRepeat(this, active.level) }
                 // Re-fire the full-screen intent in case the alarm screen was left or timed out.
                 if (!AlarmActivity.visible) AlarmCenter.reshow(this)
             }
             publishStatus(statusText(age, lost), now)
+            runCatching { WatchAudio.onSecond(this) }.onFailure { Log.w(TAG, "watch audio failed", it) }
         }
     }
 
     private fun statusText(age: Long, lost: Boolean): String {
         if (lost) return getString(R.string.guard_status_silent, Fmt.age(age))
         val f = LiveStore.frame ?: return getString(R.string.guard_status_monitoring)
-        return when (FreshnessRules.classify(f.link, age)) {
+        return when (FreshnessRules.classify(f.link, age, readingAgeMs = LiveStore.readingAgeMs())) {
             Freshness.LIVE, Freshness.LAGGING ->
                 getString(R.string.guard_status_value, Fmt.doseRate(f.doseRateMicroSvH), Fmt.cps(f.cps))
             Freshness.DETECTOR_OFFLINE -> getString(R.string.guard_status_detector_offline)
@@ -181,7 +189,8 @@ class WatchGuardService : Service() {
         while (scope.isActive) {
             val f = LiveStore.frame
             val now = SystemClock.elapsedRealtime()
-            val fresh = f != null && FreshnessRules.classify(f.link, LiveStore.ageMs(now)) == Freshness.LIVE
+            val fresh = f != null &&
+                FreshnessRules.classify(f.link, LiveStore.ageMs(now), readingAgeMs = LiveStore.readingAgeMs(now)) == Freshness.LIVE
             val alarmBusy = AlarmCenter.needsScreen(AlarmCenter.active.value) || now < Haptics.alarmPlayingUntil
             if (!prefs.hapticGeiger.value || !fresh || alarmBusy) {
                 delay(1_000)
@@ -228,6 +237,7 @@ class WatchGuardService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        WatchAudio.stopAll()
         Wearable.getCapabilityClient(this).removeListener(capabilityListener)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
@@ -240,8 +250,6 @@ class WatchGuardService : Service() {
         private const val STATUS_MIN_INTERVAL_MS = 5_000L
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60_000L
         private const val RETRY_MS = 60_000L
-        /** Stop guarding after this long without the phone once the user acknowledged the alarm. */
-        private const val AUTO_DISARM_MS = 30 * 60_000L
         @Volatile private var lastAttempt = Long.MIN_VALUE / 2
 
         /**

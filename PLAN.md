@@ -241,6 +241,14 @@ The official knowledge base, Home Assistant integration and community apps all a
 
 **Alarms:** a distinct earcon followed by speech. Optionally also through the phone speaker at full volume (`USAGE_ALARM`), in case the earbuds are out.
 
+**As built (review 2026-12-23)**
+- Ticks use `USAGE_MEDIA`, not `USAGE_ASSISTANCE_SONIFICATION`: the latter is aliased to the ring stream on phones and muted on vibrate/silent.
+- Speech queue: an alarm never cuts off a *more severe* alarm that is already speaking; it queues behind it. Severity order: DANGER > link lost > WARNING > NOTICE. One alarm update is spoken most severe first, with at most one "back to normal".
+- A TTS engine that fails, hangs in init (15 s) or dies mid-session is re-bound with backoff (2 s, 10 s, 30 s, then every 60 s). `TextToSpeech` never reconnects by itself.
+- Periodic readings pause during phone or VoIP calls. Alarms still speak.
+- With "alarms on the phone speaker" on and no earbuds, the alarm earcon plays at alarm volume, not at the speaker's media volume.
+- Pure code (synth, phrases, scheduler) lives in `:core:audiologic` (JVM), shared with the watch.
+
 ---
 
 ## 6. Alarm engine
@@ -317,6 +325,21 @@ The official knowledge base, Home Assistant integration and community apps all a
 | Connection lost | Long-short-long, repeated |
 
 Optional **haptic Geiger**: pulse rate tracks σ above background. Watch-battery cost is covered in Q23.
+
+**Watch speaker** (optional; set on the watch's ACTIONS page or in the phone's Sound settings, newer change wins)
+
+| Mode | Plays on the watch |
+|---|---|
+| Off | nothing (default) |
+| Alarms | alarm earcons (`USAGE_ALARM`) plus a short spoken phrase; also the watch's own "no data from phone" alarm, which the phone can't voice |
+| Alarms + speech | the above plus periodic readings (the phone's interval, threshold, items and unit) |
+| Everything | the above plus Geiger ticks synthesised on the watch from the 1 Hz frames (Poisson, divider ceiling 20 tick/s) |
+
+- **No double audio.** Every live frame says whether the phone plays in earbuds. While it does, the watch stays at alarms only. Otherwise the watch reports in `WatchStatus` what it plays, and a phone on its own speaker leaves ticks and readings to the watch. Alarms always sound on both.
+- **Watch settings are respected.** Theater mode silences everything. Do Not Disturb or the vibrate/mute sound mode leaves alarms only. Phone mute also mutes the watch's ticks.
+- **Battery.** The tick stream exists only in Everything, during a live survey. Earcons use short-lived tracks.
+- **Voice.** The watch uses its system TTS (Wear OS 4+). Czech and Slovak are not among the preloaded voices, so phrases fall back to English. With no engine, the watch plays tones only.
+- **Earbuds paired to the watch** get the same audio, because Android routes it.
 
 **Standalone mode** (later phase, optional): the watch runs the same `:core:protocol` over its own BLE. Only one of phone or watch can be connected at a time, so there is an explicit "hand over to watch" button.
 
@@ -610,11 +633,12 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - **N42:** the minimal valid skeleton is recorded in the research notes.
 
 ### 15.3 Plan adjustments
-- **Watch scope:** Phase 3 drops the Tile and the complication and instead adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. Arming is automated at survey start (`WearBridge.openWatchApp`):
+- **Watch scope:** Phase 3 adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. Arming is automated at survey start (`WearBridge.openWatchApp`):
   1. `RemoteActivityHelper` opens the watch app (`fieldtick://watch/open`), and the app starts the guard from the foreground;
   2. if the guard hasn't reported RUNNING shortly after, the phone sends `/fieldtick/open`, and the watch retries the start from its Data Layer listener;
   3. if Android refuses that background start, the watch posts an "Open FieldTick to arm the guard" notification (full-screen where allowed), and one tap arms it.
   **Still to verify on the Galaxy Watch:** which step succeeds in practice. Check the watch log for `guard start refused`.
+- **Update (2026-12-23): tile and complications are back in**, at your request. Complications: "Dose rate" (µSv/h or cps, following the watch app's unit; short/long text and a log-scale gauge) and "Cumulative dose" (session dose; the long form adds the detector's own total). Tile: dose rate with a log gauge in the level colour, cps ± error, session and detector dose, Mark find, Announce and Open. The phone sends the detector total and the session-dose threshold in LiveFrame revision 4. A value older than 15 s is never shown as current: it changes to "–" plus its age.
 - **Phase 4:** adds `.rctrk` and spectrum-XML export, a **rock measurement leaderboard**, a shareable **find card** (photo plus value overlay) and the Žhavá místa export flow.
 - **Phase 4/6:** Drive backup moves to Phase 6, since it needs your OAuth client.
 
@@ -666,7 +690,8 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 | `:core:protocol` | Framing, schema-driven DATA_BUF decoder, spectrum decoder, VSFR access and a byte-level RC-110 simulator |
 | `:core:signal` | Background (automatic and captured), σ/hotspot, rock measurement and score, isotope hints |
 | `:core:alarms` | Alarm ladder with hysteresis, re-alerts and acknowledgement; mirroring of the detector's own alarms |
-| `:core:audio` | Ticks and the pitch accent, earcons, TTS phrases (en/cs/sk), earbud buttons |
+| `:core:audio` | Android audio output: tick stream, TTS, earbud buttons, routing |
+| `:core:audiologic` | Pure JVM, shared with the watch: synth (ticks, pitch accent, earcons), phrases (en/cs/sk), announcement scheduling |
 | `:core:data` | Room v2 (`rock_measurements.backgroundKnown`), DataStore settings (backgrounds store σ and capture length), backup and restore |
 | `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
 | `:core:drive` | Optional direct Google Drive sync (AppAuth, `drive.file`); shown only in builds with an OAuth client ID |
@@ -687,6 +712,18 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
   - an automatic folder backup (`ACTION_OPEN_DOCUMENT_TREE` plus WorkManager: daily and/or after a session, keeps the newest N, never touches other files). A picked folder is probed first (create, list, delete); a provider that refuses is explained in the UI.
   - Restore copies the picked file to the cache, then stages it.
   - Backup bookkeeping (last backup, folder, reminder) lives in its own DataStore, not in `AppSettings`, so a restore can't bring back stale values. A reminder shows on the Backup screen and the Settings root when the last backup is older than N days (default 7), and only once there are sessions or finds.
+- **A failure never looks like "all clear"** (safety review, 2026-12-23):
+  - only accepted samples (finite count rate) count as fresh data, in the engine and in `DeviceSession`;
+  - an unknown dose rate is carried as unknown ("–"), never 0, and freezes the dose-rate rules;
+  - a reading older than the no-data warning is not shown as live (notification, watch frame link → NO_DATA; the
+    watch also ages the reading by when `timestampMs` last changed);
+  - bulk commands hold off the watchdogs for at most 10 s;
+  - audio blocked/dead or TTS failed for 8 s → one "Audio off – open FieldTick" NOTICE on the watch per episode;
+    an expected watch that stops receiving (30 s) or whose guard didn't arm is announced in the earbuds; both are
+    listed in the ongoing notification;
+  - the watch's "phone silent" alarm snoozes for 2 min when acknowledged; the guard auto-stops only after 2 h of
+    silence, with a distinct final buzz and a notification;
+  - the audio render loop restarts after a crash (bounded); the session wake lock is renewed hourly.
 
 **Needs on-device verification** (phone, RC-110 and watch)
 - **Protocol and units:** µSv/h matches the detector screen. Measure the DATA_BUF record mix and rate, and collect captures as fixtures.
@@ -696,6 +733,12 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - **CompanionDeviceManager** presence wake-ups on GrapheneOS.
 - **Background audio start rules on Android 17:** a background start must wait for "Enable audio".
 - **Earbud gestures** on Bluetooth earbuds (single, double and triple tap).
+- **Speech under Android 17 background-audio hardening.** TTS audio is played by the engine's process, not by FieldTick. Check with the screen off: `adb shell cmd audio set-enable-hardening enable`, then look for the engine package in `adb shell dumpsys audio | grep AudioHardening`. If it is silenced, fall back to `synthesizeToFile` played through FieldTick's own track.
+- **Watch speaker** on a Wear OS watch:
+  - which TTS engine and voices exist (`FieldTickAudio` log line "watch TTS ready");
+  - loudness of the earcons and ticks;
+  - battery use per hour in Everything mode;
+  - earbuds paired to the watch.
 - **Data Layer** on a de-Googled Android build with a Wear OS watch:
   - ping/pong;
   - the guard-arming chain above;

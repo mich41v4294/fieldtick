@@ -265,7 +265,10 @@ private fun appEntryProvider(
                 )
             }
             entry<Route.SessionDetail> { key ->
-                SessionDetailRoute(key.sessionId, onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) })
+                SessionDetailRoute(
+                    key.sessionId, onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) },
+                    onShowCommunityNearby = { lat, lon -> onMapFocus(MapFocus.Community(lat, lon)); nav.navigateIn(Tab.MAP, Route.Map) },
+                )
             }
             entry<Route.FindDetail> { key ->
                 FindDetailRoute(
@@ -277,6 +280,7 @@ private fun appEntryProvider(
                         onMapFocus(MapFocus.Target(lat, lon, name))
                         nav.navigateIn(Tab.MAP, Route.Map)
                     },
+                    onShowCommunityNearby = { lat, lon -> onMapFocus(MapFocus.Community(lat, lon)); nav.navigateIn(Tab.MAP, Route.Map) },
                 )
             }
             entry<Route.RockRanking> {

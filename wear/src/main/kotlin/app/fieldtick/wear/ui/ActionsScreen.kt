@@ -31,6 +31,8 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
@@ -129,9 +131,9 @@ fun ActionsScreen(prefs: WatchPrefs) {
     ScreenScaffold(
         scrollState = listState,
         edgeButton = {
-            EdgeButton(onClick = { send(WatchAction.ANNOUNCE) }, enabled = !busy) {
-                Icon(painterResource(R.drawable.ic_volume_up), contentDescription = null)
-                Text(stringResource(R.string.action_announce))
+            // Label only: an icon would squeeze it onto two lines on small watches.
+            EdgeButton(onClick = { send(WatchAction.ANNOUNCE) }, enabled = !busy, buttonSize = EdgeButtonSize.Medium) {
+                Text(stringResource(R.string.action_announce), maxLines = 1)
             }
         },
     ) { contentPadding ->
@@ -169,6 +171,19 @@ fun ActionsScreen(prefs: WatchPrefs) {
                 }
             }
             item {
+                // The primary action while prospecting: first, filled, big enough for gloves.
+                Button(
+                    onClick = { send(WatchAction.MARK_FIND) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    colors = ButtonDefaults.buttonColors(),
+                    icon = { Icon(painterResource(R.drawable.ic_flag), contentDescription = null, modifier = Modifier.size(ButtonDefaults.LargeIconSize)) },
+                    secondaryLabel = { Text(stringResource(R.string.action_mark_find_secondary)) },
+                    label = { Text(stringResource(R.string.action_mark_find)) },
+                )
+            }
+            item {
                 val muted = f?.muted == true
                 ActionButton(
                     this, spec,
@@ -176,11 +191,6 @@ fun ActionsScreen(prefs: WatchPrefs) {
                     if (muted) R.string.action_unmute else R.string.action_mute,
                     null, enabled = !busy,
                 ) { send(WatchAction.MUTE_TOGGLE) }
-            }
-            item {
-                ActionButton(this, spec, R.drawable.ic_flag, R.string.action_mark_find, R.string.action_mark_find_secondary, enabled = !busy) {
-                    send(WatchAction.MARK_FIND)
-                }
             }
             item {
                 val rock = f?.rockProgress ?: -1f
@@ -234,6 +244,7 @@ fun ActionsScreen(prefs: WatchPrefs) {
                     label = { Text(stringResource(R.string.action_haptic_geiger)) },
                 )
             }
+            item { WatchSpeakerButton(this, spec, prefs) }
         }
     }
 

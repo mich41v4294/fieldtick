@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="complication_dose_rate">Dávkový príkon</string>
+    <string name="complication_cumulative_dose">Nazbieraná dávka</string>
+    <string name="tile_label">Príkon a dávka</string>
+    <string name="tile_description">Aktuálny dávkový príkon, dávka za meranie a celková dávka detektora, s Označiť nález a Ohlásiť.</string>
+
+    <string name="surf_age_short">^1</string>
+    <string name="surf_no_data_for">Bez dát · ^1</string>
+    <string name="surf_ago">pred ^1</string>
+    <string name="surf_short_offline">odpoj.</string>
+    <string name="surf_short_dose">dávka</string>
+    <string name="surf_no_session">Nemeria sa</string>
+    <string name="surf_detector_offline">Detektor odpojený</string>
+    <string name="surf_session_ended">Meranie ukončené</string>
+    <string name="surf_dose_long">Meranie %1$s · detektor %2$s</string>
+    <string name="surf_dose_long_session">Meranie %1$s</string>
+    <string name="surf_dose_long_detector">Detektor %1$s</string>
+    <string name="surf_dose_alarm_at">Alarm pri %1$s</string>
+    <string name="surf_ratio_background">%1$s pozadia</string>
+    <string name="cd_surf_rate">Dávkový príkon %1$s</string>
+    <string name="cd_surf_dose">Dávka za meranie %1$s</string>
+    <string name="cd_surf_no_data">FieldTick: žiadne aktuálne meranie</string>
+
+    <string name="tile_live">Naživo</string>
+    <string name="tile_lagging">Oneskorenie %1$s</string>
+    <string name="tile_no_data_since">Bez dát od %1$s</string>
+    <string name="tile_ended_at">Meranie ukončené %1$s</string>
+    <string name="tile_no_session">Nemeria sa</string>
+    <string name="tile_start_hint">Spustite meranie vo FieldTicku na telefóne</string>
+    <string name="tile_session">Meranie</string>
+    <string name="tile_detector">Detektor</string>
+    <string name="tile_open_app">Otvoriť FieldTick</string>
+    <string name="tile_find_marked">Nález označený</string>
+    <string name="tile_announced">Ohlasujem</string>
+    <string name="tile_not_confirmed">Nepotvrdené</string>
+</resources>

@@ -100,4 +100,11 @@
     <string name="backup_refresh">Refresh list</string>
     <string name="backup_restore_title">Restore this backup?</string>
     <string name="backup_restore_text">Settings, sessions and finds on this phone will be replaced by the backup from %1$s. This can\'t be undone.</string>
+    <string name="backup_pending_title">Restore waiting for a restart</string>
+    <string name="backup_pending_body">A checked backup is ready to replace your current data. It is applied only when you restart FieldTick from here; if newer data is recorded first, it is held back instead of overwriting it.</string>
+    <string name="backup_blocked_title">Restore held back</string>
+    <string name="backup_blocked_body">Data was recorded after this restore was prepared (latest %1$s). Applying it now would delete that data. Discard the restore, or apply it anyway if you no longer need the new data.</string>
+    <string name="backup_pending_apply">Restart now</string>
+    <string name="backup_blocked_apply">Apply anyway</string>
+    <string name="backup_pending_discard">Discard restore</string>
 </resources>

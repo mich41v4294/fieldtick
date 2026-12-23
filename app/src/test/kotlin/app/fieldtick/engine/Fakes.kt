@@ -41,29 +41,56 @@ class FakeAudio : AudioPort {
     override fun start() { started++; status.value = status.value.copy(running = true) }
     override fun stop() { stopped++; status.value = status.value.copy(running = false) }
     override fun applyConfig(config: AudioConfig, unit: DoseRateUnit) { this.config = config }
-    override fun onReading(r: AudioReading) { readings += r }
+    /** Makes [onReading] throw (a broken audio path must not freeze the displayed reading). */
+    var failReadings = false
+    override fun onReading(r: AudioReading) {
+        if (failReadings) throw IllegalStateException("audio broken")
+        readings += r
+    }
     override fun onAlert(a: AudioAlert) { alerts += a }
     override fun announceNow(): Boolean { announces++; return true }
     override fun setMuted(muted: Boolean) { mutedNow = muted; status.value = status.value.copy(muted = muted) }
     override fun onFindMarked(number: Int?) { finds += number }
     override fun onRockProgress(elapsedS: Int, relErrPct: Double?) = Unit
     override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) { rockSettled++ }
+    var coverage: app.fieldtick.audio.WatchCoverage? = null
+    override fun setWatchCoverage(coverage: app.fieldtick.audio.WatchCoverage) { this.coverage = coverage }
 }
 
-class FakeWatch : WatchPort {
+/** [clock]: when given, [deliveredRecently] honours its window (elapsed time of the last successful send). */
+class FakeWatch(private val clock: (() -> Long)? = null) : WatchPort {
     override val status = MutableStateFlow(WatchInfo())
     override var onAction: ((WatchAction) -> Unit)? = null
     var reachable = true
     val frames = mutableListOf<LiveFrame>()
     val alarms = mutableListOf<AlarmMessage>()
+    override var watchExpected = false
+    var guard: Boolean? = null
+    var openResult = false
+    var openCalls = 0
+    private var lastOkAt: Long? = null
     /** Session-ended frames (link DISCONNECTED). */
     val finals get() = frames.filter { it.link == app.fieldtick.model.LinkState.DISCONNECTED }
-    override fun deliveredRecently(withinMs: Long) = reachable && frames.isNotEmpty()
-    override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return reachable }
-    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return reachable }
+    override fun deliveredRecently(withinMs: Long): Boolean {
+        val c = clock ?: return reachable && frames.isNotEmpty()
+        val at = lastOkAt ?: return false
+        return c() - at <= withinMs
+    }
+    private fun delivered(): Boolean {
+        if (reachable) clock?.let { lastOkAt = it() }
+        return reachable
+    }
+    override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return delivered() }
+    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return delivered() }
+    override fun guardArmed(): Boolean? = guard
+    override suspend fun openWatchApp(): Boolean { openCalls++; return openResult }
     override suspend fun ping(): Long? = if (reachable) 42 else null
     val tests = mutableListOf<AlarmMessage>()
     override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean { tests += alarm; return reachable }
+    val settings = mutableListOf<app.fieldtick.wearbridge.WatchSettingsMessage>()
+    override suspend fun sendWatchSettings(settings: app.fieldtick.wearbridge.WatchSettingsMessage): Boolean { this.settings += settings; return reachable }
+    val audioReport = MutableStateFlow<app.fieldtick.wearbridge.WatchAudioStatus?>(null)
+    override val watchAudio: StateFlow<app.fieldtick.wearbridge.WatchAudioStatus?> get() = audioReport
 }
 
 class FakeNotifier : AlarmNotifier {

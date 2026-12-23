@@ -129,10 +129,11 @@ interface SessionDetailActions {
     fun onExport(format: SessionExportFormat, target: ExportTarget) {}
 
     /**
-     * Export for publishing (Žhavá místa flow): apply `SharePrivacy.blurTrack(points, blurMeters)`
-     * before writing, then share. Never write exact coordinates here when [blurMeters] > 0.
+     * Export for publishing (Žhavá místa flow): blur by `SharingConfig.publishBlur(blurMeters, exactConfirmed)`
+     * (≥ 100 m unless the user confirmed "Exact location" for this share), without serial, notes or private
+     * finds, then share.
      */
-    fun onExportForSharing(format: SessionExportFormat, blurMeters: Int) {}
+    fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean = false) {}
     fun onOpenFind(id: Long) {}
 
     /** Open [url] (Žhavá místa map) in the browser; the summary is already on the clipboard. */
@@ -156,6 +157,7 @@ fun SessionDetailScreen(
     var menu by remember { mutableStateOf(false) }
     var showExport by rememberSaveable { mutableStateOf(false) }
     var showZhava by rememberSaveable { mutableStateOf(false) }
+    var askPublished by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -255,16 +257,20 @@ fun SessionDetailScreen(
             ZhavaMistaSheet(
                 blurMeters = blur,
                 onBlurChange = actions::onBlurChange,
-                summary = ShareText.sessionSummary(h, title, state.hottestLat, state.hottestLon, blur, zone, labels),
+                summary = { exact -> ShareText.sessionSummary(h, title, state.hottestLat, state.hottestLon, blur, zone, labels, exact) },
                 isPrivate = h.isPrivate,
-                onOpenMap = {
-                    if (h.isPrivate) actions.onSetPrivate(false)
-                    actions.onOpenUrl(ShareText.zhavaUrl(state.hottestLat, state.hottestLon, blur))
+                onOpenMap = { exact ->
+                    // Never flips privacy by itself: ask once the user is back from their form.
+                    actions.onOpenUrl(ShareText.zhavaUrl(state.hottestLat, state.hottestLon, blur, exact))
+                    if (h.isPrivate) askPublished = true
                     showZhava = false
                 },
                 onDismiss = { showZhava = false },
-                onExportTrack = if (state.hasTrack) ({ actions.onExportForSharing(SessionExportFormat.RCTRK, blur) }) else null,
+                onExportTrack = if (state.hasTrack) ({ exact -> actions.onExportForSharing(SessionExportFormat.RCTRK, blur, exact) }) else null,
             )
+        }
+        if (askPublished) {
+            PublishedQuestionDialog(onMarkPublished = { actions.onSetPrivate(false) }, onDismiss = { askPublished = false })
         }
         if (renaming) {
             RenameDialog(stringResource(R.string.st_rename_session), h.name, h.note, { renaming = false }) { n, note ->

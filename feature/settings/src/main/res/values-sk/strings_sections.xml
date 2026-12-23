@@ -52,7 +52,7 @@
     <string name="sharing_private_default">Nové nálezy sú súkromné</string>
     <string name="sharing_private_default_summary">Nálezy a merania sa zdieľajú, len keď ich výslovne zdieľaš</string>
     <string name="sharing_blur">Rozmazať zdieľanú polohu</string>
-    <string name="sharing_blur_summary">Zaokrúhli súradnice v zdieľaných kartách a exportoch. Tvoje vlastné záznamy si ponechajú presnú polohu.</string>
+    <string name="sharing_blur_summary">Zaokrúhli súradnice v zdieľaných súhrnoch, kartách a exportoch. „Presne“ sa pri každom zdieľaní znova pýta; fotokarty zaokrúhľujú vždy aspoň na 100 m. Tvoje vlastné záznamy si ponechajú presnú polohu.</string>
     <string name="sharing_blur_exact">Presne</string>
     <string name="sharing_identity_header">Profil</string>
     <string name="sharing_observer">Meno pozorovateľa</string>

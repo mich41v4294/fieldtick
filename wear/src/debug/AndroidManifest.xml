@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEBUG BUILDS ONLY: a shell-driven demo feed so the watch UI can be exercised without a paired phone.
+     Exported so `adb shell am broadcast -n app.fieldtick/app.fieldtick.wear.debug.DemoFeedReceiver` reaches it;
+     guarded by the shell-only DUMP permission so other apps can't spoof frames. Never merged into release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".debug.DemoFeedReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="app.fieldtick.wear.debug.DEMO" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

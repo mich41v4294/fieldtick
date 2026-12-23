@@ -1,6 +1,7 @@
 package app.fieldtick.ui.diagnostics
 
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.session.Target
 import app.fieldtick.settings.LogLevel
 import app.fieldtick.settings.LogLine
 import java.time.DateTimeException
@@ -80,24 +81,51 @@ object DiagnosticsLogic {
         return c["RealTime"] ?: c["RealTimeData"]
     }
 
-    /** A readable dump of the survey state for the debug bundle (history and spectrum counts summarised). */
-    fun stateDump(s: SurveyState): String = buildString {
-        appendLine("phase=${s.phase} target=${s.target}")
-        appendLine("link=${s.link}")
-        appendLine("device=${s.device}")
-        appendLine("reading=${s.reading}")
-        appendLine("background=${s.background}")
-        appendLine("alarms=${s.alarms}")
-        appendLine("sessionDoseMicroSv=${s.sessionDoseMicroSv}")
-        appendLine("recording=${s.recording}")
-        appendLine("rock=${s.rock}")
-        appendLine("spectrum=${s.spectrum.copy(latest = null)} channels=${s.spectrum.latest?.counts?.size}")
-        appendLine("finds=${s.finds}")
-        appendLine("audio=${s.audio}")
-        appendLine("watch=${s.watch}")
-        appendLine("gps=${s.gps}")
-        appendLine("history=${s.history.size} points" + (s.history.lastOrNull()?.let { ", last=$it" } ?: ""))
-        appendLine("log=${s.log.size} lines")
+    /**
+     * A readable dump of the survey state for the debug bundle (history and spectrum counts summarised).
+     * Personal data is left out or hashed with [r]: no coordinates, altitudes or notes (finds and GPS are
+     * summarised), the detector serial, Bluetooth address and watch node ids are salted hashes, and the whole
+     * text goes through [DebugRedactor.text] as a safety net.
+     */
+    fun stateDump(s: SurveyState, r: DebugRedactor): String = r.text(
+        buildString {
+            appendLine("phase=${s.phase} target=${target(s.target, r)}")
+            appendLine("link=${s.link}")
+            appendLine("device=${s.device?.let { it.copy(serial = r.serial(it.serial)) }}")
+            appendLine("reading=${s.reading}")
+            appendLine("background=${s.background}")
+            appendLine("alarms=${s.alarms}")
+            appendLine("sessionDoseMicroSv=${s.sessionDoseMicroSv}")
+            appendLine("recording=${s.recording}")
+            appendLine("rock=${s.rock}")
+            appendLine("spectrum=${s.spectrum.copy(latest = null)} channels=${s.spectrum.latest?.counts?.size}")
+            val last = s.finds.last
+            appendLine(
+                "finds=count=${s.finds.count}" + (
+                    last?.let {
+                        ", last(id=${it.id}, wallMs=${it.wallMs}, peakDoseRateMicroSvH=${it.peakDoseRateMicroSvH}, peakCps=${it.peakCps}, " +
+                            "ratio=${it.ratio}, hasLocation=${it.lat != null && it.lon != null}, noteChars=${it.note.length})"
+                    } ?: ""
+                    ),
+            )
+            appendLine("audio=${s.audio}")
+            appendLine("watch=${s.watch.copy(nodes = s.watch.nodes.map(r::hash))}")
+            val g = s.gps
+            val fixAge = g.lastFix?.let { s.reading?.elapsedMs?.minus(it.elapsedMs) }
+            appendLine(
+                "gps=status=${g.status}, accuracyM=${g.accuracyM}, satellitesUsed=${g.satellitesUsed}, hasFix=${g.lastFix != null}, " +
+                    "fixAccuracyM=${g.lastFix?.accuracyM}, fixAgeVsReadingMs=$fixAge, backgroundCapable=${g.backgroundCapable}",
+            )
+            appendLine("history=${s.history.size} points" + (s.history.lastOrNull()?.let { ", last=$it" } ?: ""))
+            appendLine("log=${s.log.size} lines")
+        },
+    )
+
+    /** The connection target without its Bluetooth name/address (hashed). */
+    fun target(t: Target?, r: DebugRedactor): String = when (t) {
+        null -> "null"
+        is Target.Ble -> "Ble(address=MAC${r.hash(t.address)}, name=${r.text(t.name)})"
+        Target.Simulator -> "Simulator"
     }
 
     private const val FUTURE_SLACK_MS = 60_000L

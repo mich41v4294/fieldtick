@@ -62,7 +62,13 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
                 }
             }
             try {
-                val result = manager.runBackup(skipIfBusy = true)
+                // "Backup now" / after a session: the backup must contain the data as of the request, not an older
+                // resumed archive. Retries keep resuming an archive made after the request (no restart from 0).
+                val requestedAt = inputData.getLong(KEY_REQUESTED_AT, 0L).takeIf { it > 0 }
+                val result = manager.runBackup(
+                    skipIfBusy = true,
+                    freshSince = if (trigger != TRIGGER_PERIODIC) requestedAt ?: Long.MAX_VALUE else null,
+                )
                 result.fold(
                     onSuccess = { Result.success() },
                     onFailure = { e ->
@@ -90,6 +96,8 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val KEY_PROGRESS = "progress"
         const val KEY_PHASE = "phase"
         const val KEY_ERROR = "error"
+        /** Wall time the one-off backup was requested (fresh-data requirement). */
+        const val KEY_REQUESTED_AT = "requested_at"
         const val TRIGGER_PERIODIC = "periodic"
         const val TRIGGER_NOW = "now"
         const val TRIGGER_AFTER_SESSION = "after_session"

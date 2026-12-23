@@ -67,7 +67,11 @@ fun SettingsScreen(
             onBack = if (showBack) actions::onBack else null,
             modifier = modifier,
         ) {
-            if (state.backup.reminderDays != null) {
+            // A staged restore needs a decision first; while one waits, the "back up" reminder would only compete with it.
+            val restorePending = state.pendingRestore != app.fieldtick.settings.PendingRestoreUi.NONE
+            if (restorePending) {
+                block("pending_restore", topPadding = false) { PendingRestoreBanner(state, actions) }
+            } else if (state.backup.reminderDays != null) {
                 block("backup_reminder", topPadding = false) {
                     BackupReminderCard(state.backup) { actions.onNavigate(SettingsDestination.BACKUP) }
                 }

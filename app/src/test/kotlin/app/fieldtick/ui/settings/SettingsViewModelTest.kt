@@ -51,6 +51,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import app.fieldtick.data.backup.PendingRestoreStatus
+import app.fieldtick.settings.PendingRestoreUi
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -88,6 +90,7 @@ class SettingsViewModelTest {
         ping: suspend () -> Long? = { null },
         audition: FakeAudition = FakeAudition(),
         localBackup: FakeLocalBackup? = null,
+        pendingRestore: PendingRestorePort? = null,
         missing: Int = 0,
         saved: Target? = null,
         stopSurvey: () -> Unit = {},
@@ -114,6 +117,7 @@ class SettingsViewModelTest {
                 updateBackupPrefs = { t -> backupPrefs?.let { it.value = t(it.value) } },
                 hasBackupData = { hasData },
                 nowWallMs = { NOW },
+                pendingRestore = pendingRestore,
                 stopSurvey = stopSurvey,
                 missingPermissions = { missing },
                 savedTarget = { saved },
@@ -128,6 +132,52 @@ class SettingsViewModelTest {
     }
 
     private val SettingsViewModel.ui: SettingsUiState get() = state.value!!
+
+    private class FakePendingRestore(var status: PendingRestoreStatus = PendingRestoreStatus.NONE) : PendingRestorePort {
+        var confirmed = 0
+        var discarded = 0
+        var discardOk = true
+        override suspend fun status() = status
+        override suspend fun blockedByDataAt(): Long? = if (status == PendingRestoreStatus.BLOCKED) 1_766_500_000_000 else null
+        override suspend fun confirm(): Boolean { confirmed++; status = PendingRestoreStatus.PENDING; return true }
+        override suspend fun discard(): Boolean { discarded++; if (discardOk) status = PendingRestoreStatus.NONE; return discardOk }
+    }
+
+    // ---- staged restore ------------------------------------------------------------------------
+
+    @Test fun stagedRestoreShowsABannerUntilAppliedOrDiscarded() = runTest(dispatcher) {
+        val port = FakePendingRestore(PendingRestoreStatus.BLOCKED)
+        val vm = vm(destination = SettingsDestination.BACKUP, pendingRestore = port, localBackup = FakeLocalBackup())
+        assertThat(vm.ui.pendingRestore).isEqualTo(PendingRestoreUi.BLOCKED)
+        assertThat(vm.ui.pendingRestoreBlockedAtMs).isEqualTo(1_766_500_000_000)
+
+        // A new import stages a restore: dialog + banner. Dismissing the dialog keeps the banner (no silent "Later").
+        port.status = PendingRestoreStatus.PENDING
+        vm.importLocal(Uri.parse("content://x/backup.zip"))
+        assertThat(vm.restartPending.value).isTrue()
+        assertThat(vm.ui.pendingRestore).isEqualTo(PendingRestoreUi.PENDING)
+        vm.dismissRestart()
+        assertThat(vm.restartPending.value).isFalse()
+        assertThat(vm.ui.pendingRestore).isEqualTo(PendingRestoreUi.PENDING)
+
+        // "Restart now" records the confirmation right before the restart.
+        assertThat(vm.confirmPendingRestore()).isTrue()
+        assertThat(port.confirmed).isEqualTo(1)
+
+        // "Discard restore" removes it and says so.
+        vm.discardPendingRestore()
+        assertThat(port.discarded).isEqualTo(1)
+        assertThat(vm.ui.pendingRestore).isEqualTo(PendingRestoreUi.NONE)
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_restore_discarded)
+
+        // An interrupted apply can't be discarded: the user is told, the banner stays.
+        port.status = PendingRestoreStatus.PENDING
+        port.discardOk = false
+        vm.refreshPendingRestore()
+        vm.discardPendingRestore()
+        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_restore_busy)
+        assertThat(vm.ui.pendingRestore).isEqualTo(PendingRestoreUi.PENDING)
+    }
 
     // ---- settings ---------------------------------------------------------------------------
 

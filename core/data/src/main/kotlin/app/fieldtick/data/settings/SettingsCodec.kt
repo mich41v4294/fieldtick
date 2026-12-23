@@ -96,6 +96,8 @@ object SettingsCodec {
     // ---- Watch / Map / Sharing
     private val wHaptic = booleanPreferencesKey("watch.hapticGeiger")
     private val wRelayHz = intPreferencesKey("watch.relayHz")
+    private val wSpeaker = stringPreferencesKey("watch.speaker")
+    private val wSpeakerAt = longPreferencesKey("watch.speakerChangedAtMs")
     private val mStyle = stringPreferencesKey("map.style")
     private val mCell = intPreferencesKey("map.heatCellMeters")
     private val mTrack = booleanPreferencesKey("map.recordTrack")
@@ -161,6 +163,8 @@ object SettingsCodec {
             watch = WatchConfig(
                 hapticGeiger = p.get(wHaptic, dW.hapticGeiger),
                 relayHz = p.get(wRelayHz, dW.relayHz).coerceIn(1, 10),
+                speaker = p.enum(wSpeaker, dW.speaker),
+                speakerChangedAtMs = p.get(wSpeakerAt, dW.speakerChangedAtMs),
             ),
             map = MapConfig(
                 style = p.enum(mStyle, dM.style),
@@ -200,6 +204,7 @@ object SettingsCodec {
             p[dGlove] = gloveMode; p[dKeepOn] = keepScreenOn; p[dDynamic] = dynamicColor
         }
         p[wHaptic] = s.watch.hapticGeiger; p[wRelayHz] = s.watch.relayHz
+        p[wSpeaker] = s.watch.speaker.name; p[wSpeakerAt] = s.watch.speakerChangedAtMs
         p[mStyle] = s.map.style.name; p[mCell] = s.map.heatCellMeters; p[mTrack] = s.map.recordTrack
         p[sPrivate] = s.sharing.privateByDefault; p[sBlur] = s.sharing.blurMeters; p[sObserver] = s.sharing.observerName
     }

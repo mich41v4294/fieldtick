@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_ended_hint">Nové měření spustíte na telefonu</string>
+    <string name="action_ack_short">OK</string>
+    <string name="status_notifications_off">Oznámení vypnuta</string>
+    <string name="status_fsi_off">Alarmy přes celou obrazovku vypnuty</string>
+    <string name="status_tap_to_allow">Klepnutím povolíte</string>
+</resources>

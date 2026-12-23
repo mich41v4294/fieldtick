@@ -146,11 +146,12 @@ class DeviceSession(
 
     /**
      * Milliseconds within `[since, now]` during which polling was paused by bulk commands: successful
-     * ones, plus the ones still running (each capped at [BULK_MAX_MS]). Overlaps are counted once.
+     * ones, plus the ones still running — each capped at [BULK_MAX_MS], so a hung bulk read can hold off the
+     * no-data watchdogs for at most that long. Overlaps are counted once.
      */
     fun pausedMsSince(since: Long, now: Long = clock.elapsedMs()): Long = synchronized(bulkLock) {
         val iv = ArrayList<LongArray>(pauses.size + activeBulk.size)
-        pauses.forEach { iv += it }
+        pauses.forEach { p -> iv += longArrayOf(p[0], minOf(p[1], p[0] + BULK_MAX_MS)) }
         activeBulk.forEach { st -> iv += longArrayOf(st, minOf(now, st + BULK_MAX_MS)) }
         var total = 0L
         var curStart = Long.MIN_VALUE
@@ -454,7 +455,9 @@ class DeviceSession(
                     else -> Unit
                 }
             }
-            val fresh = samples.isNotEmpty()
+            // Only a usable count rate is fresh data. Records with a NaN/negative rate keep arriving from a wedged
+            // detector or a decoder mismatch: counting them would hold off NO_DATA and the forced reconnect.
+            val fresh = samples.any { it.cps.isFinite() && it.cps >= 0.0 }
             s.copy(
                 batteryPct = battery, temperatureC = temp, deviceDoseMicroSv = dose, charging = charging,
                 lastDataElapsed = if (fresh) nowElapsed else s.lastDataElapsed,
@@ -516,8 +519,11 @@ class DeviceSession(
         const val DIRECT_FAILURES_BEFORE_AUTOCONNECT = 2
         const val AUTOCONNECT_TIMEOUT_MS = 45_000L
         const val BT_OFF_RECHECK_MS = 30_000L
-        /** A bulk command never pauses the watchdog for longer than this. */
-        const val BULK_MAX_MS = 35_000L
+        /**
+         * A bulk command never pauses the watchdogs for longer than this (running or completed — capping only the
+         * running ones would let a slow read that finally succeeds retroactively un-raise a no-data alarm).
+         */
+        const val BULK_MAX_MS = 10_000L
         const val MAX_CAPTURES = 400
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
     }

@@ -88,6 +88,41 @@ class AuthStateStoreTest {
         assertThat(store(file).load()!!.refreshToken).isEqualTo("1//refresh-secret")
     }
 
+    @Test fun unrecoverableKeyIsPermanentWipesAndDropsTheKey() {
+        val file = File(tmp.root, "e.bin")
+        store(file).save(signedInState())
+        var keyDropped = 0
+        val lost = object : SecretCipher {
+            override fun encrypt(plain: ByteArray) = throw java.security.UnrecoverableKeyException("Failed to obtain information about key")
+            override fun decrypt(blob: ByteArray) = throw java.security.UnrecoverableKeyException("Failed to obtain information about key")
+        }
+        org.junit.Assert.assertThrows(CredentialsLostException::class.java) { AuthStateStore(file, lost, onKeyLost = { keyDropped++ }).load() }
+        assertThat(file.exists()).isFalse()
+        assertThat(keyDropped).isEqualTo(1)
+        // Also when the Keystore wraps it (ProviderException → UnrecoverableKeyException).
+        store(file).save(signedInState())
+        val wrapped = object : SecretCipher {
+            override fun encrypt(plain: ByteArray) = throw java.security.ProviderException(java.security.UnrecoverableKeyException("gone"))
+            override fun decrypt(blob: ByteArray) = throw java.security.ProviderException(java.security.UnrecoverableKeyException("gone"))
+        }
+        org.junit.Assert.assertThrows(CredentialsLostException::class.java) { AuthStateStore(file, wrapped).load() }
+        assertThat(file.exists()).isFalse()
+    }
+
+    @Test fun lostKeyOnSaveIsReplacedSoSignInWorksAgain() {
+        val file = File(tmp.root, "f.bin")
+        var lost = true
+        var dropped = 0
+        val cipher = object : SecretCipher {
+            val inner = AesGcmCipher({ key })
+            override fun encrypt(plain: ByteArray) = if (lost) throw java.security.UnrecoverableKeyException("gone") else inner.encrypt(plain)
+            override fun decrypt(blob: ByteArray) = inner.decrypt(blob)
+        }
+        AuthStateStore(file, cipher, onKeyLost = { dropped++; lost = false }).save(signedInState())
+        assertThat(dropped).isEqualTo(1)
+        assertThat(store(file).load()!!.refreshToken).isEqualTo("1//refresh-secret")
+    }
+
     @Test fun clearDeletes() {
         val s = store()
         s.save(signedInState())

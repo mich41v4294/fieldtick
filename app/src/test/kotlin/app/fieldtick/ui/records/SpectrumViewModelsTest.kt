@@ -8,6 +8,7 @@ import app.fieldtick.spectrum.SpectrumMode
 import app.fieldtick.spectrum.SpectrumSource
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -81,6 +82,23 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         settle()
         assertThat(device.reads).isEqualTo(2)
         assertThat(vm.state.value.live).isFalse()
+        vm.setVisible(false)
+    }
+
+    /** Regression: the hint card collapsed on every refresh (and the screen's scroll jumped) while re-analysing. */
+    @Test fun previousAnalysisStaysVisibleWhileTheNextVersionIsAnalysed() = test {
+        device.connect()
+        val vm = vm()
+        val seen = mutableListOf<app.fieldtick.spectrum.SpectrumUiState>()
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { seen += it } }
+        vm.setVisible(true)
+        settle()
+        assertThat(vm.state.value.analysis!!.basedOnVersion).isEqualTo(1)
+        seen.clear()
+        advanceTimeBy(10_001)
+        settle()
+        assertThat(vm.state.value.analysis!!.basedOnVersion).isEqualTo(2)
+        assertThat(seen.filter { it.spectrum != null && it.analysis == null }).isEmpty()
         vm.setVisible(false)
     }
 

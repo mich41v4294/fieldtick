@@ -40,7 +40,16 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
         set(v) = sp.edit { if (v == null) remove(K_FOLDER) else putString(K_FOLDER, v) }
 
     /** An interrupted upload that the next run resumes instead of building a new archive. */
-    data class PendingUpload(val path: String, val sessionUrl: String?, val size: Long, val md5: String, val startedAt: Long, val propsJson: String)
+    data class PendingUpload(
+        val path: String,
+        val sessionUrl: String?,
+        val size: Long,
+        val md5: String,
+        val startedAt: Long,
+        val propsJson: String,
+        /** Folder the upload session targets (null = unknown: never resumed). */
+        val folderId: String? = null,
+    )
 
     var pendingUpload: PendingUpload?
         get() {
@@ -49,6 +58,7 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
                 path, sp.getString(K_PENDING_URL, null), sp.getLong(K_PENDING_SIZE, -1),
                 sp.getString(K_PENDING_MD5, null) ?: return null, sp.getLong(K_PENDING_AT, 0),
                 sp.getString(K_PENDING_PROPS, null) ?: "{}",
+                sp.getString(K_PENDING_FOLDER, null),
             )
         }
         set(v) = sp.edit {
@@ -61,6 +71,7 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
                 putString(K_PENDING_MD5, v.md5)
                 putLong(K_PENDING_AT, v.startedAt)
                 putString(K_PENDING_PROPS, v.propsJson)
+                if (v.folderId == null) remove(K_PENDING_FOLDER) else putString(K_PENDING_FOLDER, v.folderId)
             }
         }
 
@@ -89,6 +100,7 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
         private const val K_PENDING_MD5 = "pending_md5"
         private const val K_PENDING_AT = "pending_at"
         private const val K_PENDING_PROPS = "pending_props"
-        private val PENDING_KEYS = listOf(K_PENDING_PATH, K_PENDING_URL, K_PENDING_SIZE, K_PENDING_MD5, K_PENDING_AT, K_PENDING_PROPS)
+        private const val K_PENDING_FOLDER = "pending_folder"
+        private val PENDING_KEYS = listOf(K_PENDING_PATH, K_PENDING_URL, K_PENDING_SIZE, K_PENDING_MD5, K_PENDING_AT, K_PENDING_PROPS, K_PENDING_FOLDER)
     }
 }

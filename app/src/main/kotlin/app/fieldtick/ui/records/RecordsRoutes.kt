@@ -42,7 +42,9 @@ import app.fieldtick.spectrum.SpectrumActions
 import app.fieldtick.spectrum.SpectrumListActions
 import app.fieldtick.spectrum.SpectrumListScreen
 import app.fieldtick.spectrum.SpectrumScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -84,7 +86,12 @@ fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpen
 }
 
 @Composable
-fun SessionDetailRoute(sessionId: Long, onBack: () -> Unit, onOpenFind: (Long) -> Unit) {
+fun SessionDetailRoute(
+    sessionId: Long,
+    onBack: () -> Unit,
+    onOpenFind: (Long) -> Unit,
+    onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
+) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-session-$sessionId") {
         SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers)
@@ -107,7 +114,12 @@ fun SessionDetailRoute(sessionId: Long, onBack: () -> Unit, onOpenFind: (Long) -
             state = state,
             actions = actions,
             mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
-                { m -> RecordsMapPreview(settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, m) }
+                { m ->
+                    val c = app.fieldtick.map.GeoBounds.of(map.track.map { app.fieldtick.map.LatLon(it.lat, it.lon) })?.center
+                    app.fieldtick.ui.map.WithCommunityNearby(c?.lat, c?.lon, onShowCommunityNearby, m) { pm ->
+                        RecordsMapPreview(settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, pm)
+                    }
+                }
             } else {
                 null
             },
@@ -149,6 +161,7 @@ fun FindDetailRoute(
     onOpenSession: (Long) -> Unit,
     onOpenSpectrum: (Long) -> Unit,
     onNavigateTo: (lat: Double, lon: Double, name: String) -> Unit,
+    onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
 ) {
     val deps = rememberRecordsDeps()
     val appContext = LocalContext.current.applicationContext
@@ -196,14 +209,19 @@ fun FindDetailRoute(
             }
 
             override fun onTakePhoto() {
-                val file = runCatching { deps.files.newPhotoFile("find") }.getOrNull() ?: return
-                pendingPhoto = file.absolutePath
-                try {
-                    takePicture.launch(deps.files.uriFor(file))
-                } catch (e: ActivityNotFoundException) {
-                    file.delete()
-                    pendingPhoto = null
-                    scope.launch { snackbar.showSnackbar(noCamera) }
+                scope.launch {
+                    // File creation (mkdirs) and the FileProvider URI (canonical paths) touch the disk: not on main.
+                    val (file, uri) = withContext(Dispatchers.IO) {
+                        runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
+                    } ?: return@launch
+                    pendingPhoto = file.absolutePath
+                    try {
+                        takePicture.launch(uri)
+                    } catch (e: ActivityNotFoundException) {
+                        withContext(Dispatchers.IO) { file.delete() }
+                        pendingPhoto = null
+                        snackbar.showSnackbar(noCamera)
+                    }
                 }
             }
 
@@ -223,10 +241,12 @@ fun FindDetailRoute(
             actions = actions,
             mapSlot = mapFind?.let { f ->
                 { m ->
-                    RecordsMapPreview(
-                        settings.map.style, emptyList(), emptyList(), listOf(f),
-                        app.fieldtick.map.DoseColorScale(alarm = settings.alarm), mapDescription, m,
-                    )
+                    app.fieldtick.ui.map.WithCommunityNearby(f.lat, f.lon, onShowCommunityNearby, m) { pm ->
+                        RecordsMapPreview(
+                            settings.map.style, emptyList(), emptyList(), listOf(f),
+                            app.fieldtick.map.DoseColorScale(alarm = settings.alarm), mapDescription, pm,
+                        )
+                    }
                 }
             },
         )

@@ -40,6 +40,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 
+    // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
+    testImplementation(project(":tools:screenshot-kit"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)

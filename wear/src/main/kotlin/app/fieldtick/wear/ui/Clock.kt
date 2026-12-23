@@ -2,12 +2,17 @@ package app.fieldtick.wear.ui
 
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.TimeSource
 import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.material3.TimeTextDefaults
 import androidx.wear.compose.material3.timeTextCurvedText
+
+/** Overrides the clock of [WatchTimeText] (screenshots pin it); null = the system time. */
+internal val LocalWatchTimeSource = staticCompositionLocalOf<TimeSource?> { null }
 
 /**
  * The small curved clock at the top of every watch screen (LIVE, ACTIONS, STATUS, alarm; ambient too), so the
@@ -19,10 +24,11 @@ import androidx.wear.compose.material3.timeTextCurvedText
 fun WatchTimeText(color: Color = Color.Unspecified) {
     val (dx, dy) = burnInShift(LocalAmbient.current)
     val modifier = Modifier.offset(x = dx.dp, y = dy.dp)
+    val source = LocalWatchTimeSource.current ?: TimeTextDefaults.rememberTimeSource(TimeTextDefaults.timeFormat())
     if (color == Color.Unspecified) {
-        TimeText(modifier = modifier)
+        TimeText(modifier = modifier, timeSource = source)
     } else {
         val style = TimeTextDefaults.timeTextStyle(color = color)
-        TimeText(modifier = modifier) { time -> timeTextCurvedText(time, style) }
+        TimeText(modifier = modifier, timeSource = source) { time -> timeTextCurvedText(time, style) }
     }
 }

@@ -41,6 +41,7 @@ between a number and its unit. It does not check wording, so check new strings a
 | live time / dead time | živá doba / mrtvá doba | živý čas / mŕtvy čas | |
 | spectrum / spectra | spektrum / spektra | spektrum / spektrá | |
 | spectral line | čára | čiara | Not "linie". |
+| peak (highest value; spectrum peak / photopeak; peak search) | špička / maximum (value), pík (spectrum) | vrchol (vrcholy, vrcholu; "Vrchol µSv/h", "Vynulovať vrchol", "vrcholová hodnota") | Slovak: user decision, one term for every meaning. Not "špička", "maximum" or "pík". |
 | isotope hint | odhad izotopů | odhad izotopov | |
 | uranium / thorium series | uranová / thoriová řada | uránový / tóriový rad | |
 | detector | detektor | detektor | |

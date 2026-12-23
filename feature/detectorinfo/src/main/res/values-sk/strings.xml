@@ -124,7 +124,7 @@
     <string name="dinfo_return_restore_calibration">Obnoviť kalibráciu…</string>
     <string name="dinfo_return_done">Hotovo</string>
     <string name="dinfo_return_calibration_q">Obnoviť energetickú kalibráciu?</string>
-    <string name="dinfo_return_calibration_text">Prepíše energetickú kalibráciu detektora hodnotami uloženými pred aktualizáciou. Urobte to len vtedy, keď ju aktualizácia vynulovala: zlá kalibrácia posunie všetky píky v spektre. Zápis sa spätne prečíta a overí.</string>
+    <string name="dinfo_return_calibration_text">Prepíše energetickú kalibráciu detektora hodnotami uloženými pred aktualizáciou. Urobte to len vtedy, keď ju aktualizácia vynulovala: zlá kalibrácia posunie všetky vrcholy v spektre. Zápis sa spätne prečíta a overí.</string>
     <string name="dinfo_return_calibration_confirm">Obnoviť kalibráciu</string>
     <string name="dinfo_return_check">Hotovo v aplikácii výrobcu: pripojiť a porovnať</string>
 </resources>

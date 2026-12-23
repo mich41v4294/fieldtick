@@ -156,3 +156,10 @@ class WatchScreenshotSmallTest : WatchScreenshotTest("192dp")
 
 @Config(sdk = [35], qualifiers = "w225dp-h225dp-round-xhdpi")
 class WatchScreenshotLargeTest : WatchScreenshotTest("225dp")
+
+/** Slovak (longest words, e.g. "NEBEZPEČENSTVO") on the small round watch: check nothing is cut off. */
+@Config(sdk = [35], qualifiers = "sk-w192dp-h192dp-round-xhdpi")
+class WatchScreenshotSmallSkTest : WatchScreenshotTest("192dp-sk")
+
+@Config(sdk = [35], qualifiers = "cs-w192dp-h192dp-round-xhdpi")
+class WatchScreenshotSmallCsTest : WatchScreenshotTest("192dp-cs")

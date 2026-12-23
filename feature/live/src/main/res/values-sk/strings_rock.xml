@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="rw_title">Štandardné meranie kameňa</string>
+    <string name="rw_title">Meranie kameňa</string>
     <string name="rw_protocol">FieldTick Rock Protocol v1</string>
     <string name="rw_help">Ako merať</string>
     <string name="rw_back">Späť</string>
@@ -43,8 +43,8 @@
     <string name="rw_search_title">Nájdite najaktívnejšie miesto</string>
     <string name="rw_search_body">Pomaly prechádzajte nad kameňom vo vrecku, značkou senzora ku kameňu. Riaďte sa cvakaním a pruhom.</string>
     <string name="rw_search_outcrop_body">Prechádzajte detektorom po skale a vyberte najaktívnejšie rovné miesto.</string>
-    <string name="rw_search_peak">Maximum %1$s\u00A0cps</string>
-    <string name="rw_search_reset_peak">Vynulovať maximum</string>
+    <string name="rw_search_peak">Vrchol %1$s\u00A0cps</string>
+    <string name="rw_search_reset_peak">Vynulovať vrchol</string>
     <string name="rw_search_place">Pritlačte značku senzora na najaktívnejšie miesto a ničím nehýbte.</string>
     <string name="rw_start_counting">Začať merať</string>
 

@@ -33,7 +33,7 @@
 
     <!-- Units / stat labels -->
     <string name="st_max">Max</string>
-    <string name="st_peak">Špička</string>
+    <string name="st_peak">Vrchol</string>
     <string name="st_dose">Dávka</string>
     <string name="st_distance">Vzdialenosť</string>
     <string name="st_duration">Trvanie</string>
@@ -135,7 +135,7 @@
     <!-- Finds leaderboard -->
     <string name="st_finds_leaderboard">Nálezy</string>
     <string name="st_sort_newest">Najnovšie</string>
-    <string name="st_sort_peak">Špička µSv/h</string>
+    <string name="st_sort_peak">Vrchol µSv/h</string>
     <string name="st_sort_ratio">× pozadie</string>
     <string name="st_sort_score">Skóre kameňa</string>
     <string name="st_compare">Porovnať</string>
@@ -160,13 +160,13 @@
     <string name="st_cmp_indistinguishable">Nedá sa rozhodnúť</string>
     <string name="st_cmp_diff_sigma">Rozdiel %1$s\u00A0µSv/h, t. j. %2$s (treba viac ako %3$s)</string>
     <string name="st_cmp_diff_within">Rozdiel %1$s\u00A0µSv/h je v rozmedzí %2$s štatistického šumu. Merajte dlhšie, aby ste ich rozlíšili.</string>
-    <string name="st_cmp_peak_basis">Založené na jednotlivých špičkových hodnotách bez neistoty. Pre štatistický verdikt zmerajte oba kamene.</string>
+    <string name="st_cmp_peak_basis">Založené na jednotlivých vrcholových hodnotách bez neistoty. Pre štatistický verdikt zmerajte oba kamene.</string>
     <string name="st_cmp_peak_higher">%1$s ukazuje viac</string>
     <string name="st_cmp_equal">Oba ukazujú rovnako</string>
     <string name="st_cmp_factor">%1$s× silnejší</string>
     <string name="st_cmp_net">Netto pri kontakte</string>
     <string name="st_cmp_ratio">× pozadie</string>
-    <string name="st_cmp_peak">Špička</string>
+    <string name="st_cmp_peak">Vrchol</string>
     <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps na µSv/h</string>
     <string name="st_cmp_fair_title">Férovo naprieč detektormi</string>
     <string name="st_cmp_fair_body">Nálezy sa porovnávajú v µSv/h a v násobkoch miestneho pozadia, nikdy v surových cps: RC-110 na rovnakom mieste napočíta asi 2,5× viac ako RC-103. Neistoty vychádzajú zo štatistiky početností a medzi rôznymi modelmi detektorov navyše z 15\u00A0%% neistoty kalibrácie; „aktívnejší“ vyžaduje aspoň %1$s.</string>
@@ -183,8 +183,8 @@
     <string name="st_no_photos">Zatiaľ bez fotky. Z fotky kameňa vznikne karta na zdieľanie.</string>
     <string name="st_edit_find">Upraviť nález</string>
     <string name="st_values">Hodnoty</string>
-    <string name="st_peak_dose_rate">Špičkový dávkový príkon</string>
-    <string name="st_peak_cps">Špičková početnosť</string>
+    <string name="st_peak_dose_rate">Vrchol dávkového príkonu</string>
+    <string name="st_peak_cps">Vrchol početnosti</string>
     <string name="st_ratio">× pozadie</string>
     <string name="st_rock_title">Meranie kameňa</string>
     <string name="st_rock_net">Netto pri kontakte</string>

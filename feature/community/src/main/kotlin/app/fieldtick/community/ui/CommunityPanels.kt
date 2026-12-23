@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -91,9 +92,9 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                 Text(
                     when {
                         range.start <= 0f && range.endInclusive >= 1f -> stringResource(R.string.cm_filter_dose_any)
-                        range.endInclusive >= 1f -> "≥ ${CommunityFormat.dose(lo)} µSv/h"
-                        range.start <= 0f -> "≤ ${CommunityFormat.dose(hi)} µSv/h"
-                        else -> "${CommunityFormat.dose(lo)} – ${CommunityFormat.dose(hi)} µSv/h"
+                        range.endInclusive >= 1f -> "≥\u00A0${CommunityFormat.dose(lo)}\u00A0µSv/h"
+                        range.start <= 0f -> "≤\u00A0${CommunityFormat.dose(hi)}\u00A0µSv/h"
+                        else -> "${CommunityFormat.dose(lo)} – ${CommunityFormat.dose(hi)}\u00A0µSv/h"
                     },
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
@@ -113,11 +114,13 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                 },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((label, v) in listOf("≥ 0.3" to 0.3, "≥ 1" to 1.0, "≥ 5" to 5.0)) {
+                for (v in listOf(0.3, 1.0, 5.0)) {
+                    // Locale decimal separator: "≥ 0,3 µSv/h" in cs/sk.
+                    val label = "≥\u00A0" + java.text.NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).format(v)
                     FilterChip(
                         selected = f.minMicroSvH == v && f.maxMicroSvH >= CommunityFilter.DOSE_SLIDER_MAX,
                         onClick = { actions.onFilter(id, f.copy(minMicroSvH = v, maxMicroSvH = CommunityFilter.DOSE_SLIDER_MAX)) },
-                        label = { Text("$label µSv/h") },
+                        label = { Text("$label\u00A0µSv/h") },
                     )
                 }
             }

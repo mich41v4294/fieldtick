@@ -13,8 +13,8 @@
     <string name="surf_no_session">Neměří se</string>
     <string name="surf_detector_offline">Detektor odpojen</string>
     <string name="surf_session_ended">Měření ukončeno</string>
-    <string name="surf_dose_long">Měření %1$s · detektor %2$s</string>
-    <string name="surf_dose_long_session">Měření %1$s</string>
+    <string name="surf_dose_long">Dávka %1$s · detektor %2$s</string>
+    <string name="surf_dose_long_session">Dávka %1$s</string>
     <string name="surf_dose_long_detector">Detektor %1$s</string>
     <string name="surf_dose_alarm_at">Alarm při %1$s</string>
     <string name="surf_ratio_background">%1$s pozadí</string>
@@ -28,7 +28,7 @@
     <string name="tile_ended_at">Měření ukončeno %1$s</string>
     <string name="tile_no_session">Neměří se</string>
     <string name="tile_start_hint">Spusťte měření ve FieldTicku na telefonu</string>
-    <string name="tile_session">Měření</string>
+    <string name="tile_session">Dávka</string>
     <string name="tile_detector">Detektor</string>
     <string name="tile_open_app">Otevřít FieldTick</string>
     <string name="tile_find_marked">Nález označen</string>

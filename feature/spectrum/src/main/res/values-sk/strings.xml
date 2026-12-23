@@ -34,7 +34,7 @@
     <string name="sp_remove_compare">Odobrať porovnávané spektrum</string>
     <string name="sp_reset_zoom">Zrušiť priblíženie</string>
     <string name="sp_chip_log">Log</string>
-    <string name="sp_chip_peaks">Píky</string>
+    <string name="sp_chip_peaks">Vrcholy</string>
     <string name="sp_chip_bkg">Poz.</string>
     <string name="sp_chip_minus_bkg">− Poz.</string>
     <string name="sp_chip_compare">Porovnanie</string>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -353,12 +354,16 @@ private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Col
             shape = CircleShape,
             color = content,
             contentColor = if (content.luminanceIsDark()) Color.White else Color.Black,
-            modifier = Modifier.padding(top = 8.dp),
+            // One line, even when the translation is longer than "HOTSPOT" (cs/sk "ANOMÁLIE"): the pill may
+            // overhang the hero shape rather than wrap.
+            modifier = Modifier.padding(top = 8.dp).wrapContentWidth(unbounded = true),
         ) {
             Text(
-                stringResource(R.string.live_hotspot) + (r.sigma?.let { " " + LiveFormat.sigma(it) } ?: ""),
+                stringResource(R.string.live_hotspot) + (r.sigma?.let { "\u00A0" + LiveFormat.sigma(it) } ?: ""),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }

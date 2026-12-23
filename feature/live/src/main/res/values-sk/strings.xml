@@ -128,7 +128,7 @@
     <string name="live_log">Log</string>
     <string name="live_chart_bg">poz.</string>
     <string name="live_chart_empty">V tomto rozsahu zatiaľ nie sú žiadne merania</string>
-    <string name="live_chart_desc">Graf – %1$s, posledných %2$s. Aktuálne %3$s, maximum %4$s.</string>
+    <string name="live_chart_desc">Graf – %1$s, posledných %2$s. Aktuálne %3$s, vrchol %4$s.</string>
     <string name="live_chart_now">teraz</string>
     <string name="live_ago">pred %1$s</string>
 

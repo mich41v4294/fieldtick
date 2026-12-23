@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.AlarmLevel
@@ -93,8 +94,8 @@ internal fun LiveCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StatusRow(state: LiveUiState, modifier: Modifier = Modifier) {
-    // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
-    if (LocalDensity.current.fontScale <= 1.3f) {
+    // One line on normal font sizes (switching to short device name); wraps at large fonts (≥ 1.3×).
+    if (LocalDensity.current.fontScale < 1.3f) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { LinkPill(state.link) }
             Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state) }
@@ -172,8 +173,10 @@ private fun StatusIcons(state: LiveUiState) {
 
 @Composable
 private fun LinkPill(link: LinkUiState) {
+    val fullName = link.deviceName ?: stringResource(R.string.live_status_connected)
+    val shortName = link.deviceShortName?.takeIf { link.state == LinkState.CONNECTED && it != fullName }
     val (icon, label, tone) = when (link.state) {
-        LinkState.CONNECTED -> Triple(Icons.Rounded.Sensors, link.deviceName ?: stringResource(R.string.live_status_connected), AlarmLevel.NONE)
+        LinkState.CONNECTED -> Triple(Icons.Rounded.Sensors, fullName, AlarmLevel.NONE)
         LinkState.SCANNING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_scanning), null)
         LinkState.CONNECTING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_connecting), null)
         LinkState.RECONNECTING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_reconnecting), AlarmLevel.CONNECTION_LOST)
@@ -183,6 +186,8 @@ private fun LinkPill(link: LinkUiState) {
     val palette = tone?.let { levelPalette(it) }
     val loud = tone == AlarmLevel.CONNECTION_LOST
     val desc = stringResource(R.string.live_status_link, label)
+    val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
     Surface(
         shape = CircleShape,
         color = when {
@@ -199,19 +204,37 @@ private fun LinkPill(link: LinkUiState) {
         modifier = Modifier.clearAndSetSemantics { contentDescription = desc },
     ) {
         Row(
-            Modifier.padding(start = 10.dp, end = 14.dp).heightIn(min = 36.dp),
+            Modifier.padding(start = 8.dp, end = 10.dp).heightIn(min = 36.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(icon, null, Modifier.size(18.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            if (shortName != null) {
+                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                    val modelOnly = shortName.substringBefore('\u00A0').trim().takeIf { it.isNotEmpty() && it != shortName }
+                    val chosen = when {
+                        !constraints.hasBoundedWidth -> label
+                        measurer.measure(label, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth -> label
+                        measurer.measure(shortName, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth -> shortName
+                        modelOnly != null -> modelOnly
+                        else -> shortName
+                    }
+                    Text(
+                        chosen,
+                        style = textStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Text(
+                    label,
+                    style = textStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
     }
 }
@@ -228,7 +251,7 @@ private fun StatusChip(
         Modifier
             .heightIn(min = 36.dp)
             .clearAndSetSemantics { contentDescription = description }
-            .padding(horizontal = 3.dp),
+            .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

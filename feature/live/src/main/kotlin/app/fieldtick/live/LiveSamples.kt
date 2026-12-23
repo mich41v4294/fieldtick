@@ -1,5 +1,6 @@
 package app.fieldtick.live
 
+import android.content.res.Resources
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.LinkState
@@ -12,6 +13,9 @@ import kotlin.random.Random
  * Deterministic sample states for previews and screenshot tests. RC-110 numbers: background
  * ≈ 18 cps ≈ 0.12 µSv/h (≈ 77 cps per µSv/h at Cs-137 – the dose figure uses ~150 cps/µSv/h at
  * natural-background energies, close to what the device reports).
+ *
+ * States that carry texts (alarm banners, rock rank, simulator name) take [Resources], so the fixtures
+ * are localised like the real screen (`strings_samples.xml` mirrors what the app shows for those alarms).
  */
 object LiveSamples {
     const val NOW = 1_766_500_000_000L // fixed wall clock for screenshots
@@ -86,7 +90,7 @@ object LiveSamples {
         display: DisplayConfig = DisplayConfig(),
     ) = LiveUiState(
         nowWallMs = NOW,
-        link = LinkUiState(LinkState.CONNECTED, deviceName = "RC-110 · 001234", lastDataWallMs = NOW),
+        link = LinkUiState(LinkState.CONNECTED, deviceName = "RC-110 · 001234", deviceShortName = LiveFormat.shortDeviceName("RC-110", "001234"), lastDataWallMs = NOW),
         reading = reading(cps, trend, hotspot),
         level = level,
         background = BackgroundUiState(BackgroundPhase.SET, BG_CPS, BG_CPS / CPS_PER_USVH, capturedWallMs = NOW - 14 * 60_000),
@@ -108,24 +112,50 @@ object LiveSamples {
 
     fun calm(display: DisplayConfig = DisplayConfig()) = base(cps = 19.4, level = AlarmLevel.NONE, display = display)
 
-    fun notice(display: DisplayConfig = DisplayConfig()) = base(
+    private fun Resources.locale() = configuration.locales[0] ?: java.util.Locale.getDefault()
+
+    private fun hotspotState(display: DisplayConfig) = base(
         cps = 74.0, level = AlarmLevel.NOTICE, trend = Trend.RISING, hotspot = true, peakCps = 58.0, display = display,
-    ).let { s ->
+    )
+
+    fun notice(res: Resources, display: DisplayConfig = DisplayConfig()) = hotspotState(display).let { s ->
+        val sigma = LiveFormat.sigma(s.reading!!.sigma!!, res.locale())
         s.copy(
             alarms = AlarmsUiState(
-                listOf(AlarmUi("hotspot", AlarmLevel.NOTICE, "Hotspot: 4× background", "Significance +12σ. Slow down and sweep.", NOW - 4_000)),
+                listOf(
+                    AlarmUi(
+                        "HOTSPOT", AlarmLevel.NOTICE, res.getString(R.string.live_sample_alarm_hotspot),
+                        res.getString(R.string.live_sample_detail_sigma, sigma), NOW - 4_000,
+                    ),
+                ),
             ),
         )
     }
 
-    fun danger(display: DisplayConfig = DisplayConfig()) = base(
+    private fun doseAlarm(res: Resources, s: LiveUiState, level: AlarmLevel, limit: Double, title: Int, since: Long): AlarmUi {
+        val unit = s.display.doseRateUnit
+        val l = res.locale()
+        return AlarmUi(
+            "DOSE_RATE", level, res.getString(title),
+            res.getString(
+                R.string.live_sample_detail_dose_rate,
+                LiveFormat.doseRate(s.reading!!.doseRateMicroSvH, unit, l), LiveFormat.doseRate(limit, unit, l), unit.label,
+            ),
+            since,
+        )
+    }
+
+    fun danger(res: Resources, display: DisplayConfig = DisplayConfig()) = base(
         cps = 2_280.0, level = AlarmLevel.WARNING, trend = Trend.RISING, hotspot = true, peakCps = 2_200.0, display = display,
     ).let { s ->
         s.copy(
             alarms = AlarmsUiState(
                 listOf(
-                    AlarmUi("dose", AlarmLevel.WARNING, "Dose rate above 10 µSv/h", "Step back. Peak 15.6 µSv/h.", NOW - 9_000),
-                    AlarmUi("ratio", AlarmLevel.WARNING, "Hot: 127× background", null, NOW - 12_000),
+                    doseAlarm(res, s, AlarmLevel.WARNING, 10.0, R.string.live_sample_alarm_dose_rate_warning, NOW - 9_000),
+                    AlarmUi(
+                        "RELATIVE", AlarmLevel.WARNING, res.getString(R.string.live_sample_alarm_relative_hot),
+                        res.getString(R.string.live_sample_detail_ratio, LiveFormat.ratio(s.reading!!.ratio!!, res.locale())), NOW - 12_000,
+                    ),
                 ),
             ),
             chart = s.chart.copy(logScale = true),
@@ -133,24 +163,29 @@ object LiveSamples {
     }
 
     /** True DANGER: above the 100 µSv/h rung (e.g. right on top of a rich uraninite specimen). */
-    fun extreme(display: DisplayConfig = DisplayConfig()) = base(
+    fun extreme(res: Resources, display: DisplayConfig = DisplayConfig()) = base(
         cps = 19_800.0, level = AlarmLevel.DANGER, trend = Trend.RISING, hotspot = true, peakCps = 19_000.0, display = display,
     ).let { s ->
         s.copy(
-            alarms = AlarmsUiState(
-                listOf(AlarmUi("dose100", AlarmLevel.DANGER, "Dose rate above 100 µSv/h", "Leave the area now.", NOW - 3_000)),
-            ),
+            alarms = AlarmsUiState(listOf(doseAlarm(res, s, AlarmLevel.DANGER, 100.0, R.string.live_sample_alarm_dose_rate_danger, NOW - 3_000))),
             chart = s.chart.copy(logScale = true),
         )
     }
 
-    fun connectionLost(display: DisplayConfig = DisplayConfig()) = calm(display).let { s ->
+    fun connectionLost(res: Resources, display: DisplayConfig = DisplayConfig()) = calm(display).let { s ->
         val last = NOW - 23_000
         s.copy(
             link = s.link.copy(state = LinkState.NO_DATA, lastDataWallMs = last),
             level = AlarmLevel.CONNECTION_LOST,
             reading = s.reading!!.copy(wallMs = last),
-            alarms = AlarmsUiState(listOf(AlarmUi("nodata", AlarmLevel.CONNECTION_LOST, "No data for 23 s", "Detector may have fallen off the stick.", last))),
+            alarms = AlarmsUiState(
+                listOf(
+                    AlarmUi(
+                        "CONNECTION", AlarmLevel.CONNECTION_LOST, res.getString(R.string.live_sample_alarm_connection_lost),
+                        res.getString(R.string.live_sample_detail_no_data, 23), last,
+                    ),
+                ),
+            ),
             findDetector = FindDetectorUiState(last, 49.19532, 16.60831, 6f, distanceM = 35.0, locatorAvailable = false),
             chart = s.chart.copy(history = history(peakCps = 20.0).filter { it.wallMs <= last }),
         )
@@ -185,15 +220,15 @@ object LiveSamples {
         )
     }
 
-    fun rockMeasuring(display: DisplayConfig = DisplayConfig()) = notice(display).copy(
+    fun rockMeasuring(display: DisplayConfig = DisplayConfig()) = hotspotState(display).copy(
         rock = RockUiState(RockPhase.MEASURING, elapsedMs = 23_000, progress = 0.58f, netCps = 412.0, netCpsSigma = 21.0, ratio = 23.9, doseRateMicroSvH = 2.86),
         alarms = AlarmsUiState(),
     )
 
-    fun rockResult(display: DisplayConfig = DisplayConfig()) = notice(display).copy(
+    fun rockResult(res: Resources, display: DisplayConfig = DisplayConfig()) = hotspotState(display).copy(
         rock = RockUiState(
             RockPhase.RESULT, elapsedMs = 64_000, progress = 1f, netCps = 418.6, netCpsSigma = 9.8, ratio = 24.3,
-            doseRateMicroSvH = 2.91, rankText = "2nd most active of 14 finds",
+            doseRateMicroSvH = 2.91, rankText = res.getString(R.string.live_sample_rock_rank, 2, 14),
         ),
         alarms = AlarmsUiState(),
     )
@@ -207,5 +242,7 @@ object LiveSamples {
 
     fun disconnected() = LiveUiState(nowWallMs = NOW, reduceMotion = true)
 
-    fun simulator() = calm().let { it.copy(link = it.link.copy(simulator = true, deviceName = "Simulator")) }
+    fun simulator(res: Resources) = calm().let {
+        it.copy(link = it.link.copy(simulator = true, deviceName = res.getString(R.string.live_sample_simulator), deviceShortName = null))
+    }
 }

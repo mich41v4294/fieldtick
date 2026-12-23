@@ -14,7 +14,7 @@
     <string name="live_not_connected">Nepripojené</string>
     <string name="live_connect">Pripojiť detektor</string>
     <string name="live_simulator">SIMULÁTOR</string>
-    <string name="live_hotspot">HORÚCE MIESTO</string>
+    <string name="live_hotspot">ANOMÁLIA</string>
     <string name="live_trend_rising">rastie</string>
     <string name="live_trend_falling">klesá</string>
     <string name="live_trend_steady">stabilné</string>

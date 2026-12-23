@@ -109,6 +109,14 @@ class LiveFormatTest {
         assertThat(LiveFormat.distance(999.7, L)).isEqualTo("1.0 km")
         assertThat(LiveFormat.distance(9_960.0, L)).isEqualTo("10 km")
     }
+
+    @Test fun shortDeviceNameKeepsModelAndSerialTail() {
+        assertThat(LiveFormat.shortDeviceName("RC-110", "001234")).isEqualTo("RC-110\u00A0…234")
+        assertThat(LiveFormat.shortDeviceName("RC-110", "RC-110-009876")).isEqualTo("RC-110\u00A0…876")
+        assertThat(LiveFormat.shortDeviceName("RC-102", "42")).isEqualTo("RC-102\u00A0…42")
+        assertThat(LiveFormat.shortDeviceName("RC-110", "---")).isEqualTo("RC-110")
+        assertThat(LiveFormat.shortDeviceName("   ", "001234")).isNull()
+    }
 }
 
 class ChartMathTest {

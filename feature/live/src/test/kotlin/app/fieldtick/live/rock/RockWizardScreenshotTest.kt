@@ -1,17 +1,13 @@
 package app.fieldtick.live.rock
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import app.fieldtick.designsystem.FieldTickPalettes
+import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.model.DisplayConfig
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -29,15 +25,22 @@ import org.robolectric.annotation.GraphicsMode
 class RockWizardScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-    private fun shoot(name: String, dark: Boolean = true, qualifiers: String? = null, content: @Composable () -> Unit) {
+    private fun shoot(
+        name: String,
+        dark: Boolean = true,
+        display: DisplayConfig = DisplayConfig(),
+        qualifiers: String? = null,
+        content: @Composable () -> Unit,
+    ) {
         qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            // The app's dark theme keeps a black background.
-            val scheme = if (dark) darkColorScheme(background = Color.Black, surface = Color.Black) else expressiveLightColorScheme()
-            MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive()) {
+            FieldTickTheme(
+                display = display,
+                darkTheme = dark,
+                colorScheme = if (display.sunlightMode) null else if (dark) FieldTickPalettes.dark else FieldTickPalettes.light,
+            ) {
                 Surface(Modifier.fillMaxSize()) { content() }
             }
         }
@@ -46,7 +49,7 @@ class RockWizardScreenshotTest {
     }
 
     private fun wizard(name: String, state: RockWizardUiState, dark: Boolean = true, qualifiers: String? = null) =
-        shoot(name, dark, qualifiers) { RockWizardScreen(state, object : RockWizardActions {}) }
+        shoot(name, dark, state.display, qualifiers) { RockWizardScreen(state, object : RockWizardActions {}) }
 
     @Test fun prepare() = wizard("rock_1_prepare", RockWizardSamples.prepare())
     @Test fun prepareLight() = wizard("rock_1_prepare_light", RockWizardSamples.prepareDone(), dark = false)

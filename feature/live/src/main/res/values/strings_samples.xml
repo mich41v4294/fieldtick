@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of LiveSamples (previews and screenshot fixtures) only. They mirror what the app's
+     ResourceLiveStrings shows for the same alarms (app/src/main/res/values*/strings_live.xml), so the
+     fixtures look like the real screen in every language. -->
+<resources>
+    <string name="live_sample_alarm_hotspot">Significant anomaly</string>
+    <string name="live_sample_alarm_dose_rate_warning">Dose rate high: move away</string>
+    <string name="live_sample_alarm_dose_rate_danger">Dose rate dangerous: leave now</string>
+    <string name="live_sample_alarm_relative_hot">Hot spot: far above background</string>
+    <string name="live_sample_alarm_connection_lost">Detector connection lost</string>
+    <!-- %1$s σ, e.g. +12σ -->
+    <string name="live_sample_detail_sigma">%1$s above background</string>
+    <!-- %1$s value, %2$s limit, %3$s unit -->
+    <string name="live_sample_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
+    <!-- %1$s ratio, e.g. ×127 -->
+    <string name="live_sample_detail_ratio">%1$s background</string>
+    <string name="live_sample_detail_no_data">Nothing received for %1$d s</string>
+    <string name="live_sample_rock_rank">#%1$d of %2$d measured rocks</string>
+    <string name="live_sample_simulator">RC-110 (simulator)</string>
+</resources>

@@ -60,6 +60,8 @@ data class LinkUiState(
     val state: LinkState = LinkState.DISCONNECTED,
     /** e.g. "RC-110 · RC-110-001234". Null while nothing is selected. */
     val deviceName: String? = null,
+    /** Shorter label for a narrow status row, e.g. "RC-110 …234" ([LiveFormat.shortDeviceName]); null = none. */
+    val deviceShortName: String? = null,
     val simulator: Boolean = false,
     /** 1-based attempt counter while [LinkState.RECONNECTING]. */
     val reconnectAttempt: Int = 0,

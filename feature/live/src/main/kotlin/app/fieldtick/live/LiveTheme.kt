@@ -117,18 +117,28 @@ data class LevelPalette(
 internal fun levelPalette(level: AlarmLevel): LevelPalette {
     val scheme = MaterialTheme.colorScheme
     val sunlight = LocalLiveTokens.current.sunlight
-    return levelPalette(LevelColors.of(level), scheme.surface, sunlight)
+    val dark = scheme.surface.luminance() < 0.5f
+    val base = LevelColors.of(level)
+    // In light mode, use a brighter, more yellowish amber for solid NOTICE fills (hero/banner)
+    // so dark ink sits on clear amber instead of muddy brown; soft tiles and charts keep LevelColors.notice.
+    val fill = if (level == AlarmLevel.NOTICE && !dark) Color(0xFFF2B01E) else base
+    return levelPalette(fill, scheme.surface, sunlight, accentBase = base)
 }
 
-internal fun levelPalette(strong: Color, surface: Color, sunlight: Boolean): LevelPalette {
+internal fun levelPalette(
+    strong: Color,
+    surface: Color,
+    sunlight: Boolean,
+    accentBase: Color = strong,
+): LevelPalette {
     val dark = surface.luminance() < 0.5f
     val onStrong = bestContent(strong)
     val onSoft = when {
-        sunlight -> if (dark) lerp(strong, Color.White, 0.35f) else lerp(strong, Color.Black, 0.35f)
-        dark -> lerp(strong, Color.White, 0.5f)
-        else -> lerp(strong, Color.Black, 0.2f)
+        sunlight -> if (dark) lerp(accentBase, Color.White, 0.35f) else lerp(accentBase, Color.Black, 0.35f)
+        dark -> lerp(accentBase, Color.White, 0.5f)
+        else -> lerp(accentBase, Color.Black, 0.2f)
     }
-    val soft = if (sunlight) surface else strong.copy(alpha = if (dark) 0.24f else 0.20f).compositeOver(surface)
+    val soft = if (sunlight) surface else accentBase.copy(alpha = if (dark) 0.24f else 0.20f).compositeOver(surface)
     return LevelPalette(strong, onStrong, soft, onSoft)
 }
 

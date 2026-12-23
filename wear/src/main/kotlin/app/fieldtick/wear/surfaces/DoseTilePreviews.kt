@@ -6,6 +6,8 @@ import androidx.wear.tiles.tooling.preview.Preview
 import androidx.wear.tiles.tooling.preview.TilePreviewData
 import androidx.wear.tooling.preview.devices.WearDevices
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.Trend
 import app.fieldtick.wear.logic.SurfaceModel
 import app.fieldtick.wear.logic.SurfaceStatus
 
@@ -20,18 +22,23 @@ private fun preview(context: Context, m: SurfaceModel): TilePreviewData {
     }
 }
 
+/** The complications' preview reading plus the status-row fields only the tile shows. */
+private val LIVE = ComplicationFactory.PREVIEW_MODEL.copy(
+    sigma = 1.2f, trend = Trend.RISING, batteryPct = 82, recording = true, link = LinkState.CONNECTED, phoneReachable = true,
+)
+
 @Preview(device = WearDevices.LARGE_ROUND)
 @Preview(device = WearDevices.SMALL_ROUND)
-fun doseTileLivePreview(context: Context) = preview(context, ComplicationFactory.PREVIEW_MODEL)
+fun doseTileLivePreview(context: Context) = preview(context, LIVE)
 
 @Preview(device = WearDevices.LARGE_ROUND)
 fun doseTileWarningPreview(context: Context) = preview(
     context,
-    ComplicationFactory.PREVIEW_MODEL.copy(level = AlarmLevel.WARNING, doseRate = 14.2f, cps = 2_400f, ratio = 95f),
+    LIVE.copy(level = AlarmLevel.WARNING, doseRate = 14.2f, cps = 2_400f, ratio = 95f, sigma = 38f),
 )
 
 @Preview(device = WearDevices.LARGE_ROUND)
-fun doseTileStalePreview(context: Context) = preview(context, ComplicationFactory.PREVIEW_MODEL.asStale())
+fun doseTileStalePreview(context: Context) = preview(context, LIVE.asStale())
 
 @Preview(device = WearDevices.LARGE_ROUND)
 fun doseTileNoSessionPreview(context: Context) = preview(context, SurfaceModel(SurfaceStatus.NO_DATA, AlarmLevel.NONE, heroCps = false))

@@ -59,7 +59,7 @@ object Surfaces {
     private val lock = Any()
     @Volatile private var snapshot: FrameSnapshot? = null
     @Volatile private var loaded = false
-    private val persist = PersistPolicy()
+    private var persist = PersistPolicy()
     private val complicationLimiter = PushLimiter(COMPLICATION_INTERVAL_MS)
     private val tileLimiter = PushLimiter(TILE_INTERVAL_MS)
     private var watchdog: Job? = null
@@ -104,8 +104,15 @@ object Surfaces {
         val app = context.applicationContext
         val nowWall = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
-        val snap = FrameSnapshot(frame, nowWall, nowElapsed, bootCount(app))
-        snapshot(app) // make sure an older persisted snapshot can't overwrite this one later
+        val boot = bootCount(app)
+        val prev = snapshot(app) // also makes sure an older persisted snapshot can't overwrite this one later
+        // Same rule as LiveStore: the reading is as old as the first frame that carried its timestamp.
+        val readingAgeAtReceipt = if (prev != null && prev.frame.timestampMs == frame.timestampMs) {
+            prev.readingAgeMs(nowWall, nowElapsed, boot)
+        } else {
+            0L
+        }
+        val snap = FrameSnapshot(frame, nowWall, nowElapsed, boot, readingAgeAtReceipt)
         snapshot = snap
         val write = synchronized(lock) { persist.offer(frame, nowElapsed) }
         if (write != null) {
@@ -240,6 +247,8 @@ object Surfaces {
     internal fun resetForTest() = synchronized(lock) {
         snapshot = null
         loaded = false
+        persist = PersistPolicy()
+        boot = null
         complicationLimiter.reset()
         tileLimiter.reset()
         watchdog?.cancel()

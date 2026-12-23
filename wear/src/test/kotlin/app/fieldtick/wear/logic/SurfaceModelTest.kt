@@ -125,6 +125,20 @@ class SurfaceModelTest {
         assertThat(s.ageMs(wall0 - 60_000, el0 + 2_000, nowBootCount = 7)).isEqualTo(2_000)
     }
 
+    @Test fun frozenReadingIsNotLiveEvenWithFreshFrames() {
+        // Frames arrive every second but carry a reading that has not changed for 20 s.
+        val snap = FrameSnapshot(frame, wall0, el0, readingAgeAtReceiptMs = 20_000)
+        val m = SurfaceRules.model(snap, wall0 + 500, el0 + 500, heroCps = false)
+        assertThat(m.status).isEqualTo(SurfaceStatus.DETECTOR_OFFLINE)
+        assertThat(m.showsRate).isFalse()
+        // 8 s old reading: still shown, but delayed, and it stops being current 7 s from now.
+        val lag = SurfaceRules.model(FrameSnapshot(frame, wall0, el0, readingAgeAtReceiptMs = 8_000), wall0, el0, heroCps = false)
+        assertThat(lag.status).isEqualTo(SurfaceStatus.LAGGING)
+        assertThat(lag.ageMs).isEqualTo(8_000)
+        assertThat(lag.staleAtWallMs).isEqualTo(wall0 + FreshnessRules.SILENT_MS - 8_000)
+        assertThat(snap.readingAgeMs(wall0 + 1_000, el0 + 1_000)).isEqualTo(21_000)
+    }
+
     @Test fun unreachablePhoneMakesDataStaleAfterTheLagLimit() {
         val snap = FrameSnapshot(frame, wall0, el0)
         val m = SurfaceRules.model(snap, wall0 + 6_000, el0 + 6_000, heroCps = false, phoneReachable = false)
@@ -144,13 +158,17 @@ class SurfaceModelTest {
     @Test fun snapshotRoundTrips() {
         val s = FrameSnapshot(frame.copy(alarm = AlarmLevel.DANGER, alarmAcknowledged = true), wall0, el0, bootCount = 42)
         assertThat(FrameSnapshot.decode(s.encode())).isEqualTo(s)
+        val frozen = s.copy(readingAgeAtReceiptMs = 9_000)
+        assertThat(FrameSnapshot.decode(frozen.encode())).isEqualTo(frozen)
         val noBoot = s.copy(bootCount = null)
         assertThat(FrameSnapshot.decode(noBoot.encode())).isEqualTo(noBoot)
     }
 
     @Test fun snapshotRejectsGarbage() {
-        val old = "v1;1;2;" + java.util.Base64.getEncoder().encodeToString(frame.encode())
-        for (bad in listOf(null, "", "v2", old, "v3;1;2;;AA==", "v2;x;2;;AA==", "v2;1;2;;!!!", "v2;1;2;;AA==", "v2;1;2;b;AA==", "v2;1;2;3")) {
+        val b64 = java.util.Base64.getEncoder().encodeToString(frame.encode())
+        val old = "v2;1;2;;$b64"
+        for (bad in listOf(null, "", "v3", old, "v4;1;2;;0;$b64", "v3;x;2;;0;$b64", "v3;1;2;;0;!!!", "v3;1;2;;0;AA==",
+            "v3;1;2;b;0;$b64", "v3;1;2;;-5;$b64", "v3;1;2;;x;$b64", "v3;1;2;3")) {
             assertThat(FrameSnapshot.decode(bad)).isNull()
         }
     }

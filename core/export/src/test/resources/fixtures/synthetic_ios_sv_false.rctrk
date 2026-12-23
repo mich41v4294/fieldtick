@@ -1,0 +1,41 @@
+{
+  "devices" : [
+    "RC-110-000123"
+  ],
+  "periods" : [
+    {
+      "start" : 1766480215,
+      "end" : 1766480371,
+      "distance" : 42.17
+    }
+  ],
+  "start" : 1766480215,
+  "sv" : false,
+  "markers" : [
+    {
+      "date" : 1766480281,
+      "doseRate" : 13.4,
+      "acc" : 3,
+      "countRate" : 13.9,
+      "lon" : 12.912351,
+      "lat" : 50.37124
+    },
+    {
+      "date" : 1766480366,
+      "doseRate" : 512.6,
+      "acc" : 2,
+      "countRate" : 498.2,
+      "lon" : 12.912416,
+      "lat" : 50.37128
+    },
+    {
+      "date" : 1766480215,
+      "doseRate" : 7.3,
+      "acc" : 4,
+      "countRate" : 8.1,
+      "lon" : 12.912342,
+      "lat" : 50.371228
+    }
+  ],
+  "title" : "Track 23 Dec 2025 09:56:55"
+}

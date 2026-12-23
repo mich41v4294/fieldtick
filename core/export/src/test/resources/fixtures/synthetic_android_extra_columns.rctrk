@@ -1,0 +1,4 @@
+Track: Newer build	RC-110-000123	note here	EC
+Timestamp	Time	Latitude	Longitude	Altitude	Accuracy	DoseRate	CountRate	Temperature	Comment
+134109538153470000	2025-12-23 08:56:55	50.3712345	12.9123456	702.5	21	13.5	11.2	4.5	 
+134109538204700000	2025-12-23 08:57:00	50.3712401	12.912351	703	9.2	14	11.73	4.4	pinged

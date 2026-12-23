@@ -1,0 +1,24 @@
+{
+  "name": "Dose rate",
+  "unique_id": "fieldtick_radiacode_rc_110_abcd1234_dose_rate",
+  "state_topic": "fieldtick/ft_demo/detector/radiacode_rc_110_abcd1234/reading",
+  "value_template": "{{ value_json.doseRate_uSvh if value_json.doseRate_uSvh is not none else '' }}",
+  "unit_of_measurement": "µSv/h",
+  "state_class": "measurement",
+  "icon": "mdi:radioactive",
+  "suggested_display_precision": 3,
+  "expire_after": 120,
+  "availability_topic": "fieldtick/ft_demo/availability",
+  "payload_available": "online",
+  "payload_not_available": "offline",
+  "device": {
+    "identifiers": [
+      "radiacode_rc_110_abcd1234"
+    ],
+    "name": "RadiaCode RC-110",
+    "manufacturer": "RadiaCode",
+    "model": "RC-110",
+    "sw_version": "4.15",
+    "via_device": "ft_demo"
+  }
+}

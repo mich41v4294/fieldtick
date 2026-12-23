@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_perm_receive_data_label">Přijímat data z FieldTick</string>
+    <string name="ft_perm_receive_data_desc">Umožňuje této aplikaci přijímat živá měření, alarmy a záznamy z FieldTick.</string>
+    <string name="ft_integrations_cleared">Entity Home Assistantu a MQTT údaje vymazány</string>
+    <string name="ft_integrations_clear_failed">Nepodařilo se smazat vzdálené entity HA; místní údaje odstraněny</string>
+</resources>

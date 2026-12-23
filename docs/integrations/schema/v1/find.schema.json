@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fieldtick.app/schema/v1/find.schema.json",
+  "title": "FieldTick Find v1",
+  "description": "User-marked find event emitted by FieldTick (disabled by default on every integration transport).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "timestamp",
+    "timestampMs",
+    "findId",
+    "peakDoseRate_uSvh",
+    "peakCountRate_cps",
+    "detector"
+  ],
+  "properties": {
+    "schema": { "const": "fieldtick.find" },
+    "version": { "const": 1 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "timestampMs": { "type": "integer", "minimum": 0 },
+    "findId": { "type": "integer", "minimum": 1 },
+    "peakDoseRate_uSvh": { "type": "number", "minimum": 0 },
+    "peakCountRate_cps": { "type": "number", "minimum": 0 },
+    "ratio_bg": { "type": "number", "minimum": 0 },
+    "note": { "type": "string", "minLength": 1 },
+    "detector": { "$ref": "#/$defs/detector" },
+    "location": { "$ref": "#/$defs/location" },
+    "sessionId": { "type": "integer", "minimum": 1 }
+  },
+  "$defs": {
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["driver", "vendor", "model", "sensorKind", "simulated"],
+      "properties": {
+        "driver": { "type": "string", "minLength": 1 },
+        "vendor": { "type": "string" },
+        "model": { "type": "string", "minLength": 1 },
+        "sensorKind": { "enum": ["geiger", "scintillator", "semiconductor", "unknown"] },
+        "firmware": { "type": "string", "minLength": 1 },
+        "serial": { "type": "string", "minLength": 1 },
+        "simulated": { "type": "boolean" }
+      }
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "accuracy_m": { "type": "number", "minimum": 0 },
+        "alt_m": { "type": "number" },
+        "source": { "enum": ["phone", "detector"] },
+        "coarsened_m": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

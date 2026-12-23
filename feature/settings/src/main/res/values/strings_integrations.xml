@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integrations_title">Integrations</string>
+    <string name="integrations_summary_off">Off</string>
+    <string name="integrations_summary_broadcast">Broadcast</string>
+    <string name="integrations_summary_mqtt">MQTT</string>
+
+    <string name="integrations_privacy_title">Privacy by default</string>
+    <string name="integrations_privacy_body">Detector serial numbers and GPS coordinates are excluded unless you opt in below. Finds are off by default and never shared automatically. Credentials are encrypted with Android Keystore and excluded from backups.</string>
+
+    <string name="integrations_local_net_title">Local network access needed</string>
+    <string name="integrations_local_net_body">On Android 17+, connecting to a LAN MQTT broker (such as Home Assistant or Mosquitto) requires the Local Network permission.</string>
+    <string name="integrations_local_net_grant">Grant permission</string>
+
+    <string name="integrations_status_header">Live status</string>
+    <string name="integrations_status_broadcast">Local broadcast</string>
+    <string name="integrations_status_broadcast_detail">Sent: %1$d · Rate-limited: %2$d</string>
+    <string name="integrations_status_mqtt">MQTT broker</string>
+    <string name="integrations_status_mqtt_detail">Published: %1$d · Queued: %2$d · Dropped: %3$d</string>
+    <string name="integrations_status_ha_active">HA discovery active</string>
+
+    <string name="integrations_state_disabled">Disabled</string>
+    <string name="integrations_state_offline">No network</string>
+    <string name="integrations_state_connecting">Connecting…</string>
+    <string name="integrations_state_connected">Connected</string>
+    <string name="integrations_state_backoff">Reconnecting (retry %1$d)</string>
+    <string name="integrations_state_error">Error</string>
+
+    <string name="integrations_bc_header">Local Broadcast API</string>
+    <string name="integrations_bc_footer">Broadcasts carry versioned v1 JSON plus typed extras. Alarms are always delivered immediately without rate limiting.</string>
+    <string name="integrations_bc_enable">Enable local broadcasts</string>
+    <string name="integrations_bc_enable_summary">Send reading, alarm and session intents to automation apps</string>
+    <string name="integrations_bc_mode">Delivery mode</string>
+    <string name="integrations_bc_mode_summary">Allow-list uses explicit package intents and works reliably on Android 14+.</string>
+    <string name="integrations_bc_mode_allow">Package allow-list (recommended)</string>
+    <string name="integrations_bc_mode_allow_short">Allow-list</string>
+    <string name="integrations_bc_mode_open">Open broadcast</string>
+    <string name="integrations_bc_mode_open_short">Open</string>
+    <string name="integrations_bc_mode_perm">Custom permission</string>
+    <string name="integrations_bc_mode_perm_short">Permission</string>
+    <string name="integrations_bc_packages">Allowed apps</string>
+    <string name="integrations_bc_packages_none">No apps selected</string>
+    <string name="integrations_bc_packages_count">%1$d selected</string>
+    <string name="integrations_bc_packages_add">Add package name</string>
+    <string name="integrations_bc_packages_hint">e.g. net.dinglisch.android.taskerm</string>
+    <string name="integrations_bc_open_warning">Open broadcasts can be read by any app listening while FieldTick runs. Use Allow-list or Custom permission for tighter control.</string>
+    <string name="integrations_bc_rate">Reading rate limit</string>
+    <string name="integrations_bc_rate_summary">Maximum frequency for routine readings; alarms are immediate.</string>
+    <string name="integrations_bc_test">Test broadcast</string>
+    <string name="integrations_bc_test_running">Sending…</string>
+
+    <string name="integrations_mqtt_header">MQTT &amp; Home Assistant</string>
+    <string name="integrations_mqtt_enable">Enable MQTT publishing</string>
+    <string name="integrations_mqtt_enable_summary">Stream readings, alarms and status to your own broker</string>
+    <string name="integrations_mqtt_host">Broker host</string>
+    <string name="integrations_mqtt_host_none">Not configured</string>
+    <string name="integrations_mqtt_port">Port</string>
+    <string name="integrations_mqtt_protocol">Protocol version</string>
+    <string name="integrations_mqtt_tls">TLS security</string>
+    <string name="integrations_mqtt_tls_system">System CA (TLS)</string>
+    <string name="integrations_mqtt_tls_custom">Custom CA certificate</string>
+    <string name="integrations_mqtt_tls_pin">Pinned SHA-256 fingerprint</string>
+    <string name="integrations_mqtt_tls_none">Plaintext (no TLS)</string>
+    <string name="integrations_mqtt_tls_warning">Plaintext MQTT sends credentials and readings unencrypted over the network. Use TLS whenever possible.</string>
+    <string name="integrations_mqtt_ca_pem">Custom CA PEM</string>
+    <string name="integrations_mqtt_ca_set">Certificate saved (encrypted)</string>
+    <string name="integrations_mqtt_ca_none">Not set</string>
+    <string name="integrations_mqtt_pin">Leaf SHA-256 fingerprint</string>
+    <string name="integrations_mqtt_pin_none">Not set</string>
+    <string name="integrations_mqtt_username">Username</string>
+    <string name="integrations_mqtt_password">Password</string>
+    <string name="integrations_mqtt_secret_set">Saved (encrypted)</string>
+    <string name="integrations_mqtt_secret_none">Not set</string>
+    <string name="integrations_mqtt_client_id">Client ID</string>
+    <string name="integrations_mqtt_base_topic">Base topic</string>
+    <string name="integrations_mqtt_qos">QoS level</string>
+    <string name="integrations_mqtt_qos_0">QoS 0 (at most once)</string>
+    <string name="integrations_mqtt_qos_1">QoS 1 (at least once)</string>
+    <string name="integrations_mqtt_retain">Retain latest state</string>
+    <string name="integrations_mqtt_retain_summary">New subscribers immediately receive the last reading and status</string>
+    <string name="integrations_mqtt_test">Test connection</string>
+    <string name="integrations_mqtt_test_running">Testing…</string>
+
+    <string name="integrations_events_header">Event types</string>
+    <string name="integrations_ev_readings">Readings</string>
+    <string name="integrations_ev_alarms">Alarms (immediate)</string>
+    <string name="integrations_ev_sessions">Sessions</string>
+    <string name="integrations_ev_finds">Finds (opt-in)</string>
+    <string name="integrations_ev_finds_summary">May reveal mineral occurrence locations; off by default</string>
+
+    <string name="integrations_privacy_header">Payload privacy</string>
+    <string name="integrations_priv_serial">Include detector serial number</string>
+    <string name="integrations_priv_serial_summary">Hardware serials can identify your unit across exports</string>
+    <string name="integrations_priv_location">Include location</string>
+    <string name="integrations_priv_location_summary">Off by default; coarsening snaps coordinates to a fixed grid</string>
+    <string name="integrations_priv_coarsen">Location coarsening</string>
+    <string name="integrations_priv_exact">Exact coordinates</string>
+    <string name="integrations_priv_grid">%1$d\u00A0m grid</string>
+
+    <string name="integrations_ha_header">Home Assistant Auto-Discovery</string>
+    <string name="integrations_ha_enable">Enable auto-discovery</string>
+    <string name="integrations_ha_enable_summary">Creates one device per detector under the phone bridge</string>
+    <string name="integrations_ha_prefix">Discovery prefix</string>
+    <string name="integrations_ha_expire">Staleness timeout</string>
+    <string name="integrations_ha_expire_val">%1$d\u00A0s</string>
+    <string name="integrations_ha_forget">Forget HA entities &amp; credentials</string>
+    <string name="integrations_ha_forget_summary">Removes retained discovery configs and wipes saved secrets</string>
+    <string name="integrations_ha_forget_title">Forget Home Assistant entities?</string>
+    <string name="integrations_ha_forget_body">FieldTick will publish empty retained configs to remove its entities from Home Assistant, disable MQTT, and delete the stored broker credentials.</string>
+    <string name="integrations_ha_forget_confirm">Forget</string>
+
+    <string name="integrations_rate_1hz">1\u00A0Hz</string>
+    <string name="integrations_rate_05hz">0.5\u00A0Hz</string>
+    <string name="integrations_rate_02hz">0.2\u00A0Hz</string>
+    <string name="integrations_rate_01hz">0.1\u00A0Hz</string>
+    <string name="integrations_rate_003hz">30\u00A0s</string>
+
+    <string name="diag_integrations_header">Integrations</string>
+    <string name="diag_integrations_broadcast">Local broadcast</string>
+    <string name="diag_integrations_mqtt">MQTT</string>
+</resources>

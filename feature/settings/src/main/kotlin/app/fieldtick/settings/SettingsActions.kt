@@ -177,9 +177,26 @@ interface AboutActions {
     fun onOpenSafety() {}
 }
 
+/** Integrations screen side effects (local broadcasts + MQTT / Home Assistant). */
+@Stable
+interface IntegrationsActions {
+    fun onBack() {}
+    fun onBroadcastChange(config: BroadcastSettingsUi) {}
+    fun onMqttChange(config: MqttSettingsUi) {}
+    fun onMqttUsernameChange(username: String) {}
+    fun onMqttPasswordChange(password: String) {}
+    fun onMqttCustomCaChange(pem: String) {}
+    fun onTestBroadcast() {}
+    fun onTestMqttConnection() {}
+    fun onForgetMqtt() {}
+    fun onRequestLocalNetworkPermission() {}
+    fun onRefreshApps() {}
+}
+
 /** No-op implementations, handy for previews and tests. */
 object NoSettingsActions : SettingsActions
 object NoDeviceActions : DeviceActions
 object NoDiagnosticsActions : DiagnosticsActions
 object NoPermissionsActions : PermissionsActions
 object NoAboutActions : AboutActions
+object NoIntegrationsActions : IntegrationsActions

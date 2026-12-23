@@ -30,6 +30,7 @@ import app.fieldtick.location.LocationTracker
 import app.fieldtick.prefs.UiPrefsStore
 import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupManager
+import app.fieldtick.integrations.IntegrationHub
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.wear.WearBridge
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +123,9 @@ open class AppGraph(private val app: FieldTickApp) {
     /** User-visible engine texts (alarm notification / watch card …) in the app locale. */
     val engineTexts: EngineTexts by lazy { ResourceEngineTexts(app) }
 
+    /** Local broadcast API and MQTT / Home Assistant integrations. */
+    open val integrations: IntegrationHub by lazy { IntegrationHub(app, appScope) }
+
     val engine: SurveyEngine by lazy {
         SurveyEngine(
             device = session,
@@ -134,6 +138,7 @@ open class AppGraph(private val app: FieldTickApp) {
             clock = SystemSurveyClock,
             parentScope = appScope,
             texts = engineTexts,
+            integrations = integrations,
         )
     }
 

@@ -8,7 +8,7 @@ import app.fieldtick.settings.logic.DeviceSignal
 
 /** Destinations inside the settings area. The host app owns the back stack. */
 enum class SettingsDestination {
-    ROOT, ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP, DEVICE, DIAGNOSTICS, PERMISSIONS, ABOUT,
+    ROOT, ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP, DEVICE, INTEGRATIONS, DIAGNOSTICS, PERMISSIONS, ABOUT,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -34,6 +34,8 @@ data class SettingsUiState(
     val pendingRestoreBlockedAtMs: Long? = null,
     /** What the connected (or last known) detector supports of the detector-dependent settings. */
     val detector: DetectorContextUi = DetectorContextUi(),
+    /** One-line integrations summary for the "Integrations" row (null = Off). */
+    val integrationsSummary: String? = null,
 )
 
 /**
@@ -527,6 +529,98 @@ data class DiagnosticsUiState(
     val developerMode: Boolean = false,
     val exportingBundle: Boolean = false,
     val packetsPerSecond: Double? = null,
+    /** Live status of local broadcasts and MQTT publisher (null when not wired). */
+    val integrationStatus: IntegrationsDiagnosticsUi? = null,
+)
+
+// ---------------------------------------------------------------------------------------------
+// Integrations (Local Broadcast API + MQTT / Home Assistant)
+// ---------------------------------------------------------------------------------------------
+
+enum class BroadcastModeUi { ALLOW_LIST, OPEN, PERMISSION }
+enum class MqttProtoUi { V5, V3_1_1 }
+enum class MqttTlsModeUi { SYSTEM_CA, CUSTOM_CA, PINNED_SHA256, NONE }
+enum class MqttStatusUi { DISABLED, OFFLINE, CONNECTING, CONNECTED, BACKING_OFF, ERROR }
+
+@Immutable
+data class ReceiverAppOption(val packageName: String, val label: String)
+
+@Immutable
+data class IntegrationsDiagnosticsUi(
+    val broadcastEnabled: Boolean = false,
+    val broadcastSentCount: Long = 0,
+    val broadcastRateLimitedCount: Long = 0,
+    val broadcastLastError: String? = null,
+    val mqttState: MqttStatusUi = MqttStatusUi.DISABLED,
+    val mqttBrokerUri: String = "",
+    val mqttPublishedCount: Long = 0,
+    val mqttQueuedCount: Int = 0,
+    val mqttDroppedCount: Long = 0,
+    val mqttReconnectAttempt: Int = 0,
+    val mqttDiscoveryPublished: Boolean = false,
+    val mqttLastError: String? = null,
+)
+
+@Immutable
+data class BroadcastSettingsUi(
+    val enabled: Boolean = false,
+    val mode: BroadcastModeUi = BroadcastModeUi.ALLOW_LIST,
+    val allowedPackages: Set<String> = emptySet(),
+    val minIntervalMs: Long = 1_000L,
+    val emitReadings: Boolean = true,
+    val emitAlarms: Boolean = true,
+    val emitSessions: Boolean = true,
+    val emitFinds: Boolean = false,
+    val includeSerial: Boolean = false,
+    val includeLocation: Boolean = false,
+    val coarsenMeters: Int = 500,
+)
+
+@Immutable
+data class MqttSettingsUi(
+    val enabled: Boolean = false,
+    val host: String = "",
+    val port: Int = 8883,
+    val protocol: MqttProtoUi = MqttProtoUi.V5,
+    val tlsMode: MqttTlsModeUi = MqttTlsModeUi.SYSTEM_CA,
+    val pinnedSha256: String = "",
+    val usernameSet: Boolean = false,
+    val passwordSet: Boolean = false,
+    val customCaSet: Boolean = false,
+    val clientId: String = "",
+    val baseTopic: String = "",
+    val qos: Int = 1,
+    val retainState: Boolean = true,
+    val minIntervalMs: Long = 1_000L,
+    val publishReadings: Boolean = true,
+    val publishAlarms: Boolean = true,
+    val publishSessions: Boolean = true,
+    val publishFinds: Boolean = false,
+    val includeSerial: Boolean = false,
+    val includeLocation: Boolean = false,
+    val coarsenMeters: Int = 500,
+    val haDiscoveryEnabled: Boolean = true,
+    val haDiscoveryPrefix: String = "homeassistant",
+    val haExpireAfterSeconds: Int = 120,
+)
+
+@Immutable
+data class TestResultUi(val ok: Boolean, val detail: String)
+
+@Immutable
+data class IntegrationsUiState(
+    val gloveMode: Boolean = false,
+    val broadcast: BroadcastSettingsUi = BroadcastSettingsUi(),
+    val mqtt: MqttSettingsUi = MqttSettingsUi(),
+    val status: IntegrationsDiagnosticsUi = IntegrationsDiagnosticsUi(),
+    val availableApps: List<ReceiverAppOption> = emptyList(),
+    val localNetworkPermissionRequired: Boolean = false,
+    val localNetworkPermissionGranted: Boolean = true,
+    val testingBroadcast: Boolean = false,
+    val broadcastTestResult: TestResultUi? = null,
+    val testingMqtt: Boolean = false,
+    val mqttTestResult: TestResultUi? = null,
+    val forgettingMqtt: Boolean = false,
 )
 
 // ---------------------------------------------------------------------------------------------

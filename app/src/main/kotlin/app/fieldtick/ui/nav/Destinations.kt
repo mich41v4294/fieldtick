@@ -38,6 +38,7 @@ sealed interface Route : NavKey {
     /** A settings section other than ROOT/DEVICE/DIAGNOSTICS/PERMISSIONS/ABOUT (those have own routes). */
     @Serializable data class SettingsSection(val destination: SettingsDestination) : Route
     @Serializable data object Device : Route
+    @Serializable data object Integrations : Route
     /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
     @Serializable data object DetectorDetails : Route
     @Serializable data object Diagnostics : Route
@@ -63,6 +64,7 @@ val Tab.root: Route
 fun SettingsDestination.toRoute(): Route = when (this) {
     SettingsDestination.ROOT -> Route.Settings
     SettingsDestination.DEVICE -> Route.Device
+    SettingsDestination.INTEGRATIONS -> Route.Integrations
     SettingsDestination.DIAGNOSTICS -> Route.Diagnostics
     SettingsDestination.PERMISSIONS -> Route.Permissions
     SettingsDestination.ABOUT -> Route.About

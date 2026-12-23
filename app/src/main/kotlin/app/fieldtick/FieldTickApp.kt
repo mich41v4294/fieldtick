@@ -56,6 +56,8 @@ class FieldTickApp : Application() {
             runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
             runCatching { graph.engine }.onFailure { Log.e(TAG, "engine init failed", it) }
+            // Integrations (local broadcast API + MQTT / Home Assistant), initialized off the main thread.
+            runCatching { graph.integrations.start() }.onFailure { Log.w(TAG, "integrations init failed", it) }
             // A hand-off to the vendor app that was pending when the process died.
             runCatching { graph.handOff.load() }.onFailure { Log.w(TAG, "hand-off state", it) }
             // Backup bookkeeping: start the "never backed up" reminder clock once.

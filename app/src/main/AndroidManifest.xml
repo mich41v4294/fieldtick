@@ -26,6 +26,29 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- MQTT integration (remote and LAN brokers); API 37 requires ACCESS_LOCAL_NETWORK for LAN TCP/UDP. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!-- Custom permission for Local Broadcast API mode (c): user explicitly grants each receiving app. -->
+    <permission
+        android:name="app.fieldtick.permission.RECEIVE_DATA"
+        android:protectionLevel="dangerous"
+        android:label="@string/ft_perm_receive_data_label"
+        android:description="@string/ft_perm_receive_data_desc" />
+
+    <!-- Package visibility for the Local Broadcast API app picker (no QUERY_ALL_PACKAGES needed). -->
+    <queries>
+        <intent>
+            <action android:name="app.fieldtick.action.READING" />
+        </intent>
+        <package android:name="net.dinglisch.android.taskerm" />
+        <package android:name="com.arlosoft.macrodroid" />
+        <package android:name="com.llamalab.automate" />
+        <package android:name="io.homeassistant.companion.android" />
+        <package android:name="io.homeassistant.companion.android.minimal" />
+    </queries>
 
     <application
         android:name=".FieldTickApp"

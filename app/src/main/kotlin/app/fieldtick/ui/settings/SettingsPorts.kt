@@ -155,6 +155,8 @@ class SettingsDeps(
     /** The remembered detector (reads warmed SharedPreferences; called off the main thread). */
     val savedTarget: () -> Target? = { null },
     val offlineMaps: Flow<OfflineMapsSummary?> = emptyFlow(),
+    /** One-line summary for the Settings › Integrations row (null = Off). */
+    val integrationsSummary: Flow<String?> = emptyFlow(),
     val appVersion: String = "",
     /** The last connected detector and its capabilities (Settings availability while disconnected). */
     val knownDetector: Flow<app.fieldtick.prefs.KnownDetector?> = kotlinx.coroutines.flow.flowOf(null),

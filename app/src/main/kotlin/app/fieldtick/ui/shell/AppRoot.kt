@@ -379,6 +379,9 @@ private fun appEntryProvider(
                     onOpenDetectorDetails = { nav.navigate(Route.DetectorDetails) },
                 )
             }
+            entry<Route.Integrations> {
+                app.fieldtick.ui.integrations.IntegrationsRoute(onBack = back)
+            }
             entry<Route.Diagnostics> {
                 DiagnosticsRoute(
                     onBack = back, onOpenDebug = { nav.navigate(Route.Debug) },

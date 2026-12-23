@@ -1,6 +1,8 @@
 package app.fieldtick.engine
 
 import app.fieldtick.alarms.ActiveAlarm
+import app.fieldtick.alarms.AlarmEventType
+import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.alarms.EnglishAlarmFormatter
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
@@ -242,3 +244,44 @@ data class PhoneBattery(val pct: Int, val charging: Boolean)
 interface PhoneBatteryPort {
     val battery: StateFlow<PhoneBattery?>
 }
+
+/**
+ * Single non-blocking port feeding external integrations (local broadcast API, MQTT / Home Assistant).
+ * Implementations must never block the engine thread and never throw.
+ */
+interface IntegrationSink {
+    fun onReading(state: SurveyState, fix: GeoFix?, fixFromDetector: Boolean) {}
+    fun onAlarmEvent(
+        state: SurveyState,
+        event: AlarmEventType,
+        kind: AlarmKind,
+        level: AlarmLevel,
+        previousLevel: AlarmLevel,
+        active: Boolean,
+        acknowledged: Boolean,
+        message: String,
+        timestampMs: Long,
+        fix: GeoFix?,
+        fixFromDetector: Boolean,
+    ) {}
+    fun onAlarmAcknowledged(
+        state: SurveyState,
+        level: AlarmLevel,
+        timestampMs: Long,
+        fix: GeoFix?,
+        fixFromDetector: Boolean,
+    ) {}
+    fun onSessionEvent(
+        state: SurveyState,
+        event: String,
+        sessionId: Long,
+        startedAtMs: Long?,
+        timestampMs: Long,
+        fix: GeoFix?,
+        fixFromDetector: Boolean,
+    ) {}
+    fun onFind(state: SurveyState, find: FindSummary, fixFromDetector: Boolean) {}
+}
+
+/** Default no-op [IntegrationSink]. */
+object NoIntegrationSink : IntegrationSink

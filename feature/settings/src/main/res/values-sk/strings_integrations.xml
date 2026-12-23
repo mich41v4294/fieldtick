@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="integrations_title">Integrácie</string>
+    <string name="integrations_summary_off">Vypnuté</string>
+    <string name="integrations_summary_broadcast">Broadcast</string>
+    <string name="integrations_summary_mqtt">MQTT</string>
+
+    <string name="integrations_privacy_title">Súkromie ako predvolené</string>
+    <string name="integrations_privacy_body">Sériové číslo detektora a GPS súradnice sa neodosielajú, kým ich nižšie nepovolíš. Nálezy a ich vrcholové hodnoty sú predvolene vypnuté. Prihlasovacie údaje sú šifrované v Android Keystore a nie sú súčasťou záloh.</string>
+
+    <string name="integrations_local_net_title">Vyžaduje sa prístup k miestnej sieti</string>
+    <string name="integrations_local_net_body">V Androide 17+ vyžaduje pripojenie k MQTT brokeru v LAN (napr. Home Assistant alebo Mosquitto) oprávnenie pre miestnu sieť.</string>
+    <string name="integrations_local_net_grant">Udeliť oprávnenie</string>
+
+    <string name="integrations_status_header">Aktuálny stav</string>
+    <string name="integrations_status_broadcast">Miestny broadcast</string>
+    <string name="integrations_status_broadcast_detail">Odoslané: %1$d · Obmedzené: %2$d</string>
+    <string name="integrations_status_mqtt">MQTT broker</string>
+    <string name="integrations_status_mqtt_detail">Publikované: %1$d · Vo fronte: %2$d · Zahodené: %3$d</string>
+    <string name="integrations_status_ha_active">HA discovery aktívne</string>
+
+    <string name="integrations_state_disabled">Vypnuté</string>
+    <string name="integrations_state_offline">Bez siete</string>
+    <string name="integrations_state_connecting">Pripája sa…</string>
+    <string name="integrations_state_connected">Pripojené</string>
+    <string name="integrations_state_backoff">Obnova spojenia (pokus %1$d)</string>
+    <string name="integrations_state_error">Chyba</string>
+
+    <string name="integrations_bc_header">Lokálne Broadcast API</string>
+    <string name="integrations_bc_footer">Broadcasty obsahujú verzovaný JSON v1 a typované extras. Alarmy sú vždy odoslané okamžite bez obmedzenia frekvencie.</string>
+    <string name="integrations_bc_enable">Povoliť miestne broadcasty</string>
+    <string name="integrations_bc_enable_summary">Odosielať intenty meraní, alarmov a záznamov automatizačným aplikáciám</string>
+    <string name="integrations_bc_mode">Režim doručenia</string>
+    <string name="integrations_bc_mode_summary">Zoznam aplikácií používa explicitné intenty a funguje spoľahlivo na Androide 14+.</string>
+    <string name="integrations_bc_mode_allow">Zoznam aplikácií (odporúčané)</string>
+    <string name="integrations_bc_mode_allow_short">Zoznam</string>
+    <string name="integrations_bc_mode_open">Otvorený broadcast</string>
+    <string name="integrations_bc_mode_open_short">Otvorený</string>
+    <string name="integrations_bc_mode_perm">Vlastné oprávnenie</string>
+    <string name="integrations_bc_mode_perm_short">Oprávnenie</string>
+    <string name="integrations_bc_packages">Povolené aplikácie</string>
+    <string name="integrations_bc_packages_none">Žiadne aplikácie nevybrané</string>
+    <string name="integrations_bc_packages_count">Vybrané: %1$d</string>
+    <string name="integrations_bc_packages_add">Pridať názov balíka</string>
+    <string name="integrations_bc_packages_hint">napr. net.dinglisch.android.taskerm</string>
+    <string name="integrations_bc_open_warning">Otvorené broadcasty môže čítať akákoľvek aplikácia počúvajúca počas behu FieldTick. Pre vyššiu bezpečnosť použi zoznam aplikácií alebo vlastné oprávnenie.</string>
+    <string name="integrations_bc_rate">Obmedzenie frekvencie meraní</string>
+    <string name="integrations_bc_rate_summary">Maximálna frekvencia bežných meraní; alarmy idú okamžite.</string>
+    <string name="integrations_bc_test">Otestovať broadcast</string>
+    <string name="integrations_bc_test_running">Odosiela sa…</string>
+
+    <string name="integrations_mqtt_header">MQTT a Home Assistant</string>
+    <string name="integrations_mqtt_enable">Povoliť MQTT publikovanie</string>
+    <string name="integrations_mqtt_enable_summary">Odosielať merania, alarmy a stav na vlastný broker</string>
+    <string name="integrations_mqtt_host">Hostiteľ brokera</string>
+    <string name="integrations_mqtt_host_none">Nenastavené</string>
+    <string name="integrations_mqtt_port">Port</string>
+    <string name="integrations_mqtt_protocol">Verzia protokolu</string>
+    <string name="integrations_mqtt_tls">Zabezpečenie TLS</string>
+    <string name="integrations_mqtt_tls_system">Systémová CA (TLS)</string>
+    <string name="integrations_mqtt_tls_custom">Vlastný CA certifikát</string>
+    <string name="integrations_mqtt_tls_pin">Pripnutý odtlačok SHA-256</string>
+    <string name="integrations_mqtt_tls_none">Nešifrované (bez TLS)</string>
+    <string name="integrations_mqtt_tls_warning">Nešifrované MQTT posiela údaje aj merania v otvorenej podobe. Kedykoľvek je to možné, použi TLS.</string>
+    <string name="integrations_mqtt_ca_pem">Vlastná CA PEM</string>
+    <string name="integrations_mqtt_ca_set">Certifikát uložený (šifrovaný)</string>
+    <string name="integrations_mqtt_ca_none">Nenastavené</string>
+    <string name="integrations_mqtt_pin">Odtlačok SHA-256 certifikátu</string>
+    <string name="integrations_mqtt_pin_none">Nenastavené</string>
+    <string name="integrations_mqtt_username">Používateľské meno</string>
+    <string name="integrations_mqtt_password">Heslo</string>
+    <string name="integrations_mqtt_secret_set">Uložené (šifrované)</string>
+    <string name="integrations_mqtt_secret_none">Nenastavené</string>
+    <string name="integrations_mqtt_client_id">Client ID</string>
+    <string name="integrations_mqtt_base_topic">Základný topic</string>
+    <string name="integrations_mqtt_qos">Úroveň QoS</string>
+    <string name="integrations_mqtt_qos_0">QoS 0 (najviac raz)</string>
+    <string name="integrations_mqtt_qos_1">QoS 1 (aspoň raz)</string>
+    <string name="integrations_mqtt_retain">Zachovať posledný stav (retain)</string>
+    <string name="integrations_mqtt_retain_summary">Noví odberatelia hneď dostanú posledné meranie a stav</string>
+    <string name="integrations_mqtt_test">Otestovať pripojenie</string>
+    <string name="integrations_mqtt_test_running">Testuje sa…</string>
+
+    <string name="integrations_events_header">Typy udalostí</string>
+    <string name="integrations_ev_readings">Merania</string>
+    <string name="integrations_ev_alarms">Alarmy (okamžite)</string>
+    <string name="integrations_ev_sessions">Záznamy</string>
+    <string name="integrations_ev_finds">Nálezy (voliteľné)</string>
+    <string name="integrations_ev_finds_summary">Môže prezradiť polohu výskytu minerálov vrátane vrcholu; predvolene vypnuté</string>
+
+    <string name="integrations_privacy_header">Súkromie správ</string>
+    <string name="integrations_priv_serial">Zahrnúť sériové číslo detektora</string>
+    <string name="integrations_priv_serial_summary">Sériové číslo môže identifikovať tvoj prístroj naprieč exportmi</string>
+    <string name="integrations_priv_location">Zahrnúť polohu</string>
+    <string name="integrations_priv_location_summary">Predvolene vypnuté; rozmazanie prichytí polohu na pevnú mriežku</string>
+    <string name="integrations_priv_coarsen">Rozmazanie polohy</string>
+    <string name="integrations_priv_exact">Presné súradnice</string>
+    <string name="integrations_priv_grid">Mriežka %1$d\u00A0m</string>
+
+    <string name="integrations_ha_header">Home Assistant Auto-Discovery</string>
+    <string name="integrations_ha_enable">Povoliť auto-discovery</string>
+    <string name="integrations_ha_enable_summary">Vytvorí jedno zariadenie na detektor pod mostom telefónu</string>
+    <string name="integrations_ha_prefix">Prefix discovery</string>
+    <string name="integrations_ha_expire">Timeout zastarania</string>
+    <string name="integrations_ha_expire_val">%1$d\u00A0s</string>
+    <string name="integrations_ha_forget">Zabudnúť entity HA a údaje</string>
+    <string name="integrations_ha_forget_summary">Odstráni zachované discovery konfigurácie a zmaže uložené heslá</string>
+    <string name="integrations_ha_forget_title">Zabudnúť entity v Home Assistante?</string>
+    <string name="integrations_ha_forget_body">FieldTick publikuje prázdne retained konfigurácie na odstránenie entít z Home Assistanta, vypne MQTT a zmaže uložené prihlasovacie údaje.</string>
+    <string name="integrations_ha_forget_confirm">Zabudnúť</string>
+
+    <string name="integrations_rate_1hz">1\u00A0Hz</string>
+    <string name="integrations_rate_05hz">0,5\u00A0Hz</string>
+    <string name="integrations_rate_02hz">0,2\u00A0Hz</string>
+    <string name="integrations_rate_01hz">0,1\u00A0Hz</string>
+    <string name="integrations_rate_003hz">30\u00A0s</string>
+
+    <string name="diag_integrations_header">Integrácie</string>
+    <string name="diag_integrations_broadcast">Miestny broadcast</string>
+    <string name="diag_integrations_mqtt">MQTT</string>
+</resources>

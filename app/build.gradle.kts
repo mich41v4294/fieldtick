@@ -55,6 +55,16 @@ android {
             isIncludeAndroidResources = true
         }
     }
+
+    packaging {
+        resources {
+            // HiveMQ MQTT client pulls Netty jars that each carry INDEX.LIST / versions metadata.
+            excludes += setOf(
+                "META-INF/INDEX.LIST",
+                "META-INF/io.netty.versions.properties",
+            )
+        }
+    }
 }
 
 kotlin {
@@ -85,6 +95,8 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:export"))
     implementation(project(":core:drive"))
+    implementation(project(":core:integration-schema"))
+    implementation(project(":core:integration-mqtt"))
     implementation(project(":feature:map"))
     implementation(project(":feature:live"))
     implementation(project(":feature:settings"))

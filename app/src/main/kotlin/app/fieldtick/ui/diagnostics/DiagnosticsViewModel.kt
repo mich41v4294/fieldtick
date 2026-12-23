@@ -14,6 +14,8 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.session.Target
 import app.fieldtick.settings.CaptureFile
 import app.fieldtick.settings.DiagnosticsUiState
+import app.fieldtick.settings.IntegrationsDiagnosticsUi
+import app.fieldtick.ui.integrations.toDiagnosticsUi
 import app.fieldtick.ui.connect.AppDetectorMemory
 import app.fieldtick.ui.connect.DetectorMemory
 import app.fieldtick.ui.connect.TextResolver
@@ -54,6 +56,7 @@ class DiagnosticsViewModel(
     private val elapsedMs: () -> Long = SystemClock::elapsedRealtime,
     private val wallMs: () -> Long = System::currentTimeMillis,
     tickMs: Long = 1_000,
+    private val integrationStatus: Flow<IntegrationsDiagnosticsUi?> = kotlinx.coroutines.flow.flowOf(null),
 ) : ViewModel() {
 
     private val captures = MutableStateFlow<List<CaptureFile>>(emptyList())
@@ -79,7 +82,8 @@ class DiagnosticsViewModel(
         captures,
         prefs.prefs,
         exporting,
-    ) { (log, counts, pps), caps, p, exp ->
+        integrationStatus,
+    ) { (log, counts, pps), caps, p, exp, integ ->
         DiagnosticsUiState(
             log = log,
             recordCounts = counts,
@@ -89,6 +93,7 @@ class DiagnosticsViewModel(
             developerMode = p.developerMode,
             exportingBundle = exp,
             packetsPerSecond = pps,
+            integrationStatus = integ,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiagnosticsUiState())
 
@@ -234,6 +239,7 @@ class DiagnosticsViewModel(
                     memory = AppDetectorMemory(app),
                     clearSessionLog = { g.session.clearLog() },
                     text = TextResolver.of(app.resources),
+                    integrationStatus = g.integrations.status.map { it.toDiagnosticsUi() },
                 )
             }
         }

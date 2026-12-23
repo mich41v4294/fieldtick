@@ -80,6 +80,10 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - *Automatic backup* drops a new ZIP into a folder you pick, daily and/or after each session, and keeps the newest ones.
   - A reminder appears when the last backup is getting old. *Restore from file…* works with files in Google Drive too.
 - **Share / Open-With Import Hub:** share or open FieldTick backup ZIPs, RadiaCode tracks (`.rctrk` TSV/JSON), spectrum XML (RadiaCode/BecqMoni and ANSI N42.42), detector settings snapshots (`.fieldtick-settings.json`), app settings (`.fieldtick-app-settings.json`), detector configs (`fieldtick.detector-config`), and photos directly into FieldTick with safe content sniffing and previews. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md).
+- **Integrations (opt-in):** stable **v1** JSON contract for automation and dashboards.
+  - Local Android Broadcast API for Tasker, MacroDroid, Automate, and Home Assistant Companion ([`docs/integrations/BROADCAST_API.md`](docs/integrations/BROADCAST_API.md)).
+  - MQTT (3.1.1 / 5.0, TLS / custom CA / SHA-256 pinning, Keystore-encrypted credentials) with Home Assistant auto-discovery ([`docs/integrations/MQTT.md`](docs/integrations/MQTT.md)).
+  - Full v1 JSON Schema and privacy guarantees ([`docs/integrations/SCHEMA.md`](docs/integrations/SCHEMA.md)). Serials and coordinates are excluded unless opted in; finds are off by default.
 
 ## Safety notice
 

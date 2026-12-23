@@ -610,11 +610,12 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - **N42:** the minimal valid skeleton is recorded in the research notes.
 
 ### 15.3 Plan adjustments
-- **Watch scope:** Phase 3 drops the Tile and the complication and instead adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. Arming is automated at survey start (`WearBridge.openWatchApp`):
+- **Watch scope:** Phase 3 adds a **watch-side guard service** with an Ongoing Activity. It vibrates if the phone goes silent, even when the watch app isn't open. Arming is automated at survey start (`WearBridge.openWatchApp`):
   1. `RemoteActivityHelper` opens the watch app (`fieldtick://watch/open`), and the app starts the guard from the foreground;
   2. if the guard hasn't reported RUNNING shortly after, the phone sends `/fieldtick/open`, and the watch retries the start from its Data Layer listener;
   3. if Android refuses that background start, the watch posts an "Open FieldTick to arm the guard" notification (full-screen where allowed), and one tap arms it.
   **Still to verify on the Galaxy Watch:** which step succeeds in practice. Check the watch log for `guard start refused`.
+- **Update (2026-12-23): tile and complications are back in**, at your request. Complications: "Dose rate" (µSv/h or cps, following the watch app's unit; short/long text and a log-scale gauge) and "Cumulative dose" (session dose; the long form adds the detector's own total). Tile: dose rate with a log gauge in the level colour, cps ± error, session and detector dose, Mark find, Announce and Open. The phone sends the detector total and the session-dose threshold in LiveFrame revision 4. A value older than 15 s is never shown as current: it changes to "–" plus its age.
 - **Phase 4:** adds `.rctrk` and spectrum-XML export, a **rock measurement leaderboard**, a shareable **find card** (photo plus value overlay) and the Žhavá místa export flow.
 - **Phase 4/6:** Drive backup moves to Phase 6, since it needs your OAuth client.
 

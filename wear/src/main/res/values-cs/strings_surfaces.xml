@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="complication_dose_rate">Dávkový příkon</string>
+    <string name="complication_cumulative_dose">Nasbíraná dávka</string>
+    <string name="tile_label">Příkon a dávka</string>
+    <string name="tile_description">Aktuální dávkový příkon, dávka za měření a celková dávka detektoru, s Označit nález a Ohlásit.</string>
+
+    <string name="surf_age_short">^1</string>
+    <string name="surf_no_data_for">Bez dat · ^1</string>
+    <string name="surf_ago">před ^1</string>
+    <string name="surf_short_offline">odpoj.</string>
+    <string name="surf_short_dose">dávka</string>
+    <string name="surf_no_session">Neměří se</string>
+    <string name="surf_detector_offline">Detektor odpojen</string>
+    <string name="surf_session_ended">Měření ukončeno</string>
+    <string name="surf_dose_long">Měření %1$s · detektor %2$s</string>
+    <string name="surf_dose_long_session">Měření %1$s</string>
+    <string name="surf_dose_long_detector">Detektor %1$s</string>
+    <string name="surf_dose_alarm_at">Alarm při %1$s</string>
+    <string name="surf_ratio_background">%1$s pozadí</string>
+    <string name="cd_surf_rate">Dávkový příkon %1$s</string>
+    <string name="cd_surf_dose">Dávka za měření %1$s</string>
+    <string name="cd_surf_no_data">FieldTick: žádné aktuální měření</string>
+
+    <string name="tile_live">Živě</string>
+    <string name="tile_lagging">Zpoždění %1$s</string>
+    <string name="tile_no_data_since">Bez dat od %1$s</string>
+    <string name="tile_ended_at">Měření ukončeno %1$s</string>
+    <string name="tile_no_session">Neměří se</string>
+    <string name="tile_start_hint">Spusťte měření ve FieldTicku na telefonu</string>
+    <string name="tile_session">Měření</string>
+    <string name="tile_detector">Detektor</string>
+    <string name="tile_open_app">Otevřít FieldTick</string>
+    <string name="tile_find_marked">Nález označen</string>
+    <string name="tile_announced">Ohlašuji</string>
+    <string name="tile_not_confirmed">Nepotvrzeno</string>
+</resources>

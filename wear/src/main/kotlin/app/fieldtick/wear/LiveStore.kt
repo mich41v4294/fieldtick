@@ -99,4 +99,15 @@ object LiveStore {
 
     fun phoneLost(nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean =
         FreshnessRules.phoneLost(armed, ageMs(nowElapsed), phoneReachable.value)
+
+    /** Test hook: back to "nothing received" (screenshot and UI tests). */
+    internal fun resetForTest() {
+        _latest.value = null
+        synchronized(spark) { spark.clear() }
+        phoneReachable.value = null
+        phoneName.value = null
+        guardState.value = GuardState.IDLE
+        userDisarmed = false
+        disarmReason = null
+    }
 }

@@ -1,7 +1,6 @@
 package app.fieldtick.wear.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -16,8 +15,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.CircularProgressIndicator
-import androidx.wear.compose.material3.ProgressIndicatorDefaults
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import app.fieldtick.wear.logic.GaugeGeometry
 import app.fieldtick.wear.logic.LogScale
 import app.fieldtick.wear.logic.SparkPoint
 import app.fieldtick.wear.logic.SparkRange
@@ -26,14 +29,10 @@ import app.fieldtick.wear.logic.segments
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Gauge arc leaves the bottom free for the page indicator: 135° → 405° clockwise (270° sweep). */
-const val GAUGE_START = 135f
-private const val GAUGE_SWEEP = 270f
-const val GAUGE_END = GAUGE_START + GAUGE_SWEEP
-
 /**
- * Log-scale dose-rate gauge around the screen edge with safety-ladder ticks (0.1/1/10 µSv/h).
- * In ambient mode it is drawn as a thin outline with no fill animation.
+ * Log-scale dose-rate gauge around the screen edge with safety-ladder ticks (0.1/1/10 µSv/h). It runs in two
+ * arcs ([GaugeGeometry]) that leave the top free for the clock and the bottom for the page indicator, with
+ * rounded ends and an expressive (springy) fill. In ambient mode: thin outline, no animation.
  */
 @Composable
 fun DoseGauge(
@@ -43,65 +42,59 @@ fun DoseGauge(
     modifier: Modifier = Modifier,
     strokeWidth: Dp = 10.dp,
 ) {
-    Box(modifier.fillMaxSize()) {
-        if (ambient) {
-            Canvas(Modifier.fillMaxSize().padding(3.dp)) {
-                val sw = 2.dp.toPx()
-                val inset = sw / 2
-                val arcSize = Size(size.width - sw, size.height - sw)
-                drawArc(Color.Gray, GAUGE_START, GAUGE_SWEEP, false, Offset(inset, inset), arcSize, style = Stroke(sw))
-                if (fraction > 0f) {
-                    drawArc(Color.White, GAUGE_START, GAUGE_SWEEP * fraction, false, Offset(inset, inset), arcSize, style = Stroke(sw * 2, cap = StrokeCap.Round))
-                }
-            }
-        } else {
-            CircularProgressIndicator(
-                progress = { fraction },
-                // The hero text already announces the value; a log-scale percentage would confuse.
-                modifier = Modifier.fillMaxSize().padding(2.dp).clearAndSetSemantics { },
-                startAngle = GAUGE_START,
-                endAngle = GAUGE_END,
-                colors = ProgressIndicatorDefaults.colors(
-                    indicatorColor = color,
-                    trackColor = color.copy(alpha = 0.22f),
-                ),
-                strokeWidth = strokeWidth,
+    val animated by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        // Effects spec: smooth but no spring overshoot (the fill must never pass a safety tick it hasn't reached).
+        animationSpec = if (ambient) snap() else MaterialTheme.motionScheme.slowEffectsSpec(),
+        label = "gauge",
+    )
+    Canvas(modifier.fillMaxSize().padding(3.dp).clearAndSetSemantics { }) {
+        val sw = if (ambient) 2.dp.toPx() else strokeWidth.toPx()
+        val track = if (ambient) Color.DarkGray else color.copy(alpha = 0.22f)
+        val fill = if (ambient) Color.White else color
+        val fillWidth = if (ambient) sw * 2 else sw
+        splitArcs(GaugeGeometry.arcs, track, sw)
+        if (animated > 0f) splitArcs(GaugeGeometry.filled(animated), fill, fillWidth)
+        // Safety-ladder ticks, across the stroke.
+        val r = size.minDimension / 2
+        val c = Offset(size.width / 2, size.height / 2)
+        val tickColor = if (ambient) Color.Gray else Color.White.copy(alpha = 0.75f)
+        for (v in LogScale.DOSE_TICKS) {
+            val a = Math.toRadians(GaugeGeometry.angleAt(LogScale.DOSE_RATE.fraction(v)).toDouble())
+            val outer = r
+            val inner = r - strokeWidth.toPx() - 3.dp.toPx()
+            drawLine(
+                tickColor,
+                Offset(c.x + (cos(a) * inner).toFloat(), c.y + (sin(a) * inner).toFloat()),
+                Offset(c.x + (cos(a) * outer).toFloat(), c.y + (sin(a) * outer).toFloat()),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
             )
-        }
-        // Tick marks for the safety ladder.
-        Canvas(Modifier.fillMaxSize().padding(2.dp)) {
-            val r = size.minDimension / 2
-            val c = Offset(size.width / 2, size.height / 2)
-            val tickColor = if (ambient) Color.Gray else Color.White.copy(alpha = 0.7f)
-            for (v in LogScale.DOSE_TICKS) {
-                val a = Math.toRadians((GAUGE_START + GAUGE_SWEEP * LogScale.DOSE_RATE.fraction(v)).toDouble())
-                val outer = r - 1.dp.toPx()
-                val inner = r - strokeWidth.toPx() - 3.dp.toPx()
-                drawLine(
-                    tickColor,
-                    Offset(c.x + (cos(a) * inner).toFloat(), c.y + (sin(a) * inner).toFloat()),
-                    Offset(c.x + (cos(a) * outer).toFloat(), c.y + (sin(a) * outer).toFloat()),
-                    strokeWidth = 2.dp.toPx(),
-                )
-            }
         }
     }
 }
 
-/** Inner ring for a running rock measurement (0..1). */
+/** Inner ring for a running rock measurement (0..1), same two-arc shape as the gauge. */
 @Composable
 fun RockRing(progress: Float, modifier: Modifier = Modifier) {
-    CircularProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
-        modifier = modifier.fillMaxSize().padding(16.dp).clearAndSetSemantics { },
-        startAngle = GAUGE_START,
-        endAngle = GAUGE_END,
-        colors = ProgressIndicatorDefaults.colors(
-            indicatorColor = Color(0xFF7FD3FF),
-            trackColor = Color(0xFF7FD3FF).copy(alpha = 0.18f),
-        ),
-        strokeWidth = 5.dp,
-    )
+    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "rock")
+    Canvas(modifier.fillMaxSize().padding(17.dp).clearAndSetSemantics { }) {
+        val sw = 5.dp.toPx()
+        splitArcs(GaugeGeometry.arcs, ROCK_COLOR.copy(alpha = 0.18f), sw)
+        if (animated > 0f) splitArcs(GaugeGeometry.filled(animated), ROCK_COLOR, sw)
+    }
+}
+
+private val ROCK_COLOR = Color(0xFF7FD3FF)
+
+/** Draws [arcs] inset by half the stroke, with round caps. */
+private fun DrawScope.splitArcs(arcs: List<GaugeGeometry.Arc>, color: Color, stroke: Float) {
+    val inset = stroke / 2
+    val arcSize = Size(size.width - stroke, size.height - stroke)
+    for (a in arcs) {
+        if (a.sweep <= 0f) continue
+        drawArc(color, a.start, a.sweep, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+    }
 }
 
 /**

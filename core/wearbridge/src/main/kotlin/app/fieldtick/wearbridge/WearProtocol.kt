@@ -49,8 +49,8 @@ enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGR
  * Byte 0 is the **major** version. A decoder rejects any major it doesn't know. Within a major, fields are
  * only ever **appended**: a decoder reads the fields it knows, treats missing trailing fields as "unknown"
  * (defaults / null) and ignores extra trailing bytes. That keeps both directions working when the phone and
- * watch builds differ (the watch build from before revision 3 accepts revision-3 frames unchanged, because it
- * only checks `byte0 == 2 && size >= 43`).
+ * watch builds differ (watch builds from before revision 3/4 accept newer frames unchanged, because they only
+ * check `byte0 == 2 && size >= 43`).
  *
  * | offset | size | field | since |
  * |---|---|---|---|
@@ -70,8 +70,11 @@ enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGR
  * | 38 | 1 | recording (0/1) | r2 |
  * | 39 | 4 | rockProgress (f32) | r2 |
  * | 43 | 1 | flags: bit0 = alarm-ack known, bit1 = alarm acknowledged; other bits reserved (write 0, ignore) | r3 |
+ * | 44 | 4 | deviceDoseMicroSv (f32, NaN = unknown): the detector's own accumulated dose | r4 |
+ * | 48 | 4 | sessionDoseAlarmMicroSv (f32, NaN = alarm off / unknown): the phone's session-dose threshold | r4 |
  *
- * Revision 2 frames are [SIZE_R2] = 43 bytes, revision 3 frames [SIZE] = 44 bytes.
+ * Revision 2 frames are [SIZE_R2] = 43 bytes, revision 3 frames [SIZE_R3] = 44 bytes, revision 4 frames
+ * [SIZE] = 52 bytes.
  */
 data class LiveFrame(
     val timestampMs: Long,
@@ -97,6 +100,10 @@ data class LiveFrame(
      * alarm screen when this turns true; escalations arrive as a new [AlarmMessage] and alert again.
      */
     val alarmAcknowledged: Boolean? = null,
+    /** r4: dose accumulated by the detector itself (its "total dose" counter), µSv. NaN = unknown / older phone. */
+    val deviceDoseMicroSv: Float = Float.NaN,
+    /** r4: the phone's session-dose alarm threshold, µSv. NaN = that alarm is off, or an older phone. */
+    val sessionDoseAlarmMicroSv: Float = Float.NaN,
 ) {
     fun encode(): ByteArray = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
         .put(VERSION)
@@ -115,6 +122,8 @@ data class LiveFrame(
         .put(if (recording) 1 else 0)
         .putFloat(rockProgress)
         .put(flags())
+        .putFloat(deviceDoseMicroSv)
+        .putFloat(sessionDoseAlarmMicroSv)
         .array()
 
     private fun flags(): Byte {
@@ -128,11 +137,13 @@ data class LiveFrame(
         /** Major version (byte 0). Bump only for a layout change old decoders must reject. */
         const val VERSION: Byte = 2
         /** Newest revision this build writes (see the layout table). */
-        const val REVISION = 3
+        const val REVISION = 4
         /** Revision-2 frame (the minimum a decoder accepts). */
         const val SIZE_R2 = 1 + 8 + 4 * 4 + 4 + 4 + 1 + 4 + 1 + 4
-        /** Revision-3 frame (what [encode] writes). */
-        const val SIZE = SIZE_R2 + 1
+        /** Revision-3 frame (r2 + flags byte). */
+        const val SIZE_R3 = SIZE_R2 + 1
+        /** Revision-4 frame (what [encode] writes): r3 + device dose + session-dose threshold. */
+        const val SIZE = SIZE_R3 + 4 + 4
 
         const val FLAG_ACK_KNOWN = 0x01
         const val FLAG_ACKED = 0x02
@@ -158,6 +169,9 @@ data class LiveFrame(
             // r3 tail (absent in r2 frames). Unknown flag bits and any later bytes are ignored.
             val flags = if (b.remaining() >= 1) b.get().toInt() and 0xFF else 0
             val acked = if (flags and FLAG_ACK_KNOWN != 0) flags and FLAG_ACKED != 0 else null
+            // r4 tail (absent in r2/r3 frames): each float only if it is complete.
+            val deviceDose = if (b.remaining() >= 4) b.float else Float.NaN
+            val sessionDoseAlarm = if (b.remaining() >= 4) b.float else Float.NaN
             return LiveFrame(
                 timestampMs = timestampMs,
                 doseRateMicroSvH = doseRate,
@@ -174,6 +188,8 @@ data class LiveFrame(
                 recording = recording,
                 rockProgress = rock,
                 alarmAcknowledged = acked,
+                deviceDoseMicroSv = deviceDose,
+                sessionDoseAlarmMicroSv = sessionDoseAlarm,
             )
         }
     }

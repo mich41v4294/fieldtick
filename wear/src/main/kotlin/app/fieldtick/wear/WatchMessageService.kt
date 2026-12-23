@@ -77,6 +77,8 @@ class WatchMessageService : WearableListenerService() {
             val wasArmed = LiveStore.armed
             val gapMs = LiveStore.ageMs()
             val sessionStarted = LiveStore.update(f)
+            // Tile + complications (snapshot, rate-limited pushes). Before the DISCONNECTED early return below.
+            app.fieldtick.wear.surfaces.Surfaces.onFrame(context, f)
             LiveStore.phoneReachable.value = true
             PhoneLink.startGuardReporting(context)
             // Frames (re)started while the guard already runs — e.g. a new session after the last one's final

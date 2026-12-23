@@ -10,6 +10,9 @@ import app.fieldtick.protocol.ResponseAssembler
 import app.fieldtick.protocol.SpectrumDecoder
 import app.fieldtick.protocol.VS
 import app.fieldtick.protocol.Vsfr
+import app.fieldtick.protocol.VsfrBatch
+import app.fieldtick.protocol.VsfrCatalog
+import app.fieldtick.protocol.SfrType
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -60,6 +63,12 @@ class SimulatedRadiacode(
     var serveConfiguration = true
     /** Application firmware version reported by GET_VERSION. */
     var firmwareMinor = 15
+    /** VS.TEXT_MESSAGE content. */
+    var textMessage = ""
+    /** Serve VS.SFR_FILE (false = the read is rejected, exercising the catalogue fallback). */
+    var serveSfrFile = true
+    /** Registers the batch read reports as invalid (like ACC_X/Y/Z on real firmware). */
+    val rejectedRegisters: MutableSet<Int> = mutableSetOf(0x8025, 0x8026, 0x8027)
 
     override fun setNotificationHandler(handler: (ByteArray) -> Unit) { this.handler = handler }
 
@@ -116,6 +125,14 @@ class SimulatedRadiacode(
             ok()
         }
         Cmd.RD_VIRT_SFR -> ByteWriter().i32(1).i32(registers[ByteReader(args).i32()] ?: 0).toByteArray()
+        Cmd.RD_VIRT_SFR_BATCH -> batchRead(args)
+        Cmd.GET_SERIAL -> ByteWriter().i32(8).i32(0x00350041).i32(0x3133_5009).toByteArray()
+        Cmd.GET_STATUS -> ByteWriter().i32(0).toByteArray()
+        Cmd.FW_SIGNATURE -> ByteWriter().i32(0x5EED_CAFE)
+            .u8(SIG_FILE.length).bytes(SIG_FILE.toByteArray()).u8(SIG_ID.length).bytes(SIG_ID.toByteArray()).toByteArray()
+        // Undocumented on real devices: the simulator answers with an obviously fake blob.
+        Cmd.FW_IMAGE_GET_INFO -> ByteWriter().i32(1).i32(0x0004_000F).bytes("SIM-IMAGE".toByteArray()).toByteArray()
+        Cmd.RD_HW_CONFIG -> ByteWriter().i32(1).i32(0x0110).bytes("SIM-HW-REV-A".toByteArray()).toByteArray()
         Cmd.RD_VIRT_STRING -> virtualString(ByteReader(args).i32())
         Cmd.WR_VIRT_STRING -> {
             if (ByteReader(args).i32() == VS.SPECTRUM) { spectrum.fill(0); spectrumStartMs = clockMs() }
@@ -134,11 +151,53 @@ class SimulatedRadiacode(
             ByteWriter().i32(0).i32(0).toByteArray()
         }
         VS.DATA_BUF -> { advance(); vs(drainRecords()) }
+        VS.SFR_FILE -> if (serveSfrFile) vs(sfrFileText().toByteArray(Charsets.US_ASCII)) else ByteWriter().i32(0).i32(0).toByteArray()
+        VS.TEXT_MESSAGE -> vs(textMessage.toByteArray(Charsets.US_ASCII))
+        VS.FW_DESCRIPTOR -> vs("SIMULATED FW DESCRIPTOR 4.$firmwareMinor".toByteArray(Charsets.US_ASCII))
         VS.SPECTRUM, VS.SPEC_ACCUM -> {
             advance()
             vs(SpectrumDecoder.encodeV1((clockMs() - spectrumStartMs) / 1000, A0, A1, A2, spectrum))
         }
         else -> ByteWriter().i32(0).i32(0).toByteArray()
+    }
+
+    /** Register values for batch reads: written registers, else plausible diagnostics defaults. */
+    private fun registerValue(id: Int): Int? = registers[id] ?: when (id) {
+        Vsfr.VBIAS_mV -> 26_963
+        Vsfr.SYS_MCU_TEMP -> 2_971
+        Vsfr.SYS_MCU_VREF -> 2_093
+        Vsfr.TEMP_degC -> 21.5f.toRawBits()
+        Vsfr.BLE_TX_PWR -> 4
+        Vsfr.CPS -> filteredCps.toInt()
+        Vsfr.DR_LEV1_uR_h -> 100
+        Vsfr.DR_LEV2_uR_h -> 1000
+        Vsfr.DISP_BRT -> 5
+        Vsfr.CHN_TO_keV_A0 -> A0.toRawBits()
+        Vsfr.CHN_TO_keV_A1 -> A1.toRawBits()
+        Vsfr.CHN_TO_keV_A2 -> A2.toRawBits()
+        else -> if (VsfrCatalog.byAddress(id) != null) 0 else null
+    }
+
+    private fun batchRead(args: ByteArray): ByteArray {
+        val r = ByteReader(args)
+        val n = r.i32()
+        if (n !in 1..VsfrBatch.MAX_PER_REQUEST || r.remaining < 4 * n) return ByteWriter().i32(0).toByteArray()
+        val ids = List(n) { r.i32() }
+        var flags = 0L
+        val values = ByteWriter()
+        ids.forEachIndexed { i, id ->
+            val v = if (id in rejectedRegisters) null else registerValue(id)
+            if (v != null) { flags = flags or (1L shl i); values.i32(v) }
+        }
+        return ByteWriter().u32(flags).bytes(values.toByteArray()).toByteArray()
+    }
+
+    /** An SFR directory in the ha-radiacode fixture style (`0x0500 1 int unsigned DEVICE_CTRL`). */
+    private fun sfrFileText(): String = VsfrCatalog.entries.joinToString("\n") { e ->
+        val type = when (e.type) { SfrType.FLOAT -> "float"; SfrType.BOOL -> "bool"; else -> "int" }
+        val sign = if (e.signed) "signed" else "unsigned"
+        val addr = e.address.toLong() and 0xFFFF_FFFFL
+        "0x%04X %d %s %s %s".format(addr, e.sizeBytes, type, sign, e.name)
     }
 
     /** Generates 500 ms device frames up to "now". */
@@ -257,6 +316,10 @@ class SimulatedRadiacode(
         const val SERIAL = "RC-110-000001"
         const val BUILD = "Oct 15 2026 10:18:57"
         const val BOOT = "Jan 10 2024 12:00:00"
+        const val SIG_FILE = "SIMULATED.BIN"
+        const val SIG_ID = "FieldTick simulator"
+        /** GET_SERIAL reply of the simulator, as displayed. */
+        const val HW_SERIAL = "00350041-31335009"
         const val FRAME_MS = 500L
         const val MAX_BACKLOG_FRAMES = 240
         const val CPS_PER_USVH = 77.0

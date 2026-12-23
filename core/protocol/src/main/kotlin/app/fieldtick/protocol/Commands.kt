@@ -49,6 +49,11 @@ object Cmd {
         RD_VIRT_SFR_BATCH -> "RD_VIRT_SFR_BATCH"
         WR_VIRT_SFR_BATCH -> "WR_VIRT_SFR_BATCH"
         SET_TIME -> "SET_TIME"
+        GET_STATUS -> "GET_STATUS"
+        FW_IMAGE_GET_INFO -> "FW_IMAGE_GET_INFO"
+        FW_SIGNATURE -> "FW_SIGNATURE"
+        RD_HW_CONFIG -> "RD_HW_CONFIG"
+        RD_FLASH -> "RD_FLASH"
         else -> "0x%04x".format(cmd)
     }
 }
@@ -113,6 +118,14 @@ object Vsfr {
     const val DR_uR_h = 0x8021
     const val DS_uR = 0x8022
     const val TEMP_degC = 0x8024
+
+    // Diagnostics (read-only). Semantics per ha-radiacode (hardware-verified on RC-103 FW 4.14).
+    /** SiPM bias voltage, mV (low 16 bits). */
+    const val VBIAS_mV = 0xC000
+    /** MCU reference voltage, mV (signed 32-bit). */
+    val SYS_MCU_VREF: Int = 0xFFFF000CL.toInt()
+    /** MCU temperature, centi-°C (signed 32-bit). */
+    val SYS_MCU_TEMP: Int = 0xFFFF000DL.toInt()
 }
 
 /** Bit masks for SOUND_CTRL / VIBRO_CTRL. CLICKS is not allowed for vibration. */

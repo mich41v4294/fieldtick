@@ -3,72 +3,90 @@ package app.fieldtick.wear.surfaces
 import android.content.ComponentName
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.annotation.DrawableRes
 import androidx.wear.protolayout.ActionBuilders
+import androidx.wear.protolayout.ColorBuilders.argb
+import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
+import androidx.wear.protolayout.DimensionBuilders.degrees
 import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
+import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.DimensionBuilders.wrap
 import androidx.wear.protolayout.LayoutElementBuilders
+import androidx.wear.protolayout.LayoutElementBuilders.Arc
+import androidx.wear.protolayout.LayoutElementBuilders.ArcLine
+import androidx.wear.protolayout.LayoutElementBuilders.Box
+import androidx.wear.protolayout.LayoutElementBuilders.Column
+import androidx.wear.protolayout.LayoutElementBuilders.FontSetting
+import androidx.wear.protolayout.LayoutElementBuilders.FontStyle
 import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
+import androidx.wear.protolayout.LayoutElementBuilders.Row
+import androidx.wear.protolayout.LayoutElementBuilders.Spacer
+import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ModifiersBuilders.Clickable
-import androidx.wear.protolayout.layout.box
-import androidx.wear.protolayout.layout.column
-import androidx.wear.protolayout.layout.imageResource
+import androidx.wear.protolayout.ProtoLayoutScope
+import androidx.wear.protolayout.TimelineBuilders.TimeInterval
+import androidx.wear.protolayout.TypeBuilders.StringLayoutConstraint
+import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInstant
+import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInt32
+import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
 import androidx.wear.protolayout.layout.androidImageResource
-import androidx.wear.protolayout.layout.row
-import androidx.wear.protolayout.layout.spacer
+import androidx.wear.protolayout.layout.imageResource
 import androidx.wear.protolayout.material3.ButtonColors
 import androidx.wear.protolayout.material3.MaterialScope
-import androidx.wear.protolayout.material3.materialScopeWithResources
-import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
-import androidx.wear.protolayout.ProtoLayoutScope
-import androidx.wear.protolayout.material3.ProgressIndicatorColors
 import androidx.wear.protolayout.material3.Typography
-import androidx.wear.protolayout.material3.circularProgressIndicator
 import androidx.wear.protolayout.material3.icon
 import androidx.wear.protolayout.material3.iconButton
 import androidx.wear.protolayout.material3.iconEdgeButton
-import androidx.wear.protolayout.material3.primaryLayout
+import androidx.wear.protolayout.material3.materialScopeWithResources
 import androidx.wear.protolayout.material3.text
 import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
 import androidx.wear.protolayout.modifiers.contentDescription
 import androidx.wear.protolayout.modifiers.loadAction
+import androidx.wear.protolayout.types.LayoutString
 import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.tile
 import androidx.wear.tiles.timeline
 import androidx.wear.tiles.timelineEntry
-import androidx.wear.protolayout.TimelineBuilders.TimeInterval
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Trend
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchActivity
 import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.logic.GaugeGeometry
+import app.fieldtick.wear.logic.LogScale
 import app.fieldtick.wear.logic.SurfaceFormat
 import app.fieldtick.wear.logic.SurfaceModel
 import app.fieldtick.wear.logic.SurfaceRules
 import app.fieldtick.wear.logic.SurfaceStatus
 import app.fieldtick.wear.logic.TileClicks
 import app.fieldtick.wearbridge.WatchAction
+import java.time.ZoneId
 import java.util.Date
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The FieldTick tile (ProtoLayout Material 3 Expressive):
+ * The FieldTick tile: the watch app's LIVE page in ProtoLayout (Material 3 Expressive), on pure black.
  *
  * ```
- *        ╭─ log gauge (level colour) ─╮
- *            Live · ×1.4            ← status: Live / Delayed 8 s / No data since 14:32 / feedback after a tap
- *              0.124                ← hero in the watch app's unit, level colour
- *        µSv/h · 21.3 cps ±8%
- *    Session 0.42 µSv · Detector 118 µSv
- *          [🔊]      [☢]           ← Announce, open the app
- *         (   ⚑ Mark find   )      ← edge button (Open app when there is no session)
+ *                 14:32                 ← clock (dynamic platform time: keeps ticking without tile updates)
+ *        ╭─     ▯ ▮82% ● REC    ─╮       ← status row (phone link, detector battery, recording)
+ *        │        0.124          │       ← hero in the watch app's unit and the level colour
+ *        │       µSv/h ↑         │       ← plain unit + trend arrow (none when steady)
+ *        │     (×1.4) (1.2σ)     │       ← background ratio / significance chips
+ *        │     21.3 cps ±8%      │
+ *         (🔊) Session 0.42 µSv (☢)      ← Announce · discreet doses · open the app
+ *              Detector 118 µSv
+ *           (     ⚑ Mark find    )      ← edge button (Open app when there is no session)
  * ```
- * A live layout is only valid until its data would be stale ([SurfaceModel.staleAtWallMs] + a grace for the
- * push interval); after that the renderer falls back to the stale layout on its own, with no wake-up needed.
+ * The two-arc log gauge with its safety ticks ([GaugeGeometry], [LogScale.DOSE_TICKS]) runs round the edge in
+ * the level colour, as in the app. A live layout is only valid until its data would be stale
+ * ([SurfaceModel.staleAtWallMs] + a grace for the push interval); after that the renderer falls back to the stale
+ * layout on its own, with no wake-up needed.
  */
 object DoseTile {
     /** How long past the stale point a pushed live tile may still show (≈ the tile push interval). */
@@ -76,7 +94,6 @@ object DoseTile {
 
     /** Auto-refresh while a session is live: a safety net behind the pushes. Never faster than once a minute. */
     private val LIVE_FRESHNESS = 60.seconds
-
 
     /**
      * @param protoLayoutScope collects the icons used (the tile request's scope in the service).
@@ -93,7 +110,9 @@ object DoseTile {
         dynamicTheme: Boolean = true,
     ): Tile {
         fun layoutFor(model: SurfaceModel, fb: TileFeedback?) =
-            materialScopeWithResources(context, protoLayoutScope, device, allowDynamicTheme = dynamicTheme) { layout(model, fb, nonce) }
+            materialScopeWithResources(context, protoLayoutScope, device, allowDynamicTheme = dynamicTheme) {
+                layout(model, fb, nonce, nowWallMs)
+            }
         val staleAt = m.staleAtWallMs
         return if (staleAt == null) {
             tile(timeline(timelineEntry(layoutFor(m, feedback))), freshness = null)
@@ -109,136 +128,436 @@ object DoseTile {
         }
     }
 
-    fun MaterialScope.layout(m: SurfaceModel, feedback: TileFeedback?, nonce: Long): LayoutElement {
+    /** Per-screen sizes (the app's LIVE page uses the same two steps: compact below 210 dp). */
+    private class Dims(val widthDp: Int) {
+        val compact = widthDp < 210
+        val clockTop = if (compact) 2f else 4f
+        val heroSp = if (compact) 36f else 48f
+        val button = if (compact) 26f else 30f
+        val edgeReserve = 46f
+        val side = if (compact) 20f else 26f
+        /** Vertical gaps around the chips row (none on small screens: every dp is needed there). */
+        val gap = if (compact) 0f else 2f
+    }
+
+    fun MaterialScope.layout(m: SurfaceModel, feedback: TileFeedback?, nonce: Long, nowWallMs: Long = System.currentTimeMillis()): LayoutElement {
+        val d = Dims(deviceConfiguration.screenWidthDp)
         val levelArgb = WatchNotifications.levelArgb(m.level)
         val sessionOn = m.status == SurfaceStatus.LIVE || m.status == SurfaceStatus.LAGGING || m.status == SurfaceStatus.DETECTOR_OFFLINE
-        val content = primaryLayout(
-            titleSlot = { statusText(m, feedback) },
-            mainSlot = { main(m, levelArgb, nonce, sessionOn) },
-            bottomSlot = {
-                if (sessionOn) {
-                    iconEdgeButton(
-                        onClick = actionClickable(WatchAction.MARK_FIND, nonce),
-                        modifier = LayoutModifier.contentDescription(context.getString(R.string.action_mark_find)),
-                        colors = ButtonColors(containerColor = levelArgb.argb, iconColor = onLevel(m.level).argb),
-                    ) { icon(imageResource(androidImageResource(R.drawable.ic_flag))) }
-                } else {
-                    iconEdgeButton(
-                        onClick = openAppClickable(context),
-                        modifier = LayoutModifier.contentDescription(context.getString(R.string.tile_open_app)),
-                    ) { icon(imageResource(androidImageResource(R.drawable.ic_stat_radiation))) }
+        val root = Box.Builder().setWidth(expand()).setHeight(expand())
+            .setModifiers(ModifiersBuilders.Modifiers.Builder().setBackground(background(BLACK)).build())
+        // Same gauge as the app: shown while a session exists (grey track when there is no current value).
+        if (m.status != SurfaceStatus.NO_DATA && m.status != SurfaceStatus.ENDED) {
+            val color = if (m.showsRate) levelArgb else GREY
+            val fraction = if (m.showsRate) SurfaceRules.gaugeFraction(m.doseRate).coerceAtLeast(0.02f) else 0f
+            gauge(d, fraction, color).forEach { root.addContent(it) }
+        }
+        val content = Column.Builder().setWidth(expand()).setHeight(expand())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .addContent(Spacer.Builder().setHeight(dp(d.clockTop)).build())
+            .addContent(clock(nowWallMs))
+            .addContent(
+                Box.Builder().setWidth(expand()).setHeight(expand())
+                    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+                    .setModifiers(ModifiersBuilders.Modifiers.Builder().setPadding(padding(start = d.side, end = d.side)).build())
+                    .addContent(main(m, feedback, d, levelArgb, nonce, sessionOn))
+                    .build(),
+            )
+            .addContent(Spacer.Builder().setHeight(dp(d.edgeReserve)).build())
+            .build()
+        root.addContent(content)
+        root.addContent(
+            Box.Builder().setWidth(expand()).setHeight(expand())
+                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+                .addContent(edgeButton(m, levelArgb, nonce, sessionOn))
+                .build(),
+        )
+        return root.build()
+    }
+
+    // ---- Gauge ---------------------------------------------------------------------------------------------
+
+    /**
+     * The app's DoseGauge: two round-capped arcs (track = level colour at 22 %, fill = level colour, 10 dp, 3 dp
+     * in from the edge) and white safety ticks across the stroke. ProtoLayout angles start at 12 o'clock.
+     */
+    private fun MaterialScope.gauge(d: Dims, fraction: Float, color: Int): List<LayoutElement> {
+        val inset = 3f
+        val stroke = 10f
+        val track = (color and 0x00FFFFFF) or (0x38 shl 24)
+        val out = mutableListOf<LayoutElement>()
+        for (a in GaugeGeometry.arcs) out += arc(a.start + 90f, a.sweep, stroke, track, inset)
+        if (fraction > 0f) for (a in GaugeGeometry.filled(fraction)) out += arc(a.start + 90f, a.sweep, stroke, color, inset)
+        // Ticks: 2 dp wide, across the stroke and 3 dp beyond it (as drawn by the app).
+        val radius = d.widthDp / 2f - inset - (stroke + 3f) / 2f
+        val tickDeg = Math.toDegrees(2.0 / radius).toFloat()
+        for (v in LogScale.DOSE_TICKS) {
+            val angle = GaugeGeometry.angleAt(LogScale.DOSE_RATE.fraction(v)) + 90f
+            out += Arc.Builder()
+                .setAnchorAngle(degrees(angle))
+                .setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                .setModifiers(ModifiersBuilders.Modifiers.Builder().setPadding(padding(all = inset)).build())
+                .addContent(
+                    ArcLine.Builder().setLength(degrees(tickDeg)).setThickness(dp(stroke + 3f))
+                        .setColor(argb(TICK)).setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build(),
+                )
+                .build()
+        }
+        return out
+    }
+
+    private fun arc(start: Float, sweep: Float, stroke: Float, color: Int, inset: Float): LayoutElement =
+        Arc.Builder()
+            .setAnchorAngle(degrees(start))
+            .setAnchorType(LayoutElementBuilders.ARC_ANCHOR_START)
+            .setModifiers(ModifiersBuilders.Modifiers.Builder().setPadding(padding(all = inset)).build())
+            .addContent(
+                ArcLine.Builder().setLength(degrees(sweep)).setThickness(dp(stroke)).setColor(argb(color))
+                    .setStrokeCap(LayoutElementBuilders.STROKE_CAP_ROUND).build(),
+            )
+            .build()
+
+    // ---- Clock ---------------------------------------------------------------------------------------------
+
+    /** Current time from the renderer's platform clock, so it stays right between tile updates. */
+    private fun MaterialScope.clock(nowWallMs: Long): LayoutElement {
+        val is24 = DateFormat.is24HourFormat(context)
+        val zone = ZoneId.systemDefault()
+        val now = DynamicInstant.platformTimeWithSecondsPrecision()
+        val rawHour = now.getHour(zone)
+        val hour = if (is24) rawHour else DynamicInt32.onCondition(rawHour.rem(12).eq(0)).use(12).elseUse(rawHour.rem(12))
+        val two = DynamicInt32.IntFormatter.Builder().setMinIntegerDigits(2).build()
+        val dynamic: DynamicString = (if (is24) hour.format(two) else hour.format())
+            .concat(DynamicString.constant(":"))
+            .concat(now.getMinute(zone).format(two))
+        // Same h:mm / HH:mm as the dynamic text (no AM/PM), for renderers without dynamic time.
+        val fallback = java.text.SimpleDateFormat(if (is24) "HH:mm" else "h:mm", java.util.Locale.getDefault()).format(Date(nowWallMs))
+        return text(
+            LayoutString(fallback, dynamic, StringLayoutConstraint.Builder("00:00").build()),
+            typography = Typography.TITLE_SMALL,
+            color = colorScheme.onSurface,
+            maxLines = 1,
+        )
+    }
+
+    // ---- Main block ----------------------------------------------------------------------------------------
+
+    private fun MaterialScope.main(m: SurfaceModel, feedback: TileFeedback?, d: Dims, levelArgb: Int, nonce: Long, sessionOn: Boolean): LayoutElement {
+        val col = Column.Builder().setWidth(expand()).setHeight(wrap())
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+        when (m.status) {
+            SurfaceStatus.NO_DATA -> message(R.drawable.ic_phone, context.getString(R.string.live_waiting), null, context.getString(R.string.tile_start_hint))
+                .forEach { col.addContent(it) }
+            SurfaceStatus.ENDED -> message(
+                R.drawable.ic_check,
+                context.getString(R.string.tile_ended_at, clockText(m.receivedWallMs)),
+                if (m.hasSessionDose) context.getString(R.string.tile_session) + " " + SurfaceFormat.dose(m.sessionDose) else null,
+                // Small screens: the title already wraps; the hint would run into the edge button.
+                if (d.compact) null else context.getString(R.string.live_ended_hint),
+            ).forEach { col.addContent(it) }
+            else -> {
+                col.addContent(if (feedback != null) feedbackText(feedback) else statusRow(m, d))
+                col.addContent(hero(m, d, levelArgb))
+                when (m.status) {
+                    SurfaceStatus.LIVE, SurfaceStatus.LAGGING -> {
+                        col.addContent(unitRow(m))
+                        col.addContent(spacer(h = d.gap))
+                        // Announce and Open app either side of the chips (the widest free band inside the gauge).
+                        col.addContent(actionRow(chips(m, d), d, nonce, sessionOn))
+                        col.addContent(spacer(h = d.gap / 2))
+                        col.addContent(
+                            text(
+                                (if (m.heroCps) SurfaceFormat.secondary(m).toString() else SurfaceFormat.cpsWithError(m)).layoutString,
+                                typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 1,
+                            ),
+                        )
+                    }
+                    else -> {
+                        // No current value: why (offline / since when), between the buttons while the session runs.
+                        val why = if (m.status == SurfaceStatus.DETECTOR_OFFLINE) {
+                            context.getString(R.string.surf_detector_offline)
+                        } else {
+                            // STALE: the reading's age as an absolute time, so the pre-rendered fallback never goes wrong.
+                            context.getString(R.string.tile_no_data_since, clockText(m.receivedWallMs))
+                        }
+                        col.addContent(spacer(h = 2f))
+                        val whyText = text(
+                            why.layoutString, typography = if (sessionOn) Typography.BODY_SMALL else Typography.BODY_MEDIUM,
+                            color = WatchNotifications.levelArgb(AlarmLevel.CONNECTION_LOST).argb, maxLines = 2,
+                        )
+                        // Between the buttons the text gets a fixed width so it wraps instead of pushing them out.
+                        val middle = if (sessionOn) {
+                            Box.Builder().setWidth(dp(if (d.compact) 72f else 96f)).addContent(whyText).build()
+                        } else {
+                            whyText
+                        }
+                        col.addContent(actionRow(middle, d, nonce, sessionOn))
+                        col.addContent(spacer(h = 2f))
+                    }
                 }
+                doses(m, d).forEach { col.addContent(it) }
+            }
+        }
+        return col.build()
+    }
+
+    /** Waiting / ended: a tonal icon badge, a title and up to two short lines (the app's Message). */
+    private fun MaterialScope.message(@DrawableRes iconRes: Int, title: String, line: String?, hint: String?): List<LayoutElement> = buildList {
+        add(
+            Box.Builder().setWidth(dp(40f)).setHeight(dp(40f))
+                .setModifiers(ModifiersBuilders.Modifiers.Builder().setBackground(background(colorScheme.primaryContainer.staticArgb, radius = 20f)).build())
+                .addContent(icon(imageResource(androidImageResource(iconRes)), width = dp(22f), height = dp(22f), tintColor = colorScheme.onPrimaryContainer))
+                .build(),
+        )
+        add(spacer(h = 6f))
+        add(text(title.layoutString, typography = Typography.TITLE_SMALL, color = colorScheme.onSurface, maxLines = 2))
+        if (line != null) {
+            add(spacer(h = 2f))
+            add(text(line.layoutString, typography = Typography.BODY_MEDIUM, color = colorScheme.onSurface, maxLines = 1))
+        }
+        if (hint != null) {
+            add(spacer(h = 3f))
+            add(text(hint.layoutString, typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 2))
+        }
+    }
+
+    private fun MaterialScope.feedbackText(feedback: TileFeedback): LayoutElement =
+        // Same height as the status row it stands in for, so nothing below moves.
+        text(context.getString(feedback.textRes).layoutString, typography = Typography.LABEL_SMALL, color = colorScheme.primary, maxLines = 1)
+
+    /** Phone link · detector battery · muted · ● REC, as in the app's status row. */
+    private fun MaterialScope.statusRow(m: SurfaceModel, d: Dims): LayoutElement {
+        val row = Row.Builder().setWidth(wrap()).setHeight(wrap()).setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+        val phoneLost = m.status == SurfaceStatus.STALE || m.phoneReachable == false
+        val phoneColor = WatchNotifications.levelArgb(
+            when {
+                phoneLost -> AlarmLevel.CONNECTION_LOST
+                m.status == SurfaceStatus.LAGGING -> AlarmLevel.NOTICE
+                else -> AlarmLevel.NONE
             },
         )
-        // Same two-arc gauge as the watch app (GaugeGeometry): the top is left free for the status line, the
-        // bottom for the edge button. ProtoLayout angles start at 12 o'clock (Compose's + 90°).
-        val fraction = if (m.showsRate) SurfaceRules.gaugeFraction(m.doseRate).coerceAtLeast(0.02f) else 0f
-        val arcs = GaugeGeometry.arcs
-        val total = GaugeGeometry.totalSweep
-        var left = fraction * total
-        val indicators = arcs.map { arc ->
-            // A full 1.0 renders as an empty arc (wraps to 0) in the tile renderer: stop just short of it.
-            val part = (left / arc.sweep).coerceIn(0f, 0.999f)
-            left -= arc.sweep
-            circularProgressIndicator(
-                staticProgress = part,
-                startAngleDegrees = arc.start + 90f,
-                endAngleDegrees = arc.start + arc.sweep + 90f,
-                strokeWidth = 6f,
-                // No reading: plain track (no level-coloured cap suggesting a value).
-                colors = ProgressIndicatorColors(
-                    indicatorColor = if (m.showsRate && part > 0f) levelArgb.argb else colorScheme.surfaceContainerHigh,
-                    trackColor = colorScheme.surfaceContainerHigh,
-                ),
-                // Explicit: inside a Box the default expand() collapses to the indicator's minimum size.
-                size = dp(deviceConfiguration.screenWidthDp.toFloat()),
-            )
-        }
-        return box(*indicators.toTypedArray(), content, width = expand(), height = expand())
-    }
-
-    private fun MaterialScope.statusText(m: SurfaceModel, feedback: TileFeedback?): LayoutElement {
-        val (s, color) = when {
-            feedback != null -> context.getString(feedback.textRes) to colorScheme.primary
-            m.status == SurfaceStatus.LIVE -> {
-                val ratio = if (m.ratio.isFinite()) " · " + Fmt.ratio(m.ratio) else ""
-                val level = if (m.level != AlarmLevel.NONE) levelName(m.level) else context.getString(R.string.tile_live) + ratio
-                level to if (m.level != AlarmLevel.NONE) WatchNotifications.levelArgb(m.level).argb else colorScheme.onSurfaceVariant
-            }
-            m.status == SurfaceStatus.LAGGING ->
-                context.getString(R.string.tile_lagging, Fmt.age(m.ageMs)) to colorScheme.onSurfaceVariant
-            m.status == SurfaceStatus.DETECTOR_OFFLINE -> context.getString(R.string.surf_detector_offline) to colorScheme.error
-            m.status == SurfaceStatus.STALE ->
-                context.getString(R.string.tile_no_data_since, clock(m.receivedWallMs)) to
-                    WatchNotifications.levelArgb(AlarmLevel.CONNECTION_LOST).argb
-            m.status == SurfaceStatus.ENDED -> context.getString(R.string.tile_ended_at, clock(m.receivedWallMs)) to colorScheme.onSurfaceVariant
-            else -> context.getString(R.string.tile_no_session) to colorScheme.onSurfaceVariant
-        }
-        return text(s.layoutString, typography = Typography.LABEL_SMALL, color = color, maxLines = 1)
-    }
-
-    private fun MaterialScope.main(m: SurfaceModel, levelArgb: Int, nonce: Long, sessionOn: Boolean): LayoutElement {
-        val hero = SurfaceFormat.hero(m)
-        val sub = when {
-            m.showsRate -> if (m.heroCps) "${hero.unit} · ${SurfaceFormat.secondary(m)}" else "${hero.unit} · ${SurfaceFormat.cpsWithError(m)}"
-            m.status == SurfaceStatus.NO_DATA -> context.getString(R.string.tile_start_hint)
-            else -> hero.unit
-        }
-        val heroColor = if (m.showsRate) levelArgb.argb else colorScheme.onSurfaceVariant
-        val doses = doseLine(m)
-        val children = buildList {
-            add(
-                text(
-                    (if (m.showsRate) hero.value else ComplicationFactory.DASH).layoutString,
-                    typography = Typography.NUMERAL_MEDIUM, color = heroColor, maxLines = 1,
-                ),
-            )
-            add(text(sub.layoutString, typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 2))
-            if (doses != null) {
-                add(spacer(height = dp(2f)))
-                add(text(doses.layoutString, typography = Typography.BODY_EXTRA_SMALL, color = colorScheme.onSurface, maxLines = 2))
-            }
-            // Announce needs a phone in a session; without one the edge button already opens the app.
-            if (sessionOn) {
-                add(spacer(height = dp(4f)))
-                add(
-                    row(
-                        iconButton(
-                            onClick = actionClickable(WatchAction.ANNOUNCE, nonce),
-                            modifier = LayoutModifier.contentDescription(context.getString(R.string.action_announce)),
-                            iconContent = { icon(imageResource(androidImageResource(R.drawable.ic_volume_up))) },
-                            width = dp(BUTTON_DP), height = dp(BUTTON_DP),
-                        ),
-                        spacer(width = dp(8f)),
-                        iconButton(
-                            onClick = openAppClickable(context),
-                            modifier = LayoutModifier.contentDescription(context.getString(R.string.tile_open_app)),
-                            iconContent = { icon(imageResource(androidImageResource(R.drawable.ic_stat_radiation))) },
-                            width = dp(BUTTON_DP), height = dp(BUTTON_DP),
-                            colors = ButtonColors(
-                                containerColor = colorScheme.surfaceContainerHigh,
-                                iconColor = colorScheme.onSurface,
-                            ),
-                        ),
-                    ),
-                )
-            }
-        }
-        return column(
-            *children.toTypedArray(),
-            width = expand(), height = wrap(),
-            horizontalAlignment = LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER,
+        val phoneCd = context.getString(
+            when {
+                phoneLost -> R.string.cd_phone_lost
+                m.status == SurfaceStatus.LAGGING -> R.string.cd_phone_lagging
+                else -> R.string.cd_phone_ok
+            },
         )
+        row.addContent(glyph(R.drawable.ic_phone, 14f, phoneColor, phoneCd))
+        // Lagging: how late the data is, next to the amber phone (the app only dims the value).
+        if (m.status == SurfaceStatus.LAGGING) {
+            row.addContent(spacer(w = 2f))
+            row.addContent(text(Fmt.age(m.ageMs).layoutString, typography = Typography.LABEL_SMALL, color = phoneColor.argb, maxLines = 1))
+        }
+        if (m.batteryPct >= 0) {
+            val low = m.batteryPct <= 20
+            val c = if (low) WatchNotifications.levelArgb(AlarmLevel.WARNING) else colorScheme.onSurfaceVariant.staticArgb
+            row.addContent(spacer(w = 4f))
+            row.addContent(
+                Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+                    .setModifiers(semantics(context.getString(R.string.cd_battery, m.batteryPct)))
+                    .addContent(glyph(R.drawable.ic_battery, 14f, c, null))
+                    .addContent(text("${m.batteryPct}%".layoutString, typography = Typography.LABEL_SMALL, color = c.argb, maxLines = 1))
+                    .build(),
+            )
+        }
+        if (m.muted) {
+            row.addContent(spacer(w = 4f))
+            row.addContent(glyph(R.drawable.ic_volume_off, 14f, colorScheme.onSurfaceVariant.staticArgb, context.getString(R.string.cd_muted)))
+        }
+        if (m.recording) {
+            row.addContent(spacer(w = 4f))
+            row.addContent(glyph(R.drawable.ic_record, 10f, REC_RED, context.getString(R.string.cd_recording)))
+            // Small watches: the red dot alone (as in the app).
+            if (!d.compact) row.addContent(text(context.getString(R.string.rec).layoutString, typography = Typography.LABEL_SMALL, color = colorScheme.onSurface, maxLines = 1))
+        }
+        return row.build()
     }
 
-    /** "Session 0.42 µSv · Detector 118 µSv" (whatever is known), or null. */
-    private fun MaterialScope.doseLine(m: SurfaceModel): String? {
-        val parts = buildList {
-            if (m.hasSessionDose) add(context.getString(R.string.tile_session) + " " + SurfaceFormat.dose(m.sessionDose))
-            if (m.deviceDose.isFinite() && m.deviceDose >= 0f) add(context.getString(R.string.tile_detector) + " " + SurfaceFormat.dose(m.deviceDose))
+    /** The big value: Black weight, level colour (dimmed while lagging), "–" when there is no current value. */
+    private fun MaterialScope.hero(m: SurfaceModel, d: Dims, levelArgb: Int): LayoutElement {
+        val hero = SurfaceFormat.hero(m)
+        val value = if (m.showsRate) hero.value else ComplicationFactory.DASH
+        val color = when {
+            !m.showsRate && m.status == SurfaceStatus.STALE -> WatchNotifications.levelArgb(AlarmLevel.CONNECTION_LOST)
+            !m.showsRate -> GREY
+            m.status == SurfaceStatus.LAGGING -> (levelArgb and 0x00FFFFFF) or (0x8C shl 24)
+            else -> levelArgb
         }
-        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        // No auto-size in ProtoLayout: step down for long values (the app's step-based auto-size, 24..52 sp).
+        val sp = when {
+            value.length <= 5 -> d.heroSp
+            value.length == 6 -> d.heroSp * 0.85f
+            else -> d.heroSp * 0.72f
+        } / deviceConfiguration.fontScale.coerceAtLeast(0.5f) // numerals don't scale with the font size (as in M3)
+        val trend = context.getString(
+            when (m.trend) {
+                Trend.RISING -> R.string.cd_trend_rising
+                Trend.FALLING -> R.string.cd_trend_falling
+                Trend.STEADY -> R.string.cd_trend_steady
+            },
+        )
+        val cd = if (m.showsRate) {
+            context.getString(if (m.heroCps) R.string.cd_hero_cps else R.string.cd_hero_dose, hero.value) + ", " + trend + ". " +
+                context.getString(R.string.cd_level, levelName(m.level))
+        } else {
+            context.getString(R.string.cd_surf_no_data)
+        }
+        return Box.Builder().setModifiers(semantics(cd))
+            .addContent(
+                LayoutElementBuilders.Text.Builder()
+                    .setText(value)
+                    .setMaxLines(1)
+                    // Tight line box (the default adds ~30 % above and below the digits).
+                    .setLineHeight(sp(sp * 0.92f))
+                    .setFontStyle(
+                        FontStyle.Builder().setSize(sp(sp)).setColor(argb(color))
+                            .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
+                            .setSettings(FontSetting.weight(900), FontSetting.tabularNum())
+                            .build(),
+                    )
+                    .build(),
+            )
+            .build()
     }
+
+    /** "µSv/h ↑": plain unit text (no container), trend arrow only when rising or falling. */
+    private fun MaterialScope.unitRow(m: SurfaceModel): LayoutElement {
+        val row = Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .addContent(text(SurfaceFormat.hero(m).unit.layoutString, typography = Typography.TITLE_SMALL, color = colorScheme.onSurface, maxLines = 1))
+        val arrow = when (m.trend) {
+            Trend.RISING -> R.drawable.ic_arrow_up
+            Trend.FALLING -> R.drawable.ic_arrow_down
+            Trend.STEADY -> null
+        }
+        if (arrow != null) {
+            row.addContent(spacer(w = 6f))
+            row.addContent(glyph(arrow, 16f, colorScheme.onSurface.staticArgb, null))
+        }
+        return row.build()
+    }
+
+    /** ×background and σ chips: outlined pills, filled in a level colour when notable (the app's rules). */
+    private fun MaterialScope.chips(m: SurfaceModel, d: Dims): LayoutElement {
+        val ratioHighlight = when {
+            !m.ratio.isFinite() -> null
+            m.ratio >= 10f -> WatchNotifications.levelArgb(AlarmLevel.WARNING)
+            m.ratio >= 3f -> WatchNotifications.levelArgb(AlarmLevel.NOTICE)
+            else -> null
+        }
+        val sigmaHighlight = if (m.sigma.isFinite() && m.sigma >= 4f) WatchNotifications.levelArgb(AlarmLevel.NOTICE) else null
+        return Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .addContent(chip(Fmt.ratio(m.ratio), ratioHighlight, context.getString(R.string.cd_ratio, Fmt.ratio(m.ratio).removePrefix("×")), d))
+            .addContent(spacer(w = if (d.compact) 4f else 6f))
+            .addContent(chip(Fmt.sigma(m.sigma), sigmaHighlight, context.getString(R.string.cd_sigma, Fmt.sigma(m.sigma).removeSuffix("σ")), d))
+            .build()
+    }
+
+    private fun MaterialScope.chip(label: String, highlight: Int?, cd: String, d: Dims): LayoutElement {
+        val h = 20f
+        val pad = if (d.compact) 6f else 8f
+        val mods = ModifiersBuilders.Modifiers.Builder()
+            .setPadding(padding(start = pad, end = pad))
+            .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription(cd).build())
+        if (highlight != null) {
+            mods.setBackground(background(highlight, radius = h / 2))
+        } else {
+            mods.setBackground(background(null, radius = h / 2))
+            mods.setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(colorScheme.outline.staticArgb)).build())
+        }
+        return Box.Builder().setHeight(dp(h)).setWidth(wrap()).setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .setModifiers(mods.build())
+            .addContent(text(label.layoutString, typography = Typography.LABEL_MEDIUM, color = (highlight?.let { BLACK } ?: colorScheme.onSurface.staticArgb).argb, maxLines = 1))
+            .build()
+    }
+
+    /** (🔊) [middle] (☢): Announce and Open app as circular buttons either side of [middle]. */
+    private fun MaterialScope.actionRow(middle: LayoutElement, d: Dims, nonce: Long, sessionOn: Boolean): LayoutElement {
+        // Announce needs a phone in a session; without one the edge button already opens the app.
+        if (!sessionOn) return middle
+        return Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+            .addContent(
+                circleButton(
+                    actionClickable(WatchAction.ANNOUNCE, nonce), R.drawable.ic_volume_up, context.getString(R.string.action_announce), d,
+                    ButtonColors(containerColor = colorScheme.primaryContainer, iconColor = colorScheme.onPrimaryContainer),
+                ),
+            )
+            .addContent(spacer(w = 4f))
+            .addContent(middle)
+            .addContent(spacer(w = 4f))
+            .addContent(
+                circleButton(
+                    openAppClickable(context), R.drawable.ic_stat_radiation, context.getString(R.string.tile_open_app), d,
+                    ButtonColors(containerColor = colorScheme.surfaceContainerHigh, iconColor = colorScheme.onSurface),
+                ),
+            )
+            .build()
+    }
+
+    /**
+     * Session and detector dose, small and grey at the bottom (history too: kept when stale). Small screens have
+     * room for one line only: the session dose (else the detector's).
+     */
+    private fun MaterialScope.doses(m: SurfaceModel, d: Dims): List<LayoutElement> {
+        val lines = buildList {
+            if (m.hasSessionDose) add(doseText(context.getString(R.string.tile_session) + " " + SurfaceFormat.dose(m.sessionDose)))
+            if (m.deviceDose.isFinite() && m.deviceDose >= 0f) add(doseText(context.getString(R.string.tile_detector) + " " + SurfaceFormat.dose(m.deviceDose)))
+        }
+        return if (d.compact) lines.take(1) else lines
+    }
+
+    private fun MaterialScope.doseText(s: String): LayoutElement =
+        text(s.layoutString, typography = Typography.BODY_EXTRA_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 1)
+
+    private fun MaterialScope.circleButton(onClick: Clickable, @DrawableRes iconRes: Int, cd: String, d: Dims, colors: ButtonColors): LayoutElement =
+        iconButton(
+            onClick = onClick,
+            modifier = LayoutModifier.contentDescription(cd),
+            iconContent = { icon(imageResource(androidImageResource(iconRes)), width = dp(d.button * 0.55f), height = dp(d.button * 0.55f)) },
+            width = dp(d.button), height = dp(d.button),
+            shape = shapes.full,
+            colors = colors,
+        )
+
+    /** Mark find (level colour) while a session runs, otherwise Open app. */
+    private fun MaterialScope.edgeButton(m: SurfaceModel, levelArgb: Int, nonce: Long, sessionOn: Boolean): LayoutElement =
+        if (sessionOn) {
+            val container = if (m.showsRate) levelArgb else colorScheme.primary.staticArgb
+            val content = if (m.showsRate) onLevel(m.level) else colorScheme.onPrimary.staticArgb
+            iconEdgeButton(
+                onClick = actionClickable(WatchAction.MARK_FIND, nonce),
+                modifier = LayoutModifier.contentDescription(context.getString(R.string.action_mark_find)),
+                colors = ButtonColors(containerColor = container.argb, iconColor = content.argb),
+            ) { icon(imageResource(androidImageResource(R.drawable.ic_flag))) }
+        } else {
+            iconEdgeButton(
+                onClick = openAppClickable(context),
+                modifier = LayoutModifier.contentDescription(context.getString(R.string.tile_open_app)),
+            ) { icon(imageResource(androidImageResource(R.drawable.ic_stat_radiation))) }
+        }
+
+    // ---- Helpers -------------------------------------------------------------------------------------------
+
+    private fun MaterialScope.glyph(@DrawableRes res: Int, size: Float, color: Int, cd: String?): LayoutElement =
+        icon(imageResource(androidImageResource(res)), width = dp(size), height = dp(size), tintColor = color.argb)
+            .let { if (cd == null) it else Box.Builder().setModifiers(semantics(cd)).addContent(it).build() }
+
+    private fun spacer(w: Float = 0f, h: Float = 0f): LayoutElement =
+        Spacer.Builder().apply { if (w > 0f) setWidth(dp(w)); if (h > 0f) setHeight(dp(h)) }.build()
+
+    private fun padding(start: Float = 0f, end: Float = 0f, all: Float? = null): ModifiersBuilders.Padding =
+        ModifiersBuilders.Padding.Builder().apply {
+            if (all != null) setAll(dp(all)) else { setStart(dp(start)); setEnd(dp(end)) }
+        }.build()
+
+    private fun background(color: Int?, radius: Float = 0f): ModifiersBuilders.Background =
+        ModifiersBuilders.Background.Builder().apply {
+            if (color != null) setColor(argb(color))
+            if (radius > 0f) setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(radius)).build())
+        }.build()
+
+    private fun semantics(cd: String): ModifiersBuilders.Modifiers =
+        ModifiersBuilders.Modifiers.Builder().setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription(cd).build()).build()
 
     private fun MaterialScope.levelName(level: AlarmLevel): String = context.getString(
         when (level) {
@@ -250,10 +569,10 @@ object DoseTile {
         },
     )
 
-    private fun MaterialScope.clock(wallMs: Long?): String =
+    private fun MaterialScope.clockText(wallMs: Long?): String =
         wallMs?.let { DateFormat.getTimeFormat(context).format(Date(it)) } ?: ComplicationFactory.DASH
 
-    private fun onLevel(level: AlarmLevel): Int = if (level == AlarmLevel.DANGER) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+    private fun onLevel(level: AlarmLevel): Int = if (level == AlarmLevel.DANGER) WHITE else BLACK
 
     /** A tap that reloads the tile; [DoseTileService] reads the id and sends the action to the phone. */
     private fun actionClickable(action: WatchAction, nonce: Long): Clickable = clickable(loadAction(), TileClicks.id(action, nonce))
@@ -269,5 +588,9 @@ object DoseTile {
         TileClicks.OPEN,
     )
 
-    private const val BUTTON_DP = 40f
+    private const val BLACK = 0xFF000000.toInt()
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val GREY = 0xFF888888.toInt()
+    private const val TICK = 0xBFFFFFFF.toInt()
+    private const val REC_RED = 0xFFFF4040.toInt()
 }

@@ -1,0 +1,141 @@
+package app.fieldtick.engine
+
+import app.fieldtick.audio.AudioAlert
+import app.fieldtick.audio.AudioReading
+import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.data.SessionStats
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.RockMeasurement
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.AudioConfig
+import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.GeoFix
+import app.fieldtick.model.Sample
+import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.LiveFrame
+import app.fieldtick.wearbridge.WatchAction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/*
+ * The engine's outputs and inputs, as small interfaces so [SurveyEngine] is testable without
+ * Android audio, Play services, Room or the location stack. Production implementations live in
+ * `app.fieldtick.engine.android`.
+ */
+
+/** Everything audible (ticks, tones, earcons, speech, earbud buttons). Production: `core:audio` AudioOutputs. */
+interface AudioPort {
+    val status: StateFlow<AudioStatus>
+
+    /** Earbud gestures (SINGLE already announces inside the audio layer when enabled). Main thread. */
+    var onHeadsetGesture: ((HeadsetGesture) -> Unit)?
+
+    /** Starts ticks/earbud buttons/periodic speech. Only from a user-visible start (Android 17 background-audio rules). */
+    fun start()
+    fun stop()
+    fun applyConfig(config: AudioConfig, unit: DoseRateUnit)
+    fun onReading(r: AudioReading)
+    fun onAlert(a: AudioAlert)
+    fun announceNow(): Boolean
+    fun setMuted(muted: Boolean)
+    val isMuted: Boolean
+    fun onFindMarked(number: Int?)
+    fun onRockProgress(elapsedS: Int, relErrPct: Double?)
+    fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?)
+}
+
+/** Observable audio facts (see [AudioInfo]). */
+data class AudioStatus(
+    val running: Boolean = false,
+    val muted: Boolean = false,
+    val outputRoute: String = "NONE",
+    val headsetConnected: Boolean = false,
+    val ticksSuspended: Boolean = false,
+    val ttsReady: Boolean = false,
+    val ttsFailed: Boolean = false,
+    val speechLanguage: String = "en",
+    val speechLanguageFallback: Boolean = false,
+    val headsetButtonsActive: Boolean = false,
+    val otherMediaPlaying: Boolean = false,
+)
+
+/** Phone ↔ watch over the Wear Data Layer. Production: [app.fieldtick.wear.WearBridge]. */
+interface WatchPort {
+    val status: StateFlow<WatchInfo>
+
+    /** Watch → phone actions; may be invoked on any thread. */
+    var onAction: ((WatchAction) -> Unit)?
+
+    /** True if a message reached the watch within the last [withinMs] (by the engine clock's elapsed time). */
+    fun deliveredRecently(withinMs: Long): Boolean
+
+    suspend fun sendLive(frame: LiveFrame): Boolean
+    suspend fun sendAlarm(alarm: AlarmMessage): Boolean
+
+    /** The session-ended frame: retried a few times so the watch disarms its guard. */
+    suspend fun sendFinal(frame: LiveFrame): Boolean
+
+    suspend fun ping(): Long?
+}
+
+/** High-importance alarm notification (also the redundant path to the watch via notification bridging). */
+interface AlarmNotifier {
+    /**
+     * Posts or updates the alarm notification.
+     * @param alert make sound/vibration (false = silent update).
+     * @param localOnly don't bridge to the watch (the Data Layer already delivered the alarm).
+     */
+    fun show(level: AlarmLevel, title: String, text: String, alert: Boolean, localOnly: Boolean)
+    fun cancel()
+}
+
+/** Persistence used by the engine. Production: `core:data` FieldTickData. */
+interface SurveyStore {
+    val settings: Flow<AppSettings>
+    suspend fun loadBackground(serial: String): DeviceBackground?
+    suspend fun saveBackground(serial: String, background: DeviceBackground)
+    suspend fun clearBackground(serial: String)
+    suspend fun startRecording(
+        serial: String,
+        model: String,
+        firmware: String,
+        isPrivate: Boolean,
+        backgroundCps: Double?,
+        backgroundMicroSvH: Double?,
+        backgroundCapturedAt: Long?,
+    ): RecorderPort
+    suspend fun createFind(find: Find): Long
+    suspend fun saveRock(rock: RockMeasurement): Long
+    suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long
+    suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot?
+}
+
+/** One recording session. Production: `core:data` SessionRecorder. Non-suspending methods never block. */
+interface RecorderPort {
+    val sessionId: Long
+    val stats: StateFlow<SessionStats>
+    fun append(sample: Sample, fix: GeoFix?): Boolean
+    fun event(kind: String, level: AlarmLevel = AlarmLevel.NONE, payload: String = "", wallMs: Long): Boolean
+    fun setBackground(cps: Double?, microSvH: Double?, capturedAt: Long?): Boolean
+    suspend fun finish()
+}
+
+/** GNSS. Production: `core:location` LocationTracker. */
+interface LocationPort {
+    /** Location status (fix quality); [GpsInfo.lastFix] is filled by the engine from [lastFix]. */
+    val status: StateFlow<GpsInfo>
+    val lastFix: StateFlow<GeoFix?>
+
+    /** Cold flow of fixes; registers updates while collected and waits (does not fail) without permission. */
+    fun fixes(): Flow<GeoFix>
+}
+
+data class PhoneBattery(val pct: Int, val charging: Boolean)
+
+/** Phone battery. Production: sticky ACTION_BATTERY_CHANGED receiver. */
+interface PhoneBatteryPort {
+    val battery: StateFlow<PhoneBattery?>
+}

@@ -1,0 +1,1190 @@
+package app.fieldtick.engine
+
+import app.fieldtick.alarms.AlarmEngine
+import app.fieldtick.alarms.AlarmEventType
+import app.fieldtick.alarms.AlarmInputs
+import app.fieldtick.alarms.AlarmState
+import app.fieldtick.alarms.AlarmUpdate
+import app.fieldtick.alarms.DeviceAlarmEvent
+import app.fieldtick.alarms.EnglishAlarmFormatter
+import app.fieldtick.audio.AudioReading
+import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.data.SessionStats
+import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.RockMeasurement
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.location.Geo
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.DetectorProfile
+import app.fieldtick.model.GeoFix
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.Sample
+import app.fieldtick.protocol.DeviceIdentity
+import app.fieldtick.protocol.ProtocolException
+import app.fieldtick.protocol.Spectrum
+import app.fieldtick.session.DeviceSession
+import app.fieldtick.session.DeviceUpdate
+import app.fieldtick.session.SessionState
+import app.fieldtick.session.Target
+import app.fieldtick.signal.BackgroundState
+import app.fieldtick.signal.RockPhase
+import app.fieldtick.signal.RockResult
+import app.fieldtick.signal.SignalConfig
+import app.fieldtick.signal.SignalProcessor
+import app.fieldtick.signal.SignalSnapshot
+import app.fieldtick.signal.HotspotEventType
+import app.fieldtick.signal.spectrum.IsotopeClassifier
+import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.SpectrumData
+import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.LiveFrame
+import app.fieldtick.wearbridge.WatchAction
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDateTime
+import kotlin.math.sqrt
+
+/** Engine behaviour that is not a user setting. */
+data class EngineTuning(
+    /** Before the first sample of a survey, the no-data age starts this much after the survey start (connect time). */
+    val initialGraceMs: Long = 10_000,
+    /** Alarm rules are evaluated at least this often (also without data, for the watchdog). */
+    val alarmTickMs: Long = 1_000,
+    val watchRelayMs: Long = 1_000,
+    /** A find takes the peak of this window. */
+    val findPeakWindowMs: Long = 10_000,
+    /** GPS fixes older than this are not attached to a find. */
+    val findFixMaxAgeMs: Long = 30_000,
+    /** A rock measurement links to the latest find if that is at most this old … */
+    val rockFindLinkMs: Long = 120_000,
+    /** … and within this distance (or either has no position). */
+    val rockFindLinkM: Double = 20.0,
+    /** Spoken rock-measurement progress interval. */
+    val rockProgressSpeakMs: Long = 20_000,
+    /** The Data Layer counts as working if it delivered within this window. */
+    val watchFreshMs: Long = 5_000,
+    /** A persisted background is assumed to come from a capture this long (its σ is not stored). */
+    val restoredBackgroundCaptureMs: Long = 60_000,
+    /** Session-dose integration skips gaps longer than this. */
+    val maxDoseGapMs: Long = 10_000,
+)
+
+/**
+ * The survey orchestrator: one per process, driven by the foreground service.
+ *
+ * Data flow: [DeviceSession] samples → [SignalProcessor] (per detector serial) → [AlarmEngine] (also on a
+ * 1 Hz tick without data) → outputs: [AudioPort] (ticks/speech), [AlarmNotifier] (notification),
+ * [WatchPort] (alarm messages + 1 Hz [LiveFrame]s), [RecorderPort] (session recording) — and the UI via
+ * [state].
+ *
+ * Threading: everything runs on one single-threaded [dispatcher] (the signal and alarm engines are not
+ * thread-safe); commands may be called from any thread and are posted there.
+ *
+ * Earbud gestures: SINGLE = announce (handled inside the audio layer), DOUBLE = mark find,
+ * TRIPLE = acknowledge alarms.
+ */
+class SurveyEngine(
+    private val device: DeviceSession,
+    private val store: SurveyStore,
+    private val audio: AudioPort,
+    private val watch: WatchPort,
+    private val notifier: AlarmNotifier,
+    private val location: LocationPort,
+    private val phoneBattery: PhoneBatteryPort,
+    private val clock: SurveyClock,
+    parentScope: CoroutineScope,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    /** For CPU work off the engine thread (isotope classification). */
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val tuning: EngineTuning = EngineTuning(),
+) : EngineCommands {
+
+    private val scope = CoroutineScope(
+        parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]) + dispatcher +
+            CoroutineExceptionHandler { _, e -> device.log("engine error: ${e.javaClass.simpleName}: ${e.message}") },
+    )
+
+    private val _state = MutableStateFlow(SurveyState())
+
+    /** The UI-facing state. */
+    val state: StateFlow<SurveyState> = _state.asStateFlow()
+
+    // ---- engine-thread state ---------------------------------------------------------------------
+    private var running = false
+    private var target: Target? = null
+    private var audioStarted = false
+    private var settings = AppSettings()
+    private var settingsLoaded = false
+    private val alarms = AlarmEngine()
+    private var processor: SignalProcessor? = null
+    private var identity: DeviceIdentity? = null
+    /** The last snapshot of *this* survey (null until its first sample). */
+    private var currentSnap: SignalSnapshot? = null
+    private var surveyStartElapsed = 0L
+    private var lastDataElapsed = 0L
+    private var lastAlarmUpdate = Long.MIN_VALUE
+    private val pendingDeviceAlarms = mutableListOf<DeviceAlarmEvent>()
+    private var sessionDose = 0.0
+    private var prevDoseSample: Sample? = null
+    private val history = HistoryBuffer()
+    private val recent = ArrayDeque<SignalSnapshot>()
+    private var recorder: RecorderPort? = null
+    private var wantRecording = false
+    private var recordingStarting = false
+    private var recorderStatsJob: Job? = null
+    private val surveyJobs = mutableListOf<Job>()
+    private var findsCount = 0
+    private var lastFind: FindRecord? = null
+    private var rockActive = false
+    private var rockSaving = false
+    private var rockBaseline: Spectrum? = null
+    private var rockLastSpokenMs = 0L
+    private var backgroundSpectrum: Pair<String, SpectrumSnapshot?>? = null
+    private var alarmRegisters: DeviceAlarmRegisters? = null
+    private var phoneBatteryNow: PhoneBattery? = null
+    private val updates = Channel<DeviceUpdate>(Channel.UNLIMITED)
+
+    private data class FindRecord(val id: Long, val elapsedMs: Long, val fix: GeoFix?)
+
+    init {
+        device.sink = { updates.trySend(it) }
+        watch.onAction = { a -> onWatchAction(a) }
+        audio.onHeadsetGesture = { g ->
+            when (g) {
+                HeadsetGesture.SINGLE -> Unit // the audio layer announces itself
+                HeadsetGesture.DOUBLE -> post { markFindInternal("Marked from earbuds") }
+                HeadsetGesture.TRIPLE -> acknowledgeAlarms()
+            }
+        }
+        scope.launch { for (u in updates) handleDeviceUpdate(u) }
+        scope.launch { store.settings.collect { applySettings(it) } }
+        scope.launch { device.state.collect { onSessionState(it) } }
+        scope.launch { device.log.collect { lines -> _state.update { it.copy(log = lines) } } }
+        scope.launch { audio.status.collect { onAudioStatus(it) } }
+        scope.launch { watch.status.collect { w -> _state.update { it.copy(watch = w) } } }
+        scope.launch {
+            combine(location.status, location.lastFix) { s, f -> s.copy(lastFix = f) }.collect { g ->
+                _state.update { it.copy(gps = g.copy(backgroundCapable = it.gps.backgroundCapable)) }
+            }
+        }
+        scope.launch { phoneBattery.battery.collect { phoneBatteryNow = it } }
+    }
+
+    private fun log(msg: String) = device.log(msg)
+
+    private fun post(block: suspend () -> Unit): Job = scope.launch { block() }
+
+    /** Runs [block] on the engine thread and returns its result to the caller. */
+    private suspend fun <T> onEngine(block: suspend () -> T): T = scope.async { block() }.await()
+
+    // =============================================================================================
+    // Lifecycle (called by the foreground service)
+    // =============================================================================================
+
+    /**
+     * Starts a survey with [target]. [userVisible]: the start came from a visible activity or a user tap,
+     * so audio may start (Android 17 restricts starting audio from the background). Otherwise audio waits for
+     * [enableAudio] and [SurveyState.audio] shows `backgroundAudioBlocked`.
+     */
+    fun startSurvey(target: Target, userVisible: Boolean): Job = post {
+        if (running && this.target == target) {
+            if (userVisible) enableAudioInternal()
+            if (!device.isActive) device.start(target)
+            return@post
+        }
+        if (running) stopInternal(sendFinal = false)
+        if (!settingsLoaded) settings = withTimeoutOrNull(3_000) { store.settings.first() } ?: settings
+        running = true
+        this.target = target
+        identity = null
+        currentSnap = null
+        surveyStartElapsed = clock.elapsedMs()
+        lastDataElapsed = 0
+        lastAlarmUpdate = Long.MIN_VALUE
+        sessionDose = 0.0
+        prevDoseSample = null
+        pendingDeviceAlarms.clear()
+        history.clear()
+        recent.clear()
+        findsCount = 0
+        lastFind = null
+        rockActive = false
+        rockSaving = false
+        alarmRegisters = null
+        alarms.reset()
+        alarms.config = settings.alarm
+        wantRecording = settings.map.recordTrack
+        _state.update {
+            it.copy(
+                phase = SurveyPhase.RUNNING, target = target, reading = null, alarms = AlarmInfo(), sessionDoseMicroSv = 0.0,
+                recording = RecordingInfo(), rock = RockInfo(), finds = FindsInfo(), history = emptyList(),
+            )
+        }
+        log("survey started (${describe(target)}${if (userVisible) "" else ", background start"})")
+        device.start(target)
+        if (userVisible) enableAudioInternal() else publishAudio()
+        surveyJobs += scope.launch { tickLoop() }
+        surveyJobs += scope.launch { relayLoop() }
+        surveyJobs += scope.launch { location.fixes().collect { /* LocationPort.lastFix carries the latest */ } }
+    }
+
+    /** Ends the survey: disconnects, finishes the recording, silences outputs, disarms the watch. */
+    fun stopSurvey(): Job = post { stopInternal(sendFinal = true) }
+
+    /** Allows audio for a survey that was started in the background. Call only from a user-visible context. */
+    fun enableAudio(): Job = post { enableAudioInternal() }
+
+    /** The foreground service holds (or lost) the `location` FGS type. */
+    fun setLocationBackgroundCapable(capable: Boolean) = post {
+        _state.update { it.copy(gps = it.gps.copy(backgroundCapable = capable)) }
+    }
+
+    /** Bluetooth adapter switched on/off. */
+    fun onBluetoothStateChanged(on: Boolean) = device.onBluetoothStateChanged(on)
+
+    /** The detector came into range (CompanionDeviceManager presence) — skip the reconnect backoff. */
+    fun onDetectorNearby() = device.kick()
+
+    val isRunning: Boolean get() = _state.value.isRunning
+
+    private suspend fun stopInternal(sendFinal: Boolean) {
+        if (!running) return
+        running = false
+        surveyJobs.forEach { it.cancel() }
+        surveyJobs.clear()
+        device.stop()
+        processor?.cancelRockMeasurement()
+        processor?.cancelBackgroundCapture()
+        rockActive = false
+        val r = recorder
+        recorder = null
+        recorderStatsJob?.cancel()
+        wantRecording = false
+        if (r != null) {
+            r.event(EventKinds.DISCONNECTED, payload = "{\"reason\":\"survey stopped\"}", wallMs = clock.wallMs())
+            withContext(NonCancellable) { runCatching { r.finish() }.onFailure { log("recording finish failed: ${it.message}") } }
+        }
+        if (audioStarted) audio.stop()
+        audioStarted = false
+        alarms.reset()
+        pendingDeviceAlarms.clear()
+        notifier.cancel()
+        val final = buildFrame(_state.value).copy(link = LinkState.DISCONNECTED, alarm = AlarmLevel.NONE, recording = false, rockProgress = -1f)
+        _state.update {
+            it.copy(
+                phase = SurveyPhase.IDLE, alarms = AlarmInfo(), rock = RockInfo(), recording = RecordingInfo(),
+                link = it.link.copy(state = LinkState.DISCONNECTED, dataAgeMs = null),
+            )
+        }
+        publishAudio()
+        log("survey stopped")
+        if (sendFinal) {
+            // Not cancellable: the watch must learn that the session ended, or its guard keeps alarming.
+            withContext(NonCancellable) { withTimeoutOrNull(15_000) { watch.sendFinal(final) } }
+        }
+    }
+
+    private fun enableAudioInternal() {
+        if (!running || audioStarted) return
+        audioStarted = true
+        try {
+            audio.start()
+        } catch (e: Exception) {
+            audioStarted = false
+            log("audio start failed: ${e.message}")
+        }
+        publishAudio()
+    }
+
+    // =============================================================================================
+    // Device updates
+    // =============================================================================================
+
+    private suspend fun handleDeviceUpdate(u: DeviceUpdate) {
+        if (!running) return
+        when (u) {
+            is DeviceUpdate.Connected -> onConnected(u.identity, u.reconnect)
+            is DeviceUpdate.Samples -> onSamples(u.samples)
+            is DeviceUpdate.Events -> onDeviceEvents(u)
+            is DeviceUpdate.LinkLost -> {
+                recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", u.reason ?: ""), wallMs = clock.wallMs())
+            }
+        }
+    }
+
+    private suspend fun onConnected(id: DeviceIdentity, reconnect: Boolean) {
+        identity = id
+        val p = processor
+        if (p == null || p.profile.serial != id.serial) {
+            val np = SignalProcessor(DetectorProfile(id.model, id.serial, id.cpsPerMicroSvH), SignalConfig(), settings.alarm)
+            processor = np
+            val saved = runCatching { store.loadBackground(id.serial) }.getOrNull()
+            if (saved != null && np.restoreBackground(restoredState(id, saved))) {
+                log("background restored for ${id.serial}: ${fmt(saved.cps)} cps")
+            }
+        }
+        recorder?.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
+        publishBackground()
+        publishDevice(device.state.value)
+        maybeStartRecording()
+        if (settings.alarm.writeDeviceAlarms && !reconnect) post { writeDeviceAlarmsInternal() }
+    }
+
+    private fun restoredState(id: DeviceIdentity, b: DeviceBackground): BackgroundState {
+        val durationS = tuning.restoredBackgroundCaptureMs / 1000.0
+        val cpsSigma = sqrt(b.cps.coerceAtLeast(0.0) / durationS)
+        val doseSigma = if (b.cps > 0) b.microSvH * cpsSigma / b.cps else 0.0
+        return BackgroundState(id.serial, id.model, b.cps, cpsSigma, b.microSvH, doseSigma, tuning.restoredBackgroundCaptureMs, b.capturedAt)
+    }
+
+    private fun onSamples(samples: List<Sample>) {
+        val p = processor ?: return
+        lastDataElapsed = clock.elapsedMs()
+        val level = alarms.state.level
+        val fix = location.lastFix.value
+        var last: SignalSnapshot? = null
+        for (s in samples) {
+            val snap = p.onSample(s) ?: continue
+            if (snap.elapsedMs != s.elapsedMs) continue // rejected sample (non-finite, out of order)
+            last = snap
+            integrateDose(s)
+            history.add(snap, level)
+            recent.addLast(snap)
+            recorder?.append(s, fix)
+            snap.backgroundCaptured?.let { onBackgroundCaptured(it) }
+            snap.hotspotEvent?.let { ev ->
+                if (ev.type == HotspotEventType.ENTERED) {
+                    log("hotspot: ${fmt(ev.peak.sigma)} σ, ×${fmt(ev.peak.ratio)}")
+                    recorder?.event("hotspot", AlarmLevel.NOTICE, "{\"sigma\":${finite(ev.peak.sigma)},\"ratio\":${finite(ev.peak.ratio)}}", s.wallMs)
+                }
+            }
+            snap.rock?.let { onRockProgress(it.phase, it.result, it.elapsedMs) }
+        }
+        while (recent.isNotEmpty() && lastDataElapsed - recent.first().elapsedMs > tuning.findPeakWindowMs + 5_000) recent.removeFirst()
+        val snap = last ?: return
+        currentSnap = snap
+        runAlarms(clock.elapsedMs())
+        audio.onReading(
+            AudioReading(
+                elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
+                doseRateMicroSvH = snap.doseRateMicroSvH, backgroundRatio = snap.smoothedRatio ?: snap.ratio,
+                trend = snap.trend, sessionDoseMicroSv = sessionDose,
+            ),
+        )
+        _state.update {
+            it.copy(
+                reading = snap.toLive(), sessionDoseMicroSv = sessionDose, history = history.points(),
+                rock = if (rockActive || rockSaving) it.rock.copy(
+                    running = rockActive, phase = snap.rock?.phase ?: it.rock.phase,
+                    progress = snap.rock?.progress ?: it.rock.progress, elapsedMs = snap.rock?.elapsedMs ?: it.rock.elapsedMs,
+                    result = snap.rock?.result ?: it.rock.result,
+                ) else it.rock,
+            )
+        }
+        publishBackground()
+    }
+
+    private fun integrateDose(s: Sample) {
+        val p = prevDoseSample
+        prevDoseSample = s
+        if (p == null) return
+        val dt = s.elapsedMs - p.elapsedMs
+        if (dt <= 0 || dt > tuning.maxDoseGapMs) return
+        val d = (p.doseRateMicroSvH + s.doseRateMicroSvH) / 2 * dt / 3_600_000.0
+        if (d.isFinite() && d > 0) sessionDose += d
+    }
+
+    private fun onDeviceEvents(u: DeviceUpdate.Events) {
+        for (e in u.events) {
+            AlarmRouting.deviceAlarm(e)?.let { pendingDeviceAlarms += it }
+            recorder?.event("device_event", AlarmLevel.NONE, "{\"code\":${e.code},\"name\":\"${e.kind?.name ?: "?"}\"}", u.wallMs)
+        }
+        if (pendingDeviceAlarms.isNotEmpty()) runAlarms(clock.elapsedMs())
+    }
+
+    private fun onBackgroundCaptured(b: BackgroundState) {
+        log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h")
+        val serial = b.detectorSerial
+        post {
+            runCatching { store.saveBackground(serial, DeviceBackground(b.cps, b.doseRateMicroSvH, b.capturedWallMs)) }
+                .onFailure { log("saving background failed: ${it.message}") }
+        }
+        recorder?.setBackground(b.cps, b.doseRateMicroSvH, b.capturedWallMs)
+        recorder?.event(EventKinds.BACKGROUND_CAPTURED, AlarmLevel.NONE, "{\"cps\":${finite(b.cps)},\"uSvH\":${finite(b.doseRateMicroSvH)}}", b.capturedWallMs)
+    }
+
+    // =============================================================================================
+    // Alarms
+    // =============================================================================================
+
+    /** Time without data for the watchdog; null when no survey runs. Bulk transfers don't count. */
+    private fun dataAgeMs(now: Long): Long? {
+        if (!running) return null
+        if (device.bulkActive) return 0
+        val base = if (lastDataElapsed > 0) lastDataElapsed else surveyStartElapsed + tuning.initialGraceMs
+        return (now - maxOf(base, device.lastBulkEndElapsed)).coerceAtLeast(0)
+    }
+
+    private fun runAlarms(now: Long) {
+        val snap = currentSnap
+        val ds = device.state.value
+        val pb = phoneBatteryNow
+        val inputs = AlarmInputs(
+            elapsedMs = now,
+            doseRateMicroSvH = snap?.doseRateMicroSvH,
+            ratio = snap?.ratio,
+            backgroundKnown = snap?.background?.isKnown == true,
+            sigma = snap?.sigma,
+            hotspotActive = snap?.hotspot?.active,
+            sessionDoseMicroSv = sessionDose,
+            detectorBatteryPct = ds.batteryPct.takeIf { it >= 0 },
+            detectorCharging = ds.charging == true,
+            phoneBatteryPct = pb?.pct,
+            phoneCharging = pb?.charging ?: false,
+            msSinceLastData = dataAgeMs(now),
+            deviceEvents = pendingDeviceAlarms.toList(),
+        )
+        pendingDeviceAlarms.clear()
+        val prev = alarms.state.level
+        val upd = alarms.update(inputs)
+        lastAlarmUpdate = now
+        route(upd, prev)
+    }
+
+    private fun route(upd: AlarmUpdate, prevLevel: AlarmLevel) {
+        val st = upd.state
+        val snap = currentSnap
+        val ctx = AlarmRouting.Context(
+            overallAfter = st.level,
+            doseRateMicroSvH = snap?.doseRateMicroSvH,
+            ratio = snap?.smoothedRatio ?: snap?.ratio,
+            detectorBatteryPct = device.state.value.batteryPct.takeIf { it >= 0 },
+        )
+        var announced = false
+        val wall = clock.wallMs()
+        for (e in upd.events) {
+            recorder?.event(
+                if (e.type == AlarmEventType.CLEARED) EventKinds.ALARM_CLEARED else EventKinds.ALARM,
+                e.level, AlarmRouting.eventPayload(e), wall,
+            )
+            log("alarm ${e.type} ${e.kind} ${e.previousLevel}→${e.level}${if (e.announce) "" else " (quiet)"}")
+            if (!e.announce) continue
+            announced = true
+            AlarmRouting.audioAlert(e, ctx)?.let { a ->
+                try {
+                    audio.onAlert(a)
+                } catch (ex: Exception) {
+                    log("audio alert failed: ${ex.message}")
+                }
+            }
+        }
+        val changed = st.level != prevLevel
+        if (announced || changed) {
+            if (st.level == AlarmLevel.NONE) {
+                notifier.cancel()
+                if (prevLevel != AlarmLevel.NONE) sendWatchAlarm(AlarmMessage(AlarmLevel.NONE, "Back to normal"))
+            } else {
+                val text = AlarmRouting.displayText(st)
+                val local = watch.deliveredRecently(tuning.watchFreshMs)
+                // Hotspot/× background notices sound in the ears and buzz the watch; the phone only alerts for
+                // WARNING+ — or for anything when the watch can't be reached over the Data Layer (bridged backup).
+                val alert = announced && (st.level >= AlarmLevel.WARNING || !local)
+                notifier.show(st.level, AlarmRouting.title(st.level), text, alert = alert, localOnly = local)
+                sendWatchAlarm(AlarmMessage(st.level, text))
+            }
+        }
+        publishAlarms(st)
+    }
+
+    private fun sendWatchAlarm(m: AlarmMessage) {
+        scope.launch {
+            val ok = withTimeoutOrNull(6_000) { watch.sendAlarm(m) } ?: false
+            if (!ok) log("watch alarm not delivered (${m.level})")
+        }
+    }
+
+    private fun publishAlarms(st: AlarmState) {
+        _state.update {
+            it.copy(
+                alarms = AlarmInfo(
+                    st.level,
+                    st.active.map { a ->
+                        AlarmItem(a.kind, a.level, EnglishAlarmFormatter.display(a), a.acknowledged, a.levelSinceMs)
+                    },
+                ),
+            )
+        }
+    }
+
+    override fun acknowledgeAlarms() {
+        post {
+            val st = alarms.acknowledge(null, clock.elapsedMs())
+            publishAlarms(st)
+            recorder?.event("alarm_ack", st.level, "", clock.wallMs())
+            log("alarms acknowledged")
+            if (st.level != AlarmLevel.NONE) {
+                val local = watch.deliveredRecently(tuning.watchFreshMs)
+                notifier.show(st.level, AlarmRouting.title(st.level), AlarmRouting.displayText(st), alert = false, localOnly = local)
+            }
+        }
+    }
+
+    // =============================================================================================
+    // Survey loops
+    // =============================================================================================
+
+    private suspend fun tickLoop() {
+        while (scope.isActive && running) {
+            val now = clock.elapsedMs()
+            if (lastAlarmUpdate == Long.MIN_VALUE || now - lastAlarmUpdate >= tuning.alarmTickMs - 100) runAlarms(now)
+            val age = dataAgeMs(now)
+            _state.update { it.copy(link = it.link.copy(dataAgeMs = age)) }
+            delay(tuning.alarmTickMs)
+        }
+    }
+
+    private suspend fun relayLoop() {
+        while (scope.isActive && running) {
+            val frame = buildFrame(_state.value)
+            withTimeoutOrNull(3_000) { watch.sendLive(frame) }
+            delay(tuning.watchRelayMs)
+        }
+    }
+
+    private fun buildFrame(s: SurveyState): LiveFrame {
+        val r = s.reading
+        return LiveFrame(
+            timestampMs = r?.wallMs ?: clock.wallMs(),
+            doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
+            cps = r?.cps?.toFloat() ?: Float.NaN,
+            cpsErrPct = r?.cpsErrPct?.toFloat() ?: Float.NaN,
+            backgroundRatio = (r?.smoothedRatio ?: r?.ratio)?.toFloat() ?: Float.NaN,
+            link = s.link.state,
+            alarm = s.alarms.level,
+            deviceBatteryPct = s.device?.batteryPct ?: -1,
+            muted = s.audio.muted,
+            sigma = r?.sigma?.toFloat() ?: Float.NaN,
+            trend = r?.trend ?: app.fieldtick.model.Trend.STEADY,
+            sessionDoseMicroSv = s.sessionDoseMicroSv.toFloat(),
+            recording = s.recording.active,
+            rockProgress = if (s.rock.running) s.rock.progress.coerceIn(0f, 1f) else -1f,
+        )
+    }
+
+    // =============================================================================================
+    // State plumbing
+    // =============================================================================================
+
+    private fun onSessionState(s: SessionState) {
+        _state.update {
+            it.copy(
+                link = it.link.copy(
+                    state = if (running) s.link else LinkState.DISCONNECTED,
+                    reconnects = s.reconnects, attempt = s.attempt, autoConnect = s.autoConnect,
+                    bluetoothOn = s.bluetoothOn, lastError = s.lastError,
+                ),
+            )
+        }
+        publishDevice(s)
+    }
+
+    private fun publishDevice(s: SessionState) {
+        val id = s.identity ?: identity ?: return
+        _state.update {
+            it.copy(
+                device = DeviceInfo(
+                    serial = id.serial, model = id.model, firmware = id.firmware.display, firmwareBuild = id.firmware.build,
+                    cpsPerMicroSvH = id.cpsPerMicroSvH, batteryPct = s.batteryPct.takeIf { b -> b >= 0 }, charging = s.charging,
+                    temperatureC = s.temperatureC, deviceDoseMicroSv = s.deviceDoseMicroSv, configSource = s.configSource,
+                    recordCounts = s.recordCounts, incompleteBuffers = s.incompleteBuffers, alarmRegisters = alarmRegisters,
+                ),
+            )
+        }
+    }
+
+    private fun publishBackground() {
+        val p = processor ?: return
+        val est = p.currentBackground
+        val cap = p.capturedBackground
+        val prog = currentSnap?.backgroundCapture
+        _state.update {
+            it.copy(
+                background = BackgroundInfo(
+                    source = est.source,
+                    cps = est.cps.takeIf { est.isKnown },
+                    doseRateMicroSvH = est.doseRateMicroSvH.takeIf { est.isKnown },
+                    capturedAtWallMs = cap?.capturedWallMs,
+                    captureProgress = prog?.progress,
+                    captureMeanCps = prog?.meanCps,
+                ),
+            )
+        }
+    }
+
+    private var lastAudioStatus = AudioStatus()
+
+    private fun onAudioStatus(a: AudioStatus) {
+        lastAudioStatus = a
+        publishAudio()
+    }
+
+    private fun publishAudio() {
+        val a = lastAudioStatus
+        _state.update {
+            it.copy(
+                audio = AudioInfo(
+                    muted = a.muted, mode = settings.audio.soundMode, running = a.running,
+                    backgroundAudioBlocked = running && !audioStarted,
+                    outputRoute = a.outputRoute, headsetConnected = a.headsetConnected, ticksSuspended = a.ticksSuspended,
+                    ttsReady = a.ttsReady, ttsFailed = a.ttsFailed, speechLanguage = a.speechLanguage,
+                    speechLanguageFallback = a.speechLanguageFallback, headsetButtonsActive = a.headsetButtonsActive,
+                    otherMediaPlaying = a.otherMediaPlaying,
+                ),
+            )
+        }
+    }
+
+    private fun applySettings(s: AppSettings) {
+        val old = settings
+        settings = s
+        settingsLoaded = true
+        alarms.config = s.alarm
+        processor?.updateAlarmConfig(s.alarm)
+        try {
+            audio.applyConfig(s.audio, s.display.doseRateUnit)
+        } catch (e: Exception) {
+            log("audio config failed: ${e.message}")
+        }
+        publishAudio()
+        val thresholdsChanged = old.alarm.doseRateNotice != s.alarm.doseRateNotice ||
+            old.alarm.doseRateWarning != s.alarm.doseRateWarning ||
+            (!old.alarm.writeDeviceAlarms && s.alarm.writeDeviceAlarms)
+        if (running && identity != null && s.alarm.writeDeviceAlarms && thresholdsChanged) post { writeDeviceAlarmsInternal() }
+    }
+
+    // =============================================================================================
+    // Background
+    // =============================================================================================
+
+    override fun captureBackground() {
+        post {
+            val p = processor ?: return@post log("set background: no detector data yet")
+            p.startBackgroundCapture(clock.elapsedMs())
+            log("background capture started (60 s; keep the detector away from finds)")
+            _state.update { it.copy(background = it.background.copy(captureProgress = 0f, captureMeanCps = null)) }
+        }
+    }
+
+    override fun finishBackgroundCaptureNow() {
+        post {
+            val p = processor ?: return@post
+            val b = p.finishBackgroundCaptureNow(clock.wallMs())
+            if (b == null) {
+                log("background capture too short (< 10 s); keep it running or cancel")
+                return@post
+            }
+            onBackgroundCaptured(b)
+            _state.update { it.copy(background = it.background.copy(captureProgress = null)) }
+            publishBackground()
+        }
+    }
+
+    override fun cancelBackgroundCapture() {
+        post {
+            processor?.cancelBackgroundCapture()
+            _state.update { it.copy(background = it.background.copy(captureProgress = null, captureMeanCps = null)) }
+            publishBackground()
+        }
+    }
+
+    override fun clearBackground() {
+        post {
+            val p = processor ?: return@post
+            p.clearCapturedBackground()
+            val serial = p.profile.serial
+            runCatching { store.clearBackground(serial) }.onFailure { log("clearing background failed: ${it.message}") }
+            recorder?.setBackground(null, null, null)
+            log("captured background cleared; using the automatic estimate")
+            publishBackground()
+        }
+    }
+
+    // =============================================================================================
+    // Audio
+    // =============================================================================================
+
+    override fun announceNow() {
+        post { audio.announceNow() }
+    }
+
+    override fun setMuted(muted: Boolean) {
+        post {
+            audio.setMuted(muted)
+            _state.update { it.copy(audio = it.audio.copy(muted = audio.isMuted)) }
+        }
+    }
+
+    override fun toggleMute() {
+        post {
+            audio.setMuted(!audio.isMuted)
+            _state.update { it.copy(audio = it.audio.copy(muted = audio.isMuted)) }
+        }
+    }
+
+    // =============================================================================================
+    // Recording
+    // =============================================================================================
+
+    override fun startRecording() {
+        post {
+            if (!running) return@post log("recording: start a survey first")
+            wantRecording = true
+            if (identity == null) log("recording starts when the detector connects")
+            maybeStartRecording()
+        }
+    }
+
+    override fun stopRecording() {
+        post {
+            wantRecording = false
+            val r = recorder ?: return@post
+            recorder = null
+            recorderStatsJob?.cancel()
+            _state.update { it.copy(recording = it.recording.copy(active = false)) }
+            withContext(NonCancellable) { runCatching { r.finish() }.onFailure { log("recording finish failed: ${it.message}") } }
+            log("recording stopped (session ${r.sessionId})")
+        }
+    }
+
+    private fun maybeStartRecording() {
+        if (!running || !wantRecording || recorder != null || recordingStarting) return
+        val id = identity ?: return
+        recordingStarting = true
+        scope.launch {
+            try {
+                val bg = processor?.capturedBackground
+                val r = store.startRecording(
+                    id.serial, id.model, id.firmware.display, settings.sharing.privateByDefault,
+                    bg?.cps, bg?.doseRateMicroSvH, bg?.capturedWallMs,
+                )
+                if (!running || !wantRecording) {
+                    r.finish()
+                    return@launch
+                }
+                recorder = r
+                r.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
+                val started = clock.wallMs()
+                _state.update { it.copy(recording = RecordingInfo(active = true, sessionId = r.sessionId, startedAtWallMs = started)) }
+                recorderStatsJob = scope.launch { r.stats.collect { st -> publishRecording(r, st, started) } }
+                log("recording session ${r.sessionId}")
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                wantRecording = false
+                log("recording could not start: ${e.message}")
+            } finally {
+                recordingStarting = false
+            }
+        }
+    }
+
+    private fun publishRecording(r: RecorderPort, st: SessionStats, started: Long) {
+        if (recorder !== r) return
+        _state.update {
+            it.copy(
+                recording = RecordingInfo(
+                    active = true, sessionId = r.sessionId, startedAtWallMs = started, samples = st.sampleCount,
+                    sessionDoseMicroSv = st.sessionDoseMicroSv, distanceM = st.distanceM,
+                    maxDoseRateMicroSvH = st.maxDoseRate, maxCps = st.maxCps, flushFailures = st.flushFailures,
+                ),
+            )
+        }
+    }
+
+    // =============================================================================================
+    // Finds
+    // =============================================================================================
+
+    override suspend fun markFind(note: String?): Long? = onEngine { markFindInternal(note) }
+
+    private suspend fun markFindInternal(note: String?): Long? {
+        val now = clock.elapsedMs()
+        val window = recent.filter { now - it.elapsedMs <= tuning.findPeakWindowMs }.ifEmpty { listOfNotNull(currentSnap) }
+        val peak = window.maxByOrNull { it.cps }
+        val fix = location.lastFix.value?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
+        val bg = peak?.background?.takeIf { it.isKnown }
+        val find = Find(
+            sessionId = recorder?.sessionId,
+            wallMs = clock.wallMs(),
+            lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
+            note = note ?: "",
+            peakDoseRate = finite(window.maxOfOrNull { it.doseRateMicroSvH } ?: 0.0),
+            peakCps = finite(peak?.cps ?: 0.0),
+            ratio = if (bg != null && peak != null) (peak.cps / bg.cps).takeIf { it.isFinite() } else null,
+            isPrivate = settings.sharing.privateByDefault,
+        )
+        val id = try {
+            store.createFind(find)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            log("saving find failed: ${e.message}")
+            return null
+        }
+        findsCount++
+        lastFind = FindRecord(id, now, fix)
+        recorder?.event(EventKinds.FIND, AlarmLevel.NONE, "{\"findId\":$id}", find.wallMs)
+        try {
+            audio.onFindMarked(findsCount)
+        } catch (e: Exception) {
+            log("find earcon failed: ${e.message}")
+        }
+        log("find #$findsCount saved (id $id${if (fix == null) ", no GPS fix" else ""}), peak ${fmt(find.peakCps)} cps")
+        _state.update {
+            it.copy(
+                finds = FindsInfo(
+                    findsCount,
+                    FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note),
+                ),
+            )
+        }
+        return id
+    }
+
+    // =============================================================================================
+    // Rock measurement
+    // =============================================================================================
+
+    override fun startRockMeasurement() {
+        post {
+            val p = processor
+            if (p == null || currentSnap == null || !p.startRockMeasurement()) {
+                _state.update { it.copy(rock = RockInfo(error = "No detector data yet")) }
+                return@post log("rock measurement: no data yet")
+            }
+            rockActive = true
+            rockSaving = false
+            rockBaseline = null
+            rockLastSpokenMs = clock.elapsedMs()
+            _state.update { it.copy(rock = RockInfo(running = true, phase = RockPhase.WARMUP, progress = 0f)) }
+            log("rock measurement started")
+            // Spectrum at the start, so the saved spectrum covers the rock only (difference end − start).
+            scope.launch {
+                rockBaseline = runCatching { device.call("rock baseline spectrum", bulk = true) { it.readSpectrum() } }.getOrNull()
+            }
+        }
+    }
+
+    override fun finishRockMeasurement() {
+        post {
+            val p = processor ?: return@post
+            if (!rockActive) return@post
+            val r = p.finishRockMeasurement()
+            if (r == null) {
+                p.cancelRockMeasurement()
+                rockActive = false
+                _state.update { it.copy(rock = RockInfo(error = "Stopped during warm-up: nothing measured")) }
+                log("rock measurement stopped during warm-up")
+                return@post
+            }
+            saveRock(r)
+        }
+    }
+
+    override fun cancelRockMeasurement() {
+        post {
+            processor?.cancelRockMeasurement()
+            rockActive = false
+            rockSaving = false
+            _state.update { it.copy(rock = RockInfo()) }
+            log("rock measurement cancelled")
+        }
+    }
+
+    private fun onRockProgress(phase: RockPhase, result: RockResult?, elapsedMs: Long) {
+        if (!rockActive || rockSaving) return
+        if (phase == RockPhase.SETTLED && result != null) {
+            saveRock(result)
+            return
+        }
+        val now = clock.elapsedMs()
+        if (phase == RockPhase.MEASURING && now - rockLastSpokenMs >= tuning.rockProgressSpeakMs) {
+            rockLastSpokenMs = now
+            val rel = result?.grossRelativeUncertainty?.takeIf { it.isFinite() }?.let { it * 100 }
+            runCatching { audio.onRockProgress((elapsedMs / 1000).toInt(), rel) }
+        }
+    }
+
+    private fun saveRock(result: RockResult) {
+        if (rockSaving) return
+        rockSaving = true
+        rockActive = false
+        processor?.cancelRockMeasurement()
+        val final = result
+        _state.update { it.copy(rock = it.rock.copy(running = false, phase = RockPhase.SETTLED, progress = 1f, result = final)) }
+        val rel = final.grossRelativeUncertainty.takeIf { it.isFinite() }?.let { it * 100 }
+        runCatching { audio.onRockSettled(final.grossMicroSvH, final.ratio, rel) }
+        log("rock settled: ${fmt(final.grossMicroSvH)} µSv/h gross, net ${fmt(final.netMicroSvH)} ± ${fmt(final.netMicroSvHSigma)}")
+        scope.launch {
+            try {
+                val findId = rockFind(final)
+                val m = RockMeasurement(
+                    findId = findId,
+                    sessionId = recorder?.sessionId,
+                    wallMs = final.startedAtWallMs,
+                    durationS = final.durationMs / 1000.0,
+                    netCps = finite(final.netCps),
+                    netCpsSigma = finite(final.netCpsSigma),
+                    grossCps = finite(final.grossCps),
+                    backgroundCps = finite(final.backgroundCps),
+                    ratio = finite(final.ratio ?: 0.0),
+                    contactMicroSvH = finite(final.grossMicroSvH),
+                    peakCps = finite(final.peakCps),
+                    deviceSerial = final.detectorSerial,
+                    deviceModel = final.detectorModel,
+                    cpsPerMicroSvH = finite(final.cpsPerMicroSvH),
+                    settled = final.settled,
+                    score = finite(final.score.netMicroSvH),
+                )
+                val rockId = store.saveRock(m)
+                recorder?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.wallMs())
+                _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId)) }
+                log("rock measurement saved (id $rockId, find $findId)")
+                val spectrumId = saveRockSpectrum(final, findId)
+                _state.update { it.copy(rock = it.rock.copy(savedSpectrumId = spectrumId)) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                log("saving rock measurement failed: ${e.message}")
+                _state.update { it.copy(rock = it.rock.copy(error = "Not saved: ${e.message}")) }
+            } finally {
+                rockSaving = false
+            }
+        }
+    }
+
+    /** The latest find if recent and close, else a new find for this rock. */
+    private suspend fun rockFind(r: RockResult): Long? {
+        val now = clock.elapsedMs()
+        val fix = location.lastFix.value?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
+        val lf = lastFind
+        if (lf != null && now - lf.elapsedMs <= tuning.rockFindLinkMs) {
+            val a = lf.fix
+            val near = a == null || fix == null || Geo.distanceM(a, fix) <= tuning.rockFindLinkM
+            if (near) return lf.id
+        }
+        val find = Find(
+            sessionId = recorder?.sessionId,
+            wallMs = clock.wallMs(),
+            lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
+            note = "Rock measurement",
+            peakDoseRate = finite(r.peakMicroSvH),
+            peakCps = finite(r.peakCps),
+            ratio = r.ratio?.takeIf { it.isFinite() },
+            isPrivate = settings.sharing.privateByDefault,
+        )
+        val id = store.createFind(find)
+        findsCount++
+        lastFind = FindRecord(id, now, fix)
+        _state.update {
+            it.copy(finds = FindsInfo(findsCount, FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note)))
+        }
+        return id
+    }
+
+    private suspend fun saveRockSpectrum(r: RockResult, findId: Long?): Long? {
+        val end = runCatching { device.call("rock spectrum", bulk = true) { it.readSpectrum() } }
+            .onFailure { log("rock spectrum not read: ${it.message}") }.getOrNull() ?: return null
+        val sp = spectrumDiff(end, rockBaseline)
+        rockBaseline = null
+        val id = identity
+        val now = clock.wallMs()
+        return runCatching {
+            store.saveSpectrum(
+                SpectrumSnapshot(
+                    sessionId = recorder?.sessionId, findId = findId,
+                    startWallMs = now - sp.durationS * 1000, endWallMs = now, realTimeS = sp.durationS.toDouble(),
+                    a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
+                    deviceSerial = id?.serial ?: r.detectorSerial, deviceModel = id?.model ?: r.detectorModel,
+                    name = "Rock measurement",
+                ),
+            )
+        }.onFailure { log("saving rock spectrum failed: ${it.message}") }.getOrNull()
+    }
+
+    // =============================================================================================
+    // Spectrum
+    // =============================================================================================
+
+    override suspend fun readSpectrum(accumulated: Boolean): Result<Spectrum> = onEngine {
+        _state.update { it.copy(spectrum = it.spectrum.copy(busy = true, error = null)) }
+        val r = runCatching { device.call(if (accumulated) "accumulated spectrum" else "spectrum", bulk = true) { it.readSpectrum(accumulated) } }
+        r.onSuccess { sp ->
+            val (hint, subtracted) = classify(sp)
+            _state.update {
+                it.copy(spectrum = SpectrumInfo(sp, accumulated, clock.wallMs(), hint, subtracted, busy = false))
+            }
+        }.onFailure { e ->
+            _state.update { it.copy(spectrum = it.spectrum.copy(busy = false, error = e.message)) }
+        }
+        r
+    }
+
+    override suspend fun resetSpectrum(): Result<Unit> = onEngine {
+        runCatching { device.call("spectrum reset") { it.resetSpectrum() } }
+            .onSuccess { _state.update { it.copy(spectrum = SpectrumInfo()) } }
+    }
+
+    override suspend fun saveSpectrumSnapshot(name: String, isBackground: Boolean): Result<Long> = onEngine {
+        runCatching {
+            val sp = device.call("spectrum snapshot", bulk = true) { it.readSpectrum() }
+            val id = identity ?: throw ProtocolException("not connected")
+            val now = clock.wallMs()
+            val snap = SpectrumSnapshot(
+                sessionId = recorder?.sessionId, startWallMs = now - sp.durationS * 1000, endWallMs = now,
+                realTimeS = sp.durationS.toDouble(), a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
+                deviceSerial = id.serial, deviceModel = id.model, name = name, isBackground = isBackground,
+            )
+            val sid = store.saveSpectrum(snap)
+            if (isBackground) backgroundSpectrum = id.serial to snap.copy(id = sid)
+            log("spectrum saved (id $sid${if (isBackground) ", background" else ""})")
+            sid
+        }.onFailure { log("saving spectrum failed: ${it.message}") }
+    }
+
+    private suspend fun backgroundSpectrumFor(serial: String): SpectrumSnapshot? {
+        backgroundSpectrum?.let { (s, sp) -> if (s == serial) return sp }
+        val sp = runCatching { store.latestBackgroundSpectrum(serial) }.getOrNull()
+        backgroundSpectrum = serial to sp
+        return sp
+    }
+
+    private suspend fun classify(sp: Spectrum): Pair<IsotopeHint?, Boolean> {
+        val serial = identity?.serial
+        val bg = serial?.let { backgroundSpectrumFor(it) }
+        return withContext(computeDispatcher) {
+            runCatching {
+                val live = sp.durationS.toDouble()
+                if (live <= 0.0 || sp.counts.isEmpty()) return@runCatching null to false
+                val data = SpectrumData.fromCounts(sp.counts, live, sp.a0, sp.a1, sp.a2)
+                val bgData = bg?.takeIf { it.counts.size == sp.counts.size && (it.liveTimeS ?: it.realTimeS) > 0 }
+                    ?.let { SpectrumData.fromCounts(it.counts, it.liveTimeS ?: it.realTimeS, it.a0, it.a1, it.a2) }
+                val input = bgData?.let { data.subtractBackground(it) } ?: data
+                IsotopeClassifier.classify(input) to (bgData != null)
+            }.getOrElse { null to false }
+        }
+    }
+
+    // =============================================================================================
+    // Detector controls
+    // =============================================================================================
+
+    override fun locatorBeep() {
+        post { runCatching { device.call("locator beep") { it.playLocatorSignal() } } }
+    }
+
+    override suspend fun syncDeviceTime(): Result<Unit> =
+        runCatching { device.call("time sync") { it.setLocalTime(LocalDateTime.now()) } }
+
+    override suspend fun resetDeviceDose(): Result<Unit> =
+        runCatching { device.call("dose reset") { DeviceControls.resetDose(it) } }
+
+    override suspend fun setDeviceDisplay(brightness: Int?, autoOffS: Int?): Result<Unit> = runCatching {
+        device.call("display settings") { c ->
+            brightness?.let { DeviceControls.setBrightness(c, it) }
+            autoOffS?.let { DeviceControls.setAutoOff(c, it) }
+        }
+    }
+
+    override suspend fun setDeviceSound(on: Boolean): Result<Unit> =
+        runCatching { device.call("device sound ${if (on) "on" else "off"}") { it.setSoundEnabled(on) } }
+
+    override suspend fun setDeviceVibration(on: Boolean): Result<Unit> =
+        runCatching { device.call("device vibration ${if (on) "on" else "off"}") { it.setVibrationEnabled(on) } }
+
+    override suspend fun writeDeviceAlarms(): Result<DeviceAlarmRegisters> = onEngine { writeDeviceAlarmsInternal() }
+
+    private suspend fun writeDeviceAlarmsInternal(): Result<DeviceAlarmRegisters> {
+        val cfg = settings.alarm
+        val r = runCatching { device.call("device backup alarms") { DeviceControls.writeBackupAlarms(it, cfg, ::log) } }
+        r.onSuccess { alarmRegisters = it }
+            .onFailure { e -> alarmRegisters = (alarmRegisters ?: DeviceAlarmRegisters()).copy(error = e.message) }
+        publishDevice(device.state.value)
+        return r
+    }
+
+    // =============================================================================================
+    // Watch
+    // =============================================================================================
+
+    override suspend fun pingWatch(): Long? = watch.ping()
+
+    /** A watch action (Data Layer). Any thread. */
+    fun onWatchAction(a: WatchAction) {
+        post {
+            log("watch action: $a")
+            when (a) {
+                WatchAction.ANNOUNCE -> audio.announceNow()
+                WatchAction.MUTE_TOGGLE -> {
+                    audio.setMuted(!audio.isMuted)
+                    _state.update { it.copy(audio = it.audio.copy(muted = audio.isMuted)) }
+                }
+                WatchAction.MARK_FIND -> markFindInternal("Marked from watch")
+                WatchAction.ACK_ALARM -> acknowledgeAlarms()
+                WatchAction.SET_BACKGROUND -> captureBackground()
+                WatchAction.LOCATOR_BEEP -> locatorBeep()
+                WatchAction.TOGGLE_RECORDING -> if (recorder != null || wantRecording) stopRecording() else startRecording()
+                // The watch has one button: start, or finish a running measurement.
+                WatchAction.START_ROCK_MEASUREMENT -> if (rockActive) finishRockMeasurement() else startRockMeasurement()
+            }
+        }
+    }
+
+    // =============================================================================================
+
+    private fun SignalSnapshot.toLive() = LiveReading(
+        elapsedMs = elapsedMs, wallMs = wallMs, cps = cps, cpsErrPct = cpsErrPct, cpsSigma = cpsSigma,
+        doseRateMicroSvH = doseRateMicroSvH, smoothedCps = smoothedCps, smoothedDoseRateMicroSvH = smoothedDoseRateMicroSvH,
+        ratio = ratio, smoothedRatio = smoothedRatio, sigma = sigma, trend = trend, intensity = intensity,
+        hotspotActive = hotspot.active, hotspotPeak = hotspot.peak,
+    )
+
+    private fun describe(t: Target) = when (t) {
+        is Target.Ble -> "${t.name} ${t.address}"
+        Target.Simulator -> "simulator"
+    }
+
+    companion object {
+        /** Difference of two device spectra (end − start), or [end] if they are not comparable (reset in between). */
+        fun spectrumDiff(end: Spectrum, start: Spectrum?): Spectrum {
+            if (start == null || start.counts.size != end.counts.size || end.durationS < start.durationS) return end
+            val c = LongArray(end.counts.size) { end.counts[it] - start.counts[it] }
+            if (c.any { it < 0 }) return end
+            return end.copy(durationS = end.durationS - start.durationS, counts = c)
+        }
+
+        internal fun finite(v: Double): Double = if (v.isFinite()) v else 0.0
+        private fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", v) else "–"
+        private fun jsonString(key: String, value: String) =
+            "{\"$key\":\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}"
+    }
+}

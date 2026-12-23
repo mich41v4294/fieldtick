@@ -1,0 +1,134 @@
+package app.fieldtick.engine
+
+import app.fieldtick.audio.AudioAlert
+import app.fieldtick.audio.AudioReading
+import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.data.SessionStats
+import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.RockMeasurement
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.AudioConfig
+import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.GeoFix
+import app.fieldtick.model.Sample
+import app.fieldtick.protocol.RadiacodeTransport
+import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.LiveFrame
+import app.fieldtick.wearbridge.WatchAction
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+
+class FakeAudio : AudioPort {
+    override val status = MutableStateFlow(AudioStatus())
+    override var onHeadsetGesture: ((HeadsetGesture) -> Unit)? = null
+    var started = 0
+    var stopped = 0
+    val readings = mutableListOf<AudioReading>()
+    val alerts = mutableListOf<AudioAlert>()
+    var announces = 0
+    var finds = mutableListOf<Int?>()
+    var rockSettled = 0
+    var config: AudioConfig? = null
+    private var mutedNow = false
+    override val isMuted: Boolean get() = mutedNow
+
+    override fun start() { started++; status.value = status.value.copy(running = true) }
+    override fun stop() { stopped++; status.value = status.value.copy(running = false) }
+    override fun applyConfig(config: AudioConfig, unit: DoseRateUnit) { this.config = config }
+    override fun onReading(r: AudioReading) { readings += r }
+    override fun onAlert(a: AudioAlert) { alerts += a }
+    override fun announceNow(): Boolean { announces++; return true }
+    override fun setMuted(muted: Boolean) { mutedNow = muted; status.value = status.value.copy(muted = muted) }
+    override fun onFindMarked(number: Int?) { finds += number }
+    override fun onRockProgress(elapsedS: Int, relErrPct: Double?) = Unit
+    override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) { rockSettled++ }
+}
+
+class FakeWatch : WatchPort {
+    override val status = MutableStateFlow(WatchInfo())
+    override var onAction: ((WatchAction) -> Unit)? = null
+    var reachable = true
+    val frames = mutableListOf<LiveFrame>()
+    val alarms = mutableListOf<AlarmMessage>()
+    val finals = mutableListOf<LiveFrame>()
+    override fun deliveredRecently(withinMs: Long) = reachable && frames.isNotEmpty()
+    override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return reachable }
+    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return reachable }
+    override suspend fun sendFinal(frame: LiveFrame): Boolean { finals += frame; return reachable }
+    override suspend fun ping(): Long? = if (reachable) 42 else null
+}
+
+class FakeNotifier : AlarmNotifier {
+    data class Shown(val level: AlarmLevel, val title: String, val text: String, val alert: Boolean, val localOnly: Boolean)
+    val shown = mutableListOf<Shown>()
+    var cancels = 0
+    /** Currently visible notification (null after cancel). */
+    var current: Shown? = null
+    override fun show(level: AlarmLevel, title: String, text: String, alert: Boolean, localOnly: Boolean) {
+        val s = Shown(level, title, text, alert, localOnly)
+        shown += s
+        current = s
+    }
+    override fun cancel() { cancels++; current = null }
+}
+
+class FakeRecorder(override val sessionId: Long) : RecorderPort {
+    override val stats = MutableStateFlow(SessionStats())
+    val samples = mutableListOf<Pair<Sample, GeoFix?>>()
+    val events = mutableListOf<Pair<String, AlarmLevel>>()
+    var background: Triple<Double?, Double?, Long?>? = null
+    var finished = false
+    override fun append(sample: Sample, fix: GeoFix?): Boolean {
+        samples += sample to fix
+        stats.value = stats.value.copy(sampleCount = samples.size)
+        return !finished
+    }
+    override fun event(kind: String, level: AlarmLevel, payload: String, wallMs: Long): Boolean { events += kind to level; return true }
+    override fun setBackground(cps: Double?, microSvH: Double?, capturedAt: Long?): Boolean { background = Triple(cps, microSvH, capturedAt); return true }
+    override suspend fun finish() { finished = true }
+}
+
+class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
+    override val settings = MutableStateFlow(settings)
+    val backgrounds = mutableMapOf<String, DeviceBackground>()
+    val recorders = mutableListOf<FakeRecorder>()
+    val finds = mutableListOf<Find>()
+    val rocks = mutableListOf<RockMeasurement>()
+    val spectra = mutableListOf<SpectrumSnapshot>()
+    override suspend fun loadBackground(serial: String) = backgrounds[serial]
+    override suspend fun saveBackground(serial: String, background: DeviceBackground) { backgrounds[serial] = background }
+    override suspend fun clearBackground(serial: String) { backgrounds.remove(serial) }
+    override suspend fun startRecording(
+        serial: String, model: String, firmware: String, isPrivate: Boolean,
+        backgroundCps: Double?, backgroundMicroSvH: Double?, backgroundCapturedAt: Long?,
+    ): RecorderPort = FakeRecorder(recorders.size + 1L).also { recorders += it }
+    override suspend fun createFind(find: Find): Long { finds += find.copy(id = finds.size + 1L); return finds.size.toLong() }
+    override suspend fun saveRock(rock: RockMeasurement): Long { rocks += rock.copy(id = rocks.size + 1L); return rocks.size.toLong() }
+    override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long { spectra += spectrum.copy(id = spectra.size + 1L); return spectra.size.toLong() }
+    override suspend fun latestBackgroundSpectrum(serial: String): SpectrumSnapshot? = spectra.lastOrNull { it.isBackground && it.deviceSerial == serial }
+}
+
+class FakeLocation : LocationPort {
+    override val status = MutableStateFlow(GpsInfo(GpsStatus.WAITING_FOR_FIX))
+    override val lastFix = MutableStateFlow<GeoFix?>(null)
+    override fun fixes(): Flow<GeoFix> = flow { awaitCancellation() }
+}
+
+class FakeBattery : PhoneBatteryPort {
+    override val battery: StateFlow<PhoneBattery?> = MutableStateFlow(PhoneBattery(80, false))
+}
+
+/** A transport that can be "unplugged": requests vanish (no reply), like a detector out of range. */
+class PausableTransport(private val inner: RadiacodeTransport) : RadiacodeTransport {
+    @Volatile var unplugged = false
+    override suspend fun write(chunk: ByteArray) {
+        if (!unplugged) inner.write(chunk)
+    }
+    override fun setNotificationHandler(handler: (ByteArray) -> Unit) = inner.setNotificationHandler(handler)
+}

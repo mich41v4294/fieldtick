@@ -32,6 +32,12 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin {
@@ -39,9 +45,16 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:model"))
     implementation(project(":core:protocol"))
+    implementation(project(":core:signal"))
+    implementation(project(":core:alarms"))
+    implementation(project(":core:audio"))
+    implementation(project(":core:data"))
+    implementation(project(":core:location"))
     implementation(project(":core:wearbridge"))
     implementation(project(":core:designsystem"))
+    implementation(project(":feature:map"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -62,4 +75,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

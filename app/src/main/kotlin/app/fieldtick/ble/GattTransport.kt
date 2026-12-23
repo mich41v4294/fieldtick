@@ -101,12 +101,20 @@ class GattTransport(
         }
     }
 
-    /** Connects, discovers the RadiaCode service and enables notifications. */
-    suspend fun open(timeoutMs: Long = 20_000, requestMtu: Int = 0) {
-        val g = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+    /**
+     * Connects, discovers the RadiaCode service and enables notifications.
+     *
+     * @param autoConnect use the stack's background connection (`autoConnect = true`): slower to
+     *   establish but keeps trying while the detector is out of range or not advertising, and
+     *   avoids the status-133 storms some stacks produce on repeated direct connects. Used after
+     *   repeated direct-connect failures.
+     */
+    suspend fun open(timeoutMs: Long = 20_000, requestMtu: Int = 0, autoConnect: Boolean = false) {
+        val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
         gatt = g
-        withTimeoutOrNull(timeoutMs) { connected.await() } ?: throw GattException("connect timed out")
+        withTimeoutOrNull(timeoutMs) { connected.await() }
+            ?: throw GattException(if (autoConnect) "background connect timed out" else "connect timed out")
         // Give the stack a moment before discovery; avoids sporadic status 129/133 on some phones.
         delay(300)
         if (!g.discoverServices()) throw GattException("discoverServices refused")

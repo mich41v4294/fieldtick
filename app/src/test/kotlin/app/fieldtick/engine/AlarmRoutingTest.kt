@@ -1,0 +1,81 @@
+package app.fieldtick.engine
+
+import app.fieldtick.alarms.AlarmEvent
+import app.fieldtick.alarms.AlarmEventType
+import app.fieldtick.alarms.AlarmKind
+import app.fieldtick.alarms.DeviceAlarmKind
+import app.fieldtick.audio.AlertKind
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.protocol.ChannelId
+import app.fieldtick.protocol.DataRecord
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+
+class AlarmRoutingTest {
+    private fun ev(type: AlarmEventType, kind: AlarmKind, level: AlarmLevel, value: Double? = null, announce: Boolean = true) =
+        AlarmEvent(type, kind, level, AlarmLevel.NONE, value, null, 0, announce)
+
+    private val ctx = AlarmRouting.Context(AlarmLevel.NONE, 0.2, 1.1, 55)
+
+    @Test
+    fun connectionClearIsRestoredNotBackToNormal() {
+        val a = AlarmRouting.audioAlert(ev(AlarmEventType.CLEARED, AlarmKind.CONNECTION, AlarmLevel.NONE), ctx.copy(overallAfter = AlarmLevel.NOTICE))
+        assertThat(a?.kind).isEqualTo(AlertKind.CONNECTION_RESTORED)
+    }
+
+    @Test
+    fun otherClearIsBackToNormalOnlyWhenEverythingCleared() {
+        val e = ev(AlarmEventType.CLEARED, AlarmKind.HOTSPOT, AlarmLevel.NONE)
+        assertThat(AlarmRouting.audioAlert(e, ctx)?.kind).isEqualTo(AlertKind.BACK_TO_NORMAL)
+        assertThat(AlarmRouting.audioAlert(e, ctx.copy(overallAfter = AlarmLevel.WARNING))).isNull()
+    }
+
+    @Test
+    fun quietEventsAreNotSpoken() {
+        assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.2, announce = false), ctx)).isNull()
+    }
+
+    @Test
+    fun kindsMapToAlerts() {
+        val m = mapOf(
+            AlarmKind.CONNECTION to AlertKind.NO_DATA,
+            AlarmKind.DOSE_RATE to AlertKind.DOSE_RATE,
+            AlarmKind.RELATIVE to AlertKind.RELATIVE,
+            AlarmKind.HOTSPOT to AlertKind.HOTSPOT,
+            AlarmKind.SESSION_DOSE to AlertKind.SESSION_DOSE,
+            AlarmKind.DETECTOR_BATTERY to AlertKind.DETECTOR_BATTERY,
+            AlarmKind.PHONE_BATTERY to AlertKind.PHONE_BATTERY,
+            AlarmKind.DEVICE_BATTERY to AlertKind.DETECTOR_BATTERY,
+            AlarmKind.DEVICE_TEMPERATURE to AlertKind.DETECTOR_TEMPERATURE,
+            AlarmKind.DEVICE_DOSE_RATE to AlertKind.DEVICE_ALARM,
+            AlarmKind.DEVICE_DOSE to AlertKind.DEVICE_ALARM,
+            AlarmKind.DEVICE_COUNT_RATE to AlertKind.DEVICE_ALARM,
+        )
+        assertThat(m.keys).containsExactlyElementsIn(AlarmKind.entries)
+        for ((k, a) in m) {
+            assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.RAISED, k, AlarmLevel.WARNING, 3.0), ctx)?.kind).isEqualTo(a)
+        }
+        val lost = AlarmRouting.audioAlert(ev(AlarmEventType.ESCALATED, AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST), ctx)
+        assertThat(lost?.kind).isEqualTo(AlertKind.CONNECTION_LOST)
+        val hot = AlarmRouting.audioAlert(ev(AlarmEventType.RAISED, AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 6.0), ctx)!!
+        assertThat(hot.sigma).isEqualTo(6.0)
+        assertThat(hot.backgroundRatio).isEqualTo(1.1)
+    }
+
+    @Test
+    fun deviceEventsAreMappedWithUnits() {
+        val e = DataRecord.Event(1, 0, 9, 0b1100, 0, mapOf(ChannelId.DOSE_RATE to 1.5e-4))
+        val d = AlarmRouting.deviceAlarm(e)!!
+        assertThat(d.kind).isEqualTo(DeviceAlarmKind.DOSE_RATE_ALARM1)
+        assertThat(d.value!!).isWithin(1e-9).of(1.5)
+        // Charging is not an alarm.
+        assertThat(AlarmRouting.deviceAlarm(DataRecord.Event(2, 0, 7, 0, 0, emptyMap()))).isNull()
+    }
+
+    @Test
+    fun payloadIsJson() {
+        val p = AlarmRouting.eventPayload(ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, Double.NaN))
+        assertThat(p).isEqualTo("{\"kind\":\"DOSE_RATE\",\"type\":\"RAISED\",\"from\":\"NONE\"}")
+        org.json.JSONObject(p) // parses
+    }
+}

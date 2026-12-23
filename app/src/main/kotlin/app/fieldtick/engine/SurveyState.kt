@@ -1,0 +1,261 @@
+package app.fieldtick.engine
+
+import app.fieldtick.alarms.AlarmKind
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.GeoFix
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.SoundMode
+import app.fieldtick.model.Trend
+import app.fieldtick.protocol.Spectrum
+import app.fieldtick.session.Target
+import app.fieldtick.signal.BackgroundSource
+import app.fieldtick.signal.HotspotPeak
+import app.fieldtick.signal.RockPhase
+import app.fieldtick.signal.RockResult
+import app.fieldtick.signal.spectrum.IsotopeHint
+
+/**
+ * Everything the UI (phone screens, notification, watch relay) needs, as one immutable snapshot.
+ * Published by [SurveyEngine.state]; every field has a safe "nothing yet" default.
+ */
+data class SurveyState(
+    val phase: SurveyPhase = SurveyPhase.IDLE,
+    val target: Target? = null,
+    val link: LinkInfo = LinkInfo(),
+    val device: DeviceInfo? = null,
+    /** Latest processed reading; null before the first sample of the survey. */
+    val reading: LiveReading? = null,
+    val background: BackgroundInfo = BackgroundInfo(),
+    val alarms: AlarmInfo = AlarmInfo(),
+    /** Dose integrated by the phone since the survey started, µSv (drives the session-dose alarm). */
+    val sessionDoseMicroSv: Double = 0.0,
+    val recording: RecordingInfo = RecordingInfo(),
+    val rock: RockInfo = RockInfo(),
+    val spectrum: SpectrumInfo = SpectrumInfo(),
+    val finds: FindsInfo = FindsInfo(),
+    val audio: AudioInfo = AudioInfo(),
+    val watch: WatchInfo = WatchInfo(),
+    val gps: GpsInfo = GpsInfo(),
+    /** Chart history: 1 s buckets, last 30 min, oldest first. */
+    val history: List<HistoryPoint> = emptyList(),
+    /** Diagnostics log (most recent last). */
+    val log: List<String> = emptyList(),
+) {
+    val isRunning: Boolean get() = phase == SurveyPhase.RUNNING
+}
+
+enum class SurveyPhase { IDLE, RUNNING }
+
+data class LinkInfo(
+    val state: LinkState = LinkState.DISCONNECTED,
+    val reconnects: Int = 0,
+    /** Connection attempts since the last success (0 when connected). */
+    val attempt: Int = 0,
+    /** Next/current attempt uses the background (autoConnect) connect. */
+    val autoConnect: Boolean = false,
+    val bluetoothOn: Boolean = true,
+    val lastError: String? = null,
+    /** Time since the last sample, ms (null before the survey started). */
+    val dataAgeMs: Long? = null,
+)
+
+data class DeviceInfo(
+    val serial: String,
+    val model: String,
+    val firmware: String,
+    val firmwareBuild: String,
+    /** Cs-137 sensitivity used for statistics, cps per µSv/h. */
+    val cpsPerMicroSvH: Double,
+    val batteryPct: Int? = null,
+    val charging: Boolean? = null,
+    val temperatureC: Double? = null,
+    /** The detector's own dose counter since its last reset, µSv. */
+    val deviceDoseMicroSv: Double? = null,
+    /** Where the DATA_BUF record layouts came from ("device", "bundled-4.15" …). */
+    val configSource: String? = null,
+    val recordCounts: Map<String, Int> = emptyMap(),
+    val incompleteBuffers: Int = 0,
+    /** Detector alarm/sound registers as last read and written (diagnostics). */
+    val alarmRegisters: DeviceAlarmRegisters? = null,
+)
+
+/** Values of the detector's sound/vibration/alarm registers. Null = not read (or the read failed). */
+data class DeviceAlarmRegisters(
+    val soundCtrl: Long? = null,
+    val vibroCtrl: Long? = null,
+    val soundOn: Long? = null,
+    val vibroOn: Long? = null,
+    val doseRateLevel1MicroRH: Long? = null,
+    val doseRateLevel2MicroRH: Long? = null,
+    /** True when the backup-alarm configuration was written (or already matched) this connection. */
+    val backupAlarmsWritten: Boolean = false,
+    val error: String? = null,
+)
+
+data class LiveReading(
+    val elapsedMs: Long,
+    val wallMs: Long,
+    val cps: Double,
+    val cpsErrPct: Double,
+    /** 1σ of [cps], cps. */
+    val cpsSigma: Double,
+    val doseRateMicroSvH: Double,
+    val smoothedCps: Double,
+    val smoothedDoseRateMicroSvH: Double,
+    /** cps / background (null while the background is unknown). */
+    val ratio: Double?,
+    val smoothedRatio: Double?,
+    /** Significance above background, σ (null while the background is unknown). */
+    val sigma: Double?,
+    val trend: Trend,
+    /** Variometer intensity 0..1. */
+    val intensity: Float,
+    val hotspotActive: Boolean,
+    val hotspotPeak: HotspotPeak?,
+)
+
+data class BackgroundInfo(
+    val source: BackgroundSource = BackgroundSource.UNKNOWN,
+    val cps: Double? = null,
+    val doseRateMicroSvH: Double? = null,
+    /** Wall time of the captured background in force (null = automatic/unknown). */
+    val capturedAtWallMs: Long? = null,
+    /** Running "set background" capture, 0..1; null when none. */
+    val captureProgress: Float? = null,
+    /** Mean of the running capture so far. */
+    val captureMeanCps: Double? = null,
+) {
+    val known: Boolean get() = source != BackgroundSource.UNKNOWN && (cps ?: 0.0) > 0.0
+}
+
+data class AlarmItem(
+    val kind: AlarmKind,
+    val level: AlarmLevel,
+    /** Compact display text ("Dose rate 1.2 µSv/h ≥ 1"). */
+    val text: String,
+    val acknowledged: Boolean,
+    val sinceElapsedMs: Long,
+)
+
+data class AlarmInfo(
+    val level: AlarmLevel = AlarmLevel.NONE,
+    /** Most urgent first. */
+    val active: List<AlarmItem> = emptyList(),
+) {
+    val top: AlarmItem? get() = active.firstOrNull()
+
+    fun of(kind: AlarmKind): AlarmItem? = active.firstOrNull { it.kind == kind }
+}
+
+data class RecordingInfo(
+    val active: Boolean = false,
+    val sessionId: Long? = null,
+    val startedAtWallMs: Long? = null,
+    val samples: Int = 0,
+    val sessionDoseMicroSv: Double = 0.0,
+    val distanceM: Double = 0.0,
+    val maxDoseRateMicroSvH: Double = 0.0,
+    val maxCps: Double = 0.0,
+    /** Writes that failed and are being retried (storage trouble). */
+    val flushFailures: Int = 0,
+)
+
+data class RockInfo(
+    val running: Boolean = false,
+    val phase: RockPhase? = null,
+    /** 0..1 while running; -1 when idle. */
+    val progress: Float = -1f,
+    val elapsedMs: Long = 0,
+    /** Running estimate, or the final result once settled. */
+    val result: RockResult? = null,
+    /** The last saved measurement (database id, linked find id). */
+    val savedRockId: Long? = null,
+    val savedFindId: Long? = null,
+    val savedSpectrumId: Long? = null,
+    val error: String? = null,
+)
+
+data class SpectrumInfo(
+    val latest: Spectrum? = null,
+    val accumulated: Boolean = false,
+    val readAtWallMs: Long? = null,
+    /** Indicative K/U/Th/Cs hint for [latest] (background-subtracted when a background spectrum exists). */
+    val hint: IsotopeHint? = null,
+    val backgroundSubtracted: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+)
+
+data class FindSummary(
+    val id: Long,
+    val wallMs: Long,
+    val lat: Double?,
+    val lon: Double?,
+    val peakDoseRateMicroSvH: Double,
+    val peakCps: Double,
+    val ratio: Double?,
+    val note: String,
+)
+
+data class FindsInfo(
+    /** Finds marked during this survey. */
+    val count: Int = 0,
+    val last: FindSummary? = null,
+)
+
+data class AudioInfo(
+    val muted: Boolean = false,
+    val mode: SoundMode = SoundMode.MIXED,
+    /** The tick/tone engine is running (survey active and audio allowed). */
+    val running: Boolean = false,
+    /** The survey was started without a visible activity (auto-reconnect, CDM, restart): audio waits for a tap. */
+    val backgroundAudioBlocked: Boolean = false,
+    val outputRoute: String = "NONE",
+    val headsetConnected: Boolean = false,
+    /** Ticks paused because the headset went away (no chatter from the pocket). */
+    val ticksSuspended: Boolean = false,
+    val ttsReady: Boolean = false,
+    val ttsFailed: Boolean = false,
+    /** Language the announcements are actually spoken in (BCP-47-ish, e.g. "en"). */
+    val speechLanguage: String = "en",
+    /** The requested language had no voice; speaking the fallback. */
+    val speechLanguageFallback: Boolean = false,
+    val headsetButtonsActive: Boolean = false,
+    /** Another app plays media: earbud taps go there, not to us. */
+    val otherMediaPlaying: Boolean = false,
+)
+
+data class WatchInfo(
+    val nodes: List<String> = emptyList(),
+    /** A frame was delivered recently (≤ 5 s). */
+    val reachable: Boolean = false,
+    val lastDeliveredWallMs: Long? = null,
+    val framesSent: Int = 0,
+    val lastPingMs: Long? = null,
+    val lastError: String? = null,
+)
+
+enum class GpsStatus { OFF, NO_PERMISSION, LOCATION_DISABLED, WAITING_FOR_FIX, OK }
+
+data class GpsInfo(
+    val status: GpsStatus = GpsStatus.OFF,
+    val accuracyM: Float? = null,
+    val satellitesUsed: Int? = null,
+    val lastFix: GeoFix? = null,
+    /** The foreground service holds the location type (tracking survives screen-off). */
+    val backgroundCapable: Boolean = false,
+)
+
+/** One chart bucket (1 s). */
+data class HistoryPoint(
+    val elapsedMs: Long,
+    val wallMs: Long,
+    /** Mean cps in the bucket, and its 1σ. */
+    val cps: Double,
+    val cpsSigma: Double,
+    val maxCps: Double,
+    val doseRateMicroSvH: Double,
+    val ratio: Double?,
+    val sigma: Double?,
+    val alarm: AlarmLevel,
+)

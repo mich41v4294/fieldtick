@@ -1,7 +1,6 @@
 package app.fieldtick.service
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -16,172 +15,185 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.FieldTickApp
-import app.fieldtick.MainActivity
 import app.fieldtick.R
 import app.fieldtick.app
-import app.fieldtick.session.SessionState
-import app.fieldtick.wear.WearBridge
+import app.fieldtick.engine.SurveyState
+import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.model.AlarmLevel
-import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.model.LinkState
-import app.fieldtick.wearbridge.LiveFrame
-import app.fieldtick.wearbridge.WatchAction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 /**
- * Foreground service (type connectedDevice) that keeps the detector session alive with the
- * screen off (partial wake lock), keeps the ongoing notification current and relays
- * readings/alarms to the watch.
+ * Foreground service that owns a survey: keeps the process (and the CPU, via a partial wake lock) alive
+ * with the screen off, holds the FGS types the survey needs, and shows the ongoing notification with
+ * an Android 16+ Live Update chip. All survey logic lives in [app.fieldtick.engine.SurveyEngine].
+ *
+ * FGS types: `connectedDevice` always; `location` additionally when fine location is granted **and** the
+ * start came from a visible activity/user action ([EXTRA_USER_VISIBLE]) — Android forbids the location
+ * type from background starts (sticky restart, CompanionDeviceManager presence) without background location.
+ * If adding it fails, the service degrades to `connectedDevice` (GPS then only works while the app is visible).
  */
 class RadiacodeService : LifecycleService() {
 
     private var wakeLock: PowerManager.WakeLock? = null
-    private val loops = mutableListOf<Job>()
-    private var started = false
+    private var notifJob: Job? = null
+    private var inForeground = false
+    private var locationTypeHeld = false
 
-    override fun onCreate() {
-        super.onCreate()
-        started = try {
-            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(app.session.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        val engine = app.graph.engine
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSurvey()
+                return START_NOT_STICKY
+            }
+            ACTION_ACK -> {
+                engine.acknowledgeAlarms()
+                if (!inForeground) stopSelf()
+                return if (inForeground) START_STICKY else START_NOT_STICKY
+            }
+            ACTION_ENABLE_AUDIO -> {
+                // A tap on the notification action is a user action: audio may start.
+                engine.enableAudio()
+                if (!inForeground) stopSelf()
+                return if (inForeground) START_STICKY else START_NOT_STICKY
+            }
+        }
+        val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
+        if (!goForeground(userVisible)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val target = app.savedTarget()
+        if (target == null) {
+            engine.stopSurvey()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        engine.startSurvey(target, userVisible)
+        return START_STICKY
+    }
+
+    /** Enters (or updates) the foreground state with the types this start is allowed to use. */
+    private fun goForeground(userVisible: Boolean): Boolean {
+        val wantLocation = userVisible && hasFineLocation()
+        // Never drop a location type we already hold just because a later start came from the background.
+        val location = wantLocation || locationTypeHeld
+        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val n = buildNotification(app.graph.state.value)
+        if (location) {
+            try {
+                ServiceCompat.startForeground(this, NOTIF_ID, n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+                onForeground(locationType = true)
+                return true
+            } catch (e: Exception) {
+                app.graph.session.log("location FGS type refused (${e.javaClass.simpleName}); GPS only while visible")
+            }
+        }
+        return try {
+            ServiceCompat.startForeground(this, NOTIF_ID, n, base)
+            onForeground(locationType = false)
             true
         } catch (e: Exception) {
             // e.g. ForegroundServiceStartNotAllowedException after a background restart, or a revoked
             // Bluetooth permission. Tell the user instead of crash-looping.
-            app.session.log("cannot start foreground service: ${e.message}")
-            postAlarmNotification("FieldTick stopped — tap to resume monitoring")
-            false
+            app.graph.session.log("cannot start foreground service: ${e.message}")
+            if (!inForeground) {
+                val tap = AndroidAlarmNotifier.openApp(this)
+                AndroidAlarmNotifier.notifySafely(
+                    this, AndroidAlarmNotifier.ALARM_NOTIF_ID,
+                    NotificationCompat.Builder(this, FieldTickApp.CHANNEL_ALARM)
+                        .setSmallIcon(R.drawable.ic_stat_radiation)
+                        .setContentTitle("FieldTick stopped — tap to resume monitoring")
+                        .setCategory(NotificationCompat.CATEGORY_ERROR)
+                        .setAutoCancel(true)
+                        .setContentIntent(tap)
+                        .build(),
+                )
+            }
+            inForeground
         }
-        if (!started) { stopSelf(); return }
+    }
 
+    private fun onForeground(locationType: Boolean) {
+        locationTypeHeld = locationType
+        app.graph.engine.setLocationBackgroundCapable(locationType)
+        if (inForeground) return
+        inForeground = true
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FieldTick:session")
             .apply { setReferenceCounted(false); acquire(MAX_SESSION_MS) }
-
-        val session = app.session
-        WearBridge.onWatchAction = { a: Int -> session.log("watch action: ${WatchAction.entries.getOrNull(a)}") }
-
-        loops += lifecycleScope.launch {
-            // Alarms: local notification first, then the watch. Every change is delivered (no collectLatest).
-            session.state.distinctUntilChangedBy { it.alarm }.drop(1).collect { s -> onAlarmChanged(s) }
-        }
-        loops += lifecycleScope.launch {
+        notifJob = lifecycleScope.launch {
             // 1 Hz ongoing notification refresh (notifications are rate limited).
             while (isActive) {
-                notifySafely(NOTIF_ID, buildNotification(session.state.value))
-                delay(1_000)
-            }
-        }
-        loops += lifecycleScope.launch {
-            // 1 Hz watch relay, independent so a slow Data Layer can't freeze the notification.
-            while (isActive) {
-                val s = session.state.value
-                if (s.link != LinkState.DISCONNECTED) withTimeoutOrNull(2_000) { app.wear.sendLive(s.toFrame()) }
+                AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(app.graph.state.value))
                 delay(1_000)
             }
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        super.onStartCommand(intent, flags, startId)
-        if (!started) return START_NOT_STICKY
-        when (intent?.action) {
-            ACTION_STOP -> {
-                loops.forEach { it.cancel() }
-                app.session.stop()
-                // Tell the watch the session ended so it disarms its own watchdog.
-                val final = app.session.state.value.toFrame()
-                app.appScope.launch { withTimeoutOrNull(3_000) { app.wear.sendLive(final) } }
-                NotificationManagerCompat.from(this).cancel(ALARM_NOTIF_ID)
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
-            else -> {
-                val target = app.savedTarget()
-                if (target != null && !app.session.isActive) app.session.start(target)
-            }
-        }
-        return START_STICKY
+    private fun hasFineLocation() =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun stopSurvey() {
+        // The engine finishes the recording and disarms the watch in the app scope, outliving this service.
+        app.graph.engine.stopSurvey()
+        notifJob?.cancel()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        inForeground = false
+        stopSelf()
     }
 
     override fun onDestroy() {
-        loops.forEach { it.cancel() }
+        notifJob?.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         NotificationManagerCompat.from(this).cancel(NOTIF_ID)
+        app.graph.engine.setLocationBackgroundCapable(false)
         super.onDestroy()
     }
 
-    private suspend fun onAlarmChanged(s: SessionState) {
-        val text = alarmText(s)
-        if (text == null) {
-            NotificationManagerCompat.from(this).cancel(ALARM_NOTIF_ID)
-        } else {
-            postAlarmNotification(text)
-        }
-        withTimeoutOrNull(3_000) { app.wear.sendAlarm(AlarmMessage(s.alarm, text ?: "Back to normal")) }
-    }
-
-    private fun postAlarmNotification(text: String) {
-        val n = NotificationCompat.Builder(this, FieldTickApp.CHANNEL_ALARM)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
-            .setContentTitle(text)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(openApp())
-            .build()
-        notifySafely(ALARM_NOTIF_ID, n)
-    }
-
-    @SuppressLint("MissingPermission") // checked explicitly below
-    private fun notifySafely(id: Int, n: Notification) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
-        try { NotificationManagerCompat.from(this).notify(id, n) } catch (_: SecurityException) { }
-    }
-
-    private fun alarmText(s: SessionState): String? {
-        val dr = s.reading?.doseRateMicroSvH?.let { formatDose(it) }
-        return when (s.alarm) {
-            AlarmLevel.NONE -> null
-            AlarmLevel.NOTICE -> "Elevated: $dr µSv/h"
-            AlarmLevel.WARNING -> "High: $dr µSv/h"
-            AlarmLevel.DANGER -> "DANGER: $dr µSv/h"
-            AlarmLevel.CONNECTION_LOST -> "Detector connection lost"
-        }
-    }
-
-    private fun buildNotification(s: SessionState): Notification {
+    private fun buildNotification(s: SurveyState): Notification {
         val r = s.reading
+        val link = s.link.state
         val (title, chip) = when {
-            s.link == LinkState.CONNECTED && r != null ->
-                "${formatDose(r.doseRateMicroSvH)} µSv/h · ${r.cps.toInt()} cps" to formatDose(r.doseRateMicroSvH)
-            s.alarm == AlarmLevel.CONNECTION_LOST -> "Detector connection LOST" to "LOST"
-            s.link == LinkState.NO_DATA -> "No data from detector" to "NO DATA"
-            s.link == LinkState.RECONNECTING -> "Reconnecting…" to "…"
-            s.link == LinkState.CONNECTING -> "Connecting…" to "…"
+            s.alarms.level == AlarmLevel.CONNECTION_LOST -> "Detector connection LOST" to "LOST"
+            link == LinkState.CONNECTED && r != null ->
+                "${formatDose(r.doseRateMicroSvH)} µSv/h · ${r.cps.toInt()} cps" + (r.smoothedRatio?.let { " · ×${formatRatio(it)}" } ?: "") to
+                    formatDose(r.doseRateMicroSvH)
+            link == LinkState.NO_DATA -> "No data from detector" to "NO DATA"
+            link == LinkState.RECONNECTING -> "Reconnecting…" to "…"
+            link == LinkState.CONNECTING -> "Connecting…" to "…"
             else -> "Detector disconnected" to "OFF"
         }
+        val sub = buildList {
+            add(s.device?.serial ?: "FieldTick")
+            if (s.alarms.level != AlarmLevel.NONE) s.alarms.top?.let { add(it.text) }
+            if (s.recording.active) add("recording")
+        }.joinToString(" · ")
         val stop = PendingIntent.getService(
             this, 1, Intent(this, RadiacodeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         val b = NotificationCompat.Builder(this, FieldTickApp.CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_stat_radiation)
             .setContentTitle(title)
-            .setContentText(s.identity?.serial ?: "FieldTick")
+            .setContentText(sub)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setContentIntent(openApp())
+            .setContentIntent(AndroidAlarmNotifier.openApp(this))
             .addAction(0, "Stop", stop)
+        if (s.audio.backgroundAudioBlocked) {
+            val enable = PendingIntent.getService(
+                this, 3, Intent(this, RadiacodeService::class.java).setAction(ACTION_ENABLE_AUDIO), PendingIntent.FLAG_IMMUTABLE,
+            )
+            b.addAction(0, "Enable audio", enable)
+        }
         if (Build.VERSION.SDK_INT >= 36) {
             // Android 16+ Live Update: status-bar chip, kept even (especially) when the link is in trouble.
             b.setRequestPromotedOngoing(true)
@@ -190,31 +202,20 @@ class RadiacodeService : LifecycleService() {
         return b.build()
     }
 
-    private fun openApp() = PendingIntent.getActivity(
-        this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
-    )
-
-    private fun SessionState.toFrame() = LiveFrame(
-        timestampMs = reading?.receivedAtMs ?: 0,
-        doseRateMicroSvH = reading?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
-        cps = reading?.cps?.toFloat() ?: Float.NaN,
-        cpsErrPct = reading?.cpsErrPct?.toFloat() ?: Float.NaN,
-        backgroundRatio = Float.NaN,
-        link = link,
-        alarm = alarm,
-        deviceBatteryPct = batteryPct,
-        muted = false,
-    )
-
     companion object {
         const val NOTIF_ID = 1
-        const val ALARM_NOTIF_ID = 2
         const val ACTION_STOP = "app.fieldtick.STOP"
+        const val ACTION_ACK = "app.fieldtick.ACK_ALARMS"
+        const val ACTION_ENABLE_AUDIO = "app.fieldtick.ENABLE_AUDIO"
+        /** The start comes from a visible activity or a user action (location type + audio allowed). */
+        const val EXTRA_USER_VISIBLE = "app.fieldtick.USER_VISIBLE"
         /** Safety cap for the CPU wake lock (sessions are ~4 h). */
         const val MAX_SESSION_MS = 10 * 60 * 60 * 1000L
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, RadiacodeService::class.java))
+        fun start(context: Context, userVisible: Boolean) {
+            context.startForegroundService(
+                Intent(context, RadiacodeService::class.java).putExtra(EXTRA_USER_VISIBLE, userVisible),
+            )
         }
 
         fun stop(context: Context) {
@@ -229,4 +230,10 @@ fun formatDose(uSvH: Double): String = when {
     uSvH < 10 -> String.format(Locale.ROOT, "%.2f", uSvH)
     uSvH < 100 -> String.format(Locale.ROOT, "%.1f", uSvH)
     else -> String.format(Locale.ROOT, "%.0f", uSvH)
+}
+
+fun formatRatio(r: Double): String = when {
+    !r.isFinite() -> "–"
+    r < 10 -> String.format(Locale.ROOT, "%.1f", r)
+    else -> String.format(Locale.ROOT, "%.0f", r)
 }

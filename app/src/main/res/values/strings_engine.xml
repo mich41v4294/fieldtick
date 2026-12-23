@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Alarm notification body / watch alarm card (engine). Values are µSv/h, × background, σ, µSv, %. -->
-    <string name="eng_alarm_dose_rate_limit">Dose rate %1$s µSv/h (limit %2$s)</string>
-    <string name="eng_alarm_dose_rate">Dose rate %1$s µSv/h</string>
+    <string name="eng_alarm_dose_rate_limit">Dose rate %1$s µSv/h (limit %2$s)</string>
+    <string name="eng_alarm_dose_rate">Dose rate %1$s µSv/h</string>
     <string name="eng_alarm_relative_interesting">Interesting: ×%1$s background</string>
     <string name="eng_alarm_relative_hot">Hot: ×%1$s background</string>
-    <string name="eng_alarm_hotspot">Hotspot %1$s σ</string>
-    <string name="eng_alarm_session_dose">Session dose %1$s µSv</string>
-    <string name="eng_alarm_detector_battery">Detector battery %1$d %%</string>
-    <string name="eng_alarm_phone_battery">Phone battery %1$d %%</string>
+    <string name="eng_alarm_hotspot">Hotspot %1$s σ</string>
+    <string name="eng_alarm_session_dose">Session dose %1$s µSv</string>
+    <string name="eng_alarm_detector_battery">Detector battery %1$d %%</string>
+    <string name="eng_alarm_phone_battery">Phone battery %1$d %%</string>
     <string name="eng_alarm_device_level">%1$s, level %2$d</string>
     <string name="eng_alarm_device_offscale">%1$s, off scale</string>
     <string name="eng_alarm_device_too_cold">Detector too cold</string>

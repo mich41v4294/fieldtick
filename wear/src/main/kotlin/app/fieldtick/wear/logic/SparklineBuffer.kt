@@ -56,6 +56,13 @@ data class SparkRange(val lo: Float, val hi: Float) {
 
     companion object {
         /**
+         * Smallest span of the LIVE sparkline, relative to the mean: 100 %. Counting noise at background (±10–20 %)
+         * then fills a small band instead of the whole height, so it doesn't look like waves; a real ×2 rise still
+         * uses most of it.
+         */
+        const val LIVE_MIN_REL_SPAN = 1.0f
+
+        /**
          * @param minAbsSpan smallest allowed hi-lo in value units
          * @param minRelSpan smallest allowed hi-lo relative to the mean (e.g. 0.3 = 30 %)
          * @param baseline optional value (e.g. background) that should be visible on the chart

@@ -50,6 +50,10 @@ class SparklineBufferTest {
 
 class SparkRangeTest {
     @Test fun enforcesMinimumSpanAroundData() {
+        val noise = listOf(0.10f, 0.12f, 0.095f, 0.115f, 0.105f)
+        val live = SparkRange.of(noise, minAbsSpan = 0.02f, minRelSpan = SparkRange.LIVE_MIN_REL_SPAN)!!
+        // Background noise (±15 %) occupies under a third of the live sparkline's height.
+        assertThat(noise.maxOf { live.normalise(it) } - noise.minOf { live.normalise(it) }).isLessThan(0.3f)
         val r = SparkRange.of(listOf(0.10f, 0.11f, 0.105f), minAbsSpan = 0.02f, minRelSpan = 0.3f)!!
         assertThat(r.hi - r.lo).isWithin(1e-6f).of(0.0315f) // 30 % of mean 0.105
         assertThat(r.normalise(0.105f)).isWithin(0.01f).of(0.5f)

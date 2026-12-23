@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="eng_alarm_dose_rate_limit">Dávkový príkon %1$s µSv/h (limit %2$s)</string>
-    <string name="eng_alarm_dose_rate">Dávkový príkon %1$s µSv/h</string>
+    <string name="eng_alarm_dose_rate_limit">Dávkový príkon %1$s µSv/h (limit %2$s)</string>
+    <string name="eng_alarm_dose_rate">Dávkový príkon %1$s µSv/h</string>
     <string name="eng_alarm_relative_interesting">Zaujímavé: ×%1$s pozadia</string>
     <string name="eng_alarm_relative_hot">Horúce: ×%1$s pozadia</string>
-    <string name="eng_alarm_hotspot">Anomália %1$s σ</string>
-    <string name="eng_alarm_session_dose">Dávka za reláciu %1$s µSv</string>
-    <string name="eng_alarm_detector_battery">Batéria detektora %1$d %%</string>
-    <string name="eng_alarm_phone_battery">Batéria telefónu %1$d %%</string>
+    <string name="eng_alarm_hotspot">Anomália %1$s σ</string>
+    <string name="eng_alarm_session_dose">Dávka za reláciu %1$s µSv</string>
+    <string name="eng_alarm_detector_battery">Batéria detektora %1$d %%</string>
+    <string name="eng_alarm_phone_battery">Batéria telefónu %1$d %%</string>
     <string name="eng_alarm_device_level">%1$s, úroveň %2$d</string>
     <string name="eng_alarm_device_offscale">%1$s, mimo rozsahu</string>
     <string name="eng_alarm_device_too_cold">Detektor je príliš studený</string>

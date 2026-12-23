@@ -62,6 +62,10 @@ data class RockResult(
     val significant: Boolean,
     /** The data stream had a gap (> 5 s) during accumulation; uncertainties only credit the time with data. */
     val interrupted: Boolean = false,
+    /** Where the frozen background came from ([BackgroundSource.CAPTURED] = an explicit "set background"). */
+    val backgroundSource: BackgroundSource = if (backgroundKnown) BackgroundSource.AUTO else BackgroundSource.UNKNOWN,
+    /** Rate stability across the accumulation (detects a moved rock/detector); null when too short to tell. */
+    val stability: RateStability? = null,
 ) {
     /** Net rate significance, σ. */
     val netSignificance: Double get() = if (netCpsSigma > 0) netCps / netCpsSigma else 0.0
@@ -70,6 +74,71 @@ data class RockResult(
     val grossRelativeUncertainty: Double get() = if (grossCps > 0) grossCpsSigma / grossCps else Double.POSITIVE_INFINITY
 
     val score: ComparableScore get() = ComparableScore(netMicroSvH, netMicroSvHSigma, ratio, ratioSigma)
+}
+
+/**
+ * Was the count rate constant during the measurement? The accumulation is cut into blocks of at least
+ * [RateStability.MIN_BLOCK_MS] (and ≥ 2 device filter lengths, because consecutive device samples are
+ * autocorrelated), and each block mean is compared with the overall mean using the Poisson σ of the block.
+ */
+data class RateStability(
+    val blocks: Int,
+    /** Largest |block − mean| / σ_block. */
+    val maxPull: Double,
+    /** Largest |block − mean| / mean. */
+    val maxRelativeDeviation: Double,
+) {
+    /**
+     * A real change of the rate: statistically ([pullLimit] σ) *and* practically ([relativeLimit]) significant.
+     * Both are needed: at thousands of cps a 1 % gain drift is many σ, while at background a 20 % swing is noise.
+     */
+    fun moved(pullLimit: Double = PULL_LIMIT, relativeLimit: Double = RELATIVE_LIMIT): Boolean =
+        blocks >= 2 && maxPull > pullLimit && maxRelativeDeviation > relativeLimit
+
+    companion object {
+        const val MIN_BLOCK_MS = 20_000L
+        const val MAX_BLOCKS = 6
+        const val PULL_LIMIT = 4.0
+        const val RELATIVE_LIMIT = 0.15
+
+        /**
+         * Stability of the samples `(elapsedMs, cps, creditedMs)`; [teffS] = median device filter length.
+         * Null when fewer than two blocks fit.
+         */
+        fun of(elapsed: LongArray, cps: DoubleArray, credit: LongArray, count: Int, teffS: Double): RateStability? {
+            if (count < 4) return null
+            val span = elapsed[count - 1] - elapsed[0]
+            val block = max(max(MIN_BLOCK_MS, (2 * teffS * 1000).toLong()), span / MAX_BLOCKS)
+            val k = (span / block).toInt()
+            if (k < 2) return null
+            val sum = DoubleArray(k)
+            val n = IntArray(k)
+            val t = LongArray(k)
+            for (i in 0 until count) {
+                val b = ((elapsed[i] - elapsed[0]) / block).toInt().coerceAtMost(k - 1)
+                sum[b] += cps[i]
+                n[b]++
+                t[b] += credit[i]
+            }
+            var total = 0.0
+            var m = 0
+            for (b in 0 until k) { total += sum[b]; m += n[b] }
+            if (m == 0) return null
+            val mean = total / m
+            var maxPull = 0.0
+            var maxRel = 0.0
+            var used = 0
+            for (b in 0 until k) {
+                if (n[b] == 0 || t[b] <= 0) continue
+                used++
+                val bm = sum[b] / n[b]
+                val sigma = sqrt(max(mean, Stats.MIN_RATE) / (t[b] / 1000.0))
+                maxPull = max(maxPull, abs(bm - mean) / sigma)
+                if (mean > 0) maxRel = max(maxRel, abs(bm - mean) / mean)
+            }
+            return if (used < 2) null else RateStability(used, maxPull, maxRel)
+        }
+    }
 }
 
 /** Running state of a rock measurement. */
@@ -138,6 +207,9 @@ class RockMeasurement(
     private var peakCps = 0.0
     private var peakDose = 0.0
     private var measuring = false
+    private var sElapsed = LongArray(256)
+    private var sCps = DoubleArray(256)
+    private var sCredit = LongArray(256)
 
     var progress: RockProgress = RockProgress(RockPhase.WARMUP, 0f, 0, null)
         private set
@@ -158,11 +230,21 @@ class RockMeasurement(
             measuring = true
             first = sample.elapsedMs
         }
+        var credit = 0L
         if (n > 0) {
             val dt = sample.elapsedMs - last
-            creditedMs += minOf(dt, MAX_CREDIT_STEP_MS)
+            credit = minOf(dt, MAX_CREDIT_STEP_MS)
+            creditedMs += credit
             if (dt > GAP_MS) interrupted = true
         }
+        if (n == sElapsed.size) {
+            sElapsed = sElapsed.copyOf(n * 2)
+            sCps = sCps.copyOf(n * 2)
+            sCredit = sCredit.copyOf(n * 2)
+        }
+        sElapsed[n] = sample.elapsedMs
+        sCps[n] = sample.cps
+        sCredit[n] = credit
         n++
         last = sample.elapsedMs
         sumCps += sample.cps
@@ -171,8 +253,14 @@ class RockMeasurement(
         val r = result(elapsed, settled = false)
         val rel = r.grossRelativeUncertainty
         val precisionFrac = if (rel.isFinite() && rel > 0) (config.targetRelativeUncertainty / rel).let { it * it } else 0.0
+        // Time condition: the minimum wall time and (protocol) the minimum accumulated time must both be met.
+        val timeFrac = if (config.minAccumulatedMs > 0) {
+            minOf(elapsed.toDouble() / config.minDurationMs, creditedMs.toDouble() / config.minAccumulatedMs)
+        } else {
+            elapsed.toDouble() / config.minDurationMs
+        }
         val p = max(
-            minOf(elapsed.toDouble() / config.minDurationMs, precisionFrac),
+            minOf(timeFrac, precisionFrac),
             elapsed.toDouble() / config.maxDurationMs,
         ).coerceIn(0.0, 1.0)
         progress = if (p >= 1.0) {
@@ -236,6 +324,8 @@ class RockMeasurement(
             settled = settled,
             significant = bgKnown && netSigma > 0 && net / netSigma >= config.significantSigma,
             interrupted = interrupted,
+            backgroundSource = if (bgKnown) background.source else BackgroundSource.UNKNOWN,
+            stability = RateStability.of(sElapsed, sCps, sCredit, n, teff),
         )
     }
 

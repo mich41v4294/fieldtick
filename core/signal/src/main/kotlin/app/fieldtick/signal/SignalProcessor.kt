@@ -104,11 +104,11 @@ class SignalProcessor(
 
     /**
      * Start a rock measurement now, freezing the current background as reference. Returns false if the
-     * processor has not seen a sample yet.
+     * processor has not seen a sample yet. [rockConfig] overrides the tuning (e.g. [RockProtocol.config]).
      */
-    fun startRockMeasurement(): Boolean {
+    fun startRockMeasurement(rockConfig: RockConfig = config.rock): Boolean {
         val s = snapshot ?: return false
-        rockMeasurement = RockMeasurement(profile, background.estimate, s.elapsedMs, s.wallMs, config.rock)
+        rockMeasurement = RockMeasurement(profile, background.estimate, s.elapsedMs, s.wallMs, rockConfig)
         return true
     }
 

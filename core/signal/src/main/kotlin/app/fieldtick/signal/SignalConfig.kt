@@ -101,4 +101,10 @@ data class RockConfig(
     val warmupMaxMs: Long = 20_000,
     /** Net rate below this many σ is reported as "not above background". */
     val significantSigma: Double = 3.0,
+    /**
+     * Minimum *accumulated* time (after warm-up, crediting only time with data) before the measurement may
+     * settle; 0 = only [minDurationMs] counts. The standard rock protocol ([RockProtocol]) uses this so the
+     * discarded warm-up never shortens the counted time.
+     */
+    val minAccumulatedMs: Long = 0,
 )

@@ -1,0 +1,7 @@
+{"list": [
+  {"id": 11, "code": "CZ-PRG-01", "name": "Stanice Praha", "lat": "50.08", "lng": "14.42", "type": "gmc", "altitude": "250", "detector": "SBM-20", "user": {"nickname": "station_keeper"}, "value": {"value": "0.11", "time": "2026-12-20 10:00:00", "unit": "µSv/h"}},
+  {"id": 12, "code": "SK-KE-02", "name": null, "lat": 48.72, "lng": 21.26, "type": "radiacode", "user": {"nickname": "keeper@example.invalid"}, "value": {"value": 95, "time": 1797760800, "unit": "nSv/h"}},
+  {"id": 13, "code": "RS-1", "name": "Raysid síť", "lat": 49.0, "lng": 17.0, "type": "raysid", "value": {"value": 0.1, "time": "2026-12-20 10:00:00"}},
+  {"id": 14, "name": "Bez hodnoty", "lat": 49.9, "lng": 15.9, "type": "x", "value": null},
+  {"id": 15, "name": "Soukromá", "lat": 49.8, "lng": 15.8, "private": 1, "value": {"value": 0.1}}
+]}

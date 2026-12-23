@@ -1,0 +1,12 @@
+{"result": "ok", "data": {
+  "id": 556,
+  "name": "",
+  "private": "0",
+  "nickname": "walker@example.invalid",
+  "compact_points": [],
+  "values": {"list": [
+    {"latitude": 49.5, "longitude": 18.1, "val": "0.2", "time": "2026-12-20 10:00:00"},
+    {"lat": "49.5001", "lng": "18.1001", "v": 0.4, "time": 1797760801},
+    {"lat": 49.5002, "lon": 18.1002, "value": 0.3}
+  ]}
+}}

@@ -63,6 +63,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:sessions"))
     implementation(project(":feature:spectrum"))
+    implementation(project(":feature:zhava"))
     // ---- records (sessions / finds / rocks / spectrum routes in app.fieldtick.ui.records) ----
     implementation(project(":core:export"))
     testImplementation(platform(libs.compose.bom))

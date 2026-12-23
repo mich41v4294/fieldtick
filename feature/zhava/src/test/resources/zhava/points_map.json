@@ -1,0 +1,14 @@
+{
+  "101": {"id": 101, "lat": "50.1", "lng": "14.4", "value": "0.85", "unit": "µSv/h", "title": "Halda X", "name": null, "image": "/data/documents/1/2/3_a.jpg", "thumb": "/data/cache/r/w320-h180/1/2/3_a.jpg", "private": 0, "flag_temporary": "1", "flag_obsolete": 0},
+  "102": {"id": "102", "lat": "49,6874", "lng": "13,9912", "value": "1,25", "unit": "μSv/h", "title": "Odval Příbram", "image": null, "thumb": null, "private": "0", "flag_temporary": true},
+  "103": {"id": 103, "lat": 50.2, "lng": 14.5, "value": "850", "unit": "nSv/h", "title": "Lom pod lesem", "private": 0},
+  "104": {"id": 104, "lat": 50.3, "lng": 14.6, "value": 42, "unit": "cps", "title": "Starý důl", "private": 0},
+  "105": {"id": 105, "lat": "50.4", "lng": "14.7", "value": "3.2", "unit": "µSv/h", "title": "Soukromý bod", "private": 1},
+  "106": {"id": 106, "lat": "50.5", "lng": "14.8", "value": "2.0", "unit": "µSv/h", "title": "Také soukromý", "private": "1"},
+  "107": {"id": 107, "lat": "50.6", "lng": "14.9", "value": "-0.3", "unit": "µSv/h", "title": "Záporná hodnota"},
+  "108": {"id": 108, "lat": "50.7", "lng": "15.0", "value": null, "unit": "µSv/h", "title": "Bez hodnoty"},
+  "109": {"id": 109, "lat": "0", "lng": "0", "value": "0.2", "unit": "µSv/h", "title": "Null island"},
+  "110": {"id": 110, "lat": "50.8", "lng": "15.1", "value": "NaN", "unit": "µSv/h", "title": "Nečíslo"},
+  "111": {"id": 111, "lat": "50.9", "lng": "15.2", "value": "0.15", "unit": "", "title": "", "private": true},
+  "112": {"id": 112, "lat": "48.7", "lng": "21.2", "value": "0.15", "unit": "", "title": "  ", "image": "data/documents/9/9/9.jpg"}
+}

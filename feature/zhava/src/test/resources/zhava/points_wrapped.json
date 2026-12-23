@@ -1,0 +1,4 @@
+{"status": "ok", "points": [
+  {"id": 301, "latitude": "49.1", "longitude": "16.6", "value": "0.31", "unit": "µSv/h", "title": "Wrapped A", "private": 0},
+  {"id": 302, "lat": "49.2", "lon": "16.7", "value": "0.41", "unit": "µSv/h", "title": "Wrapped B", "public": 0}
+]}

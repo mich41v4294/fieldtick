@@ -298,13 +298,19 @@ class FindDetailViewModel(
         launchApp { store.markFindShared(findId) }
     }
 
-    /** GPX/KML of this find, coordinates blurred by [blurMeters] (`SharePrivacy.blurFind`). */
-    override fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int) {
+    /**
+     * GPX/KML of this find. A share is a publish: blurred by `SharingConfig.publishBlur` (≥ 100 m unless
+     * [exactConfirmed]) without note, photo name or serial. A save keeps the user's own copy as asked.
+     */
+    override fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int, exactConfirmed: Boolean) {
         val find = state.value.find ?: return
         if (!exportingFind.compareAndSet(false, true)) return
+        val publish = target == ExportTarget.SHARE
         launchApp(R.string.rec_error_export) {
           try {
-            val file = withContext(dispatchers.io) { RecordsExports.writeFind(files, format, find, blurMeters, zone) }
+            val file = withContext(dispatchers.io) {
+                RecordsExports.writeFind(files, format, find, blurMeters, zone, publish = publish, exactConfirmed = exactConfirmed)
+            }
             when (target) {
                 ExportTarget.SHARE -> {
                     emit(RecordsEffect.ShareFile(file, format.mime, subject = find.name))

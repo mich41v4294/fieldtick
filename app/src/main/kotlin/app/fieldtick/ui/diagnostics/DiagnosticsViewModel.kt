@@ -124,6 +124,9 @@ class DiagnosticsViewModel(
         message(R.string.ft_setup_diag_cleared)
     }
 
+    /** Log text as copied for a bug report: identifiers hashed, positions removed (see [DebugRedactor]). */
+    fun redactForSharing(text: String): String = runCatching { files.redactor().text(text) }.getOrDefault("")
+
     fun shareCapture(name: String) = launchSafely {
         val uri = files.shareUri(name)
         events.trySend(DiagnosticsEvent.Share(uri, "text/plain", text.get(R.string.ft_setup_diag_share_capture)))
@@ -163,14 +166,15 @@ class DiagnosticsViewModel(
             try {
                 val s = survey.value
                 val p = prefs.prefs.first()
-                val settingsJson = runCatching { files.settingsSnapshot() }.getOrElse { "{\"error\":\"${it.message}\"}" }
+                val r = files.redactor()
+                val settingsJson = runCatching { r.settings(files.settingsSnapshot()) }.getOrElse { "{\"error\":\"settings unavailable\"}" }
                 val texts = linkedMapOf(
-                    "README.txt" to "FieldTick debug bundle\n\n" + files.appInfo(),
-                    "log.txt" to s.log.joinToString("\n"),
-                    "state.txt" to DiagnosticsLogic.stateDump(s),
-                    "device.txt" to deviceText(s),
+                    "README.txt" to "FieldTick debug bundle\n\n" + files.appInfo() + "\n" + PRIVACY_NOTE,
+                    "log.txt" to r.text(s.log.joinToString("\n")),
+                    "state.txt" to DiagnosticsLogic.stateDump(s, r),
+                    "device.txt" to r.text(deviceText(s, r)),
                     "settings.json" to settingsJson,
-                    "ui_prefs.txt" to p.toString(),
+                    "ui_prefs.txt" to r.text(p.toString()),
                 )
                 val uri = files.writeBundle(texts)
                 message(R.string.ft_setup_diag_bundle_ready)
@@ -185,13 +189,13 @@ class DiagnosticsViewModel(
         }
     }
 
-    private fun deviceText(s: SurveyState): String = buildString {
-        appendLine("target=${s.target}")
+    private fun deviceText(s: SurveyState, r: DebugRedactor): String = buildString {
+        appendLine("target=${DiagnosticsLogic.target(s.target, r)}")
         val d = s.device
         if (d == null) {
             appendLine("no detector info")
         } else {
-            appendLine("model=${d.model} serial=${d.serial} firmware=${d.firmware} (${d.firmwareBuild})")
+            appendLine("model=${d.model} serial=${r.serial(d.serial)} firmware=${d.firmware} (${d.firmwareBuild})")
             appendLine("cpsPerMicroSvH=${d.cpsPerMicroSvH} configSource=${d.configSource}")
             appendLine("battery=${d.batteryPct} charging=${d.charging} temperatureC=${d.temperatureC} deviceDoseMicroSv=${d.deviceDoseMicroSv}")
             appendLine("incompleteBuffers=${d.incompleteBuffers}")
@@ -210,6 +214,12 @@ class DiagnosticsViewModel(
     }
 
     companion object {
+        /** What the bundle leaves out (README.txt); the UI text says the same in en/cs/sk. */
+        const val PRIVACY_NOTE: String =
+            "Privacy: no locations, altitudes, notes, names or photos. The detector serial, Bluetooth address and " +
+                "watch ids are replaced by salted hashes (the same within this install). Settings are limited to " +
+                "non-personal options.\n"
+
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val g = app.graph

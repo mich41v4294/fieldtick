@@ -87,6 +87,10 @@ class GoogleAuth(
                 store.load()
             } catch (e: CredentialStoreUnavailableException) {
                 throw DriveAuthException("Google credentials are temporarily unavailable; will retry.", signedOut = false, retryable = true, cause = e)
+            } catch (e: CredentialsLostException) {
+                // Permanent: the stored sign-in was wiped. Signed out with an explanation (no endless retries).
+                remember(null)
+                throw DriveAuthException(KEY_LOST_MESSAGE, signedOut = true, retryable = false, cause = e)
             }
             loaded = true
         }
@@ -221,6 +225,11 @@ class GoogleAuth(
 
     companion object {
         private const val TAG = "GoogleAuth"
+
+        /** Shown (Settings › Backup) when the Keystore key protecting the sign-in became unrecoverable. */
+        const val KEY_LOST_MESSAGE: String =
+            "The phone's key protecting your Google sign-in was lost (for example after a security update or a " +
+                "screen-lock reset). Connect Google Drive again; your backups on Drive are not affected."
 
         fun emailOf(state: AuthState): String? =
             runCatching { state.parsedIdToken?.additionalClaims?.get("email") as? String }.getOrNull()

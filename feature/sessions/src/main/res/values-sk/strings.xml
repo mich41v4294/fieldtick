@@ -122,14 +122,14 @@
     <string name="st_zhava_rules_title">Ich pravidlá zverejňovania</string>
     <string name="st_zhava_rules">Nezverejňujte malé výskyty uránu či tória, miesta v chránených územiach ani otvorené banské diela. Zverejnenie presných miest môže prilákať zberateľov a ohroziť ľudí.</string>
     <string name="st_zhava_blur">Súradnice sa budú zdieľať rozmazané na približne %1$s.</string>
-    <string name="st_zhava_exact">Súradnice sa budú zdieľať presne. Zvážte ich rozmazanie.</string>
+    <string name="st_zhava_exact">Zvolená presná poloha: každé zdieľanie budete musieť potvrdiť. Zvážte jej rozmazanie.</string>
     <string name="st_zhava_ack">Overil(a) som, že toto miesto možno zverejniť</string>
     <string name="st_zhava_step_export">1. Exportujte trasu (.rctrk)</string>
     <string name="st_zhava_step_copy">2. Skopírujte súhrn</string>
     <string name="st_zhava_step_open">3. Otvorte mapu a pridajte miesto</string>
     <string name="st_zhava_open">Kopírovať súhrn a otvoriť mapu</string>
     <string name="st_zhava_open_map">Otvoriť mapu</string>
-    <string name="st_zhava_private_warning">Táto položka je súkromná. Zdieľaním ju označíte ako zdieľateľnú.</string>
+    <string name="st_zhava_private_warning">Táto položka je súkromná. FieldTick to sám nemení: keď ju zverejníte, môžete ju označiť ako zdieľateľnú.</string>
 
     <!-- Finds leaderboard -->
     <string name="st_finds_leaderboard">Nálezy</string>
@@ -255,4 +255,14 @@
         <item quantity="many">%d záznamov</item>
         <item quantity="other">%d záznamov</item>
     </plurals>
+    <string name="st_exact_confirm_title">Zdieľať presnú polohu?</string>
+    <string name="st_exact_confirm_body">Žhavá místa žiadajú, aby sa malé výskyty uránu či tória, chránené územia a otvorené banské diela nezverejňovali presne. Ktokoľvek to dostane, uvidí presné miesto.</string>
+    <string name="st_exact_confirm_yes">Zdieľať presnú polohu</string>
+    <string name="st_exact_confirm_round">Zaokrúhliť na 100 m</string>
+    <string name="st_published_title">Zverejnili ste to?</string>
+    <string name="st_published_body">Ak ste to pridali na Žhavá místa, označte to ako zdieľateľné, aby vaše záznamy ukazovali, že je to verejné. Inak to zostane súkromné.</string>
+    <string name="st_published_yes">Označiť ako zdieľateľné</string>
+    <string name="st_published_no">Zatiaľ nie</string>
+    <string name="st_card_place_blur">Zaokrúhlené asi na %1$s (na karte nikdy presne).</string>
+    <string name="st_placed_on_map">Umiestnené na mape (bez merania)</string>
 </resources>

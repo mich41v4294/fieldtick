@@ -140,10 +140,32 @@ data class MapConfig(
 data class SharingConfig(
     /** New finds/sessions are private unless explicitly shared. */
     val privateByDefault: Boolean = true,
-    /** Coordinates are rounded to this many metres when sharing (0 = exact). */
-    val blurMeters: Int = 0,
+    /**
+     * Coordinates are snapped to a grid of this many metres when publishing. `0` = "exact", which every
+     * publish path still clamps to [MIN_PUBLISH_BLUR_M] unless the user confirms the exact location each time
+     * (see [publishBlur]).
+     */
+    val blurMeters: Int = DEFAULT_BLUR_M,
     val observerName: String = "",
-)
+) {
+    companion object {
+        /** Default blur: Žhavá místa asks not to publish small U/Th occurrences or mine workings precisely. */
+        const val DEFAULT_BLUR_M: Int = 500
+
+        /** Smallest blur any publish path uses without a per-share "Exact location" confirmation. */
+        const val MIN_PUBLISH_BLUR_M: Int = 100
+
+        /** The blur choices every selector offers (`0` = exact, confirmed per share). */
+        val BLUR_CHOICES: List<Int> = listOf(0, 100, 500, 1_000, 5_000)
+
+        /**
+         * The blur a publish path actually applies: [requested] clamped to at least [MIN_PUBLISH_BLUR_M], or
+         * `0` only when the user chose "exact" **and** confirmed it for this share ([exactConfirmed]).
+         */
+        fun publishBlur(requested: Int, exactConfirmed: Boolean): Int =
+            if (requested <= 0 && exactConfirmed) 0 else maxOf(requested, MIN_PUBLISH_BLUR_M)
+    }
+}
 
 data class AppSettings(
     val alarm: AlarmConfig = AlarmConfig(),

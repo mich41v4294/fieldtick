@@ -334,7 +334,7 @@ class SpectrumViewModel(
     private fun liveSnapshot(r: LiveRead, st: SurveyState, name: String, isBackground: Boolean): SpectrumSnapshot {
         val sp = r.spectrum
         return SpectrumSnapshot(
-            sessionId = st.recording.sessionId,
+            sessionId = st.recording.activeSessionId,
             startWallMs = r.readAtWallMs - sp.durationS * 1000,
             endWallMs = r.readAtWallMs,
             realTimeS = sp.durationS.toDouble(),

@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.model.SharingConfig
 import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.abs
@@ -48,6 +49,12 @@ object CoordinateBlur {
         if (sLon < -180.0) sLon += 360.0
         return Shared(sLat, sLon, meters, decimalsFor(meters))
     }
+
+    /**
+     * Coarse display decimals for pictures (find cards): the last digit is about the cell size, not a tenth
+     * of it, and never finer than 3 decimals (≈ 100 m) — a photo travels further than a file.
+     */
+    fun coarseDecimalsFor(meters: Int): Int = (decimalsFor(maxOf(meters, 1)) - 1).coerceIn(1, 3)
 
     /** Display decimals so the last digit is about a tenth of [meters] (1 m → 5, 100 m → 4, 1 km → 3). */
     fun decimalsFor(meters: Int): Int {
@@ -115,17 +122,22 @@ object ZhavaMista {
      * Location: 50.12346, 14.12346 (approx. ±100 m)
      * Map: https://mapa.zhavamista.cz/?lat=…&lng=…&zoom=16
      * ```
-     * Coordinates are blurred by [blurMeters] (`0` = exact). Numbers use dots regardless of locale
-     * so values pasted into forms parse everywhere.
+     * This text is **public**: coordinates are blurred by [blurMeters], clamped to
+     * [SharingConfig.MIN_PUBLISH_BLUR_M] unless the user confirmed the exact location for this share
+     * ([exactConfirmed]); the device line names the model only (never the serial) and the private note is
+     * left out unless [includeNote]. Numbers use dots regardless of locale so values pasted into forms parse
+     * everywhere.
      */
     fun findSummary(
         find: ExportFind,
-        blurMeters: Int = 0,
+        blurMeters: Int = SharingConfig.DEFAULT_BLUR_M,
         zone: ZoneId = ZoneId.systemDefault(),
         labels: Labels = Labels(),
         includeMapLink: Boolean = true,
-        includeNote: Boolean = true,
+        includeNote: Boolean = false,
+        exactConfirmed: Boolean = false,
     ): String = buildString {
+        val blur = SharingConfig.publishBlur(blurMeters, exactConfirmed)
         append(labels.find).append(": ").append(find.name.singleLineCell().ifBlank { "—" }).append('\n')
         append(FindValues.doseRate(find.doseRateMicroSvH)).append(" µSv/h")
         find.ratio?.takeIf { it.isFinite() && it > 0 }?.let {
@@ -133,10 +145,10 @@ object ZhavaMista {
         }
         find.cps?.takeIf { it.isFinite() }?.let { append(", ").append(FindValues.cps(it)).append(" cps") }
         append('\n')
-        find.device?.takeIf { it.isNotBlank() }?.let { append(labels.device).append(": ").append(it.singleLineCell()).append('\n') }
+        RadiaCodeNames.publicDevice(find.device)?.let { append(labels.device).append(": ").append(it.singleLineCell()).append('\n') }
         append(labels.measured).append(": ").append(FindValues.dateTime(find.wallMs, zone)).append('\n')
         if (find.lat.isFinite() && find.lon.isFinite()) {
-            val shared = CoordinateBlur.blur(find.lat, find.lon, blurMeters)
+            val shared = CoordinateBlur.blur(find.lat, find.lon, blur)
             append(labels.location).append(": ").append(shared.format())
             if (shared.radiusM > 0) append(" (").append(labels.approx.replace("%s", shared.radiusM.toString())).append(')')
             append('\n')

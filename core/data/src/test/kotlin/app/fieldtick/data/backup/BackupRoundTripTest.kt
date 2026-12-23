@@ -46,7 +46,7 @@ class BackupRoundTripTest {
         return SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(ctx.filesDir, "$name.preferences_pb") }, pending)
     }
 
-    private fun source(g: TestGraph, s: SettingsRepository) = BackupSource(ctx, g.db, s, g.files, Dispatchers.IO) { T0 }
+    private fun source(g: TestGraph, s: SettingsRepository, now: Long = T0) = BackupSource(ctx, g.db, s, g.files, Dispatchers.IO) { now }
 
     @Test fun backupStageApplyRestoresEverything() = runBlocking<Unit> {
         val g = TestGraph(db = FieldTickDatabase.build(ctx))
@@ -65,7 +65,7 @@ class BackupRoundTripTest {
 
         val archive = source(g, settingsA).createBackup()
         assertThat(archive.file.exists()).isTrue()
-        assertThat(archive.file.parentFile).isEqualTo(g.files.backupsDir)
+        assertThat(archive.file.parentFile!!.parentFile).isEqualTo(g.files.backupsDir)
         with(archive.manifest) {
             assertThat(sessions).isEqualTo(1); assertThat(finds).isEqualTo(1)
             assertThat(rockMeasurements).isEqualTo(1); assertThat(spectra).isEqualTo(1); assertThat(photos).isEqualTo(1)
@@ -80,12 +80,18 @@ class BackupRoundTripTest {
         g.finds.create(Find(wallMs = T0 + 1, name = "after backup"))
         val laterPhoto = g.photo()
 
-        val manifest = source(g, settingsA).stageRestore(archive.file)
+        // Staged (and confirmed) after those changes, as in real time.
+        val later = source(g, settingsA, now = T0 + 3_600_000)
+        val manifest = later.stageRestore(archive.file)
         assertThat(manifest).isEqualTo(archive.manifest)
         assertThat(PendingRestore.isPending(ctx)).isTrue()
 
-        // "Process restart": close everything, apply before reopening.
+        // "Process restart" without the user's confirmation: nothing happens, it stays pending.
         g.close()
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isFalse()
+        assertThat(PendingRestore.status(ctx)).isEqualTo(PendingRestoreStatus.PENDING)
+        assertThat(PendingRestore.confirm(ctx, T0 + 3_600_000)).isTrue()
+        // "Process restart": close everything, apply before reopening.
         assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isTrue()
         assertThat(PendingRestore.isPending(ctx)).isFalse()
         assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isFalse()
@@ -150,6 +156,7 @@ class BackupRoundTripTest {
         val g = TestGraph(db = FieldTickDatabase.build(ctx))
         assertThat(source(g, settings("v1")).stageRestore(f).dbVersion).isEqualTo(1)
         g.close()
+        PendingRestore.confirm(ctx, System.currentTimeMillis())
         assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir)).isTrue()
         val g2 = TestGraph(db = FieldTickDatabase.build(ctx))
         try {
@@ -253,6 +260,7 @@ class BackupRoundTripTest {
         File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored")
         File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
         File(pending, BackupSource.READY).writeText("{}")
+        PendingRestore.confirm(ctx)
         // A non-empty directory where the temp copy should go makes step 2 fail after step 1 moved originals.
         File(dbFile.path + ".restoring").apply { mkdirs(); File(this, "block").writeText("x") }
         assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
@@ -262,5 +270,140 @@ class BackupRoundTripTest {
         assertThat(File(photos, "r.jpg").exists()).isFalse()
         assertThat(pending.exists()).isFalse()
         assertThat(PendingRestore.settingsImportFile(ctx).exists()).isFalse()
+    }
+
+    // ---- staged restore safety (no "Later" trap, never over newer data, rollback markers) ----------------
+
+    /** A real FieldTick DB at the live path with one session starting at [sessionStart]. */
+    private fun liveDbWithSession(sessionStart: Long) = runBlocking {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        val rec = g.sessions.startSession("RC-110-1", "RC-110", "4.15", name = "live")
+        rec.finish()
+        g.db.openHelper.writableDatabase.execSQL("UPDATE sessions SET startWallMs = $sessionStart, endWallMs = ${sessionStart + 1000}")
+        g.close()
+    }
+
+    private fun stagePending(stagedAt: Long) {
+        val pending = PendingRestore.pendingDir(ctx).apply { deleteRecursively(); mkdirs() }
+        File(pending, "database").mkdirs(); File(pending, BackupSource.DB_ENTRY).writeText("restored")
+        File(pending, PendingRestore.STAGED_AT).writeText(stagedAt.toString())
+        File(pending, BackupSource.READY).writeText("{}")
+    }
+
+    @Test fun unconfirmedRestoreNeverAppliesOnAColdStart() {
+        val photos = File(ctx.filesDir, "photos")
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
+        stagePending(stagedAt = 1_000)
+        repeat(3) { assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos, newestLiveDataMs = { null })).isFalse() }
+        assertThat(dbFile.readText()).isEqualTo("original")
+        assertThat(PendingRestore.status(ctx)).isEqualTo(PendingRestoreStatus.PENDING)
+    }
+
+    @Test fun confirmedRestoreIsHeldBackWhenNewerDataWasRecorded() {
+        val photos = File(ctx.filesDir, "photos")
+        liveDbWithSession(sessionStart = 5_000)
+        stagePending(stagedAt = 1_000)
+        PendingRestore.confirm(ctx, nowMs = 2_000) // confirmed, but a survey recorded at 5 000 (e.g. restart never happened)
+        assertThat(PendingRestore.newestDataMs(ctx.getDatabasePath(FieldTickDatabase.NAME))).isEqualTo(6_000)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
+        assertThat(PendingRestore.status(ctx)).isEqualTo(PendingRestoreStatus.BLOCKED)
+        assertThat(PendingRestore.blockedByDataAt(ctx)).isEqualTo(6_000)
+        // The live database is untouched and still holds the session.
+        assertThat(PendingRestore.newestDataMs(ctx.getDatabasePath(FieldTickDatabase.NAME))).isEqualTo(6_000)
+        // "Apply anyway" (a fresh confirmation after the data) lets the next start apply it.
+        PendingRestore.confirm(ctx, nowMs = 7_000)
+        assertThat(PendingRestore.status(ctx)).isEqualTo(PendingRestoreStatus.PENDING)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isTrue()
+        assertThat(ctx.getDatabasePath(FieldTickDatabase.NAME).readText()).isEqualTo("restored")
+    }
+
+    @Test fun discardKeepsTheLiveDataAndRemovesTheStage() = runBlocking<Unit> {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx, "discard.db"))
+        try {
+            val src = source(g, settings("d"))
+            src.stageRestore(src.createBackup().file)
+            assertThat(src.pendingRestoreStatus()).isEqualTo(PendingRestoreStatus.PENDING)
+            assertThat(File(PendingRestore.pendingDir(ctx), PendingRestore.STAGED_AT).readText()).isEqualTo(T0.toString())
+            assertThat(src.cancelPendingRestore()).isTrue()
+            assertThat(src.pendingRestoreStatus()).isEqualTo(PendingRestoreStatus.NONE)
+            assertThat(PendingRestore.pendingDir(ctx).exists()).isFalse()
+        } finally {
+            g.close()
+        }
+    }
+
+    @Test fun rollbackWithoutAnOriginalDatabaseRemovesThePartialRestore() {
+        // Fresh install: no database and no photos before the restore.
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); delete() }
+        // The photos dir's parent doesn't exist, so moving the restored photos fails *after* the restored DB landed.
+        val photos = File(ctx.filesDir, "no-such-parent/photos")
+        stagePending(stagedAt = 1_000)
+        val pending = PendingRestore.pendingDir(ctx)
+        File(pending, "photos").mkdirs(); File(pending, "photos/r.jpg").writeText("r")
+        PendingRestore.confirm(ctx, 2_000)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos, newestLiveDataMs = { null })).isFalse()
+        // The half-applied restore is gone: no restored DB without its photos/settings.
+        assertThat(dbFile.exists()).isFalse()
+        assertThat(PendingRestore.settingsImportFile(ctx).exists()).isFalse()
+        assertThat(pending.exists()).isFalse()
+    }
+
+    @Test fun originalsAreNeverDeletedWhenTheyCannotBeKept() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs(); writeText("original") }
+        val photos = File(ctx.filesDir, "photos").apply { mkdirs(); File(this, "p.jpg").writeText("orig") }
+        stagePending(stagedAt = 1_000)
+        PendingRestore.confirm(ctx, 2_000)
+        // restore_previous can't be replaced: a *file* that can't be deleted stands in for it.
+        val previous = PendingRestore.previousDir(ctx).apply { deleteRecursively() }
+        previous.mkdirs(); File(previous, "keep").writeText("x")
+        previous.setWritable(false)
+        try {
+            assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos, newestLiveDataMs = { null })).isTrue()
+            val old = File(PendingRestore.pendingDir(ctx), "old")
+            if (old.exists()) {
+                // Could not keep the generation: the stage is done (READY gone) but the originals survive.
+                assertThat(PendingRestore.isPending(ctx)).isFalse()
+                assertThat(File(old, FieldTickDatabase.NAME).readText()).isEqualTo("original")
+                // The next start never deletes them: it sets them aside (restore_leftover-*), so nothing is wedged.
+                assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isFalse()
+                assertThat(PendingRestore.pendingDir(ctx).exists()).isFalse()
+                val leftover = ctx.filesDir.listFiles()!!.single { it.name.startsWith("restore_leftover-") }
+                assertThat(File(leftover, "old/${FieldTickDatabase.NAME}").readText()).isEqualTo("original")
+                assertThat(PendingRestore.cancel(ctx)).isTrue()
+                leftover.deleteRecursively()
+            } else {
+                // The platform let us replace it anyway: the originals are in restore_previous.
+                assertThat(File(PendingRestore.previousDir(ctx), FieldTickDatabase.NAME).readText()).isEqualTo("original")
+            }
+            assertThat(dbFile.readText()).isEqualTo("restored")
+        } finally {
+            previous.setWritable(true)
+        }
+    }
+
+    @Test fun interruptedRollbackResumesTheRollbackNotTheRestore() {
+        val dbFile = ctx.getDatabasePath(FieldTickDatabase.NAME).apply { parentFile!!.mkdirs() }
+        val photos = File(ctx.filesDir, "photos").apply { deleteRecursively() }
+        for (phase in listOf("1", "2")) {
+            stagePending(stagedAt = 1_000)
+            PendingRestore.confirm(ctx, 2_000)
+            val pending = PendingRestore.pendingDir(ctx)
+            File(pending, "STEP_MOVED_OLD").writeText("db,photos")
+            File(pending, "ROLLING_BACK").writeText(phase)
+            File(pending, "old/photos").mkdirs(); File(pending, "old/photos/o.jpg").writeText("o")
+            if (phase == "1") {
+                // Died while moving the partial restore aside: live DB is the partial one, original still in old/.
+                dbFile.writeText("partial restore")
+                File(pending, "old/${FieldTickDatabase.NAME}").writeText("original db")
+            } else {
+                // Died after the original DB was already moved back: it must survive (no re-run of step 2).
+                dbFile.writeText("original db")
+            }
+            assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos, newestLiveDataMs = { null })).isFalse()
+            assertThat(dbFile.readText()).isEqualTo("original db")
+            assertThat(File(photos, "o.jpg").readText()).isEqualTo("o")
+            assertThat(pending.exists()).isFalse()
+            photos.deleteRecursively()
+        }
     }
 }

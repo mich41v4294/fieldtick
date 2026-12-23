@@ -52,6 +52,12 @@ import java.util.concurrent.TimeUnit
 interface ArchiveSource {
     suspend fun createArchive(dir: File): BackupArchive
     suspend fun stageRestore(zip: File): BackupManifest
+
+    /**
+     * True if the local data (database, photos) may have changed after [wallMs] — an archive snapshotted
+     * then would be stale. Unknown → true.
+     */
+    suspend fun dataChangedSince(wallMs: Long): Boolean = true
 }
 
 /** Thrown by [DriveBackupManager] operations; [retryable] = may succeed later without user action. */
@@ -79,6 +85,12 @@ class DriveBackupManager internal constructor(
     private val scheduler: BackupScheduler,
     private val workDir: File,
     private val appProperties: () -> Map<String, String>,
+    /**
+     * Random id of this installation (kept in noBackupFilesDir, so a device transfer doesn't clone it). Each
+     * upload carries it, and pruning only deletes this installation's backups — two phones on one account
+     * never delete each other's.
+     */
+    private val installId: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : DriveBackup {
@@ -151,13 +163,20 @@ class DriveBackupManager internal constructor(
 
     // ------------------------------------------------------------------ backup
 
-    override suspend fun backupNow(): Result<RemoteBackup> = runBackup(skipIfBusy = false).map { it!!.toRemoteBackup() }
+    override suspend fun backupNow(): Result<RemoteBackup> = runBackup(skipIfBusy = false, freshSince = clock()).map { it!!.toRemoteBackup() }
 
     /**
      * Creates an archive, uploads it to "FieldTick Backups", verifies the checksum and prunes old backups.
      * With [skipIfBusy], returns `Result.success(null)` immediately if another backup/restore is running.
+     *
+     * An interrupted upload is resumed instead of building a new archive — unless [freshSince] is set ("Backup
+     * now", after a session: the request time), the archive was snapshotted before that, and the data changed
+     * after the snapshot: then the stale upload is dropped and a fresh archive is made, so the backup the user
+     * asked for contains the latest session. An archive made after the request is always resumed (retries
+     * during a recording don't restart from 0). A resume also needs the upload's folder to still be the live
+     * (not trashed) backup folder.
      */
-    suspend fun runBackup(skipIfBusy: Boolean): Result<DriveBackupInfo?> {
+    suspend fun runBackup(skipIfBusy: Boolean, freshSince: Long? = null): Result<DriveBackupInfo?> {
         val failure = precondition()
         if (failure != null) return Result.failure(failure)
         if (skipIfBusy) {
@@ -170,7 +189,21 @@ class DriveBackupManager internal constructor(
         try {
             _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.PREPARING, null)
             return userCancellable {
-                val resumable = resumablePending()
+                // Resolved first: a pending upload is only resumed into the live (not trashed) folder it targeted.
+                val folder = folderId()
+                val resumable = resumablePending()?.takeIf { p ->
+                    when {
+                        p.folderId == null || p.folderId != folder -> {
+                            Log.i(TAG, "Dropping interrupted upload: its folder is gone or trashed")
+                            false
+                        }
+                        freshSince != null && snapshotAt(p) < freshSince && changedSinceSnapshot(p) -> {
+                            Log.i(TAG, "Dropping interrupted upload: data changed since its snapshot")
+                            false
+                        }
+                        else -> true
+                    }
+                }
                 val md5: String
                 val props: Map<String, String>
                 val sessionUrl: String?
@@ -194,11 +227,11 @@ class DriveBackupManager internal constructor(
                         put(PROP_CREATED, archive.manifest.createdAt.toString())
                         put(PROP_SESSIONS, archive.manifest.sessions.toString())
                         put(PROP_FINDS, archive.manifest.finds.toString())
+                        put(PROP_INSTALL, installId())
                     }.mapValues { (k, v) -> fitProperty(k, v) }
                     sessionUrl = null
                 }
                 val upload: File = file
-                val folder = folderId()
                 _driveState.value = DriveBackupState.Running(DriveBackupState.Phase.UPLOADING, 0f)
                 var lastReported = -1f
                 val uploaded = try {
@@ -207,7 +240,7 @@ class DriveBackupManager internal constructor(
                         resumeSessionUrl = sessionUrl,
                         onSession = { url ->
                             // Persisted so a run stopped by the system (or a retry) continues where it left off.
-                            prefs.pendingUpload = DrivePrefs.PendingUpload(upload.path, url, upload.length(), md5, clock(), encodeProps(props))
+                            prefs.pendingUpload = DrivePrefs.PendingUpload(upload.path, url, upload.length(), md5, clock(), encodeProps(props), folder)
                             keepForResume = true
                         },
                     ) { sent, total ->
@@ -265,6 +298,19 @@ class DriveBackupManager internal constructor(
         val snapshotAt = decodeProps(p.propsJson)[PROP_CREATED]?.toLongOrNull() ?: p.startedAt
         val fresh = clock() - snapshotAt in 0..PENDING_MAX_AGE_MS
         return p.takeIf { fresh && p.sessionUrl != null && f.isFile && f.length() == p.size && f.parentFile == workDir }
+    }
+
+    /** The data changed after [p]'s archive was snapshotted (unknown or failing check → changed). */
+    private fun snapshotAt(p: DrivePrefs.PendingUpload): Long = decodeProps(p.propsJson)[PROP_CREATED]?.toLongOrNull() ?: p.startedAt
+
+    private suspend fun changedSinceSnapshot(p: DrivePrefs.PendingUpload): Boolean {
+        return try {
+            archives.dataChangedSince(snapshotAt(p))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            true
+        }
     }
 
     private fun discardPendingFiles() {
@@ -423,11 +469,17 @@ class DriveBackupManager internal constructor(
         return drive.findOrCreateFolder().also { prefs.folderId = it }
     }
 
-    /** Deletes FieldTick backups beyond the newest `keepCount`; never the one just uploaded. Best effort. */
+    /**
+     * Deletes **this installation's** FieldTick backups beyond the newest `keepCount`; never the one just
+     * uploaded, never another phone's (or an older, untagged) backup in the same account. Best effort.
+     */
     private suspend fun prune(folder: String, keepId: String) {
         val keep = prefs.schedule.keepCount.coerceAtLeast(1)
         try {
-            val backups = drive.listFolder(folder).filter(::isFieldTickBackup).sortedByDescending { it.createdAt }
+            val mine = installId()
+            val backups = drive.listFolder(folder)
+                .filter { isFieldTickBackup(it) && it.appProperties[PROP_INSTALL] == mine }
+                .sortedByDescending { it.createdAt }
             for (old in backups.drop(keep)) {
                 if (old.id == keepId) continue
                 try {
@@ -508,6 +560,7 @@ class DriveBackupManager internal constructor(
         const val PROP_CREATED = "createdAt"
         const val PROP_SESSIONS = "sessions"
         const val PROP_FINDS = "finds"
+        const val PROP_INSTALL = "installId"
 
         /** Drive limits each appProperty to 124 bytes (key + value, UTF-8). */
         internal fun fitProperty(key: String, value: String): String {
@@ -545,6 +598,15 @@ class DriveBackupManager internal constructor(
 
         private fun stamp(ms: Long): String = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT)
             .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
+
+        /** Reads (or creates) this installation's random id. */
+        @Synchronized
+        internal fun installIdIn(file: File): String {
+            runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.length >= 16 }?.let { return it }
+            val id = java.util.UUID.randomUUID().toString()
+            runCatching { file.parentFile?.mkdirs(); file.writeText(id) }.onFailure { Log.w(TAG, "Cannot store install id", it) }
+            return id
+        }
 
         @Volatile private var instance: DriveBackupManager? = null
 
@@ -598,7 +660,9 @@ class DriveBackupManager internal constructor(
             val auth = (parsed as? DriveClientConfig.ParseResult.Valid)?.let {
                 GoogleAuth(
                     context, it.config,
-                    AuthStateStore(File(context.noBackupFilesDir, "drive/authstate.bin"), AesGcmCipher(AndroidKeystoreKeyProvider())),
+                    AndroidKeystoreKeyProvider().let { keys ->
+                        AuthStateStore(File(context.noBackupFilesDir, "drive/authstate.bin"), AesGcmCipher(keys), onKeyLost = { keys.delete() })
+                    },
                     http,
                 )
             }
@@ -611,6 +675,7 @@ class DriveBackupManager internal constructor(
                     override suspend fun createArchive(dir: File) =
                         data.backupSource.createBackup(File(dir, "fieldtick-backup-${stamp(System.currentTimeMillis())}.zip"))
                     override suspend fun stageRestore(zip: File) = data.backupSource.stageRestore(zip)
+                    override suspend fun dataChangedSince(wallMs: Long) = data.backupSource.lastLocalChangeWallMs() > wallMs
                 },
                 prefs = DrivePrefs(context),
                 scheduler = WorkManagerBackupScheduler(context),
@@ -622,6 +687,7 @@ class DriveBackupManager internal constructor(
                         appVersion?.let { put(PROP_APP_VERSION, it) }
                     }
                 },
+                installId = { installIdIn(File(context.noBackupFilesDir, "drive/install_id")) },
             )
         }
     }

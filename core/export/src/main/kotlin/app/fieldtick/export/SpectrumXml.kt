@@ -112,10 +112,19 @@ object SpectrumXmlWriter {
  */
 object SpectrumXmlReader {
 
-    /** Reads every `ResultData` in the file (normally exactly one). */
+    /** Largest spectrum file accepted (a 1024-channel file with background is ~60 kB). */
+    const val MAX_BYTES: Int = 16 * 1024 * 1024
+
+    /**
+     * Reads every `ResultData` in the file (normally exactly one). Documents with a DTD are refused **before**
+     * parsing: Android's parser silently ignores the `disallow-doctype-decl` feature, so a `<!DOCTYPE` (in
+     * any case, after a BOM, whitespace or an XML declaration, in UTF-8 or UTF-16) is rejected here.
+     */
     fun readAll(input: InputStream): List<ExportSpectrum> {
+        val bytes = readCapped(input)
+        if (containsDoctype(bytes)) throw ExportFormatException("Spectrum XML must not contain a DOCTYPE")
         val doc = try {
-            secureDocumentBuilderFactory().newDocumentBuilder().parse(input)
+            secureDocumentBuilderFactory().newDocumentBuilder().parse(bytes.inputStream())
         } catch (e: org.xml.sax.SAXException) {
             throw ExportFormatException("Spectrum XML is not well-formed: ${e.message}", e)
         }
@@ -124,6 +133,37 @@ object SpectrumXmlReader {
         val results = root.descendants("ResultData")
         if (results.isEmpty()) throw ExportFormatException("No ResultData element")
         return results.map { parseResult(it) }
+    }
+
+    private fun readCapped(input: InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > MAX_BYTES) throw ExportFormatException("Spectrum XML is too large")
+        }
+        return out.toByteArray()
+    }
+
+    /**
+     * True if the document declares a DTD (`<!DOCTYPE`, case-insensitive) or entities. The text is decoded by
+     * its BOM, or as UTF-16 when the `<` byte pattern says so, otherwise as UTF-8 (ISO-8859-x and friends
+     * keep ASCII bytes, so the check holds for them too).
+     */
+    internal fun containsDoctype(bytes: ByteArray): Boolean {
+        fun b(i: Int) = if (i < bytes.size) bytes[i].toInt() and 0xFF else -1
+        val charset = when {
+            b(0) == 0xFE && b(1) == 0xFF -> Charsets.UTF_16BE
+            b(0) == 0xFF && b(1) == 0xFE -> Charsets.UTF_16LE
+            // No BOM: ASCII ('<' or whitespace) interleaved with zero bytes.
+            b(0) == 0x00 && b(1) > 0x00 -> Charsets.UTF_16BE
+            b(0) > 0x00 && b(1) == 0x00 -> Charsets.UTF_16LE
+            else -> Charsets.UTF_8
+        }
+        val text = String(bytes, charset).lowercase(java.util.Locale.ROOT)
+        return text.contains("<!doctype") || text.contains("<!entity")
     }
 
     /** Reads the first `ResultData` in the file. */

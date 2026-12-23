@@ -98,21 +98,65 @@ class MapViewModelTest {
     }
 
     @Test
-    fun `long press creates a find with the current reading after confirmation`() = runTest(dispatcher) {
+    fun `long press where the user stands takes the current reading`() = runTest(dispatcher) {
         val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
         val messages = mutableListOf<MapMessage>()
         val job = launch { vm.messages.collect { messages += it } }
-        vm.onLongPress(LatLon(50.3, 12.9))
-        assertThat(vm.pendingFind.value).isEqualTo(LatLon(50.3, 12.9))
-        vm.confirmPendingFind("quartz vein")
+        // ~11 m north of the own fix (50.2106, 12.8669).
+        val near = LatLon(LiveFixtures.fix.lat + 0.0001, LiveFixtures.fix.lon)
+        vm.onLongPress(near)
+        assertThat(vm.pendingFind.value).isEqualTo(near)
+        vm.confirmPendingFind("quartz vein", "Placed on map")
         runCurrent()
         assertThat(vm.pendingFind.value).isNull()
         val f = created.single()
-        assertThat(f.lat).isEqualTo(50.3)
+        assertThat(f.lat).isEqualTo(near.lat)
         assertThat(f.note).isEqualTo("quartz vein")
+        assertThat(f.name).isEmpty()
         assertThat(f.peakCps).isWithin(1e-9).of(62.0)
         assertThat(f.sessionId).isEqualTo(7)
         assertThat(messages.single()).isEqualTo(MapMessage.FindSaved(42))
+        job.cancel()
+    }
+
+    @Test
+    fun `long press on a distant spot stores no reading and is labelled placed on map`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
+        vm.onLongPress(LatLon(50.3, 12.9)) // ~10 km away from the own fix
+        vm.confirmPendingFind("seen from the road", "Placed on map")
+        runCurrent()
+        val f = created.single()
+        assertThat(f.peakCps).isEqualTo(0.0)
+        assertThat(f.peakDoseRate).isEqualTo(0.0)
+        assertThat(f.ratio).isNull()
+        assertThat(f.name).isEqualTo("Placed on map")
+        assertThat(f.sessionId).isEqualTo(7) // still recording: it belongs to the walk
+        // A stale own fix can't vouch for "standing there" either.
+        created.clear()
+        elapsed += MapViewModel.STALE_FIX_MS + 1
+        vm.onLongPress(LatLon(LiveFixtures.fix.lat, LiveFixtures.fix.lon))
+        vm.confirmPendingFind("", "Placed on map")
+        runCurrent()
+        assertThat(created.single().peakCps).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `after stop recording new finds and the live track no longer attach to the finished session`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
+        val job = launch { vm.state.collect {} }
+        samples.value = listOf(sample(1, 0.1), sample(2, 0.2))
+        runCurrent()
+        assertThat(vm.state.value.track).hasSize(2)
+        // The engine keeps the finished session's id (and stats) after "stop recording", with active = false.
+        survey.update { it.copy(recording = it.recording.copy(active = false)) }
+        runCurrent()
+        assertThat(vm.state.value.track).isEmpty()
+        vm.onLongPress(LatLon(LiveFixtures.fix.lat, LiveFixtures.fix.lon))
+        vm.confirmPendingFind("", "Placed on map")
+        runCurrent()
+        assertThat(created.single().sessionId).isNull()
+        assertThat(RecordingInfo(active = false, sessionId = 7).activeSessionId).isNull()
+        assertThat(RecordingInfo(active = true, sessionId = 7).activeSessionId).isEqualTo(7)
         job.cancel()
     }
 

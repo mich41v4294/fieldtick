@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="diag_title">Diagnostics</string>
-    <string name="diag_bundle_summary">If the connection misbehaves in the field, export a debug bundle (log, counters, captures, settings without personal data) and attach it to a bug report.</string>
+    <string name="diag_bundle_summary">If the connection misbehaves in the field, export a debug bundle and attach it to a bug report. It holds the connection log, counters, raw detector captures, phone and app versions and your non-personal settings. Locations, notes and names are left out; the detector serial, Bluetooth address and watch ids are replaced by codes.</string>
     <string name="diag_bundle">Export debug bundle</string>
     <string name="diag_records_header">Received records</string>
     <string name="diag_records_by_type">By record type</string>

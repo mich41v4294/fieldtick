@@ -167,7 +167,8 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
         snackbar = snackbar,
     )
     pending?.let { at ->
-        AddFindDialog(at, onConfirm = vm::confirmPendingFind, onDismiss = vm::cancelPendingFind)
+        val placed = stringResource(R.string.ft_map_find_placed)
+        AddFindDialog(at, onConfirm = { note -> vm.confirmPendingFind(note, placed) }, onDismiss = vm::cancelPendingFind)
     }
 }
 

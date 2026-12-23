@@ -18,6 +18,7 @@ import app.fieldtick.export.KmlWriter
 import app.fieldtick.export.N42Writer
 import app.fieldtick.export.RcTrackWriter
 import app.fieldtick.export.SpectrumXmlWriter
+import app.fieldtick.model.SharingConfig
 import app.fieldtick.sessions.format.SharePrivacy
 import app.fieldtick.sessions.model.FindExportFormat
 import app.fieldtick.sessions.model.FindItem
@@ -33,6 +34,11 @@ import java.time.ZoneId
  * Writes session / find / spectrum exports into `FileStore.exportsDir` with the `:core:export` writers.
  * Pure file I/O: call on an IO dispatcher. Every function that takes `blurMeters > 0` writes **only**
  * blurred coordinates (track, finds and CSV rows), with altitude removed.
+ *
+ * `publish = true` marks a file meant for others (Žhavá místa, a shared find): the blur is clamped by
+ * [SharingConfig.publishBlur] (≥ 100 m unless the user confirmed the exact location for this share), and
+ * notes, private finds, photo names and the detector serial are left out. `publish` is always passed
+ * explicitly — an exact (confirmed) publish is still a publish.
  */
 object RecordsExports {
     const val CREATOR = "FieldTick"
@@ -53,9 +59,10 @@ object RecordsExports {
         )
     }
 
-    fun track(session: Session, title: String, samples: List<SamplePoint>, blurMeters: Int, publish: Boolean = blurMeters > 0): ExportTrack = ExportTrack(
+    fun track(session: Session, title: String, samples: List<SamplePoint>, blurMeters: Int, publish: Boolean): ExportTrack = ExportTrack(
         name = title,
-        deviceSerial = session.deviceSerial.ifBlank { null },
+        // The serial identifies the owner's detector: never in published files (the model is enough to compare).
+        deviceSerial = if (publish) null else session.deviceSerial.ifBlank { null },
         deviceModel = session.deviceModel.ifBlank { null },
         points = SharePrivacy.blurTrack(trackPoints(samples), blurMeters),
         // The note is the user's own text; keep it out of published files (blurred or not).
@@ -100,10 +107,12 @@ object RecordsExports {
         finds: List<FindItem>,
         blurMeters: Int,
         zone: ZoneId = ZoneId.systemDefault(),
-        /** For others (Žhavá místa): no notes, no private finds — independent of the blur, which may be 0. */
-        publish: Boolean = blurMeters > 0,
+        /** For others (Žhavá místa): no notes, no serial, no private finds, blur ≥ 100 m unless [exactConfirmed]. */
+        publish: Boolean,
+        /** The user confirmed "Exact location" for this one share (only meaningful with [publish] and blur 0). */
+        exactConfirmed: Boolean = false,
     ): File {
-        val blur = blurMeters.coerceAtLeast(0)
+        val blur = if (publish) SharingConfig.publishBlur(blurMeters, exactConfirmed) else blurMeters.coerceAtLeast(0)
         val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, if (publish) max(blur, 1) else 0, zone))
         // Published (blurred) files carry only the user's public finds, without private details.
         val exportFinds = finds.filter { !publish || !it.isPrivate }
@@ -126,19 +135,33 @@ object RecordsExports {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * The find as exported. With [blurMeters] > 0 (a share for others) the position is snapped and the
-     * free-text note, photo file name and detector serial are dropped: a note may well describe the spot.
+     * The find as exported. The position is snapped by [blurMeters] (as given: callers that publish pass the
+     * clamped blur); with [publish] (a share for others) the free-text note, photo file name and detector
+     * serial are dropped too: a note may well describe the spot.
      */
-    fun exportFind(find: FindItem, blurMeters: Int, publish: Boolean = blurMeters > 0): ExportFind {
+    fun exportFind(find: FindItem, blurMeters: Int, publish: Boolean): ExportFind {
         val b = blurMeters.coerceAtLeast(0)
         val f = SharePrivacy.blurFind(SessionsMapper.exportFind(find), b)
         return if (publish) f.copy(note = "", photoFileName = null, device = find.deviceModel.ifBlank { null }) else f
     }
 
-    fun writeFind(files: FileStore, format: FindExportFormat, find: FindItem, blurMeters: Int, zone: ZoneId = ZoneId.systemDefault()): File {
-        val f = exportFind(find, blurMeters)
+    /**
+     * GPX/KML of one find. With [publish] the blur is clamped by [SharingConfig.publishBlur] and private
+     * details are dropped ([exportFind]); otherwise [blurMeters] is applied as given (0 = exact, own copy).
+     */
+    fun writeFind(
+        files: FileStore,
+        format: FindExportFormat,
+        find: FindItem,
+        blurMeters: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+        publish: Boolean,
+        exactConfirmed: Boolean = false,
+    ): File {
+        val blur = if (publish) SharingConfig.publishBlur(blurMeters, exactConfirmed) else blurMeters.coerceAtLeast(0)
+        val f = exportFind(find, blur, publish)
         val title = find.name.ifBlank { "find" }
-        val file = files.newExportFile(fileName(title, find.wallMs, format.extension, blurMeters, zone))
+        val file = files.newExportFile(fileName(title, find.wallMs, format.extension, if (publish) max(blur, 1) else blur, zone))
         file.outputStream().buffered().use { out ->
             when (format) {
                 FindExportFormat.GPX -> GpxWriter.write(null, listOf(f), out, CREATOR)

@@ -14,6 +14,7 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.DetectorLastKnown
 import app.fieldtick.map.DoseColorScale
+import app.fieldtick.map.GeoMath
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapFind
 import app.fieldtick.map.MapPosition
@@ -111,8 +112,9 @@ class MapViewModel(
     private val _messages = Channel<MapMessage>(Channel.BUFFERED)
     val messages: Flow<MapMessage> = _messages.receiveAsFlow()
 
+    // Only the session being recorded: after "stop recording" the finished track is no longer drawn live.
     private val track: Flow<List<MapTrackPoint>> = survey
-        .map { it.recording.sessionId }
+        .map { it.recording.activeSessionId }
         .distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else trackOf(id) }
 
@@ -188,20 +190,31 @@ class MapViewModel(
         _pendingFind.value = null
     }
 
-    /** Saves a find at the long-pressed point (with the current reading when surveying). */
-    fun confirmPendingFind(note: String) {
+    /**
+     * Saves a find at the long-pressed point. The phone's current reading is stored only when it was measured
+     * there: a live reading and a fresh own fix within [NEAR_FIND_M] of the point. Otherwise the find is
+     * "placed on map" — no dose (0/0, the mapper shows "no reading") and named [placedOnMapName] — so a
+     * distant spot never inherits the reading at the user's feet.
+     */
+    fun confirmPendingFind(note: String, placedOnMapName: String = "") {
         val at = _pendingFind.value ?: return
         _pendingFind.value = null
         val s = survey.value
-        val r = s.reading?.takeIf { s.isRunning }
+        val now = elapsedNow()
+        val fix = s.gps.lastFix?.takeIf { s.isRunning && now - it.elapsedMs <= STALE_FIX_MS }
+        val near = fix != null && GeoMath.distanceMeters(fix.lat, fix.lon, at.lat, at.lon) <= NEAR_FIND_M
+        val r = s.reading?.takeIf {
+            near && s.isRunning && s.link.state == app.fieldtick.model.LinkState.CONNECTED && now - it.elapsedMs <= LIVE_MAX_AGE_MS
+        }
         val bg = s.background.cps?.takeIf { s.background.known && it > 0 }
         viewModelScope.launch {
             val find = Find(
-                sessionId = s.recording.sessionId,
+                sessionId = s.recording.activeSessionId,
                 wallMs = nowWallMs(),
                 lat = at.lat,
                 lon = at.lon,
                 accuracyM = null,
+                name = if (r == null) placedOnMapName else "",
                 note = note,
                 peakDoseRate = r?.smoothedDoseRateMicroSvH?.takeIf { it.isFinite() } ?: 0.0,
                 peakCps = r?.smoothedCps?.takeIf { it.isFinite() } ?: 0.0,
@@ -220,6 +233,9 @@ class MapViewModel(
         const val PAGE = 2_000
         const val STALE_FIX_MS = 15_000L
         const val LIVE_MAX_AGE_MS = 5_000L
+
+        /** A long-pressed point closer than this to a fresh own fix takes the live reading. */
+        const val NEAR_FIND_M = 20.0
 
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {

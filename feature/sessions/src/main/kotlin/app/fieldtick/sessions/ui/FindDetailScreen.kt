@@ -124,8 +124,11 @@ interface FindDetailActions {
 
     /** Open [url] (Žhavá místa map); the summary is already on the clipboard. */
     fun onOpenUrl(url: String) {}
-    /** Export the find; apply `SharePrivacy.blurFind(find, blurMeters)` before writing (0 = exact). */
-    fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int) {}
+    /**
+     * Export the find. A SHARE is a publish: blur by `SharingConfig.publishBlur(blurMeters, exactConfirmed)`
+     * (≥ 100 m unless the user confirmed the exact location for this share) and drop private details.
+     */
+    fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int, exactConfirmed: Boolean = false) {}
     fun onNavigate() {}
     fun onOpenSpectrum(spectrumId: Long) {}
     fun onOpenSession(sessionId: Long) {}
@@ -152,6 +155,8 @@ fun FindDetailScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var showCard by rememberSaveable { mutableStateOf(false) }
     var showZhava by rememberSaveable { mutableStateOf(false) }
+    var askPublished by rememberSaveable { mutableStateOf(false) }
+    val guard = rememberExactLocationGuard()
     var removing by remember { mutableStateOf<PhotoRef?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -179,7 +184,10 @@ fun FindDetailScreen(
                                         text = { Text(stringResource(R.string.st_export_find) + " · " + fmt.name) },
                                         leadingIcon = { Icon(Icons.Rounded.Route, null) },
                                         enabled = f.hasLocation,
-                                        onClick = { menu = false; actions.onExport(fmt, ExportTarget.SHARE, state.blurMeters) },
+                                        onClick = {
+                                            menu = false
+                                            guard.run(state.blurMeters) { exact -> actions.onExport(fmt, ExportTarget.SHARE, state.blurMeters, exact) }
+                                        },
                                     )
                                 }
                                 DropdownMenuItem(
@@ -202,9 +210,10 @@ fun FindDetailScreen(
         val copiedMsg = stringResource(R.string.st_copied)
         val summaryLabels = zhavaLabels()
         val onCopy = {
-            copy(f.name, ShareText.findSummary(f, state.blurMeters, zone, summaryLabels))
-            scope.launch { snackbar.showSnackbar(copiedMsg) }
-            Unit
+            guard.run(state.blurMeters) { exact ->
+                copy(f.name, ShareText.findSummary(f, state.blurMeters, zone, summaryLabels, exactConfirmed = exact))
+                scope.launch { snackbar.showSnackbar(copiedMsg) }
+            }
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             val wide = maxWidth >= 600.dp
@@ -242,18 +251,23 @@ fun FindDetailScreen(
     if (f != null) {
         if (showCard) ShareCardSheet(f, state.display, state.blurMeters, state.placeName, actions::onShareCard) { showCard = false }
         if (showZhava) {
+            val labels = zhavaLabels()
             ZhavaMistaSheet(
                 blurMeters = state.blurMeters,
                 onBlurChange = actions::onBlurChange,
-                summary = ShareText.findSummary(f, state.blurMeters, zone, zhavaLabels()),
+                summary = { exact -> ShareText.findSummary(f, state.blurMeters, zone, labels, exactConfirmed = exact) },
                 isPrivate = f.isPrivate,
-                onOpenMap = {
-                    if (f.isPrivate) actions.onSetPrivate(false)
-                    actions.onOpenUrl(ShareText.zhavaUrl(f.lat, f.lon, state.blurMeters))
+                onOpenMap = { exact ->
+                    // Never flips privacy by itself: ask once the user is back from their form.
+                    actions.onOpenUrl(ShareText.zhavaUrl(f.lat, f.lon, state.blurMeters, exact))
+                    if (f.isPrivate) askPublished = true
                     showZhava = false
                 },
                 onDismiss = { showZhava = false },
             )
+        }
+        if (askPublished) {
+            PublishedQuestionDialog(onMarkPublished = { actions.onSetPrivate(false) }, onDismiss = { askPublished = false })
         }
         if (editing) {
             RenameDialog(stringResource(R.string.st_edit_find), f.name, f.note, { editing = false }) { n, note ->
@@ -362,20 +376,24 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                     Text(stringResource(R.string.st_peak_dose_rate), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            SessionFormat.doseRate(f.peakDoseRate, locale, unit),
+                            if (f.hasReading) SessionFormat.doseRate(f.peakDoseRate, locale, unit) else "—",
                             style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                             color = levelContentColor(f.level),
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                     }
-                    LevelBadge(f.level)
+                    if (f.hasReading) {
+                        LevelBadge(f.level)
+                    } else {
+                        Text(stringResource(R.string.st_placed_on_map), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             Spacer(Modifier.size(14.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.ratio, locale))
-                Stat(stringResource(R.string.st_peak_cps), SessionFormat.cps(f.peakCps, locale), unit = "cps")
+                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else "—", unit = "cps")
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
             }

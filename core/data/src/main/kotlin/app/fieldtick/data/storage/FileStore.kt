@@ -72,23 +72,40 @@ class FileStore(
         }
     }
 
-    /** A fresh file in [exportsDir] with a sanitised [fileName] (an existing file of that name is replaced). */
-    fun newExportFile(fileName: String): File {
-        ensureDir(exportsDir)
-        return File(exportsDir, sanitizeFileName(fileName)).also { if (it.exists()) it.delete() }
+    /**
+     * A fresh file named [fileName] (sanitised) in its **own** new sub-directory of [exportsDir]. Two exports
+     * with the same name (e.g. the exact and the blurred file of one session, made within a minute) never
+     * replace each other, so a share Uri that is read lazily always gets the file it was created for.
+     */
+    fun newExportFile(fileName: String): File = uniqueFile(exportsDir, fileName)
+
+    /** A fresh file in its own new sub-directory of [backupsDir] (see [newExportFile]). */
+    fun newBackupFile(fileName: String): File = uniqueFile(backupsDir, fileName)
+
+    private fun uniqueFile(root: File, fileName: String): File {
+        ensureDir(root)
+        repeat(16) {
+            val dir = File(root, "${System.currentTimeMillis().toString(36)}-${UUID.randomUUID().toString().take(8)}")
+            if (dir.mkdir()) return File(dir, sanitizeFileName(fileName))
+            if (!root.isDirectory) throw IOException("Cannot create $root")
+        }
+        throw IOException("Cannot create a directory in $root (storage full?)")
     }
 
-    /** A fresh file in [backupsDir]. */
-    fun newBackupFile(fileName: String): File {
-        ensureDir(backupsDir)
-        return File(backupsDir, sanitizeFileName(fileName)).also { if (it.exists()) it.delete() }
-    }
-
-    /** Removes export/backup files older than [maxAgeMs]. Call on app start. Returns files deleted. */
+    /**
+     * Removes export/backup files older than [maxAgeMs] (a per-file sub-directory counts by the newest file in
+     * it). Call on app start. Returns top-level entries deleted.
+     */
     fun cleanupTransient(maxAgeMs: Long = 24 * 60 * 60_000L, nowMs: Long = System.currentTimeMillis()): Int =
         listOf(exportsDir, backupsDir).sumOf { dir ->
-            (dir.listFiles() ?: emptyArray()).count { f -> nowMs - f.lastModified() > maxAgeMs && f.deleteRecursively() }
+            (dir.listFiles() ?: emptyArray()).count { f -> nowMs - newest(f) > maxAgeMs && f.deleteRecursively() }
         }
+
+    private fun newest(f: File): Long {
+        if (!f.isDirectory) return f.lastModified()
+        val children = f.listFiles().orEmpty()
+        return if (children.isEmpty()) f.lastModified() else children.maxOf(::newest)
+    }
 
     /** content:// URI for sharing [file] (must live under one of this store's directories). */
     fun uriFor(file: File): Uri = FileProvider.getUriForFile(appContext, authority, file)

@@ -126,13 +126,35 @@ class BackupSource internal constructor(
         withContext(io) { stageFrom(input) }
     }
 
+    /**
+     * Last modification of the live data on disk (database + WAL, photos), epoch ms; 0 if none. Used to
+     * tell whether an archive snapshotted earlier is stale.
+     */
+    fun lastLocalChangeWallMs(): Long {
+        val name = db.openHelper.databaseName
+        val dbFiles = if (name == null) emptyList() else listOf("", "-wal").map { File(context.getDatabasePath(name).path + it) }
+        val photos = files.photosDir
+        val photoFiles = photos.listFiles()?.toList().orEmpty()
+        return (dbFiles + photos + photoFiles).filter { it.exists() }.maxOfOrNull { it.lastModified() } ?: 0L
+    }
+
     /** True if a validated restore is waiting for the next process start. */
     fun hasPendingRestore(): Boolean = PendingRestore.isPending(context)
 
-    /** Discards a staged (not yet applied) restore. */
-    fun cancelPendingRestore() {
-        PendingRestore.pendingDir(context).deleteRecursively()
-    }
+    /** NONE / PENDING / BLOCKED (a start refused it because newer data was recorded since). */
+    fun pendingRestoreStatus(): PendingRestoreStatus = PendingRestore.status(context)
+
+    /** When BLOCKED: the newest data recorded after staging (that applying would remove), epoch ms. */
+    fun pendingRestoreBlockedAt(): Long? = PendingRestore.blockedByDataAt(context)
+
+    /**
+     * The user chose to apply the staged restore now: call right before restarting the process (after the
+     * survey stopped). Data recorded until now may be replaced; clears a BLOCKED state.
+     */
+    fun confirmPendingRestore(): Boolean = PendingRestore.confirm(context, nowWallMs())
+
+    /** Discards a staged (not yet applied) restore. False if an interrupted apply must finish first. */
+    fun cancelPendingRestore(): Boolean = PendingRestore.cancel(context)
 
     private fun stageFrom(input: InputStream): BackupManifest {
         val staging = File(context.filesDir, "restore_staging")
@@ -154,8 +176,11 @@ class BackupSource internal constructor(
             val dbFile = File(staging, DB_ENTRY)
             if (!dbFile.isFile) throw BackupException("Backup has no database")
             validateDatabase(dbFile)
+            File(staging, PendingRestore.STAGED_AT).writeText(nowWallMs().toString())
             File(staging, READY).writeText(manifest.toJson())
             val pending = PendingRestore.pendingDir(context)
+            // An interrupted apply (originals in pending/old) must finish first; never delete those originals.
+            if (!PendingRestore.cancel(context)) throw IOException("A previous restore is still being applied; restart the app first")
             pending.deleteRecursively()
             if (!staging.renameTo(pending)) throw IOException("Cannot stage restore")
             return manifest

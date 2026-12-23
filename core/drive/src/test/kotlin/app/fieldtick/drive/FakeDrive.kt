@@ -184,6 +184,11 @@ class FakeArchives(private val size: Int = 700_000) : ArchiveSource {
         return BackupArchive(f, manifest)
     }
 
+    /** Last local data change; null = unchanged since any snapshot. */
+    var changedAt: Long? = null
+
+    override suspend fun dataChangedSince(wallMs: Long): Boolean = changedAt?.let { it > wallMs } ?: false
+
     override suspend fun stageRestore(zip: File): BackupManifest {
         staged = zip.readBytes()
         return manifest

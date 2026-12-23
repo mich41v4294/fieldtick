@@ -37,4 +37,11 @@
     <string name="backup_import_title">Importovať zálohu ZIP?</string>
     <string name="backup_import_text">Dáta z vybraného súboru nahradia nastavenia, merania a nálezy v tomto telefóne.</string>
     <string name="backup_import_choose">Vybrať súbor</string>
+    <string name="backup_pending_title">Obnovenie čaká na reštart</string>
+    <string name="backup_pending_body">Skontrolovaná záloha je pripravená nahradiť tvoje súčasné dáta. Použije sa, len keď odtiaľto FieldTick reštartuješ; ak sa medzitým nahrajú novšie dáta, nepoužije sa, aby ich neprepísala.</string>
+    <string name="backup_blocked_title">Obnovenie pozdržané</string>
+    <string name="backup_blocked_body">Po príprave obnovenia sa nahrali nové dáta (posledné %1$s). Použitím obnovenia by sa zmazali. Obnovenie zahoď, alebo ho napriek tomu použi, ak nové dáta nepotrebuješ.</string>
+    <string name="backup_pending_apply">Reštartovať</string>
+    <string name="backup_blocked_apply">Napriek tomu použiť</string>
+    <string name="backup_pending_discard">Zahodiť obnovenie</string>
 </resources>

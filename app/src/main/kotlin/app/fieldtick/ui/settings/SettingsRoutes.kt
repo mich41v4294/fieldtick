@@ -96,6 +96,24 @@ fun SettingsRoute(
         if (uri != null) vm.importLocal(uri)
     }
 
+    // Stop a running survey cleanly (recording finished, watch told the session ended — otherwise the watch
+    // guard keeps alarming), record the confirmation, then restart so the restore applies before the DB opens.
+    val restartForRestore: () -> Unit = remember(vm, context) {
+        {
+            vm.prepareRestart()
+            scope.launch {
+                val wasRunning = context.app.graph.state.value.isRunning
+                if (wasRunning) {
+                    kotlinx.coroutines.withTimeoutOrNull(RESTART_STOP_TIMEOUT_MS) { context.app.graph.engine.stopSurvey().join() }
+                    delay(RESTART_GRACE_MS)
+                }
+                vm.confirmPendingRestore()
+                restartProcess(context)
+            }
+            Unit
+        }
+    }
+
     val navigate by rememberUpdatedState(onNavigate)
     val back by rememberUpdatedState(onBack)
     val openMaps by rememberUpdatedState(onOpenOfflineMaps)
@@ -162,6 +180,9 @@ fun SettingsRoute(
                 }
             }
 
+            override fun onApplyPendingRestore() = restartForRestore()
+            override fun onDiscardPendingRestore() = vm.discardPendingRestore()
+
             override fun onImportLocal() {
                 try {
                     importDoc.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
@@ -183,22 +204,10 @@ fun SettingsRoute(
             onDismissRequest = vm::dismissRestart,
             title = { Text(stringResource(R.string.ft_settings_restart_title)) },
             text = { Text(stringResource(R.string.ft_settings_restart_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.prepareRestart()
-                    scope.launch {
-                        // Let a stopping survey finish its recording and tell the watch the session ended
-                        // (otherwise the watch guard keeps alarming), then restart.
-                        val wasRunning = context.app.graph.state.value.isRunning
-                        if (wasRunning) {
-                            kotlinx.coroutines.withTimeoutOrNull(RESTART_STOP_TIMEOUT_MS) { context.app.graph.engine.stopSurvey().join() }
-                            delay(RESTART_GRACE_MS)
-                        }
-                        restartProcess(context)
-                    }
-                }) { Text(stringResource(R.string.ft_settings_restart_now)) }
-            },
-            dismissButton = { TextButton(onClick = vm::dismissRestart) { Text(stringResource(R.string.ft_settings_restart_later)) } },
+            confirmButton = { TextButton(onClick = restartForRestore) { Text(stringResource(R.string.ft_settings_restart_now)) } },
+            // No "Later": a restore left staged could apply at any cold start (even mid-survey). Dismissing keeps
+            // it staged with a banner in Settings; it is applied only by "Restart now" / the banner.
+            dismissButton = { TextButton(onClick = vm::discardPendingRestore) { Text(stringResource(R.string.ft_settings_restart_discard)) } },
         )
     }
 

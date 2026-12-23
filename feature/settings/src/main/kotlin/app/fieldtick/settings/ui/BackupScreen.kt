@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.settings.BackupEntry
 import app.fieldtick.settings.BackupStatus
+import app.fieldtick.settings.PendingRestoreUi
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
@@ -60,6 +62,9 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
     val running = b.status == BackupStatus.RUNNING
 
     SettingsScaffold(title = stringResource(R.string.backup_title), onBack = actions::onBack, modifier = modifier) {
+        if (state.pendingRestore != PendingRestoreUi.NONE) {
+            block("pending_restore", topPadding = false) { PendingRestoreBanner(state, actions) }
+        }
         if (!b.driveConfigured) {
             block("not_configured", topPadding = false) {
                 NoticeCard(
@@ -231,4 +236,30 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             onDismiss = { confirmDisconnect = false },
         )
     }
+}
+
+/**
+ * Shown on the settings root and the Backup screen while a staged restore waits: "Restart now" (or
+ * "Apply anyway" when a start held it back because newer data was recorded) and "Discard restore".
+ */
+@Composable
+internal fun PendingRestoreBanner(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+    val blocked = state.pendingRestore == PendingRestoreUi.BLOCKED
+    NoticeCard(
+        kind = if (blocked) NoticeKind.ERROR else NoticeKind.WARNING,
+        title = stringResource(if (blocked) R.string.backup_blocked_title else R.string.backup_pending_title),
+        body = if (blocked) {
+            stringResource(R.string.backup_blocked_body, state.pendingRestoreBlockedAtMs?.let { relativeTime(it) } ?: "—")
+        } else {
+            stringResource(R.string.backup_pending_body)
+        },
+        icon = Icons.Outlined.Restore,
+        modifier = modifier,
+        actions = {
+            TextButton(onClick = actions::onDiscardPendingRestore) { Text(stringResource(R.string.backup_pending_discard)) }
+            TextButton(onClick = actions::onApplyPendingRestore) {
+                Text(stringResource(if (blocked) R.string.backup_blocked_apply else R.string.backup_pending_apply))
+            }
+        },
+    )
 }

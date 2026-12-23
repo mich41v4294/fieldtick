@@ -79,4 +79,20 @@ class GoogleAuthCacheTest {
         assertThat(auth.isSignedIn).isFalse()
         assertThat(file.exists()).isFalse()
     }
+
+    @Test fun lostKeySignsOutPermanentlyWithAnExplanation() = runBlocking<Unit> {
+        val file = File(tmp.root, "lost.bin")
+        AuthStateStore(file, AesGcmCipher({ softwareKey() })).save(state(System.currentTimeMillis() + 3_600_000))
+        val lost = object : SecretCipher {
+            override fun encrypt(plain: ByteArray) = throw java.security.UnrecoverableKeyException("gone")
+            override fun decrypt(blob: ByteArray) = throw java.security.UnrecoverableKeyException("gone")
+        }
+        val auth = GoogleAuth(ctx, config, AuthStateStore(file, lost), OkHttpClient())
+        val e = assertThrows(DriveAuthException::class.java) { runBlocking { auth.accessToken() } }
+        assertThat(e.signedOut).isTrue()
+        assertThat(e.retryable).isFalse()
+        assertThat(e.message).isEqualTo(GoogleAuth.KEY_LOST_MESSAGE)
+        assertThat(auth.isSignedIn).isFalse()
+        assertThat(file.exists()).isFalse()
+    }
 }

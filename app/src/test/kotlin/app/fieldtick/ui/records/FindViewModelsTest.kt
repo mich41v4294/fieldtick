@@ -132,6 +132,21 @@ class FindViewModelsTest : RecordsTestBase() {
         advanceUntilIdle()
         val exact = xml(lastEffect<RecordsEffect.SaveFile>().file).getElementsByTagNameNS("*", "wpt").item(0) as Element
         assertThat(exact.getAttribute("lat").toDouble()).isWithin(1e-7).of(f.lat!!)
+
+        // A share is a publish: "exact" without the per-share confirmation is rounded to 100 m…
+        vm.onExport(FindExportFormat.GPX, ExportTarget.SHARE, blurMeters = 0)
+        advanceUntilIdle()
+        val clampedFile = lastEffect<RecordsEffect.ShareFile>().file
+        val clamped = xml(clampedFile).getElementsByTagNameNS("*", "wpt").item(0) as Element
+        assertThat(clamped.getAttribute("lat").toDouble()).isWithin(1e-7).of(CoordinateBlur.blur(f.lat!!, f.lon!!, 100).lat)
+        assertThat(clampedFile.readText()).doesNotContain(String.format(java.util.Locale.ROOT, "%.5f", f.lat!!))
+        // …and exact only when confirmed — still without the note or the detector serial.
+        vm.onExport(FindExportFormat.KML, ExportTarget.SHARE, blurMeters = 0, exactConfirmed = true)
+        advanceUntilIdle()
+        val confirmed = lastEffect<RecordsEffect.ShareFile>().file.readText()
+        assertThat(confirmed).contains(String.format(java.util.Locale.ROOT, "%.5f", f.lat!!).dropLast(1))
+        assertThat(confirmed).doesNotContain("on the dump")
+        assertThat(confirmed).doesNotContain("RC-110-000123")
     }
 
     @Test fun shareCardRendersOffMainWritesPngAndMarksShared() = test {

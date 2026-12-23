@@ -179,6 +179,47 @@ data class RockMeasurement(
      */
     @ColumnInfo(defaultValue = "0")
     val backgroundKnown: Boolean = ratio > 0.0 && backgroundCps > 0.0,
+
+    // ---- Standard-protocol metadata (schema v3; all null/0 for quick measurements and rows from v1/v2) ----------
+    /** `RockProtocol.VERSION` the measurement followed; null = quick (non-standard) measurement. */
+    val protocolVersion: Int? = null,
+    /** No blocking compliance flag: ranked on the leaderboard by default. Always false without [protocolVersion]. */
+    @ColumnInfo(defaultValue = "0")
+    val compliant: Boolean = false,
+    /** Bit mask of `RockFlag.bit` values (blocking and informational findings). */
+    @ColumnInfo(defaultValue = "0")
+    val protocolFlags: Int = 0,
+    /** `RockGeometry` name (SPECIMEN, OUTCROP). */
+    val geometry: String? = null,
+    val caseOn: Boolean? = null,
+    val bagged: Boolean? = null,
+    /** Protocol minimum counting time, s. */
+    val targetDurationS: Double? = null,
+    /** Time actually counted (after warm-up, gaps not credited), s. */
+    val accumulatedS: Double? = null,
+    /** `BackgroundSource` name of the background used (CAPTURED, AUTO, UNKNOWN). */
+    val backgroundSource: String? = null,
+    /** Age of the captured background when counting started, s (null = automatic/unknown). */
+    val backgroundAgeS: Double? = null,
+    /** Peak count rate seen while searching for the hottest spot, cps. */
+    val searchPeakCps: Double? = null,
+    /** Largest relative deviation of a block mean from the overall mean (movement check). */
+    val stabilityMaxDeviation: Double? = null,
+    /** Rock-only spectrum stored with this measurement ([SpectrumSnapshot.id]; not a foreign key). */
+    val spectrumId: Long? = null,
+    /** The measurement this one repeats (re-positioned on the same rock). */
+    val repeatOfRockId: Long? = null,
+    /** Indicative isotope hint of the rock spectrum (`SourceHint` / `HintConfidence` names). Not an assay. */
+    val isotopeHint: String? = null,
+    val hintConfidence: String? = null,
+    /** Continuum-subtracted net count rates in the standard K (1370–1570), U/Bi-214 (1660–1860), Th/Tl-208 (2410–2810 keV) windows, cps. */
+    val kWindowCps: Double? = null,
+    val uWindowCps: Double? = null,
+    val thWindowCps: Double? = null,
+    /** Shares (0..1) of the fitted line signal attributed to K-40, U-238 series and Th-232 series. */
+    val kShare: Double? = null,
+    val uShare: Double? = null,
+    val thShare: Double? = null,
 )
 
 /**

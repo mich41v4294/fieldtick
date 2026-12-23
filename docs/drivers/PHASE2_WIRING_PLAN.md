@@ -1,5 +1,20 @@
 # Phase 2: wiring the app to the driver layer
 
+## Status (2026-12-23): done
+
+Wired on branch `worktree-agent-acef8ed3b09823d0a`. Deviations from the plan below:
+
+- **Transport:** `GattTransport(context, device, profile, log)` implements `DetectorTransport`; the connection is created *before* `open()` so push devices' first notifications and early drops reach it. `GattException` is a `DetectorException`; the RadiaCode poll loop tolerates transport write failures like protocol failures (3 in a row).
+- **Targets:** `Target.Ble(address, name, driverId = "radiacode")`, `Target.Simulator` (the RadiaCode simulator, kept as an object) and `Target.DriverSimulator(driverId)` for other drivers' simulators (developer mode). Prefs keys `driver` / `simDriver`; missing = RadiaCode.
+- **Simulators:** `SimulatedDetectorDriver.newSimulatorTransport(scope)`; `ScintiCoreSimulatorDriver` (`scinticore-sim`) exercises the count-only paths. `DetectorDriver.experimental` hides ScintiCore outside developer mode (`DriverRegistry.withoutExperimental()`).
+- **Raw capture:** `DriverEnvironment.rawFrames` (`RawFrame(stream, bytes, note, whole)`) instead of a RadiaCode-specific callback; the configuration text the client already read is emitted once per handshake (no extra `ReadConfigurationText`). `identity.extra["layouts"]` carries the record-layout source.
+- **Session events:** one `DeviceUpdate.Samples` per reading; `DeviceUpdate.DeviceEvents` carries `DetectorEvent.DeviceAlarm`/`DeviceNotice`; record counts are per event type (`Reading`, `Status` …).
+- **Readings:** the RadiaCode driver maps negative or non-finite values to null (never 0). Dose rate is derived only without `DOSE_RATE`; with it a missing value stays NaN (alarm rules freeze).
+- **Engine:** `EngineCommands.executeDetector(cmd)` is the generic, capability-checked entry; `DeviceAlarmRegisters` became `DeviceAlarmState(DeviceAlarmSettings)`; the device-alarm read/write at connect runs only with `DEVICE_ALARM_LEVELS`. `AlarmRouting.fromDetector(kind, level)` lives in the app (core:alarms stays driver-free); `LOW_BATTERY_SHUTDOWN` notices still raise DEVICE_BATTERY.
+- **Restore:** new `Capability.SETTINGS_RESTORE` / `CALIBRATION_WRITE` and `DetectorCommand.RestoreSettings(snapshot, keys)`; snapshots carry raw values and restorable/calibration key sets and round-trip through `toText`/`fromText`. `HandOffCoordinator` (app) owns snapshot → release → resume → diff → restore; `:feature:detectorinfo` shows it as the hand-off review card.
+- **Data:** Room v3 → v4 (not v2 → v3: v3 was taken by the rock protocol), auto-migration with `UPDATE … SET deviceKey = deviceSerial`; DAO insert/update fill a blank `deviceKey` with the serial.
+- **Not done:** `SignalConfig.forInterval` (the signal chain still assumes ~2 Hz readings; ScintiCore pushes 1 Hz and works, but smoothing windows are time based only where they already were), `LiveFrame.doseRateDerived` (watch shows the derived value without the "≈" marker; the wear contract was being edited concurrently), `calibrationExtra` for calibrations above degree 2, Device/Connect screenshot baselines for the reduced/mixed variants, `SurveyService` rename, the vendor-name `%1$s` wording pass over every RadiaCode string (only pairing, release and simulator texts were made generic).
+
 Phase 1 (this branch) added the modules below without touching the app's engine, session, service or UI files:
 
 - `:core:detector`

@@ -48,7 +48,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core:model"))
-    implementation(project(":core:protocol"))
+    // RadiaCode byte protocol: only the driver uses it; tests drive its simulator directly.
+    testImplementation(project(":core:protocol"))
     // Detector drivers (registry in AppGraph): one line per detector family.
     implementation(project(":core:detector"))
     implementation(project(":core:detector-radiacode"))

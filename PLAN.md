@@ -687,20 +687,26 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 
 | Module | What it does |
 |---|---|
-| `:core:protocol` | Framing, schema-driven DATA_BUF decoder, spectrum decoder, VSFR access and a byte-level RC-110 simulator |
+| `:core:detector` | Vendor-neutral driver API: `DetectorDriver`/`DriverRegistry`, `GattProfile`, `DetectorConnection` (events + typed commands), `Capabilities`, diagnostics, firmware types, settings snapshot/restore |
+| `:core:detector-radiacode` | RadiaCode driver and the RadiaCode simulator driver (on top of `:core:protocol`) |
+| `:core:detector-scinticore` | ScintiCore skeleton + developer-mode simulator (placeholder protocol, `experimental`) |
+| `:core:detector-testkit` | Conformance suite every driver passes |
+| `:core:protocol` | Framing, schema-driven DATA_BUF decoder, spectrum decoder, VSFR access and a byte-level RC-110 simulator (implementation detail of the RadiaCode driver) |
 | `:core:signal` | Background (automatic and captured), σ/hotspot, rock measurement and score, isotope hints |
 | `:core:alarms` | Alarm ladder with hysteresis, re-alerts and acknowledgement; mirroring of the detector's own alarms |
 | `:core:audio` | Android audio output: tick stream, TTS, earbud buttons, routing |
 | `:core:audiologic` | Pure JVM, shared with the watch: synth (ticks, pitch accent, earcons), phrases (en/cs/sk), announcement scheduling |
-| `:core:data` | Room v2 (`rock_measurements.backgroundKnown`), DataStore settings (backgrounds store σ and capture length), backup and restore |
+| `:core:data` | Room v4 (v3 rock protocol; v4 `deviceDriver`/`deviceKey` on sessions, rocks, spectra and `sessions.firmwareBuild`), DataStore settings (backgrounds keyed by storage key, `device.lastDriverId`), backup and restore (incl. `device-snapshots/`) |
 | `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
 | `:core:drive` | Optional direct Google Drive sync (AppAuth, `drive.file`); shown only in builds with an OAuth client ID |
 | `:core:location`, `:core:designsystem`, `:core:model`, `:core:wearbridge` | GNSS, the shared theme (including sunlight mode), models, and the pinned phone↔watch wire contract |
-| `:feature:*` | live, map, sessions (rock ranking), spectrum (live and snapshot modes), settings |
+| `:feature:*` | live, map, sessions (rock ranking), spectrum (live and snapshot modes), settings, detectorinfo (Detector details, firmware card, hand-off review) |
 | `:app` | Engine (`SurveyEngine`), foreground service, BLE, CompanionDeviceManager presence, and the routes. User-visible engine texts follow the app locale (`ResourceEngineTexts`). |
 | `:wear` | Live screen, alarm haptics and screen, guard service with an Ongoing Activity, watch actions, test alarm |
 
 **Behaviour settled in code**
+- **Driver layer (Phase 2, docs/drivers/PHASE2_WIRING_PLAN.md):** the app talks to every detector through `DriverRegistry` (`AppGraph.DRIVERS`). Scanning attributes results to drivers; `DeviceSession` collects the driver's events and runs typed commands; every control, the spectrum screen, rock-wizard spectrum steps, device-alarm read/write and the live "≈" estimated-dose marker are gated on `Capabilities`, never on the brand. A detector without `DOSE_RATE` gets µSv/h = cps / Cs-137 sensitivity, flagged as derived; without `DEVICE_UNCERTAINTY`, Poisson errors. RadiaCode and the simulator keep bare-serial storage keys (no data migration); other drivers use `driver:serial`.
+- **Firmware hand-off:** Detector details › Firmware saves a settings snapshot (`files/device-snapshots/`), releases the detector with auto-reconnect off and opens the vendor app; on return FieldTick reconnects, compares firmware and settings and offers a one-tap restore (calibration only after a second confirmation, written with cdump's `ENERGY_CALIB` and read back).
 - Detector dose-rate alarms (DR_LEV1/2) are mirrored only while the app's own data is stale (no samples for `noDataWarnMs`, or the link is degraded). They are mirrored at the level the register values map to, which avoids double alarms on a healthy link.
 - The registers are read on connect even when backup-alarm writing is off.
 - Background-spectrum edits made anywhere apply to isotope hints at once.
@@ -751,3 +757,4 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
   - restore of a ZIP opened straight from Drive.
 - **Direct Drive sync** (optional): needs your OAuth client (see §15.2).
 - **Soak:** a 30-minute screen-off run, then a 4-hour field session (battery, reconnects, recording flushes).
+- **Driver layer on the RC-110:** sample rate and watchdog unchanged over 30 min; raw DATA_BUF captures still written; Connect sheet shows "RadiaCode"; hand-off round trip with the official app installed and not installed; settings restore after a firmware update (read-back in the log); calibration restore (`WR_VIRT_STRING ENERGY_CALIB`, then CHN_TO_keV_A0..A2 read back) only on a unit whose calibration you have noted down.

@@ -13,4 +13,5 @@
     <string name="ft_map_find_placed">Umiestnené na mape</string>
     <string name="ft_map_more">Ďalšie možnosti mapy</string>
     <string name="ft_map_data">Mapové údaje a licencie</string>
+    <string name="ft_map_search_hint">Hľadať miesta a trasy…</string>
 </resources>

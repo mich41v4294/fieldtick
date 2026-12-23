@@ -396,7 +396,9 @@ internal fun MapContent(
         )
         // Layers, bottom to top: attribution → floating controls → top bar + status → sheets.
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            val wide = maxWidth >= 700.dp
+            // Landscape phones (even under 700 dp beside a navigation rail) use the side-by-side
+            // arrangement too: a full-width bar would leave no height for the control column.
+            val wide = maxWidth >= 700.dp || maxWidth > maxHeight
             val band = attributionBand(glove)
             // Wide: the sheet stops under the top bar + status chips (≈ 136 dp) and above the credits.
             val sheetMax = if (wide) (maxHeight - 150.dp - band).coerceAtLeast(160.dp) else maxHeight * 0.6f
@@ -548,7 +550,7 @@ private fun MapTopBar(
                         Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            stringResource(CR.string.cm_search_hint),
+                            stringResource(R.string.ft_map_search_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

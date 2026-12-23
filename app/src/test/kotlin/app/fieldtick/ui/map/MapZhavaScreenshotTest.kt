@@ -81,6 +81,7 @@ class MapZhavaScreenshotTest {
         qualifiers: String? = null,
         display: DisplayConfig = DisplayConfig(dynamicColor = false),
         layersOpen: Boolean = false,
+        state: MapUiState = mapState(),
     ) {
         qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
         if (dark) RuntimeEnvironment.setQualifiers("+night")
@@ -94,7 +95,7 @@ class MapZhavaScreenshotTest {
                 CompositionLocalProvider(LocalInspectionMode provides true, LocalCommunityImageLoader provides fakePhotos) {
                     Surface(Modifier.fillMaxSize()) {
                         MapContent(
-                            state = mapState(),
+                            state = state,
                             onFindClick = {},
                             onLongPress = {},
                             onViewport = {},
@@ -177,5 +178,15 @@ class MapZhavaScreenshotTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/map_zhava_controls.png")
     }
+    private fun live() = mapState().copy(liveDoseRateMicroSvH = 0.24, recording = true, surveying = true)
+    private fun navigating() = mapState().copy(
+        focus = MapFocus.Target(ZhavaSamples.position.lat + 0.0012, ZhavaSamples.position.lon + 0.0018, "Odval u potoka 10"),
+    )
+    @Test fun layerOnLive() = shoot("layer_on_live", ZhavaSamples.overview(), state = live())
+    @Test fun layerOffLive() = shoot("layer_off_live", ZhavaSamples.off(), state = live())
+    @Test fun navigateTo() = shoot("navigate_to", ZhavaSamples.overview(), state = navigating())
+    @Test fun navigateToLandscape() = shoot("navigate_to_landscape", ZhavaSamples.overview(), state = navigating(), qualifiers = "w891dp-h411dp-land-xxhdpi")
+    /** A landscape phone minus its navigation rail: narrower than the wide layout's 700 dp. */
+    @Test fun shortLandscape() = shoot("short_landscape", ZhavaSamples.overview(), state = live(), qualifiers = "w680dp-h360dp-land-xxhdpi")
     @Test fun landscape() = shoot("landscape", ZhavaSamples.pointSelected(), qualifiers = "w891dp-h411dp-land-xxhdpi")
 }

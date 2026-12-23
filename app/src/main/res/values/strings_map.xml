@@ -13,4 +13,5 @@
     <string name="ft_map_find_placed">Placed on map</string>
     <string name="ft_map_more">More map options</string>
     <string name="ft_map_data">Map data &amp; licences</string>
+    <string name="ft_map_search_hint">Search places &amp; routes…</string>
 </resources>

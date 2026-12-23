@@ -527,7 +527,9 @@ internal fun IntroContent(info: SourceInfo, actions: CommunityActions) {
         t.introRules?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { actions.onDismissIntro(info.id) }) { Text(stringResource(R.string.cm_intro_ok)) }
-            OutlinedButton(onClick = { actions.onOpenUrl(info.homepage) }) { Text(stringResource(R.string.cm_open_site, info.domain)) }
+            // Label and target are the same site ("Open safecast.org" opens safecast.org).
+            val site = runCatching { java.net.URI(info.homepage).host.removePrefix("www.") }.getOrNull() ?: info.domain
+            OutlinedButton(onClick = { actions.onOpenUrl(info.homepage) }) { Text(stringResource(R.string.cm_open_site, site)) }
         }
     }
 }

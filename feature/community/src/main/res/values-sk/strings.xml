@@ -162,4 +162,5 @@
         <item quantity="other">%1$d meraní</item>
     </plurals>
     <string name="cm_zoom_in_load">priblížte na načítanie</string>
+    <string name="cm_route_partial">Načítaných je len prvých %1$d z %2$d meraní; minimum, priemer a maximum platia len pre ne.</string>
 </resources>

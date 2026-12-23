@@ -470,6 +470,7 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             InfoRow(stringResource(R.string.cm_info_location), d.locationName)
             InfoRow(stringResource(R.string.cm_info_samples), (d.pointsCount ?: d.samples.size).toString())
+            d.truncatedFrom?.let { Text(stringResource(R.string.cm_route_partial, d.samples.size, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             InfoRow(stringResource(R.string.cm_info_duration), d.durationS?.let { durationText(it) })
         }
     }

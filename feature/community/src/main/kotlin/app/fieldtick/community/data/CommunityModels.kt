@@ -126,6 +126,8 @@ data class CommunityRouteDetail(
     val durationS: Double?,
     val pointsCount: Int?,
     val samples: List<RouteSample>,
+    /** Only the first [samples] of this many were loaded, and min/avg/max cover only those. */
+    val truncatedFrom: Int? = null,
 )
 
 data class StationSample(val timeMs: Long, val microSvH: Double)

@@ -139,8 +139,10 @@ object SafecastJson {
             maxMicroSvH = vals.maxOrNull(),
             avgMicroSvH = if (vals.isEmpty()) null else vals.average(),
             durationS = if (t0 != null && t1 != null && t1 > t0) (t1 - t0) / 1000.0 else null,
-            pointsCount = meta?.measurementsCount ?: samples.size,
+            pointsCount = samples.size,
             samples = samples,
+            // One page only: say so instead of presenting a partial max as the drive's max.
+            truncatedFrom = meta?.measurementsCount?.takeIf { it > samples.size },
         )
     }
 

@@ -162,4 +162,5 @@
         <item quantity="other">%1$d měření</item>
     </plurals>
     <string name="cm_zoom_in_load">přibližte pro načtení</string>
+    <string name="cm_route_partial">Načteno jen prvních %1$d z %2$d měření; minimum, průměr a maximum platí jen pro ně.</string>
 </resources>

@@ -237,7 +237,7 @@ object ZhavaSamples {
         val d = ZhavaRouteDetail(
             id = 51001, name = "Fictional valley drive", description = "Bike, sensor on the handlebar", createdMs = samples.first().timeMs,
             authorNick = "Test Rider", device = "bGeigie", locationName = "Fictional Town", minMicroSvH = vals.min(), maxMicroSvH = vals.max(),
-            avgMicroSvH = vals.average(), durationS = 175.0, pointsCount = samples.size, samples = samples,
+            avgMicroSvH = vals.average(), durationS = 175.0, pointsCount = samples.size, samples = samples, truncatedFrom = 5400,
         )
         return both().copy(selection = Selection.Route(SC, ZhavaRouteSummary(51001, "#51001", null, null, null, "bGeigie", null, null), 51001, Remote.Ready(Loaded(d, NOW, false, false))))
     }
@@ -249,6 +249,9 @@ object ZhavaSamples {
     }
 
     fun legendBoth() = both().copy(panel = Panel.LEGEND)
+
+    /** Safecast just switched on: its first-use sheet. */
+    fun safecastIntro() = state(zhavaLayer(), safecastLayer().copy(showIntro = true))
 
     /** Safecast on but zoomed out: nothing asked yet. */
     fun safecastNeedZoom() = state(zhavaLayer(), LayerState(info = SafecastSourceInfo.INFO, enabled = true, status = DataStatus(), needZoom = true))

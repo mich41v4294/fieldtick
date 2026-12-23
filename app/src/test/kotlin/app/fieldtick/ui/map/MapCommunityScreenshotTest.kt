@@ -86,5 +86,7 @@ class MapCommunityScreenshotTest {
     @Test fun nearMe() = shoot("near_me", ZhavaSamples.nearMeBoth())
     @Test fun legend() = shoot("legend", ZhavaSamples.legendBoth())
     @Test fun legendDark() = shoot("legend_dark", ZhavaSamples.legendBoth(), dark = true)
+    @Test fun layersSheetFull() = shoot("layers_sheet_full", ZhavaSamples.bothLayersSheet(), layersOpen = true, qualifiers = "w411dp-h2400dp-xhdpi")
+    @Test fun safecastIntro() = shoot("safecast_intro", ZhavaSamples.safecastIntro())
     @Test fun needZoom() = shoot("need_zoom", ZhavaSamples.safecastNeedZoom())
 }

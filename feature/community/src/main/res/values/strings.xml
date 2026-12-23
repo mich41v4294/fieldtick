@@ -150,4 +150,5 @@
         <item quantity="other">%1$d readings</item>
     </plurals>
     <string name="cm_zoom_in_load">zoom in to load</string>
+    <string name="cm_route_partial">Only the first %1$d of %2$d readings are loaded; min, average and max cover those.</string>
 </resources>

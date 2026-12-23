@@ -75,6 +75,10 @@ class SafecastJsonTest {
         assertThat(d.samples).hasSize(3)
         assertThat(d.maxMicroSvH!!).isWithin(1e-9).of(2.0)
         assertThat(d.durationS).isEqualTo(60.0)
+        assertThat(d.truncatedFrom).isNull()
+        val partial = SafecastJson.routeDetail(51001, SafecastFixtures.IMPORT_MEASUREMENTS, meta.copy(measurementsCount = 5400))
+        assertThat(partial.truncatedFrom).isEqualTo(5400)
+        assertThat(partial.pointsCount).isEqualTo(3)
         assertThat(d.authorNick).isEqualTo("Test Rider")
         assertThat(d.locationName).isEqualTo("Fictional Town")
         // Without metadata it still draws.

@@ -1635,6 +1635,9 @@ class SurveyEngine(
         expectedShutdown = true
         device.expectShutdown(true)
         val r = runSafe { gated(DetectorCommand.PowerOff(confirm = true)) }
+        // Set here, not only on DeviceUpdate.PoweredOff: the controller stops the survey right after this returns,
+        // which can drop that update (new generation / not running). stopLocked keeps the flag; startLocked resets it.
+        r.onSuccess { _state.update { it.copy(detectorPoweredOff = true) } }
         r.onFailure { e ->
             expectedShutdown = false
             device.expectShutdown(false)

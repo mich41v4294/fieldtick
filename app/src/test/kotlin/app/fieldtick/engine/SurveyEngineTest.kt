@@ -251,6 +251,23 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun powerOffFlagSurvivesAnImmediateStop() = runTest {
+        // SurveyController stops the service as soon as the command returns, possibly before the session's
+        // PoweredOff update arrives: the notice must still be shown.
+        val h = Harness(this)
+        h.start()
+        h.advance(5_000)
+        val off = async { h.engine.powerOffDetector() }
+        while (!off.isCompleted) h.advance(100)
+        assertThat(off.await().isSuccess).isTrue()
+        h.engine.stopSurvey()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+        assertThat(h.state.alarms.of(AlarmKind.CONNECTION)).isNull()
+    }
+
+    @Test
     fun refusedPowerOffDisarmsTheExpectedDisconnect() = runTest {
         val h = Harness(this)
         h.sim.rejectWrites += Vsfr.DEVICE_ON

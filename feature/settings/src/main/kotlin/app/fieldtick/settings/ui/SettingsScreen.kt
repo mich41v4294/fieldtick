@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -45,6 +46,8 @@ import app.fieldtick.settings.logic.Fmt
 /**
  * Top-level settings list. Each row opens a section via [SettingsActions.onNavigate].
  * Pass [onBack] = null when settings is a top-level destination (no back arrow).
+ *
+ * @param onOpenSessions opens the recorded sessions list; the "Sessions" row is shown only when not null.
  */
 @Composable
 fun SettingsScreen(
@@ -52,6 +55,7 @@ fun SettingsScreen(
     actions: SettingsActions,
     modifier: Modifier = Modifier,
     showBack: Boolean = false,
+    onOpenSessions: (() -> Unit)? = null,
 ) {
     val s = state.settings
     val locale = currentLocale()
@@ -117,6 +121,16 @@ fun SettingsScreen(
                 }
             }
             group("data", header = { stringResource(R.string.settings_group_data) }) {
+                if (onOpenSessions != null) row {
+                    val cs = MaterialTheme.colorScheme
+                    NavRow(
+                        shapes = it,
+                        title = stringResource(R.string.settings_sessions_title),
+                        summary = stringResource(R.string.settings_sessions_summary),
+                        onClick = onOpenSessions,
+                        leading = { ShapeIcon(Icons.Outlined.History, MaterialShapes.Cookie7Sided.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
+                    )
+                }
                 row {
                     val sh = s.sharing
                     val summary = (if (sh.privateByDefault) stringResource(R.string.settings_sharing_private) else stringResource(R.string.settings_sharing_shared)) +
@@ -236,10 +250,12 @@ fun SettingsSection(
     state: SettingsUiState,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
+    /** ROOT only: opens the sessions list (see [SettingsScreen]). */
+    onOpenSessions: (() -> Unit)? = null,
 ) {
     ProvideGloveMode(state.settings.display.gloveMode) {
         when (destination) {
-            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier)
+            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenSessions = onOpenSessions)
             SettingsDestination.ALARMS -> AlarmsSettingsScreen(state, actions, modifier)
             SettingsDestination.SOUND -> SoundSettingsScreen(state, actions, modifier)
             SettingsDestination.DISPLAY -> DisplaySettingsScreen(state, actions, modifier)

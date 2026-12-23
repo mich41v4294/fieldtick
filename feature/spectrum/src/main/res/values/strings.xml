@@ -22,6 +22,8 @@
     <string name="sp_status_not_connected">not connected</string>
     <string name="sp_status_paused">paused</string>
     <string name="sp_status_live">live · every %1$d s</string>
+    <string name="sp_status_saved">saved %1$s</string>
+    <string name="sp_status_snapshot">saved snapshot</string>
 
     <!-- Plot card -->
     <string name="sp_low_counts_hint">Few counts yet: smoothing makes the shape easier to read.</string>
@@ -73,6 +75,7 @@
     <!-- Empty spectrum -->
     <string name="sp_empty_title">No spectrum yet</string>
     <string name="sp_empty_reading">Reading the spectrum from your RadiaCode…</string>
+    <string name="sp_empty_snapshot">This saved spectrum has no counts to show.</string>
     <string name="sp_empty_body">Connect your RadiaCode and the spectrum builds up here. Hold it on a sample for a few minutes to get an isotope hint.</string>
     <string name="sp_open_saved">Open saved spectra</string>
 

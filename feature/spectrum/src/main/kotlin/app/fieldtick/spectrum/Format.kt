@@ -3,6 +3,7 @@ package app.fieldtick.spectrum
 import androidx.annotation.StringRes
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
+import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -10,10 +11,27 @@ import java.util.TimeZone
 import kotlin.math.roundToLong
 
 /**
- * Display formatting (Locale-independent digits). The English texts here back unit tests and non-UI uses;
- * composables use the string resources ([hintTitleRes], [confidenceRes]) so the UI follows the app language.
+ * Display formatting. Numbers are built with `Locale.ROOT` digits; text labels then pass through [decimal] so
+ * Czech/Slovak show a decimal comma (plot-canvas labels stay ROOT). The English texts here back unit tests and
+ * non-UI uses; composables use the string resources ([hintTitleRes], [confidenceRes]) so the UI follows the app
+ * language.
  */
 internal object Fmt {
+    /**
+     * Replaces the decimal point of ROOT-formatted numbers in [text] (a '.' between two digits) with [locale]'s
+     * decimal separator: "12.5 k" → "12,5 k" in cs/sk. Thousands are grouped with [THIN_NBSP], so a comma never
+     * appears as a grouping separator.
+     */
+    fun decimal(text: String, locale: Locale): String {
+        val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        if (sep == '.' || '.' !in text) return text
+        val sb = StringBuilder(text)
+        for (i in 1 until sb.length - 1) {
+            if (sb[i] == '.' && sb[i - 1].isDigit() && sb[i + 1].isDigit()) sb.setCharAt(i, sep)
+        }
+        return sb.toString()
+    }
+
     /** 45 s, 12 min 30 s, 1 h 05 min. */
     fun duration(seconds: Double): String {
         val s = seconds.coerceAtLeast(0.0).roundToLong()

@@ -28,6 +28,12 @@ class SpectrumSeries(
     override fun toString(): String = "SpectrumSeries($id@$version, $label)"
 }
 
+/**
+ * What the screen shows: the connected detector's spectrum (source / auto-refresh / reset / save controls), or a
+ * stored [SNAPSHOT] (read-only: export and share only; the subtitle describes the snapshot).
+ */
+enum class SpectrumMode { LIVE, SNAPSHOT }
+
 /** Which device spectrum is shown. */
 enum class SpectrumSource { ACCUMULATED, SINCE_RESET }
 
@@ -102,7 +108,13 @@ data class SpectrumUiState(
     val busy: Boolean = false,
     /** Pre-filled name in the "Save snapshot" dialog, e.g. "Spectrum 23 Dec 14:05". */
     val defaultSnapshotName: String = "",
+    /** Live device spectrum or a stored snapshot. */
+    val mode: SpectrumMode = SpectrumMode.LIVE,
+    /** [SpectrumMode.SNAPSHOT]: when the snapshot was taken (end of accumulation), epoch ms; null = unknown. */
+    val snapshotWallMs: Long? = null,
 ) {
+    val isSnapshot: Boolean get() = mode == SpectrumMode.SNAPSHOT
+
     /** Effective subtraction: requested and possible. */
     val subtractionAvailable: Boolean
         get() = spectrum != null && background != null && background.data.channels == spectrum.data.channels &&

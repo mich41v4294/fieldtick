@@ -191,11 +191,11 @@ internal fun ClassificationCard(
                         ShareRow(s, comp.share, comp.shareSigma, colors, dimmed = hint.confidence == HintConfidence.LOW)
                     }
                 }
-                val ratioText = hint.windows.uraniumToThorium?.let { stringResource(R.string.sp_window_ratio, String.format(Locale.ROOT, "%.2f", it)) }
+                val ratioText = hint.windows.uraniumToThorium?.let { stringResource(R.string.sp_window_ratio, Fmt.decimal(String.format(Locale.ROOT, "%.2f", it), uiLocale())) }
                 val windowsText = pluralStringResource(R.plurals.sp_windows, hint.windowsUsed, hint.windowsUsed)
                 val details = buildList {
                     ratioText?.let { add(it) }
-                    add("χ²/dof ${String.format(Locale.ROOT, "%.1f", hint.reducedChiSquare)}")
+                    add("χ²/dof ${Fmt.decimal(String.format(Locale.ROOT, "%.1f", hint.reducedChiSquare), uiLocale())}")
                     add(windowsText)
                 }.joinToString("  ·  ")
                 Text(details, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)

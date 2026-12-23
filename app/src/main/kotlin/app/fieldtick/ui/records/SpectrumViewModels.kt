@@ -19,6 +19,7 @@ import app.fieldtick.spectrum.SpectrumAnalysisResult
 import app.fieldtick.spectrum.SpectrumExportFormat
 import app.fieldtick.spectrum.SpectrumListActions
 import app.fieldtick.spectrum.SpectrumListUiState
+import app.fieldtick.spectrum.SpectrumMode
 import app.fieldtick.spectrum.SpectrumSeries
 import app.fieldtick.spectrum.SpectrumSource
 import app.fieldtick.spectrum.SpectrumUiState
@@ -153,13 +154,13 @@ class SpectrumViewModel(
         c?.let { SpectrumSeriesFactory.series("cmp", it, it.name.ifBlank { labels.snapshotPrefix }) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private data class Chrome(val live: Boolean, val deviceLabel: String?, val highContrast: Boolean)
+    private data class Chrome(val live: Boolean, val deviceLabel: String?, val highContrast: Boolean, val snapshotWallMs: Long? = null)
 
     private val chrome: Flow<Chrome> = combine(device.state, snapshot, store.settings) { st, snap, settings ->
         if (snapshotId == null) {
             Chrome(isConnected(st), st.device?.let { SpectrumSeriesFactory.deviceLabel(it.model, it.serial) }, settings.display.sunlightMode)
         } else {
-            Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode)
+            Chrome(false, snap?.let { SpectrumSeriesFactory.deviceLabel(it.deviceModel, it.deviceSerial) }, settings.display.sunlightMode, snap?.endWallMs)
         }
     }
 
@@ -191,8 +192,16 @@ class SpectrumViewModel(
             highContrast = c.highContrast,
             busy = b,
             defaultSnapshotName = SpectrumSeriesFactory.defaultName(labels, clock(), zone),
+            mode = if (snapshotId == null) SpectrumMode.LIVE else SpectrumMode.SNAPSHOT,
+            snapshotWallMs = c.snapshotWallMs,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SpectrumUiState(source = prefs.spectrum.value.source, view = prefs.spectrum.value.view))
+    }.stateIn(
+        viewModelScope, SharingStarted.Eagerly,
+        SpectrumUiState(
+            source = prefs.spectrum.value.source, view = prefs.spectrum.value.view,
+            mode = if (snapshotId == null) SpectrumMode.LIVE else SpectrumMode.SNAPSHOT,
+        ),
+    )
 
     init {
         if (snapshotId != null) {

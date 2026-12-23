@@ -65,6 +65,19 @@ class SettingsBehaviourTest {
         assertThat(r.events).containsExactly("nav:ALARMS", "nav:DEVICE").inOrder()
     }
 
+    @Test fun sessionsRowOnlyWithCallbackAndOpensSessions() {
+        var opened = 0
+        rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, Recorder(), onOpenSessions = { opened++ }) } }
+        scrollTo("Sessions")
+        rule.onNodeWithText("Sessions").performClick()
+        assertThat(opened).isEqualTo(1)
+    }
+
+    @Test fun noSessionsRowWithoutCallback() {
+        rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, Recorder()) } }
+        rule.onNodeWithText("Sessions").assertDoesNotExist()
+    }
+
     @Test fun displayChoiceAndSwitch() {
         val r = Recorder()
         rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(Samples.settings, r) } }

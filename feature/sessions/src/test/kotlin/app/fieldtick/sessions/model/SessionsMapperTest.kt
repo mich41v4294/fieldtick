@@ -41,6 +41,19 @@ class SessionsMapperTest {
         deviceModel = "RC-103", deviceSerial = "RC-103-1", cpsPerMicroSvH = k, settled = true, score = score,
     )
 
+    @Test fun rockBackgroundKnownComesFromTheStoredFlag() {
+        // Stored flag says "no background" even though a background rate is present: no ratio, ranked as unknown.
+        val unknown = SessionsMapper.rock(rock(77.0, 154.0, 7.7, 11.0).copy(backgroundKnown = false))
+        assertThat(unknown.backgroundKnown).isFalse()
+        assertThat(unknown.ratio).isNull()
+        assertThat(unknown.ratioSigma).isNull()
+        // Known background: ratio and its σ are shown.
+        val known = SessionsMapper.rock(rock(77.0, 154.0, 7.7, 11.0).copy(backgroundKnown = true))
+        assertThat(known.backgroundKnown).isTrue()
+        assertThat(known.ratio).isWithin(1e-9).of(15.0)
+        assertThat(known.ratioSigma).isNotNull()
+    }
+
     @Test fun rockIsNormalisedBySensitivity() {
         val rc110 = SessionsMapper.rock(rock(77.0, 154.0, 7.7, 11.0))
         val rc103 = SessionsMapper.rock(rock(30.0, 60.0, 3.0, 4.3))

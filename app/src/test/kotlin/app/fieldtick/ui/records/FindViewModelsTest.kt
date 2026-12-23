@@ -195,7 +195,7 @@ class FindViewModelsTest : RecordsTestBase() {
     @Test fun rockWithoutBackgroundShowsGrossNotZero() = test {
         val f = store.addFind(find(null))
         // What the engine stores when no background is known.
-        store.addRock(rock(f, 0.0).copy(backgroundCps = 0.0, ratio = 0.0, netCps = 310.0, grossCps = 310.0, contactMicroSvH = 4.2))
+        store.addRock(rock(f, 0.0).copy(backgroundCps = 0.0, ratio = 0.0, netCps = 310.0, grossCps = 310.0, contactMicroSvH = 4.2, backgroundKnown = false))
         val vm = track(detail(f)).also { track(it, it.state) }
         advanceUntilIdle()
         val r = vm.state.value.find!!.rock!!

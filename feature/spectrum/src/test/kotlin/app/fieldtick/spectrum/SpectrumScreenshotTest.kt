@@ -186,4 +186,24 @@ class SpectrumScreenshotTest {
     fun p_save_dialog_light() {
         shot("p_save_dialog_light", TestTheme.LIGHT) { SaveSnapshotDialog("Spectrum 23 Dec 14:05", {}, { _, _ -> }) }
     }
+
+    // ---- Saved snapshot (read-only: back icon, "saved …" subtitle, export only) ----------------------
+
+    @Test
+    @Config(qualifiers = "w412dp-h1500dp-xhdpi")
+    fun u_snapshot_light() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
+        val s = series("snap", SyntheticSpectra.monazite(), "Monazite pebble, Písek")
+        val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000, deviceLabel = "RC-110 · RC-110-001234")
+        shot("u_snapshot_light", TestTheme.LIGHT) { SpectrumScreen(st, SpectrumActions.None, onBack = {}) }
+    }
+
+    @Test
+    @Config(qualifiers = "cs-w360dp-h1600dp-xhdpi")
+    fun v_snapshot_dark_cs_360() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
+        val s = series("snap", SyntheticSpectra.uraninite(), "Uraninit, Jáchymov")
+        val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000)
+        shot("v_snapshot_dark_cs_360", TestTheme.DARK) { SpectrumScreen(st, SpectrumActions.None, onBack = {}) }
+    }
 }

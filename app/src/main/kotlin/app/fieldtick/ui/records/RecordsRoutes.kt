@@ -285,9 +285,8 @@ fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () 
         vm.setVisible(true)
         onStopOrDispose { vm.setVisible(false) }
     }
-    // SpectrumScreen has no navigation icon: system back still works.
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
-    RecordsHost(deps, snackbar) { SpectrumScreen(state, actions) }
+    RecordsHost(deps, snackbar) { SpectrumScreen(state, actions, onBack = onBack) }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = { onBack?.invoke() })
 }
 

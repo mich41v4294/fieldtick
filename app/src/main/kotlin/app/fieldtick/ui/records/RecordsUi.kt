@@ -36,16 +36,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.data.storage.FileStore
-import app.fieldtick.model.AppSettings
 import app.fieldtick.sessions.photo.DecodingPhotoLoader
 import app.fieldtick.sessions.photo.LocalPhotoLoader
 import app.fieldtick.sessions.photo.PhotoLoader
-import app.fieldtick.sessions.ui.theme.LocalSunlightMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -103,8 +100,8 @@ internal fun rememberRecordsDeps(): RecordsDeps {
 }
 
 /**
- * Hosts a records screen: provides the photo loader and the sunlight flag the feature screens read,
- * and overlays a snackbar host (the feature screens keep theirs private).
+ * Hosts a records screen: provides the photo loader the feature screens read (the sunlight flag comes from
+ * `FieldTickTheme`), and overlays a snackbar host (the feature screens keep theirs private).
  */
 @Composable
 internal fun RecordsHost(
@@ -112,11 +109,7 @@ internal fun RecordsHost(
     snackbar: SnackbarHostState,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
-    CompositionLocalProvider(
-        LocalPhotoLoader provides deps.photoLoader,
-        LocalSunlightMode provides settings.display.sunlightMode,
-    ) {
+    CompositionLocalProvider(LocalPhotoLoader provides deps.photoLoader) {
         Box(Modifier.fillMaxSize()) {
             content()
             SnackbarHost(

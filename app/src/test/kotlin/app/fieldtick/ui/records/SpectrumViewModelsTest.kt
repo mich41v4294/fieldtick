@@ -4,6 +4,7 @@ import app.fieldtick.R
 import app.fieldtick.export.SpectrumXmlReader
 import app.fieldtick.spectrum.SpectrumAnalysis
 import app.fieldtick.spectrum.SpectrumExportFormat
+import app.fieldtick.spectrum.SpectrumMode
 import app.fieldtick.spectrum.SpectrumSource
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +42,8 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         assertThat(device.reads).isEqualTo(1)
         var s = vm.state.value
         assertThat(s.live).isTrue()
+        assertThat(s.mode).isEqualTo(SpectrumMode.LIVE)
+        assertThat(s.snapshotWallMs).isNull()
         assertThat(s.deviceLabel).isEqualTo("RC-110 · RC-110-000123")
         assertThat(s.spectrum!!.version).isEqualTo(1)
         assertThat(s.analysis!!.basedOnVersion).isEqualTo(1)
@@ -159,6 +162,8 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         settle()
         val s = vmRock.state.value
         assertThat(s.live).isFalse()
+        assertThat(s.mode).isEqualTo(SpectrumMode.SNAPSHOT)
+        assertThat(s.snapshotWallMs).isEqualTo(T0 + 600_000)
         assertThat(s.spectrum!!.label).isEqualTo("Monazite")
         assertThat(s.background!!.id).isEqualTo("bg-$bg")
         assertThat(s.analysis).isNotNull()

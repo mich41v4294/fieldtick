@@ -1,0 +1,146 @@
+package app.fieldtick.map
+
+import app.fieldtick.model.MapStyle
+
+/**
+ * Tile providers and the terms that govern them. Every network URL the map loads is listed here,
+ * so a policy review only has to read this file.
+ *
+ * Research summary (2026-12-23):
+ * - OpenFreeMap (https://openfreemap.org/, https://openfreemap.org/quick_start/): free, no key, no
+ *   registration, commercial use OK. **Offline downloads allowed up to 3,000 tiles and 50 MB per
+ *   user-started download**, ≤ 4 parallel requests (or MapLibre Native's default), unique
+ *   User-Agent, attribution required.
+ * - AWS Terrain Tiles / Mapzen terrarium (https://registry.opendata.aws/terrain-tiles/): open data on
+ *   S3, no key, no stated limits; attribution per
+ *   https://github.com/tilezen/joerd/blob/master/docs/attribution.md (EU-DEM/Copernicus, SRTM…).
+ * - ČÚZK ortofoto (CZ): open data under CC BY 4.0 (ČÚZK spatial-data terms); network services free
+ *   for commercial and non-commercial use "if the scope of use does not harm the provider"
+ *   (Podmínky poskytování síťových služeb ČÚZK v1.0, 2016). Attribution "ČÚZK – on-line" / "© ČÚZK".
+ * - GKÚ Bratislava / ÚGKK SR ortofotomozaika (SK): WMS AccessConstraints = CC BY 4.0, Fees = none.
+ * - NOT used: tile.openstreetmap.org (OSMF tile policy forbids offline/prefetch: "Offline use is not
+ *   permitted"), OpenTopoMap (bulk downloads only tolerated "if the server is not overloaded";
+ *   no offline permission), Mapy.com (API key, own terms; could be an optional online layer later).
+ */
+enum class TileProvider(
+    val displayName: String,
+    /** Hard cap on tiles from this provider per user-started offline download (null = none). */
+    val maxTilesPerDownload: Int?,
+    /** Hard cap on bytes from this provider per download (null = none). */
+    val maxBytesPerDownload: Long?,
+    /** Rough average tile size for estimates. */
+    val avgTileBytes: Long,
+) {
+    /** Policy: ≤ 3,000 tiles and ≤ 50 MB per download. */
+    OPENFREEMAP("OpenFreeMap", 3_000, 50L * 1024 * 1024, 22_000),
+
+    /** No stated limit; capped by region size anyway. */
+    AWS_TERRAIN("AWS Terrain Tiles", null, null, 95_000),
+
+    /** No stated limit; self-imposed courtesy cap so we never "harm the provider". */
+    CUZK("ČÚZK", 3_000, null, 28_000),
+
+    /** No stated limit; self-imposed courtesy cap. */
+    GKU_SK("GKÚ Bratislava", 3_000, null, 20_000),
+}
+
+enum class TileSourceType { VECTOR, RASTER, RASTER_DEM }
+
+/** A tiled source inside a style, as far as offline sizing is concerned. */
+data class TileSourceSpec(
+    val id: String,
+    val provider: TileProvider,
+    val type: TileSourceType,
+    /** Tile size declared in the style (MapLibre's offline cover depends on it). */
+    val tileSize: Int,
+    val minZoom: Int,
+    val maxZoom: Int,
+    /** Data coverage; tiles outside are never requested (the proxy answers 404 locally). */
+    val coverage: GeoBounds? = null,
+)
+
+data class Attribution(val text: String, val url: String)
+
+/**
+ * A concrete base map. [MapStyle] (user setting) maps onto these via [BaseMap.forStyle].
+ * [styleUrl] is a stable virtual URL served by [MapProxy] (see that class for why).
+ */
+enum class BaseMap(
+    val mapStyle: MapStyle,
+    val styleId: String,
+    val title: String,
+    val description: String,
+    val offlineAllowed: Boolean,
+    /** Shown in the offline screen; explains limits or why offline is unavailable. */
+    val offlineNote: String,
+    val sources: List<TileSourceSpec>,
+    val attributions: List<Attribution>,
+    /** Highest zoom worth downloading (beyond it MapLibre over-zooms the last level). */
+    val maxUsefulZoom: Int,
+) {
+    TOPO(
+        mapStyle = MapStyle.TOPO,
+        styleId = "topo",
+        title = "Outdoor topo",
+        description = "OpenFreeMap Liberty with hill shading (paths, forests, streams, relief).",
+        offlineAllowed = true,
+        offlineNote = "OpenFreeMap allows offline areas of up to 3,000 tiles / 50 MB per download. " +
+            "For a bigger area, download several smaller areas.",
+        sources = listOf(
+            TileSourceSpec("openmaptiles", TileProvider.OPENFREEMAP, TileSourceType.VECTOR, 512, 0, 14),
+            TileSourceSpec("ne2_shaded", TileProvider.OPENFREEMAP, TileSourceType.RASTER, 256, 0, 6),
+            TileSourceSpec(StyleComposer.DEM_SOURCE_ID, TileProvider.AWS_TERRAIN, TileSourceType.RASTER_DEM, 256, 0, StyleComposer.DEM_MAX_ZOOM),
+        ),
+        attributions = listOf(OFM, OMT, OSM, TERRAIN),
+        maxUsefulZoom = 16,
+    ),
+    STANDARD(
+        mapStyle = MapStyle.OSM_STANDARD,
+        styleId = "standard",
+        title = "Standard",
+        description = "OpenFreeMap Bright, an OSM-like general map. (tile.openstreetmap.org is not used: " +
+            "its policy forbids offline downloads.)",
+        offlineAllowed = true,
+        offlineNote = "OpenFreeMap allows offline areas of up to 3,000 tiles / 50 MB per download.",
+        sources = listOf(
+            TileSourceSpec("openmaptiles", TileProvider.OPENFREEMAP, TileSourceType.VECTOR, 512, 0, 14),
+            TileSourceSpec("ne2_shaded", TileProvider.OPENFREEMAP, TileSourceType.RASTER, 256, 0, 6),
+        ),
+        attributions = listOf(OFM, OMT, OSM),
+        maxUsefulZoom = 16,
+    ),
+    SATELLITE(
+        mapStyle = MapStyle.SATELLITE,
+        styleId = "satellite",
+        title = "Aerial (CZ + SK)",
+        description = "National orthophoto: ČÚZK for Czechia, GKÚ/ÚGKK for Slovakia (CC BY 4.0). " +
+            "No imagery outside CZ/SK.",
+        offlineAllowed = true,
+        offlineNote = "Open data (CC BY 4.0). Downloads are capped at 3,000 tiles per country per download " +
+            "to stay gentle on the national servers. Aerial tiles are large; prefer small areas.",
+        sources = listOf(
+            TileSourceSpec(StyleComposer.CZ_SOURCE_ID, TileProvider.CUZK, TileSourceType.RASTER, 256, 7, 20, StyleComposer.CZ_COVERAGE),
+            TileSourceSpec(StyleComposer.SK_SOURCE_ID, TileProvider.GKU_SK, TileSourceType.RASTER, 256, 7, 19, StyleComposer.SK_COVERAGE),
+        ),
+        attributions = listOf(CUZK_ATTR, GKU_ATTR),
+        maxUsefulZoom = 18,
+    ),
+    ;
+
+    val styleUrl: String get() = MapProxy.styleUrl(styleId)
+
+    companion object {
+        fun forStyle(style: MapStyle): BaseMap = entries.first { it.mapStyle == style }
+        fun byStyleId(id: String): BaseMap? = entries.firstOrNull { it.styleId == id }
+    }
+}
+
+private val OFM = Attribution("OpenFreeMap", "https://openfreemap.org")
+private val OMT = Attribution("© OpenMapTiles", "https://www.openmaptiles.org/")
+private val OSM = Attribution("© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright")
+private val TERRAIN = Attribution(
+    "Relief: Mapzen Terrain Tiles (EU-DEM © Copernicus, SRTM © USGS)",
+    "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+)
+private val CUZK_ATTR = Attribution("Ortofoto © ČÚZK – on-line (CC BY 4.0)", "https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb.aspx")
+private val GKU_ATTR = Attribution("Ortofotomozaika © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)", "https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic")

@@ -1,0 +1,390 @@
+package app.fieldtick.map.ui
+
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.RectF
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.fieldtick.map.BaseMap
+import app.fieldtick.map.DetectorLastKnown
+import app.fieldtick.map.DoseColorScale
+import app.fieldtick.map.FieldTickMaps
+import app.fieldtick.map.GeoBounds
+import app.fieldtick.map.GeoMath
+import app.fieldtick.map.HeatCell
+import app.fieldtick.map.LatLon
+import app.fieldtick.map.MapFind
+import app.fieldtick.map.MapOrientation
+import app.fieldtick.map.MapPosition
+import app.fieldtick.map.MapTrackPoint
+import app.fieldtick.map.MapViewport
+import app.fieldtick.map.OverlayGeoJson
+import app.fieldtick.map.TrackLineBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import kotlin.math.abs
+
+/**
+ * The survey map: base map + heat grid + dose-coloured track + finds + position + "where the
+ * detector was last heard" + optional guide line to a navigation target, with glove-sized controls
+ * and always-visible attribution.
+ *
+ * All state is hoisted: the caller owns follow / orientation flags and receives callbacks.
+ * Designed for ~1 Hz updates with sessions of 30 k+ points: the track is rendered incrementally
+ * ([TrackLineBuilder]); heavy GeoJSON is built off the main thread and pushed with `setGeoJson`
+ * (layers are created once per style).
+ *
+ * @param heatCells e.g. from [rememberHeatCells].
+ * @param colorScale keep it stable between ticks (e.g. `remember(background, alarmConfig)`, with the
+ *   background quantised to the captured value): any change re-colours and re-sends the whole track.
+ * @param onLongPress long-press on the map (add a find here). Haptic feedback is played.
+ * @param onViewportChange camera idle; use it for "download visible area".
+ */
+@Composable
+fun SurveyMap(
+    baseMap: BaseMap,
+    track: List<MapTrackPoint>,
+    heatCells: List<HeatCell>,
+    finds: List<MapFind>,
+    position: MapPosition?,
+    modifier: Modifier = Modifier,
+    selectedFindId: String? = null,
+    detectorLastKnown: DetectorLastKnown? = null,
+    navigationTarget: LatLon? = null,
+    colorScale: DoseColorScale = DoseColorScale(),
+    showTrack: Boolean = true,
+    showHeat: Boolean = true,
+    followPosition: Boolean = true,
+    onFollowPositionChange: (Boolean) -> Unit = {},
+    orientation: MapOrientation = MapOrientation.NORTH_UP,
+    onOrientationChange: (MapOrientation) -> Unit = {},
+    onLongPress: (LatLon) -> Unit = {},
+    onFindClick: (String) -> Unit = {},
+    onDetectorClick: () -> Unit = {},
+    onViewportChange: (MapViewport) -> Unit = {},
+    controller: SurveyMapController = rememberSurveyMapController(),
+    gloveMode: Boolean = false,
+    initialCenter: LatLon? = null,
+    initialZoom: Double = 16.0,
+    showControls: Boolean = true,
+) {
+    Box(modifier) {
+        if (LocalInspectionMode.current) {
+            SchematicMap(track, heatCells, finds, position, selectedFindId, detectorLastKnown, colorScale, Modifier.fillMaxSize())
+        } else {
+            MapLibreSurface(
+                baseMap, track, heatCells, finds, position, selectedFindId, detectorLastKnown, navigationTarget, colorScale,
+                showTrack, showHeat, followPosition, onFollowPositionChange, orientation, onLongPress, onFindClick,
+                onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom,
+            )
+        }
+        if (showControls) {
+            MapControls(
+                controller = controller,
+                followPosition = followPosition,
+                hasPosition = position != null,
+                onFollowPositionChange = onFollowPositionChange,
+                orientation = orientation,
+                onOrientationChange = onOrientationChange,
+                gloveMode = gloveMode,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            )
+        }
+        AttributionBar(baseMap, Modifier.align(Alignment.BottomStart).padding(8.dp))
+    }
+}
+
+/** Default view when nothing is known yet: the centre of Czechia + Slovakia. */
+private val DEFAULT_CENTER = LatLon(49.3, 17.0)
+private const val DEFAULT_ZOOM = 6.5
+
+private class MapHolder {
+    var map: MapLibreMap? = null
+    val overlays = MapOverlays()
+    var styleUrl: String? = null
+    var lastOrientation: MapOrientation? = null
+    var lastFollow: Boolean? = null
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private val overlayWorker = Dispatchers.Default.limitedParallelism(1)
+
+@Composable
+private fun MapLibreSurface(
+    baseMap: BaseMap,
+    track: List<MapTrackPoint>,
+    heatCells: List<HeatCell>,
+    finds: List<MapFind>,
+    position: MapPosition?,
+    selectedFindId: String?,
+    detector: DetectorLastKnown?,
+    navigationTarget: LatLon?,
+    colorScale: DoseColorScale,
+    showTrack: Boolean,
+    showHeat: Boolean,
+    followPosition: Boolean,
+    onFollowPositionChange: (Boolean) -> Unit,
+    orientation: MapOrientation,
+    onLongPress: (LatLon) -> Unit,
+    onFindClick: (String) -> Unit,
+    onDetectorClick: () -> Unit,
+    onViewportChange: (MapViewport) -> Unit,
+    controller: SurveyMapController,
+    initialCenter: LatLon?,
+    initialZoom: Double,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    val haptics = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val engineError = remember { runCatching { FieldTickMaps.ensure(context) }.exceptionOrNull() }
+    if (engineError != null) {
+        // Map engine unavailable (should not happen on supported phones): degrade gracefully.
+        SchematicMap(track, heatCells, finds, position, selectedFindId, detector, colorScale, Modifier.fillMaxSize(), note = "Map engine unavailable: ${engineError.message}")
+        return
+    }
+
+
+    val follow by rememberUpdatedState(followPosition)
+    val onFollowChange by rememberUpdatedState(onFollowPositionChange)
+    val longPress by rememberUpdatedState(onLongPress)
+    val findClick by rememberUpdatedState(onFindClick)
+    val detectorClick by rememberUpdatedState(onDetectorClick)
+    val viewportChange by rememberUpdatedState(onViewportChange)
+    val ctrl by rememberUpdatedState(controller)
+
+    val mapView = remember(context, lifecycleOwner) {
+        val start = initialCenter?.takeIf { it.isValid }
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .logoEnabled(false)
+            .attributionEnabled(false) // our own, always-visible AttributionBar
+            .compassEnabled(false) // our own compass/orientation button
+            .tiltGesturesEnabled(false)
+            .camera(
+                CameraPosition.Builder()
+                    .target(LatLng((start ?: DEFAULT_CENTER).lat, (start ?: DEFAULT_CENTER).lon))
+                    .zoom(if (start != null) initialZoom else DEFAULT_ZOOM)
+                    .build(),
+            )
+        MapView(context, options).apply { onCreate(null) }
+    }
+    MapViewLifecycle(mapView, lifecycleOwner.lifecycle, context)
+    // Everything below is per-MapView: a new MapView starts with fresh overlays and builders.
+    val holder = remember(mapView) { MapHolder() }
+    var mapReady by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
+    val trackBuilder = remember(mapView) { TrackLineBuilder() }
+
+    DisposableEffect(mapView) {
+        mapView.getMapAsync { map ->
+            holder.map = map
+            map.uiSettings.isRotateGesturesEnabled = true
+            map.setMaxZoomPreference(20.0)
+            map.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && follow) onFollowChange(false)
+            }
+            map.addOnCameraMoveListener {
+                val cp = map.cameraPosition
+                ctrl.bearingDeg = cp.bearing
+                ctrl.zoom = cp.zoom
+            }
+            map.addOnCameraIdleListener {
+                ctrl.targetZoom = null
+                val cp = map.cameraPosition
+                ctrl.bearingDeg = cp.bearing
+                ctrl.zoom = cp.zoom
+                val vr = map.projection.visibleRegion.latLngBounds
+                val target = cp.target ?: return@addOnCameraIdleListener
+                val vp = MapViewport(
+                    GeoBounds(vr.latitudeSouth, vr.longitudeWest, vr.latitudeNorth, vr.longitudeEast),
+                    cp.zoom, LatLon(target.latitude, target.longitude), cp.bearing,
+                )
+                ctrl.viewport = vp
+                viewportChange(vp)
+            }
+            map.addOnMapClickListener { latLng ->
+                val pt = map.projection.toScreenLocation(latLng)
+                val r = 24f * density
+                val hits = map.queryRenderedFeatures(RectF(pt.x - r, pt.y - r, pt.x + r, pt.y + r), *MapOverlays.TAPPABLE)
+                val find = hits.firstOrNull { it.hasProperty(OverlayGeoJson.P_ID) }
+                when {
+                    find != null -> { findClick(find.getStringProperty(OverlayGeoJson.P_ID)); true }
+                    hits.any { it.hasProperty(OverlayGeoJson.P_KIND) } -> { detectorClick(); true }
+                    else -> false
+                }
+            }
+            map.addOnMapLongClickListener { latLng ->
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                longPress(LatLon(latLng.latitude, latLng.longitude))
+                true
+            }
+            mapReady = map
+        }
+        onDispose {
+            holder.overlays.detach()
+            holder.map = null
+        }
+    }
+    // Bind whichever controller is current to the map (survives a controller swap).
+    DisposableEffect(controller, mapReady) {
+        val m = mapReady
+        controller.map = m
+        onDispose { if (controller.map === m) controller.map = null }
+    }
+
+    // Base style (and re-style on change). Overlays are re-installed with their last payloads.
+    LaunchedEffect(mapReady, baseMap) {
+        val map = mapReady ?: return@LaunchedEffect
+        if (holder.styleUrl == baseMap.styleUrl) return@LaunchedEffect
+        holder.styleUrl = baseMap.styleUrl
+        holder.overlays.detach()
+        map.setStyle(Style.Builder().fromUri(baseMap.styleUrl)) { style ->
+            if (holder.map == null || holder.styleUrl != baseMap.styleUrl) return@setStyle
+            holder.overlays.install(style, density)
+        }
+    }
+
+    LaunchedEffect(holder, showHeat, showTrack) {
+        holder.overlays.heatVisible = showHeat
+        holder.overlays.trackVisible = showTrack
+    }
+
+    // Track: incremental; heavy work confined to one background thread.
+    LaunchedEffect(holder, track, colorScale) {
+        val (frozen, tail) = withContext(overlayWorker) {
+            trackBuilder.update(track, colorScale)
+            trackBuilder.frozenGeoJson() to trackBuilder.tailGeoJson()
+        }
+        // Always hand both over: if a previous run was cancelled after updating the builder, its
+        // change is applied here. `set` de-duplicates (unchanged = same String instance, O(1)).
+        holder.overlays.set(MapOverlays.Src.TRACK_FROZEN, frozen)
+        holder.overlays.set(MapOverlays.Src.TRACK_TAIL, tail)
+    }
+
+    LaunchedEffect(holder, heatCells, colorScale) {
+        val json = withContext(overlayWorker) { OverlayGeoJson.heatCells(heatCells, colorScale) }
+        holder.overlays.set(MapOverlays.Src.HEAT, json)
+    }
+
+    LaunchedEffect(holder, finds, selectedFindId, colorScale) {
+        holder.overlays.set(MapOverlays.Src.FINDS, OverlayGeoJson.finds(finds, selectedFindId, colorScale))
+    }
+
+    LaunchedEffect(holder, position) {
+        val (acc, pt) = OverlayGeoJson.position(position)
+        holder.overlays.set(MapOverlays.Src.ACCURACY, acc)
+        holder.overlays.set(MapOverlays.Src.POSITION, pt)
+    }
+
+    LaunchedEffect(holder, detector) { holder.overlays.set(MapOverlays.Src.DETECTOR, OverlayGeoJson.detector(detector)) }
+
+    LaunchedEffect(holder, position, navigationTarget) { holder.overlays.set(MapOverlays.Src.GUIDE, OverlayGeoJson.guide(position, navigationTarget)) }
+
+    // Camera: follow the position, keep heading-up when asked.
+    LaunchedEffect(mapReady, position, followPosition, orientation) {
+        val map = mapReady ?: return@LaunchedEffect
+        val cur = map.cameraPosition
+        val heading = position?.headingDeg?.toDouble()?.takeIf { it.isFinite() }
+        val orientationChanged = holder.lastOrientation != orientation
+        holder.lastOrientation = orientation
+        val followJustEnabled = followPosition && holder.lastFollow != true
+        holder.lastFollow = followPosition
+        val bearing = when (orientation) {
+            // North-up: snap to north while following or right after switching; otherwise respect
+            // a manual rotation gesture.
+            MapOrientation.NORTH_UP -> if (followPosition || orientationChanged) 0.0 else cur.bearing
+            MapOrientation.HEADING_UP -> heading ?: cur.bearing
+        }
+        val target = position?.takeIf { followPosition && LatLon(it.lat, it.lon).isValid }
+        val moveTarget = target != null && GeoMath.distanceMeters(cur.target?.latitude ?: 0.0, cur.target?.longitude ?: 0.0, target.lat, target.lon) > 0.3
+        val rotate = abs(GeoMath.relativeDeg(bearing, cur.bearing)) > 2.0
+        if (!moveTarget && !rotate) return@LaunchedEffect
+        // Keep the zoom the user chose (including a button zoom still animating); only when
+        // follow is switched on from far out do we jump in to a walking-scale zoom.
+        val zoom = when {
+            followJustEnabled && target != null && cur.zoom < 14.0 -> 16.0
+            else -> controller.targetZoom ?: cur.zoom
+        }
+        val b = CameraPosition.Builder().bearing(bearing).zoom(zoom)
+        if (target != null) b.target(LatLng(target.lat, target.lon)) else cur.target?.let { b.target(it) }
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(b.build()), 600)
+    }
+
+    // A freshly created MapView must be (re)attached: key the AndroidView on it.
+    key(mapView) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** Forwards lifecycle events to the MapView exactly once each; destroys it on dispose. */
+@Composable
+private fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: Context) {
+    DisposableEffect(mapView, lifecycle) {
+        var started = false
+        var resumed = false
+        var destroyed = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (destroyed) return@LifecycleEventObserver
+            when (event) {
+                Lifecycle.Event.ON_START -> if (!started) { mapView.onStart(); started = true }
+                Lifecycle.Event.ON_RESUME -> if (!resumed) { mapView.onResume(); resumed = true }
+                Lifecycle.Event.ON_PAUSE -> if (resumed) { mapView.onPause(); resumed = false }
+                Lifecycle.Event.ON_STOP -> if (started) { mapView.onStop(); started = false }
+                else -> Unit
+            }
+        }
+        val memory = object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {
+                @Suppress("DEPRECATION")
+                if (!destroyed && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) mapView.onLowMemory()
+            }
+
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() {
+                if (!destroyed) mapView.onLowMemory()
+            }
+        }
+        lifecycle.addObserver(observer) // replays ON_START/ON_RESUME up to the current state
+        context.registerComponentCallbacks(memory)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            context.unregisterComponentCallbacks(memory)
+            if (resumed) mapView.onPause()
+            if (started) mapView.onStop()
+            destroyed = true
+            mapView.onDestroy()
+        }
+    }
+}

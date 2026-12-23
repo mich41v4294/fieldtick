@@ -1,0 +1,104 @@
+package app.fieldtick.map
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+
+class OfflinePlannerTest {
+    private val small = GeoBounds(50.0, 14.0, 50.01, 14.02)
+    private val jachymov = GeoBounds(50.35, 12.88, 50.395, 12.95)
+
+    @Test
+    fun `tile count matches MapLibre util tileCount (hand computed)`() {
+        assertThat((10..15).map { OfflinePlanner.tileCount(small, it) }).containsExactly(1L, 1L, 2L, 4L, 4L, 9L).inOrder()
+        assertThat(OfflinePlanner.tileCount(small, 0)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `covering zoom floors for vector and rounds for 256px raster`() {
+        val vec = TileSourceSpec("v", TileProvider.OPENFREEMAP, TileSourceType.VECTOR, 512, 0, 14)
+        val ras = TileSourceSpec("r", TileProvider.CUZK, TileSourceType.RASTER, 256, 7, 20)
+        assertThat(OfflinePlanner.coveringZoomLevel(12.7, vec)).isEqualTo(12)
+        assertThat(OfflinePlanner.coveringZoomLevel(12.0, ras)).isEqualTo(13)
+        assertThat(OfflinePlanner.coveringZoomLevel(12.4, ras)).isEqualTo(13)
+        assertThat(OfflinePlanner.coveringRange(vec, 9.0, 16.0)).isEqualTo(9..14)
+        assertThat(OfflinePlanner.coveringRange(ras, 3.0, 5.0)).isNull() // below source min zoom
+        assertThat(OfflinePlanner.coveringRange(ras, 5.0, 18.0)).isEqualTo(7..19)
+    }
+
+    @Test
+    fun `topo estimate counts vector, natural earth and DEM separately`() {
+        val e = OfflinePlanner.estimate(OfflineRequest("j", BaseMap.TOPO, jachymov, 9, 16))
+        val ofm = e.perProvider.single { it.provider == TileProvider.OPENFREEMAP }
+        val dem = e.perProvider.single { it.provider == TileProvider.AWS_TERRAIN }
+        assertThat(ofm.tiles).isEqualTo(25L) // z9..14 vector; ne2 (≤ z6) not needed at z ≥ 9
+        assertThat(dem.tiles).isEqualTo(4L) // raster-dem 256 px: z10..12
+        assertThat(e.allowed).isTrue()
+        // Guard = OpenFreeMap cap + DEM estimate (no extra headroom the OFM part could borrow).
+        assertThat(e.byteGuard).isEqualTo(50L * 1024 * 1024 + dem.bytes)
+        assertThat(OfflinePlanner.estimate(OfflineRequest("s", BaseMap.SATELLITE, jachymov, 12, 14)).byteGuard).isNull()
+    }
+
+    @Test
+    fun `natural earth raster is included at low zooms`() {
+        val e = OfflinePlanner.estimate(OfflineRequest("x", BaseMap.STANDARD, jachymov, 3, 5))
+        // vector z3..5 (3 tiles) + ne2 raster z4..6 (3 tiles)
+        assertThat(e.perProvider.single().tiles).isEqualTo(6L)
+    }
+
+    @Test
+    fun `openfreemap limit blocks oversized downloads with advice`() {
+        val big = GeoBounds(49.0, 12.0, 51.0, 18.0)
+        val e = OfflinePlanner.estimate(OfflineRequest("cz", BaseMap.TOPO, big, 9, 16))
+        assertThat(e.allowed).isFalse()
+        assertThat(e.blockedReason).contains("3000")
+    }
+
+    @Test
+    fun `byte limit is enforced too`() {
+        // 2,752 vector tiles: under 3,000 tiles but over 50 MB at the 22 kB estimate.
+        val b = GeoBounds(49.7, 13.8, 50.3, 15.2)
+        val e = OfflinePlanner.estimate(OfflineRequest("b", BaseMap.STANDARD, b, 14, 14))
+        assertThat(e.tiles).isLessThan(3000L)
+        assertThat(e.tiles * TileProvider.OPENFREEMAP.avgTileBytes).isGreaterThan(50L * 1024 * 1024)
+        assertThat(e.allowed).isFalse()
+        assertThat(e.blockedReason).contains("MB")
+    }
+
+    @Test
+    fun `satellite only counts the country that covers the area`() {
+        val e = OfflinePlanner.estimate(OfflineRequest("a", BaseMap.SATELLITE, jachymov, 12, 17))
+        assertThat(e.perProvider.map { it.provider }).containsExactly(TileProvider.CUZK)
+        val sk = GeoBounds(48.70, 21.20, 48.75, 21.30) // Košice
+        val e2 = OfflinePlanner.estimate(OfflineRequest("k", BaseMap.SATELLITE, sk, 12, 16))
+        assertThat(e2.perProvider.map { it.provider }).containsExactly(TileProvider.GKU_SK)
+        val vienna = GeoBounds(48.18, 16.30, 48.24, 16.42)
+        assertThat(OfflinePlanner.estimate(OfflineRequest("w", BaseMap.SATELLITE, vienna, 12, 16)).blockedReason)
+            .contains("No map data")
+    }
+
+    @Test
+    fun `invalid requests are blocked`() {
+        assertThat(OfflinePlanner.estimate(OfflineRequest("", BaseMap.TOPO, small, 10, 9)).allowed).isFalse()
+        assertThat(OfflinePlanner.estimate(OfflineRequest("", BaseMap.TOPO, GeoBounds(51.0, 14.0, 50.0, 15.0), 9, 12)).allowed).isFalse()
+        assertThat(OfflinePlanner.estimate(OfflineRequest("", BaseMap.TOPO, small, 9, 22)).allowed).isFalse()
+    }
+
+    @Test
+    fun `suggested max zoom fits the limit`() {
+        val area = GeoBounds(50.30, 12.80, 50.45, 13.05)
+        val z = OfflinePlanner.suggestMaxZoom(BaseMap.SATELLITE, area, 10)!!
+        assertThat(OfflinePlanner.estimate(OfflineRequest("", BaseMap.SATELLITE, area, 10, z)).allowed).isTrue()
+        if (z < BaseMap.SATELLITE.maxUsefulZoom) {
+            assertThat(OfflinePlanner.estimate(OfflineRequest("", BaseMap.SATELLITE, area, 10, z + 1)).allowed).isFalse()
+        }
+        assertThat(OfflinePlanner.suggestMaxZoom(BaseMap.TOPO, jachymov, 9)).isEqualTo(BaseMap.TOPO.maxUsefulZoom)
+    }
+
+    @Test
+    fun `bytes formatting`() {
+        assertThat(OfflinePlanner.formatBytes(512)).isEqualTo("512 B")
+        assertThat(OfflinePlanner.formatBytes(2048)).isEqualTo("2 kB")
+        assertThat(OfflinePlanner.formatBytes(5L * 1024 * 1024 + 1)).isEqualTo("5.0 MB")
+        assertThat(OfflinePlanner.formatBytes(3L * 1024 * 1024 * 1024)).isEqualTo("3.00 GB")
+    }
+}

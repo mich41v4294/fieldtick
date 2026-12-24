@@ -306,6 +306,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             snackbar = snackbar,
             community = community,
             communityActions = communityActions,
+            onRouteClick = { sourceId, routeId -> cvm.selectRoute(sourceId, routeId) },
             communityCamera = cvm.camera,
             // The entry point is labelled "Žhavá místa nearby": switch that layer on if none is.
             onCommunityFocus = { at -> cvm.showNearAt(at, app.fieldtick.zhava.ZhavaSourceInfo.ID) },
@@ -343,6 +344,7 @@ internal fun MapContent(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     community: CommunityUiState = CommunityUiState(),
     communityActions: CommunityActions = CommunityActions(),
+    onRouteClick: (sourceId: String, routeId: Long) -> Unit = { _, _ -> },
     communityCamera: Flow<CameraRequest> = emptyFlow(),
     onCommunityFocus: (LatLon) -> Unit = {},
     onMapClick: (LatLon) -> Unit = {},
@@ -448,7 +450,9 @@ internal fun MapContent(
     val surface = LocalMapSurface.current
     val glove = LocalGloveMode.current
     val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
-    val communityPlugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
+    val communityPlugins = rememberCommunityMapPlugins(
+        community, cColors, communityActions.onPointClick, communityActions.onStationClick, onRouteClick,
+    )
     val lidarPlugin = remember(layers.lidar, lidar) { if (layers.lidar) LidarMapPlugin(lidar) else null }
     val customPlugin = remember { CustomMapPlugin() }
     customPlugin.visible = layers.custom

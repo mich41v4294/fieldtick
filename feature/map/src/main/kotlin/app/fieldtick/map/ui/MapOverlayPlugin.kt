@@ -43,7 +43,14 @@ interface MapOverlayPlugin {
         val count: Int = 1,
     )
 
-    data class SchematicLine(val points: List<LatLon>, val argb: List<Int>)
+    data class SchematicLine(
+        val points: List<LatLon>,
+        val argb: List<Int>,
+        /** A second, non-colour cue used by sources such as Safecast. */
+        val dashed: Boolean = false,
+        /** The open route is emphasised without hiding the other routes. */
+        val selected: Boolean = false,
+    )
 
     data class Schematic(val marks: List<SchematicMark>, val lines: List<SchematicLine>) {
         companion object {

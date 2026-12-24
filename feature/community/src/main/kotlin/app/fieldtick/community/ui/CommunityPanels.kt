@@ -380,19 +380,43 @@ internal fun LegendContent(state: CommunityUiState, colors: CommunityColors) {
             LegendRow(stringResource(R.string.cm_legend_own)) {
                 Box(Modifier.size(22.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(3.dp).background(Color(colors.argb(0.4)), CircleShape))
             }
-            LegendRow(stringResource(R.string.cm_legend_route)) {
-                val outline = MaterialTheme.colorScheme.surface
-                Canvas(Modifier.size(28.dp)) {
-                    val a = Offset(0f, size.height * 0.7f)
-                    val m = Offset(size.width / 2, size.height * 0.4f)
-                    val e = Offset(size.width, size.height * 0.3f)
-                    drawLine(outline, a, m, strokeWidth = 8.dp.toPx()); drawLine(outline, m, e, strokeWidth = 8.dp.toPx())
-                    drawLine(Color(colors.argb(0.2)), a, m, strokeWidth = 5.dp.toPx())
-                    drawLine(Color(colors.argb(2.0)), m, e, strokeWidth = 5.dp.toPx())
+            val routeLayers = shown.filter { it.info.has(Capability.ROUTES) }
+            if (routeLayers.isEmpty()) {
+                LegendRow(stringResource(R.string.cm_legend_route)) {
+                    RouteLegendMark(null, colors)
+                }
+            } else {
+                for (layer in routeLayers) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                            RouteLegendMark(layer.info.routeLineDashed, colors)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.cm_legend_route), style = MaterialTheme.typography.bodyMedium)
+                            Text(layer.info.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        SourceBadge(layer.info)
+                    }
                 }
             }
             LegendRow(stringResource(R.string.cm_legend_unknown)) { Mark((shown.lastOrNull()?.info?.pointShape ?: MarkerShape.DIAMOND).shape(), Color(CommunityColors.UNKNOWN_ARGB), ring = 2.dp) }
         }
+    }
+}
+
+@Composable
+private fun RouteLegendMark(dashed: Boolean?, colors: CommunityColors) {
+    val outline = MaterialTheme.colorScheme.surface
+    Canvas(Modifier.size(28.dp)) {
+        val a = Offset(0f, size.height * 0.7f)
+        val m = Offset(size.width / 2, size.height * 0.4f)
+        val e = Offset(size.width, size.height * 0.3f)
+        val dash = if (dashed == true) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f) else null
+        drawLine(outline, a, m, strokeWidth = 8.dp.toPx(), pathEffect = dash)
+        drawLine(outline, m, e, strokeWidth = 8.dp.toPx(), pathEffect = dash)
+        drawLine(Color(colors.argb(0.2)), a, m, strokeWidth = 5.dp.toPx(), pathEffect = dash)
+        drawLine(Color(colors.argb(2.0)), m, e, strokeWidth = 5.dp.toPx(), pathEffect = dash)
     }
 }
 

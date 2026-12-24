@@ -231,15 +231,41 @@ object ZhavaSamples {
         return both().copy(selection = Selection.Point(SC, p, p.id, Remote.Ready(Loaded(SafecastJson.pointDetail(p), NOW, true, false))))
     }
 
-    fun safecastDriveSelected(): CommunityUiState {
+    private fun safecastDriveSummary() = ZhavaRouteSummary(51001, "#51001", null, null, null, "bGeigie", null, null)
+
+    private fun safecastDriveDetail(): ZhavaRouteDetail {
         val samples = safecastPoints.filter { it.routeId == 51001L }.map { RouteSample(it.lat, it.lon, it.reading.microSvH!!, it.createdMs) }
         val vals = samples.map { it.microSvH }
-        val d = ZhavaRouteDetail(
+        return ZhavaRouteDetail(
             id = 51001, name = "Fictional valley drive", description = "Bike, sensor on the handlebar", createdMs = samples.first().timeMs,
             authorNick = "Test Rider", device = "bGeigie", locationName = "Fictional Town", minMicroSvH = vals.min(), maxMicroSvH = vals.max(),
             avgMicroSvH = vals.average(), durationS = 175.0, pointsCount = samples.size, samples = samples, truncatedFrom = 5400,
         )
-        return both().copy(selection = Selection.Route(SC, ZhavaRouteSummary(51001, "#51001", null, null, null, "bGeigie", null, null), 51001, Remote.Ready(Loaded(d, NOW, false, false))))
+    }
+
+    fun safecastDriveSelected(): CommunityUiState {
+        val d = safecastDriveDetail()
+        return both().copy(selection = Selection.Route(SC, safecastDriveSummary(), 51001, Remote.Ready(Loaded(d, NOW, false, false))))
+    }
+
+    /** Both sources with route geometry already loaded, as after a viewport refresh. */
+    fun bothRoutes(): CommunityUiState {
+        val zmDetail = routeDetail.copy(id = routes[0].id, name = routes[0].name)
+        val scDetail = safecastDriveDetail()
+        val zmRoutes = RoutesInView(
+            items = routes,
+            needZoom = false,
+            routeDetails = mapOf(zmDetail.id to Remote.Ready(Loaded(zmDetail, NOW, true, false))),
+        )
+        val scRoutes = RoutesInView(
+            items = listOf(safecastDriveSummary()),
+            needZoom = false,
+            routeDetails = mapOf(scDetail.id to Remote.Ready(Loaded(scDetail, NOW, true, false))),
+        )
+        return state(
+            zhavaLayer().copy(routes = zmRoutes),
+            safecastLayer().copy(routes = scRoutes),
+        )
     }
 
     fun nearMeBoth(): CommunityUiState {

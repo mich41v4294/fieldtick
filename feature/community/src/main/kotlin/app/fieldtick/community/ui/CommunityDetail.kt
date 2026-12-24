@@ -475,7 +475,7 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
             InfoRow(stringResource(R.string.cm_info_duration), d.durationS?.let { durationText(it) })
         }
     }
-    val hottest = d?.samples?.maxByOrNull { it.microSvH }
+    val hottest = d?.samples?.filter { it.microSvH.isFinite() }?.maxByOrNull { it.microSvH }
     val first = d?.samples?.firstOrNull()
     Actions(first?.lat, first?.lon, name, info.pageUrl(RecordKind.ROUTE, sel.id), info, actions, navigateLabel = R.string.cm_navigate_start) {
         OutlinedButton(onClick = actions.onFitRoute) {

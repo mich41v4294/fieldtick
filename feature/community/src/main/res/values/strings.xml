@@ -70,7 +70,7 @@
     <string name="cm_legend_cluster">Group of places: colour of the hottest, number of places</string>
     <string name="cm_legend_station">Monitoring station, latest value (square)</string>
     <string name="cm_legend_own">Your own find (round)</string>
-    <string name="cm_legend_route">Selected route, coloured along its length</string>
+    <string name="cm_legend_route">Community route, coloured along its length</string>
     <string name="cm_legend_unknown">Value in counts (cps, cpm) without a documented conversion</string>
     <string name="cm_loading">Loading…</string>
     <string name="cm_loading_detail">Loading details…</string>

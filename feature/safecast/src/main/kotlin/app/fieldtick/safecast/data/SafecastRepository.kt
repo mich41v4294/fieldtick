@@ -5,16 +5,19 @@ import app.fieldtick.community.data.AreaQuery
 import app.fieldtick.community.data.CachedLoader
 import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
+import app.fieldtick.community.data.CommunityRoute
 import app.fieldtick.community.data.CommunityRouteDetail
 import app.fieldtick.community.data.CommunitySearchHit
 import app.fieldtick.community.data.CommunitySource
 import app.fieldtick.community.data.Coverage
 import app.fieldtick.community.data.HttpGetter
+import app.fieldtick.community.data.LoadError
 import app.fieldtick.community.data.LoadResult
 import app.fieldtick.community.data.Loaded
 import app.fieldtick.community.data.ResponseCache
 import app.fieldtick.community.data.SourceInfo
 import app.fieldtick.safecast.SafecastSourceInfo
+import app.fieldtick.map.GeoBounds
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.math.roundToInt
@@ -72,6 +75,38 @@ class SafecastRepository(
         return r
     }
 
+    /**
+     * Safecast has no separate routes endpoint for a viewport. Its measurements already carry
+     * `measurement_import_id`, so group those readings into the same route summaries used by the
+     * shared routes panel. The normal route-detail request can then fetch the complete drive.
+     */
+    override suspend fun routesIn(bounds: GeoBounds, viewZoom: Double, force: Boolean): LoadResult<List<CommunityRoute>> {
+        if (viewZoom < MIN_ZOOM) return CommunitySource.emptyOk()
+        val result = points(AreaQuery(bounds, viewZoom), force)
+        if (result is LoadResult.Failed) return result
+        val loaded = (result as LoadResult.Ok).value
+        val routes = loaded.data.asSequence()
+            .filter { it.routeId != null }
+            .groupBy { it.routeId!! }
+            .map { (id, points) ->
+                val ordered = points.sortedBy { it.createdMs ?: 0L }
+                val values = ordered.mapNotNull { it.reading.microSvH }
+                CommunityRoute(
+                    id = id,
+                    name = "bGeigie #$id",
+                    minMicroSvH = values.minOrNull(),
+                    maxMicroSvH = values.maxOrNull(),
+                    count = points.size,
+                    device = ordered.firstNotNullOfOrNull { it.device },
+                    createdMs = ordered.firstNotNullOfOrNull { it.createdMs },
+                    authorNick = ordered.firstNotNullOfOrNull { it.author },
+                )
+            }
+            .sortedByDescending { it.createdMs ?: 0L }
+            .toList()
+        return LoadResult.Ok(Loaded(routes, loaded.fetchedAtMs, loaded.fromCache, loaded.stale, loaded.error))
+    }
+
     override suspend fun pointDetail(id: Long, force: Boolean): LoadResult<CommunityPointDetail> {
         synchronized(recent) { recent[id] }?.let { return LoadResult.Ok(Loaded(SafecastJson.pointDetail(it), now(), fromCache = true, stale = false)) }
         return loader.load("measurement/$id", SafecastUrls.measurement(id), TTL_DETAIL, force) { body ->
@@ -82,9 +117,18 @@ class SafecastRepository(
     override suspend fun routeDetail(id: Long, force: Boolean): LoadResult<CommunityRouteDetail> {
         // Metadata is optional (a failure still draws the drive).
         val meta = (loader.load("import/$id", SafecastUrls.import(id), TTL_DETAIL, force) { SafecastJson.import(it) } as? LoadResult.Ok)?.value?.data
-        return loader.load("route/$id", SafecastUrls.importMeasurements(id), TTL_DETAIL, force) { body ->
+        val result = loader.load("route/$id", SafecastUrls.importMeasurements(id), TTL_DETAIL, force) { body ->
             if (!CachedLoader.looksLikeJson(body)) null else SafecastJson.routeDetail(id, body, meta)
         }
+        if (result is LoadResult.Failed && result.error != LoadError.NOT_FOUND) {
+            // A viewport response is already cached and often contains the whole visible drive.
+            // Keep drawing it offline instead of making the route disappear with the network.
+            val points = synchronized(recent) { recent.values.filter { it.routeId == id }.toList() }
+            if (points.isNotEmpty()) {
+                return LoadResult.Ok(Loaded(SafecastJson.routeFromPoints(id, points, meta), now(), fromCache = true, stale = true, error = result.error))
+            }
+        }
+        return result
     }
 
     override suspend fun search(query: String): LoadResult<List<CommunitySearchHit>> {

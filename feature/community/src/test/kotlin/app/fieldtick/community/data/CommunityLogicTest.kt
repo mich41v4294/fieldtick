@@ -370,6 +370,22 @@ class CommunityLogicTest {
     }
 
     @Test
+    fun `multiple routes keep ids and selected flag`() {
+        fun detail(id: Long, samples: List<RouteSample>) = CommunityRouteDetail(
+            id = id, name = "R$id", description = null, createdMs = null, authorNick = null,
+            device = null, locationName = null, minMicroSvH = null, maxMicroSvH = null,
+            avgMicroSvH = null, durationS = null, pointsCount = samples.size, samples = samples,
+        )
+        val first = detail(1, samples(0.1, 0.2))
+        val second = detail(2, samples(0.3, 0.4))
+        val features = features(CommunityGeoJson.routes(listOf(first, second), 2, CommunityColors())).map { it.jsonObject }
+        assertThat(features).hasSize(2)
+        assertThat(features.map { it.props()["route_id"]!!.jsonPrimitive.long }).containsExactly(1L, 2L).inOrder()
+        assertThat(features[0].props()["selected"]!!.jsonPrimitive.boolean).isFalse()
+        assertThat(features[1].props()["selected"]!!.jsonPrimitive.boolean).isTrue()
+    }
+
+    @Test
     fun `route with fewer than two samples`() {
         assertThat(features(CommunityGeoJson.route(emptyList(), CommunityColors()))).isEmpty()
         val one = features(CommunityGeoJson.route(samples(0.3), CommunityColors()))

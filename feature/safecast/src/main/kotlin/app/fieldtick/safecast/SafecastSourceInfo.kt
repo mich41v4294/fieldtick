@@ -28,7 +28,7 @@ object SafecastSourceInfo {
         homepage = SafecastUrls.HOME,
         attribution = Attribution("Radiation data © Safecast contributors, CC0", SafecastUrls.DATA_PAGE),
         licence = Licence("CC0 1.0", SafecastUrls.CC0),
-        capabilities = setOf(Capability.POINTS, Capability.POINT_DETAILS, Capability.SEARCH),
+        capabilities = setOf(Capability.POINTS, Capability.ROUTES, Capability.POINT_DETAILS, Capability.SEARCH),
         coverage = Coverage.Viewport(minZoom = SafecastRepository.MIN_ZOOM, maxItems = SafecastRepository.MAX_ITEMS, ttlMs = SafecastRepository.TTL_POINTS),
         pointShape = MarkerShape.HEXAGON,
         layerPrefix = "sc",
@@ -52,5 +52,6 @@ object SafecastSourceInfo {
                 else -> SafecastUrls.HOME
             }
         },
+        routeLineDashed = true,
     )
 }

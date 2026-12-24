@@ -103,6 +103,7 @@ fun StationHistoryChart(samples: List<StationSample>, colors: CommunityColors, m
 /** Dose profile along a route (sample index on x, log dose on y), coloured per segment. */
 @Composable
 fun RouteProfileChart(samples: List<RouteSample>, colors: CommunityColors, modifier: Modifier = Modifier) {
+    val samples = samples.filter { it.microSvH.isFinite() && it.microSvH >= 0 }
     if (samples.size < 2) return
     val tm = rememberTextMeasurer()
     val label = MaterialTheme.colorScheme.onSurfaceVariant

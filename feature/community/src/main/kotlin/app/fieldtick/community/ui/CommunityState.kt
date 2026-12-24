@@ -98,6 +98,8 @@ data class RoutesInView(
     /** Zoomed out too far to ask the server (keeps requests small). */
     val needZoom: Boolean = true,
     val error: LoadError? = null,
+    /** Geometry loaded for the lines, independently of the route's open detail sheet. */
+    val routeDetails: Map<Long, Remote<CommunityRouteDetail>> = emptyMap(),
 )
 
 /** Persisted per-source layer preferences. */

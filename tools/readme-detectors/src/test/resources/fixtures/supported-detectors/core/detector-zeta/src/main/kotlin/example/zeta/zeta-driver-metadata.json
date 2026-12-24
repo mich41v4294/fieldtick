@@ -4,5 +4,6 @@
   "status": "supported",
   "capabilities": ["Test readings"],
   "limitations": "Fixture limitation.",
-  "attribution": "Fixture attribution"
+  "attribution": "Fixture attribution",
+  "documentation": "docs/drivers/ZETA.md"
 }

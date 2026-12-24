@@ -21,6 +21,8 @@ class SupportedDetectorsTest {
         val rendered = renderReadme(original, detectors)
         assertThat(rendered).contains("## Supported detectors")
         assertThat(rendered).contains("### Alpha")
+        assertThat(rendered).contains("No dedicated guide; this fixture intentionally omits a link.")
+        assertThat(rendered).contains("### [Zeta](docs/drivers/ZETA.md)")
         assertThat(rendered).contains("Experimental; read-only")
         assertThat(rendered).contains("Experimental (simulator)")
         assertThat(rendered).contains("Tail remains unchanged.")
@@ -59,6 +61,28 @@ class SupportedDetectorsTest {
         val error = assertThrows(IllegalArgumentException::class.java) { generate(repo, check = false) }
         assertThat(error).hasMessageThat().contains("bad-driver-metadata.json")
         assertThat(error).hasMessageThat().contains("status")
+    }
+
+    @Test
+    fun missingDocumentationAndNoteFailsWithItsPath() = withTempFixture { repo ->
+        val missing = File(repo, "core/detector-missing/src/main/kotlin/missing/missing-driver-metadata.json")
+        missing.parentFile.mkdirs()
+        missing.writeText(
+            """
+            {
+              "displayName": "Missing docs",
+              "transports": ["Test"],
+              "status": "experimental",
+              "capabilities": ["Test"],
+              "limitations": "Test",
+              "attribution": "Test"
+            }
+            """.trimIndent(),
+        )
+
+        val error = assertThrows(IllegalArgumentException::class.java) { generate(repo, check = false) }
+        assertThat(error).hasMessageThat().contains("missing-driver-metadata.json")
+        assertThat(error).hasMessageThat().contains("documentationNote")
     }
 
     @Test

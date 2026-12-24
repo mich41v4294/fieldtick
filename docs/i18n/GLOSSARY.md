@@ -17,7 +17,7 @@ between a number and its unit. It does not check wording, so check new strings a
 | Write "×" directly before the number, with no space. | ×3 pozadí | ×3 pozadia |
 | Dates. | d. M. yyyy H:mm | d. M. yyyy H:mm |
 | Quotation marks. | „…“ | „…“ |
-| Brand names stay as they are: FieldTick, RadiaCode, Safecast, RHVoice, Galaxy Wearable. "FieldTick" is declined like a masculine noun. | ve FieldTicku, z FieldTicku | vo FieldTicku, z FieldTicku |
+| Brand names stay as they are: FieldTick, RadiaCode, Raysid, Atom, KC761, MultiGeiger, bGeigie, Safecast, uRADMonitor, RHVoice, Galaxy Wearable. "FieldTick" is declined like a masculine noun. | ve FieldTicku, z FieldTicku | vo FieldTicku, z FieldTicku |
 | Žhavá místa is a Czech proper name. Czech declines it in running text. Slovak keeps it unchanged and uses an apposition ("web Žhavá místa"). | na Žhavých místech | na webe Žhavá místa |
 | Slovak is not Czech with the diacritics swapped. Watch for bohemisms (e.g. *balíček* → *balík*, *Oznámenia* → *Upozornenia*, *zmazať* → *odstrániť*). | | |
 

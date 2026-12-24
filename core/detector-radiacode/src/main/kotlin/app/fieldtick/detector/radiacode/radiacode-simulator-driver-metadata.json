@@ -8,5 +8,6 @@
   ],
   "limitations": "Simulated data only; it does not validate a physical detector or its firmware.",
   "attribution": "FieldTick simulator",
+  "documentation": "docs/drivers/RADIACODE.md",
   "simulator": true
 }

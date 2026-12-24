@@ -1,6 +1,6 @@
 # FieldTick: other detectors and transports (survey, 2026-12-23)
 
-Research only. Nothing in the repo was changed and no binaries were downloaded. Source-code text was read through the GitHub API.
+Research snapshot from 2026-12-23. At the time, source-code text was read through the GitHub API and no binaries were downloaded. The work packages below are a historical plan, not a current status report: the app now implements the multi-transport driver layer and the drivers listed in the [README](../../README.md#supported-detectors). See the individual driver documents for current capabilities and verification status.
 Licence values come from the GitHub API (`license.spdx_id`). "none" means GitHub detects no licence file.
 
 ## 0. Headline findings (these change the ranking)
@@ -329,11 +329,11 @@ Patterns:
 - Pulse counting from `AudioRecord` (`MediaRecorder.AudioSource.UNPROCESSED`, 48 kHz) is feasible. Use a threshold and refractory period, avoid AGC, and require `RECORD_AUDIO` plus the FGS type `microphone`, with while-in-use restrictions on starting it from the background.
 - Spectrometry (Theremino, GS-PRO) needs 96–192 kHz, a known pulse shape and calibration. That is L effort for a niche benefit, and the existing tools are Windows-centric.
 - Verdict: skip, or at most offer a "generic audio click counter" (S–M) later.
-- **Update (WP-G):** built on request. Counting (wired and acoustic) and sound-card pulse-height analysis are in `:core:audiopulse` / `:core:audiopulse-android` / `:feature:audiopulse`; see [`AUDIO_INPUT.md`](AUDIO_INPUT.md). The app wiring waits for WP-0 (`LinkProfile.AudioIn`).
+- **Current implementation:** counting (wired and acoustic) and sound-card pulse-height analysis are implemented in `:core:audiopulse` / `:core:audiopulse-android` / `:feature:audiopulse` and registered with the app through `LinkProfile.AudioInput`. See [`AUDIO_INPUT.md`](AUDIO_INPUT.md) for the current wiring and remaining hardware checks. The wait for WP-0 described above was historical.
 
 ## 4. Recommended transport architecture
 
-Current state, from a read-only look at `core/detector/src/main/kotlin/app/fieldtick/detector/`:
+The “current state” below describes the code at the survey date, not current main. The implemented API is documented in [`ADDING_A_DETECTOR.md`](ADDING_A_DETECTOR.md). At the survey date, a read-only look at `core/detector/src/main/kotlin/app/fieldtick/detector/` showed:
 - `DetectorTransport` is GATT-shaped: `profile: GattProfile`, `mtu`, `write(data, characteristic: UUID)`, `read(characteristic)`, `InboundPacket(characteristic, bytes)`.
 - `DetectorDriver` exposes `gattProfile` plus a BLE `AdvertisementMatcher`.
 - `DriverRegistry.match(Advertisement)` handles the BLE scan.
@@ -405,7 +405,7 @@ interface DetectorTransport {
   - Golden-frame fixtures from public sources: `$BNRDD` samples from the bGeigieNanoKit README, Rad Pro `comm.md` examples, RFC1801 examples, Atom 13-byte frames, KC761 STATUS 0xA3 81 B.
   - Android instrumentation: a USB serial loopback with a CH340 dongle (TX→RX jumper), plus a manual test matrix on the Pixel/GrapheneOS phone.
 
-## 5. Work packages (parallelisable)
+## 5. Work packages (historical plan)
 
 Dependencies: **WP-A can start now, in parallel with WP-0.** WP-B, C, D and F depend on WP-0. WP-E depends on WP-0 and can run alongside B, C and D using fakes.
 

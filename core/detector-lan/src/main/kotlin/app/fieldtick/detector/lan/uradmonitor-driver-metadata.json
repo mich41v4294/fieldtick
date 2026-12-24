@@ -8,5 +8,6 @@
     "Temperature, diagnostics and firmware information"
   ],
   "limitations": "Experimental and read-only: HTTP polling has a 20 second minimum period, dose rate is estimated from CPM, and physical hardware validation is pending.",
-  "attribution": "FieldTick Kotlin code (Apache-2.0); uRADMonitor protocol facts"
+  "attribution": "FieldTick Kotlin code (Apache-2.0); uRADMonitor protocol facts",
+  "documentation": "docs/drivers/LAN_TRANSPORTS.md"
 }

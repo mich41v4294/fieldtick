@@ -1,29 +1,27 @@
 # Phase 2: wiring the app to the driver layer
 
-## Status (2026-12-23): done
+## Current status (2026-12-24)
 
-Wired on branch `worktree-agent-acef8ed3b09823d0a`. Registered drivers (`AppGraph.DRIVERS`): RadiaCode, Raysid, ScintiCore (experimental), RadiaCode simulator, ScintiCore simulator (experimental). Interrupted-session resume (`SessionRepository.startSession(resumeWithinMs)`) matches the detector by storage key. Deviations from the plan below:
+The vendor-neutral driver layer and the multi-transport app are implemented. `AppGraph.DRIVERS` registers RadiaCode, Raysid, Atom, bGeigie, MultiGeiger, KC761, Rad Pro, GQ GMC, text-line Geiger, uRADMonitor, generic JSON HTTP, audio input, Open Gamma, shproto, ScintiCore, and the RadiaCode and ScintiCore simulators. The current supported-detector list is in the [README](../../README.md#supported-detectors), with per-driver verification notes in the individual documents in this directory.
+
+Interrupted-session resume (`SessionRepository.startSession(resumeWithinMs)`) matches the detector by storage key. Android transports cover BLE GATT, Classic SPP, USB serial/bulk, TCP/HTTP and audio input. The original Phase 2 design and its “not done” list remain below as historical implementation notes; they do not describe the current driver set or transport API.
+
+## Original Phase 2 design (historical)
+
+The first driver-layer wiring was completed on branch `worktree-agent-acef8ed3b09823d0a`, initially with RadiaCode, Raysid, ScintiCore and their simulators. Deviations from the plan below included:
 
 - **Transport:** `GattTransport(context, device, profile, log)` implements `DetectorTransport`; the connection is created *before* `open()` so push devices' first notifications and early drops reach it. `GattException` is a `DetectorException`; the RadiaCode poll loop tolerates transport write failures like protocol failures (3 in a row).
 - **Targets:** `Target.Ble(address, name, driverId = "radiacode")`, `Target.Simulator` (the RadiaCode simulator, kept as an object) and `Target.DriverSimulator(driverId)` for other drivers' simulators (developer mode). Prefs keys `driver` / `simDriver`; missing = RadiaCode.
-- **Simulators:** `SimulatedDetectorDriver.newSimulatorTransport(scope)`; `ScintiCoreSimulatorDriver` (`scinticore-sim`) exercises the count-only paths. `DetectorDriver.experimental` hides ScintiCore outside developer mode (`DriverRegistry.withoutExperimental()`).
+- **Simulators:** `SimulatedDetectorDriver.newSimulatorTransport(scope)`; `ScintiCoreSimulatorDriver` (`scinticore-sim`) exercises the count-only paths. `DetectorDriver.experimental` hides drivers marked experimental outside developer mode (`DriverRegistry.withoutExperimental()`).
 - **Raw capture:** `DriverEnvironment.rawFrames` (`RawFrame(stream, bytes, note, whole)`) instead of a RadiaCode-specific callback; the configuration text the client already read is emitted once per handshake (no extra `ReadConfigurationText`). `identity.extra["layouts"]` carries the record-layout source.
 - **Session events:** one `DeviceUpdate.Samples` per reading; `DeviceUpdate.DeviceEvents` carries `DetectorEvent.DeviceAlarm`/`DeviceNotice`; record counts are per event type (`Reading`, `Status` …).
 - **Readings:** the RadiaCode driver maps negative or non-finite values to null (never 0). Dose rate is derived only without `DOSE_RATE`; with it a missing value stays NaN (alarm rules freeze).
 - **Engine:** `EngineCommands.executeDetector(cmd)` is the generic, capability-checked entry; `DeviceAlarmRegisters` became `DeviceAlarmState(DeviceAlarmSettings)`; the device-alarm read/write at connect runs only with `DEVICE_ALARM_LEVELS`. `AlarmRouting.fromDetector(kind, level)` lives in the app (core:alarms stays driver-free); `LOW_BATTERY_SHUTDOWN` notices still raise DEVICE_BATTERY.
 - **Restore:** unified with the device-settings work: `Capability.SETTINGS_BACKUP` / `ENERGY_CALIBRATION_WRITE` and the one `DetectorCommand.RestoreSettings(snapshot, include, includeCalibration, confirmCalibration)` (only differing values written, each read back; calibration needs confirmation and the same unit). Snapshots use the typed `SettingKeys` and the `fieldtick.detector-settings` v1 JSON (`toJson`/`fromJson`); `DeviceSettingsSnapshot.parse` also reads the early plain-text snapshots (compared, never restored). `HandOffCoordinator` (app) owns snapshot → release → resume → diff → restore. Resume is an explicit "Done in the vendor app: reconnect and compare" tap (Device screen notice → Detector details), not `MainActivity.onResume`: a glance back at FieldTick mid-update must not grab the link; if the detector doesn't come back within 2 min it is released again and the hand-off stays pending; `:feature:detectorinfo` shows it as the hand-off review card.
 - **Data:** Room v3 → v4 (not v2 → v3: v3 was taken by the rock protocol), auto-migration with `UPDATE … SET deviceKey = deviceSerial`; DAO insert/update fill a blank `deviceKey` with the serial.
-- **Not done:** `SignalConfig.forInterval` (the signal chain still assumes ~2 Hz readings; ScintiCore pushes 1 Hz and works, but smoothing windows are time based only where they already were), `LiveFrame.doseRateDerived` (watch shows the derived value without the "≈" marker; the wear contract was being edited concurrently), `calibrationExtra` for calibrations above degree 2, Device/Connect screenshot baselines for the reduced/mixed variants, `SurveyService` rename, the vendor-name `%1$s` wording pass over every RadiaCode string (only pairing, release and simulator texts were made generic).
+- **Not done at that phase:** `SignalConfig.forInterval`, `LiveFrame.doseRateDerived`, `calibrationExtra`, some reduced/mixed screenshot baselines, the `SurveyService` rename and the remaining vendor-name wording pass. Later integration work addressed additional items; consult the code and current driver documents rather than treating this list as a current roadmap.
 
-Phase 1 (this branch) added the modules below without touching the app's engine, session, service or UI files:
-
-- `:core:detector`
-- `:core:detector-testkit`
-- `:core:detector-radiacode`
-- `:core:detector-scinticore`
-- `:feature:detectorinfo`
-
-It also added read-only additions to `:core:protocol`. Phase 2 switches the app over once the concurrent work on `DeviceSession`, `SurveyEngine`, `RadiacodeService` and the UI has merged. Each step below compiles and ships on its own. Do the steps in order and keep the RadiaCode behaviour byte-identical; the existing `SurveyEngineTest`, `DeviceViewModelTest` and screenshot suites are the regression net.
+Phase 1 added `:core:detector`, `:core:detector-testkit`, `:core:detector-radiacode`, `:core:detector-scinticore` and `:feature:detectorinfo`, plus read-only additions to `:core:protocol`. Phase 2 then switched the app over as the concurrent engine, service and UI work merged. The sections below are the original plan, retained for design context.
 
 ## 0. Ground rules
 

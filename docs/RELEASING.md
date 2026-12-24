@@ -95,8 +95,9 @@ there is no central README detector list. After adding a driver or changing its 
 The first command rewrites only the marked README section. The second exits non-zero when the section
 is stale and is run by CI together with `:tools:readme-detectors:test`. The release workflow runs the
 generator before collecting release files and includes `README.md` in its conditional README pull
-request, alongside the screenshots. See [Adding a detector](drivers/ADDING_A_DETECTOR.md) for the
-metadata format.
+request, alongside the screenshots. Every metadata entry must provide either a valid `documentation`
+link or an intentional `documentationNote`; the generator checks both the link target and the required
+entry. See [Adding a detector](drivers/ADDING_A_DETECTOR.md) for the metadata format.
 
 ## README screenshots
 

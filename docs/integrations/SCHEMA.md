@@ -44,9 +44,9 @@ Every event includes both:
 
 | Field | Type | Description |
 |---|---|---|
-| `driver` | string | Internal driver id (`radiacode`, `raysid`, `atom`, `bgeigie`, `multigeiger`, `kc761`, `scinticore`, `simulator`) |
+| `driver` | string | Internal driver id (`radiacode`, `raysid`, `atom`, `json-http`, `line-geiger`, `audio-input`, or another registered driver) |
 | `vendor` | string | Display vendor name |
-| `model` | string | Detector model (e.g. `RC-110`) |
+| `model` | string | Detector model (for example `RC-110` or `AtomFast`) |
 | `sensorKind` | enum | `geiger` \| `scintillator` \| `semiconductor` \| `unknown` |
 | `firmware` | string? | Application firmware version (optional) |
 | `serial` | string? | Hardware serial (**only when opted in**) |

@@ -1,9 +1,9 @@
 # FieldTick
 
-FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** gamma spectrometers (RC-101, 102, 103, 103G and 110). It is built for radiation prospecting: you carry the detector on a stick, the phone stays in your pocket, ticks and speech go to your earbuds, and the watch shows the reading and vibrates on alarms.
+FieldTick is a hands-free Android and Wear OS companion for supported radiation detectors. It includes drivers for **RadiaCode** gamma spectrometers (RC-101, 102, 103, 103G and 110) and many other Geiger counters and spectrometers, connected over Bluetooth LE, Classic Bluetooth SPP, USB OTG, LAN/Wi-Fi or audio input. It is built for radiation prospecting: you carry the detector on a stick, the phone stays in your pocket, ticks and speech go to your earbuds, and the watch shows the reading and vibrates on alarms.
 
 > [!WARNING]
-> **Pre-release.** FieldTick has only been tested against its built-in detector simulator and on emulators. It has not yet been validated on real hardware. Don't rely on it for your safety. Read the [safety notice](#safety-notice) before using it.
+> **Pre-release.** FieldTick uses simulator, emulator and protocol-fixture tests, but comprehensive physical-detector validation is still pending. Don't rely on it for your safety. Read the [safety notice](#safety-notice) before using it.
 
 <p align="center">
   <picture>
@@ -34,7 +34,7 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
 
 ## Features
 
-- **Connection** to the detector over Bluetooth LE, with automatic reconnect. If data stops, a watchdog alarms after 5 s (warning) and 15 s (connection lost), so a silent link never looks like "all clear". A foreground service keeps it running with the screen off.
+- **Connection** to a supported detector over Bluetooth LE, Classic Bluetooth SPP, USB OTG serial/bulk, LAN/Wi-Fi TCP or HTTP, or audio input. Transports use their appropriate reconnect and permission behavior. If data stops, a watchdog alarms after 5 s (warning) and 15 s (connection lost), so a silent link never looks like "all clear". A foreground service keeps it running with the screen off.
 - **Live screen** in Material 3 Expressive style:
   - dose rate (µSv/h) or count rate (cps);
   - × background and σ above background;
@@ -53,7 +53,7 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - absolute dose-rate ladder;
   - relative-to-background and hotspot alarms;
   - session dose, battery and connection alarms;
-  - mirrors the detector's own alarms.
+  - mirrors the detector's own alarms when the driver provides them.
   - Hysteresis stops alarms flapping near thresholds. DANGER and CONNECTION LOST always come back after you acknowledge them.
 - **Wear OS app:**
   - live value and gauge;
@@ -88,7 +88,7 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
 <!-- supported-detectors:begin -->
 ## Supported detectors
 
-Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation.
+Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation. Status describes driver maturity; developer-mode visibility is controlled separately by the app. Every entry has a documentation link or an explicit note explaining the missing link.
 
 ### [Atom (AtomFast / AtomSwift / AtomTag)](docs/drivers/ATOM.md)
 
@@ -98,7 +98,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Read-only: no spectrum, alarms, time sync or settings writes. The pulse count rate is indicative and hardware testing is still pending.
 - **Attribution:** OpenRadiation (Apache-2.0), ble2mqtt and atomfast-esp32 (MIT). See [NOTICE](NOTICE).
 
-### Atom Spectra (shproto)
+### [Atom Spectra (shproto)](docs/drivers/USB_TRANSPORTS.md)
 
 - **Transport:** USB serial (USB OTG)
 - **Status:** Experimental
@@ -114,12 +114,12 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Experimental: requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.
 - **Attribution:** Original FieldTick Kotlin code (Apache-2.0); third-party projects were used for facts only. See [NOTICE](NOTICE).
 
-### Generic JSON HTTP detector
+### [Generic JSON HTTP detector](docs/drivers/LAN_TRANSPORTS.md)
 
 - **Transport:** LAN / Wi-Fi (HTTP polling)
 - **Status:** Experimental; read-only
 - **Implemented:** Live count rate; Optional dose rate, battery and temperature from JSON fields; Diagnostics and firmware information
-- **Limitations:** Experimental and read-only: requires a user-configured JSON endpoint and field mappings; readings depend on network availability.
+- **Limitations:** Experimental and read-only: the app registers a default `cpm` profile; custom endpoints require a configured driver profile, and readings depend on network availability.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0). See [NOTICE](NOTICE).
 
 ### [GQ GMC](docs/drivers/USB_TRANSPORTS.md)
@@ -146,7 +146,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Read-only BLE Heart Rate service; no device dose rate, spectrum, alarms or writes. BLE must be enabled in the MultiGeiger firmware and hardware testing is pending.
 - **Attribution:** ecocurious2/MultiGeiger (GPL-3.0, facts only). See [NOTICE](NOTICE).
 
-### Open Gamma Detector
+### [Open Gamma Detector](docs/drivers/USB_TRANSPORTS.md)
 
 - **Transport:** USB serial (USB CDC)
 - **Status:** Experimental
@@ -162,15 +162,15 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Experimental and read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and Gissio/radpro protocol facts (MIT). See [NOTICE](NOTICE).
 
-### RadiaCode (RC-101/102/103/103G/110)
+### [RadiaCode (RC-101/102/103/103G/110)](docs/drivers/RADIACODE.md)
 
 - **Transport:** Bluetooth LE (BLE GATT), USB bulk (vendor interface)
 - **Status:** Supported
 - **Implemented:** Live count rate, dose rate and accumulated dose; Spectra, resets, alarms, sound, vibration, display and locator controls; Time sync, diagnostics, firmware information, registers and settings backup
-- **Limitations:** BLE GATT and USB bulk; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.
+- **Limitations:** BLE GATT and USB bulk; some model sensitivity data are assumptions, physical hardware verification remains pending, and firmware updates remain with the vendor app.
 - **Attribution:** cdump/radiacode and 303Bryan/ha-radiacode (MIT). See [NOTICE](NOTICE).
 
-### RadiaCode simulator
+### [RadiaCode simulator](docs/drivers/RADIACODE.md)
 
 - **Transport:** Loopback BLE GATT (simulated; no hardware)
 - **Status:** Supported (simulator)
@@ -210,7 +210,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Simulated placeholder protocol only; no physical ScintiCore hardware or validated vendor protocol.
 - **Attribution:** FieldTick simulator and placeholder protocol. See [NOTICE](NOTICE).
 
-### Text-line Geiger
+### [Text-line Geiger](docs/drivers/USB_TRANSPORTS.md)
 
 - **Transport:** Classic Bluetooth SPP, USB serial (USB OTG), Bluetooth LE (BLE GATT)
 - **Status:** Experimental; read-only
@@ -218,7 +218,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Experimental and read-only: the user must select a preset or custom text protocol; unknown devices are never auto-claimed and behavior depends on the attached detector.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor. See [NOTICE](NOTICE).
 
-### uRADMonitor
+### [uRADMonitor](docs/drivers/LAN_TRANSPORTS.md)
 
 - **Transport:** LAN / Wi-Fi (HTTP polling)
 - **Status:** Experimental; read-only
@@ -232,8 +232,8 @@ Generated from metadata beside the production drivers; do not edit this section 
 
 **FieldTick is not a certified dosimeter or a safety device.** It is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)).
 
-- **Readings can be wrong.** Readings, dose estimates, alarms and isotope hints come from a consumer detector and from software that may contain bugs. Don't make safety decisions on them alone.
-- **Alarms can fail.** Flat batteries, Bluetooth drop-outs, Android killing the app, muted audio, a disconnected watch, or blocked notifications can all stop an alarm. Keep the detector's own alarm enabled; FieldTick can configure it as a backup.
+- **Readings can be wrong.** Readings, dose estimates, alarms and isotope hints come from a supported detector and from software that may contain bugs. Don't make safety decisions on them alone.
+- **Alarms can fail.** Flat batteries, link drop-outs, Android killing the app, muted audio, a disconnected watch, or blocked notifications can all stop an alarm. Keep the detector's own alarm enabled where available; drivers that support device alarms can configure them as a backup.
 - **Thresholds are user-defined.** The defaults are not regulatory limits.
 - **Handle minerals properly.** Uranium and thorium minerals bring a hazard from radioactive dust and radon as well as from external radiation:
   - use appropriate PPE;
@@ -270,7 +270,7 @@ commit the README together with its metadata. CI runs the generator tests and `c
 so a stale section fails the build. See [Adding a detector](docs/drivers/ADDING_A_DETECTOR.md) for the
 metadata format.
 
-The app includes a **detector simulator**: during onboarding choose "Try with simulator", or enable it in Settings › Diagnostics. It works without hardware.
+The app includes **detector simulators**: during onboarding choose "Try with simulator", or enable them in Settings › Diagnostics. They work without hardware and are not hardware-validation claims.
 
 ### Optional: direct Google Drive sync (advanced)
 
@@ -286,7 +286,9 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 
 | Module | Purpose |
 |---|---|
-| `core/protocol` | RadiaCode BLE protocol, data decoding, simulator |
+| `core/detector`, `core/detector-testkit` | Vendor-neutral driver API, transports, capabilities and conformance tests |
+| `core/detector-*`, `core/audiopulse-android` | Registered detector drivers and audio-input driver; see the generated list above |
+| `core/protocol` | RadiaCode protocol, data decoding and simulator; an implementation detail of the RadiaCode driver |
 | `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints) and the alarm engine |
 | `core/audio`, `core/data`, `core/location`, `core/export`, `core/drive` | Audio and speech, database and settings, GNSS, file formats, optional Drive sync |
 | `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
@@ -321,7 +323,7 @@ Safecast counts per minute are converted to µSv/h only with the factors Safecas
 
 FieldTick is licensed under the [Apache License 2.0](LICENSE).
 
-The protocol implementation builds on [cdump/radiacode](https://github.com/cdump/radiacode) and [303Bryan/ha-radiacode](https://github.com/303Bryan/ha-radiacode), both MIT. [NOTICE](NOTICE) has the attributions.
+The RadiaCode protocol implementation builds on [cdump/radiacode](https://github.com/cdump/radiacode) and [303Bryan/ha-radiacode](https://github.com/303Bryan/ha-radiacode), both MIT. [NOTICE](NOTICE) has the attributions for all supported drivers.
 
 Map data and tiles are credited in the app:
 - © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;

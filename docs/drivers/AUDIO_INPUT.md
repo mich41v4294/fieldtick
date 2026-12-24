@@ -26,7 +26,7 @@ FieldTick can count radiation pulses from the phone's **audio input**. This cove
                           Reuses the Settings components.
 ```
 
-The app does **not** depend on these modules yet. Wiring them in comes after WP-0 (see the end of this document).
+The app registers `AudioInputDriver` and provides the audio-input discovery and setup screens. The modules remain separate so the DSP can also be tested on the JVM; the current transport and app wiring are described near the end of this document.
 
 ## How counting works
 
@@ -239,45 +239,25 @@ The driver passes the `DetectorConformanceSuite` for all three modes (see "Confo
   - `SpectrumInfo.calibrationDegree` is 1 for the linear two-peak fit, and 2 only with a three-peak quadratic.
 - Identity: `serial = "<input kind>:<mode>:<tube or label>"`, for example `usb-headset:wired_pulses:sbm20`. Backgrounds of two counters on the same adapter therefore don't mix.
 
-## What WP-0 should generalise
+## Current transport and app wiring
 
-Today's `DetectorTransport` is GATT-shaped. `AudioInputTransport` is a small adapter:
-- a placeholder `GattProfile` that is valid but never connected;
-- `write`/`read` reject;
-- the link listener carries `Disconnected` when the input is lost;
-- the driver casts it and reads its `PcmSource`.
+The transport refactor is complete for audio input. `AudioInputDriver` declares `LinkProfile.AudioInput`; it is registered in `AppGraph.DRIVERS`, and audio devices are discovered separately from BLE scans. `AudioInputTransport` is a self-sourcing `DetectorTransport` adapter: the connection pulls PCM from its `PcmSource`, while writes and reads reject because an audio input has no byte channel to write or read. Link loss is reported through `TransportEvent.Disconnected`.
 
-WP-0 should:
+The app already includes the following wiring:
 
-1. Add `LinkProfile.AudioIn(settings: AudioInputSettings)` next to BleGatt, UsbSerial, Spp and Tcp, and a `DiscoveredEndpoint.AudioInput(deviceId, kind)` that comes from `AudioInputDevices` (plug and unplug events), not from scans.
-2. Let a transport expose a **sample stream** (`PcmSource`) instead of packets. In `DetectorTransport` terms: `Channel.Pcm` with float blocks, or a separate `SampleTransport` interface. Then retire `PLACEHOLDER_PROFILE` and the cast in `AudioInputDriver.create`.
-3. Make `DetectorDriver.gattProfile` optional (`links` instead), and parameterise the conformance kit by link type so `discoveredByBleScan` becomes `link is BleGatt`.
-4. Give `TransportEvent` a `PermissionLost` (RECORD_AUDIO revoked) and a `Silenced` state, so the session manager doesn't back off on a muted microphone the way it does on a lost link.
+- **Registry and discovery:** `AudioInputDriver()` is in `AppGraph.DRIVERS`; `AudioInputDevices` supplies the audio entries in the Connect flow.
+- **Permission flow:** the setup route requests `RECORD_AUDIO` only when the user opens audio-input setup, shows the rationale and settings deep link on denial, and accounts for the microphone privacy toggle.
+- **Foreground service:** the manifest and `RadiacodeService` include the `microphone` foreground-service type. Audio sessions use the foreground start path rather than boot or CompanionDeviceManager auto-start.
+- **Setup screen:** `AudioPulseSetupScreen` is hosted under Settings, and `AudioPulseSetupViewModel` persists `AudioInputSettings` (mode, polarity, threshold/calibration, tube or custom factor, and PHA calibration).
+- **Feedback and diagnostics:** tick feedback uses `AudioInputConnection.onOwnTick(nanos)`; the detector-details screen renders `ReadDiagnostics`. Audio-specific diagnostic labels remain a localization follow-up.
+- **Live screen:** `SPECTRUM` enables the spectrum path when the selected audio mode supports it.
 
-## App wiring plan (after WP-0)
+Remaining implementation notes:
 
-1. **Registry:** add `AudioInputDriver()` to the app's `DriverRegistry`. In the Connect sheet (WP-E) show an "Audio input" section with `AudioInputDevices.changes()`.
-2. **Permission flow:**
-   - Request `RECORD_AUDIO` only when the user opens the audio-input setup, with the rationale card from `:feature:audiopulse` (`MicPermission`).
-   - If denied, show the settings deep link.
-   - Watch `SensorPrivacyManager.supportsSensorToggle(MICROPHONE)` and show the toggle hint when the input is silent.
-3. **Foreground service:**
-   - Add `microphone` to the service's `foregroundServiceType` (`connectedDevice|location|microphone`) and `FOREGROUND_SERVICE_MICROPHONE` to the manifest.
-   - Call `startForeground(..., FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ..._MICROPHONE)` **only** for audio sessions, and **only while in the foreground**: the start button on the setup or Live screen, or a notification action.
-   - Never auto-start an audio session on boot or from CompanionDeviceManager presence.
-4. **Setup screen:**
-   - Host `AudioPulseSetupScreen` under Settings › Device.
-   - The view model maps `AudioInputMonitor.state` to `LiveUi` (scope, level, cps, polarity, silent, feedback) and `ThresholdCalibrator.Result` to the result card.
-   - Persist `AudioInputSettings`: mode, polarity, k or the calibrated threshold, tube or custom factor, PHA calibration.
-5. **Muting ticks:**
-   - While an audio session runs, evaluate `FeedbackRules.decide(mode, AudioInputDevices.tickRoute(), inputIsBuiltInMic)` on every route change.
-   - `MUTE_TICKS` → the engine mutes ticks. Speech and alarm earcons stay on: they are rare, and if their play times are reported like ticks, the guard rejects their echoes too.
-   - `WARN` → a hint.
-   - Feed every rendered tick's presentation time to `AudioInputConnection.onOwnTick(nanos)`.
-6. **Diagnostics:** the detector-details screen already renders `ReadDiagnostics`. The audio keys (`audio.*`) need labels in its string table.
-7. **Live screen:** the spectrum tab appears automatically with `SPECTRUM`.
-   - Two-peak calibration writes `PhaSettings.calibration`. Today that takes a connection restart, which **clears the histogram and the learned pulse shape**. WP-0 or the app should let calibration be applied to a running analyser instead; `PulseHeightAnalyzer` only uses it when snapshotting, so this is a small API addition.
-   - Until then, hide the keV axis and isotope hints for `calibration == [0, 1]`.
+- Two-peak calibration currently takes a connection restart, which **clears the histogram and the learned pulse shape**. Applying calibration to a running analyser remains a small API improvement; until then, the app hides the keV axis and isotope hints for the uncalibrated `[0, 1]` calibration.
+- Audio-specific diagnostic keys still need localized labels in the detector-details string tables.
+- The hardware checks below are still required, especially actual adapter sample rates, acoustic counter behavior, feedback routing and high-rate pulse-height captures.
+- The conformance tests use synthetic PCM and virtual time; they are not a substitute for testing a physical audio adapter or counter.
 
 ## Needs on-device verification
 

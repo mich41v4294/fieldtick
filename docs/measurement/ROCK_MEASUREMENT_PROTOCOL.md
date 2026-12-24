@@ -1,6 +1,6 @@
 # FieldTick Rock Protocol v1
 
-A standard way to measure radioactive rocks and minerals with a pocket gamma spectrometer (RadiaCode RC-10x / RC-110, Raysid, and later detectors), so that finds can be **compared fairly between people and detectors**.
+A standard way to measure radioactive rocks and minerals with a supported pocket radiation detector (including RadiaCode RC-10x / RC-110, Raysid, Atom, KC761 and other FieldTick drivers), so that finds can be **compared fairly between people and detectors**. Detector capabilities determine which optional steps, such as spectrum capture, are available; the small-CsI limitations below still apply.
 
 The app implements this protocol as the **Standard rock measurement** wizard: Live → split-button menu, or Finds → (?) → *Start a standard measurement*. Code: `core/signal/.../RockProtocol.kt` (rules and limits), `app/.../engine/SurveyEngine.kt` (counting and saving), `feature/live/.../rock/` (wizard and help screen). Every measurement stores `protocolVersion = 1` and its compliance flags (schema v3, `rock_measurements`).
 
@@ -48,7 +48,7 @@ A **standard** measurement is one with no blocking flag. Measurements with block
 
 | Quantity | Viable? | Notes |
 |---|---|---|
-| Net contact dose rate, µSv/h | **Yes, primary metric** | The detector converts its spectrum to dose rate with an energy-dependent weighting. This makes the value roughly detector-independent: RadiaCode specifies ±15 % (RC-10x manual, p. 5). The app adds a 15 % systematic when it compares *different models* (`Lists.CROSS_DEVICE_SYSTEMATIC`). |
+| Net contact dose rate, µSv/h | **Yes, primary metric** | A spectrometer can convert its spectrum to dose rate with energy-dependent weighting; a count-rate-only driver uses its documented sensitivity and is labelled estimated. RadiaCode specifies ±15 % (RC-10x manual, p. 5), but that figure is not a universal calibration guarantee. The app adds a 15 % heuristic systematic when it compares *different models* (`Lists.CROSS_DEVICE_SYSTEMATIC`). |
 | × background | Yes, secondary | The ratio is site-dependent: the same rock reads "×40" on granite and "×80" on sediment. Use it for the find, not for ranking. |
 | Net cps | Yes, raw data only | It is detector-dependent. An RC-110 counts about 2.5× an RC-103 in the same field (77 vs 30 cps per µSv/h at Cs-137; radiacode.com/100-series). It is never used for ranking. |
 | U / Th / K "signature" | **Indicative** | Fitted from the standard windows K 1370–1570, U (Bi-214) 1660–1860 and Th (Tl-208) 2410–2810 keV, plus low-energy line groups. The app stores the window net rates, the component shares and a confidence. With 3 min on a weak rock, the 1764/2614 keV windows hold only tens of counts, so the stored confidence says LOW or INSUFFICIENT rather than the protocol lengthening the count. |
@@ -107,7 +107,7 @@ The table values come from `CountingPlan`; see `RockProtocolTest.countingPlan`.
 - **Matches handheld assay practice.** The RS-125 manual offers 120 s by default and calls 180 s "good quality" (p. 7).
 - **Detection limit.** For "is it above background" the app uses 3σ, close to Currie's (1968) L_C = 2.33 σ_B / L_D = 4.65 σ_B framework.
 
-Device samples are rates already filtered by the detector. The app credits only time actually covered by data and discards a warm-up equal to the device's filter length (2–20 s) so that pre-rock counts are excluded.
+When a driver supplies device-filtered rates, the app credits only time actually covered by data and discards a warm-up based on the driver's declared filter/interval so that pre-rock counts are excluded. Push, polling and audio drivers use their own nominal intervals; the protocol does not assume that every detector updates at 2 Hz.
 
 ### 3.6 Movement detection
 The accumulated time is cut into blocks of at least 20 s, and at least 2 device filter lengths, because consecutive samples are autocorrelated. The phone is not attached to the detector, so its accelerometer can't help.
@@ -137,7 +137,7 @@ In simulation (`RockProtocolTest`): there were no false alarms across 10 runs at
 
 ### 3.9 Comparing across detectors and people
 - The ranking key is net µSv/h at contact from **standard** measurements, with ±1σ.
-- Two finds are called different only when they differ by > 2σ_combined. When the detector models differ, a 15 % cross-device systematic is added (it matches the ±15 % dose-rate spec).
+- Two finds are called different only when they differ by > 2σ_combined. When the detector models differ, a 15 % cross-device heuristic systematic is added. It is inspired by the ±15 % RadiaCode dose-rate specification, not a calibration measurement shared by every supported detector.
 - Specimens and outcrops are separate geometries. The leaderboard ranks standard measurements in two sections ("Hand specimens", "Outcrops"), each with its own ranks. The wizard's "#n of N" counts only measurements of the same geometry, and every row is labelled with its geometry.
 - **Gap:** the find-vs-find Compare view does not yet warn when the two geometries differ.
 

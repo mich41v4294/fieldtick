@@ -2,6 +2,8 @@
 
 FieldTick is a hands-free Android and Wear OS companion for supported radiation detectors. It includes drivers for **RadiaCode** gamma spectrometers (RC-101, 102, 103, 103G and 110) and many other Geiger counters and spectrometers, connected over Bluetooth LE, Classic Bluetooth SPP, USB OTG, LAN/Wi-Fi or audio input. It is built for radiation prospecting: you carry the detector on a stick, the phone stays in your pocket, ticks and speech go to your earbuds, and the watch shows the reading and vibrates on alarms.
 
+I don't like AI slop content in apps and websites, and I believe AI should be used responsibly.
+
 > [!WARNING]
 > **Pre-release.** FieldTick uses simulator, emulator and protocol-fixture tests, but comprehensive physical-detector validation is still pending. Don't rely on it for your safety. Read the [safety notice](#safety-notice) before using it.
 

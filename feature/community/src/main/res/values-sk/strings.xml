@@ -70,7 +70,7 @@
     <string name="cm_legend_cluster">Skupina miest: farba najaktívnejšieho, počet miest</string>
     <string name="cm_legend_station">Monitorovacia stanica, posledná hodnota (štvorec)</string>
     <string name="cm_legend_own">Váš vlastný nález (okrúhly)</string>
-    <string name="cm_legend_route">Vybraná trasa, farebná podľa hodnôt</string>
+    <string name="cm_legend_route">Komunitná trasa, farebná pozdĺž dĺžky</string>
     <string name="cm_legend_unknown">Hodnota v impulzoch (cps, cpm) bez doloženého prevodu</string>
     <string name="cm_loading">Načítavam…</string>
     <string name="cm_loading_detail">Načítavam podrobnosti…</string>

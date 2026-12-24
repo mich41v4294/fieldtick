@@ -50,8 +50,9 @@ import java.text.Normalizer
  * - [Coverage.Viewport]: the debounced, zoom-gated, quantised view box (the source caches per box).
  *
  * "Routes in view" follow the camera the same way (debounced, ≥ [ROUTES_MIN_ZOOM], only while routes
- * are shown). Details load on tap only. Selection, panels, search and near me are shared: one
- * selection across all sources, near me merges every enabled source.
+ * are shown). Their geometry is loaded in the background for the map; full detail sheets still load
+ * on tap. Selection, panels, search and near me are shared: one selection across all sources, near me
+ * merges every enabled source.
  */
 @OptIn(FlowPreview::class)
 class CommunityViewModel(
@@ -80,6 +81,7 @@ class CommunityViewModel(
     private var searchJob: Job? = null
     private val refreshJobs = HashMap<String, Job>()
     private val viewportJobs = HashMap<String, Job>()
+    private val routeDetailJobs = HashMap<Pair<String, Long>, Job>()
     private val started = HashSet<String>()
 
     init {
@@ -269,14 +271,61 @@ class CommunityViewModel(
         val s = byId[id] ?: return
         val l = layer(id) ?: return
         if (!s.info.has(Capability.ROUTES) || !l.enabled || !l.filter.showRoutes) return
-        if (v.zoom < ROUTES_MIN_ZOOM) {
-            updateLayer(id) { it.copy(routes = it.routes.copy(needZoom = true, loading = false, items = emptyList(), error = null)) }
+        // Viewport sources can only discover drives from readings at their own minimum zoom.
+        val minZoom = maxOf(ROUTES_MIN_ZOOM, (s.info.coverage as? Coverage.Viewport)?.minZoom ?: 0.0)
+        if (v.zoom < minZoom) {
+            updateLayer(id) { it.copy(routes = RoutesInView(needZoom = true)) }
             return
         }
         updateLayer(id) { it.copy(routes = it.routes.copy(loading = true, needZoom = false)) }
         when (val r = s.routesIn(v.bounds, v.zoom, force)) {
-            is LoadResult.Ok -> updateLayer(id) { it.copy(routes = RoutesInView(loading = false, items = r.value.data, needZoom = false, error = r.value.error)) }
+            is LoadResult.Ok -> {
+                val items = r.value.data
+                updateLayer(id) { current ->
+                    val ids = items.mapTo(HashSet()) { it.id }
+                    current.copy(
+                        routes = RoutesInView(
+                            loading = false,
+                            items = items,
+                            needZoom = false,
+                            error = r.value.error,
+                            // Keep already loaded geometry for routes that are still in view.
+                            routeDetails = current.routes.routeDetails.filterKeys { it in ids },
+                        ),
+                    )
+                }
+                // A summary is enough for the routes panel; fetch its geometry separately so every
+                // visible route can be drawn without requiring a detail-sheet selection.
+                loadRouteDetails(id, items, force)
+            }
             is LoadResult.Failed -> updateLayer(id) { it.copy(routes = it.routes.copy(loading = false, error = r.error)) }
+        }
+    }
+
+    /** Load a bounded set of route geometries, publishing each one as soon as it arrives. */
+    private fun loadRouteDetails(id: String, routes: List<CommunityRoute>, force: Boolean) {
+        val source = byId[id] ?: return
+        val current = layer(id)?.routes?.routeDetails.orEmpty()
+        val missing = routes
+            .filter { force || current[it.id] !is Remote.Ready }
+            .filter { (id to it.id) !in routeDetailJobs }
+            .take(MAX_ROUTE_DETAILS)
+        for (route in missing) {
+            val key = id to route.id
+            val job = viewModelScope.launch {
+                val remote = source.routeDetail(route.id, force).toRemote()
+                updateLayer(id) { currentLayer ->
+                    // A slower response for a route that has left the view must not resurrect it.
+                    if (currentLayer.routes.items.none { it.id == route.id }) currentLayer
+                    else currentLayer.copy(
+                        routes = currentLayer.routes.copy(
+                            routeDetails = currentLayer.routes.routeDetails + (route.id to remote),
+                        ),
+                    )
+                }
+            }
+            routeDetailJobs[key] = job
+            job.invokeOnCompletion { routeDetailJobs.remove(key) }
         }
     }
 
@@ -490,6 +539,8 @@ class CommunityViewModel(
 
     companion object {
         const val ROUTES_MIN_ZOOM = 10.0
+        /** Bound concurrent detail requests and the amount of geometry sent to MapLibre. */
+        const val MAX_ROUTE_DETAILS = 30
         const val FOCUS_ZOOM = 15.5
 
         /** Case- and diacritics-insensitive ("Příbram" ~ "pribram"). */

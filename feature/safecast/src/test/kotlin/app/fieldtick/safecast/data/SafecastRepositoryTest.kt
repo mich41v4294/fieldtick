@@ -76,6 +76,15 @@ class SafecastRepositoryTest {
     }
 
     @Test
+    fun `viewport readings are grouped into drives`() = runBlocking {
+        server.enqueue(ok())
+        val result = repo.routesIn(view.bounds, view.zoom) as LoadResult.Ok
+        assertThat(result.value.data.map { it.id }).containsExactly(51001L)
+        assertThat(result.value.data.single().count).isEqualTo(2)
+        assertThat(result.value.data.single().name).isEqualTo("bGeigie #51001")
+    }
+
+    @Test
     fun `small pans hit the cache`() = runBlocking {
         server.enqueue(ok())
         repo.points(view)
@@ -136,6 +145,20 @@ class SafecastRepositoryTest {
         assertThat(d.samples).hasSize(3)
         assertThat(server.takeRequest().path).isEqualTo("/bgeigie_imports/51001.json")
         assertThat(server.takeRequest().path).contains("measurement_import_id=51001")
+    }
+
+    @Test
+    fun `cached readings keep a drive visible offline`() = runBlocking {
+        server.enqueue(ok())
+        repo.points(view)
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setResponseCode(503))
+
+        val result = repo.routeDetail(51001)
+        assertThat(result).isInstanceOf(LoadResult.Ok::class.java)
+        val loaded = (result as LoadResult.Ok).value
+        assertThat(loaded.data.samples).hasSize(2)
+        assertThat(loaded.fromCache).isTrue()
     }
 
     @Test

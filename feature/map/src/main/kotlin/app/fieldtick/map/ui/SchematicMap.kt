@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -184,11 +185,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPluginSchematic
 ) {
     for (pl in plugins) {
         for (l in pl.lines) {
+            val dash = if (l.dashed) PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()), 0f) else null
+            val casingWidth = if (l.selected) 9.dp else 7.dp
+            val lineWidth = if (l.selected) 6.dp else 4.dp
             for (i in 1 until l.points.size) {
                 val a = p(l.points[i - 1].lat, l.points[i - 1].lon)
                 val b = p(l.points[i].lat, l.points[i].lon)
-                drawLine(outline, a, b, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(Color(l.argb.getOrElse(i) { l.argb.lastOrNull() ?: 0xFF888888.toInt() }), a, b, strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(outline, a, b, strokeWidth = casingWidth.toPx(), cap = StrokeCap.Round, pathEffect = dash)
+                drawLine(Color(l.argb.getOrElse(i) { l.argb.lastOrNull() ?: 0xFF888888.toInt() }), a, b, strokeWidth = lineWidth.toPx(), cap = StrokeCap.Round, pathEffect = dash)
             }
         }
         for (m in pl.marks) {

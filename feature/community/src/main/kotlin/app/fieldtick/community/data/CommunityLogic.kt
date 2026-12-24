@@ -255,9 +255,12 @@ object CommunityGeoJson {
     const val P_COLOR = "c"
     const val P_PHOTO = "ph"
     const val P_WEIGHT = "w"
+    const val P_ROUTE_ID = "route_id"
+    const val P_SELECTED = "selected"
 
     const val KIND_POINT = "p"
     const val KIND_STATION = "s"
+    const val KIND_ROUTE = "r"
 
     /** Points: value in µSv/h (−1 when unknown), precomputed colour, photo flag, heat weight 0..1. */
     fun points(points: List<CommunityPoint>, colors: CommunityColors): String {
@@ -287,9 +290,33 @@ object CommunityGeoJson {
      */
     fun route(samples: List<RouteSample>, colors: CommunityColors): String {
         val b = GeoJsonBuilder(samples.size * 30 + 64)
+        appendRoute(b, samples, colors)
+        return b.build()
+    }
+
+    /** Several routes in one source, with stable ids for map taps and a selected-route flag. */
+    fun routes(routes: List<CommunityRouteDetail>, selectedId: Long?, colors: CommunityColors): String {
+        val b = GeoJsonBuilder(routes.sumOf { it.samples.size } * 30 + 64)
+        for (route in routes) {
+            appendRoute(
+                b, route.samples, colors,
+                mapOf(P_ROUTE_ID to route.id, P_KIND to KIND_ROUTE, P_SELECTED to (route.id == selectedId)),
+            )
+        }
+        return b.build()
+    }
+
+    private fun appendRoute(
+        b: GeoJsonBuilder,
+        samples: List<RouteSample>,
+        colors: CommunityColors,
+        props: Map<String, Any?> = emptyMap(),
+    ) {
         if (samples.size < 2) {
-            samples.firstOrNull()?.let { b.point(it.lat, it.lon, mapOf(P_COLOR to colors.hex(it.microSvH), P_VALUE to it.microSvH)) }
-            return b.build()
+            samples.firstOrNull()?.let {
+                b.point(it.lat, it.lon, props + mapOf(P_COLOR to colors.hex(it.microSvH), P_VALUE to it.microSvH))
+            }
+            return
         }
         var runStart = 0
         fun seg(i: Int) = colors.hex(quantize(maxOf(samples[i - 1].microSvH, samples[i].microSvH)))
@@ -299,12 +326,11 @@ object CommunityGeoJson {
             if (c != runColor) {
                 val lats = DoubleArray(i - runStart) { samples[runStart + it].lat }
                 val lons = DoubleArray(i - runStart) { samples[runStart + it].lon }
-                b.lineString(lats, lons, props = mapOf(P_COLOR to runColor))
+                b.lineString(lats, lons, props = props + mapOf(P_COLOR to runColor))
                 runStart = i - 1
                 runColor = c ?: break
             }
         }
-        return b.build()
     }
 
     /** 12 log steps per decade: keeps colour runs long without visible banding. */

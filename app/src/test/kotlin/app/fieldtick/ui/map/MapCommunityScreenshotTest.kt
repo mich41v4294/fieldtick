@@ -77,6 +77,9 @@ class MapCommunityScreenshotTest {
 
     @Test fun both() = shoot("both", ZhavaSamples.both())
     @Test fun bothDark() = shoot("both_dark", ZhavaSamples.both(), dark = true)
+    @Test fun bothRoutes() = shoot("both_routes", ZhavaSamples.bothRoutes())
+    @Test fun bothRoutesDark() = shoot("both_routes_dark", ZhavaSamples.bothRoutes(), dark = true)
+    @Test fun bothRoutesLandscape() = shoot("both_routes_landscape", ZhavaSamples.bothRoutes(), qualifiers = "w891dp-h411dp-land-xxhdpi")
     @Test fun bothCs() = shoot("both_cs", ZhavaSamples.both(), qualifiers = "+cs")
     @Test fun layersSheet() = shoot("layers_sheet", ZhavaSamples.bothLayersSheet(), layersOpen = true)
     @Test fun layersSheetSk() = shoot("layers_sheet_sk", ZhavaSamples.bothLayersSheet(), layersOpen = true, qualifiers = "+sk")
@@ -86,6 +89,8 @@ class MapCommunityScreenshotTest {
     @Test fun nearMe() = shoot("near_me", ZhavaSamples.nearMeBoth())
     @Test fun legend() = shoot("legend", ZhavaSamples.legendBoth())
     @Test fun legendDark() = shoot("legend_dark", ZhavaSamples.legendBoth(), dark = true)
+    @Test fun legendCs() = shoot("legend_cs", ZhavaSamples.legendBoth(), qualifiers = "+cs")
+    @Test fun legendSk() = shoot("legend_sk", ZhavaSamples.legendBoth(), qualifiers = "+sk")
     @Test fun layersSheetFull() = shoot("layers_sheet_full", ZhavaSamples.bothLayersSheet(), layersOpen = true, qualifiers = "w411dp-h2400dp-xhdpi")
     @Test fun safecastIntro() = shoot("safecast_intro", ZhavaSamples.safecastIntro())
     @Test fun needZoom() = shoot("need_zoom", ZhavaSamples.safecastNeedZoom())

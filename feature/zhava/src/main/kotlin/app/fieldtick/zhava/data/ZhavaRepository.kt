@@ -27,7 +27,7 @@ import app.fieldtick.zhava.ZhavaSourceInfo
  * | all public places    | 1× `/points` (whole list)       | 24 h |
  * | monitoring stations  | 1× `/monitorings`               | 1 h  |
  * | routes in an area    | `/routes?bounds=` (quantised)   | 24 h |
- * | details (tap only)   | `/detailpoint`, `/route/{id}`…  | 7 d  |
+ * | details (cached)     | `/detailpoint`, `/route/{id}`…  | 7 d  |
  *
  * The cache/revalidate/fallback rules are the shared [CachedLoader]'s. Clustering, filtering and
  * "near me" all run locally on the cached lists: there is no prefetching or crawling of details.

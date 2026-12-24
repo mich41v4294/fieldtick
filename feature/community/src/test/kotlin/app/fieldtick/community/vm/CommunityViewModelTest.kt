@@ -14,6 +14,7 @@ import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
 import app.fieldtick.community.data.CommunityRouteDetail
 import app.fieldtick.community.data.CommunityRoute
+import app.fieldtick.community.data.RouteSample
 import app.fieldtick.community.data.CommunitySearchHit
 import app.fieldtick.community.data.CommunitySource
 import app.fieldtick.community.data.CommunitySpectrum
@@ -96,7 +97,12 @@ class CommunityViewModelTest {
 
         override suspend fun routeDetail(id: Long, force: Boolean): LoadResult<CommunityRouteDetail> {
             detailCalls += id to force
-            return ok(CommunityRouteDetail(id, "R$id", null, null, null, null, null, null, null, null, null, null, emptyList()))
+            return ok(
+                CommunityRouteDetail(
+                    id, "R$id", null, null, null, null, null, null, null, null, null, null,
+                    listOf(RouteSample(50.0, 14.0, 0.2, null), RouteSample(50.001, 14.001, 0.3, null)),
+                ),
+            )
         }
 
         override suspend fun stationHistory(id: Long, force: Boolean): LoadResult<CommunityStationHistory> {
@@ -285,6 +291,24 @@ class CommunityViewModelTest {
         advanceTimeBy(1_201); runCurrent()
         assertThat(vm.state.value.l.routes.error).isEqualTo(LoadError.THROTTLED)
         assertThat(vm.state.value.l.routes.loading).isFalse()
+    }
+
+    @Test
+    fun `visible routes load geometry without opening a detail sheet`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onViewport(viewport(12.0))
+        advanceTimeBy(1_201); runCurrent()
+
+        val routes = vm.state.value.l.routes
+        assertThat(routes.items).isEqualTo(ROUTES)
+        assertThat(vm.state.value.selection).isNull()
+        val detail = (routes.routeDetails[555L] as Remote.Ready).value.data
+        assertThat(detail.samples).hasSize(2)
+
+        // A later pan reuses the geometry instead of requesting the same route again.
+        vm.onViewport(viewport(12.5, lat = 50.01))
+        advanceTimeBy(1_201); runCurrent()
+        assertThat(source.detailCalls.count { it.first == 555L }).isEqualTo(1)
     }
 
     // ---- filters ------------------------------------------------------------------------------

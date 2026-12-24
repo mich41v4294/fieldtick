@@ -98,6 +98,8 @@ data class SourceInfo(
     val pageUrl: (RecordKind, Long) -> String = { _, _ -> homepage },
     /** Photo for a point before its detail has loaded (e.g. a resized thumbnail). */
     val previewPhoto: (CommunityPoint) -> CommunityPhoto? = { p -> p.thumbUrl?.let { CommunityPhoto(it, p.imageUrl ?: it) } },
+    /** Routes use a dashed line as well as the source badge, so colour alone is not the only cue. */
+    val routeLineDashed: Boolean = false,
 ) {
     fun has(c: Capability): Boolean = c in capabilities
 }

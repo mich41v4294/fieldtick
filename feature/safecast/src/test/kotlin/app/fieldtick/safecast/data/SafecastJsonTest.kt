@@ -86,6 +86,15 @@ class SafecastJsonTest {
     }
 
     @Test
+    fun `route keeps readings without a documented conversion as unknown samples`() {
+        val unknown = p(900005).copy(routeId = 51001L)
+        val detail = SafecastJson.routeFromPoints(51001, listOf(p(900001), unknown))
+        assertThat(detail.samples).hasSize(2)
+        assertThat(detail.samples.any { it.microSvH.isNaN() }).isTrue()
+        assertThat(detail.maxMicroSvH).isWithin(1e-9).of(p(900001).reading.microSvH!!)
+    }
+
+    @Test
     fun `import search hits are routes, rejected ones dropped`() {
         val hits = SafecastJson.importHits(SafecastFixtures.IMPORT_SEARCH)
         assertThat(hits.map { it.id }).containsExactly(51001L, 51003L).inOrder()

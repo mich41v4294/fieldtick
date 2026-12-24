@@ -121,10 +121,23 @@ object SafecastJson {
     }
 
     /** One import as a route: its readings (one page, capture order) plus optional metadata. */
-    fun routeDetail(id: Long, measurementsText: String, meta: SafecastImport?): CommunityRouteDetail {
-        val pts = measurements(measurementsText).sortedBy { it.createdMs ?: 0L }
-        val samples = pts.mapNotNull { p -> p.reading.microSvH?.let { RouteSample(p.lat, p.lon, it, p.createdMs) } }
-        val vals = samples.map { it.microSvH }
+    fun routeDetail(id: Long, measurementsText: String, meta: SafecastImport?): CommunityRouteDetail =
+        routeDetailFromPoints(id, measurements(measurementsText), meta)
+
+    /**
+     * Build the same route from readings already loaded in a viewport. This is also the offline
+     * fallback when the import endpoints cannot be reached; the normal detail request still prefers
+     * the complete import response.
+     */
+    fun routeFromPoints(id: Long, points: List<CommunityPoint>, meta: SafecastImport? = null): CommunityRouteDetail =
+        routeDetailFromPoints(id, points.filter { it.routeId == id }, meta)
+
+    private fun routeDetailFromPoints(id: Long, points: List<CommunityPoint>, meta: SafecastImport?): CommunityRouteDetail {
+        val pts = points.sortedBy { it.createdMs ?: 0L }
+        // NaN is the map's existing "unknown value" marker; keep the geometry instead of dropping
+        // a drive whose detector has no documented µSv/h conversion.
+        val samples = pts.map { p -> RouteSample(p.lat, p.lon, p.reading.microSvH ?: Double.NaN, p.createdMs) }
+        val vals = samples.map { it.microSvH }.filter { it.isFinite() }
         val t0 = samples.firstNotNullOfOrNull { it.timeMs }
         val t1 = samples.lastOrNull { it.timeMs != null }?.timeMs
         return CommunityRouteDetail(

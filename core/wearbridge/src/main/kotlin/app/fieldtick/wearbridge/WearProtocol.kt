@@ -81,9 +81,11 @@ enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGR
  * | 43 | (1) | flags bit2 = phone-audio state known, bit3 = the phone's audio plays on a headset (earbuds) | r4 |
  * | 44 | 4 | deviceDoseMicroSv (f32, NaN = unknown): the detector's own accumulated dose | r4 |
  * | 48 | 4 | sessionDoseAlarmMicroSv (f32, NaN = alarm off / unknown): the phone's session-dose threshold | r4 |
+ * | 52 | 8 | surveyEpoch (i64, present only when known): identifies the survey that owns this frame | r5 |
  *
  * Revision 2 frames are [SIZE_R2] = 43 bytes, revision 3 frames [SIZE_R3] = 44 bytes, revision 4 frames
- * [SIZE] = 52 bytes (r4 also defines flag bits 2–3, which r3 decoders ignore).
+ * [SIZE] = 52 bytes (r4 also defines flag bits 2–3, which r3 decoders ignore). Revision 5 appends the
+ * optional epoch, producing [SIZE_R5] = 60 bytes; older decoders ignore that tail.
  */
 data class LiveFrame(
     val timestampMs: Long,
@@ -120,8 +122,10 @@ data class LiveFrame(
      * so the user doesn't hear readings twice (see `WatchSpeakerRules` on the watch).
      */
     val phoneAudioOnHeadset: Boolean? = null,
+    /** r5: the phone survey epoch; null for a legacy caller/frame without epoch information. */
+    val surveyEpoch: Long? = null,
 ) {
-    fun encode(): ByteArray = ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
+    fun encode(): ByteArray = ByteBuffer.allocate(if (surveyEpoch == null) SIZE else SIZE_R5).order(ByteOrder.LITTLE_ENDIAN)
         .put(VERSION)
         .putLong(timestampMs)
         .putFloat(doseRateMicroSvH)
@@ -140,6 +144,7 @@ data class LiveFrame(
         .put(flags())
         .putFloat(deviceDoseMicroSv)
         .putFloat(sessionDoseAlarmMicroSv)
+        .also { if (surveyEpoch != null) it.putLong(surveyEpoch) }
         .array()
 
     private fun flags(): Byte {
@@ -155,13 +160,15 @@ data class LiveFrame(
         /** Major version (byte 0). Bump only for a layout change old decoders must reject. */
         const val VERSION: Byte = 2
         /** Newest revision this build writes (see the layout table). */
-        const val REVISION = 4
+        const val REVISION = 5
         /** Revision-2 frame (the minimum a decoder accepts). */
         const val SIZE_R2 = 1 + 8 + 4 * 4 + 4 + 4 + 1 + 4 + 1 + 4
         /** Revision-3 frame (r2 + flags byte). */
         const val SIZE_R3 = SIZE_R2 + 1
-        /** Revision-4 frame (what [encode] writes): r3 + device dose + session-dose threshold. */
+        /** Revision-4 base frame: r3 + device dose + session-dose threshold. */
         const val SIZE = SIZE_R3 + 4 + 4
+        /** Revision-5 frame with the optional survey epoch appended. */
+        const val SIZE_R5 = SIZE + 8
 
         const val FLAG_ACK_KNOWN = 0x01
         const val FLAG_ACKED = 0x02
@@ -192,6 +199,8 @@ data class LiveFrame(
             // r4 tail (absent in r2/r3 frames): each float only if it is complete.
             val deviceDose = if (b.remaining() >= 4) b.float else Float.NaN
             val sessionDoseAlarm = if (b.remaining() >= 4) b.float else Float.NaN
+            // r5 tail (absent in r2/r3/r4 frames): the survey epoch is optional for legacy callers.
+            val surveyEpoch = if (b.remaining() >= 8) b.long else null
             val onHeadset = if (flags and FLAG_AUDIO_KNOWN != 0) flags and FLAG_AUDIO_ON_HEADSET != 0 else null
             return LiveFrame(
                 timestampMs = timestampMs,
@@ -212,6 +221,7 @@ data class LiveFrame(
                 deviceDoseMicroSv = deviceDose,
                 sessionDoseAlarmMicroSv = sessionDoseAlarm,
                 phoneAudioOnHeadset = onHeadset,
+                surveyEpoch = surveyEpoch,
             )
         }
     }
@@ -332,7 +342,7 @@ data class WatchSettingsMessage(
         for (i in announceItems) items = items or (1 shl i.ordinal)
         return ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
             .put(VERSION)
-            .put((speaker ?: WatchSpeakerMode.OFF).ordinal.toByte())
+            .put((speaker?.ordinal ?: UNKNOWN_SPEAKER_ORDINAL).toByte())
             .putLong(speakerChangedAtMs)
             .putShort(announceIntervalS.coerceIn(0, 0xFFFF).toShort())
             .put(announceMinChangePct.coerceIn(0, 255).toByte())
@@ -346,6 +356,8 @@ data class WatchSettingsMessage(
         const val SIZE = 15
         /** Version, mode and timestamp are required. */
         const val MIN_SIZE = 10
+        /** Reserved ordinal for a nullable speaker; known enum ordinals remain unchanged. */
+        const val UNKNOWN_SPEAKER_ORDINAL = 0xFF
 
         fun decode(bytes: ByteArray): WatchSettingsMessage? {
             if (bytes.size < MIN_SIZE || bytes[0] != VERSION) return null
@@ -367,15 +379,37 @@ data class WatchSettingsMessage(
 
 /**
  * Alarm message phone → watch. The watch vibrates with a pattern per level.
- * Layout: `[AlarmLevel ordinal][UTF-8 text…]`. It has no version byte and its text runs to the end, so it
- * **can't be extended**; new alarm state goes into [LiveFrame] (e.g. [LiveFrame.alarmAcknowledged]).
+ *
+ * The legacy layout is `[AlarmLevel ordinal][UTF-8 text…]`. A message with a [surveyEpoch] uses an
+ * append-compatible extended envelope: `0xFF, version, epoch (i64), level, text`. Revision-4 watches see
+ * the unknown `0xFF` level and ignore the envelope; revision-5 watches decode the epoch and discard alarms
+ * from an older survey. A message without an epoch keeps the exact legacy bytes.
  */
-data class AlarmMessage(val level: AlarmLevel, val text: String) {
-    fun encode(): ByteArray = byteArrayOf(level.ordinal.toByte()) + text.toByteArray(Charsets.UTF_8)
+data class AlarmMessage(val level: AlarmLevel, val text: String, val surveyEpoch: Long? = null) {
+    fun encode(): ByteArray {
+        val textBytes = text.toByteArray(Charsets.UTF_8)
+        if (surveyEpoch == null) return byteArrayOf(level.ordinal.toByte()) + textBytes
+        val epoch = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(surveyEpoch).array()
+        return byteArrayOf(EXTENDED_MARKER, EXTENDED_VERSION) + epoch +
+            byteArrayOf(level.ordinal.toByte()) + textBytes
+    }
 
     companion object {
+        const val EXTENDED_MARKER: Byte = 0xFF.toByte()
+        const val EXTENDED_VERSION: Byte = 1
+        private const val EPOCH_OFFSET = 2
+        private const val LEVEL_OFFSET = EPOCH_OFFSET + 8
+
         fun decode(bytes: ByteArray): AlarmMessage? {
             if (bytes.isEmpty()) return null
+            if (bytes[0] == EXTENDED_MARKER) {
+                if (bytes.size <= LEVEL_OFFSET || bytes[1] != EXTENDED_VERSION) return null
+                val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                b.position(EPOCH_OFFSET)
+                val epoch = b.long
+                val level = AlarmLevel.entries.getOrNull(bytes[LEVEL_OFFSET].toInt()) ?: return null
+                return AlarmMessage(level, bytes.copyOfRange(LEVEL_OFFSET + 1, bytes.size).toString(Charsets.UTF_8), epoch)
+            }
             val level = AlarmLevel.entries.getOrNull(bytes[0].toInt()) ?: return null
             return AlarmMessage(level, bytes.copyOfRange(1, bytes.size).toString(Charsets.UTF_8))
         }

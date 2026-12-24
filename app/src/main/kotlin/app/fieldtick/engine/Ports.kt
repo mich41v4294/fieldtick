@@ -87,6 +87,13 @@ interface WatchPort {
     /** True if a message reached the watch within the last [withinMs] (by the engine clock's elapsed time). */
     fun deliveredRecently(withinMs: Long): Boolean
 
+    /**
+     * True when a node actually advertises the watch app's capability. A plain Data Layer node can accept a
+     * message even when FieldTick is not installed, so delivery alone must not suppress phone alarms.
+     * The default keeps simple/test ports source-compatible; production resolves the capability directly.
+     */
+    suspend fun watchAppPresent(): Boolean = deliveredRecently(5_000)
+
     suspend fun sendLive(frame: LiveFrame): Boolean
     suspend fun sendAlarm(alarm: AlarmMessage): Boolean
 

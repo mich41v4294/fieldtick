@@ -29,7 +29,7 @@ class WatchMessageService : WearableListenerService() {
         when (event.path) {
             WearPaths.LIVE -> LiveFrame.decode(event.data)?.let { onFrame(this, it) }
                 ?: Log.w(TAG, "undecodable live frame (${event.data.size} B, v=${event.data.firstOrNull()})")
-            WearPaths.ALARM -> AlarmMessage.decode(event.data)?.let { AlarmCenter.onPhoneAlarm(this, it) }
+            WearPaths.ALARM -> AlarmMessage.decode(event.data)?.let { onAlarm(this, it) }
             WearPaths.ALARM_TEST -> AlarmMessage.decode(event.data)?.let { onTestAlarm(this, it) }
             WearPaths.PING -> Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, WearPaths.PONG, ByteArray(0))
             WearPaths.OPEN -> onOpenRequest(this)
@@ -63,6 +63,15 @@ class WatchMessageService : WearableListenerService() {
             WatchGuardService.tryStart(context, fromForeground = false, force = true)
         }
 
+        /** Applies an alarm only if its survey epoch is not older than the newest message seen. */
+        fun onAlarm(context: Context, m: AlarmMessage) {
+            val previousEpoch = LiveStore.currentSurveyEpoch
+            if (!LiveStore.acceptEpoch(m.surveyEpoch)) return
+            val epochChanged = previousEpoch != null && m.surveyEpoch != null && previousEpoch != m.surveyEpoch
+            if (epochChanged) AlarmCenter.onSessionEnded(context)
+            AlarmCenter.onPhoneAlarm(context, m)
+        }
+
         /**
          * Settings "test alarm" on the phone: the level's haptic pattern plus a short-lived notification. Never
          * touches [AlarmCenter] (no alarm screen, no acknowledgement, no guard), and stays out of the way of a
@@ -70,13 +79,19 @@ class WatchMessageService : WearableListenerService() {
          */
         fun onTestAlarm(context: Context, m: AlarmMessage) {
             Log.i(TAG, "test alarm ${m.level}")
-            if (AlarmCenter.active.value != null) return // a real alarm owns the vibrator and the screen
+            // An acknowledged alarm is already silent and its screen may be dismissed; only an unacknowledged
+            // alarm owns the vibrator and must suppress the settings test sound.
+            if (AlarmCenter.testAlarmSuppressed(AlarmCenter.active.value)) return
             Haptics.play(context, m.level)
             WatchAudio.onTestAlarm(context, m.level)
             WatchNotifications.postTest(context, m.level, m.text)
         }
 
         fun onFrame(context: Context, f: LiveFrame) {
+            val previousEpoch = LiveStore.currentSurveyEpoch
+            if (!LiveStore.acceptEpoch(f.surveyEpoch)) return
+            val epochChanged = previousEpoch != null && f.surveyEpoch != null && previousEpoch != f.surveyEpoch
+            if (epochChanged) AlarmCenter.onSessionEnded(context)
             val wasLost = LiveStore.phoneLost()
             val wasArmed = LiveStore.armed
             val gapMs = LiveStore.ageMs()

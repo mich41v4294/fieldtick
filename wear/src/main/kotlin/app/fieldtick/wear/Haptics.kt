@@ -18,6 +18,9 @@ import app.fieldtick.wearbridge.HapticPatterns
  * background (default-usage vibrations from background apps are dropped).
  */
 object Haptics {
+    /** Guard-stopped is an announcement, not an alarm that repeats until acknowledged. */
+    internal const val GUARD_STOPPED_REPEAT = 0
+
     /** elapsedRealtime until which an alarm pattern is playing; Geiger pulses must not cut it off. */
     @Volatile var alarmPlayingUntil: Long = 0L
         private set
@@ -55,7 +58,8 @@ object Haptics {
     fun playGuardStopped(context: Context) {
         val pattern = GUARD_STOPPED_PATTERN
         alarmPlayingUntil = SystemClock.elapsedRealtime() + AlarmPolicy.patternDurationMs(pattern) + 300
-        vibrate(context, VibrationEffect.createWaveform(pattern, -1))
+        // Unlike an active alarm, the guard-stopped pattern is a one-shot announcement.
+        vibrate(context, VibrationEffect.createWaveform(pattern, GUARD_STOPPED_REPEAT))
     }
 
     private val GUARD_STOPPED_PATTERN = longArrayOf(0, 1_200, 400, 1_200, 400, 1_200)

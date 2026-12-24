@@ -102,22 +102,22 @@ class DatabaseMigrationTest {
         }
     }
 
-    /** v3 rows: one session, one rock and one background spectrum of RadiaCode 'RC-110-1'. */
-    private fun createV3WithDeviceRows() {
+    /** v3 rows: one session, one rock and one background spectrum of the requested detector. */
+    private fun createV3WithDeviceRows(serial: String = "RC-110-1", model: String = "RC-110") {
         helper.createDatabase(DB, 3).use { db ->
             db.execSQL(
                 "INSERT INTO sessions (uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, " +
-                    "sessionDoseMicroSv, distanceM, sampleCount, isPrivate) VALUES ('s3', 1, 'RC-110-1', 'RC-110', '4.15', 'n', '', 0, 0, 0, 0, 0, 1)",
+                    "sessionDoseMicroSv, distanceM, sampleCount, isPrivate) VALUES ('s3', 1, '$serial', '$model', '4.15', 'n', '', 0, 0, 0, 0, 0, 1)",
             )
             db.execSQL(
                 "INSERT INTO rock_measurements (uuid, wallMs, durationS, netCps, netCpsSigma, grossCps, backgroundCps, ratio, " +
                     "contactMicroSvH, peakCps, deviceSerial, deviceModel, cpsPerMicroSvH, settled, score, backgroundKnown) " +
-                    "VALUES ('r3', 1, 60, 100, 2, 120, 20, 6, 1.5, 130, 'RC-110-1', 'RC-110', 77, 1, 1.3, 1)",
+                    "VALUES ('r3', 1, 60, 100, 2, 120, 20, 6, 1.5, 130, '$serial', '$model', 77, 1, 1.3, 1)",
             )
             db.execSQL(
                 "INSERT INTO spectra (uuid, startWallMs, endWallMs, realTimeS, liveTimeS, a0, a1, a2, counts, channels, totalCounts, " +
                     "deviceSerial, deviceModel, name, note, isBackground) VALUES ('p3', 1, 600000, 600, 598, -5, 2.9, 0.0004, ?, 4, 10, " +
-                    "'RC-110-1', 'RC-110', 'old bg', '', 1)",
+                    "'$serial', '$model', 'old bg', '', 1)",
                 arrayOf<Any>(SpectrumCodec.encode(longArrayOf(1, 2, 3, 4))),
             )
         }
@@ -140,6 +140,19 @@ class DatabaseMigrationTest {
             assertThat(c.isNull(0)).isTrue()
             assertThat(c.getString(1)).isEqualTo("4.15")
         }
+    }
+
+    @Test fun migrate3To4MarksBuiltInSimulatorRows() {
+        createV3WithDeviceRows(serial = "RC-110-000001", model = "RadiaCode-110 (simulated)")
+        val db = helper.runMigrationsAndValidate(DB, 4, true, *FieldTickDatabase.MIGRATIONS)
+        for (table in listOf("sessions", "rock_measurements", "spectra")) {
+            db.query("SELECT deviceDriver, deviceKey FROM $table").use { c ->
+                assertThat(c.moveToFirst()).isTrue()
+                assertThat(c.getString(0)).isEqualTo("simulator")
+                assertThat(c.getString(1)).isEqualTo("RC-110-000001")
+            }
+        }
+        db.close()
     }
 
     /**

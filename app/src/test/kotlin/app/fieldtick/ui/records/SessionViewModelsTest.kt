@@ -144,6 +144,20 @@ class SessionViewModelsTest : RecordsTestBase() {
         }
     }
 
+    @Test fun onePointGeoJsonExportKeepsTheTrack() = test {
+        val sid = store.addSession(session(), walk(1))
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        vm.onExport(SessionExportFormat.GEOJSON, ExportTarget.SHARE)
+        advanceUntilIdle()
+        val share = lastEffect<RecordsEffect.ShareFile>()
+        val features = JSONObject(share.file.readText()).getJSONArray("features")
+        assertThat(features.length()).isEqualTo(1)
+        val feature = features.getJSONObject(0)
+        assertThat(feature.getJSONObject("geometry").getString("type")).isEqualTo("Point")
+        assertThat(feature.getJSONObject("properties").getString("kind")).isEqualTo("sample")
+    }
+
     @Test fun zhavaMistaExportOnlyContainsBlurredCoordinates() = test {
         val sid = seed()
         val vm = track(detail(sid)).also { track(it, it.state) }

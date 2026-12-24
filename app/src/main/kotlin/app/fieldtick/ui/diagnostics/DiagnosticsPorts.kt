@@ -49,10 +49,11 @@ interface DiagnosticsFiles {
     fun redactor(): DebugRedactor
 
     /**
-     * Writes a ZIP of [texts] (entry name → content) plus the [captureCount] newest captures (≤ [MAX_CAPTURE_BYTES]
-     * in total) to the shareable exports folder; returns its content Uri.
+     * Writes a ZIP of [texts] (entry name → content) plus, when explicitly requested, the [captureCount]
+     * newest captures (≤ [MAX_CAPTURE_BYTES] in total) to the shareable exports folder; returns its content
+     * Uri. Raw captures are opt-in because their contents have not necessarily passed through the redactor.
      */
-    suspend fun writeBundle(texts: Map<String, String>, captureCount: Int = 3): Uri
+    suspend fun writeBundle(texts: Map<String, String>, captureCount: Int = 0): Uri
 
     companion object {
         const val MAX_CAPTURE_BYTES = 20L * 1024 * 1024
@@ -128,12 +129,14 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
             }
             var budget = DiagnosticsFiles.MAX_CAPTURE_BYTES
             val captures = (dir?.listFiles()?.toList() ?: emptyList()).filter { it.isFile }.sortedByDescending { it.lastModified() }
-            for (f in captures.take(captureCount)) {
+            for (f in captures.take(captureCount.coerceAtLeast(0))) {
                 if (f.length() > budget) continue
                 budget -= f.length()
-                // Capture names carry the detector serial (config-<serial>-<firmware>.txt).
+                // Capture names and contents can both carry detector identifiers. Redact the payload as
+                // well as the name when a caller explicitly opts into including a capture.
                 z.putNextEntry(ZipEntry("captures/" + redactor().text(f.name)))
-                f.inputStream().use { it.copyTo(z) }
+                val content = f.inputStream().use { it.readBytes() }
+                z.write(redactor().text(content.toString(Charsets.UTF_8)).toByteArray(Charsets.UTF_8))
                 z.closeEntry()
             }
         }

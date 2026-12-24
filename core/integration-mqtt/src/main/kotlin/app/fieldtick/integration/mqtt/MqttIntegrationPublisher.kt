@@ -48,6 +48,8 @@ class MqttIntegrationPublisher(
     @Volatile private var queue = BoundedEventQueue<MqttOutbound>(MqttConfig().queueCapacity)
     @Volatile private var rateLimiter = EventRateLimiter(MqttConfig().minReadingIntervalMs)
     @Volatile private var activeTransport: MqttTransport? = null
+    /** Config of the last successfully opened connection, retained for cleanup after reconfiguration. */
+    @Volatile private var activeConfig: MqttConfig? = null
 
     private val knownDetectors = ConcurrentHashMap<String, DetectorPayload>()
     private val discoveryTopics = ConcurrentHashMap.newKeySet<String>().apply { addAll(initialKnownDiscoveryTopics) }
@@ -62,6 +64,8 @@ class MqttIntegrationPublisher(
     /** Applies a new [MqttConfig]. Reconnects if broker settings changed; removes HA discovery when disabled. */
     fun configure(next: MqttConfig) {
         val prev = config
+        // If a connection never opened, still retain the config which owned any discovery topics.
+        if (prev.enabled && activeConfig == null) activeConfig = prev
         config = next
         if (prev.queueCapacity != next.queueCapacity) {
             queue = BoundedEventQueue(next.queueCapacity.coerceAtLeast(1))
@@ -194,7 +198,7 @@ class MqttIntegrationPublisher(
     suspend fun forgetDiscoveryAndClear(timeoutMs: Long = 8_000L): Boolean {
         val topics = discoveryTopics.toList()
         if (topics.isEmpty()) return true
-        val cfg = config
+        val cfg = activeConfig ?: config
         if (cfg.validate() != null) {
             discoveryTopics.clear()
             onDiscoveryTopicsChanged?.invoke(emptySet())
@@ -265,9 +269,10 @@ class MqttIntegrationPublisher(
         workerJob = null
         job?.cancel()
         activeTransport?.let { t ->
+            val connectionCfg = activeConfig ?: config
             runCatching {
                 if (t.isConnected) {
-                    t.publish(MqttOutbound(config.availabilityTopic, "offline".toByteArray(StandardCharsets.UTF_8), 1, true))
+                    t.publish(MqttOutbound(connectionCfg.availabilityTopic, "offline".toByteArray(StandardCharsets.UTF_8), 1, true))
                 }
                 t.disconnect()
             }
@@ -294,11 +299,12 @@ class MqttIntegrationPublisher(
         while (scope.isActive) {
             val cfg = config
             if (!cfg.enabled) {
-                if (removalRequested && discoveryTopics.isNotEmpty() && networkAvailable && cfg.validate() == null) {
+                val cleanupCfg = activeConfig ?: cfg
+                if (removalRequested && discoveryTopics.isNotEmpty() && networkAvailable && cleanupCfg.validate() == null) {
                     removalRequested = false
-                    runCatching { removeDiscoveryWith(cfg) }
+                    runCatching { removeDiscoveryWith(cleanupCfg) }
                 }
-                disconnectQuietly(publishOffline = true, cfg = cfg)
+                disconnectQuietly(publishOffline = true, cfg = cleanupCfg)
                 _status.update {
                     it.copy(connectionState = MqttConnectionState.DISABLED, queuedCount = queue.size, droppedCount = queue.droppedCount)
                 }
@@ -306,14 +312,14 @@ class MqttIntegrationPublisher(
                 continue
             }
             if (!networkAvailable) {
-                disconnectQuietly(publishOffline = false, cfg = cfg)
+                disconnectQuietly(publishOffline = false, cfg = activeConfig ?: cfg)
                 _status.update { it.copy(connectionState = MqttConnectionState.OFFLINE_NO_NETWORK, queuedCount = queue.size) }
                 wakeup.receive()
                 continue
             }
             if (reconnectRequested) {
                 reconnectRequested = false
-                disconnectQuietly(publishOffline = true, cfg = cfg)
+                disconnectQuietly(publishOffline = true, cfg = activeConfig ?: cfg)
                 attempt = 0
             }
             var transport = activeTransport
@@ -340,6 +346,7 @@ class MqttIntegrationPublisher(
                         signal()
                     }
                     fresh.connect(cfg)
+                    activeConfig = cfg
                     activeTransport = fresh
                     transport = fresh
                     attempt = 0
@@ -462,7 +469,8 @@ class MqttIntegrationPublisher(
 
     private suspend fun removeDiscoveryWith(cfg: MqttConfig) {
         val existing = activeTransport?.takeIf { it.isConnected }
-        val t = existing ?: transportFactory.create(cfg).also { it.connect(cfg) }
+        val connectionCfg = activeConfig ?: cfg
+        val t = existing ?: transportFactory.create(connectionCfg).also { it.connect(connectionCfg) }
         try {
             removeDiscoveryOn(t)
         } finally {
@@ -474,10 +482,11 @@ class MqttIntegrationPublisher(
 
     private suspend fun disconnectQuietly(publishOffline: Boolean, cfg: MqttConfig) {
         val t = activeTransport ?: return
+        val connectionCfg = activeConfig ?: cfg
         activeTransport = null
         runCatching {
             if (publishOffline && t.isConnected) {
-                t.publish(MqttOutbound(cfg.availabilityTopic, "offline".toByteArray(StandardCharsets.UTF_8), 1, retain = true))
+                t.publish(MqttOutbound(connectionCfg.availabilityTopic, "offline".toByteArray(StandardCharsets.UTF_8), 1, retain = true))
             }
             t.disconnect()
         }

@@ -64,6 +64,7 @@ class IntegrationSimulatorE2eTest {
                 deliveryMode = BroadcastDeliveryMode.ALLOW_LIST,
                 allowedPackages = setOf("com.example.receiver"),
                 minIntervalMs = 1_000L,
+                emitFinds = true,
             ),
         )
         val hub = IntegrationHub(
@@ -123,7 +124,7 @@ class IntegrationSimulatorE2eTest {
         assertThat(json).doesNotContain("\"location\"")
         assertThat(json).doesNotContain("\"serial\"")
 
-        // Session event emitted on start, find stays off by default!
+        // Session event emitted on start. Even with find broadcasts enabled, the private find stays local.
         assertThat(shadowOf(app).broadcastIntents.any { it.action == LocalBroadcastSender.ACTION_SESSION }).isTrue()
         engine.markFind("test outcrop")
         runCurrent()

@@ -251,6 +251,23 @@ class BackupRoundTripTest {
         assertThat(PendingRestore.isPending(ctx)).isFalse()
     }
 
+    @Test fun incompatibleRoomDatabaseRejected() = withGraph { src ->
+        val foreign = File(ctx.cacheDir, "foreign-room.db").apply { delete() }
+        val d = SQLiteDatabase.openOrCreateDatabase(foreign.path, null)
+        try {
+            d.execSQL("CREATE TABLE room_master_table (id TEXT PRIMARY KEY, identity_hash TEXT)")
+            d.execSQL("INSERT INTO room_master_table VALUES ('room_master_table', 'not-fieldtick')")
+            d.execSQL("PRAGMA user_version = ${FieldTickDatabase.VERSION}")
+        } finally {
+            d.close()
+        }
+        val f = File(ctx.cacheDir, "foreign-room.zip")
+        zip(f, mapOf("manifest.json" to manifestJson(dbVersion = FieldTickDatabase.VERSION), "database/fieldtick.db" to foreign.readBytes()))
+        val e = assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
+        assertThat(e).hasMessageThat().contains("incompatible")
+        assertThat(PendingRestore.isPending(ctx)).isFalse()
+    }
+
     @Test fun cancelPendingRestore() = runBlocking<Unit> {
         val g = TestGraph(db = FieldTickDatabase.build(ctx, "other.db"))
         try {

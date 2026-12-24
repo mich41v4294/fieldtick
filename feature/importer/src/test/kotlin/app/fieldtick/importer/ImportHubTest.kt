@@ -171,6 +171,20 @@ class ImportHubTest {
     }
 
     @Test
+    fun jsonTrackDetection_scansBeyondHeaderAndAboveOneMiB() {
+        val beyondHeader = File(tmp.root, "markers-late.json").apply {
+            writeText("""{"schema":"fieldtick.test","title":"${"x".repeat(ImportSizeCaps.SNIFF_HEAD_BYTES + 128)}","markers":[]}""")
+        }
+        assertThat(ContentSniffer.inspect(beyondHeader).jsonHasMarkers).isTrue()
+
+        val large = File(tmp.root, "large-track.json").apply {
+            writeText("""{"title":"${"x".repeat(ImportSizeCaps.JSON_CONFIG_BYTES.toInt() + 4096)}","markers":[]}""")
+        }
+        assertThat(large.length()).isGreaterThan(ImportSizeCaps.JSON_CONFIG_BYTES)
+        assertThat(ContentSniffer.inspect(large).jsonHasMarkers).isTrue()
+    }
+
+    @Test
     fun ingestionHardCap_rejectsOversizedStream() {
         val bigStream = ByteArray(4096).inputStream()
         var thrown: ImportException? = null
@@ -268,6 +282,31 @@ class ImportHubTest {
 
         assertThat(backend.savedSpectra).hasSize(4) // 2 foreground + 2 background
         assertThat(backend.savedSpectra.count { it.isBackground }).isEqualTo(2)
+    }
+
+    @Test
+    fun spectrum_importQualifiesEqualSerialsFromDifferentDrivers() = runTest {
+        val rc = ExportSpectrum(
+            longArrayOf(10, 20), 0.0, 2.0, 0.0, 300.0, 298.0, 700_000L, 1_000_000L,
+            serial = "SC-1", model = "RadiaCode-110", name = "RadiaCode sample",
+        )
+        val sc = rc.copy(serial = "SC-1", model = "ScintiCore", name = "ScintiCore sample")
+        val rcFile = File(tmp.root, "rc-same-serial.xml").apply { writeText(SpectrumXmlWriter.toString(rc)) }
+        val scFile = File(tmp.root, "sc-same-serial.n42").apply { writeText(N42Writer.toString(sc)) }
+
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(rcFile, rcFile.name, "application/xml"), stage(scFile, scFile.name, "application/xml")))
+        controller.importAllReady()
+
+        val saved = backend.savedSpectra
+        assertThat(saved).hasSize(2)
+        val rcSaved = saved.single { it.deviceDriver == "radiacode" }
+        val scSaved = saved.single { it.deviceDriver == "scinticore" }
+        assertThat(rcSaved.deviceSerial).isEqualTo("SC-1")
+        assertThat(scSaved.deviceSerial).isEqualTo("SC-1")
+        assertThat(rcSaved.deviceKey).isEqualTo("SC-1")
+        assertThat(scSaved.deviceKey).isEqualTo("scinticore:SC-1")
+        assertThat(rcSaved.deviceKey).isNotEqualTo(scSaved.deviceKey)
     }
 
     @Test

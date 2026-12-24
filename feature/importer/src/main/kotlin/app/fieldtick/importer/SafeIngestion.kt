@@ -12,6 +12,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
@@ -104,16 +105,23 @@ object ContentSniffer {
 
         // JSON object (check schema/format/markers)
         if (trimmed.startsWith("{")) {
-            val schema = sniffJsonStringField(trimmed, "schema") ?: sniffJsonStringField(trimmed, "format")
-            val hasMarkers = trimmed.contains("\"markers\"")
+            var schema = sniffJsonStringField(trimmed, "schema") ?: sniffJsonStringField(trimmed, "format")
+            var hasMarkers = trimmed.contains("\"markers\"")
+            if (file.length() > ImportSizeCaps.JSON_CONFIG_BYTES && (schema == null || !hasMarkers)) {
+                // A large track's markers can be far beyond the 16 KiB sniff header. Scan a bounded
+                // prefix in chunks, retaining overlap so keys split across reads are still found.
+                val scanned = scanJsonMetadata(file, charsetOf(head))
+                if (schema == null) schema = scanned.schema
+                hasMarkers = hasMarkers || scanned.hasMarkers
+            }
             // For small JSON files (< 1 MiB), verify schema/markers cleanly via JSONObject if head didn't catch it
-            if (schema == null && !hasMarkers && file.length() <= ImportSizeCaps.JSON_CONFIG_BYTES) {
+            if (!hasMarkers && file.length() <= ImportSizeCaps.JSON_CONFIG_BYTES) {
                 runCatching {
                     val obj = JSONObject(file.readText(Charsets.UTF_8).removePrefix("\uFEFF"))
                     val exactSchema = obj.optString("schema").ifBlank { obj.optString("format") }.ifBlank { null }
                     return FileSniff(
                         looksLikeJsonObject = true,
-                        jsonSchema = exactSchema,
+                        jsonSchema = schema ?: exactSchema,
                         jsonHasMarkers = obj.has("markers"),
                     )
                 }
@@ -258,17 +266,49 @@ object ContentSniffer {
         }
     }
 
-    private fun decodeSample(bytes: ByteArray): String {
+    private data class JsonMetadata(val schema: String?, val hasMarkers: Boolean)
+
+    /** Scans at most one JSON-track cap, without retaining the file or a DOM tree. */
+    private fun scanJsonMetadata(file: File, charset: Charset): JsonMetadata {
+        var schema: String? = null
+        var hasMarkers = false
+        val maxChars = ImportSizeCaps.JSON_TRACK_BYTES.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val overlap = StringBuilder()
+        val buffer = CharArray(8 * 1024)
+        var scanned = 0
+        try {
+            file.inputStream().buffered().reader(charset).use { reader ->
+                while (scanned < maxChars) {
+                    val n = reader.read(buffer, 0, minOf(buffer.size, maxChars - scanned))
+                    if (n < 0) break
+                    scanned += n
+                    val text = overlap.toString() + String(buffer, 0, n)
+                    if (schema == null) {
+                        schema = sniffJsonStringField(text, "schema") ?: sniffJsonStringField(text, "format")
+                    }
+                    if (!hasMarkers && JSON_MARKER_KEY.containsMatchIn(text)) hasMarkers = true
+                    overlap.setLength(0)
+                    overlap.append(text.takeLast(256))
+                }
+            }
+        } catch (_: Exception) {
+            // The header facts are still useful if a provider file disappears or cannot be decoded.
+        }
+        return JsonMetadata(schema, hasMarkers)
+    }
+
+    private fun charsetOf(bytes: ByteArray): Charset {
         fun b(i: Int) = if (i < bytes.size) bytes[i].toInt() and 0xFF else -1
-        val charset = when {
+        return when {
             b(0) == 0xFE && b(1) == 0xFF -> Charsets.UTF_16BE
             b(0) == 0xFF && b(1) == 0xFE -> Charsets.UTF_16LE
             b(0) == 0x00 && b(1) > 0x00 -> Charsets.UTF_16BE
             b(0) > 0x00 && b(1) == 0x00 -> Charsets.UTF_16LE
             else -> Charsets.UTF_8
         }
-        return String(bytes, charset)
     }
+
+    private fun decodeSample(bytes: ByteArray): String = String(bytes, charsetOf(bytes))
 
     private fun sniffXmlRoot(trimmed: String): Pair<String?, String?> {
         // Skip XML declaration, comments, and processing instructions
@@ -302,6 +342,8 @@ object ContentSniffer {
         }
         return null to null
     }
+
+    private val JSON_MARKER_KEY = Regex("\"markers\"\\s*:")
 
     private fun sniffJsonStringField(text: String, field: String): String? {
         val pattern = Regex(""""${Regex.escape(field)}"\s*:\s*"([^"\\]{1,120})"""")

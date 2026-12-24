@@ -8,6 +8,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 /** File names of backups FieldTick writes for the user (share, save, folder). */
 object BackupNaming {
@@ -25,6 +26,17 @@ object BackupNaming {
         val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.ROOT).apply { timeZone = zone }.format(Date(nowWallMs))
         val version = appVersion?.filter { it.isLetterOrDigit() || it == '.' || it == '-' }?.take(24)?.trim('.', '-').orEmpty()
         return PREFIX + stamp + (if (version.isEmpty()) "" else "-v$version") + ".zip"
+    }
+
+    /**
+     * A share copy gets a random suffix as well as the minute timestamp. Two shares started in the same
+     * minute must both remain readable through their already-issued FileProvider URIs.
+     */
+    fun shareFileName(nowWallMs: Long, appVersion: String?, zone: TimeZone = TimeZone.getDefault()): String {
+        val base = fileName(nowWallMs, appVersion, zone)
+        val dot = base.lastIndexOf('.')
+        val suffix = UUID.randomUUID().toString().take(8)
+        return base.substring(0, dot) + "-$suffix" + base.substring(dot)
     }
 
     /** Same as [fileName] but with seconds, for the automatic folder backup (several runs in a minute stay distinct). */

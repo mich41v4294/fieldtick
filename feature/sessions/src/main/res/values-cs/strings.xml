@@ -23,6 +23,9 @@
     <string name="st_no_location">Bez polohy GPS</string>
     <string name="st_loading">Načítání</string>
     <string name="st_copied">Zkopírováno do schránky</string>
+    <string name="st_records_finds">Nálezy</string>
+    <string name="st_records_sessions">Záznamy</string>
+    <string name="st_records_rocks">Kameny</string>
 
     <!-- Levels -->
     <string name="st_level_none">Pozadí</string>
@@ -192,6 +195,7 @@
     <string name="st_rock_significance">Významnost</string>
     <string name="st_rock_duration">Doba měření</string>
     <string name="st_rock_none">Neměřeno. V režimu kamene přiložte kámen k detektoru a získáte ustálenou, porovnatelnou hodnotu.</string>
+    <string name="st_rock_measure">Změřit kámen</string>
     <string name="st_spectrum">Spektrum</string>
     <string name="st_spectrum_open">Otevřít spektrum</string>
     <string name="st_spectrum_hint_indicative">Orientační odhad, ne laboratorní analýza</string>

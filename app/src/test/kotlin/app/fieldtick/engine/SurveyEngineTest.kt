@@ -488,6 +488,37 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun undoFindDeletesTheFindAndClearsSurveyState() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.field.cps = 60.0
+        h.advance(5_000)
+        val id = h.engine.markFind()!!
+        assertThat(h.state.finds.count).isEqualTo(1)
+        assertThat(h.engine.undoFind(id)).isTrue()
+        assertThat(h.store.finds).isEmpty()
+        assertThat(h.state.finds.count).isEqualTo(0)
+        assertThat(h.state.finds.last).isNull()
+    }
+
+    @Test
+    fun standardMeasurementCanTargetAnExistingFind() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        val first = h.engine.markFind("first")!!
+        h.engine.markFind("second")
+        h.engine.startStandardRockMeasurement(RockProtocolSetup(supportsSpectrum = false), first)
+        h.field.cps = 200.0
+        h.advance(40_000)
+        h.engine.finishRockMeasurement()
+        h.advance(5_000)
+        val rock = h.store.rocks.single()
+        assertThat(rock.findId).isEqualTo(first)
+        assertThat(h.store.finds).hasSize(2)
+        assertThat(h.state.rock.savedFindCreated).isFalse()
+    }
+
+    @Test
     fun rockLinksToRecentNearbyFind() = runTest {
         val h = Harness(this)
         h.startWithBackground()

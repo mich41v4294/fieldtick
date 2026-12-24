@@ -77,6 +77,8 @@ interface RockRankingActions {
 
     /** Tapped a measurement linked to a find. */
     fun onOpenFind(findId: Long) {}
+    fun onOpenFinds() {}
+    fun onOpenSessions() {}
 }
 
 /**
@@ -112,7 +114,15 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { RockChips(state, actions) }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "records-destinations") {
+                RecordsDestinationSelector(
+                    selected = RecordsDestination.ROCKS,
+                    onFinds = actions::onOpenFinds,
+                    onSessions = actions::onOpenSessions,
+                    onRocks = {},
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "rock-sort") { RockChips(state, actions) }
             when {
                 state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }

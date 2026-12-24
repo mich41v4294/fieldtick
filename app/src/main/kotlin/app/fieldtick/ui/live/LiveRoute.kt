@@ -13,8 +13,10 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,8 +30,8 @@ import app.fieldtick.live.LiveScreen
 import app.fieldtick.ui.map.MapFocus
 
 /**
- * The Live tab: the feature/live screen over [LiveViewModel], plus snackbars for one-shot feedback
- * (find saved → Open).
+ * The Live tab: the feature/live screen over [LiveViewModel], plus snackbars and the find-saved
+ * dialog with Open and Undo actions.
  */
 @Composable
 fun LiveRoute(
@@ -64,15 +66,9 @@ fun LiveRoute(
     val snackbar = remember { SnackbarHostState() }
     val res = androidx.compose.ui.platform.LocalResources.current
     val openFind by rememberUpdatedState(onOpenFind)
+    var savedFind by remember { mutableStateOf<LiveMessage.FindSaved?>(null) }
     LaunchedEffect(vm) {
-        vm.messages.collect { m ->
-            val (text, findId) = when (m) {
-                is LiveMessage.FindSaved -> res.getString(R.string.ft_live_find_saved, m.number) to m.findId
-                LiveMessage.FindNotSaved -> res.getString(R.string.ft_live_find_not_saved) to null
-                is LiveMessage.RockSaved -> res.getString(R.string.ft_live_rock_saved) to m.findId
-                LiveMessage.RockDiscarded -> res.getString(R.string.ft_live_rock_discarded) to null
-                is LiveMessage.Error -> res.getString(R.string.ft_live_error, m.text) to null
-            }
+        suspend fun show(text: String, findId: Long? = null) {
             val result = snackbar.showSnackbar(
                 message = text,
                 actionLabel = findId?.let { res.getString(R.string.ft_action_open) },
@@ -80,6 +76,16 @@ fun LiveRoute(
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed && findId != null) openFind(findId)
+        }
+        vm.messages.collect { m ->
+            when (m) {
+                is LiveMessage.FindSaved -> savedFind = m
+                LiveMessage.FindUndone -> show(res.getString(R.string.ft_live_find_undone))
+                LiveMessage.FindNotSaved -> show(res.getString(R.string.ft_live_find_not_saved))
+                is LiveMessage.RockSaved -> show(res.getString(R.string.ft_live_rock_saved), m.findId)
+                LiveMessage.RockDiscarded -> show(res.getString(R.string.ft_live_rock_discarded))
+                is LiveMessage.Error -> show(res.getString(R.string.ft_live_error, m.text))
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -91,6 +97,14 @@ fun LiveRoute(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 // Above the floating field toolbar.
                 .padding(bottom = 96.dp),
+        )
+    }
+    savedFind?.let { saved ->
+        FindSavedDialog(
+            message = res.getString(R.string.ft_live_find_saved, saved.number),
+            onOpen = { openFind(saved.findId); savedFind = null },
+            onUndo = { vm.undoFind(saved.findId); savedFind = null },
+            onDismiss = { savedFind = null },
         )
     }
 }

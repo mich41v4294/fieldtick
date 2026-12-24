@@ -62,4 +62,23 @@ class TabStateTest {
         assertThat(nav.current).isEqualTo(Route.Settings)
         assertThat(first.cleared).isTrue()
     }
+
+    @Test
+    fun `records destinations replace the records sub-stack`() {
+        lateinit var nav: AppNavigator
+        compose.setContent {
+            nav = rememberAppNavigator()
+            Text("test")
+        }
+        compose.runOnIdle {
+            nav.navigateIn(Tab.FINDS, Route.FindDetail(1))
+            nav.navigateToRecords(Route.Sessions)
+            assertThat(nav.current).isEqualTo(Route.Sessions)
+            nav.navigateToRecords(Route.RockRanking)
+            assertThat(nav.current).isEqualTo(Route.RockRanking)
+            nav.navigateToRecords(Route.Finds)
+            assertThat(nav.current).isEqualTo(Route.Finds)
+            assertThat(nav.stackOf(Tab.FINDS)).containsExactly(Route.Finds)
+        }
+    }
 }

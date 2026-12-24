@@ -21,10 +21,18 @@ import app.fieldtick.ui.live.GraphLiveRecords
 
 /** The guided standard rock measurement (FieldTick Rock Protocol). */
 @Composable
-fun RockWizardRoute(onClose: () -> Unit, onOpenHelp: () -> Unit, onOpenFind: (Long) -> Unit) {
+fun RockWizardRoute(
+    onClose: () -> Unit,
+    onOpenHelp: () -> Unit,
+    onOpenFind: (Long) -> Unit,
+    findId: Long? = null,
+) {
     val app = LocalContext.current.app
     val res = LocalResources.current
-    val vm: RockWizardViewModel = viewModel(key = "rock-wizard", factory = factory(app) { rank, total -> res.getString(R.string.ft_rock_standard_rank, rank, total) })
+    val vm: RockWizardViewModel = viewModel(
+        key = if (findId == null) "rock-wizard" else "rock-wizard-$findId",
+        factory = factory(app, findId) { rank, total -> res.getString(R.string.ft_rock_standard_rank, rank, total) },
+    )
     val state by vm.state.collectAsStateWithLifecycle()
     val close by rememberUpdatedState(onClose)
     val help by rememberUpdatedState(onOpenHelp)
@@ -48,7 +56,7 @@ fun RockHelpRoute(onBack: () -> Unit, onStart: (() -> Unit)?) {
     RockHelpScreen(onBack = onBack, onStart = onStart)
 }
 
-private fun factory(app: FieldTickApp, rankText: (Int, Int) -> String) = viewModelFactory {
+private fun factory(app: FieldTickApp, findId: Long?, rankText: (Int, Int) -> String) = viewModelFactory {
     initializer {
         val g = app.graph
         val live = GraphLiveRecords(app)
@@ -70,6 +78,7 @@ private fun factory(app: FieldTickApp, rankText: (Int, Int) -> String) = viewMod
                 caps?.let { Capability.SPECTRUM in it } ?: true
             },
             detectorName = { s -> s.device?.let(g::detectorName) ?: g.knownDetectors.last.value?.name },
+            findId = findId,
         )
     }
 }

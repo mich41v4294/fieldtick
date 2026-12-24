@@ -26,6 +26,8 @@ sealed interface Route : NavKey {
     @Serializable data object RockRanking : Route
     /** Guided standard rock measurement (FieldTick Rock Protocol). */
     @Serializable data object RockWizard : Route
+    /** Guided standard rock measurement linked to an existing find. */
+    @Serializable data class FindRockMeasurement(val findId: Long) : Route
     /** "How to measure a rock"; [canStart] shows the start button (not when opened from the wizard). */
     @Serializable data class RockHelp(val canStart: Boolean = true) : Route
     @Serializable data class SpectrumSnapshot(val snapshotId: Long) : Route

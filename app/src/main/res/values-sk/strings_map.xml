@@ -7,6 +7,7 @@
     <string name="ft_map_add_find_note">Poznámka (nepovinná)</string>
     <string name="ft_map_add_find_confirm">Pridať nález</string>
     <string name="ft_map_find_saved">Nález pridaný na mapu</string>
+    <string name="ft_map_find_undone">Nález vrátený späť</string>
     <string name="ft_map_find_not_saved">Nález sa nepodarilo uložiť</string>
     <string name="ft_map_offline_unavailable">Offline mapy nie sú na tomto zariadení k dispozícii</string>
     <string name="ft_action_back">Späť</string>

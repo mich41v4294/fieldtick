@@ -37,11 +37,15 @@ class RockWizardViewModelTest {
     private val survey = MutableStateFlow(LiveFixtures.simulatorSurvey())
     private val armed = mutableListOf<RockProtocolSetup?>()
     private val started = mutableListOf<RockProtocolSetup>()
+    private val startedFindIds = mutableListOf<Long?>()
     private val prompts = mutableListOf<RockPrompt>()
     private val base = FakeCommands()
     private val commands = object : SurveyCommands by base {
-        override fun armRockProtocol(setup: RockProtocolSetup?) { armed += setup }
-        override fun startStandardRockMeasurement(setup: RockProtocolSetup) { started += setup }
+        override fun armRockProtocol(setup: RockProtocolSetup?, findId: Long?) { armed += setup }
+        override fun startStandardRockMeasurement(setup: RockProtocolSetup, findId: Long?) {
+            started += setup
+            startedFindIds += findId
+        }
         override fun speakRockPrompt(prompt: RockPrompt) { prompts += prompt }
     }
     private val discarded = mutableListOf<Long?>()
@@ -54,9 +58,9 @@ class RockWizardViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm() = RockWizardViewModel(
+    private fun vm(findId: Long? = null) = RockWizardViewModel(
         survey, commands, MutableStateFlow(AppSettings()), records,
-        rankText = { r, t -> "#$r of $t" }, nowWallMs = { NOW },
+        rankText = { r, t -> "#$r of $t" }, nowWallMs = { NOW }, findId = findId,
     )
 
     private fun result(net: Double = 2.68, started: Long = NOW - 200_000) = RockResult(
@@ -66,6 +70,14 @@ class RockWizardViewModelTest {
         ratio = 23.3, ratioSigma = 0.8, grossMicroSvH = net + 0.12, netMicroSvH = net, netMicroSvHSigma = 0.03,
         peakCps = 450.0, peakMicroSvH = 3.0, settled = true, significant = true, backgroundSource = BackgroundSource.CAPTURED,
     )
+
+    @Test
+    fun `find wizard passes its find to the engine`() = runTest(dispatcher) {
+        val vm = vm(42)
+        vm.onStartCounting()
+        testScheduler.advanceUntilIdle()
+        assertThat(startedFindIds).containsExactly(42L)
+    }
 
     @Test
     fun fullStandardRunFromChecklistToRankedResult() = runTest(dispatcher) {

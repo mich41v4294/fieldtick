@@ -24,10 +24,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,6 +77,7 @@ import app.fieldtick.app
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.live.LiveFormat
+import app.fieldtick.ui.live.FindSavedDialog
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapOrientation
@@ -212,20 +211,15 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val res = androidx.compose.ui.platform.LocalResources.current
     val openFind by rememberUpdatedState(onOpenFind)
+    var savedFind by remember { mutableStateOf<MapMessage.FindSaved?>(null) }
     val uri = LocalUriHandler.current
     val context = LocalContext.current
     val images = remember { CommunityGraph.imageLoader(context.applicationContext, CommunitySources.all(context.applicationContext)) }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             when (m) {
-                is MapMessage.FindSaved -> {
-                    val r = snackbar.showSnackbar(
-                        res.getString(R.string.ft_map_find_saved),
-                        actionLabel = res.getString(R.string.ft_action_open),
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (r == SnackbarResult.ActionPerformed) openFind(m.findId)
-                }
+                is MapMessage.FindSaved -> savedFind = m
+                MapMessage.FindUndone -> snackbar.showSnackbar(res.getString(R.string.ft_map_find_undone))
                 MapMessage.FindNotSaved -> snackbar.showSnackbar(res.getString(R.string.ft_map_find_not_saved), withDismissAction = true)
             }
         }
@@ -284,6 +278,14 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
     pending?.let { at ->
         val placed = stringResource(R.string.ft_map_find_placed)
         AddFindDialog(at, onConfirm = { note -> vm.confirmPendingFind(note, placed) }, onDismiss = vm::cancelPendingFind)
+    }
+    savedFind?.let { saved ->
+        FindSavedDialog(
+            message = res.getString(R.string.ft_map_find_saved),
+            onOpen = { openFind(saved.findId); savedFind = null },
+            onUndo = { vm.undoFind(saved.findId); savedFind = null },
+            onDismiss = { savedFind = null },
+        )
     }
 }
 

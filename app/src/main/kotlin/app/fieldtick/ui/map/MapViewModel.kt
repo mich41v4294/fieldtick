@@ -75,10 +75,12 @@ interface MapSources {
     /** Own GPS fixes (only collected while no survey runs; the engine tracks during a survey). */
     fun fixes(): Flow<GeoFix>
     suspend fun createFind(find: Find): Long
+    suspend fun deleteFind(id: Long): Boolean
 }
 
 sealed interface MapMessage {
     data class FindSaved(val findId: Long) : MapMessage
+    data object FindUndone : MapMessage
     data object FindNotSaved : MapMessage
 }
 
@@ -225,6 +227,13 @@ class MapViewModel(
         }
     }
 
+    /** Undo a find just added by a long press. */
+    fun undoFind(findId: Long) {
+        viewModelScope.launch {
+            if (runCatching { sources.deleteFind(findId) }.getOrDefault(false)) _messages.trySend(MapMessage.FindUndone)
+        }
+    }
+
     fun clearFocus() {
         focusStore.value = null
     }
@@ -255,6 +264,7 @@ class MapViewModel(
                             g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
                         override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()
                         override suspend fun createFind(find: Find): Long = g.dataAsync().finds.create(find)
+                        override suspend fun deleteFind(id: Long): Boolean = g.dataAsync().finds.delete(id)
                     },
                     focusStore = g.mapFocus,
                 )

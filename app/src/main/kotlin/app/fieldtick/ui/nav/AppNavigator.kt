@@ -82,6 +82,19 @@ class AppNavigator internal constructor(
         if (switching) lastAction = NavAction.TAB
     }
 
+    /**
+     * Selects one of the peer destinations in the records area. Unlike a normal push, choosing a
+     * destination replaces the records sub-stack instead of accumulating Finds → Sessions → Rocks pages.
+     */
+    fun navigateToRecords(route: Route) {
+        require(route == Route.Finds || route == Route.Sessions || route == Route.RockRanking)
+        val switching = tab != Tab.FINDS
+        popToRoot(Tab.FINDS)
+        if (switching) switchTo(Tab.FINDS)
+        if (route != Tab.FINDS.root) navigate(route)
+        if (switching) lastAction = NavAction.TAB
+    }
+
     /** Back: pops the current tab's page; at a tab root returns to Live. @return false if nothing to pop (leave the app). */
     fun back(): Boolean {
         val stack = stacks.getValue(tab)

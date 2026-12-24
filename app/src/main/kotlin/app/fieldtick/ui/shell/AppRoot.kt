@@ -287,8 +287,8 @@ private fun appEntryProvider(
             entry<Route.Finds> {
                 FindsRoute(
                     onOpenFind = { nav.navigate(Route.FindDetail(it)) },
-                    onOpenRocks = { nav.navigate(Route.RockRanking) },
-                    onOpenSessions = { nav.navigate(Route.Sessions) },
+                    onOpenRocks = { nav.navigateToRecords(Route.RockRanking) },
+                    onOpenSessions = { nav.navigateToRecords(Route.Sessions) },
                     onOpenRockHelp = { nav.navigate(Route.RockHelp()) },
                 )
             }
@@ -301,7 +301,7 @@ private fun appEntryProvider(
                     onNavigate = { nav.navigate(it.toRoute()) },
                     onBack = back,
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
-                    onOpenSessions = { nav.navigate(Route.Sessions) },
+                    onOpenSessions = { nav.navigateToRecords(Route.Sessions) },
                 )
             }
 
@@ -309,8 +309,8 @@ private fun appEntryProvider(
             entry<Route.Sessions> {
                 SessionsRoute(
                     onOpenSession = { nav.navigate(Route.SessionDetail(it)) },
-                    onOpenFinds = { nav.navigateIn(Tab.FINDS, Route.Finds) },
-                    onOpenRocks = { nav.navigate(Route.RockRanking) },
+                    onOpenFinds = { nav.navigateToRecords(Route.Finds) },
+                    onOpenRocks = { nav.navigateToRecords(Route.RockRanking) },
                     onBack = back,
                 )
             }
@@ -331,16 +331,30 @@ private fun appEntryProvider(
                         nav.navigateIn(Tab.MAP, Route.Map)
                     },
                     onShowCommunityNearby = { lat, lon -> onMapFocus(MapFocus.Community(lat, lon)); nav.navigateIn(Tab.MAP, Route.Map) },
+                    onStartRockMeasurement = { nav.navigate(Route.FindRockMeasurement(key.findId)) },
                 )
             }
             entry<Route.RockRanking> {
-                RockRankingRoute(onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) })
+                RockRankingRoute(
+                    onBack = back,
+                    onOpenFind = { nav.navigate(Route.FindDetail(it)) },
+                    onOpenFinds = { nav.navigateToRecords(Route.Finds) },
+                    onOpenSessions = { nav.navigateToRecords(Route.Sessions) },
+                )
             }
             entry<Route.RockWizard> {
                 RockWizardRoute(
                     onClose = back,
                     onOpenHelp = { nav.navigate(Route.RockHelp(canStart = false)) },
                     onOpenFind = { nav.navigateIn(Tab.FINDS, Route.FindDetail(it)) },
+                )
+            }
+            entry<Route.FindRockMeasurement> { key ->
+                RockWizardRoute(
+                    onClose = back,
+                    onOpenHelp = { nav.navigate(Route.RockHelp(canStart = false)) },
+                    onOpenFind = { nav.navigateIn(Tab.FINDS, Route.FindDetail(it)) },
+                    findId = key.findId,
                 )
             }
             entry<Route.RockHelp> { key ->

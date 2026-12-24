@@ -58,6 +58,8 @@ class FindViewModelsTest : RecordsTestBase() {
         assertThat(f.rock!!.id).isEqualTo(primary)
         // Contract: RockMeasurement.score is the net µSv/h (what the engine stores) and the UI shows it as such.
         assertThat(f.rock!!.netMicroSvH).isEqualTo(2.5)
+        assertThat(f.headlineDoseRate).isEqualTo(f.peakDoseRate)
+        assertThat(f.headlineRatio).isEqualTo(f.ratio)
         assertThat(f.deviceModel).isEqualTo("RC-103")
         assertThat(s.otherRocks.map { it.netMicroSvH }).containsExactly(1.0)
         assertThat(s.spectrum!!.spectrumId).isEqualTo(spId)

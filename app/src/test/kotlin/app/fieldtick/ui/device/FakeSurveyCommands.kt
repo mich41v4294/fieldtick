@@ -51,6 +51,7 @@ class FakeSurveyCommands : SurveyCommands {
     override fun startRecording() { calls += "startRecording" }
     override fun stopRecording() { calls += "stopRecording" }
     override suspend fun markFind(note: String?): Long? { calls += "markFind"; return 1 }
+    override suspend fun undoFind(findId: Long): Boolean { calls += "undoFind:$findId"; return true }
     override fun startRockMeasurement() { calls += "startRock" }
     override fun finishRockMeasurement() { calls += "finishRock" }
     override fun cancelRockMeasurement() { calls += "cancelRock" }

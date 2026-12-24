@@ -23,6 +23,9 @@
     <string name="st_no_location">No GPS position</string>
     <string name="st_loading">Loading</string>
     <string name="st_copied">Copied to clipboard</string>
+    <string name="st_records_finds">Finds</string>
+    <string name="st_records_sessions">Sessions</string>
+    <string name="st_records_rocks">Rocks</string>
 
     <!-- Levels -->
     <string name="st_level_none">Background</string>
@@ -192,6 +195,7 @@
     <string name="st_rock_significance">Significance</string>
     <string name="st_rock_duration">Counted for</string>
     <string name="st_rock_none">Not measured. Hold the rock to the detector in rock mode to get a settled, comparable value.</string>
+    <string name="st_rock_measure">Measure rock</string>
     <string name="st_spectrum">Spectrum</string>
     <string name="st_spectrum_open">Open spectrum</string>
     <string name="st_spectrum_hint_indicative">Indicative hint, not a lab analysis</string>

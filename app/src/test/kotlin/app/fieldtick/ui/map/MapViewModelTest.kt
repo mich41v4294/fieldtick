@@ -36,6 +36,7 @@ class MapViewModelTest {
     private val samples = MutableStateFlow<List<SamplePoint>>(emptyList())
     private val finds = MutableStateFlow<List<FindWithRock>>(emptyList())
     private val created = mutableListOf<Find>()
+    private val deleted = mutableListOf<Long>()
     private val ticks = MutableStateFlow(LiveFixtures.NOW)
     private var elapsed = LiveFixtures.NOW_ELAPSED
 
@@ -46,6 +47,7 @@ class MapViewModelTest {
             samples.value.filter { it.sessionId == sessionId && it.rowId > afterRowId }.take(limit)
         override fun fixes(): Flow<GeoFix> = emptyFlow()
         override suspend fun createFind(find: Find): Long { created += find; return 42 }
+        override suspend fun deleteFind(id: Long): Boolean { deleted += id; return true }
     }
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
@@ -94,6 +96,18 @@ class MapViewModelTest {
         vm.clearFocus()
         runCurrent()
         assertThat(vm.state.value.focus).isNull()
+        job.cancel()
+    }
+
+    @Test
+    fun `undo deletes a find added on the map`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
+        val messages = mutableListOf<MapMessage>()
+        val job = launch { vm.messages.collect { messages += it } }
+        vm.undoFind(42)
+        runCurrent()
+        assertThat(deleted).containsExactly(42L)
+        assertThat(messages).containsExactly(MapMessage.FindUndone)
         job.cancel()
     }
 

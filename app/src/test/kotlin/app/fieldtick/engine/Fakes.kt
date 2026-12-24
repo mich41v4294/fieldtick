@@ -155,6 +155,14 @@ class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
     /** Storage keys recordings were started with. */
     val recordedKeys = mutableListOf<String>()
     override suspend fun createFind(find: Find): Long { finds += find.copy(id = finds.size + 1L); return finds.size.toLong() }
+    override suspend fun getFind(id: Long): Find? = finds.firstOrNull { it.id == id }
+    override suspend fun deleteFind(id: Long): Boolean {
+        val before = finds.size
+        finds.removeAll { it.id == id }
+        rocks.removeAll { it.findId == id }
+        spectra.removeAll { it.findId == id }
+        return finds.size < before
+    }
     override suspend fun saveRock(rock: RockMeasurement): Long { rocks += rock.copy(id = rocks.size + 1L); return rocks.size.toLong() }
     override suspend fun updateRock(rock: RockMeasurement) { rocks[rocks.indexOfFirst { it.id == rock.id }] = rock }
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long { spectra += spectrum.copy(id = spectra.size + 1L); return spectra.size.toLong() }

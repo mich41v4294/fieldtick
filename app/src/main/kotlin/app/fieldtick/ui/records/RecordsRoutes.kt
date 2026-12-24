@@ -146,7 +146,7 @@ fun SessionDetailRoute(
 // Finds
 // =================================================================================================
 
-/** The finds leaderboard is a top-level destination (no back arrow); its top bar opens the sessions list. */
+/** The finds leaderboard is a top-level destination (no back arrow); its segmented row opens Sessions and Rocks. */
 @Composable
 fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit, onOpenRockHelp: () -> Unit = {}) {
     val deps = rememberRecordsDeps()
@@ -179,6 +179,7 @@ fun FindDetailRoute(
     onOpenSpectrum: (Long) -> Unit,
     onNavigateTo: (lat: Double, lon: Double, name: String) -> Unit,
     onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
+    onStartRockMeasurement: () -> Unit = {},
 ) {
     val deps = rememberRecordsDeps()
     val appContext = LocalContext.current.applicationContext
@@ -213,6 +214,7 @@ fun FindDetailRoute(
     val openSession by rememberUpdatedState(onOpenSession)
     val openSpectrum by rememberUpdatedState(onOpenSpectrum)
     val navigateTo by rememberUpdatedState(onNavigateTo)
+    val startRock by rememberUpdatedState(onStartRockMeasurement)
     val currentState by rememberUpdatedState(state)
     val noCamera = stringResource(R.string.rec_error_no_camera)
     val actions = remember(vm) {
@@ -220,6 +222,7 @@ fun FindDetailRoute(
             override fun onBack() = back()
             override fun onOpenSession(sessionId: Long) = openSession(sessionId)
             override fun onOpenSpectrum(spectrumId: Long) = openSpectrum(spectrumId)
+            override fun onStartRockMeasurement() = startRock()
             override fun onNavigate() {
                 val f = currentState.find ?: return
                 if (f.hasLocation) navigateTo(f.lat!!, f.lon!!, f.name)
@@ -272,17 +275,26 @@ fun FindDetailRoute(
 }
 
 @Composable
-fun RockRankingRoute(onBack: () -> Unit, onOpenFind: (Long) -> Unit) {
+fun RockRankingRoute(
+    onBack: () -> Unit,
+    onOpenFind: (Long) -> Unit,
+    onOpenFinds: () -> Unit = {},
+    onOpenSessions: () -> Unit = {},
+) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-rocks") { RockRankingViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
     val open by rememberUpdatedState(onOpenFind)
+    val finds by rememberUpdatedState(onOpenFinds)
+    val sessions by rememberUpdatedState(onOpenSessions)
     val actions = remember(vm) {
         object : RockRankingActions by vm {
             override fun onBack() = back()
             override fun onOpenFind(findId: Long) = open(findId)
+            override fun onOpenFinds() = finds()
+            override fun onOpenSessions() = sessions()
         }
     }
     RecordsHost(deps, snackbar) { RockRankingScreen(state, actions) }

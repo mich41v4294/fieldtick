@@ -7,6 +7,7 @@
     <string name="ft_map_add_find_note">Note (optional)</string>
     <string name="ft_map_add_find_confirm">Add find</string>
     <string name="ft_map_find_saved">Find added on the map</string>
+    <string name="ft_map_find_undone">Find undone</string>
     <string name="ft_map_find_not_saved">The find could not be saved</string>
     <string name="ft_map_offline_unavailable">Offline maps are not available on this device</string>
     <string name="ft_action_back">Back</string>

@@ -39,7 +39,7 @@
 
     <string name="imp_track_points">%1$d bodov</string>
     <string name="imp_track_skipped">preskočených riadkov: %1$d</string>
-    <string name="imp_track_peak">Vrcholový príkon dávky (vrchol): %1$s\u00A0µSv/h</string>
+    <string name="imp_track_peak">Vrcholový dávkový príkon: %1$s\u00A0µSv/h</string>
     <string name="imp_track_duplicate_warning">Už importované ako záznam #%1$d.</string>
     <string name="imp_track_import_anyway">Napriek tomu importovať ako nový záznam</string>
 

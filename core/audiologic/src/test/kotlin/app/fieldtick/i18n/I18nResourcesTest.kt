@@ -208,6 +208,9 @@ class I18nResourcesTest {
             "diag_level_info", "map_offline_header", "live_log", "st_chart_log", "sp_chip_log", "cm_stat_min",
             "cm_stat_max", "st_max", "alarms_session_limit", "st_ev_alarm", "st_export", "sp_export", "cm_licence",
             "sound_mode_vario", "rec", "test_alarm_title", "ap_polarity_auto",
+            "imp_img_gps", "live_sample_detail_dose_rate",
+            "integrations_summary_broadcast", "integrations_summary_mqtt", "integrations_status_mqtt",
+            "integrations_mqtt_port", "integrations_mqtt_client_id", "integrations_ha_header", "diag_integrations_mqtt",
         )
 
         /** Phrase-table fields that are the same in every language ("sigma", "plus minus"). */

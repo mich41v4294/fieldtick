@@ -2,6 +2,7 @@ package app.fieldtick.ui.live
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createComposeRule
 import app.fieldtick.R
@@ -37,7 +38,7 @@ class LiveAlarmReadmeShots {
     @Composable
     private fun HotspotLive() {
         val locale = LocalConfiguration.current.locales[0]
-        val sample = LiveSamples.notice()
+        val sample = LiveSamples.notice(LocalContext.current.resources)
         val alarm = AlarmUi(
             id = "HOTSPOT",
             level = AlarmLevel.NOTICE,

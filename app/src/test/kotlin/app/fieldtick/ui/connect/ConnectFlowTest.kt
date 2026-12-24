@@ -1,6 +1,8 @@
 package app.fieldtick.ui.connect
 
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.detector.linegeiger.LineGeigerConfig
+import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
 import app.fieldtick.engine.LinkInfo
 import app.fieldtick.engine.SurveyPhase
 import app.fieldtick.engine.SurveyState
@@ -151,6 +153,33 @@ class ConnectFlowTest {
         runCurrent()
         assertThat(vm.state.value.pendingUsbDisambiguation).isNull()
         assertThat(chosen).containsExactly(ch340 to "radpro")
+    }
+
+    @Test fun `saved line profile connects with the selected BLE profile`() = runTest(main) {
+        val commands = FakeSurveyCommands()
+        val vm = ConnectFlowViewModel(
+            survey = MutableStateFlow(SurveyState()),
+            commands = commands,
+            prefs = MutableStateFlow(UiPrefs()),
+            memory = FakeMemory(null),
+            text = FakeText,
+        )
+        backgroundScope.launch { vm.state.collect { } }
+        val profile = SavedLineGeigerConfig("lab-profile", "Lab Geiger", LineGeigerConfig.DEFAULT)
+
+        vm.connectLineGeigerBle(" AA:BB:CC:DD:EE:FF ", profile, "BLE HM-10 (FFE0/FFE1)")
+
+        val expected = Target.Ble(
+            address = "AA:BB:CC:DD:EE:FF",
+            name = profile.displayName,
+            driverId = "line-geiger",
+            configId = profile.id,
+            configJson = profile.config.encodeConfigJson(),
+            configDisplayName = profile.displayName,
+            bleProfileName = "BLE HM-10 (FFE0/FFE1)",
+        )
+        assertThat(commands.calls).containsExactly("start:$expected")
+        vm.onClose()
     }
 
     @Test fun `manual network entry validates host and port`() = runTest(main) {

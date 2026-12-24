@@ -11,6 +11,7 @@ import app.fieldtick.audiopulse.android.AudioInputSettings
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.audiopulse.android.AudioRecordPcmSource
 import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.atom.AtomDriver
 import app.fieldtick.detector.bgeigie.BGeigieDriver
 import app.fieldtick.detector.gqgmc.GqGmcDriver
@@ -46,10 +47,13 @@ import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.integrations.IntegrationHub
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.usb.UsbDeviceMonitor
+import app.fieldtick.lan.LanNetworkMonitor
 import app.fieldtick.wear.WearBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.fieldtick.ui.map.MapFocus
@@ -129,8 +133,8 @@ open class AppGraph(private val app: FieldTickApp) {
     val usbMonitor: UsbDeviceMonitor by lazy {
         UsbDeviceMonitor(
             context = app,
-            onUsbStateChanged = { attached, blockedWhileLocked, _ ->
-                session.onUsbAttachChanged(attached = attached, blockedWhileLocked = blockedWhileLocked)
+            onUsbStateChanged = { attached, blockedWhileLocked, device ->
+                session.onUsbAttachChanged(attached = attached, blockedWhileLocked = blockedWhileLocked, device = device)
             },
             log = { session.log(it) },
         )
@@ -139,18 +143,40 @@ open class AppGraph(private val app: FieldTickApp) {
     /** Audio input devices (USB-C adapter, headset jack, built-in mic) for WP-G. */
     val audioInputDevices: AudioInputDevices by lazy { AudioInputDevices(app) }
 
+    /** Watches Wi-Fi/Ethernet loss and supplies sockets bound to the active LAN network. */
+    val lanNetworkMonitor: LanNetworkMonitor by lazy {
+        LanNetworkMonitor(app) { available ->
+            appScope.launch { session.onNetworkStateChanged(available) }
+        }
+    }
+
+    /** Audio adapter attach/detach events kick only the selected audio target. */
+    val audioInputMonitor: Job by lazy {
+        appScope.launch {
+            audioInputDevices.changes().collect { devices ->
+                session.onAudioInputDevicesChanged(devices)
+            }
+        }
+    }
+
     val session: DeviceSession by lazy {
-        DeviceSession(
+        val created = DeviceSession(
             app, appScope, drivers = drivers, usbMonitor = usbMonitor,
+            lanSocketFactory = { lanNetworkMonitor.socketFactory },
             audioTransportFactory = { target ->
                 val saved = target.configId?.let { id -> runCatching { dataAsync().detectorConfigs.get(id) }.getOrNull() }
                     ?: runCatching { dataAsync().detectorConfigs.get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
                 val settings = saved?.let(AudioConfigCodec::fromCustomConfig) ?: AudioInputSettings(label = target.label)
-                val device = audioInputDevices.device(target.inputId)
+                val device = audioInputDevices.device(target.inputId, target.inputKey)
+                    ?: throw DetectorStateException("Selected audio input '${target.inputName}' is not connected")
                 val source = AudioRecordPcmSource(app, settings.processing.mode, device)
                 AudioInputTransport(source, settings)
             },
         )
+        // Start production monitors only after the session exists; callbacks are dispatched to appScope.
+        lanNetworkMonitor.start()
+        audioInputMonitor
+        created
     }
 
     /** Saves a settings snapshot, releases the detector for its vendor's app and compares on return. */

@@ -187,7 +187,16 @@ class FieldTickApp : Application() {
             val port = p.getInt("port", 0)
             val driver = p.getString("driver", null) ?: return null
             val name = p.getString("name", "$host:$port") ?: "$host:$port"
-            return Target.Lan(host, port, name, driver, p.getString("url", null))
+            return Target.Lan(
+                host = host,
+                port = port,
+                name = name,
+                driverId = driver,
+                url = p.getString("url", null),
+                configId = p.getString("configId", null),
+                configJson = p.getString("configJson", null),
+                configDisplayName = p.getString("configDisplayName", null),
+            )
         }
         if (p.getString("kind", null) == "audio") {
             val id = p.getInt("audioInputId", -1)
@@ -217,7 +226,15 @@ class FieldTickApp : Application() {
             )
         }
         // "driver" missing = RadiaCode (targets remembered before the driver layer).
-        return Target.Ble(addr, name, driver ?: Target.DEFAULT_DRIVER)
+        return Target.Ble(
+            address = addr,
+            name = name,
+            driverId = driver ?: Target.DEFAULT_DRIVER,
+            configId = p.getString("configId", null),
+            configJson = p.getString("configJson", null),
+            configDisplayName = p.getString("configDisplayName", null),
+            bleProfileName = p.getString("bleProfileName", null),
+        )
     }
 
     /** False after "Release detector": don't grab the detector again just because the app opened. */
@@ -234,12 +251,13 @@ class FieldTickApp : Application() {
                     .putString("address", t.address)
                     .putString("name", t.name)
                     .putString("driver", t.driverId)
+                    .putString("configId", t.configId)
+                    .putString("configJson", t.configJson)
+                    .putString("configDisplayName", t.configDisplayName)
+                    .putString("bleProfileName", t.bleProfileName)
                     .remove("host")
                     .remove("port")
                     .remove("url")
-                    .remove("configId")
-                    .remove("configJson")
-                    .remove("configDisplayName")
                 is Target.Usb -> putBoolean("sim", false)
                     .putString("kind", "usb")
                     .putBoolean("spp", false)
@@ -272,10 +290,11 @@ class FieldTickApp : Application() {
                     .putString("name", t.name)
                     .putString("driver", t.driverId)
                     .putString("url", t.url)
+                    .putString("configId", t.configId)
+                    .putString("configJson", t.configJson)
+                    .putString("configDisplayName", t.configDisplayName)
                     .remove("address")
-                    .remove("configId")
-                    .remove("configJson")
-                    .remove("configDisplayName")
+                    .remove("bleProfileName")
                 Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true)
                     .putString("simDriver", t.driverId)
                     .remove("kind")
@@ -317,6 +336,7 @@ class FieldTickApp : Application() {
             .remove("kind").remove("usbDeviceId").remove("usbVid").remove("usbPid").remove("simDriver")
             .remove("host").remove("port").remove("url")
             .remove("configId").remove("configJson").remove("configDisplayName")
+            .remove("bleProfileName")
             .remove("audioInputId").remove("audioInputKey").remove("audioInputName")
             .remove("audioConfigId").remove("audioLabel")
             .putBoolean("sim", false).putBoolean("spp", false).putBoolean("autoResume", false)

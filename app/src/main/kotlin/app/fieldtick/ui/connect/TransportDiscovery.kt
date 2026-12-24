@@ -11,16 +11,23 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import androidx.core.content.ContextCompat
 import app.fieldtick.audiopulse.android.AudioInputDevices
 import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.InputKind
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbId
 import app.fieldtick.engine.SurveyCommands
+import app.fieldtick.lan.LocalNetworkPermission
+import app.fieldtick.lan.NsdDiscoveryHelper
+import app.fieldtick.detector.lan.GenericJsonHttpConfig
+import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.session.Target
 import app.fieldtick.detector.UsbInterfaceInfo
 import kotlinx.coroutines.channels.awaitClose
@@ -29,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOf
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Top-level transport tabs in the multi-transport Connect sheet (each reachable in 1 tap). */
 enum class ConnectTab { BLUETOOTH, USB, NETWORK, AUDIO, SIMULATOR }
@@ -38,6 +46,13 @@ enum class LanProtocol(val defaultPort: Int, val label: String) {
     TCP(defaultPort = 7601, label = "TCP"),
     HTTP_POLL(defaultPort = 80, label = "HTTP"),
 }
+
+/** A registered driver that can be explicitly selected for a manual/discovered LAN target. */
+data class LanDriverChoice(
+    val driverId: String,
+    val label: String,
+    val protocols: Set<LanProtocol> = emptySet(),
+)
 
 /** One Classic Bluetooth SPP device shown under the Bluetooth tab. */
 data class SppEndpointItem(
@@ -88,8 +103,17 @@ data class LanEndpointItem(
     val protocol: LanProtocol = LanProtocol.TCP,
     val serviceType: String? = null,
     val matchedDriverName: String? = null,
+    val matchedDriverId: String? = null,
+    /** Optional explicit selection; [matchedDriverId] is retained for discovery/UI compatibility. */
+    val driverId: String? = null,
+    /** Complete HTTP(S) URL, including scheme, path and query. Null for TCP. */
+    val url: String? = null,
+    val configId: String? = null,
+    val configJson: String? = null,
+    val configDisplayName: String? = null,
 ) {
     val addressLabel: String get() = "$host:$port"
+    val selectedDriverId: String? get() = driverId ?: matchedDriverId
 }
 
 /** One audio input device shown under the Audio tab. */
@@ -197,27 +221,29 @@ class AndroidMultiTransportConnector(
     }
 
     override fun connectLan(item: LanEndpointItem): ConnectAttemptResult {
+        val registry = drivers()
         val endpoint = DiscoveredEndpoint.Lan(
             host = item.host,
             port = item.port,
             serviceType = item.serviceType,
             serviceName = item.name,
+            txt = item.configJson?.let { mapOf("configJson" to it) }.orEmpty(),
         )
-        val driver = drivers().match(endpoint)?.driver
-            ?: drivers().scannable.firstOrNull { candidate ->
-                candidate.links.any { link ->
-                    when (item.protocol) {
-                        LanProtocol.TCP -> link is LinkProfile.Tcp
-                        LanProtocol.HTTP_POLL -> link is LinkProfile.HttpPoll
-                    }
-                }
-            } ?: return ConnectAttemptResult.Unavailable
+        val driver = item.selectedDriverId?.let { id ->
+            registry.byId(id)?.takeIf { supportsLanProtocol(it, item.protocol) }
+        } ?: registry.match(endpoint)?.driver?.takeIf { supportsLanProtocol(it, item.protocol) }
+            ?: registry.scannable.firstOrNull { supportsLanProtocol(it, item.protocol) }
+            ?: return ConnectAttemptResult.Unavailable
         return start(
             Target.Lan(
                 host = item.host,
                 port = item.port,
                 name = item.name,
                 driverId = driver.id,
+                url = if (item.protocol == LanProtocol.HTTP_POLL) lanUrlFor(item, driver) else null,
+                configId = item.configId,
+                configJson = item.configJson,
+                configDisplayName = item.configDisplayName,
             ),
         )
     }
@@ -361,16 +387,24 @@ class AndroidUsbDiscoverySource(
 }
 
 /**
- * Default LAN discovery stub for before WP-D merges.
- * Reports API 37+ `ACCESS_LOCAL_NETWORK` permission state accurately without ever requesting it.
+ * Production LAN discovery backed by [NsdDiscoveryHelper]. Service resolution and driver matching
+ * happen before an endpoint reaches the Connect sheet, so selecting a row starts the same driver
+ * and complete URL that discovery advertised.
  */
 class DefaultNetworkDiscoverySource(
     private val context: Context,
+    private val drivers: () -> DriverRegistry = { DriverRegistry(emptyList()) },
+    private val helper: NsdDiscoveryHelper? = NsdDiscoveryHelper.fromContext(context),
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) : NetworkDiscoverySource {
-    override val pickerAvailable: Boolean get() = Build.VERSION.SDK_INT >= 37
+    override val pickerAvailable: Boolean get() = sdkInt >= 37
+    override val transportAvailable: Boolean get() = helper != null
     private val _granted = MutableStateFlow(checkGranted())
     private val _scanning = MutableStateFlow(false)
     private val _devices = MutableStateFlow<List<LanEndpointItem>>(emptyList())
+    private val lock = Any()
+    private val listeners = HashMap<String, NsdManager.DiscoveryListener>()
+    private val endpoints = HashMap<String, LanEndpointItem>()
 
     override val permissionGranted: Flow<Boolean> = _granted
     override val scanning: Flow<Boolean> = _scanning
@@ -380,9 +414,134 @@ class DefaultNetworkDiscoverySource(
         _granted.value = checkGranted()
     }
 
-    private fun checkGranted(): Boolean =
-        if (Build.VERSION.SDK_INT >= 37) SurveyPermissions.granted(context, Manifest.permission.ACCESS_LOCAL_NETWORK)
-        else true
+    override fun startDiscovery() {
+        val nsd = helper ?: return
+        if (_scanning.value || (!pickerAvailable && !_granted.value)) return
+        val serviceTypes = drivers().scannable.flatMap { driver ->
+            driver.links.mapNotNull { link ->
+                when (link) {
+                    is LinkProfile.Tcp -> link.nsdServiceType
+                    is LinkProfile.HttpPoll -> link.nsdServiceType
+                    else -> null
+                }
+            }
+        }.distinct()
+        if (serviceTypes.isEmpty()) return
+        _scanning.value = true
+        serviceTypes.forEach { type -> startFor(nsd, type) }
+    }
+
+    private fun startFor(nsd: NsdDiscoveryHelper, serviceType: String) {
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onStartDiscoveryFailed(serviceType: String?, errorCode: Int) = finished(serviceType)
+            override fun onStopDiscoveryFailed(serviceType: String?, errorCode: Int) = Unit
+            override fun onDiscoveryStarted(serviceType: String?) = Unit
+            override fun onDiscoveryStopped(serviceType: String?) = finished(serviceType)
+            override fun onServiceFound(serviceInfo: NsdServiceInfo?) {
+                if (serviceInfo != null) resolve(serviceInfo, serviceType)
+            }
+            override fun onServiceLost(serviceInfo: NsdServiceInfo?) {
+                if (serviceInfo == null) return
+                val key = endpointKey(serviceInfo)
+                synchronized(lock) { endpoints.remove(key) }
+                publish()
+            }
+        }
+        synchronized(lock) { listeners[serviceType] = listener }
+        try {
+            nsd.startDiscovery(serviceType, listener)
+        } catch (e: RuntimeException) {
+            finished(serviceType)
+        }
+    }
+
+    private fun resolve(info: NsdServiceInfo, serviceType: String) {
+        val nsd = helper ?: return
+        nsd.resolveService(info, object : NsdManager.ResolveListener {
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {
+                // Some NSD backends already include the resolved host in onServiceFound.
+                serviceInfo?.let { addEndpoint(it, serviceType) }
+            }
+
+            override fun onServiceResolved(serviceInfo: NsdServiceInfo?) {
+                serviceInfo?.let { addEndpoint(it, serviceType) }
+            }
+        })
+    }
+
+    private fun addEndpoint(info: NsdServiceInfo, fallbackServiceType: String) {
+        val endpoint = NsdDiscoveryHelper.toEndpoint(info) ?: return
+        val serviceType = endpoint.serviceType ?: fallbackServiceType
+        val protocol = if (serviceType.contains("_http", ignoreCase = true)) LanProtocol.HTTP_POLL else LanProtocol.TCP
+        val registry = drivers()
+        val discovered = DiscoveredEndpoint.Lan(
+            host = endpoint.host,
+            port = endpoint.port,
+            serviceType = serviceType,
+            serviceName = endpoint.serviceName,
+            txt = endpoint.txt,
+        )
+        val driver = registry.match(discovered)?.driver?.takeIf { supportsLanProtocol(it, protocol) }
+            ?: registry.scannable.firstOrNull { candidate ->
+                supportsLanProtocol(candidate, protocol) && candidate.links.any { link ->
+                    when (link) {
+                        is LinkProfile.Tcp -> link.nsdServiceType == serviceType
+                        is LinkProfile.HttpPoll -> link.nsdServiceType == serviceType
+                        else -> false
+                    }
+                }
+            }
+        val base = LanEndpointItem(
+            host = endpoint.host,
+            port = endpoint.port,
+            name = endpoint.serviceName?.takeIf { it.isNotBlank() } ?: endpoint.host,
+            protocol = protocol,
+            serviceType = serviceType,
+            matchedDriverName = driver?.displayName,
+            matchedDriverId = driver?.id,
+            driverId = driver?.id,
+            url = endpoint.txt["url"],
+            configId = endpoint.txt["configId"],
+            configJson = endpoint.txt["configJson"] ?: endpoint.txt["config"],
+            configDisplayName = endpoint.txt["configDisplayName"],
+        )
+        val item = if (protocol == LanProtocol.HTTP_POLL) base.copy(url = lanUrlFor(base, driver)) else base
+        val key = endpointKey(info)
+        synchronized(lock) { endpoints[key] = item }
+        publish()
+    }
+
+    private fun publish() {
+        val snapshot = synchronized(lock) { endpoints.values.toList() }
+            .sortedWith(compareBy<LanEndpointItem> { it.name.lowercase() }.thenBy { it.addressLabel })
+        _devices.value = snapshot
+    }
+
+    private fun finished(serviceType: String?) {
+        val type = serviceType ?: return
+        val empty = synchronized(lock) {
+            listeners.remove(type)
+            listeners.isEmpty()
+        }
+        if (empty) _scanning.value = false
+    }
+
+    override fun stopDiscovery() {
+        val active = synchronized(lock) {
+            listeners.values.toList().also { listeners.clear() }
+        }
+        active.forEach { helper?.stopDiscovery(it) }
+        _scanning.value = false
+    }
+
+    private fun checkGranted(): Boolean = LocalNetworkPermission.isGranted(context, sdkInt)
+
+    private fun endpointKey(info: NsdServiceInfo): String {
+        // NSD may omit host/port in onServiceLost. The service type + name identify the same
+        // endpoint before and after resolution, so a lost service still removes its row.
+        val service = listOfNotNull(info.serviceType, info.serviceName).joinToString(":")
+        return service.ifBlank { "${info.host?.hostAddress}:${info.port}" }
+    }
 }
 
 /** Live audio input discovery backed by WP-G's [AudioInputDevices]. */
@@ -399,7 +558,7 @@ class AndroidAudioDiscoverySource(
 
 private fun AudioInputInfo.toEndpoint() = AudioEndpointItem(
     id = id,
-    key = kind.key,
+    key = deviceKey,
     name = name,
     kind = kind,
     sampleRatesHz = sampleRates,
@@ -426,6 +585,67 @@ object EmptyAudioDiscoverySource : AudioDiscoverySource {
     override val devices: Flow<List<AudioEndpointItem>> = flowOf(emptyList())
 }
 
+/** True when [driver] exposes the requested LAN link type. */
+fun supportsLanProtocol(driver: DetectorDriver, protocol: LanProtocol): Boolean = driver.links.any { link ->
+    when (protocol) {
+        LanProtocol.TCP -> link is LinkProfile.Tcp
+        LanProtocol.HTTP_POLL -> link is LinkProfile.HttpPoll
+    }
+}
+
+/** Registered LAN drivers offered for explicit manual selection. */
+fun lanDriverChoices(registry: DriverRegistry): List<LanDriverChoice> = registry.scannable
+    .filter { driver -> LanProtocol.entries.any { supportsLanProtocol(driver, it) } }
+    .map { driver ->
+        LanDriverChoice(
+            driverId = driver.id,
+            label = driver.displayName,
+            protocols = LanProtocol.entries.filter { supportsLanProtocol(driver, it) }.toSet(),
+        )
+    }
+    .distinctBy { it.driverId }
+
+/** Registered USB drivers offered when a device needs an explicit protocol choice. */
+fun usbDisambiguationChoices(registry: DriverRegistry): List<UsbDisambiguationChoice> = registry.scannable.mapNotNull { driver ->
+    val links = driver.links.filter { it is LinkProfile.UsbSerial || it is LinkProfile.UsbBulk }
+    if (links.isEmpty()) return@mapNotNull null
+    val ids = links.flatMap { link ->
+        when (link) {
+            is LinkProfile.UsbSerial -> link.ids
+            is LinkProfile.UsbBulk -> link.ids
+            else -> emptyList()
+        }
+    }.map { "%04X:%04X".format(it.vid, it.pid) }.distinct()
+    val summary = buildString {
+        append(links.joinToString("; ") { it.name })
+        if (ids.isNotEmpty()) append(" · ").append(ids.joinToString(", "))
+    }
+    UsbDisambiguationChoice(driver.id, driver.displayName, summary)
+}.distinctBy { it.driverId }
+
+/** Builds the complete HTTP URL used by both manual and NSD-discovered targets. */
+fun lanUrlFor(item: LanEndpointItem, driver: DetectorDriver?): String? {
+    if (item.protocol != LanProtocol.HTTP_POLL) return null
+    item.url?.let { return it }
+    val http = driver?.links?.filterIsInstance<LinkProfile.HttpPoll>()?.firstOrNull() ?: return null
+    val configuredUrl = item.configJson?.let(GenericJsonHttpConfig::parseOrNull)?.url
+        ?: (driver as? GenericJsonHttpDriver)?.config?.url
+    val parsed = configuredUrl?.toHttpUrlOrNull()
+    val scheme = parsed?.scheme ?: "http"
+    val pathAndQuery = parsed?.let { url ->
+        buildString {
+            append(url.encodedPath.ifBlank { "/" })
+            url.encodedQuery?.let { append('?').append(it) }
+        }
+    } ?: http.path
+    val host = item.host.removePrefix("[").removeSuffix("]")
+    val authority = if (host.contains(':')) "[$host]" else host
+    val path = if (pathAndQuery.startsWith('/')) pathAndQuery else "/$pathAndQuery"
+    val defaultPort = if (scheme == "https") 443 else 80
+    val portSuffix = if (item.port == defaultPort) "" else ":${item.port}"
+    return "$scheme://$authority$portSuffix$path"
+}
+
 /** Default disambiguation candidates offered when a generic USB-serial chip (e.g. CH340) is attached. */
 val DEFAULT_USB_DISAMBIGUATION_CHOICES: List<UsbDisambiguationChoice> = listOf(
     UsbDisambiguationChoice(driverId = "radpro", label = "Rad Pro", summary = "FNIRSI GC-01/GC-03, Bosean FS, GMC-800 (115200 8N1)"),
@@ -434,10 +654,46 @@ val DEFAULT_USB_DISAMBIGUATION_CHOICES: List<UsbDisambiguationChoice> = listOf(
 )
 
 /** Validates a manual host/IP + port input for the Network tab. */
-fun validateLanManualEntry(host: String, portText: String, protocol: LanProtocol): LanEndpointItem? {
+fun validateLanManualEntry(
+    host: String,
+    portText: String,
+    protocol: LanProtocol,
+    driverId: String? = null,
+    url: String? = null,
+): LanEndpointItem? {
     val cleanHost = host.trim()
     if (cleanHost.isEmpty() || cleanHost.any { it.isWhitespace() }) return null
+    val explicitUrl = url?.trim()?.takeIf { it.isNotEmpty() }
+        ?: cleanHost.takeIf { protocol == LanProtocol.HTTP_POLL && it.contains("://") }
+    if (explicitUrl != null) {
+        val parsed = explicitUrl.toHttpUrlOrNull() ?: return null
+        if (parsed.scheme != "http" && parsed.scheme != "https") return null
+        val port = when {
+            portText.isNotBlank() -> portText.trim().toIntOrNull() ?: return null
+            parsed.port >= 0 -> parsed.port
+            parsed.scheme == "https" -> 443
+            else -> 80
+        }
+        if (port !in 1..65535) return null
+        val fullUrl = parsed.newBuilder().port(port).build().toString()
+        return LanEndpointItem(
+            host = parsed.host,
+            port = port,
+            name = parsed.host,
+            protocol = LanProtocol.HTTP_POLL,
+            url = fullUrl,
+            driverId = driverId,
+            matchedDriverId = driverId,
+        )
+    }
     val port = if (portText.isBlank()) protocol.defaultPort else portText.trim().toIntOrNull() ?: return null
     if (port !in 1..65535) return null
-    return LanEndpointItem(host = cleanHost, port = port, name = cleanHost, protocol = protocol)
+    return LanEndpointItem(
+        host = cleanHost,
+        port = port,
+        name = cleanHost,
+        protocol = protocol,
+        driverId = driverId,
+        matchedDriverId = driverId,
+    )
 }

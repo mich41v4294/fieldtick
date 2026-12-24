@@ -4,7 +4,10 @@ import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import app.fieldtick.audiopulse.android.AudioInputInfo
+import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
 import app.fieldtick.usb.OpenableTransport
@@ -31,12 +34,16 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MtuTooSmallException
 import app.fieldtick.detector.RawFrame
+import app.fieldtick.detector.SerialPortConfigurable
+import app.fieldtick.detector.Parity
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.UnsupportedFirmwareException
+import app.fieldtick.detector.lan.GenericJsonHttpConfig
+import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.lan.HttpPollTransport
 import app.fieldtick.detector.lan.TcpTransport
 import app.fieldtick.detector.lan.URadMonitorDriver
@@ -81,7 +88,16 @@ sealed interface Target {
     val driverId: String
 
     /** A real detector over Bluetooth LE. Missing driver ids (targets remembered before the driver layer) mean RadiaCode. */
-    data class Ble(val address: String, val name: String, override val driverId: String = DEFAULT_DRIVER) : Target
+    data class Ble(
+        val address: String,
+        val name: String,
+        override val driverId: String = DEFAULT_DRIVER,
+        val configId: String? = null,
+        val configJson: String? = null,
+        val configDisplayName: String? = null,
+        /** Optional GATT profile name; null selects the driver's first BLE profile. */
+        val bleProfileName: String? = null,
+    ) : Target
 
     /** A real detector connected over USB OTG (serial or raw vendor bulk). */
     data class Usb(
@@ -110,6 +126,9 @@ sealed interface Target {
         override val driverId: String,
         /** Explicit URL for [LinkProfile.HttpPoll] drivers; null uses `http://<host>:<port><link.path>`. */
         val url: String? = null,
+        val configId: String? = null,
+        val configJson: String? = null,
+        val configDisplayName: String? = null,
     ) : Target
 
     /** Pulse counting or sound-card MCA from the phone's audio input (WP-G). */
@@ -170,6 +189,8 @@ data class SessionState(
     val networkAvailable: Boolean = true,
     /** Whether a USB detector is currently attached (used by USB attach-wait reconnect policy). */
     val usbAttached: Boolean = true,
+    /** Whether the selected audio input is currently present (used by audio reconnect policy). */
+    val audioAttached: Boolean = true,
     val lastError: String? = null,
     /** Events received per kind ("Reading", "Status", "DeviceAlarm" …) this session. */
     val recordCounts: Map<String, Int> = emptyMap(),
@@ -214,6 +235,12 @@ sealed interface LinkReconnectPolicy {
         val maxBackoffMs: Long = 15_000L,
     ) : LinkReconnectPolicy
 
+    /** Audio inputs retry with their own backoff; USB attach and Bluetooth state do not gate them. */
+    data class AudioBackoff(
+        val minBackoffMs: Long = 2_000L,
+        val maxBackoffMs: Long = 30_000L,
+    ) : LinkReconnectPolicy
+
     data class Simulator(
         val minBackoffMs: Long = 1_000L,
         val maxBackoffMs: Long = 15_000L,
@@ -224,10 +251,12 @@ sealed interface LinkReconnectPolicy {
 fun reconnectPolicyFor(target: Target, link: LinkProfile?): LinkReconnectPolicy = when {
     target.isSimulated -> LinkReconnectPolicy.Simulator()
     target is Target.Usb -> LinkReconnectPolicy.UsbAttachWait
+    target is Target.Audio -> LinkReconnectPolicy.AudioBackoff()
+    target is Target.Lan -> LinkReconnectPolicy.LanPauseOnLoss()
     link is LinkProfile.UsbSerial || link is LinkProfile.UsbBulk -> LinkReconnectPolicy.UsbAttachWait
     link is LinkProfile.BtSpp -> LinkReconnectPolicy.SppBackoff()
     link is LinkProfile.Tcp || link is LinkProfile.HttpPoll -> LinkReconnectPolicy.LanPauseOnLoss()
-    link is LinkProfile.AudioInput -> LinkReconnectPolicy.UsbAttachWait
+    link is LinkProfile.AudioInput -> LinkReconnectPolicy.AudioBackoff()
     else -> LinkReconnectPolicy.BleCdm()
 }
 
@@ -466,8 +495,10 @@ class DeviceSession(
         wake.trySend(Unit)
     }
 
-    /** Bluetooth adapter switched on/off (from the system broadcast). */
+    /** Bluetooth adapter switched on/off (from the system broadcast). Audio and LAN ignore it. */
     fun onBluetoothStateChanged(on: Boolean) {
+        val target = _state.value.target
+        if (target !is Target.Ble && target !is Target.Spp) return
         _state.update { it.copy(bluetoothOn = on) }
         if (on) {
             log("Bluetooth on: reconnecting now")
@@ -480,23 +511,38 @@ class DeviceSession(
 
     /** LAN/Wi-Fi network availability changed (from `ConnectivityManager.NetworkCallback`). */
     fun onNetworkStateChanged(available: Boolean) {
+        val target = _state.value.target
+        // Keep the last known network state while no target is selected, but never let a LAN
+        // callback change another transport's session state or abort its connection.
+        if (target != null && target !is Target.Lan) return
+        val isLan = target is Target.Lan
         _state.update {
             it.copy(
                 networkAvailable = available,
-                problem = if (available && it.problem is LinkProblem.NetworkUnavailable) null else it.problem,
+                problem = when {
+                    isLan && !available -> LinkProblem.NetworkUnavailable
+                    isLan && available && it.problem is LinkProblem.NetworkUnavailable -> null
+                    else -> it.problem
+                },
             )
         }
+        if (!isLan) return
         if (available) {
             log("network available: resuming LAN reconnect")
             kick()
         } else {
             log("network unavailable: pausing LAN reconnect")
             connection?.abort("network lost")
+            kick()
         }
     }
 
     /** USB attach/detach or lock-state update (from USB broadcast receivers). */
-    fun onUsbAttachChanged(attached: Boolean, blockedWhileLocked: Boolean = false) {
+    fun onUsbAttachChanged(attached: Boolean, blockedWhileLocked: Boolean = false, device: UsbDevice? = null) {
+        val target = _state.value.target as? Target.Usb ?: return
+        if (device != null && device.deviceName != target.deviceId &&
+            (device.vendorId != target.vendorId || device.productId != target.productId)
+        ) return
         _state.update {
             val nextProblem = when {
                 attached && (it.problem is LinkProblem.Detached || it.problem is LinkProblem.UnlockRequired) -> null
@@ -516,6 +562,42 @@ class DeviceSession(
             log("USB detached: waiting for attach")
             connection?.abort("USB device detached")
         }
+    }
+
+    /** Audio adapter availability changed; this is independent of USB serial and Bluetooth events. */
+    fun onAudioInputChanged(available: Boolean, deviceKey: String? = null) {
+        val target = _state.value.target as? Target.Audio ?: return
+        if (deviceKey != null && deviceKey != target.inputKey) return
+        _state.update {
+            it.copy(
+                audioAttached = available,
+                problem = when {
+                    available && it.problem is LinkProblem.Detached -> null
+                    !available -> LinkProblem.Detached("Audio input detached: ${target.inputName}")
+                    else -> it.problem
+                },
+            )
+        }
+        if (available) {
+            log("audio input attached: reconnecting now")
+            kick()
+        } else {
+            log("audio input detached: waiting for attach")
+            connection?.abort("audio input detached")
+            kick()
+        }
+    }
+
+    /** Applies a complete Android audio-device enumeration to the selected adapter only. */
+    fun onAudioInputDevicesChanged(devices: List<AudioInputInfo>) {
+        val target = _state.value.target as? Target.Audio ?: return
+        val wasPresent = _state.value.audioAttached
+        val present = devices.any { info ->
+            info.deviceKey == target.inputKey || (info.kind.key == target.inputKey && info.id == target.inputId)
+        }
+        // Android emits the complete list for every adapter plug/unplug. Do not kick an audio
+        // session when an unrelated adapter changes while the selected one stays present.
+        if (present != wasPresent) onAudioInputChanged(present, target.inputKey)
     }
 
     /**
@@ -617,7 +699,12 @@ class DeviceSession(
                     throw BluetoothOffException()
                 }
                 updateIf(gen) { it.copy(bluetoothOn = true) }
-                val bleProfile = driver.links.filterIsInstance<LinkProfile.BleGatt>().firstOrNull()?.gatt
+                val bleProfiles = driver.links.filterIsInstance<LinkProfile.BleGatt>()
+                val requestedProfile = target.bleProfileName?.let { name ->
+                    bleProfiles.firstOrNull { it.name == name || it.gatt.name == name }
+                        ?: throw DetectorStateException("${driver.id} has no BLE profile '$name'")
+                }
+                val bleProfile = (requestedProfile ?: bleProfiles.firstOrNull())?.gatt
                     ?: throw DetectorStateException("${driver.id} has no BleGatt link profile")
                 log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
                 val g = GattTransport(context, adapter.getRemoteDevice(target.address), bleProfile, target.name) { log(it) }
@@ -752,9 +839,9 @@ class DeviceSession(
             }
         }
 
-    /** Wraps [inner] so session observes link-level events (detach, permission loss, locked USB) without replacing the driver's listener. */
-    private class ObservingTransport(
-        private val inner: DetectorTransport,
+    /** Wraps [inner] so session observes link-level events without replacing the driver's listener. */
+    private open class ObservingTransport(
+        protected val inner: DetectorTransport,
         private val onEvent: (TransportEvent) -> Unit,
     ) : DetectorTransport {
         override val link: LinkProfile get() = inner.link
@@ -770,6 +857,27 @@ class DeviceSession(
         override suspend fun write(data: ByteArray, channel: LinkChannel) = inner.write(data, channel)
         override suspend fun read(channel: LinkChannel): ByteArray = inner.read(channel)
         override suspend fun readRssi(): Int? = inner.readRssi()
+    }
+
+    /** Keeps the optional serial capability visible to drivers such as GQ GMC. */
+    private class ObservingSerialTransport(
+        inner: DetectorTransport,
+        onEvent: (TransportEvent) -> Unit,
+    ) : ObservingTransport(inner, onEvent), SerialPortConfigurable {
+        override suspend fun configureSerial(
+            baud: Int,
+            dataBits: Int,
+            parity: Parity,
+            stopBits: Int,
+        ) {
+            val serial = inner as? SerialPortConfigurable
+                ?: throw UnsupportedOperationException("transport does not support serial configuration")
+            serial.configureSerial(baud, dataBits, parity, stopBits)
+        }
+
+        override suspend fun flushInput() {
+            (inner as? SerialPortConfigurable)?.flushInput()
+        }
     }
 
     private fun linkKindOf(link: LinkProfile?): LinkKind = when (link) {
@@ -788,6 +896,17 @@ class DeviceSession(
         var everConnected = false
         var activePolicy: LinkReconnectPolicy = reconnectPolicyFor(target, null)
         while (currentCoroutineContext().isActive) {
+            if (activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable) {
+                // Do not open another socket while the network is down. The availability callback
+                // kicks this wait when connectivity returns.
+                waitOrKick(NETWORK_OFF_RECHECK_MS)
+                continue
+            }
+            if (target is Target.Audio && !_state.value.audioAttached) {
+                // Audio adapters have their own attach/kick path; do not retry a missing input.
+                waitOrKick(AUDIO_WAIT_RECHECK_MS)
+                continue
+            }
             attempt++
             var gatt: GattTransport? = null
             var openable: OpenableTransport? = null
@@ -811,11 +930,21 @@ class DeviceSession(
                 }
                 val registeredDriver = drivers.byId(target.driverId)
                     ?: throw DetectorStateException("unknown detector driver '${target.driverId}'")
-                val driver = if (target is Target.Spp && registeredDriver is LineGeigerDriver) {
-                    val config = target.configJson?.let { raw -> LineGeigerConfig.decodeConfigJson(raw) } ?: registeredDriver.config
-                    LineGeigerDriver(config, target.configId, target.configDisplayName)
-                } else {
-                    registeredDriver
+                val driver = when (target) {
+                    is Target.Spp -> if (registeredDriver is LineGeigerDriver) {
+                        val config = target.configJson?.let { raw -> LineGeigerConfig.decodeConfigJson(raw) } ?: registeredDriver.config
+                        LineGeigerDriver(config, target.configId, target.configDisplayName)
+                    } else registeredDriver
+                    is Target.Ble -> if (registeredDriver is LineGeigerDriver) {
+                        val config = target.configJson?.let { raw -> LineGeigerConfig.decodeConfigJson(raw) } ?: registeredDriver.config
+                        LineGeigerDriver(config, target.configId, target.configDisplayName)
+                    } else registeredDriver
+                    is Target.Lan -> if (registeredDriver is GenericJsonHttpDriver) {
+                        val config = target.configJson?.let(GenericJsonHttpConfig::parseOrNull) ?: registeredDriver.config
+                        val url = target.url ?: config.url
+                        GenericJsonHttpDriver(config.copy(url = url), target.configDisplayName ?: registeredDriver.configDisplayName)
+                    } else registeredDriver
+                    else -> registeredDriver
                 }
                 val handle = transportFor(target, driver, useAuto, attempt, gen)
                 val rawTransport = handle.transport
@@ -828,7 +957,7 @@ class DeviceSession(
                 activePolicy = reconnectPolicyFor(target, activeLink)
                 val activeTransportKind = if (target.isSimulated) TransportKind.SIMULATOR else linkKindOf(activeLink)
                 updateIf(gen) { it.copy(transport = activeTransportKind) }
-                val transport = ObservingTransport(rawTransport) { ev ->
+                val onTransportEvent: (TransportEvent) -> Unit = { ev ->
                     when (ev) {
                         is TransportEvent.PermissionLost,
                         is TransportEvent.Detached,
@@ -836,6 +965,14 @@ class DeviceSession(
                         -> terminalEvent = ev
                         else -> Unit
                     }
+                }
+                // AudioInputDriver requires the concrete AudioInputTransport. Add a second listener
+                // instead of hiding that type behind the generic decorator; serial wrappers retain
+                // SerialPortConfigurable for baud probing.
+                val transport = when (rawTransport) {
+                    is AudioInputTransport -> rawTransport.also { it.addLinkListener(onTransportEvent) }
+                    is SerialPortConfigurable -> ObservingSerialTransport(rawTransport, onTransportEvent)
+                    else -> ObservingTransport(rawTransport, onTransportEvent)
                 }
                 // Before open(): the connection installs its inbound handler and link listener, so a push device's
                 // first notification and a drop during setup both reach it.
@@ -880,6 +1017,7 @@ class DeviceSession(
                     is LinkReconnectPolicy.SppBackoff -> p.minBackoffMs
                     is LinkReconnectPolicy.BleCdm -> p.minBackoffMs
                     is LinkReconnectPolicy.LanPauseOnLoss -> p.minBackoffMs
+                    is LinkReconnectPolicy.AudioBackoff -> p.minBackoffMs
                     is LinkReconnectPolicy.Simulator -> p.minBackoffMs
                     LinkReconnectPolicy.UsbAttachWait -> 1_000L
                 }
@@ -946,10 +1084,17 @@ class DeviceSession(
                 activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable ->
                     // Pause reconnect loop while Wi-Fi/LAN is lost; NetworkCallback kicks us when back.
                     waitOrKick(NETWORK_OFF_RECHECK_MS)
+                target is Target.Audio &&
+                    (!_state.value.audioAttached || terminalEvent is TransportEvent.Detached ||
+                        terminalEvent is TransportEvent.BlockedWhileLocked ||
+                        terminalEvent is TransportEvent.PermissionLost) ->
+                    // Audio adapters have their own attach/kick path; never wait on USB serial state.
+                    waitOrKick(AUDIO_WAIT_RECHECK_MS)
                 activePolicy is LinkReconnectPolicy.UsbAttachWait ||
-                    terminalEvent is TransportEvent.Detached ||
-                    terminalEvent is TransportEvent.BlockedWhileLocked ||
-                    terminalEvent is TransportEvent.PermissionLost ->
+                    (target !is Target.Audio &&
+                        (terminalEvent is TransportEvent.Detached ||
+                            terminalEvent is TransportEvent.BlockedWhileLocked ||
+                            terminalEvent is TransportEvent.PermissionLost)) ->
                     // No backoff loop for USB detach / locked phone / revoked permission: wait for attach/unlock/user kick.
                     waitOrKick(USB_WAIT_RECHECK_MS)
                 // Retrying fast cannot help; the user updates the detector (and taps reconnect / it reappears).
@@ -961,6 +1106,7 @@ class DeviceSession(
                         is LinkReconnectPolicy.SppBackoff -> p.minBackoffMs to p.maxBackoffMs
                         is LinkReconnectPolicy.BleCdm -> p.minBackoffMs to p.maxBackoffMs
                         is LinkReconnectPolicy.LanPauseOnLoss -> p.minBackoffMs to p.maxBackoffMs
+                        is LinkReconnectPolicy.AudioBackoff -> p.minBackoffMs to p.maxBackoffMs
                         is LinkReconnectPolicy.Simulator -> p.minBackoffMs to p.maxBackoffMs
                         LinkReconnectPolicy.UsbAttachWait -> 1_000L to 15_000L
                     }
@@ -1117,6 +1263,7 @@ class DeviceSession(
         const val BT_OFF_RECHECK_MS = 30_000L
         const val NETWORK_OFF_RECHECK_MS = 30_000L
         const val USB_WAIT_RECHECK_MS = 60_000L
+        const val AUDIO_WAIT_RECHECK_MS = 60_000L
         const val UNSUPPORTED_FIRMWARE_RECHECK_MS = 60_000L
         /**
          * A bulk command never pauses the watchdogs for longer than this (running or completed — capping only the

@@ -73,7 +73,7 @@ class AudioRecordPcmSource(
 
     override val sampleRate: Int get() = actualRate.takeIf { it > 0 } ?: SampleRatePlanner.candidates(mode, device?.sampleRates?.toList().orEmpty()).first()
     override val inputName: String get() = device?.productName?.toString()?.takeIf { it.isNotBlank() && kind != InputKind.BUILT_IN_MIC } ?: kind.key
-    override val inputKey: String get() = kind.key
+    override val inputKey: String get() = device?.let(AudioInputDevices::stableDeviceKey) ?: kind.key
     override val details: Map<String, String>
         get() = mapOf(
             "audio_source" to if (unprocessed) "UNPROCESSED" else "VOICE_RECOGNITION",
@@ -102,6 +102,14 @@ class AudioRecordPcmSource(
             rec.startRecording()
         } catch (e: IllegalStateException) {
             events(PcmSourceEvent.Lost("could not start recording: ${e.message}")); rec.release(); record = null; return
+        }
+        val routed = runCatching { rec.routedDevice }.getOrNull()
+        if (device != null && (routed == null || routed.id != device.id)) {
+            events(PcmSourceEvent.Lost("the system moved capture away from $inputName"))
+            runCatching { rec.stop() }
+            rec.release()
+            record = null
+            return
         }
         running = true
         thread = Thread({ loop(rec, sink) }, "FieldTick-audio-in").apply { start() }
@@ -170,8 +178,8 @@ class AudioRecordPcmSource(
         }.also { am.registerAudioDeviceCallback(it, handler) }
         rec.addOnRoutingChangedListener({ r ->
             val routed = r.routedDevice
-            if (routed != null && routed.id != picked.id) {
-                events(PcmSourceEvent.RouteChanged(routed.productName?.toString() ?: "?"))
+            if (routed == null || routed.id != picked.id) {
+                events(PcmSourceEvent.RouteChanged(routed?.productName?.toString() ?: "system default"))
                 events(PcmSourceEvent.Lost("the system moved capture away from ${inputName}"))
             }
         }, handler)

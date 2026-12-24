@@ -15,6 +15,7 @@ import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.TransportEvent
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * What the user set up for one audio-input session (the setup screen's result).
@@ -62,6 +63,8 @@ class AudioInputTransport(
     override val link: LinkProfile.AudioInput = LinkProfile.AudioInput("Audio input", sampleRateHz = source.sampleRate)
 
     private var linkListener: (TransportEvent) -> Unit = {}
+    /** Additional observers (the session) without replacing the driver's concrete transport listener. */
+    private val additionalLinkListeners = CopyOnWriteArrayList<(TransportEvent) -> Unit>()
     @Volatile var disconnectedReason: String? = null
         private set
 
@@ -75,6 +78,11 @@ class AudioInputTransport(
 
     override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
+    /** Adds a session observer while preserving the driver's [setLinkListener] callback. */
+    fun addLinkListener(listener: (TransportEvent) -> Unit) {
+        additionalLinkListeners += listener
+    }
+
     override suspend fun write(data: ByteArray, channel: Channel) {
         disconnectedReason?.let { throw DetectorLinkLostException(it) }
         throw DetectorRejectedException("the audio input cannot be written to")
@@ -85,11 +93,12 @@ class AudioInputTransport(
         throw DetectorRejectedException("the audio input has no readable channel")
     }
 
-    /** The input is gone: the connection gets [TransportEvent.Disconnected]. */
-    fun drop(reason: String = "audio input lost") {
+    /** The input is gone. [event] defaults to a disconnect for conformance/fault-injection callers. */
+    fun drop(reason: String = "audio input lost", event: TransportEvent = TransportEvent.Disconnected(reason)) {
         if (disconnectedReason != null) return
         disconnectedReason = reason
-        linkListener(TransportEvent.Disconnected(reason))
+        linkListener(event)
+        additionalLinkListeners.forEach { it(event) }
     }
 
     /** Test hook: delivers [bytes] as 16-bit LE PCM through the connection's sink. */

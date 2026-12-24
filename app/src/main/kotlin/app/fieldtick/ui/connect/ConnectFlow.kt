@@ -315,6 +315,8 @@ fun ConnectFlowHost(
                     gate.run { linker.associateThenConnect(t) { connected(it) } }
                 },
                 onPickSpp = vm::connectSpp,
+                onManualBleAddressChange = vm::updateManualBleAddress,
+                onPickLineGeigerBle = vm::connectLineGeigerBle,
                 onOpenLineGeiger = {
                     vm.stopScan()
                     showLineGeigerConfig = true
@@ -330,6 +332,7 @@ fun ConnectFlowHost(
                 onManualHostChange = vm::updateManualHost,
                 onManualPortChange = vm::updateManualPort,
                 onManualProtocolChange = vm::updateManualProtocol,
+                onManualDriverChange = vm::updateManualDriver,
                 onSubmitManualNetwork = vm::submitManualNetwork,
                 onAllowMic = { requestMic() },
                 onStartAudio = { item ->
@@ -358,6 +361,8 @@ internal data class ConnectSheetActions(
     val onReconnect: (Target) -> Unit = {},
     val onPickBle: (FoundDetector) -> Unit = {},
     val onPickSpp: (SppEndpointItem) -> Unit = {},
+    val onManualBleAddressChange: (String) -> Unit = {},
+    val onPickLineGeigerBle: (String, SavedLineGeigerConfig, String) -> Unit = { _, _, _ -> },
     val onOpenLineGeiger: () -> Unit = {},
     val onPickUsb: (UsbEndpointItem) -> Unit = {},
     val onUsbDisambigPick: (String) -> Unit = {},
@@ -370,6 +375,7 @@ internal data class ConnectSheetActions(
     val onManualHostChange: (String) -> Unit = {},
     val onManualPortChange: (String) -> Unit = {},
     val onManualProtocolChange: (LanProtocol) -> Unit = {},
+    val onManualDriverChange: (String) -> Unit = {},
     val onSubmitManualNetwork: () -> Unit = {},
     val onAllowMic: () -> Unit = {},
     val onStartAudio: (AudioEndpointItem) -> Unit = {},
@@ -706,6 +712,35 @@ private fun BluetoothTabContent(
     Text(stringResource(R.string.ft_connect_bt_spp_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 
     Spacer(Modifier.size(14.dp))
+    SectionHeader(title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title))
+    OutlinedTextField(
+        value = state.manualBleAddress,
+        onValueChange = actions.onManualBleAddressChange,
+        label = { Text("BLE MAC address") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().semantics { testTag = "line_geiger_ble_address" },
+    )
+    Spacer(Modifier.size(6.dp))
+    if (state.lineGeigerProfiles.isEmpty()) {
+        Text("Save a text-line profile first", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            state.lineGeigerProfiles.forEach { profile ->
+                state.lineGeigerBleLinks.forEach { (profileName, profileLabel) ->
+                    SheetRow(
+                        icon = Icons.Outlined.Bluetooth,
+                        title = profile.displayName,
+                        subtitle = listOfNotNull(profileLabel, state.manualBleAddress.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        trailing = { TransportBadgePill("BLE") },
+                        enabled = !busy && state.manualBleAddress.isNotBlank(),
+                        onClick = { actions.onPickLineGeigerBle(state.manualBleAddress, profile, profileName) },
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.size(14.dp))
     Row(verticalAlignment = Alignment.Top) {
         Icon(Icons.Outlined.Hub, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
@@ -901,6 +936,22 @@ private fun NetworkTabContent(
 
     SectionHeader(title = stringResource(R.string.ft_connect_net_manual_header))
     Spacer(Modifier.size(6.dp))
+    val driverChoices = state.networkDrivers.filter { state.manualProtocol in it.protocols }
+    if (driverChoices.size > 1) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            driverChoices.forEach { choice ->
+                FilterChip(
+                    selected = state.manualDriverId == choice.driverId,
+                    onClick = { actions.onManualDriverChange(choice.driverId) },
+                    label = { Text(choice.label, maxLines = 1) },
+                )
+            }
+        }
+        Spacer(Modifier.size(8.dp))
+    }
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         LanProtocol.entries.forEachIndexed { idx, proto ->
             SegmentedButton(

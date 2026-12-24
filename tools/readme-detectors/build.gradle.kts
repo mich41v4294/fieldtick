@@ -33,6 +33,7 @@ tasks.register<JavaExec>("generateSupportedDetectors") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("app.fieldtick.readme.detectors.MainKt")
     args(rootProject.projectDir.absolutePath)
+    dependsOn(tasks.named("classes"))
     inputs.files(detectorMetadata)
     outputs.file(readme)
     // A manually edited or stale README must be repaired even when metadata has not changed.
@@ -45,6 +46,7 @@ tasks.register<JavaExec>("checkSupportedDetectors") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("app.fieldtick.readme.detectors.MainKt")
     args(rootProject.projectDir.absolutePath, "--check")
+    dependsOn(tasks.named("classes"))
     inputs.files(detectorMetadata)
     outputs.file(readme)
     // Check mode is a verification task, not a cacheable generation task.

@@ -57,7 +57,8 @@ class DeviceSessionReconnectPolicyTest {
         assertThat(spp.maxBackoffMs).isEqualTo(30_000L)
         assertThat(reconnectPolicyFor(ble, LinkProfile.Tcp("tcp", 7601))).isInstanceOf(LinkReconnectPolicy.LanPauseOnLoss::class.java)
         assertThat(reconnectPolicyFor(ble, LinkProfile.HttpPoll("http", "/j", 20_000))).isInstanceOf(LinkReconnectPolicy.LanPauseOnLoss::class.java)
-        assertThat(reconnectPolicyFor(ble, LinkProfile.AudioInput("audio"))).isEqualTo(LinkReconnectPolicy.UsbAttachWait)
+        assertThat(reconnectPolicyFor(ble, LinkProfile.AudioInput("audio"))).isInstanceOf(LinkReconnectPolicy.AudioBackoff::class.java)
+        assertThat(reconnectPolicyFor(Target.Audio(1, "usb-headset:1", "adapter"), null)).isInstanceOf(LinkReconnectPolicy.AudioBackoff::class.java)
         assertThat(reconnectPolicyFor(Target.Simulator, null)).isInstanceOf(LinkReconnectPolicy.Simulator::class.java)
     }
 

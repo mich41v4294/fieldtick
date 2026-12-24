@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.SocketFactory
 
 /**
  * Monitors Wi-Fi/Ethernet connectivity so [app.fieldtick.session.DeviceSession.onNetworkStateChanged]
@@ -20,6 +21,10 @@ class LanNetworkMonitor(
     private val activeNetworks = HashSet<Network>()
     private val lock = Any()
     private val registered = AtomicBoolean(false)
+
+    /** Socket factory bound to a current Wi-Fi/Ethernet network, or null before the first callback. */
+    val socketFactory: SocketFactory?
+        get() = synchronized(lock) { activeNetworks.firstOrNull()?.socketFactory }
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {

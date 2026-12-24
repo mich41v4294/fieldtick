@@ -238,6 +238,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
             onPointClick = { src, id -> cvm.selectPoint(src, id) },
             onStationClick = { src, id -> cvm.selectStation(src, id) },
             onRouteClick = { src, r -> cvm.selectRoute(src, r.id, r) },
+            onFitRoute = cvm::fitRoute,
             onNearbyClick = cvm::selectNearby,
             onCloseSelection = cvm::clearSelection,
             onRetryDetail = cvm::retryDetail,

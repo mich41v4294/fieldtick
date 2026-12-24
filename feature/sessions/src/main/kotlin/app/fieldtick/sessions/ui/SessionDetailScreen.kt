@@ -75,6 +75,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -167,6 +168,7 @@ fun SessionDetailScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
+    var chartSelection by remember(state.header?.id) { mutableStateOf<SessionChartSelection?>(null) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -222,30 +224,32 @@ fun SessionDetailScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
             return@Scaffold
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            val wide = maxWidth >= 600.dp
-            val content = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 24.dp)
-            if (wide) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                    Column(Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
-                        HeaderBlock(h, state, true)
-                        ChartBlock(state)
-                        MapBlock(state, mapSlot, height = 220)
+        CompositionLocalProvider(LocalSessionChartSelection provides chartSelection) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+                val wide = maxWidth >= 600.dp
+                val content = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 24.dp)
+                if (wide) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                        Column(Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
+                            HeaderBlock(h, state, true)
+                            ChartBlock(state, onSelectionChange = { chartSelection = it })
+                            MapBlock(state, mapSlot, height = 220)
+                        }
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
+                            FindsBlock(state.finds, state.display, actions::onOpenFind)
+                            TimelineBlock(state.events, state.display, actions::onOpenFind)
+                            NoteAndActions(h, onExport = { showExport = true }, onZhava = { showZhava = true })
+                        }
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
+                } else {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(content)) {
+                        HeaderBlock(h, state, false)
+                        ChartBlock(state, onSelectionChange = { chartSelection = it })
+                        MapBlock(state, mapSlot, height = 240)
                         FindsBlock(state.finds, state.display, actions::onOpenFind)
                         TimelineBlock(state.events, state.display, actions::onOpenFind)
                         NoteAndActions(h, onExport = { showExport = true }, onZhava = { showZhava = true })
                     }
-                }
-            } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(content)) {
-                    HeaderBlock(h, state, false)
-                    ChartBlock(state)
-                    MapBlock(state, mapSlot, height = 240)
-                    FindsBlock(state.finds, state.display, actions::onOpenFind)
-                    TimelineBlock(state.events, state.display, actions::onOpenFind)
-                    NoteAndActions(h, onExport = { showExport = true }, onZhava = { showZhava = true })
                 }
             }
         }
@@ -410,7 +414,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ChartBlock(state: SessionDetailUiState) {
+private fun ChartBlock(state: SessionDetailUiState, onSelectionChange: (SessionChartSelection?) -> Unit) {
     var log by rememberSaveable { mutableStateOf(false) }
     val h = state.header ?: return
     SectionTitle(stringResource(R.string.st_chart_title), trailing = {
@@ -440,6 +444,7 @@ private fun ChartBlock(state: SessionDetailUiState) {
             findTimes = state.finds.map { it.wallMs },
             fromMs = h.startWallMs,
             toMs = h.endWallMs,
+            onScrubChange = onSelectionChange,
         )
     }
 }

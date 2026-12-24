@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Star
@@ -477,6 +478,11 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
     val hottest = d?.samples?.maxByOrNull { it.microSvH }
     val first = d?.samples?.firstOrNull()
     Actions(first?.lat, first?.lon, name, info.pageUrl(RecordKind.ROUTE, sel.id), info, actions, navigateLabel = R.string.cm_navigate_start) {
+        OutlinedButton(onClick = actions.onFitRoute) {
+            Icon(Icons.Rounded.Fullscreen, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.cm_fit_route))
+        }
         if (hottest != null) {
             OutlinedButton(onClick = { actions.onNavigate(hottest.lat, hottest.lon, "$name · max ${CommunityFormat.dose(hottest.microSvH)} µSv/h") }) {
                 Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(18.dp))

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -130,8 +131,13 @@ fun SessionDetailRoute(
             mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
                 { m ->
                     val c = app.fieldtick.map.GeoBounds.of(map.track.map { app.fieldtick.map.LatLon(it.lat, it.lon) })?.center
-                    app.fieldtick.ui.map.WithCommunityNearby(c?.lat, c?.lon, onShowCommunityNearby, m) { pm ->
-                        RecordsMapPreview(settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, pm)
+                    app.fieldtick.ui.map.WithCommunityNearby(
+                        c?.lat, c?.lon, onShowCommunityNearby, m, chipAlignment = Alignment.TopStart,
+                    ) { pm ->
+                        RecordsMapPreview(
+                            settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, pm,
+                            interactive = true, doseUnit = settings.display.doseRateUnit,
+                        )
                     }
                 }
             } else {

@@ -1,21 +1,34 @@
 package app.fieldtick.ui.records
 
 import android.app.Application
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.map.DoseColorScale
+import app.fieldtick.map.MapTrackPoint
+import app.fieldtick.model.MapStyle
 import app.fieldtick.sessions.photo.PhotoLoader
 import app.fieldtick.sessions.model.PhotoRef
+import app.fieldtick.sessions.ui.LocalSessionChartSelection
+import app.fieldtick.sessions.ui.SessionChartSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -80,6 +93,82 @@ class RecordsRoutesSmokeTest {
         compose.waitUntil(10_000) {
             runCatching { compose.onNodeWithContentDescription("Map of the walk", substring = true).fetchSemanticsNode() }.isSuccess
         }
+    }
+
+    @Test fun sessionMapOpensAndClosesFullscreen() {
+        val (sid, _) = seed()
+        host { SessionDetailRoute(sid, onBack = {}, onOpenFind = {}) }
+        waitForText("Torbernite crust")
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("session_map_fullscreen_button", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("session_map_fullscreen_button").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithContentDescription("Close full screen map").fetchSemanticsNode() }.isSuccess
+        }
+        compose.onNodeWithTag("session_map_fullscreen").assertExists()
+        compose.onNodeWithContentDescription("Close full screen map").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("session_map_fullscreen").assertDoesNotExist()
+    }
+
+    @Test fun recordsMapFullscreenDirect() {
+        compose.setContent {
+            CompositionLocalProvider(LocalRecordsMapEnabled provides false) {
+                RecordsMapPreview(
+                    style = MapStyle.TOPO,
+                    track = listOf(MapTrackPoint(50.0, 12.0, 0.1, wallMs = 1_000)),
+                    heat = emptyList(),
+                    finds = emptyList(),
+                    colorScale = DoseColorScale(),
+                    description = "Map",
+                    modifier = Modifier.fillMaxSize(),
+                    interactive = true,
+                )
+            }
+        }
+        compose.onNodeWithTag("session_map_fullscreen_button", useUnmergedTree = true).performClick()
+        compose.onNodeWithContentDescription("Close full screen map").assertExists()
+    }
+
+    @Test fun chartSelectionUpdatesMapDescription() {
+        val selection = SessionChartSelection(timeMs = 3_000, doseRateMicroSvH = 0.2, maxDoseRateMicroSvH = 0.3)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalRecordsMapEnabled provides false,
+                LocalSessionChartSelection provides selection,
+            ) {
+                RecordsMapPreview(
+                    style = MapStyle.TOPO,
+                    track = listOf(
+                        MapTrackPoint(50.0, 12.0, 0.1, wallMs = 1_000),
+                        MapTrackPoint(50.1, 12.1, 0.2, wallMs = 3_000),
+                    ),
+                    heat = emptyList(),
+                    finds = emptyList(),
+                    colorScale = DoseColorScale(),
+                    description = "Map",
+                    modifier = Modifier.fillMaxSize(),
+                    interactive = true,
+                )
+            }
+        }
+        val description = compose.onNodeWithTag("session_map", useUnmergedTree = true)
+            .fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).toString()
+        assertThat(description).contains("50.10000")
+        assertThat(description).contains("12.10000")
+        assertThat(description).contains("0.2")
+    }
+
+    @Test fun chartTimeSelectsNearestTimedTrackPoint() {
+        val points = listOf(
+            MapTrackPoint(50.0, 12.0, 0.1, wallMs = 1_000),
+            MapTrackPoint(50.1, 12.1, 0.2, wallMs = 3_000),
+            MapTrackPoint(50.2, 12.2, 0.3),
+        )
+        assertThat(nearestTrackPoint(points, 2_400)).isEqualTo(points[1])
+        assertThat(nearestTrackPoint(points, 2_400)?.wallMs).isEqualTo(3_000)
     }
 
     @Test fun findsLeaderboardDetailAndRocks() {

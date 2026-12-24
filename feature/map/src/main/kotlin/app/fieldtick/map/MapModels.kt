@@ -77,6 +77,8 @@ data class MapTrackPoint(
     val doseRateMicroSvH: Double,
     val level: AlarmLevel = AlarmLevel.NONE,
     val elapsedMs: Long = 0L,
+    /** Wall-clock time used to correlate a recorded sample with the session chart. */
+    val wallMs: Long? = null,
 )
 
 /** A find / waypoint marker. */

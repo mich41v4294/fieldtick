@@ -379,6 +379,12 @@ class CommunityViewModel(
         _state.update { it.copy(selection = null, routeBounds = null) }
     }
 
+    /** Restore the selected route after the user has panned or zoomed away from it. */
+    fun fitRoute() {
+        val bounds = _state.value.routeBounds ?: return
+        _camera.tryEmit(CameraRequest.Fit(bounds))
+    }
+
     private var forceNextDetail = false
 
     private fun loadDetail(block: suspend (force: Boolean) -> Unit) {

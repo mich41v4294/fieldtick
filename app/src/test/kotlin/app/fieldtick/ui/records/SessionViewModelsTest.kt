@@ -101,6 +101,7 @@ class SessionViewModelsTest : RecordsTestBase() {
         assertThat(s.hottestLon).isWithin(1e-9).of(lon0 + 25 * 0.000021)
         val map = vm.map.value
         assertThat(map.track).hasSize(50)
+        assertThat(map.track.all { it.wallMs != null }).isTrue()
         assertThat(map.heat).isNotEmpty()
         assertThat(map.finds).hasSize(1)
         assertThat(map.colorScale.backgroundMicroSvH).isEqualTo(0.13)

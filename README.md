@@ -85,6 +85,8 @@ FieldTick is a hands-free Android and Wear OS companion for supported radiation 
   - MQTT (3.1.1 / 5.0, TLS / custom CA / SHA-256 pinning, Keystore-encrypted credentials) with Home Assistant auto-discovery ([`docs/integrations/MQTT.md`](docs/integrations/MQTT.md)).
   - Full v1 JSON Schema and privacy guarantees ([`docs/integrations/SCHEMA.md`](docs/integrations/SCHEMA.md)). Serials and coordinates are excluded unless opted in; finds are off by default.
 
+> **Detector scope:** FieldTick adds only field measurement detectors. GamaOko stationary monitors are not included as detector drivers; their public readings remain available through the read-only Žhavá místa community layer.
+
 <!-- supported-detectors:begin -->
 ## Supported detectors
 

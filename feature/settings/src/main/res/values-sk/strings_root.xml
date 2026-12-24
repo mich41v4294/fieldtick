@@ -22,7 +22,7 @@
         <item quantity="many">%d položky vyžaduje pozornosť</item>
         <item quantity="other">%d položiek vyžaduje pozornosť</item>
     </plurals>
-    <string name="settings_diag_summary">Log, zachytené dáta, ladiaci balík</string>
+    <string name="settings_diag_summary">Log, zachytené dáta, ZIP pre hlásenie chyby</string>
     <string name="settings_about_summary">Verzia, licencie, bezpečnosť</string>
     <string name="settings_about_version">Verzia %1$s · licencie · bezpečnosť</string>
 

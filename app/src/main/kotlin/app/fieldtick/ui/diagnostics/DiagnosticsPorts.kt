@@ -120,11 +120,12 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
     override suspend fun writeBundle(texts: Map<String, String>, captureCount: Int): Uri = withContext(Dispatchers.IO) {
         val data = app.graph.dataAsync()
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
-        val zip = data.files.newExportFile("fieldtick-debug-$stamp.zip")
+        val zip = data.files.newExportFile("fieldtick-bug-report-$stamp.zip")
         ZipOutputStream(zip.outputStream().buffered()).use { z ->
             for ((name, text) in texts) {
                 z.putNextEntry(ZipEntry(name))
-                z.write(text.toByteArray(Charsets.UTF_8))
+                // Redact again at the archive boundary so a future caller cannot accidentally add PII.
+                z.write(redactor().text(text).toByteArray(Charsets.UTF_8))
                 z.closeEntry()
             }
             var budget = DiagnosticsFiles.MAX_CAPTURE_BYTES

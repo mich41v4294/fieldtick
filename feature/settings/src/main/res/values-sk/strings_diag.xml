@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="diag_title">Diagnostika</string>
-    <string name="diag_bundle_summary">Ak spojenie v teréne zlyháva, exportujte ladiaci balík a priložte ho k hláseniu chyby. Obsahuje log spojenia, počítadlá, surové dáta z detektora, verzie telefónu a aplikácie a vaše neosobné nastavenia. Polohy, poznámky a mená v ňom nie sú; sériové číslo detektora, Bluetooth adresa a ID hodiniek sú nahradené kódmi.</string>
-    <string name="diag_bundle">Exportovať ladiaci balík</string>
+    <string name="diag_bundle_summary">Exportujte ZIP s diagnostickými informáciami na priloženie k hláseniu chyby. Obsahuje log spojenia, počítadlá, verzie telefónu a aplikácie a vaše neosobné nastavenia. Polohy, poznámky, mená, fotky, e-mailové adresy a telefónne čísla nie sú zahrnuté; surové dáta sa neexportujú. Sériové čísla detektorov, Bluetooth adresy a ID hodiniek sú nahradené kódmi.</string>
+    <string name="diag_bundle">Exportovať ZIP pre hlásenie chyby</string>
     <string name="diag_records_header">Prijaté záznamy</string>
     <string name="diag_records_by_type">Podľa typu záznamu</string>
     <string name="diag_records_empty">Zatiaľ nič neprišlo</string>
@@ -30,6 +30,6 @@
     <string name="diag_level_error">Chyby</string>
     <string name="diag_delete_capture">Odstrániť %1$s</string>
     <string name="diag_clear_q">Vymazať log?</string>
-    <string name="diag_clear_text">Log spojenia v tomto telefóne sa vymaže. Ak chcete nahlásiť problém, najprv exportujte ladiaci balík.</string>
+    <string name="diag_clear_text">Log spojenia v tomto telefóne sa vymaže. Ak chcete nahlásiť problém, najprv exportujte ZIP pre hlásenie chyby.</string>
     <string name="diag_delete_q">Odstrániť tieto zachytené dáta?</string>
 </resources>

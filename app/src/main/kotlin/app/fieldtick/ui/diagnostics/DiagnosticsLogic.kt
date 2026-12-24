@@ -90,15 +90,15 @@ object DiagnosticsLogic {
     fun stateDump(s: SurveyState, r: DebugRedactor): String = r.text(
         buildString {
             appendLine("phase=${s.phase} target=${target(s.target, r)}")
-            appendLine("link=${s.link}")
-            appendLine("device=${s.device?.let { it.copy(serial = r.serial(it.serial)) }}")
+            appendLine("link=${s.link.copy(lastError = s.link.lastError?.let(r::text))}")
+            appendLine("device=${s.device?.let { it.copy(serial = r.serial(it.serial), storageKey = r.hash(it.storageKey)) }}")
             appendLine("reading=${s.reading}")
             appendLine("background=${s.background}")
-            appendLine("alarms=${s.alarms}")
+            appendLine("alarms=${s.alarms.copy(active = s.alarms.active.map { item -> item.copy(text = r.text(item.text)) })}")
             appendLine("sessionDoseMicroSv=${s.sessionDoseMicroSv}")
             appendLine("recording=${s.recording}")
-            appendLine("rock=${s.rock}")
-            appendLine("spectrum=${s.spectrum.copy(latest = null)} channels=${s.spectrum.latest?.counts?.size}")
+            appendLine("rock=${s.rock.copy(result = null, protocol = null, assessment = null, hint = null, error = s.rock.error?.let(r::text))}")
+            appendLine("spectrum=${s.spectrum.copy(latest = null, error = s.spectrum.error?.let(r::text))} channels=${s.spectrum.latest?.counts?.size}")
             val last = s.finds.last
             appendLine(
                 "finds=count=${s.finds.count}" + (
@@ -108,8 +108,8 @@ object DiagnosticsLogic {
                     } ?: ""
                     ),
             )
-            appendLine("audio=${s.audio}")
-            appendLine("watch=${s.watch.copy(nodes = s.watch.nodes.map(r::hash))}")
+            appendLine("audio=${s.audio.copy(outputRoute = if (s.audio.outputRoute == "NONE") "NONE" else r.hash(s.audio.outputRoute))}")
+            appendLine("watch=${s.watch.copy(nodes = s.watch.nodes.map(r::hash), lastError = s.watch.lastError?.let(r::text))}")
             val g = s.gps
             val fixAge = g.lastFix?.let { s.reading?.elapsedMs?.minus(it.elapsedMs) }
             appendLine(
@@ -124,11 +124,11 @@ object DiagnosticsLogic {
     /** The connection target without its Bluetooth name/address (hashed). */
     fun target(t: Target?, r: DebugRedactor): String = when (t) {
         null -> "null"
-        is Target.Ble -> "Ble(address=MAC${r.hash(t.address)}, name=${r.text(t.name)})"
+        is Target.Ble -> "Ble(address=MAC${r.hash(t.address)}, name=${r.hash(t.name)})"
         is Target.Usb -> "Usb(id=${r.hash(t.deviceId)}, vidPid=${"%04X:%04X".format(t.vendorId, t.productId)}, driver=${t.driverId})"
-        is Target.Spp -> "Spp(address=MAC${r.hash(t.address)}, name=${r.text(t.name)})"
-        is Target.Lan -> "Lan(host=HOST${r.hash(t.host)}, port=${t.port}, name=${r.text(t.name)})"
-        is Target.Audio -> "Audio(key=${r.text(t.inputKey)}, name=${r.text(t.inputName)})"
+        is Target.Spp -> "Spp(address=MAC${r.hash(t.address)}, name=${r.hash(t.name)})"
+        is Target.Lan -> "Lan(host=HOST${r.hash(t.host)}, port=${t.port}, name=${r.hash(t.name)})"
+        is Target.Audio -> "Audio(key=${r.hash(t.inputKey)}, name=${r.hash(t.inputName)})"
         Target.Simulator -> "Simulator"
         is Target.DriverSimulator -> "Simulator(${t.driverId})"
     }

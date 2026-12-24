@@ -61,8 +61,8 @@
     <string name="ft_setup_diag_cleared">Záznam vymazaný</string>
     <string name="ft_setup_diag_capture_deleted">Záznam dát odstránený</string>
     <string name="ft_setup_diag_capture_exported">Záznam dát uložený</string>
-    <string name="ft_setup_diag_bundle_ready">Ladiaci balík je pripravený</string>
-    <string name="ft_setup_diag_share_bundle">Zdieľať ladiaci balík</string>
+    <string name="ft_setup_diag_bundle_ready">ZIP pre hlásenie chyby je pripravený</string>
+    <string name="ft_setup_diag_share_bundle">Zdieľať ZIP pre hlásenie chyby</string>
     <string name="ft_setup_diag_share_capture">Zdieľať záznam dát</string>
     <string name="ft_setup_diag_debug_screen">Ladiaca obrazovka</string>
     <string name="ft_setup_diag_sim_stopped">Simulátor zastavený</string>

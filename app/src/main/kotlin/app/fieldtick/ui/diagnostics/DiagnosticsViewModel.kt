@@ -167,7 +167,7 @@ class DiagnosticsViewModel(
         }
     }
 
-    /** Log, state dump, device registers, settings, prefs and the newest captures in one ZIP, then shared. */
+    /** A PII-redacted bug-report ZIP: log, safe state summary, device registers and allow-listed settings. */
     fun exportBundle() {
         if (exporting.value) return
         exporting.value = true
@@ -178,7 +178,7 @@ class DiagnosticsViewModel(
                 val r = files.redactor()
                 val settingsJson = runCatching { r.settings(files.settingsSnapshot()) }.getOrElse { "{\"error\":\"settings unavailable\"}" }
                 val texts = linkedMapOf(
-                    "README.txt" to "FieldTick debug bundle\n\n" + files.appInfo() + "\n" + PRIVACY_NOTE,
+                    "README.txt" to "FieldTick bug report\n\n" + r.text(files.appInfo()) + "\n" + PRIVACY_NOTE,
                     "log.txt" to r.text(s.log.joinToString("\n")),
                     "state.txt" to DiagnosticsLogic.stateDump(s, r),
                     "device.txt" to r.text(deviceText(s, r)),
@@ -222,15 +222,16 @@ class DiagnosticsViewModel(
                 appendLine("backupAlarmsWritten=${r.backupAlarmsWritten} error=${r.error}")
             }
         }
-        appendLine("link=${s.link}")
+        appendLine("link=${s.link.copy(lastError = s.link.lastError?.let(r::text))}")
     }
 
     companion object {
         /** What the bundle leaves out (README.txt); the UI text says the same in en/cs/sk. */
         const val PRIVACY_NOTE: String =
-            "Privacy: no locations, altitudes, notes, names or photos. Raw captures are omitted unless explicitly " +
-                "requested. The detector serial, Bluetooth address and watch ids are replaced by salted hashes " +
-                "(the same within this install). Settings are limited to non-personal options.\n"
+            "Privacy: no locations, altitudes, notes, names, photos, email addresses or phone numbers. " +
+                "Raw captures are omitted. Detector serials, Bluetooth addresses, network hosts and watch ids " +
+                "are replaced by salted hashes (the same within this install). Settings are limited to a " +
+                "non-personal allow-list. App and hardware versions are included for reproduction.\n"
 
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {

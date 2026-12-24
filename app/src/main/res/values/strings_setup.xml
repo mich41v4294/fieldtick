@@ -69,8 +69,8 @@
     <string name="ft_setup_diag_cleared">Log cleared</string>
     <string name="ft_setup_diag_capture_deleted">Capture deleted</string>
     <string name="ft_setup_diag_capture_exported">Capture saved</string>
-    <string name="ft_setup_diag_bundle_ready">Debug bundle ready</string>
-    <string name="ft_setup_diag_share_bundle">Share debug bundle</string>
+    <string name="ft_setup_diag_bundle_ready">Bug report ZIP ready</string>
+    <string name="ft_setup_diag_share_bundle">Share bug report ZIP</string>
     <string name="ft_setup_diag_share_capture">Share capture</string>
     <string name="ft_setup_diag_debug_screen">Debug screen</string>
     <string name="ft_setup_diag_sim_stopped">Simulator stopped</string>

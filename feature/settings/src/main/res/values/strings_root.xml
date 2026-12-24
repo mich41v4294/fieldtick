@@ -20,7 +20,7 @@
         <item quantity="one">%d item needs attention</item>
         <item quantity="other">%d items need attention</item>
     </plurals>
-    <string name="settings_diag_summary">Log, captures, debug bundle</string>
+    <string name="settings_diag_summary">Log, captures, bug report ZIP</string>
     <string name="settings_about_summary">Version, licences, safety</string>
     <string name="settings_about_version">Version %1$s · licences · safety</string>
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="diag_title">Diagnostics</string>
-    <string name="diag_bundle_summary">If the connection misbehaves in the field, export a debug bundle and attach it to a bug report. It holds the connection log, counters, raw detector captures, phone and app versions and your non-personal settings. Locations, notes and names are left out; the detector serial, Bluetooth address and watch ids are replaced by codes.</string>
-    <string name="diag_bundle">Export debug bundle</string>
+    <string name="diag_bundle_summary">Export a ZIP with diagnostic information to attach to a bug report. It contains the connection log, counters, phone and app versions and your non-personal settings. No locations, notes, names, photos, email addresses or phone numbers are included; raw captures are omitted. Detector serials, Bluetooth addresses and watch ids are replaced by codes.</string>
+    <string name="diag_bundle">Export bug report (ZIP)</string>
     <string name="diag_records_header">Received records</string>
     <string name="diag_records_by_type">By record type</string>
     <string name="diag_records_empty">Nothing received yet</string>
@@ -30,6 +30,6 @@
     <string name="diag_level_error">Errors</string>
     <string name="diag_delete_capture">Delete %1$s</string>
     <string name="diag_clear_q">Clear the log?</string>
-    <string name="diag_clear_text">The connection log on this phone is deleted. Export a debug bundle first if you want to report a problem.</string>
+    <string name="diag_clear_text">The connection log on this phone is deleted. Export a bug report ZIP first if you want to report a problem.</string>
     <string name="diag_delete_q">Delete this capture?</string>
 </resources>

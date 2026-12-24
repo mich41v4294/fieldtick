@@ -45,6 +45,8 @@ class DebugBundlePrivacyTest {
     private val mac = "C4:4F:33:12:AB:9E"
     private val serial = "RC-110-000001"
     private val note = "under the old shaft by the birch"
+    private val email = "alex.tester@example.com"
+    private val phone = "+420 123 456 789"
 
     private val survey = SurveyState(
         phase = SurveyPhase.RUNNING,
@@ -58,6 +60,8 @@ class DebugBundlePrivacyTest {
             "10:00:00 connecting to RadiaCode-110#$serial ($mac), attempt 1",
             "10:00:02 connected: $serial fw 4.15 (b1); layouts: device",
             "10:01:00 location lat=50.3729127 lon=12.9186403",
+            "10:02:00 contact email=$email phone=$phone name=Alex",
+            "10:03:00 {\"note\":\"$note\",\"email\":\"$email\",\"phone\":\"$phone\"}",
         ),
     )
 
@@ -74,7 +78,7 @@ class DebugBundlePrivacyTest {
         }}
     """.trimIndent()
 
-    private class CapturingFiles(private val snapshot: String) : DiagnosticsFiles {
+    private inner class CapturingFiles(private val snapshot: String) : DiagnosticsFiles {
         var texts: Map<String, String> = emptyMap()
         var requestedCaptureCount: Int? = null
         override suspend fun listCaptures(): List<CaptureFile> = emptyList()
@@ -82,7 +86,7 @@ class DebugBundlePrivacyTest {
         override suspend fun shareUri(name: String): Uri = throw UnsupportedOperationException()
         override suspend fun copyTo(name: String, target: Uri) = Unit
         override suspend fun settingsSnapshot(): String = snapshot
-        override fun appInfo(): String = "app=app.fieldtick"
+        override fun appInfo(): String = "app=app.fieldtick observer=Alex email=$email phone=$phone"
         override fun redactor(): DebugRedactor = DebugRedactor("per-install-salt")
         override suspend fun writeBundle(texts: Map<String, String>, captureCount: Int): Uri {
             this.texts = texts
@@ -98,7 +102,7 @@ class DebugBundlePrivacyTest {
     }
 
     private fun assertNoPersonalData(name: String, text: String) {
-        for (secret in listOf(serial, "000001", mac, mac.lowercase(), "50.3729", "12.9186", "712.4", note, "birch", "Alex", "a1b2c3d4")) {
+        for (secret in listOf(serial, "000001", mac, mac.lowercase(), "50.3729", "12.9186", "712.4", note, "birch", "Alex", "a1b2c3d4", email, phone)) {
             assertWithMessage("$name must not contain '$secret'").that(text).doesNotContain(secret)
         }
     }
@@ -126,6 +130,7 @@ class DebugBundlePrivacyTest {
         assertThat(state).contains("noteChars=${note.length}")
         assertThat(state).contains("hasLocation=true")
         assertThat(files.texts.getValue("log.txt")).contains("RC-110-" + r.hash(serial))
+        assertThat(files.texts.getValue("README.txt")).contains("FieldTick bug report")
         assertThat(files.texts.getValue("README.txt")).contains("no locations")
 
         val settings = Json.parseToJsonElement(files.texts.getValue("settings.json")).jsonObject
@@ -156,5 +161,21 @@ class DebugBundlePrivacyTest {
         assertThat(redacted).contains(r.hash("192.168.1.20"))
         assertThat(redacted).contains(r.hash("a1b2c3d4"))
         assertThat(redacted).contains(r.hash("BG-1234"))
+    }
+
+    @Test fun contactFieldsJsonTextAndDeviceNamesAreRedacted() {
+        val r = DebugRedactor("per-install-salt")
+        val redacted = r.text("email=$email phone=$phone {\"name\":\"Alex\",\"note\":\"$note\"}")
+        for (secret in listOf(email, phone, "Alex", note)) {
+            assertThat(redacted).doesNotContain(secret)
+        }
+        val target = DiagnosticsLogic.target(Target.Ble(mac, "Alex's detector"), r)
+        assertThat(target).doesNotContain("Alex")
+        assertThat(target).contains(r.hash("Alex's detector"))
+
+        val nonPersonal = r.text("error=null, outputRoute=NONE, name=Alex")
+        assertThat(nonPersonal).contains("error=null")
+        assertThat(nonPersonal).contains("outputRoute=NONE")
+        assertThat(nonPersonal).doesNotContain("Alex")
     }
 }

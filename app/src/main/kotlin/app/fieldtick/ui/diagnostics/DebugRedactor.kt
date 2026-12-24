@@ -35,8 +35,8 @@ class DebugRedactor(private val salt: String) {
 
     /**
      * Free text (log lines, error messages, `toString()` dumps, file names): MAC addresses, RadiaCode
-     * and other detector serials, common identifier fields, `lat=`/`lon=`/`alt=` values, coordinate pairs
-     * and `note=`/`name=` values are replaced.
+     * and other detector serials, common identifier fields, `lat=`/`lon=`/`alt=` values, coordinate pairs,
+     * contact fields and free-text values are replaced.
      */
     fun text(s: String): String {
         var t = s
@@ -44,6 +44,9 @@ class DebugRedactor(private val salt: String) {
         t = SERIAL.replace(t) { serial(it.value) }
         t = JSON_IDENTIFIER_FIELD.replace(t) { m ->
             "\"${m.groupValues[1]}\":\"${identifierValue(m.groupValues[1], m.groupValues[2])}\""
+        }
+        t = JSON_TEXT_FIELD.replace(t) { m ->
+            "\"${m.groupValues[1]}\":\"<redacted>\""
         }
         t = IDENTIFIER_FIELD.replace(t) { m ->
             val value = m.groupValues[3]
@@ -53,7 +56,13 @@ class DebugRedactor(private val salt: String) {
         t = OTHER_SERIAL.replace(t) { "id" + hash(it.value) }
         t = GEO_FIELD.replace(t) { it.groupValues[1] + "=<redacted>" }
         t = COORD_PAIR.replace(t, "<coordinates>")
-        t = TEXT_FIELD.replace(t) { it.groupValues[1] + "=<redacted>" }
+        t = TEXT_FIELD.replace(t) { m ->
+            val key = m.groupValues[1]
+            val value = m.groupValues[2]
+            if (value == "null" || (key == "outputRoute" && value == "NONE")) m.value else key + "=<redacted>"
+        }
+        t = EMAIL.replace(t, "<redacted>")
+        t = PHONE_FIELD.replace(t) { "${it.groupValues[1]}=<redacted>" }
         return t
     }
 
@@ -111,6 +120,10 @@ class DebugRedactor(private val salt: String) {
             "\"((?:deviceSerial|serialNumber|storageKey|deviceKey|watchId|nodeId|host|address|serial|mac|usbSerial|bleAddress))\"\\s*:\\s*\"([^\"]*)\"",
             RegexOption.IGNORE_CASE,
         )
+        private val JSON_TEXT_FIELD = Regex(
+            "\"((?:note|name|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text))\"\\s*:\\s*\"([^\"]*)\"",
+            RegexOption.IGNORE_CASE,
+        )
         private val IDENTIFIER_FIELD = Regex(
             """\b((?:deviceSerial|serialNumber|storageKey|deviceKey|watchId|nodeId|host|address|serial|mac|usbSerial|bleAddress))\b(\s*=\s*)("[^"]*"|'[^']*'|[^\s,;)\]}]+)""",
             RegexOption.IGNORE_CASE,
@@ -122,8 +135,13 @@ class DebugRedactor(private val salt: String) {
         )
         private val GEO_FIELD = Regex("""\b(lat|lon|lng|latitude|longitude|alt|altitude|altitudeM)\s*=\s*-?\d+(?:\.\d+)?(?:E-?\d+)?""", RegexOption.IGNORE_CASE)
         private val COORD_PAIR = Regex("""-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}""")
-        /** `note=…`/`name=…` up to the next `, field=` or closing bracket (data-class `toString` layout). */
-        private val TEXT_FIELD = Regex("""\b(note|name|observer|observerName|sessionName|title)=(.*?)(?=, [A-Za-z]+=|\)|$)""", RegexOption.MULTILINE)
+        /** Free-text fields up to the next `, field=` or closing bracket (data-class `toString` layout). */
+        private val TEXT_FIELD = Regex(
+            """\b(note|name|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text)=(.*?)(?=, [A-Za-z]+=|\)|$)""",
+            RegexOption.MULTILINE,
+        )
+        private val EMAIL = Regex("""\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b""")
+        private val PHONE_FIELD = Regex("""\b(phone|mobile|telephone)\s*=\s*([^,\n}\]]+)""", RegexOption.IGNORE_CASE)
         private const val BG_PREFIX = "device.bg."
 
         /** Settings that hold no personal data (no names, addresses, positions or per-detector values). */

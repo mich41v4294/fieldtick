@@ -53,7 +53,10 @@ object StyleComposer {
         hillshade: Boolean,
         name: String,
         lidar: Boolean = false,
+        layerSelection: MapLayerSelection = MapLayerSelection(),
+        offline: Boolean = false,
     ): String {
+        val selection = layerSelection.copy(lidar = layerSelection.lidar || lidar)
         val root = json.parseToJsonElement(upstreamStyle).jsonObject
         val out = LinkedHashMap<String, JsonElement>(root)
         out["name"] = JsonPrimitive(name)
@@ -98,7 +101,7 @@ object StyleComposer {
             val idx = hillshadeInsertIndex(layers)
             layers = layers.toMutableList().also { it.add(idx, hillshadeLayer()) }
         }
-        if (lidar) {
+        if (selection.lidar) {
             // Insert below labels and vector content. Reversing the registry keeps the same
             // SK-then-CZ drawing order as the satellite style when both border tiles intersect.
             val idx = hillshadeInsertIndex(layers)
@@ -108,34 +111,113 @@ object StyleComposer {
                 layers.add(idx, lidarLayer(provider))
             }
         }
+        addOptionalLayers(sources, layers, base, selection, offline)
         out["sources"] = JsonObject(sources)
         out["layers"] = JsonArray(layers)
         return JsonObject(out).toString()
     }
 
-    /** Satellite style: national orthophotos of CZ and SK, each limited to its coverage. */
-    fun composeSatellite(base: String, lidar: Boolean = false): String = buildJsonObject {
-        put("version", 8)
-        put("name", "FieldTick Aerial CZ+SK")
-        put(
-            "sources",
-            buildJsonObject {
-                put(CZ_SOURCE_ID, rasterSource("$base/cz/{z}/{x}/{y}", CZ_COVERAGE, 7, 20, "<a href=\"https://www.cuzk.gov.cz/\">© ČÚZK – on-line</a> (CC BY 4.0)"))
-                put(SK_SOURCE_ID, rasterSource("$base/sk/{z}/{x}/{y}", SK_COVERAGE, 7, 19, "<a href=\"https://www.skgeodesy.sk/\">© GKÚ Bratislava, ÚGKK SR</a> (CC BY 4.0)"))
-                if (lidar) for (provider in LidarSources.ALL) put(provider.sourceId, lidarSource(provider, base))
-            },
-        )
-        put(
-            "layers",
-            buildJsonArray {
-                add(buildJsonObject { put("id", "background"); put("type", "background"); put("paint", buildJsonObject { put("background-color", "#2b2f2a") }) })
-                // SK first so CZ draws on top along the shared border.
-                add(rasterLayer("ortho-sk", SK_SOURCE_ID))
-                add(rasterLayer("ortho-cz", CZ_SOURCE_ID))
-                if (lidar) for (provider in LidarSources.ALL) add(lidarLayer(provider))
-            },
-        )
-    }.toString()
+    /** Satellite style: national orthophotos of CZ and SK, optionally with the global fallback. */
+    fun composeSatellite(
+        base: String,
+        lidar: Boolean = false,
+        layerSelection: MapLayerSelection = MapLayerSelection(),
+        offline: Boolean = false,
+    ): String {
+        val selection = layerSelection.copy(lidar = layerSelection.lidar || lidar)
+        val sources = LinkedHashMap<String, JsonElement>()
+        sources[CZ_SOURCE_ID] = rasterSource("$base/cz/{z}/{x}/{y}", CZ_COVERAGE, 7, 20, "<a href=\"https://www.cuzk.gov.cz/\">© ČÚZK – on-line</a> (CC BY 4.0)")
+        sources[SK_SOURCE_ID] = rasterSource("$base/sk/{z}/{x}/{y}", SK_COVERAGE, 7, 19, "<a href=\"https://www.skgeodesy.sk/\">© GKÚ Bratislava, ÚGKK SR</a> (CC BY 4.0)")
+        if (selection.lidar) for (provider in LidarSources.ALL) sources[provider.sourceId] = lidarSource(provider, base)
+
+        val layers = mutableListOf<JsonElement>()
+        layers.add(buildJsonObject { put("id", "background"); put("type", "background"); put("paint", buildJsonObject { put("background-color", "#2b2f2a") }) })
+        if (selection.satellite) {
+            // National sources are already present. The helper adds their layers and the global
+            // fallback in bottom-to-top order: global, SK, then CZ.
+            addOptionalLayers(sources, layers, base, selection, offline, insertIndex = 1)
+        } else {
+            // SK first so CZ draws on top along the shared border.
+            layers.add(rasterLayer("ortho-sk", SK_SOURCE_ID))
+            layers.add(rasterLayer("ortho-cz", CZ_SOURCE_ID))
+            // Terrain and tourist overlays are independent of the satellite switch. Add them
+            // above the base imagery (and before LIDAR) so offline downloads contain them too.
+            addOptionalLayers(sources, layers, base, selection, offline, insertIndex = layers.size)
+        }
+        if (selection.lidar) for (provider in LidarSources.ALL) layers.add(lidarLayer(provider))
+        return buildJsonObject {
+            put("version", 8)
+            put("name", "FieldTick Aerial CZ+SK")
+            put("sources", JsonObject(sources))
+            put("layers", JsonArray(layers))
+        }.toString()
+    }
+
+    /** Adds the enabled optional providers below labels and FieldTick's own content. */
+    private fun addOptionalLayers(
+        sources: LinkedHashMap<String, JsonElement>,
+        layers: MutableList<JsonElement>,
+        base: String,
+        selection: MapLayerSelection,
+        offline: Boolean,
+        insertIndex: Int = hillshadeInsertIndex(layers),
+    ) {
+        val providers = MapLayerProviders.enabled(selection).filter { !offline || it.offlineAllowed }
+        for (provider in providers.asReversed()) {
+            if (!sources.containsKey(provider.sourceId)) sources[provider.sourceId] = optionalSource(provider, base)
+            if (layers.none { (it as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNullSafe() == provider.layerId }) {
+                layers.add(insertIndex, optionalLayer(provider))
+            }
+        }
+    }
+
+    private fun optionalSource(provider: MapLayerProvider, base: String) = if (provider.sourceType == TileSourceType.RASTER_DEM) {
+        buildJsonObject {
+            put("type", "raster-dem")
+            put("tiles", buildJsonArray { add(JsonPrimitive(provider.tileTemplate(base))) })
+            put("encoding", "terrarium")
+            put("tileSize", 256)
+            put("minzoom", provider.minZoom)
+            put("maxzoom", provider.maxZoom)
+            put("bounds", buildJsonArray {
+                add(JsonPrimitive(provider.coverage.west)); add(JsonPrimitive(provider.coverage.south))
+                add(JsonPrimitive(provider.coverage.east)); add(JsonPrimitive(provider.coverage.north))
+            })
+            put("attribution", provider.attributionHtml)
+        }
+    } else {
+        rasterSource(provider.tileTemplate(base), provider.coverage, provider.minZoom, provider.maxZoom, provider.attributionHtml)
+    }
+
+    private fun optionalLayer(provider: MapLayerProvider) = if (provider.sourceType == TileSourceType.RASTER_DEM) {
+        buildJsonObject {
+            put("id", provider.layerId)
+            put("type", "hillshade")
+            put("source", provider.sourceId)
+            put(
+                "paint",
+                buildJsonObject {
+                    put("hillshade-exaggeration", 0.4)
+                    put("hillshade-shadow-color", "#4a4030")
+                    put("hillshade-highlight-color", "#ffffff")
+                    put("hillshade-accent-color", "#5a5040")
+                },
+            )
+        }
+    } else {
+        buildJsonObject {
+            put("id", provider.layerId)
+            put("type", "raster")
+            put("source", provider.sourceId)
+            put(
+                "paint",
+                buildJsonObject {
+                    put("raster-opacity", provider.opacity.toDouble())
+                    put("raster-fade-duration", 0)
+                },
+            )
+        }
+    }
 
     /** Throws (IllegalArgumentException/SerializationException) unless [text] looks like a MapLibre style. */
     fun requireStyle(text: String) {

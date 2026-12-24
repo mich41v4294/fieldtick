@@ -54,6 +54,7 @@ import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.MapViewport
+import app.fieldtick.map.MapLayerSelection
 import app.fieldtick.map.OfflineMapManager
 import app.fieldtick.map.OfflinePlanner
 import app.fieldtick.map.OfflineRegionUi
@@ -87,11 +88,13 @@ fun OfflineRegionsRoute(
     onBack: (() -> Unit)? = null,
     onShowOnMap: (GeoBounds) -> Unit = {},
     lidarEnabled: Boolean = false,
+    layerSelection: MapLayerSelection = MapLayerSelection(),
 ) {
     val state by manager.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(baseMap, visibleViewport, lidarEnabled) {
-        manager.setVisibleArea(baseMap, visibleViewport?.bounds, visibleViewport?.zoom ?: 0.0, lidarEnabled)
+    val selection = layerSelection.copy(lidar = layerSelection.lidar || lidarEnabled)
+    LaunchedEffect(baseMap, visibleViewport, selection) {
+        manager.setVisibleArea(baseMap, visibleViewport?.bounds, visibleViewport?.zoom ?: 0.0, lidarEnabled, selection)
     }
     LaunchedEffect(Unit) { manager.refreshDatabaseSizeNow() }
     OfflineRegionsScreen(
@@ -107,6 +110,7 @@ fun OfflineRegionsRoute(
         onClearCache = manager::clearAmbientCache,
         onMessageShown = manager::consumeMessage,
         lidarEnabled = lidarEnabled,
+        layerSelection = selection,
     )
 }
 
@@ -126,6 +130,7 @@ fun OfflineRegionsScreen(
     onMessageShown: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     lidarEnabled: Boolean = false,
+    layerSelection: MapLayerSelection = MapLayerSelection(),
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -154,7 +159,7 @@ fun OfflineRegionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = "download") { DownloadCard(state, baseMap, onDownload, lidarEnabled) }
+            item(key = "download") { DownloadCard(state, baseMap, onDownload, lidarEnabled, layerSelection) }
             item(key = "storage") { StorageRow(state, onClearCache) }
             if (state.regions.isEmpty() && !state.busy) {
                 item(key = "empty") {
@@ -189,13 +194,18 @@ private fun DownloadCard(
     baseMap: BaseMap,
     onDownload: (OfflineRequest) -> Unit,
     lidarEnabled: Boolean,
+    layerSelection: MapLayerSelection,
 ) {
+    val selection = layerSelection.copy(lidar = layerSelection.lidar || lidarEnabled)
     Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.offline_download_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.offline_style_note, stringResource(baseMap.title), stringResource(baseMap.offlineNote)), style = MaterialTheme.typography.bodyMedium)
-            if (lidarEnabled) {
+            if (selection.lidar) {
                 Text(stringResource(R.string.offline_lidar_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (selection.tourist) {
+                Text(stringResource(R.string.offline_tourist_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val base = state.visibleAreaEstimate
             if (!baseMap.offlineAllowed) {
@@ -207,10 +217,10 @@ private fun DownloadCard(
                 return@Column
             }
             val bounds = base.request.bounds
-            var minZ by rememberSaveable(bounds, baseMap, lidarEnabled) { mutableIntStateOf(base.request.minZoom) }
-            var maxZ by rememberSaveable(bounds, baseMap, lidarEnabled) { mutableIntStateOf(base.request.maxZoom) }
+            var minZ by rememberSaveable(bounds, baseMap, selection) { mutableIntStateOf(base.request.minZoom) }
+            var maxZ by rememberSaveable(bounds, baseMap, selection) { mutableIntStateOf(base.request.maxZoom) }
             var name by rememberSaveable(bounds) { mutableStateOf("") }
-            val req = OfflineRequest(name, baseMap, bounds, minZ, maxZ, lidarEnabled)
+            val req = OfflineRequest(name, baseMap, bounds, minZ, maxZ, lidarEnabled, selection)
             val est = remember(req) { OfflinePlanner.estimate(req) }
 
             Text(

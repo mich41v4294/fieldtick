@@ -329,4 +329,5 @@ Map data and tiles are credited in the app:
 - © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;
 - ČÚZK and GKÚ orthophotos (CC BY 4.0);
 - optional ČÚZK and GKÚ LIDAR hillshade (CC BY 4.0; see `docs/LIDAR_SOURCES.md`);
-- AWS Terrain Tiles.
+- optional ČÚZK/GKÚ and global EOX Sentinel-2 satellite imagery, AWS Terrain Tiles and OpenTopoMap
+  (sources, licences and offline terms: `docs/MAP_LAYER_SOURCES.md`).

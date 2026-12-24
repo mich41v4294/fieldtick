@@ -19,4 +19,23 @@
     <string name="ft_map_lidar_invalid_response">Poskytovatel LIDAR vrátil neplatnou dlaždici.</string>
     <string name="ft_map_lidar_attribution_cz">Stínovaný reliéf LIDAR © ČÚZK (CC BY 4.0)</string>
     <string name="ft_map_lidar_attribution_sk">Stínovaný reliéf LIDAR © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
+    <string name="ft_map_satellite_layer">Satelitní snímky</string>
+    <string name="ft_map_satellite_description">Národní ortofoto pro Česko a Slovensko a celosvětové snímky Sentinel-2. Online dlaždice; stažené oblasti a dlaždice z mezipaměti se použijí offline.</string>
+    <string name="ft_map_terrain_layer">Stínovaný reliéf</string>
+    <string name="ft_map_terrain_description">Celosvětový stínovaný reliéf z výškových dat AWS Terrain Tiles. Online dlaždice; stažené oblasti a dlaždice z mezipaměti se použijí offline.</string>
+    <string name="ft_map_tourist_layer">Turistická mapa</string>
+    <string name="ft_map_tourist_description">OpenTopoMap: turistické trasy, vrstevnice a body zájmu. Pouze online a v mezipaměti; není součástí stažení offline oblastí.</string>
+    <string name="ft_map_layer_loading">Načítání dlaždic: %1$s…</string>
+    <string name="ft_map_layer_ready">Vrstva %1$s je připravena</string>
+    <string name="ft_map_layer_error">%1$s: dlaždice se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="ft_map_layer_unavailable">Data %1$s nejsou pro tuto oblast k dispozici.</string>
+    <string name="ft_map_layer_outside">Zobrazená oblast nemá pokrytí: %1$s.</string>
+    <string name="ft_map_layer_network_error">Poskytovatele %1$s se nepodařilo kontaktovat: %2$s</string>
+    <string name="ft_map_layer_http_error">Poskytovatel %1$s vrátil chybu: %2$s</string>
+    <string name="ft_map_layer_invalid_response">Poskytovatel %1$s vrátil neplatnou dlaždici.</string>
+    <string name="ft_map_satellite_attribution_cz">Letecké snímky © ČÚZK – on-line (CC BY 4.0)</string>
+    <string name="ft_map_satellite_attribution_sk">Letecké snímky © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
+    <string name="ft_map_satellite_attribution_global">Sentinel-2 cloudless - https://s2maps.eu od EOX IT Services GmbH (Obsahuje upravená data Copernicus Sentinel 2016 a 2017; CC BY 4.0)</string>
+    <string name="ft_map_terrain_attribution">Reliéf: Mapzen Terrain Tiles (EU-DEM © Copernicus, SRTM © USGS)</string>
+    <string name="ft_map_tourist_attribution">Mapová data © přispěvatelé OpenStreetMap, SRTM | Kartografický styl © OpenTopoMap (CC BY-SA 3.0)</string>
 </resources>

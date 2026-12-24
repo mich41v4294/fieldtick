@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.settings.R
 
 // ---------------------------------------------------------------------------------------------
@@ -168,7 +169,7 @@ fun SettingsGroup(
         if (header != null) SectionHeader(header) else Spacer(Modifier.size(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             scope.rows.forEachIndexed { i, row ->
-                row(ListItemDefaults.segmentedShapes(index = i, count = scope.rows.size))
+                row(unifiedSegmentedShapes(index = i, count = scope.rows.size))
             }
         }
         if (footer != null) {
@@ -180,6 +181,24 @@ fun SettingsGroup(
             )
         }
     }
+}
+
+/**
+ * Keeps the segmented outer corners, but uses the same geometry in every interaction state.
+ * Material's default selected/pressed shapes are fully rounded and would otherwise make a selected
+ * middle row look like a different, standalone card.
+ */
+@Composable
+private fun unifiedSegmentedShapes(index: Int, count: Int): ListItemShapes {
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    val shape = shapes.shape
+    return shapes.copy(
+        selectedShape = shape,
+        pressedShape = shape,
+        focusedShape = shape,
+        hoveredShape = shape,
+        draggedShape = shape,
+    )
 }
 
 /** Adds a [SettingsGroup] as a lazy item. */
@@ -491,6 +510,7 @@ fun <T> ConnectedChoice(
     enabled: Boolean = true,
 ) {
     val glove = LocalGloveMode.current
+    val selectedIndex = options.indexOf(selected)
     Row(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -506,11 +526,7 @@ fun <T> ConnectedChoice(
                     .weight(1f)
                     .heightIn(min = if (glove) 56.dp else 40.dp)
                     .semantics { role = Role.RadioButton },
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selectedIndex),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
             ) {
                 Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)

@@ -4,6 +4,9 @@
     <string name="sound_mode_header">Sound in your earbuds</string>
     <string name="sound_mode_footer">Bluetooth earbuds add about 0.2\u00A0s of delay. Sweep slower than about 1 m/s so the sound keeps up with the stick.</string>
     <string name="sound_audition">Play a sample of %1$s</string>
+    <string name="sound_survey_running_title">Survey running</string>
+    <string name="sound_survey_running_body">The survey is using the audio outputs. Stop the survey to hear sound samples and test alarms without mixing them with live audio.</string>
+    <string name="sound_stop_survey">Stop survey</string>
     <string name="sound_mode_mixed">Mixed</string>
     <string name="sound_mode_mixed_desc">Soft ticks plus a rising pitch accent on anomalies</string>
     <string name="sound_mode_geiger">Geiger ticks</string>

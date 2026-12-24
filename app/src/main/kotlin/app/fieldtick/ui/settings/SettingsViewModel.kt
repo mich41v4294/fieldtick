@@ -257,6 +257,7 @@ class SettingsViewModel(
         ).toUi()
         SettingsUiState(
             settings = settings,
+            surveyRunning = bits.running,
             tts = mapTts(
                 announcer = announcer,
                 engines = l.engines,
@@ -404,8 +405,19 @@ class SettingsViewModel(
 
     private fun refuseDuringSurvey(): Boolean {
         if (!deps.survey.value.isRunning) return false
-        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_stop_survey_to_audition))
+        _messages.trySend(
+            SettingsMessage(
+                R.string.ft_settings_msg_stop_survey_to_audition,
+                actionRes = R.string.ft_settings_action_stop_survey,
+            ),
+        )
         return true
+    }
+
+    /** Stops the survey from the explanatory card on the Sound & speech screen. */
+    fun stopSurvey() {
+        if (!deps.survey.value.isRunning) return
+        runCatching { deps.stopSurvey() }
     }
 
     // ---- watch -------------------------------------------------------------------------------

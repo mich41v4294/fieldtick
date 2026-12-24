@@ -18,6 +18,8 @@ enum class SettingsDestination {
 @Immutable
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
+    /** True while the foreground survey is running; Sound settings uses it to offer a clear stop flow. */
+    val surveyRunning: Boolean = false,
     val tts: TtsUiState = TtsUiState(),
     val watch: WatchLinkUiState = WatchLinkUiState(),
     val backup: BackupUiState = BackupUiState(),

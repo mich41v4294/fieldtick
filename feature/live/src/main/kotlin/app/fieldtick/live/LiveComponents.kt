@@ -1,6 +1,7 @@
 package app.fieldtick.live
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,10 +55,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -93,11 +96,15 @@ internal fun LiveCard(
 /** Compact, glanceable status: link pill, detector battery/temp, GPS, watch, audio. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StatusRow(state: LiveUiState, modifier: Modifier = Modifier) {
-    // One line on normal font sizes (switching to short device name); wraps at large fonts (≥ 1.3×).
-    if (LocalDensity.current.fontScale < 1.3f) {
+internal fun StatusRow(
+    state: LiveUiState,
+    modifier: Modifier = Modifier,
+    onOpenStatus: () -> Unit = {},
+) {
+    // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
+    if (LocalDensity.current.fontScale <= 1.3f) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { LinkPill(state.link) }
+            Box(Modifier.weight(1f)) { LinkPill(state.link, onOpenStatus) }
             Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state) }
         }
     } else {
@@ -107,7 +114,7 @@ internal fun StatusRow(state: LiveUiState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            LinkPill(state.link)
+            LinkPill(state.link, onOpenStatus)
             StatusIcons(state)
         }
     }
@@ -172,7 +179,7 @@ private fun StatusIcons(state: LiveUiState) {
 }
 
 @Composable
-private fun LinkPill(link: LinkUiState) {
+private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
     val fullName = link.deviceName ?: stringResource(R.string.live_status_connected)
     val shortName = link.deviceShortName?.takeIf { link.state == LinkState.CONNECTED && it != fullName }
     val (icon, label, tone) = when (link.state) {
@@ -191,6 +198,7 @@ private fun LinkPill(link: LinkUiState) {
     }
     val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
+    val tokens = LocalLiveTokens.current
     Surface(
         shape = CircleShape,
         color = when {
@@ -204,10 +212,13 @@ private fun LinkPill(link: LinkUiState) {
             else -> palette.onSoft
         },
         border = if (LocalLiveTokens.current.sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface) else null,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = desc },
+        modifier = Modifier
+            .clearAndSetSemantics { contentDescription = desc }
+            .clickable(onClick = onOpenStatus)
+            .semantics { role = Role.Button },
     ) {
         Row(
-            Modifier.padding(start = 8.dp, end = 10.dp).heightIn(min = 36.dp),
+            Modifier.padding(start = 10.dp, end = 14.dp).heightIn(min = if (tokens.glove) tokens.touch else 36.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

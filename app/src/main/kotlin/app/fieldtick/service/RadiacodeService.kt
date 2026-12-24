@@ -69,6 +69,19 @@ class RadiacodeService : LifecycleService() {
                 if (!inForeground) stopSelf()
                 return if (inForeground) START_STICKY else START_NOT_STICKY
             }
+            ACTION_TOGGLE_MUTE -> {
+                engine.toggleMute()
+                if (!inForeground) stopSelf()
+                return if (inForeground) START_STICKY else START_NOT_STICKY
+            }
+            ACTION_MARK_FIND -> {
+                lifecycleScope.launch {
+                    runCatching { app.graph.commands.markFind() }
+                        .onFailure { app.graph.session.log("notification find failed: ${it.message}") }
+                }
+                if (!inForeground) stopSelf()
+                return if (inForeground) START_STICKY else START_NOT_STICKY
+            }
         }
         // A survey start: a stop still finishing must not take the service down after it.
         stopGate.onStartRequested()
@@ -225,30 +238,33 @@ class RadiacodeService : LifecycleService() {
             link == LinkState.CONNECTING -> getString(R.string.ft_notif_connecting) to "…"
             else -> getString(R.string.ft_notif_disconnected) to getString(R.string.ft_notif_chip_off)
         }
-        val sub = buildList {
-            add(s.device?.serial ?: "FieldTick")
-            if (s.alarms.level != AlarmLevel.NONE) s.alarms.top?.let { add(it.text) }
-            // Silent failures of the outputs the user relies on with the phone in the pocket (see HealthInfo).
-            if (s.health.audio != null) add(getString(R.string.ft_notif_audio_off))
-            when (s.health.watch) {
-                WatchProblem.NOT_CONNECTED -> add(getString(R.string.ft_notif_watch_lost))
-                WatchProblem.GUARD_NOT_ARMED -> add(getString(R.string.ft_notif_watch_guard_off))
-                null -> Unit
-            }
-            if (s.recording.active) add(getString(R.string.ft_notif_recording))
-        }.joinToString(" · ")
+        val sub = notificationSubtitle(
+            s,
+            audioOffText = getString(R.string.ft_notif_audio_off),
+            watchLostText = getString(R.string.ft_notif_watch_lost),
+            watchGuardOffText = getString(R.string.ft_notif_watch_guard_off),
+            recordingText = getString(R.string.ft_notif_recording),
+        )
         val stop = PendingIntent.getService(
             this, 1, Intent(this, RadiacodeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val mute = PendingIntent.getService(
+            this, 4, Intent(this, RadiacodeService::class.java).setAction(ACTION_TOGGLE_MUTE), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val find = PendingIntent.getService(
+            this, 5, Intent(this, RadiacodeService::class.java).setAction(ACTION_MARK_FIND), PendingIntent.FLAG_IMMUTABLE,
         )
         val b = NotificationCompat.Builder(this, FieldTickApp.CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_stat_radiation)
             .setContentTitle(title)
-            .setContentText(sub)
+            .setContentText(sub.ifBlank { getString(R.string.app_name) })
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
             .addAction(0, getString(R.string.ft_notif_stop), stop)
+            .addAction(0, getString(if (s.audio.muted) R.string.ft_notif_unmute else R.string.ft_notif_mute), mute)
+            .addAction(0, getString(R.string.ft_notif_mark_find), find)
         if (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD) {
             // Via the activity: audio (and the location FGS type) may only start from a visible context. Also
             // restarts an output that died.
@@ -271,6 +287,8 @@ class RadiacodeService : LifecycleService() {
         const val NOTIF_ID = 1
         const val ACTION_STOP = "app.fieldtick.STOP"
         const val ACTION_ACK = "app.fieldtick.ACK_ALARMS"
+        const val ACTION_TOGGLE_MUTE = "app.fieldtick.TOGGLE_MUTE"
+        const val ACTION_MARK_FIND = "app.fieldtick.MARK_FIND"
         /** Activity action (from the notification): enable audio for a background-started survey. */
         const val ACTION_ENABLE_AUDIO = "app.fieldtick.ENABLE_AUDIO"
         /** The start comes from a visible activity or a user action (location type + audio allowed). */
@@ -296,6 +314,28 @@ class RadiacodeService : LifecycleService() {
         }
     }
 }
+
+/**
+ * Status details for the ongoing notification. The detector serial is intentionally not an input:
+ * this notification can be visible on the lock screen and should not expose the device identity.
+ */
+internal fun notificationSubtitle(
+    s: SurveyState,
+    audioOffText: String,
+    watchLostText: String,
+    watchGuardOffText: String,
+    recordingText: String,
+): String = buildList {
+    if (s.alarms.level != AlarmLevel.NONE) s.alarms.top?.let { add(it.text) }
+    // Silent failures of the outputs the user relies on with the phone in the pocket (see HealthInfo).
+    if (s.health.audio != null) add(audioOffText)
+    when (s.health.watch) {
+        WatchProblem.NOT_CONNECTED -> add(watchLostText)
+        WatchProblem.GUARD_NOT_ARMED -> add(watchGuardOffText)
+        null -> Unit
+    }
+    if (s.recording.active) add(recordingText)
+}.joinToString(" · ")
 
 /**
  * Ongoing-notification title and Live Update chip for a reading: the hero value first, in the chosen unit and

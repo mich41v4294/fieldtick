@@ -97,7 +97,7 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
         verticalArrangement = Arrangement.spacedBy(tokens.gap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StatusRow(state)
+        StatusRow(state, onOpenStatus = actions.onOpenStatus)
         BannerOverHero(state, actions, heroSize)
         ConnectButton(state, actions)
         ContextCards(state, actions)
@@ -127,7 +127,7 @@ private fun TwoPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxH
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StatusRow(state)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus)
             BannerOverHero(state, actions, min(min(leftWidth, 400.dp), maxHeight * 0.5f).coerceAtLeast(200.dp))
             ConnectButton(state, actions)
             if (hasData(state)) MetricTiles(state)
@@ -172,7 +172,7 @@ private fun LandscapePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp
             Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
         ) {
-            StatusRow(state)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus)
             Banner(state, actions)
             ContextCards(state, actions)
             if (hasData(state)) {

@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.spectrum.plot.PlotContent
@@ -577,11 +578,7 @@ private fun ConnectedToggleRow(options: List<String>, selected: Int, onSelect: (
                 onCheckedChange = { onSelect(i) },
                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
                 colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selected),
             ) {
                 Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

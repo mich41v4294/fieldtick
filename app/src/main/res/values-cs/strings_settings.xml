@@ -4,7 +4,8 @@
     <string name="ft_settings_detector_simulator">Simulátor</string>
     <string name="ft_settings_google_account">Účet Google</string>
 
-    <string name="ft_settings_msg_stop_survey_to_audition">Nejdřív ukončete měření: ukázkové zvuky by se míchaly s živým zvukem.</string>
+    <string name="ft_settings_msg_stop_survey_to_audition">Měření probíhá. V Nastavení › Zvuk a hlášení klepněte na Ukončit měření, než přehrajete ukázku.</string>
+    <string name="ft_settings_action_stop_survey">Ukončit měření</string>
     <string name="ft_settings_msg_settings_save_failed">Nastavení se nepodařilo uložit: %1$s</string>
     <string name="ft_settings_msg_ping_ok">Hodinky odpověděly za %1$d\u00A0ms</string>
     <string name="ft_settings_msg_ping_failed">Hodinky neodpověděly</string>

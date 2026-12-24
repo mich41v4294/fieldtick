@@ -94,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
@@ -417,13 +418,13 @@ private fun ChartBlock(state: SessionDetailUiState) {
             ToggleButton(
                 checked = !log,
                 onCheckedChange = { log = false },
-                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                shapes = connectedToggleButtonShapes(index = 0, count = 2, selectedIndex = if (log) 1 else 0),
                 modifier = Modifier.heightIn(min = 40.dp),
             ) { Text(stringResource(R.string.st_chart_linear), style = MaterialTheme.typography.labelLarge) }
             ToggleButton(
                 checked = log,
                 onCheckedChange = { log = true },
-                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                shapes = connectedToggleButtonShapes(index = 1, count = 2, selectedIndex = if (log) 1 else 0),
                 modifier = Modifier.heightIn(min = 40.dp),
             ) { Text(stringResource(R.string.st_chart_log), style = MaterialTheme.typography.labelLarge) }
         }

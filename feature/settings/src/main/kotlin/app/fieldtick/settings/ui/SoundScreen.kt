@@ -78,6 +78,20 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
     var dialog by rememberSaveable { mutableStateOf<SoundDialog?>(null) }
 
     SettingsScaffold(title = stringResource(R.string.sound_title), onBack = actions::onBack, modifier = modifier) {
+        if (state.surveyRunning) {
+            block("survey_running", topPadding = false) {
+                NoticeCard(
+                    kind = NoticeKind.INFO,
+                    title = stringResource(R.string.sound_survey_running_title),
+                    body = stringResource(R.string.sound_survey_running_body),
+                    actions = {
+                        Button(onClick = actions::onStopSurvey) {
+                            Text(stringResource(R.string.sound_stop_survey))
+                        }
+                    },
+                )
+            }
+        }
         group("mode", header = { stringResource(R.string.sound_mode_header) }, footer = { stringResource(R.string.sound_mode_footer) }) {
             SoundModeOrder.forEach { mode ->
                 row { shapes ->

@@ -102,7 +102,7 @@ between a number and its unit. It does not check wording, so check new strings a
 | delete / clear (log, search) | smazat / vymazat | odstrániť / vymazať | |
 | backup / restore | záloha / obnovení | záloha / obnovenie | |
 | Google Drive | Disk Google | Disk Google | This is the localized product name. |
-| debug bundle | ladicí balíček | ladiaci balík | |
+| bug report ZIP | ZIP pro hlášení chyby | ZIP pre hlásenie chyby | |
 | buffer | buffer (buffery) | buffer (buffery) | |
 | speech engine / voice | hlasový modul / hlas | hlasový modul / hlas | |
 | watch app | aplikace pro hodinky | aplikácia pre hodinky | |

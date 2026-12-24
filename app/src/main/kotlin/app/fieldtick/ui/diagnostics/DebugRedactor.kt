@@ -9,7 +9,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * Strips personal data from the debug bundle: coordinates, notes and names are removed; identifiers
+ * Strips personal data from the bug-report ZIP: coordinates, notes and names are removed; identifiers
  * (detector serial, Bluetooth MAC, watch node ids) become short **salted** hashes. The salt is random per
  * install ([AppDiagnosticsFiles.redactor]), so the same detector maps to the same hash in every bundle of
  * this phone — enough to correlate reports — while a 6-digit serial or the 24 device bits of a MAC can't be
@@ -46,7 +46,9 @@ class DebugRedactor(private val salt: String) {
             "\"${m.groupValues[1]}\":\"${identifierValue(m.groupValues[1], m.groupValues[2])}\""
         }
         t = JSON_TEXT_FIELD.replace(t) { m ->
-            "\"${m.groupValues[1]}\":\"<redacted>\""
+            val value = m.groupValues[2]
+            if (value.startsWith("#") || value.startsWith("<redacted>")) m.value
+            else "\"${m.groupValues[1]}\":\"<redacted>\""
         }
         t = IDENTIFIER_FIELD.replace(t) { m ->
             val value = m.groupValues[3]
@@ -59,10 +61,13 @@ class DebugRedactor(private val salt: String) {
         t = TEXT_FIELD.replace(t) { m ->
             val key = m.groupValues[1]
             val value = m.groupValues[2]
-            if (value == "null" || (key == "outputRoute" && value == "NONE")) m.value else key + "=<redacted>"
+            if (value == "null" || value.startsWith("#") || value.startsWith("<redacted>") ||
+                (key == "outputRoute" && value == "NONE")
+            ) m.value else key + "=<redacted>"
         }
         t = EMAIL.replace(t, "<redacted>")
-        t = PHONE_FIELD.replace(t) { "${it.groupValues[1]}=<redacted>" }
+        t = PHONE_FIELD.replace(t) { "${it.groupValues[1]}${it.groupValues[2]}<redacted>" }
+        t = INTERNATIONAL_PHONE.replace(t, "<redacted>")
         return t
     }
 
@@ -116,12 +121,13 @@ class DebugRedactor(private val salt: String) {
     companion object {
         private val MAC = Regex("""\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b""")
         private val SERIAL = Regex("""\bRC-(\d{3}[A-Za-z]?)-\d{3,}\b""", RegexOption.IGNORE_CASE)
+        private const val JSON_STRING_VALUE = """((?:[^"\\]|\\.)*)"""
         private val JSON_IDENTIFIER_FIELD = Regex(
-            "\"((?:deviceSerial|serialNumber|storageKey|deviceKey|watchId|nodeId|host|address|serial|mac|usbSerial|bleAddress))\"\\s*:\\s*\"([^\"]*)\"",
+            "\"((?:deviceSerial|serialNumber|storageKey|deviceKey|watchId|nodeId|host|address|serial|mac|usbSerial|bleAddress))\"\\s*:\\s*\"" + JSON_STRING_VALUE + "\"",
             RegexOption.IGNORE_CASE,
         )
         private val JSON_TEXT_FIELD = Regex(
-            "\"((?:note|name|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text))\"\\s*:\\s*\"([^\"]*)\"",
+            "\"((?:note|name|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text))\"\\s*:\\s*\"" + JSON_STRING_VALUE + "\"",
             RegexOption.IGNORE_CASE,
         )
         private val IDENTIFIER_FIELD = Regex(
@@ -141,7 +147,9 @@ class DebugRedactor(private val salt: String) {
             RegexOption.MULTILINE,
         )
         private val EMAIL = Regex("""\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b""")
-        private val PHONE_FIELD = Regex("""\b(phone|mobile|telephone)\s*=\s*([^,\n}\]]+)""", RegexOption.IGNORE_CASE)
+        private val PHONE_FIELD = Regex("""\b(phone|mobile|telephone)(\s*[:=]\s*)([^,\n}\]]+)""", RegexOption.IGNORE_CASE)
+        /** Conservative international form; a generic digit pattern would also match timestamps and epoch-ms values. */
+        private val INTERNATIONAL_PHONE = Regex("""\+[0-9][0-9\s().-]{5,}[0-9]""")
         private const val BG_PREFIX = "device.bg."
 
         /** Settings that hold no personal data (no names, addresses, positions or per-detector values). */

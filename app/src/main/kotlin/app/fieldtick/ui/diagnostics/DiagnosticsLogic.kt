@@ -82,7 +82,7 @@ object DiagnosticsLogic {
     }
 
     /**
-     * A readable dump of the survey state for the debug bundle (history and spectrum counts summarised).
+     * A readable dump of the survey state for the bug-report ZIP (history and spectrum counts summarised).
      * Personal data is left out or hashed with [r]: no coordinates, altitudes or notes (finds and GPS are
      * summarised), the detector serial, Bluetooth address and watch node ids are salted hashes, and the whole
      * text goes through [DebugRedactor.text] as a safety net.

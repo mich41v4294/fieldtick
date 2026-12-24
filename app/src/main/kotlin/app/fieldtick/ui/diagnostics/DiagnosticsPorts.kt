@@ -28,7 +28,7 @@ fun UiPrefsStore.access(): UiPrefsAccess = object : UiPrefsAccess {
     override suspend fun update(transform: (UiPrefs) -> UiPrefs) = this@access.update(transform)
 }
 
-/** Raw captures and the debug bundle. Every call does its own IO off the main thread. */
+/** Raw captures and the bug-report ZIP. Every call does its own IO off the main thread. */
 interface DiagnosticsFiles {
     suspend fun listCaptures(): List<CaptureFile>
     suspend fun delete(name: String): Boolean

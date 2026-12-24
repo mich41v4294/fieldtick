@@ -178,4 +178,27 @@ class DebugBundlePrivacyTest {
         assertThat(nonPersonal).contains("outputRoute=NONE")
         assertThat(nonPersonal).doesNotContain("Alex")
     }
+
+    @Test fun `international phone numbers and escaped JSON are redacted`() {
+        val r = DebugRedactor("per-install-salt")
+        assertThat(r.text("phone: $phone")).doesNotContain(phone)
+        assertThat(r.text("called $phone about the detector")).doesNotContain(phone)
+
+        val escapedNote = "he said \\\"the birch shaft\\\" ok"
+        assertThat(r.text("{\"note\":\"$escapedNote\"}")).isEqualTo("{\"note\":\"<redacted>\"}")
+        val escapedId = r.text("{\"watchId\":\"abc\\\"def\"}")
+        assertThat(escapedId).doesNotContain("abc")
+        assertThat(escapedId).doesNotContain("def")
+    }
+
+    @Test fun `redaction is idempotent and preserves hashes`() {
+        val r = DebugRedactor("per-install-salt")
+        val routeHash = r.hash("Alex's earbuds")
+        val once = r.text("outputRoute=$routeHash, serial=$serial, email=$email")
+        assertThat(once).contains(routeHash)
+        assertThat(r.text(once)).isEqualTo(once)
+
+        val json = r.text("{\"error\":\"settings unavailable\"}")
+        assertThat(r.text(json)).isEqualTo(json)
+    }
 }

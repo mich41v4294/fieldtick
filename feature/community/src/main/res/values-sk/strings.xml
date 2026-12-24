@@ -163,4 +163,6 @@
     </plurals>
     <string name="cm_zoom_in_load">priblížte na načítanie</string>
     <string name="cm_route_partial">Načítaných je len prvých %1$d z %2$d meraní; minimum, priemer a maximum platia len pre ne.</string>
+    <string name="cm_fit_route">Prispôsobiť trasu mape</string>
+    <string name="cm_pull_down_sheet">Potiahnutím nadol zavrieť podrobnosti trasy</string>
 </resources>

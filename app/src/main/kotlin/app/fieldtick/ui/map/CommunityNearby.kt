@@ -29,6 +29,7 @@ internal fun WithCommunityNearby(
     lon: Double?,
     onShow: ((Double, Double) -> Unit)?,
     modifier: Modifier,
+    chipAlignment: Alignment = Alignment.BottomEnd,
     preview: @Composable (Modifier) -> Unit,
 ) {
     if (onShow == null || lat == null || lon == null || !lat.isFinite() || !lon.isFinite()) {
@@ -43,7 +44,7 @@ internal fun WithCommunityNearby(
             leadingIcon = { Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)) },
             colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             elevation = AssistChipDefaults.assistChipElevation(elevation = 3.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).heightIn(min = if (LocalGloveMode.current) 56.dp else 40.dp),
+            modifier = Modifier.align(chipAlignment).padding(8.dp).heightIn(min = if (LocalGloveMode.current) 56.dp else 40.dp),
         )
     }
 }

@@ -18,6 +18,9 @@
 
     <string name="rec_map_session_cd">Mapa vycházky s trasou dávkového příkonu a nálezy</string>
     <string name="rec_map_find_cd">Mapa s polohou nálezu</string>
+    <string name="rec_map_fullscreen">Mapa na celé obrazovce</string>
+    <string name="rec_map_close_fullscreen">Zavřít mapu na celé obrazovce</string>
+    <string name="rec_map_session_selection_cd">Mapa vycházky. Vybraný čas %1$s, poloha %2$s, průměrný dávkový příkon %3$s</string>
 
     <string name="rec_spectrum_current">Toto spektrum</string>
     <string name="rec_spectrum_background">Pozadí</string>

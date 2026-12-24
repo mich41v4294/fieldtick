@@ -334,7 +334,12 @@ class SessionDetailViewModel(
                 hasTrack = true,
                 hottestLat = hottest.lat,
                 hottestLon = hottest.lon,
-                track = kept.map { MapTrackPoint(it.lat!!, it.lon!!, it.doseRateMicroSvH, elapsedMs = it.elapsedMs) },
+                track = kept.map {
+                    MapTrackPoint(
+                        it.lat!!, it.lon!!, it.doseRateMicroSvH,
+                        elapsedMs = it.elapsedMs, wallMs = it.wallMs,
+                    )
+                },
             )
         }
     }

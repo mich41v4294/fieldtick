@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -34,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.data.db.ChartPoint
 import app.fieldtick.designsystem.LevelColors
@@ -45,6 +49,7 @@ import app.fieldtick.sessions.chart.ChartEnvelope
 import app.fieldtick.sessions.chart.EnvelopePoint
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.common.currentLocale
+import app.fieldtick.sessions.ui.SessionChartSelection
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.LocalSunlightMode
@@ -67,6 +72,7 @@ fun DoseRateChart(
     fromMs: Long? = null,
     toMs: Long? = null,
     height: Dp = 220.dp,
+    onScrubChange: (SessionChartSelection?) -> Unit = {},
 ) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
@@ -77,9 +83,12 @@ fun DoseRateChart(
     val labelStyle = MaterialTheme.typography.labelSmall.tabular().copy(color = colors.onSurfaceVariant)
     val density = LocalDensity.current
     var scrubX by remember { mutableStateOf<Float?>(null) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val scrubCallback by rememberUpdatedState(onScrubChange)
     val bgLabel = stringResource(R.string.st_background_short)
 
     if (env.isEmpty()) {
+        LaunchedEffect(Unit) { scrubCallback(null) }
         Box(modifier.fillMaxWidth().height(height * 0.5f), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.st_chart_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
@@ -107,20 +116,48 @@ fun DoseRateChart(
     val (yLo, yHi) = if (log) ChartEnvelope.logRange(env, *includes) else ChartEnvelope.linearRange(env, *includes)
     val ticks = if (log) ChartEnvelope.logTicks(yLo, yHi) else ChartEnvelope.linearTicks(yHi)
 
+    val leftPad = with(density) { 40.dp.toPx() }
+    val bottomPad = with(density) { 20.dp.toPx() }
+    val topPad = with(density) { 22.dp.toPx() }
+    val rightPad = with(density) { 6.dp.toPx() }
+    val plotW = (canvasSize.width - leftPad - rightPad).coerceAtLeast(1f)
+    val plotH = (canvasSize.height - topPad - bottomPad).coerceAtLeast(1f)
+    fun timeAt(x: Float): Long {
+        val fraction = ((x - leftPad) / plotW).coerceIn(0f, 1f)
+        return t0 + (fraction.toDouble() * (t1 - t0)).toLong()
+    }
+    // Use the same point for the drawn scrubber, its tooltip, accessibility and the map slot.
+    val scrubPoint = remember(scrubX, env, t0, t1, canvasSize) {
+        scrubX?.let { x -> ChartEnvelope.nearest(env, timeAt(x)) }
+    }
+    val scrubLabel = scrubPoint?.let { p ->
+        stringResource(
+            R.string.st_chart_scrub,
+            SessionFormat.time(p.tMs, locale, zone),
+            SessionFormat.doseRateWithUnit(p.avg, locale, doseUnit),
+            SessionFormat.doseRate(p.max, locale, doseUnit),
+        )
+    }
+    LaunchedEffect(scrubPoint) {
+        scrubCallback(scrubPoint?.let { SessionChartSelection(it.tMs, it.avg, it.max) })
+    }
+    val accessibleDescription = listOfNotNull(desc, scrubLabel).joinToString(". ")
+
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .semantics { contentDescription = desc },
+            .semantics { contentDescription = accessibleDescription },
     ) {
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(height)
-                .pointerInput(env) {
+                .onSizeChanged { canvasSize = it }
+                .pointerInput(env, t0, t1, canvasSize) {
                     detectTapGestures(onTap = { scrubX = if (scrubX == null) it.x else null })
                 }
-                .pointerInput(env) {
+                .pointerInput(env, t0, t1, canvasSize) {
                     // Horizontal only, so vertical swipes still scroll the page.
                     detectHorizontalDragGestures(
                         onDragStart = { scrubX = it.x },
@@ -129,13 +166,7 @@ fun DoseRateChart(
                     ) { change, _ -> scrubX = change.position.x }
                 },
         ) {
-            val leftPad = with(density) { 40.dp.toPx() }
-            val bottomPad = with(density) { 20.dp.toPx() }
-            val topPad = with(density) { 22.dp.toPx() }
-            val rightPad = with(density) { 6.dp.toPx() }
-            val plotW = size.width - leftPad - rightPad
-            val plotH = size.height - topPad - bottomPad
-            if (plotW <= 0 || plotH <= 0) return@Canvas
+            if (canvasSize.width <= 0 || canvasSize.height <= 0) return@Canvas
             fun x(t: Long) = leftPad + ((t - t0).toDouble() / (t1 - t0) * plotW).toFloat()
             fun y(v: Double): Float {
                 val f = if (log) {
@@ -229,19 +260,14 @@ fun DoseRateChart(
             val plx = (px - pm.size.width / 2f).coerceIn(leftPad, max(leftPad, size.width - pm.size.width))
             drawText(pm, topLeft = Offset(plx, (py - pm.size.height - 4.dp.toPx()).coerceAtLeast(0f)))
 
-            // Scrubber.
-            scrubX?.let { sx ->
-                val t = t0 + ((sx - leftPad) / plotW * (t1 - t0)).toLong()
-                val p = ChartEnvelope.nearest(cols, t) ?: return@let
+            // Scrubber. The callback above publishes this exact point to the map.
+            scrubPoint?.let { p ->
+                val label = scrubLabel ?: return@let
                 val xx = x(p.tMs)
                 drawLine(colors.onSurface.copy(alpha = 0.7f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair * 1.5f)
                 drawCircle(colors.onSurface, 4.dp.toPx(), Offset(xx, y(p.avg)))
                 drawTooltip(
-                    measurer.measure(
-                        SessionFormat.time(p.tMs, locale, zone) + "  " +
-                            SessionFormat.doseRateWithUnit(p.avg, locale, doseUnit) + "  ↑" + SessionFormat.doseRate(p.max, locale, doseUnit),
-                        labelStyle.copy(color = colors.inverseOnSurface),
-                    ),
+                    measurer.measure(label, labelStyle.copy(color = colors.inverseOnSurface)),
                     xx, colors.inverseSurface,
                 )
             }

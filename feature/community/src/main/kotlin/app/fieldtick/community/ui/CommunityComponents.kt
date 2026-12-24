@@ -9,6 +9,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +20,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,20 +62,31 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.community.R
@@ -87,6 +103,7 @@ import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.map.Attribution
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Callbacks of the community layers' UI (sheets, status row, search results) hosted by the Map tab. */
@@ -115,6 +132,7 @@ class CommunityActions(
     val onOpenOwnFind: ((String) -> Unit)? = null,
     val onDismissIntro: (sourceId: String) -> Unit = {},
     val onDismissEmpty: (sourceId: String) -> Unit = {},
+    val onFitRoute: () -> Unit = {},
 )
 
 /** Credits of the enabled layers, for the map's attribution bar (disabled sources are not credited). */
@@ -141,6 +159,68 @@ fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> 
                 IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * A non-modal pull-down sheet for a selected route. Unlike a modal bottom sheet it has no scrim,
+ * so the map can still be panned and zoomed while the details are open. Dragging the handle down
+ * dismisses it; the ordinary close button remains available to TalkBack and mouse users.
+ */
+@Composable
+internal fun PullDownSheet(maxHeight: Dp, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    var offsetPx by remember { mutableFloatStateOf(0f) }
+    val dismissDistance = with(density) { 96.dp.toPx() }
+    val pullDownLabel = stringResource(R.string.cm_pull_down_sheet)
+    val dragState = rememberDraggableState { delta ->
+        offsetPx = (offsetPx + delta).coerceAtLeast(0f)
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .heightIn(max = maxHeight)
+            .offset { IntOffset(0, offsetPx.roundToInt()) }
+            .semantics { testTag = "community_pull_down_sheet" },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 2.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Box {
+            Column(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clickable(onClick = onClose)
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = dragState,
+                            onDragStopped = { velocity ->
+                                if (offsetPx > dismissDistance || velocity > 1_000f) onClose() else offsetPx = 0f
+                            },
+                        )
+                        .semantics {
+                            contentDescription = pullDownLabel
+                            role = Role.Button
+                            testTag = "community_pull_down_sheet_handle"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.size(width = 36.dp, height = 4.dp),
+                    ) {}
+                }
+                content()
+            }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
             }
         }
     }
@@ -309,7 +389,15 @@ fun CommunitySheet(
                 SheetCard(maxHeight, onClose = { actions.onDismissIntro(l.id) }) { IntroContent(l.info, actions) }
             } ?: Spacer(Modifier.size(0.dp))
             SheetContent.Detail -> state.selection?.let { sel ->
-                SheetCard(maxHeight, onClose = actions.onCloseSelection) { DetailContent(sel, state, colors, nowMs, actions) }
+                if (sel is Selection.Route) {
+                    key(sel.sourceId, sel.id) {
+                        PullDownSheet(maxHeight, onClose = actions.onCloseSelection) {
+                            DetailContent(sel, state, colors, nowMs, actions)
+                        }
+                    }
+                } else {
+                    SheetCard(maxHeight, onClose = actions.onCloseSelection) { DetailContent(sel, state, colors, nowMs, actions) }
+                }
             } ?: Spacer(Modifier.size(0.dp))
             SheetContent.Empty -> state.emptyLayer?.let { l ->
                 SheetCard(maxHeight, onClose = { actions.onDismissEmpty(l.id) }) { EmptyContent(l.info, l.status.error, actions) }

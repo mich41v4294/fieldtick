@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.SharingConfig
 import java.time.ZoneId
 import kotlin.math.PI
@@ -136,10 +137,11 @@ object ZhavaMista {
         includeMapLink: Boolean = true,
         includeNote: Boolean = false,
         exactConfirmed: Boolean = false,
+        doseUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
     ): String = buildString {
         val blur = SharingConfig.publishBlur(blurMeters, exactConfirmed)
         append(labels.find).append(": ").append(find.name.singleLineCell().ifBlank { "—" }).append('\n')
-        append(FindValues.doseRate(find.doseRateMicroSvH)).append(" µSv/h")
+        append(FindValues.doseRate(doseUnit.fromMicroSvH(find.doseRateMicroSvH))).append(' ').append(doseUnit.label)
         find.ratio?.takeIf { it.isFinite() && it > 0 }?.let {
             append(" (×").append(FindValues.ratio(it)).append(' ').append(labels.background).append(')')
         }

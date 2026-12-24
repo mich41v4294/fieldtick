@@ -138,7 +138,7 @@
     <!-- Finds leaderboard -->
     <string name="st_finds_leaderboard">Nálezy</string>
     <string name="st_sort_newest">Najnovšie</string>
-    <string name="st_sort_peak">Vrchol µSv/h</string>
+    <string name="st_sort_peak">Vrchol %1$s</string>
     <string name="st_sort_ratio">× pozadie</string>
     <string name="st_sort_score">Skóre kameňa</string>
     <string name="st_compare">Porovnať</string>
@@ -161,8 +161,8 @@
     <string name="st_cmp_title">Porovnanie nálezov</string>
     <string name="st_cmp_first_hotter">%1$s je aktívnejší</string>
     <string name="st_cmp_indistinguishable">Nedá sa rozhodnúť</string>
-    <string name="st_cmp_diff_sigma">Rozdiel %1$s\u00A0µSv/h, t. j. %2$s (treba viac ako %3$s)</string>
-    <string name="st_cmp_diff_within">Rozdiel %1$s\u00A0µSv/h je v rozmedzí %2$s štatistického šumu. Merajte dlhšie, aby ste ich rozlíšili.</string>
+    <string name="st_cmp_diff_sigma">Rozdiel %1$s, t. j. %2$s (treba viac ako %3$s)</string>
+    <string name="st_cmp_diff_within">Rozdiel %1$s je v rozmedzí %2$s štatistického šumu. Merajte dlhšie, aby ste ich rozlíšili.</string>
     <string name="st_cmp_peak_basis">Založené na jednotlivých vrcholových hodnotách bez neistoty. Pre štatistický verdikt zmerajte oba kamene.</string>
     <string name="st_cmp_peak_higher">%1$s ukazuje viac</string>
     <string name="st_cmp_equal">Oba ukazujú rovnako</string>
@@ -170,9 +170,9 @@
     <string name="st_cmp_net">Netto pri kontakte</string>
     <string name="st_cmp_ratio">× pozadie</string>
     <string name="st_cmp_peak">Vrchol</string>
-    <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps na µSv/h</string>
+    <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps na %3$s</string>
     <string name="st_cmp_fair_title">Férovo naprieč detektormi</string>
-    <string name="st_cmp_fair_body">Nálezy sa porovnávajú v µSv/h a v násobkoch miestneho pozadia, nikdy v surových cps: detektor s väčším kryštálom napočíta na rovnakom mieste niekoľkokrát viac. Neistoty vychádzajú zo štatistiky početností a medzi rôznymi modelmi detektorov navyše z 15\u00A0%% neistoty kalibrácie; „aktívnejší“ vyžaduje aspoň %1$s.</string>
+    <string name="st_cmp_fair_body">Nálezy sa porovnávajú v %2$s a v násobkoch miestneho pozadia, nikdy v surových cps: detektor s väčším kryštálom napočíta na rovnakom mieste niekoľkokrát viac. Neistoty vychádzajú zo štatistiky početností a medzi rôznymi modelmi detektorov navyše z 15\u00A0%% neistoty kalibrácie; „aktívnejší“ vyžaduje aspoň %1$s.</string>
     <string name="st_cmp_cross_device">Rôzne detektory: %1$s vs %2$s</string>
 
     <!-- Find detail -->
@@ -191,6 +191,8 @@
     <string name="st_ratio">× pozadie</string>
     <string name="st_rock_title">Meranie kameňa</string>
     <string name="st_rock_net">Netto pri kontakte</string>
+    <string name="st_rock_contact_dose">Dávkový príkon v kontakte</string>
+    <string name="st_rock_net_dose">Čistý dávkový príkon</string>
     <string name="st_rock_gross">Brutto</string>
     <string name="st_rock_significance">Významnosť</string>
     <string name="st_rock_duration">Doba merania</string>
@@ -225,13 +227,13 @@
     <string name="st_card_include_place">Zobraziť miesto</string>
     <string name="st_card_preview_cd">Náhľad karty na zdieľanie</string>
     <string name="st_card_ratio_pattern">×%s pozadia</string>
-    <string name="st_card_rock_line">Kameň %1$s\u00A0µSv/h netto · %2$s</string>
+    <string name="st_card_rock_line">Kameň %1$s\u00A0%3$s netto · %2$s</string>
 
     <!-- Rock ranking -->
     <string name="st_rocks_title">Rebríček kameňov</string>
     <string name="st_rocks_only_settled">Len ustálené</string>
     <string name="st_rock_sort_score">Skóre</string>
-    <string name="st_rock_sort_contact">Kontakt µSv/h</string>
+    <string name="st_rock_sort_contact">Kontakt %1$s</string>
     <string name="st_rock_sort_ratio">× pozadie</string>
     <string name="st_rock_sort_newest">Najnovšie</string>
     <string name="st_rocks_empty_title">Žiadne merania kameňov</string>

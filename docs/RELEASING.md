@@ -4,7 +4,7 @@ Two GitHub Actions workflows build FieldTick:
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main`, every pull request, by hand | Runs the supported-detectors generator tests and stale-README check, then `./gradlew build`: compiles everything, runs the unit, Robolectric and screenshot tests and lint. Test and lint reports are uploaded when it fails. |
+| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main`, every pull request, by hand | Runs the supported-detectors generator tests and stale-README check, then `./gradlew build`: compiles everything, runs the unit, Robolectric and screenshot tests and lint. It also re-renders and compares the generated README screenshots. Test and lint reports are uploaded when it fails. |
 | [`release.yml`](../.github/workflows/release.yml) | a **published** GitHub release, or by hand | Builds the phone and watch APKs, regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
 
 Both use [`.github/actions/setup-build`](../.github/actions/setup-build/action.yml) for setup:
@@ -26,7 +26,8 @@ Third-party actions are pinned to commit SHAs, with the version in a comment. Up
    - `fieldtick-phone-<tag>.apk` and `fieldtick-watch-<tag>.apk`. These are signed with the release key when the signing secrets are set; see below.
    - Without signing secrets, you get `…-unsigned.apk` release builds and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
    - `fieldtick-screenshots-<tag>.zip`, the README images.
-   - `SHA256SUMS.txt`.
+   - `fieldtick-licenses-<tag>.zip`, the project `LICENSE`, `NOTICE`, and full third-party licence texts.
+   - `SHA256SUMS.txt`, including checksums for the APKs, screenshots, and licence archive.
 5. If the README screenshots or generated Supported detectors section differ from `main`, a pull request **"docs: README updates for <tag>"** opens from the branch `automation/readme-screenshots`. Review the changes and merge it. The pull request is created only when those files differ, so an unchanged release does not create one.
 
 To try the workflow without a release, run it by hand: *Actions › Release › Run workflow*. It builds everything and uploads the files as workflow artifacts (`release-files`, `readme-screenshots`, `readme`). It doesn't touch any release and doesn't open a pull request.
@@ -51,7 +52,11 @@ Phone and watch **must be signed with the same key**: the Wear Data Layer only c
 | `fieldtick.signing.keyAlias` | `FIELDTICK_KEY_ALIAS` | Key alias |
 | `fieldtick.signing.keyPassword` | `FIELDTICK_KEY_PASSWORD` | Key password |
 
-If any value is missing, release builds are **unsigned** and nothing else changes. Debug builds always use the normal debug key. **Never commit a keystore or its passwords.**
+If all four values are missing, release builds are **unsigned** and nothing else changes. If only some
+are present, the release workflow stops with an explicit error before building, so artifact collection
+cannot accidentally look for a signed APK that Gradle produced as unsigned. Debug builds always use the
+normal debug key. Relative keystore paths are resolved from the repository root, not from the `app` or
+`wear` module directory. **Never commit a keystore or its passwords.**
 
 ### GitHub secrets
 
@@ -65,7 +70,9 @@ Add these under *Settings › Secrets and variables › Actions*:
 | `FIELDTICK_KEY_PASSWORD` | for signed releases | Key password |
 | `FIELDTICK_DRIVE_CLIENT_ID` | optional | OAuth client ID for *direct Google Drive sync*, passed as `-PfieldtickDriveClientId`. The client must be registered for the release key's SHA-1. See [`drive_setup_guide.md`](../core/drive/src/main/res/raw/drive_setup_guide.md). Without it, that section stays hidden, as in local builds. |
 
-The workflow decodes the keystore to `$RUNNER_TEMP` and never writes it into the workspace.
+All four signing secrets must be set together for a signed release; a partially configured set fails
+the workflow before the build. With none set, the unsigned/debug fallback is used. The workflow decodes
+the keystore to `$RUNNER_TEMP` and never writes it into the workspace.
 
 To make a key once:
 ```sh
@@ -105,6 +112,9 @@ The images in [`docs/screenshots/readme/`](screenshots/readme/) are rendered fro
 ```sh
 ./gradlew readmeScreenshots
 ```
+
+CI runs the same renderer and fails if any tracked or newly generated file under
+`docs/screenshots/readme/` differs from the committed images, so a stale screenshot cannot pass unnoticed.
 
 This does two things:
 

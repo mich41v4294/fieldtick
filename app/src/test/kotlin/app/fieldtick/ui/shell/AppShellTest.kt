@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -24,6 +25,7 @@ import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.designsystem.ProvideTickingNow
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.ui.live.LiveFixtures
@@ -70,13 +72,13 @@ class AppShellTest {
     private fun graph(state: SurveyState = LiveFixtures.simulatorSurvey(now = System.currentTimeMillis())): TestGraph =
         TestGraph(app, state).also { app.graphOverride = it }
 
-    private fun setShell(display: DisplayConfig = DisplayConfig(dynamicColor = false), dark: Boolean = false) {
+    private fun setShell(display: DisplayConfig = DisplayConfig(dynamicColor = false), dark: Boolean = false, alarm: AlarmLevel = AlarmLevel.NONE) {
         compose.setContent {
             CompositionLocalProvider(LocalMapSurface provides { _, m -> FakeMap(m) }) {
                 FieldTickTheme(display = display, darkTheme = dark, colorScheme = if (display.sunlightMode) null else if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
                     ProvideTickingNow {
                         navigator = rememberAppNavigator()
-                        AppShell(ShellState(loaded = true, display = display), navigator = navigator)
+                        AppShell(ShellState(loaded = true, display = display, alarm = alarm), navigator = navigator)
                     }
                 }
             }
@@ -100,6 +102,14 @@ class AppShellTest {
             assertThat(navigator.tab).isEqualTo(tab)
             assertThat(navigator.current).isEqualTo(tabRoot(tab))
         }
+    }
+
+    @Test
+    fun `live alarm badge has a localized content description`() {
+        graph()
+        setShell(alarm = AlarmLevel.DANGER)
+        compose.onNodeWithTag("tab_settings").performClick()
+        compose.onNodeWithContentDescription("FieldTick: DANGER").assertExists()
     }
 
     @Test

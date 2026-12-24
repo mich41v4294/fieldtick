@@ -113,8 +113,9 @@ fun rememberFindCard(
     val rockLine = find.rock?.let { r ->
         stringResource(
             R.string.st_card_rock_line,
-            app.fieldtick.sessions.format.SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale),
+            app.fieldtick.sessions.format.SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, display.doseUnit),
             stringResource(if (r.settled) R.string.st_rock_settled else R.string.st_rock_cut_short).lowercase(locale),
+            display.doseUnit.label,
         )
     }
     val style = FindCardStyle(
@@ -123,6 +124,27 @@ fun rememberFindCard(
         observerLine = observer?.let { stringResource(R.string.st_measured_by, it) },
     )
     return card to style
+}
+
+/**
+ * Text painted by [renderFindCard], in top-to-bottom reading order. Keep the style-only lines here:
+ * [FindCard.lines] describes the base model, while the image also paints the level, rock and observer.
+ */
+internal fun renderedFindCardLines(card: FindCard, style: FindCardStyle): List<String> = buildList {
+    style.levelLabel?.takeIf { it.isNotBlank() }?.let(::add)
+    if (style.showWordmark) add(card.footer.ifBlank { "FieldTick" })
+    add(card.title)
+    add("${card.value} ${card.unit}")
+    card.ratio?.takeIf { it.isNotBlank() }?.let(::add)
+    card.secondary?.takeIf { it.isNotBlank() }?.let(::add)
+    style.rockLine?.takeIf { it.isNotBlank() }?.let(::add)
+    style.observerLine?.takeIf { it.isNotBlank() }?.let(::add)
+    listOfNotNull(
+        card.device?.takeIf { it.isNotBlank() },
+        card.transport?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ").ifEmpty { null }?.let(::add)
+    card.date.takeIf { it.isNotBlank() }?.let(::add)
+    card.place?.takeIf { it.isNotBlank() }?.let(::add)
 }
 
 /** Compose preview of the rendered share card (renders at [previewWidthPx] for speed). */
@@ -141,7 +163,7 @@ fun FindCardImage(
     }
     Image(
         bmp,
-        stringResource(R.string.st_card_preview_cd) + ": " + card.lines().joinToString(", "),
+        stringResource(R.string.st_card_preview_cd) + ": " + renderedFindCardLines(card, style).joinToString(", "),
         modifier.aspectRatio(format.width.toFloat() / format.height),
     )
 }

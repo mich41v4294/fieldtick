@@ -1,7 +1,6 @@
 package app.fieldtick.community.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -38,13 +39,16 @@ fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend
     val info = layer.info
     val glove = LocalGloveMode.current
     val checked = layer.enabled
+    val localizedState = stringResource(if (checked) R.string.cm_layer_on else R.string.cm_layer_off)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (glove) 72.dp else 56.dp)
-            .clickable { actions.onEnabled(info.id, !checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { actions.onEnabled(info.id, it) })
             .padding(horizontal = 20.dp, vertical = 6.dp)
-            .semantics { stateDescription = if (checked) "on" else "off" },
+            .semantics(mergeDescendants = true) {
+                stateDescription = localizedState
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(shape = CircleShape, color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(40.dp)) {
@@ -58,7 +62,8 @@ fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend
             Text(info.displayName, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(info.texts.description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = { actions.onEnabled(info.id, it) })
+        // The row owns the single toggleable semantics node; the Switch is only its visual affordance.
+        Switch(checked = checked, onCheckedChange = null)
     }
     if (checked) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

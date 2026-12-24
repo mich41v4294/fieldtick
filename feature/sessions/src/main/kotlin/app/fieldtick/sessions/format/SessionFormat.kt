@@ -47,14 +47,24 @@ object SessionFormat {
     fun ratio(r: Double?, locale: Locale): String =
         if (r == null || !r.isFinite() || r <= 0) DASH else "×" + localize(FindValues.ratio(r), locale)
 
-    /** `± 0.06` style uncertainty with the same number of decimals as [value]'s formatting. */
-    fun withSigma(value: Double, sigma: Double, locale: Locale): String {
+    /**
+     * `± 0.06` style uncertainty with the same number of decimals as [value]'s formatting.
+     * Values and their uncertainty are stored in µSv/h and are converted together to [unit].
+     */
+    fun withSigma(
+        value: Double,
+        sigma: Double,
+        locale: Locale,
+        unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
+    ): String {
         if (!value.isFinite()) return DASH
-        val v = FindValues.doseRate(value)
-        if (!sigma.isFinite() || sigma <= 0) return localize(v, locale)
+        val shownValue = unit.fromMicroSvH(value)
+        val shownSigma = unit.fromMicroSvH(sigma)
+        val v = FindValues.doseRate(shownValue)
+        if (!shownSigma.isFinite() || shownSigma <= 0) return localize(v, locale)
         val decimals = v.substringAfter('.', "").length
-        val s = ExportFormat.fixed(sigma, decimals.coerceAtLeast(significantDecimals(sigma)))
-        val vFixed = ExportFormat.fixed(value, s.substringAfter('.', "").length)
+        val s = ExportFormat.fixed(shownSigma, decimals.coerceAtLeast(significantDecimals(shownSigma)))
+        val vFixed = ExportFormat.fixed(shownValue, s.substringAfter('.', "").length)
         return localize(vFixed, locale) + NBSP + "±" + NBSP + localize(s, locale)
     }
 

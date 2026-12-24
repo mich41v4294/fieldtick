@@ -32,9 +32,22 @@ jobs:
       - name: Supported detectors README
         run: ./gradlew :tools:readme-detectors:test checkSupportedDetectors --stacktrace
 
-      # The README screenshot suite (*ReadmeShots) is excluded here; see docs/RELEASING.md.
+      # The README screenshot suite (*ReadmeShots) is excluded from the normal build.
       - name: Build
         run: ./gradlew build --stacktrace
+
+      # Render the curated images from the same pinned demo data and fail on any generated diff.
+      # The explicit untracked-file check also catches a newly added shot, which git diff alone misses.
+      - name: Verify generated README screenshots
+        run: |
+          ./gradlew readmeScreenshots --stacktrace
+          git diff --exit-code -- docs/screenshots/readme
+          untracked="$(git ls-files --others --exclude-standard -- docs/screenshots/readme)"
+          if [ -n "$untracked" ]; then
+            echo "::error::README screenshots were generated but are not committed:"
+            echo "$untracked"
+            exit 1
+          fi
 
       - name: Upload test and lint reports
         if: failure()

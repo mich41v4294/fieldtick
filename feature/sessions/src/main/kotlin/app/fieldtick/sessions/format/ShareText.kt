@@ -3,6 +3,7 @@ package app.fieldtick.sessions.format
 import app.fieldtick.export.CoordinateBlur
 import app.fieldtick.export.ExportFind
 import app.fieldtick.export.RadiaCodeNames
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.export.ExportFormat
 import app.fieldtick.export.FindValues
@@ -54,14 +55,15 @@ object ShareText {
         zone: ZoneId,
         labels: SessionLabels = SessionLabels(),
         exactConfirmed: Boolean = false,
+        doseUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
     ): String = buildString {
         append(labels.walk).append(": ").append(title.replace('\n', ' ')).append('\n')
         append(FindValues.dateTime(h.startWallMs, zone))
         h.endWallMs?.let { append(" – ").append(ExportFormat.pattern(it, "HH:mm", zone)) }
         append('\n')
-        append(labels.max).append(": ").append(FindValues.doseRate(h.maxDoseRate)).append(" µSv/h")
+        append(labels.max).append(": ").append(FindValues.doseRate(doseUnit.fromMicroSvH(h.maxDoseRate))).append(' ').append(doseUnit.label)
         h.maxRatio?.takeIf { it.isFinite() }?.let { append(" (×").append(FindValues.ratio(it)).append(' ').append(labels.background).append(')') }
-        h.backgroundMicroSvH?.let { append(", ").append(labels.background).append(' ').append(FindValues.doseRate(it)).append(" µSv/h") }
+        h.backgroundMicroSvH?.let { append(", ").append(labels.background).append(' ').append(FindValues.doseRate(doseUnit.fromMicroSvH(it))).append(' ').append(doseUnit.label) }
         append('\n')
         append(labels.dose).append(": ").append(FindValues.doseRate(h.sessionDoseMicroSv)).append(" µSv")
         append(", ").append(labels.distance).append(": ").append(ExportFormat.decimal(h.distanceM / 1000.0, 2)).append(" km\n")
@@ -83,8 +85,9 @@ object ShareText {
         zone: ZoneId,
         labels: ZhavaMista.Labels = ZhavaMista.Labels(),
         exactConfirmed: Boolean = false,
+        doseUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
     ): String = ZhavaMista.findSummary(
-        publicFind(f), blurMeters, zone, labels, includeNote = false, exactConfirmed = exactConfirmed,
+        publicFind(f), blurMeters, zone, labels, includeNote = false, exactConfirmed = exactConfirmed, doseUnit = doseUnit,
     )
 
     /** The find as public text sees it: model instead of serial, no note, no photo name. */

@@ -24,7 +24,7 @@ android {
     if (releaseSigning != null) {
         signingConfigs {
             create("release") {
-                storeFile = file(releaseSigning.getValue("storeFile"))
+                storeFile = rootProject.file(releaseSigning.getValue("storeFile"))
                 storePassword = releaseSigning.getValue("storePassword")
                 keyAlias = releaseSigning.getValue("keyAlias")
                 keyPassword = releaseSigning.getValue("keyPassword")

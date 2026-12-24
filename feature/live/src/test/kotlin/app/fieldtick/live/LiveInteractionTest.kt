@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -195,6 +197,19 @@ class LiveInteractionTest {
         compose.onNodeWithText("Log").performScrollTo().performClick()
         assertThat(calls).containsExactly("range:MIN_30", "log:true").inOrder()
         compose.onNode(hasContentDescription("Chart of Dose rate", substring = true)).assertExists()
+    }
+
+    @Test fun chartRangesAreASelectableRadioGroup() {
+        show(LiveSamples.calm())
+        compose.onNodeWithTag("live_chart_ranges").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.SelectableGroup, Unit),
+        )
+        compose.onNodeWithText("5\u00A0min")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        compose.onNodeWithText("30\u00A0min")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
     }
 
     @Test fun disconnectedOffersConnect() {

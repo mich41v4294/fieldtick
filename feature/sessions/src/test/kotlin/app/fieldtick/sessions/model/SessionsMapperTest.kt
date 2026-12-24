@@ -8,6 +8,7 @@ import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.card.FindCardSharing
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.format.ShareText
@@ -144,6 +145,23 @@ class SessionsMapperTest {
         assertThat(find).doesNotContain("Location")
         assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone)).doesNotContain("50.372912")
         assertThat(ShareText.findSummary(FakeData.findJachymov, 0, FakeData.zone, exactConfirmed = true)).contains("50.372912")
+    }
+
+    @Test fun shareTextUsesSelectedDoseUnit() {
+        val nano = ShareText.sessionSummary(
+            FakeData.jachymovHeader, "Halda", 50.372912, 12.91864, 500, FakeData.zone,
+            doseUnit = DoseRateUnit.NANO_SV_H,
+        )
+        assertThat(nano).contains("2350 nSv/h")
+        assertThat(nano).contains("140 nSv/h")
+        val roentgen = ShareText.sessionSummary(
+            FakeData.jachymovHeader, "Halda", 50.372912, 12.91864, 500, FakeData.zone,
+            doseUnit = DoseRateUnit.MICRO_R_H,
+        )
+        assertThat(roentgen).contains("235 µR/h")
+        assertThat(roentgen).contains("14 µR/h")
+        val find = ShareText.findSummary(FakeData.findJachymov, 500, FakeData.zone, doseUnit = DoseRateUnit.NANO_SV_H)
+        assertThat(find).contains("2350 nSv/h")
     }
 
     @Test fun publicTextNeverCarriesSerialOrNote() {

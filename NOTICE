@@ -3,6 +3,9 @@ FieldTick
 Copyright 2026 FieldTick contributors.
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
+The release licence/notice archive also contains the full MIT and Apache-2.0 texts and the BSD
+text in third_party_licenses; see third_party_licenses/README.md for the project mapping.
+
 Protocol knowledge and test fixtures in core/protocol are derived from the following
 MIT-licensed projects:
 
@@ -44,7 +47,8 @@ Raysid driver (core/detector-raysid):
 - nullt3r/raysid-client — https://github.com/nullt3r/raysid-client
   Apache License 2.0 (LICENSE file; pyproject.toml says MIT). Facts only, reimplemented: the
   per-range energy-calibration anchor tables (RaysidCalibration.kt) and command/packet numbers
-  used for cross-checking. Attribution: third_party_licenses/nullt3r-raysid-client-Apache-2.0.txt.
+  used for cross-checking. Attribution: third_party_licenses/nullt3r-raysid-client-Apache-2.0.txt;
+  full licence text: third_party_licenses/Apache-2.0.txt.
 
 - Manufacturer protocol reference, raysid.com/api/API.md (IN-NEW, 2026-11-09). No licence
   stated, so facts only: frame model, checksum, packet layouts, command codes. No code copied.

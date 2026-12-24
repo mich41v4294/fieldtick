@@ -3,6 +3,7 @@ package app.fieldtick.live.rock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -55,6 +56,14 @@ class RockWizardInteractionTest {
         compose.onNodeWithText("With the case on, the result will be saved but not ranked.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Next").performClick()
         assertThat(r.calls).containsExactly("case:true", "bag:true", "mark:true", "geo:OUTCROP", "next").inOrder()
+    }
+
+    @Test
+    fun checklistRowsExposeCheckedToggleableState() {
+        show(RockWizardSamples.prepareDone())
+        compose.onNodeWithText("Detector is out of its protective case").assertIsOn()
+        compose.onNodeWithText("Rock is in a thin plastic bag").assertIsOn()
+        compose.onNodeWithText("I know where the sensor mark is").assertIsOn()
     }
 
     @Test

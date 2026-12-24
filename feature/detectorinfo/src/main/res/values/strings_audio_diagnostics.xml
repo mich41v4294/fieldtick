@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dinfo_k_audio_input">Audio input</string>
+    <string name="dinfo_k_audio_profile_key">Profile key</string>
+    <string name="dinfo_k_audio_tube">Tube</string>
+    <string name="dinfo_k_audio_sample_rate">Sample rate</string>
+    <string name="dinfo_k_audio_threshold">Threshold</string>
+    <string name="dinfo_k_audio_noise">Noise σ</string>
+    <string name="dinfo_k_audio_polarity">Polarity</string>
+    <string name="dinfo_k_audio_dead_time">Dead time</string>
+    <string name="dinfo_k_audio_level_peak">Peak level</string>
+    <string name="dinfo_k_audio_level_rms">RMS level</string>
+    <string name="dinfo_k_audio_clipped">Clipped samples (last interval)</string>
+    <string name="dinfo_k_audio_feedback">Own ticks in input</string>
+    <string name="dinfo_k_audio_rejects">Rejected (last interval)</string>
+    <string name="dinfo_k_audio_total">Pulses counted</string>
+    <string name="dinfo_k_audio_blocks">Blocks</string>
+    <string name="dinfo_k_audio_lost_frames">Lost frames</string>
+    <string name="dinfo_k_audio_source">Audio source</string>
+    <string name="dinfo_k_audio_requested_rate">Requested rate</string>
+    <string name="dinfo_k_audio_actual_rate">Actual rate</string>
+    <string name="dinfo_k_audio_device_rates">Supported rates</string>
+    <string name="dinfo_k_audio_encoding">Encoding</string>
+</resources>

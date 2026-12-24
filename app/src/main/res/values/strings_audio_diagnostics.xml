@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_diag_microphone_silenced">The system is silencing the microphone (privacy toggle or another app)</string>
+    <string name="audio_diag_microphone_available">Microphone available again</string>
+    <string name="audio_diag_route_changed">Input route changed to %1$s</string>
+    <string name="audio_diag_feedback_detected">Own tick sounds detected in the input (route latency %1$s ms); echoes are being rejected</string>
+    <string name="audio_diag_feedback_gone">Own tick echoes gone</string>
+    <string name="audio_diag_input_silent">Audio input is silent: no readings until a signal returns</string>
+    <string name="audio_diag_little_live_time">Too little live time in this interval (input gap or noise)</string>
+    <string name="audio_diag_saturated">Input saturated (clipping): rate is a lower bound</string>
+    <string name="audio_diag_dead_time_limit">Count rate at the dead-time limit: rate is a lower bound</string>
+    <string name="audio_diag_noisy">Noisy surroundings: %1$s %% of the time masked, counts less precise</string>
+    <string name="audio_diag_rejected_clicks">Many clicks rejected as not speaker-like (%1$s vs %2$s counted): the counter\'s clicks may be broadband; lower \'tonality\' or use a cable</string>
+</resources>

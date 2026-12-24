@@ -308,7 +308,7 @@ class AudioInputConnection(
 
     private fun firmwareInfo() = FirmwareInfo(
         components = listOf(FirmwareComponent("dsp", AudioInputDriver.DSP_VERSION)),
-        details = listOf(DiagnosticEntry(DiagnosticKeys.HW_PRODUCT_NAME, "Input", source.inputName)),
+        details = listOf(DiagnosticEntry(DiagnosticKeys.AUDIO_INPUT, "Input", source.inputName)),
         updatePath = FirmwareUpdatePath.NotUpdatable,
     )
 
@@ -334,35 +334,43 @@ class AudioInputConnection(
         val r = last
         val p = processor
         fun e(key: String, label: String, value: String, unit: String? = null, sensitive: Boolean = false) = DiagnosticEntry(key, label, value, unit = unit, sensitive = sensitive)
+        fun sourceKey(key: String): String = when (key) {
+            "audio_source" -> DiagnosticKeys.AUDIO_SOURCE
+            "requested_rate" -> DiagnosticKeys.AUDIO_REQUESTED_RATE
+            "actual_rate" -> DiagnosticKeys.AUDIO_ACTUAL_RATE
+            "device_rates" -> DiagnosticKeys.AUDIO_DEVICE_RATES
+            "encoding" -> DiagnosticKeys.AUDIO_ENCODING
+            else -> "audio.$key"
+        }
         val sections = listOf(
             DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
                 e(DiagnosticKeys.DRIVER, "Driver", id.driverId),
                 e(DiagnosticKeys.MODEL, "Model", id.model),
-                e(DiagnosticKeys.SERIAL, "Profile key", id.serial, sensitive = true),
+                e(DiagnosticKeys.AUDIO_PROFILE_KEY, "Profile key", id.serial, sensitive = true),
                 e(DiagnosticKeys.SIMULATED, "Simulated", id.simulated.toString()),
             )),
             DiagnosticSection(DiagnosticSectionId.HARDWARE, listOfNotNull(
-                e(DiagnosticKeys.HW_PRODUCT_NAME, "Input", source.inputName),
-                settings.tube?.takeUnless { settings.spectrumMode }?.let { e(DiagnosticKeys.HW_SENSOR, "Tube", it.name) },
+                e(DiagnosticKeys.AUDIO_INPUT, "Input", source.inputName),
+                settings.tube?.takeUnless { settings.spectrumMode }?.let { e(DiagnosticKeys.AUDIO_TUBE, "Tube", it.name) },
                 e(DiagnosticKeys.HW_SENSITIVITY, "Sensitivity", "%.2f".format(Locale.ROOT, config.calibration.cpsPerMicroSvH), "cps per µSv/h"),
             )),
             DiagnosticSection(DiagnosticSectionId.LIVE, listOfNotNull(
-                e("audio.sample_rate", "Sample rate", "${source.sampleRate}", "Hz"),
-                p?.let { e("audio.threshold", "Threshold", "%.5f".format(Locale.ROOT, it.threshold), "FS") },
-                p?.let { e("audio.noise", "Noise σ", "%.6f".format(Locale.ROOT, it.noiseSigma), "FS") },
-                p?.let { e("audio.polarity", "Polarity", it.polarity.name) },
-                p?.let { e("audio.dead_time", "Dead time", "%.0f".format(Locale.ROOT, it.deadTimeS * 1e6), "µs") },
-                r?.let { e("audio.level_peak", "Peak level", "%.1f".format(Locale.ROOT, it.level.peakDbfs), "dBFS") },
-                r?.let { e("audio.level_rms", "RMS level", "%.1f".format(Locale.ROOT, it.level.rmsDbfs), "dBFS") },
-                r?.let { e("audio.clipped", "Clipped samples (last interval)", "${it.level.clippedSamples}") },
-                r?.let { e("audio.feedback", "Own ticks in input", if (it.feedbackSuspected) "yes (%.0f ms)".format(Locale.ROOT, it.feedbackLagMs) else "no") },
-                r?.let { e("audio.rejects", "Rejected (last interval)", it.rejects.entries.joinToString { (k, v) -> "$k $v" }.ifEmpty { "none" }) },
-                p?.let { e("audio.total", "Pulses counted", "${it.totalCount}") },
+                e(DiagnosticKeys.AUDIO_SAMPLE_RATE, "Sample rate", "${source.sampleRate}", "Hz"),
+                p?.let { e(DiagnosticKeys.AUDIO_THRESHOLD, "Threshold", "%.5f".format(Locale.ROOT, it.threshold), "FS") },
+                p?.let { e(DiagnosticKeys.AUDIO_NOISE, "Noise σ", "%.6f".format(Locale.ROOT, it.noiseSigma), "FS") },
+                p?.let { e(DiagnosticKeys.AUDIO_POLARITY, "Polarity", it.polarity.name) },
+                p?.let { e(DiagnosticKeys.AUDIO_DEAD_TIME, "Dead time", "%.0f".format(Locale.ROOT, it.deadTimeS * 1e6), "µs") },
+                r?.let { e(DiagnosticKeys.AUDIO_LEVEL_PEAK, "Peak level", "%.1f".format(Locale.ROOT, it.level.peakDbfs), "dBFS") },
+                r?.let { e(DiagnosticKeys.AUDIO_LEVEL_RMS, "RMS level", "%.1f".format(Locale.ROOT, it.level.rmsDbfs), "dBFS") },
+                r?.let { e(DiagnosticKeys.AUDIO_CLIPPED, "Clipped samples (last interval)", "${it.level.clippedSamples}") },
+                r?.let { e(DiagnosticKeys.AUDIO_FEEDBACK, "Own ticks in input", if (it.feedbackSuspected) "yes (%.0f ms)".format(Locale.ROOT, it.feedbackLagMs) else "no") },
+                r?.let { e(DiagnosticKeys.AUDIO_REJECTS, "Rejected (last interval)", it.rejects.entries.joinToString { (k, v) -> "$k $v" }.ifEmpty { "none" }) },
+                p?.let { e(DiagnosticKeys.AUDIO_TOTAL, "Pulses counted", "${it.totalCount}") },
             )),
             DiagnosticSection(DiagnosticSectionId.LINK, listOf(
-                e("audio.blocks", "Blocks", "$blocks"),
-                e("audio.lost_frames", "Lost frames", "$lostFrames"),
-            ) + source.details.map { (k, v) -> e("audio.$k", k, v) }),
+                e(DiagnosticKeys.AUDIO_BLOCKS, "Blocks", "$blocks"),
+                e(DiagnosticKeys.AUDIO_LOST_FRAMES, "Lost frames", "$lostFrames"),
+            ) + source.details.map { (k, v) -> e(sourceKey(k), k, v) }),
         )
         return DetectorDiagnostics(id, sections, firmwareInfo(), null, null, env.clock.wallMs())
     }

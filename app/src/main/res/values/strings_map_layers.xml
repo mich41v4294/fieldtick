@@ -10,7 +10,7 @@
     <string name="ft_map_layer_custom">Custom map layers</string>
     <string name="ft_map_import_gpx">Import GPX…</string>
     <string name="ft_map_lidar_layer">LIDAR terrain (CZ + SK)</string>
-    <string name="ft_map_lidar_description">Airborne laser scanning hillshade from ČÚZK DMR 5G and GKÚ/ÚGKK SR DMR 5.0. Online WMS; cached tiles are used offline.</string>
+    <string name="ft_map_lidar_description">Airborne laser scanning hillshade from ČÚZK DMR 5G (WMS) and ÚGKK SR DMR 5.0 (Freemap XYZ). Cached tiles are used offline.</string>
     <string name="ft_map_lidar_loading">Loading LIDAR tiles…</string>
     <string name="ft_map_lidar_ready">LIDAR layer ready</string>
     <string name="ft_map_lidar_error">LIDAR tiles could not be loaded. Check your connection and try again.</string>
@@ -20,7 +20,7 @@
     <string name="ft_map_lidar_http_error">LIDAR provider returned an error: %1$s</string>
     <string name="ft_map_lidar_invalid_response">LIDAR provider returned an invalid tile.</string>
     <string name="ft_map_lidar_attribution_cz">LIDAR terrain © ČÚZK (CC BY 4.0)</string>
-    <string name="ft_map_lidar_attribution_sk">LIDAR terrain © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
+    <string name="ft_map_lidar_attribution_sk">LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia (CC BY 4.0)</string>
     <string name="ft_map_satellite_layer">Satellite imagery</string>
     <string name="ft_map_satellite_description">National orthophotos for Czechia and Slovakia plus global Sentinel-2 imagery. Online tiles; downloaded areas and cached tiles are used offline.</string>
     <string name="ft_map_terrain_layer">Terrain relief</string>

@@ -433,6 +433,9 @@ class DeviceSession(
     /** Write raw frames to [captureDir] (Diagnostics → raw capture; on by default for Phase 0). */
     @Volatile var rawCapture: Boolean = true
 
+    /** Developer opt-in for read-only protocol features with limited public documentation. */
+    @Volatile var experimentalFeatures: Boolean = false
+
     /** Folder of the raw captures (Diagnostics lists and shares them). */
     val capturesDir: File? get() = captureDir
 
@@ -995,7 +998,12 @@ class DeviceSession(
                 }
                 // Before open(): the connection installs its inbound handler and link listener, so a push device's
                 // first notification and a drop during setup both reach it.
-                val env = DriverEnvironment(detectorClock, log = { log(it) }, rawFrames = { capture(it) })
+                val env = DriverEnvironment(
+                    detectorClock,
+                    experimentalFeatures = experimentalFeatures,
+                    log = { log(it) },
+                    rawFrames = { capture(it) },
+                )
                 val conn = driver.create(transport, env)
                 c = conn
                 if (managed != null) {

@@ -193,4 +193,28 @@ object DiagnosticKeys {
     const val BUF_INCOMPLETE = "buf.incomplete"
     const val BUF_LAST_STOP = "buf.last_stop"
     const val EXP_FW_DESCRIPTOR = "exp.fw_descriptor"
+
+    // Audio-input diagnostics use the same key-based localization contract as other drivers.
+    const val AUDIO_INPUT = "audio.input"
+    const val AUDIO_PROFILE_KEY = "audio.profile_key"
+    const val AUDIO_TUBE = "audio.tube"
+    const val AUDIO_SAMPLE_RATE = "audio.sample_rate"
+    const val AUDIO_THRESHOLD = "audio.threshold"
+    const val AUDIO_NOISE = "audio.noise"
+    const val AUDIO_POLARITY = "audio.polarity"
+    const val AUDIO_DEAD_TIME = "audio.dead_time"
+    const val AUDIO_LEVEL_PEAK = "audio.level_peak"
+    const val AUDIO_LEVEL_RMS = "audio.level_rms"
+    const val AUDIO_CLIPPED = "audio.clipped"
+    const val AUDIO_FEEDBACK = "audio.feedback"
+    const val AUDIO_REJECTS = "audio.rejects"
+    const val AUDIO_TOTAL = "audio.total"
+    const val AUDIO_BLOCKS = "audio.blocks"
+    const val AUDIO_LOST_FRAMES = "audio.lost_frames"
+    // Keep the historical doubled prefix: existing diagnostics and exports use this key.
+    const val AUDIO_SOURCE = "audio.audio_source"
+    const val AUDIO_REQUESTED_RATE = "audio.requested_rate"
+    const val AUDIO_ACTUAL_RATE = "audio.actual_rate"
+    const val AUDIO_DEVICE_RATES = "audio.device_rates"
+    const val AUDIO_ENCODING = "audio.encoding"
 }

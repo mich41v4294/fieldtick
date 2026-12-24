@@ -8,7 +8,7 @@
     "Optional dose rate, battery and temperature from JSON fields",
     "Diagnostics and firmware information"
   ],
-  "limitations": "Experimental and read-only: the app registers a default `cpm` profile; custom endpoints require a configured driver profile, and readings depend on network availability.",
+  "limitations": "Experimental and read-only: the registered default is only a convenience template for a top-level `cpm` field at `http://127.0.0.1/status.json`, not vendor auto-detection; custom endpoints require a configured driver profile, and readings depend on network availability.",
   "attribution": "FieldTick Kotlin code (Apache-2.0)",
   "documentation": "docs/drivers/LAN_TRANSPORTS.md"
 }

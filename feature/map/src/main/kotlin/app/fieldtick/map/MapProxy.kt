@@ -22,7 +22,8 @@ import java.util.Locale
  * 2. **Policy in one place.** Unique User-Agent on every request, coverage checks (tiles outside
  *    CZ/SK orthophoto coverage are answered 404 locally, so offline downloads never hit national
  *    servers for empty tiles), and a strict allow-list of upstream paths.
- * 3. **WMS as XYZ.** The Slovak orthophoto is a WMS; the bbox is computed here.
+ * 3. **WMS and XYZ as XYZ.** The Slovak orthophoto is a WMS; national LIDAR can use either WMS or
+ *    a direct XYZ raster. The bbox is computed for WMS requests here.
  *
  * Network errors surface as IOException, which makes MapLibre fall back to its cache.
  */
@@ -81,7 +82,7 @@ class MapProxy(
     private fun proceedLidarTile(chain: Interceptor.Chain, req: Request, route: Route.LidarTile): Response {
         val provider = route.provider
         return try {
-            val response = chain.proceed(req.rewrite(provider.wmsUrl(route.z, route.x, route.y)))
+            val response = chain.proceed(req.rewrite(provider.tileUrl(route.z, route.x, route.y)))
             lidarController?.onTileResponse(provider, response.code, response.header("Content-Type"))
             response
         } catch (e: IOException) {

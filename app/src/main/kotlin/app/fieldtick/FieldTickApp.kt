@@ -90,8 +90,14 @@ class FieldTickApp : Application() {
                     runCatching { graph.knownDetectors.remember(KnownDetector(d.storageKey, graph.detectorName(d), d.driverId, caps)) }
                 }
             }
-            runCatching { graph.uiPrefs.prefs.collect { p -> graph.session.rawCapture = p.rawCapture; graph.developerMode = p.developerMode; graph.audio.setTtsEngine(p.ttsEngine) } }
-                .onFailure { Log.w(TAG, "ui prefs", it) }
+            runCatching {
+                graph.uiPrefs.prefs.collect { p ->
+                    graph.session.rawCapture = p.rawCapture
+                    graph.session.experimentalFeatures = p.developerMode
+                    graph.developerMode = p.developerMode
+                    graph.audio.setTtsEngine(p.ttsEngine)
+                }
+            }.onFailure { Log.w(TAG, "ui prefs", it) }
         }
         // The map engine (MapLibre native library, ~0.5 s of main-thread disk reads) is initialised lazily by
         // the map composables and OfflineMapManager (FieldTickMaps.ensure), not on every cold start: a service-only

@@ -72,7 +72,11 @@ class DiagnosticsViewModel(
         }
     }
 
-    private val logLines = survey.map { it.log }.distinctUntilChanged().map { DiagnosticsLogic.parse(it, wallMs()) }
+    private val logLines = survey.map { it.log }.distinctUntilChanged().map { lines ->
+        DiagnosticsLogic.parse(lines, wallMs()).map { line ->
+            AudioDiagnosticMessages.localize(line.message, text)?.let { localized -> line.copy(message = localized) } ?: line
+        }
+    }
 
     private val rate = combine(survey.map { DiagnosticsLogic.realTimeCount(it) }, ticker) { count, _ -> meter.update(elapsedMs(), count) }
         .distinctUntilChanged()

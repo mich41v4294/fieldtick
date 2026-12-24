@@ -68,7 +68,7 @@ Rule: implement when ≥ 2 independent sources agree, or one source has bytes ca
 - `DeviceAlarmSettings.countRateAlarmOn` / `doseRateAlarmOn`, and `DEVICE_CHOSEN_LEVEL = 0.0` (Raysid "Dynamic").
 - `DetectorSpectrum.energyTableKeV`: optional per-channel energies; `energyKeV()` interpolates it.
 
-**App wiring:** Raysid is registered in `AppGraph.DRIVERS`. The app currently constructs `DriverEnvironment` without `experimentalFeatures`, so the optional accumulated-dose, raw and version reads remain disabled in the app until the developer toggle is wired through the session. The driver tests can enable those reads explicitly; the capability badge remains a driver/UI concern.
+**App wiring:** Raysid is registered in `AppGraph.DRIVERS`. `DeviceSession` passes its `experimentalFeatures` flag into every `DriverEnvironment`, and the app's developer-mode preference keeps that flag in sync. The optional accumulated-dose, raw and version reads are therefore disabled normally and become available when developer mode is enabled; the capability badge remains a driver/UI concern.
 
 ## Capabilities
 

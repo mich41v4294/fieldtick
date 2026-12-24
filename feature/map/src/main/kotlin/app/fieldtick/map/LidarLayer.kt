@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * National airborne-laser-scanning products exposed as WMS hillshade tiles.
+ * National airborne-laser-scanning products exposed as WMS or direct XYZ hillshade tiles.
  *
  * The bounding boxes are deliberately used only to prune requests. They are not country polygons:
  * a tile on a border can still be empty, and the proxy reports that as an unavailable tile.
@@ -19,6 +19,8 @@ enum class LidarProvider(
     val tileProvider: TileProvider,
     val wmsEndpoint: String,
     val wmsLayers: String,
+    /** Direct XYZ template used when the national WMS is unavailable; null means WMS-only. */
+    val upstreamTileTemplate: String? = null,
     val attribution: Attribution,
 ) {
     CZ(
@@ -30,6 +32,7 @@ enum class LidarProvider(
         tileProvider = TileProvider.CUZK,
         wmsEndpoint = "https://ags.cuzk.gov.cz/arcgis2/services/dmr5g/ImageServer/WMSServer",
         wmsLayers = "dmr5g:GrayscaleHillshade",
+        upstreamTileTemplate = null,
         attribution = Attribution(
             "LIDAR terrain © ČÚZK (CC BY 4.0)",
             "https://cuzk.gov.cz/Uvod/Produkty-a-sluzby/Otevrena-data/Otevrena-data-zakladni-informace.aspx",
@@ -37,18 +40,21 @@ enum class LidarProvider(
     ),
     SK(
         id = "sk",
-        // Archived WMS GetCapabilities (2026-02-10) EX_GeographicBoundingBox. The live service
-        // was unavailable during this research; the catalogue states whole-country coverage.
+        // Archived WMS GetCapabilities (2026-02-10) EX_GeographicBoundingBox. The catalogue states
+        // whole-country coverage; the live WMS was unavailable during the December 2026 outage.
         coverage = GeoBounds(47.619588, 16.618586, 49.718375, 22.630248),
         minZoom = 5,
         maxZoom = 18,
-        tileProvider = TileProvider.GKU_SK,
+        tileProvider = TileProvider.FREEMAP_SK,
         wmsEndpoint = "https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get",
         // GKÚ's DMR WMS layer 0 is the shaded relief; layer 1 is the elevation raster itself.
         wmsLayers = "0",
+        // Freemap serves the same ÚGKK SR DMR 5.0 product as XYZ JPEG tiles. The XYZ y coordinate
+        // is used directly (a TMS-flipped y returns 404 for the verified Slovak tile).
+        upstreamTileTemplate = "https://dmr5-shading.tiles.freemap.sk/{z}/{x}/{y}.jpg",
         attribution = Attribution(
-            "LIDAR terrain © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)",
-            "https://www.gku.sk/gku/produkty-sluzby/zbgis/wms.html",
+            "LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia (CC BY 4.0)",
+            "https://wiki.openstreetmap.org/wiki/WikiProject_Slovakia/Sources#ÚGKK_SR_DMR_5.0",
         ),
     ),
     ;
@@ -70,6 +76,13 @@ enum class LidarProvider(
     )
 
     fun covers(bounds: GeoBounds): Boolean = coverage.intersects(bounds)
+
+    /** Upstream URL for one XYZ tile, using a direct raster source when one is available. */
+    fun tileUrl(z: Int, x: Int, y: Int): String = upstreamTileTemplate
+        ?.replace("{z}", z.toString())
+        ?.replace("{x}", x.toString())
+        ?.replace("{y}", y.toString())
+        ?: wmsUrl(z, x, y)
 
     /** WMS 1.3.0 GetMap for one XYZ tile, in the Web Mercator CRS supported by the services. */
     fun wmsUrl(z: Int, x: Int, y: Int): String {

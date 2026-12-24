@@ -10,7 +10,7 @@
     <string name="ft_map_layer_custom">Vlastní vrstvy mapy</string>
     <string name="ft_map_import_gpx">Importovat GPX…</string>
     <string name="ft_map_lidar_layer">LIDAR terén (ČR + SR)</string>
-    <string name="ft_map_lidar_description">Stínovaný reliéf z leteckého laserového skenování ČÚZK DMR 5G a GKÚ/ÚGKK SR DMR 5.0. Online WMS; dlaždice z mezipaměti se použijí offline.</string>
+    <string name="ft_map_lidar_description">Stínovaný reliéf z leteckého laserového skenování ČÚZK DMR 5G (WMS) a ÚGKK SR DMR 5.0 (Freemap XYZ). Dlaždice z mezipaměti se použijí offline.</string>
     <string name="ft_map_lidar_loading">Načítání dlaždic LIDAR…</string>
     <string name="ft_map_lidar_ready">Vrstva LIDAR je připravena</string>
     <string name="ft_map_lidar_error">Dlaždice LIDAR se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</string>
@@ -20,7 +20,7 @@
     <string name="ft_map_lidar_http_error">Poskytovatel LIDAR vrátil chybu: %1$s</string>
     <string name="ft_map_lidar_invalid_response">Poskytovatel LIDAR vrátil neplatnou dlaždici.</string>
     <string name="ft_map_lidar_attribution_cz">Stínovaný reliéf LIDAR © ČÚZK (CC BY 4.0)</string>
-    <string name="ft_map_lidar_attribution_sk">Stínovaný reliéf LIDAR © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
+    <string name="ft_map_lidar_attribution_sk">Stínovaný reliéf LIDAR © ÚGKK SR, 2017-2023 / Freemap Slovakia (CC BY 4.0)</string>
     <string name="ft_map_satellite_layer">Satelitní snímky</string>
     <string name="ft_map_satellite_description">Národní ortofoto pro Česko a Slovensko a celosvětové snímky Sentinel-2. Online dlaždice; stažené oblasti a dlaždice z mezipaměti se použijí offline.</string>
     <string name="ft_map_terrain_layer">Stínovaný reliéf</string>

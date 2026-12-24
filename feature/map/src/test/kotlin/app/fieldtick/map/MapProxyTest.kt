@@ -186,6 +186,15 @@ class MapProxyTest {
     }
 
     @Test
+    fun `Slovak LIDAR proxy preserves XYZ coordinates and JPEG upstream`() {
+        val env = Env()
+        env.get("$base/lidar/sk/10/572/352.png").use { r ->
+            assertThat(r.code).isEqualTo(200)
+            assertThat(r.body!!.string()).isEqualTo("tile:https://dmr5-shading.tiles.freemap.sk/10/572/352.jpg")
+        }
+    }
+
+    @Test
     fun `other hosts pass straight through`() {
         val env = Env()
         env.get("https://example.org/x").use { r -> assertThat(r.body!!.string()).isEqualTo("tile:https://example.org/x") }

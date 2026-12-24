@@ -615,8 +615,9 @@ class SurveyEngine(
         when (u) {
             is DeviceUpdate.Connected -> onConnected(u.handshake, u.reconnect, updateEpoch)
             is DeviceUpdate.Samples -> {
+                if (epoch != updateEpoch) return
                 doseRateDerived = u.doseRateDerived
-                onSamples(u.samples)
+                onSamples(u.samples, updateEpoch)
             }
             is DeviceUpdate.DeviceEvents -> onDeviceEvents(u)
             is DeviceUpdate.LinkLost -> {
@@ -683,14 +684,18 @@ class SurveyEngine(
     private fun restoredState(id: DetectorIdentity, b: DeviceBackground): BackgroundState =
         restoredBackground(id.storageKey, id.model, b, tuning.restoredBackgroundCaptureMs)
 
-    private suspend fun onSamples(samples: List<Sample>) {
+    private suspend fun onSamples(samples: List<Sample>, sampleEpoch: Int) {
+        if (!running || epoch != sampleEpoch) return
         val p = processor ?: return
-        val sampleEpoch = epoch
         val now = clock.elapsedMs()
         val level = alarms.state.level
         val fix = chosenFix(now)?.fix
         var last: SignalSnapshot? = null
         for (s in samples) {
+            // DeviceSession can already have queued a batch when a new survey starts. Its monotonic
+            // timestamps predate (or share the same millisecond as) this survey's start, so it must not
+            // become the new survey's first reading.
+            if (s.elapsedMs <= surveyStartElapsed) continue
             val snap = p.onSample(s) ?: continue
             if (snap.elapsedMs != s.elapsedMs) continue // rejected sample (non-finite, out of order)
             last = snap
@@ -714,8 +719,11 @@ class SurveyEngine(
         lastDataElapsed = now
         currentSnap = snap
         // Publish the reading first: whatever fails below must not freeze the value shown (UI, notification, watch)
-        // while the freshness stamp above says data is flowing.
+        // while the freshness stamp above says data is flowing. A stop/start may have changed the epoch while
+        // alarm routing suspended; never let this batch write into the next survey.
+        if (!running || epoch != sampleEpoch) return
         _state.update { current ->
+            if (!running || epoch != sampleEpoch) return@update current
             val next = current.copy(
                 reading = snap.toLive(), sessionDoseMicroSv = sessionDose, history = history.points(),
                 rock = if (rockActive || rockSaving) current.rock.copy(
@@ -727,7 +735,7 @@ class SurveyEngine(
             next.copy(link = next.link.copy(state = effectiveLink(
                 next,
                 clock.elapsedMs(),
-                if (running) device.state.value.link else LinkState.DISCONNECTED,
+                if (running && epoch == sampleEpoch) device.state.value.link else LinkState.DISCONNECTED,
             )))
         }
         runAlarms(clock.elapsedMs())

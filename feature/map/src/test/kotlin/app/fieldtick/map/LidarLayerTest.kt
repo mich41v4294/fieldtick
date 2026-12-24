@@ -44,6 +44,15 @@ class LidarLayerTest {
     }
 
     @Test
+    fun `Slovak LIDAR uses the verified direct XYZ hillshade source`() {
+        // This tile contains eastern Slovakia at z10. The equivalent TMS-flipped y is 671 and is 404;
+        // the provider's XYZ y=352 returns a real JPEG, so do not flip the MapLibre y coordinate.
+        val url = LidarProvider.SK.tileUrl(10, 572, 352)
+        assertThat(url).isEqualTo("https://dmr5-shading.tiles.freemap.sk/10/572/352.jpg")
+        assertThat(LidarProvider.SK.tileProvider).isEqualTo(TileProvider.FREEMAP_SK)
+    }
+
+    @Test
     fun `proxy recognizes LIDAR tiles and rejects uncovered areas`() {
         val z = 14
         val x = GeoMath.lonToTileX(14.4, z).toInt()

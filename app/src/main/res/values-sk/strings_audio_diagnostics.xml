@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_diag_microphone_silenced">Systém tlmení mikrofón (prehľadávač súkromia alebo iná aplikácia)</string>
+    <string name="audio_diag_microphone_available">Mikrofón je znova dostupný</string>
+    <string name="audio_diag_route_changed">Vstup bol presmerovaný na %1$s</string>
+    <string name="audio_diag_feedback_detected">Vo vstupe boli zachytené vlastné tiky (oneskorenie trasy %1$s ms); ozveny sa potláčajú</string>
+    <string name="audio_diag_feedback_gone">Ozveny vlastných tikov zmizli</string>
+    <string name="audio_diag_input_silent">Zvukový vstup je tichý: kým sa neobjaví signál, nedochádza k meraniu</string>
+    <string name="audio_diag_little_live_time">V tomto intervale je príliš málo aktívneho času (výpadok vstupu alebo šum)</string>
+    <string name="audio_diag_saturated">Vstup je presýtený (orezaný): rýchlosť je dolná medza</string>
+    <string name="audio_diag_dead_time_limit">Rýchlosť počtu dosiahla medzu mŕtvej doby: hodnota je dolná medza</string>
+    <string name="audio_diag_noisy">Hlučné okolie: %1$s %% času je zakrytých, počty sú menej presné</string>
+    <string name="audio_diag_rejected_clicks">Mnoho kliknutí bolo zamietnutých ako nepodobných reproduktoru (%1$s vs %2$s započítaných): kliknutia detektora môžu byť širokopásmové; znížte tonalitu alebo použite kábel</string>
+</resources>

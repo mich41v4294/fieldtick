@@ -105,8 +105,21 @@ internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>)
         append("Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. ")
         append("Simulator entries are identified separately and are not hardware validation. ")
         append("Status describes driver maturity; developer-mode visibility is controlled separately by the app. ")
-        append("Every entry has a documentation link or an explicit note explaining the missing link.\n\n")
-        detectors.forEach { detector ->
+        append("Every entry has a documentation link or an explicit note explaining the missing link. ")
+        append("Drivers sharing a transport and guide are grouped so the transport is shown once.\n\n")
+
+        fun appendDetails(detector: DiscoveredDetector, includeTransport: Boolean) {
+            val metadata = detector.metadata
+            if (includeTransport) {
+                append("- **Transport:** ").append(metadata.transports.joinToString(", ") { it.singleLine() }).append('\n')
+            }
+            append("- **Status:** ").append(statusLabel(metadata)).append('\n')
+            append("- **Implemented:** ").append(metadata.capabilities.joinToString("; ") { it.singleLine() }).append('\n')
+            append("- **Limitations:** ").append(metadata.limitations.singleLine()).append('\n')
+            append("- **Attribution:** ").append(metadata.attribution.singleLine()).append(". See [NOTICE](NOTICE).\n\n")
+        }
+
+        fun appendSingle(detector: DiscoveredDetector) {
             val metadata = detector.metadata
             val name = metadata.displayName.singleLine()
             if (metadata.documentation == null) {
@@ -115,11 +128,25 @@ internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>)
                     append("- **Documentation:** ").append(it.singleLine()).append("\n\n")
                 }
             } else append("### [").append(name).append("](").append(metadata.documentation).append(")\n\n")
-            append("- **Transport:** ").append(metadata.transports.joinToString(", ") { it.singleLine() }).append('\n')
-            append("- **Status:** ").append(statusLabel(metadata)).append('\n')
-            append("- **Implemented:** ").append(metadata.capabilities.joinToString("; ") { it.singleLine() }).append('\n')
-            append("- **Limitations:** ").append(metadata.limitations.singleLine()).append('\n')
-            append("- **Attribution:** ").append(metadata.attribution.singleLine()).append(". See [NOTICE](NOTICE).\n\n")
+            appendDetails(detector, includeTransport = true)
+        }
+
+        // A shared transport guide is rendered once, with one subsection per driver. Including the
+        // guide in the key keeps unrelated drivers with the same transport in their original order.
+        val groups = detectors.groupBy { it.metadata.transports to it.metadata.documentation }
+        for ((key, group) in groups) {
+            val sharedDocumentation = key.second
+            if (group.size <= 1 || sharedDocumentation == null) {
+                group.forEach { appendSingle(it) }
+                continue
+            }
+            val first = group.first()
+            val transport = first.metadata.transports.joinToString(", ") { it.singleLine() }
+            append("### [").append(transport).append("](").append(sharedDocumentation).append(")\n\n")
+            group.forEach { detector ->
+                append("#### ").append(detector.metadata.displayName.singleLine()).append("\n\n")
+                appendDetails(detector, includeTransport = false)
+            }
         }
         append(END_MARKER)
     }

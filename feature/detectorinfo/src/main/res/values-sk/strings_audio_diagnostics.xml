@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dinfo_k_audio_input">Zvukový vstup</string>
+    <string name="dinfo_k_audio_profile_key">Kľúč profilu</string>
+    <string name="dinfo_k_audio_tube">Trubica</string>
+    <string name="dinfo_k_audio_sample_rate">Vzorkovacia frekvencia</string>
+    <string name="dinfo_k_audio_threshold">Prah</string>
+    <string name="dinfo_k_audio_noise">Šum σ</string>
+    <string name="dinfo_k_audio_polarity">Polarita</string>
+    <string name="dinfo_k_audio_dead_time">Mŕtva doba</string>
+    <string name="dinfo_k_audio_level_peak">Špičková hladina</string>
+    <string name="dinfo_k_audio_level_rms">Stredná kvadratická hladina (RMS)</string>
+    <string name="dinfo_k_audio_clipped">Orezané vzorky (posledný interval)</string>
+    <string name="dinfo_k_audio_feedback">Vlastné tiky vo vstupe</string>
+    <string name="dinfo_k_audio_rejects">Zamietnuté (posledný interval)</string>
+    <string name="dinfo_k_audio_total">Spočítané pulzy</string>
+    <string name="dinfo_k_audio_blocks">Bloky</string>
+    <string name="dinfo_k_audio_lost_frames">Stratené snímky</string>
+    <string name="dinfo_k_audio_source">Zdroj zvuku</string>
+    <string name="dinfo_k_audio_requested_rate">Požadovaná frekvencia</string>
+    <string name="dinfo_k_audio_actual_rate">Skutočná frekvencia</string>
+    <string name="dinfo_k_audio_device_rates">Podporované frekvencie</string>
+    <string name="dinfo_k_audio_encoding">Kódovanie</string>
+</resources>

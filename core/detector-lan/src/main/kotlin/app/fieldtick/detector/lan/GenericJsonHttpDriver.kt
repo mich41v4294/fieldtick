@@ -92,6 +92,9 @@ data class GenericJsonHttpConfig(
         const val DEFAULT_POLL_PERIOD_MS = 5_000L
         const val MIN_POLL_PERIOD_MS = 1_000L
         const val DEFAULT_CPS_PER_MICRO_SV_H = 175.0 / 60.0
+        /** Convenience profile for a minimal gateway; it is not a vendor protocol auto-detection. */
+        const val DEFAULT_URL = "http://127.0.0.1/status.json"
+        const val DEFAULT_CPM_PATH = "cpm"
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -117,8 +120,8 @@ data class GenericJsonHttpConfig(
  */
 class GenericJsonHttpDriver(
     val config: GenericJsonHttpConfig = GenericJsonHttpConfig(
-        url = "http://127.0.0.1/status.json",
-        cpmPath = "cpm",
+        url = GenericJsonHttpConfig.DEFAULT_URL,
+        cpmPath = GenericJsonHttpConfig.DEFAULT_CPM_PATH,
     ),
     val configDisplayName: String = "JSON HTTP Detector",
 ) : DetectorDriver {

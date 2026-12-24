@@ -11,10 +11,12 @@ import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.MapConfig
+import app.fieldtick.model.Sample
 import app.fieldtick.protocol.CtrlBits
 import app.fieldtick.protocol.Vsfr
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.session.DeviceSession
+import app.fieldtick.session.DeviceUpdate
 import app.fieldtick.session.Target
 import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.wearbridge.WatchAction
@@ -218,6 +220,40 @@ class SurveyEngineTest {
         assertThat(events).contains("alarm")
         assertThat(events).contains("disconnected")
         if (System.getenv("FT_DEBUG") != null) println(h.state.log.joinToString("\n"))
+    }
+
+    @Test
+    fun samplesQueuedBeforeRestartCannotLeakIntoTheNewSurvey() = runTest {
+        val h = Harness(this)
+        h.start()
+        h.advance(5_000)
+        val previous = h.state.reading!!
+        val stale = Sample(
+            elapsedMs = previous.elapsedMs,
+            wallMs = previous.wallMs,
+            cps = 999.0,
+            cpsErrPct = 1.0,
+            doseRateMicroSvH = 1.0,
+            doseRateErrPct = 1.0,
+        )
+        val engineSink = h.session.sink!!
+        h.engine.stopSurvey()
+        runCurrent()
+
+        // Keep the new connection alive, but hold back its automatic samples. The queued batch from the
+        // previous epoch is then delivered explicitly, exactly as it can be when stop/start overlap.
+        h.session.sink = { update -> if (update !is DeviceUpdate.Samples) engineSink(update) }
+        h.engine.startSurvey(Target.Simulator, userVisible = true)
+        runCurrent()
+        assertThat(h.state.isRunning).isTrue()
+        assertThat(h.state.reading).isNull()
+
+        engineSink(DeviceUpdate.Samples(listOf(stale)))
+        runCurrent()
+        assertThat(h.state.reading).isNull()
+        assertThat(h.audio.readings.none { it.cps == 999.0 }).isTrue()
+        h.engine.stopSurvey()
+        runCurrent()
     }
 
     @Test

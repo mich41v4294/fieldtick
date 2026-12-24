@@ -42,6 +42,54 @@ class SupportedDetectorsTest {
     }
 
     @Test
+    fun sharedTransportAndGuideAreRenderedOnce() {
+        fun detector(name: String) = DiscoveredDetector(
+            DetectorMetadata(
+                displayName = name,
+                transports = listOf("USB serial (USB OTG)"),
+                status = "experimental",
+                capabilities = listOf("Live count rate"),
+                limitations = "Test limitation",
+                attribution = "Test attribution",
+                documentation = "docs/drivers/USB_TRANSPORTS.md",
+            ),
+            "$name metadata",
+        )
+        val original = File(fixtureRoot(), "README.md").readText()
+        val rendered = renderReadme(original, listOf(detector("Alpha"), detector("Beta")))
+        assertThat(rendered).contains("### [USB serial (USB OTG)](docs/drivers/USB_TRANSPORTS.md)")
+        assertThat(rendered).contains("#### Alpha")
+        assertThat(rendered).contains("#### Beta")
+        assertThat(rendered).doesNotContain("- **Transport:** USB serial (USB OTG)")
+        assertThat(rendered.split("docs/drivers/USB_TRANSPORTS.md").size - 1).isEqualTo(1)
+    }
+
+    @Test
+    fun differentGuidesKeepOriginalDetectorOrder() {
+        fun detector(name: String) = DiscoveredDetector(
+            DetectorMetadata(
+                displayName = name,
+                transports = listOf("Bluetooth LE (BLE GATT)"),
+                status = "experimental",
+                capabilities = listOf("Live count rate"),
+                limitations = "Test limitation",
+                attribution = "Test attribution",
+                documentation = "docs/drivers/$name.md",
+            ),
+            "$name metadata",
+        )
+        val original = File(fixtureRoot(), "README.md").readText()
+        val rendered = renderReadme(original, listOf(detector("Alpha"), detector("Beta"), detector("Gamma")))
+
+        val alpha = rendered.indexOf("### [Alpha](docs/drivers/Alpha.md)")
+        val beta = rendered.indexOf("### [Beta](docs/drivers/Beta.md)")
+        val gamma = rendered.indexOf("### [Gamma](docs/drivers/Gamma.md)")
+        assertThat(alpha).isGreaterThan(-1)
+        assertThat(beta).isGreaterThan(alpha)
+        assertThat(gamma).isGreaterThan(beta)
+    }
+
+    @Test
     fun invalidMetadataFailsWithItsPath() = withTempFixture { repo ->
         val invalid = File(repo, "core/detector-bad/src/main/kotlin/bad/bad-driver-metadata.json")
         invalid.parentFile.mkdirs()

@@ -90,7 +90,7 @@ FieldTick is a hands-free Android and Wear OS companion for supported radiation 
 <!-- supported-detectors:begin -->
 ## Supported detectors
 
-Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation. Status describes driver maturity; developer-mode visibility is controlled separately by the app. Every entry has a documentation link or an explicit note explaining the missing link.
+Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation. Status describes driver maturity; developer-mode visibility is controlled separately by the app. Every entry has a documentation link or an explicit note explaining the missing link. Drivers sharing a transport and guide are grouped so the transport is shown once.
 
 ### [Atom (AtomFast / AtomSwift / AtomTag)](docs/drivers/ATOM.md)
 
@@ -100,13 +100,28 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Read-only: no spectrum, alarms, time sync or settings writes. The pulse count rate is indicative and hardware testing is still pending.
 - **Attribution:** OpenRadiation (Apache-2.0), ble2mqtt and atomfast-esp32 (MIT). See [NOTICE](NOTICE).
 
-### [Atom Spectra (shproto)](docs/drivers/USB_TRANSPORTS.md)
+### [USB serial (USB OTG)](docs/drivers/USB_TRANSPORTS.md)
 
-- **Transport:** USB serial (USB OTG)
+#### Atom Spectra (shproto)
+
 - **Status:** Experimental
 - **Implemented:** Live count rate; Gamma spectra and spectrum reset; Optional temperature, diagnostics and firmware information
 - **Limitations:** Experimental: FTDI FT232R is a shared USB bridge and is never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); VibeEngineering-LLC/atomspectra-esp32 protocol facts (MIT). See [NOTICE](NOTICE).
+
+#### GQ GMC
+
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
+- **Limitations:** Experimental and read-only: CH340 is a shared USB bridge and is never auto-claimed; dose rate is derived from the device tube profile and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and GQ Electronics LLC protocol facts. See [NOTICE](NOTICE).
+
+#### Rad Pro
+
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
+- **Limitations:** Experimental and read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and Gissio/radpro protocol facts (MIT). See [NOTICE](NOTICE).
 
 ### [Audio input](docs/drivers/AUDIO_INPUT.md)
 
@@ -116,21 +131,21 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Experimental: requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.
 - **Attribution:** Original FieldTick Kotlin code (Apache-2.0); third-party projects were used for facts only. See [NOTICE](NOTICE).
 
-### [Generic JSON HTTP detector](docs/drivers/LAN_TRANSPORTS.md)
+### [LAN / Wi-Fi (HTTP polling)](docs/drivers/LAN_TRANSPORTS.md)
 
-- **Transport:** LAN / Wi-Fi (HTTP polling)
+#### Generic JSON HTTP detector
+
 - **Status:** Experimental; read-only
 - **Implemented:** Live count rate; Optional dose rate, battery and temperature from JSON fields; Diagnostics and firmware information
-- **Limitations:** Experimental and read-only: the app registers a default `cpm` profile; custom endpoints require a configured driver profile, and readings depend on network availability.
+- **Limitations:** Experimental and read-only: the registered default is only a convenience template for a top-level `cpm` field at `http://127.0.0.1/status.json`, not vendor auto-detection; custom endpoints require a configured driver profile, and readings depend on network availability.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0). See [NOTICE](NOTICE).
 
-### [GQ GMC](docs/drivers/USB_TRANSPORTS.md)
+#### uRADMonitor
 
-- **Transport:** USB serial (USB OTG)
 - **Status:** Experimental; read-only
-- **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
-- **Limitations:** Experimental and read-only: CH340 is a shared USB bridge and is never auto-claimed; dose rate is derived from the device tube profile and physical hardware validation is pending.
-- **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and GQ Electronics LLC protocol facts. See [NOTICE](NOTICE).
+- **Implemented:** Live count rate; Temperature, diagnostics and firmware information
+- **Limitations:** Experimental and read-only: HTTP polling has a 20 second minimum period, dose rate is estimated from CPM, and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0); uRADMonitor protocol facts. See [NOTICE](NOTICE).
 
 ### [KC761 (A / B / C / CN)](docs/drivers/KC761.md)
 
@@ -155,14 +170,6 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Implemented:** Live count rate and interval counts; Gamma spectra and spectrum reset; Diagnostics and firmware information
 - **Limitations:** Experimental: generic RP2040 CDC devices are never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); OpenGammaProject/Open-Gamma-Detector protocol facts (GPL-3.0). See [NOTICE](NOTICE).
-
-### [Rad Pro](docs/drivers/USB_TRANSPORTS.md)
-
-- **Transport:** USB serial (USB OTG)
-- **Status:** Experimental; read-only
-- **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
-- **Limitations:** Experimental and read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.
-- **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and Gissio/radpro protocol facts (MIT). See [NOTICE](NOTICE).
 
 ### [RadiaCode (RC-101/102/103/103G/110)](docs/drivers/RADIACODE.md)
 
@@ -219,14 +226,6 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Implemented:** Live count rate; Optional dose rate and interval counts from the configured profile; Diagnostics
 - **Limitations:** Experimental and read-only: the user must select a preset or custom text protocol; unknown devices are never auto-claimed and behavior depends on the attached detector.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor. See [NOTICE](NOTICE).
-
-### [uRADMonitor](docs/drivers/LAN_TRANSPORTS.md)
-
-- **Transport:** LAN / Wi-Fi (HTTP polling)
-- **Status:** Experimental; read-only
-- **Implemented:** Live count rate; Temperature, diagnostics and firmware information
-- **Limitations:** Experimental and read-only: HTTP polling has a 20 second minimum period, dose rate is estimated from CPM, and physical hardware validation is pending.
-- **Attribution:** FieldTick Kotlin code (Apache-2.0); uRADMonitor protocol facts. See [NOTICE](NOTICE).
 
 <!-- supported-detectors:end -->
 
@@ -330,6 +329,6 @@ The RadiaCode protocol implementation builds on [cdump/radiacode](https://github
 Map data and tiles are credited in the app:
 - © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;
 - ČÚZK and GKÚ orthophotos (CC BY 4.0);
-- optional ČÚZK and GKÚ LIDAR hillshade (CC BY 4.0; see `docs/LIDAR_SOURCES.md`);
+- optional ČÚZK and Freemap Slovakia/ÚGKK SR LIDAR hillshade (CC BY 4.0; see `docs/LIDAR_SOURCES.md`);
 - optional ČÚZK/GKÚ and global EOX Sentinel-2 satellite imagery, AWS Terrain Tiles and OpenTopoMap
   (sources, licences and offline terms: `docs/MAP_LAYER_SOURCES.md`).

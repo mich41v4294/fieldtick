@@ -2,15 +2,19 @@ package app.fieldtick.integrations
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.fieldtick.data.FieldTickData
 import app.fieldtick.drive.auth.AesGcmCipher
 import app.fieldtick.drive.auth.SecretKeyProvider
 import app.fieldtick.engine.FindSummary
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.integration.mqtt.MqttConfig
 import app.fieldtick.integration.mqtt.TlsMode
+import app.fieldtick.model.AppSettings
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -93,6 +97,62 @@ class IntegrationHubTest {
 
         hub.onFind(SurveyState(), find(3L, isPrivate = false), fixFromDetector = false)
         assertThat(shadowOf(app).broadcastIntents.any { it.action == LocalBroadcastSender.ACTION_FIND }).isTrue()
+        hub.mqttPublisher.shutdown()
+    }
+
+    @Test
+    fun persistedAppSettingsFlowControlsMqttPrivateFindSharing() = runTest {
+        val app: Application = ApplicationProvider.getApplicationContext()
+        val settings = FieldTickData.get(app).settings
+        settings.update { AppSettings() }
+        val hub = IntegrationHub(
+            context = app,
+            scope = backgroundScope,
+            prefsStore = IntegrationPrefsStore.create(app, backgroundScope, "hub_settings_${System.nanoTime()}"),
+            credentialStore = MqttCredentialStore(
+                file = java.io.File(app.cacheDir, "hub_settings_creds_${System.nanoTime()}.bin"),
+                cipher = AesGcmCipher(
+                    keys = SecretKeyProvider {
+                        javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+                    },
+                ),
+            ),
+            settings = settings.settings,
+        )
+        hub.start()
+        hub.updateMqtt {
+            it.copy(
+                enabled = true,
+                host = "127.0.0.1",
+                port = 1883,
+                tlsMode = TlsMode.NONE,
+                publishFinds = true,
+                haDiscoveryEnabled = false,
+            )
+        }
+        hub.mqttPublisher.setNetworkAvailable(false)
+        val find = FindSummary(
+            id = 1L,
+            wallMs = 1_798_029_296_000L,
+            lat = 50.087451,
+            lon = 14.420671,
+            peakDoseRateMicroSvH = 3.0,
+            peakCps = 200.0,
+            ratio = null,
+            note = "Sensitive note",
+            isPrivate = true,
+        )
+
+        // This is the same SettingsRepository flow used by AppGraph; no direct publisher reconfigure.
+        settings.update { current -> current.copy(sharing = current.sharing.copy(sharePrivateFindsViaMqtt = true)) }
+        withTimeout(5_000) {
+            while (hub.mqttPublisher.status.value.queuedCount == 0) {
+                hub.onFind(SurveyState(), find, fixFromDetector = false)
+                delay(20)
+            }
+        }
+        assertThat(hub.mqttPublisher.status.value.queuedCount).isEqualTo(1)
+        settings.update { AppSettings() }
         hub.mqttPublisher.shutdown()
     }
 }

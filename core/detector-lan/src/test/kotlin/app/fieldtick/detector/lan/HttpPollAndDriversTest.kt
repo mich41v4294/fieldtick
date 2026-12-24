@@ -165,6 +165,14 @@ class HttpPollAndDriversTest {
     }
 
     @Test
+    fun defaultGenericJsonProfileIsAnExplicitTopLevelCpmTemplate() {
+        val driver = GenericJsonHttpDriver()
+        assertThat(driver.config.url).isEqualTo(GenericJsonHttpConfig.DEFAULT_URL)
+        assertThat(driver.config.cpmPath).isEqualTo(GenericJsonHttpConfig.DEFAULT_CPM_PATH)
+        assertThat(driver.config.validate()).isEmpty()
+    }
+
+    @Test
     fun genericJsonConfigValidationRejectsBadInputs() {
         val bad = GenericJsonHttpConfig(
             url = "ftp://192.168.1.10/data",

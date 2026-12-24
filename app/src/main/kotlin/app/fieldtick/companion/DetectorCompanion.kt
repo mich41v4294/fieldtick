@@ -3,6 +3,7 @@ package app.fieldtick.companion
 import android.bluetooth.le.ScanFilter
 import android.companion.AssociationInfo
 import android.companion.AssociationRequest
+import android.companion.BluetoothDeviceFilter
 import android.companion.BluetoothLeDeviceFilter
 import android.companion.CompanionDeviceManager
 import android.companion.ObservingDevicePresenceRequest
@@ -10,9 +11,11 @@ import android.content.Context
 import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.ParcelUuid
 import android.util.Log
 import androidx.annotation.RequiresApi
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Optional CompanionDeviceManager association with the detector (PLAN §4).
@@ -62,6 +65,48 @@ object DetectorCompanion {
     }
 
     /**
+     * Builds a Classic Bluetooth CDM [BluetoothDeviceFilter] for [address] (and optionally [serviceUuid],
+     * such as `LinkProfile.BtSpp.SPP_UUID`).
+     */
+    fun buildClassicDeviceFilter(address: String? = null, namePattern: Regex? = null, serviceUuid: UUID? = null): BluetoothDeviceFilter =
+        BluetoothDeviceFilter.Builder().apply {
+            if (!address.isNullOrBlank()) setAddress(address.uppercase(Locale.ROOT))
+            if (namePattern != null) setNamePattern(java.util.regex.Pattern.compile(namePattern.pattern))
+            if (serviceUuid != null) addServiceUuid(ParcelUuid(serviceUuid), null)
+        }.build()
+
+    /**
+     * Requests a CompanionDeviceManager association for a Classic Bluetooth SPP device using
+     * [BluetoothDeviceFilter]. Uses the same API 31-32 / 33-35 / 36+ flow as BLE [associate].
+     */
+    fun associateClassic(
+        context: Context,
+        address: String,
+        name: String,
+        serviceUuid: UUID? = app.fieldtick.detector.LinkProfile.BtSpp.SPP_UUID,
+        onPending: (IntentSender) -> Unit,
+        onDone: (Boolean) -> Unit,
+    ) {
+        val m = cdm(context) ?: return onDone(false)
+        if (isAssociated(context, address)) {
+            startObserving(context, address)
+            return onDone(true)
+        }
+        try {
+            val filter = buildClassicDeviceFilter(address = address, serviceUuid = serviceUuid)
+            val request = AssociationRequest.Builder()
+                .addDeviceFilter(filter)
+                .setSingleDevice(true)
+                .apply { if (Build.VERSION.SDK_INT >= 33) setDisplayName(name) }
+                .build()
+            submitAssociation(context, m, address, request, onPending, onDone)
+        } catch (e: Exception) {
+            Log.w(TAG, "CDM classic associate failed", e)
+            onDone(false)
+        }
+    }
+
+    /**
      * Requests an association with [address]. [onPending] receives the system confirmation dialog to launch
      * (an IntentSender for `ActivityResultContracts.StartIntentSenderForResult`); [onDone] gets true when
      * associated (now or after the dialog — call [onDialogResult]), false on failure/unsupported.
@@ -81,28 +126,39 @@ object DetectorCompanion {
                 .setSingleDevice(true)
                 .apply { if (Build.VERSION.SDK_INT >= 33) setDisplayName(name) }
                 .build()
-            val cb = object : CompanionDeviceManager.Callback() {
-                @Deprecated("API 31-32 path")
-                override fun onDeviceFound(intentSender: IntentSender) = onPending(intentSender)
-                override fun onAssociationPending(intentSender: IntentSender) = onPending(intentSender)
-                override fun onAssociationCreated(associationInfo: AssociationInfo) {
-                    startObserving(context, address)
-                    onDone(true)
-                }
-                override fun onFailure(error: CharSequence?) {
-                    Log.w(TAG, "CDM association failed: $error")
-                    onDone(false)
-                }
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                m.associate(request, context.mainExecutor, cb)
-            } else {
-                @Suppress("DEPRECATION")
-                m.associate(request, cb, null)
-            }
+            submitAssociation(context, m, address, request, onPending, onDone)
         } catch (e: Exception) {
             Log.w(TAG, "CDM associate failed", e)
             onDone(false)
+        }
+    }
+
+    private fun submitAssociation(
+        context: Context,
+        m: CompanionDeviceManager,
+        address: String,
+        request: AssociationRequest,
+        onPending: (IntentSender) -> Unit,
+        onDone: (Boolean) -> Unit,
+    ) {
+        val cb = object : CompanionDeviceManager.Callback() {
+            @Deprecated("API 31-32 path")
+            override fun onDeviceFound(intentSender: IntentSender) = onPending(intentSender)
+            override fun onAssociationPending(intentSender: IntentSender) = onPending(intentSender)
+            override fun onAssociationCreated(associationInfo: AssociationInfo) {
+                startObserving(context, address)
+                onDone(true)
+            }
+            override fun onFailure(error: CharSequence?) {
+                Log.w(TAG, "CDM association failed: $error")
+                onDone(false)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            m.associate(request, context.mainExecutor, cb)
+        } else {
+            @Suppress("DEPRECATION")
+            m.associate(request, cb, null)
         }
     }
 

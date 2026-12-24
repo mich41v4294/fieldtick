@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lg_title">Text-line Geiger</string>
+    <string name="lg_subtitle">Serial, Bluetooth SPP, and BLE UART</string>
+    <string name="lg_no_autoclaim_title">Manual selection only</string>
+    <string name="lg_no_autoclaim_body">Unknown serial, SPP, or BLE UART devices are never claimed automatically. Pick a preset or regex and test a sample line below.</string>
+    <string name="lg_no_spp_devices">No paired Classic Bluetooth devices. Pair a detector in Android Bluetooth settings first.</string>
+
+    <string name="lg_profile_header">Profile</string>
+    <string name="lg_name_label">Display name</string>
+
+    <string name="lg_preset_header">Line format</string>
+    <string name="lg_preset_footer">Choose a built-in format or define a custom regular expression with named groups: cps, cpm, usvh, vbat.</string>
+    <string name="lg_preset_mightyohm" translatable="false">MightyOhm</string>
+    <string name="lg_preset_curiebt" translatable="false">CurieBT / Rad Pro</string>
+    <string name="lg_preset_bare_cpm">Bare CPM / GK-B5</string>
+    <string name="lg_preset_bgeigie" translatable="false">bGeigie ($BNRDD)</string>
+    <string name="lg_preset_pocket" translatable="false">Pocket Geiger</string>
+    <string name="lg_preset_custom">Custom regex</string>
+
+    <string name="lg_regex_label">Custom regex</string>
+    <string name="lg_regex_hint">Named groups: (?&lt;cps&gt;…), (?&lt;cpm&gt;…), (?&lt;usvh&gt;…), (?&lt;vbat&gt;…)</string>
+
+    <string name="lg_tester_title">Live sample tester</string>
+    <string name="lg_tester_reset_sample">Use sample</string>
+    <string name="lg_tester_input_label">Sample line</string>
+    <string name="lg_tester_ok">Matched</string>
+    <string name="lg_tester_ignored">Ignored: %1$s</string>
+    <string name="lg_tester_error">Error: %1$s</string>
+    <string name="lg_chip_cps" translatable="false">%1$s\u00A0cps</string>
+    <string name="lg_chip_cpm" translatable="false">%1$s\u00A0cpm</string>
+    <string name="lg_chip_usvh" translatable="false">%1$s\u00A0µSv/h</string>
+    <string name="lg_chip_usvh_est">≈\u00A0%1$s\u00A0µSv/h</string>
+    <string name="lg_chip_vbat" translatable="false">%1$s\u00A0V</string>
+
+    <string name="lg_tube_header">Tube conversion</string>
+    <string name="lg_tube_footer">Used to estimate dose rate when the line reports only CPS or CPM. Cs-137 equivalent.</string>
+    <string name="lg_tube_custom">Custom</string>
+    <string name="lg_tube_factor_title">Conversion factor</string>
+    <string name="lg_tube_factor_value" translatable="false">%1$s\u00A0cpm/µSv/h</string>
+    <string name="lg_tube_factor_summary">CPM per µSv/h (Cs-137)</string>
+    <string name="lg_tube_selected_factor">Factor: %1$s\u00A0cpm/µSv/h</string>
+
+    <string name="lg_link_header">Link options</string>
+    <string name="lg_link_footer">Init and poll commands support \\r, \\n, and \\t escapes. Leave blank for push-only devices.</string>
+    <string name="lg_baud_title">Serial baud rate</string>
+    <string name="lg_baud_value" translatable="false">%1$d\u00A0Bd</string>
+    <string name="lg_init_cmd_label">Init command (optional)</string>
+    <string name="lg_poll_cmd_label">Poll command (optional)</string>
+    <string name="lg_cmd_placeholder">e.g. GETVER\\r\\n</string>
+    <string name="lg_poll_cmd_placeholder">e.g. S\\n</string>
+    <string name="lg_poll_interval_title">Poll interval</string>
+    <string name="lg_poll_interval_value" translatable="false">%1$d\u00A0ms</string>
+
+    <string name="lg_transports_header">Supported transports</string>
+    <string name="lg_transport_spp">Classic Bluetooth SPP (RFCOMM, secure with insecure fallback)</string>
+    <string name="lg_transport_usb">USB OTG serial (manual selection)</string>
+    <string name="lg_transport_ble">BLE Nordic UART (6E400001) and HM-10 (FFE0/FFE1)</string>
+
+    <string name="lg_save">Save profile</string>
+    <string name="lg_export_json">Export JSON</string>
+    <string name="lg_import_json">Import JSON</string>
+    <string name="lg_saved_header">Saved profiles</string>
+    <string name="lg_saved_summary">%1$s · %2$s</string>
+    <string name="lg_delete_cd">Delete %1$s</string>
+
+    <string name="lg_err_positive_number">Enter a positive number</string>
+    <string name="lg_err_poll_interval">Minimum poll interval is 200\u00A0ms</string>
+</resources>

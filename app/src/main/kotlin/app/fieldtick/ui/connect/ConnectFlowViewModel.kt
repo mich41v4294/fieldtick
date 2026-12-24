@@ -6,7 +6,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
+import app.fieldtick.ble.BondedSppDevice
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.ble.SppDiscovery
+import app.fieldtick.detector.linegeiger.LineGeigerConfigRepository
+import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.LinkState
@@ -17,9 +21,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the "Connect a detector" sheet shows. */
 data class ConnectUiState(
@@ -73,22 +80,39 @@ class ConnectFlowViewModel(
     text: TextResolver,
     /** Built-in simulators (driver id → label). */
     private val driverSimulators: List<Pair<String, String>> = emptyList(),
+    private val sppDeviceSource: () -> List<BondedSppDevice> = { emptyList() },
+    private val lineGeigerConfigRepository: LineGeigerConfigRepository? = null,
     scanSource: () -> Flow<FoundDevice> = commands::scan,
 ) : ViewModel() {
     val scan = ScanController(scanSource, viewModelScope, describeError = { scanErrorText(text, it) })
     private val saved = MutableStateFlow<Target?>(null)
     private val searched = MutableStateFlow(false)
+    private val _sppDevices = MutableStateFlow<List<BondedSppDevice>>(emptyList())
+    private val _lineGeigerProfiles = MutableStateFlow<List<SavedLineGeigerConfig>>(emptyList())
+
+    val sppDevices: StateFlow<List<BondedSppDevice>> = _sppDevices.asStateFlow()
+    val lineGeigerProfiles: StateFlow<List<SavedLineGeigerConfig>> = _lineGeigerProfiles.asStateFlow()
 
     val state: StateFlow<ConnectUiState> = combine(survey, saved, scan.state, prefs, searched) { s, sv, sc, p, se ->
         mapConnectUiState(s, sv, sc, p, se, driverSimulators)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectUiState())
+
+    init {
+        lineGeigerConfigRepository?.let { repository ->
+            viewModelScope.launch { repository.observeAll().collect { _lineGeigerProfiles.value = it } }
+        }
+    }
 
     /** The sheet opened: reload the remembered detector. */
     fun onOpen() {
         searched.value = false
         scan.setConnecting(null)
         scan.clearError()
-        viewModelScope.launch { saved.value = memory.savedTarget() }
+        viewModelScope.launch {
+            saved.value = memory.savedTarget()
+            _sppDevices.value = withContext(Dispatchers.IO) { sppDeviceSource() }
+            lineGeigerConfigRepository?.let { _lineGeigerProfiles.value = it.list() }
+        }
     }
 
     fun onClose() {
@@ -107,6 +131,18 @@ class ConnectFlowViewModel(
         scan.stop()
         scan.setConnecting(address)
         return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: Target.DEFAULT_DRIVER)
+    }
+
+    fun prepareSppConnect(device: BondedSppDevice, profile: SavedLineGeigerConfig? = null): Target.Spp {
+        scan.stop()
+        scan.setConnecting(device.address)
+        return Target.Spp(
+            address = device.address,
+            name = device.name ?: device.address,
+            configId = profile?.id,
+            configJson = profile?.config?.encodeConfigJson(),
+            configDisplayName = profile?.displayName,
+        )
     }
 
     fun cancelConnect() = scan.setConnecting(null)
@@ -129,6 +165,8 @@ class ConnectFlowViewModel(
                 ConnectFlowViewModel(
                     g.state, g.commands, g.uiPrefs.prefs, AppDetectorMemory(app), TextResolver.of(app.resources),
                     driverSimulators = g.drivers.simulators.map { it.id to it.displayName },
+                    sppDeviceSource = { SppDiscovery.bondedDevices(app) },
+                    lineGeigerConfigRepository = LineGeigerConfigRepository(g.data.detectorConfigs),
                 )
             }
         }

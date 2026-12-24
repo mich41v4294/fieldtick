@@ -2,6 +2,10 @@
 
 package app.fieldtick.ui.connect
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,12 +68,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.ble.BondedSppDevice
+import app.fieldtick.detector.linegeiger.GeigerTube
+import app.fieldtick.detector.linegeiger.LineGeigerPreset
+import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
+import app.fieldtick.linegeiger.ui.LineGeigerConfigActions
+import app.fieldtick.linegeiger.ui.LineGeigerConfigScreen
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.Target
 import app.fieldtick.session.isSimulated
 import app.fieldtick.settings.FoundDetector
 import app.fieldtick.settings.components.ShapeIcon
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * "Connect a detector" flow shared by the Live screen's Connect button (and anything else):
@@ -97,6 +110,11 @@ fun ConnectFlowHost(flow: ConnectFlow) {
     val context = LocalContext.current
     val vm: ConnectFlowViewModel = viewModel(factory = ConnectFlowViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
+    val lineGeigerVm: LineGeigerConfigViewModel = viewModel(factory = LineGeigerConfigViewModel.factory(context.app))
+    val lineGeigerState by lineGeigerVm.state.collectAsStateWithLifecycle()
+    val sppDevices by vm.sppDevices.collectAsStateWithLifecycle()
+    val lineGeigerProfiles by vm.lineGeigerProfiles.collectAsStateWithLifecycle()
+    var showLineGeigerConfig by rememberSaveable { mutableStateOf(false) }
     var gateMessage by remember { mutableStateOf<GateMessage?>(null) }
     var granted by remember { mutableStateOf(SurveyPermissions.bluetoothGranted(context)) }
     val gate = rememberBluetoothGate { msg ->
@@ -109,6 +127,7 @@ fun ConnectFlowHost(flow: ConnectFlow) {
     val scope = rememberCoroutineScope()
 
     fun dismiss() {
+        showLineGeigerConfig = false
         vm.onClose()
         scope.launch { sheetState.hide() }.invokeOnCompletion { flow.close() }
     }
@@ -136,27 +155,87 @@ fun ConnectFlowHost(flow: ConnectFlow) {
         onPauseOrDispose { }
     }
 
+    val importLineGeiger = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val json = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                }.getOrNull().orEmpty()
+            }
+            lineGeigerVm.importJson(json)
+        }
+    }
+    LaunchedEffect(lineGeigerVm) {
+        lineGeigerVm.exportRequests.collect { json ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_TEXT, json)
+                putExtra(Intent.EXTRA_SUBJECT, "FieldTick detector config")
+            }
+            context.startActivitySafely(Intent.createChooser(send, null))
+        }
+    }
+    LaunchedEffect(lineGeigerVm) {
+        lineGeigerVm.messages.collect { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    }
+
     ModalBottomSheet(
-        onDismissRequest = { vm.onClose(); flow.close() },
+        onDismissRequest = { showLineGeigerConfig = false; vm.onClose(); flow.close() },
         sheetState = sheetState,
         modifier = Modifier.semantics { testTag = "connect_sheet" },
     ) {
-        ConnectSheetContent(
-            state = state,
-            bluetoothGranted = granted,
-            gateMessage = gateMessage,
-            onAllow = { search() },
-            onOpenSettings = { SurveyPermissions.openAppSettings(context) },
-            onSearch = { search() },
-            onStop = vm::stopScan,
-            onReconnect = { t -> gate.run(requireAdapter = !t.isSimulated) { connected(t) } },
-            onPick = { d ->
-                val t = vm.prepareConnect(d.address)
-                gate.run { linker.associateThenConnect(t) { connected(it) } }
-            },
-            onSimulator = { id -> gate.run(requireAdapter = false) { connected(Target.simulatorFor(id)) } },
-            onDone = { dismiss() },
-        )
+        if (showLineGeigerConfig) {
+            val actions = object : LineGeigerConfigActions {
+                override fun back() { showLineGeigerConfig = false }
+                override fun setDisplayName(value: String) = lineGeigerVm.setDisplayName(value)
+                override fun selectPreset(preset: LineGeigerPreset) = lineGeigerVm.selectPreset(preset)
+                override fun setCustomRegex(value: String) = lineGeigerVm.setCustomRegex(value)
+                override fun selectTube(tube: GeigerTube) = lineGeigerVm.selectTube(tube)
+                override fun setCustomCpmPerMicroSvH(value: Double) = lineGeigerVm.setCustomCpmPerMicroSvH(value)
+                override fun setBaudRate(value: Int) = lineGeigerVm.setBaudRate(value)
+                override fun setInitCommand(value: String) = lineGeigerVm.setInitCommand(value)
+                override fun setPollCommand(value: String) = lineGeigerVm.setPollCommand(value)
+                override fun setPollIntervalMs(value: Long) = lineGeigerVm.setPollIntervalMs(value)
+                override fun setSampleLine(value: String) = lineGeigerVm.setSampleLine(value)
+                override fun usePresetSample() = lineGeigerVm.usePresetSample()
+                override fun save() = lineGeigerVm.save()
+                override fun loadSaved(entry: SavedLineGeigerConfig) = lineGeigerVm.loadSaved(entry)
+                override fun deleteSaved(id: String) = lineGeigerVm.deleteSaved(id)
+                override fun exportJson() = lineGeigerVm.exportJson()
+                override fun importJson() {
+                    importLineGeiger.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }
+            }
+            LineGeigerConfigScreen(state = lineGeigerState, actions = actions)
+        } else {
+            ConnectSheetContent(
+                state = state,
+                bluetoothGranted = granted,
+                gateMessage = gateMessage,
+                onAllow = { search() },
+                onOpenSettings = { SurveyPermissions.openAppSettings(context) },
+                onSearch = { search() },
+                onStop = vm::stopScan,
+                onReconnect = { t -> gate.run(requireAdapter = !t.isSimulated) { connected(t) } },
+                onPick = { d ->
+                    val t = vm.prepareConnect(d.address)
+                    gate.run { linker.associateThenConnect(t) { connected(it) } }
+                },
+                onSimulator = { id -> gate.run(requireAdapter = false) { connected(Target.simulatorFor(id)) } },
+                onDone = { dismiss() },
+                onOpenLineGeiger = {
+                    vm.stopScan()
+                    showLineGeigerConfig = true
+                },
+                sppDevices = sppDevices,
+                lineGeigerProfiles = lineGeigerProfiles,
+                onPickSpp = { device, profile ->
+                    val t = vm.prepareSppConnect(device, profile)
+                    gate.run { linker.associateClassicThenConnect(t) { connected(it) } }
+                },
+            )
+        }
     }
 }
 
@@ -174,6 +253,10 @@ internal fun ConnectSheetContent(
     /** Starts the simulator of the given driver id ("simulator" = the RadiaCode demo). */
     onSimulator: (String) -> Unit,
     onDone: () -> Unit,
+    onOpenLineGeiger: () -> Unit = {},
+    sppDevices: List<BondedSppDevice> = emptyList(),
+    lineGeigerProfiles: List<SavedLineGeigerConfig> = emptyList(),
+    onPickSpp: (BondedSppDevice, SavedLineGeigerConfig?) -> Unit = { _, _ -> },
 ) {
     val cs = MaterialTheme.colorScheme
     val scan = state.scan
@@ -293,6 +376,51 @@ internal fun ConnectSheetContent(
                     enabled = !busy,
                     onClick = { onPick(d) },
                 )
+            }
+            Spacer(Modifier.size(12.dp))
+            Text(
+                stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            SheetRow(
+                icon = Icons.Outlined.Bluetooth,
+                title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
+                subtitle = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_subtitle),
+                trailing = {},
+                enabled = !busy,
+                onClick = onOpenLineGeiger,
+            )
+            if (sppDevices.isEmpty()) {
+                Text(
+                    stringResource(app.fieldtick.linegeiger.ui.R.string.lg_no_spp_devices),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            sppDevices.forEach { device ->
+                val defaultProfile = lineGeigerProfiles.firstOrNull()
+                SheetRow(
+                    icon = Icons.Outlined.Bluetooth,
+                    title = device.name ?: device.address,
+                    subtitle = listOfNotNull(device.address, defaultProfile?.displayName).joinToString(" · "),
+                    trailing = {
+                        if (scan.connectingAddress == device.address) LoadingIndicator(Modifier.size(32.dp))
+                    },
+                    enabled = !busy,
+                    onClick = { onPickSpp(device, defaultProfile) },
+                )
+                if (lineGeigerProfiles.size > 1) {
+                    lineGeigerProfiles.forEach { profile ->
+                        SheetRow(
+                            icon = Icons.Outlined.Bluetooth,
+                            title = profile.displayName,
+                            subtitle = listOfNotNull(device.name, device.address).joinToString(" · "),
+                            trailing = {},
+                            enabled = !busy,
+                            onClick = { onPickSpp(device, profile) },
+                        )
+                    }
+                }
             }
             if (state.showSimulator) {
                 val current = state.isCurrent(Target.Simulator)

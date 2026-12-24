@@ -17,6 +17,7 @@ import androidx.annotation.VisibleForTesting
 import app.fieldtick.backup.BackupPrefsStore
 import app.fieldtick.backup.FolderBackupWorker
 import app.fieldtick.drive.DriveBackupManager
+import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import kotlinx.coroutines.Dispatchers
 import app.fieldtick.session.Target
 import app.fieldtick.ui.records.SharedRecordsPrefs
@@ -182,8 +183,20 @@ class FieldTickApp : Application() {
             )
         }
         val addr = p.getString("address", null) ?: return null
+        val name = p.getString("name", addr) ?: addr
+        val driver = p.getString("driver", null)
+        if (p.getBoolean("spp", false)) {
+            return Target.Spp(
+                address = addr,
+                name = name,
+                driverId = driver ?: LineGeigerDriver.ID,
+                configId = p.getString("configId", null),
+                configJson = p.getString("configJson", null),
+                configDisplayName = p.getString("configDisplayName", null),
+            )
+        }
         // "driver" missing = RadiaCode (targets remembered before the driver layer).
-        return Target.Ble(addr, p.getString("name", addr) ?: addr, p.getString("driver", null) ?: Target.DEFAULT_DRIVER)
+        return Target.Ble(addr, name, driver ?: Target.DEFAULT_DRIVER)
     }
 
     /** False after "Release detector": don't grab the detector again just because the app opened. */
@@ -194,12 +207,44 @@ class FieldTickApp : Application() {
     fun saveTarget(t: Target) {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit().apply {
             when (t) {
-                is Target.Ble -> putBoolean("sim", false).putString("kind", "ble").putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
-                is Target.Usb -> putBoolean("sim", false).putString("kind", "usb").putString("usbDeviceId", t.deviceId).putInt("usbVid", t.vendorId).putInt("usbPid", t.productId).putString("name", t.name).putString("driver", t.driverId)
+                is Target.Ble -> putBoolean("sim", false)
+                    .putString("kind", "ble")
+                    .putBoolean("spp", false)
+                    .putString("address", t.address)
+                    .putString("name", t.name)
+                    .putString("driver", t.driverId)
+                    .remove("configId")
+                    .remove("configJson")
+                    .remove("configDisplayName")
+                is Target.Usb -> putBoolean("sim", false)
+                    .putString("kind", "usb")
+                    .putBoolean("spp", false)
+                    .putString("usbDeviceId", t.deviceId)
+                    .putInt("usbVid", t.vendorId)
+                    .putInt("usbPid", t.productId)
+                    .putString("name", t.name)
+                    .putString("driver", t.driverId)
+                is Target.Spp -> putBoolean("sim", false)
+                    .putString("kind", "ble")
+                    .putBoolean("spp", true)
+                    .putString("address", t.address)
+                    .putString("name", t.name)
+                    .putString("driver", t.driverId)
+                    .putString("configId", t.configId)
+                    .putString("configJson", t.configJson)
+                    .putString("configDisplayName", t.configDisplayName)
                 Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId)
             }
         }.apply()
-        if (t is Target.Ble) graph.appScope.launch { runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) } }
+        when (t) {
+            is Target.Ble -> graph.appScope.launch {
+                runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
+            }
+            is Target.Spp -> graph.appScope.launch {
+                runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
+            }
+            else -> Unit
+        }
     }
 
     /**
@@ -210,7 +255,8 @@ class FieldTickApp : Application() {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit()
             .remove("address").remove("name").remove("driver")
             .remove("kind").remove("usbDeviceId").remove("usbVid").remove("usbPid").remove("simDriver")
-            .putBoolean("sim", false).putBoolean("autoResume", false)
+            .remove("configId").remove("configJson").remove("configDisplayName")
+            .putBoolean("sim", false).putBoolean("spp", false).putBoolean("autoResume", false)
             .commit()
     }
 

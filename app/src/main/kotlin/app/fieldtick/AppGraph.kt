@@ -10,6 +10,7 @@ import app.fieldtick.detector.atom.AtomDriver
 import app.fieldtick.detector.bgeigie.BGeigieDriver
 import app.fieldtick.detector.gqgmc.GqGmcDriver
 import app.fieldtick.detector.kc761.Kc761Driver
+import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.multigeiger.MultiGeigerDriver
 import app.fieldtick.detector.radiacode.RadiacodeDriver
 import app.fieldtick.detector.radpro.RadProDriver
@@ -185,7 +186,7 @@ open class AppGraph(private val app: FieldTickApp) {
         val DRIVERS: () -> List<app.fieldtick.detector.DetectorDriver> = {
             listOf(
                 RadiacodeDriver(), RaysidDriver(), AtomDriver(), BGeigieDriver(), MultiGeigerDriver(), Kc761Driver(),
-                RadProDriver(), GqGmcDriver(),
+                RadProDriver(), GqGmcDriver(), LineGeigerDriver(),
                 ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
             )
         }

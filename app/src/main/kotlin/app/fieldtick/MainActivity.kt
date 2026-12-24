@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.engine.AudioProblem
 import app.fieldtick.service.RadiacodeService
+import app.fieldtick.session.Target
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
 import app.fieldtick.ui.shell.ShellViewModel
@@ -71,13 +75,24 @@ class MainActivity : ComponentActivity() {
         if (intent.action == RadiacodeService.ACTION_ENABLE_AUDIO || intent.getStringExtra(EXTRA_OPEN) == OPEN_LIVE) {
             requests.trySend(AppRequest.OpenLive)
         }
+        if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+            }
+            app.graph.usbMonitor.onDeviceAttached(device)
+            requests.trySend(AppRequest.OpenLive)
+        }
     }
 
     /** Cold start: reconnect to the remembered detector (not after "Release detector"), reading prefs off the main thread. */
     private fun resumeRememberedDetector() {
-        if (!granted(Manifest.permission.BLUETOOTH_CONNECT) || !granted(Manifest.permission.BLUETOOTH_SCAN)) return
         lifecycleScope.launch {
             val target = withContext(Dispatchers.IO) { if (app.autoResume) app.savedTarget() else null } ?: return@launch
+            // USB needs only its per-device permission; keep the existing Bluetooth gate for every other target.
+            if (target !is Target.Usb && (!granted(Manifest.permission.BLUETOOTH_CONNECT) || !granted(Manifest.permission.BLUETOOTH_SCAN))) return@launch
             if (app.graph.state.value.isRunning) return@launch
             runCatching { app.graph.commands.start(target) }
                 .onFailure { app.graph.session.log("auto-resume failed: ${it.message}") }

@@ -10,6 +10,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.mik3y") }
+        }
     }
 }
 
@@ -26,6 +29,8 @@ include(":core:detector-atom")
 include(":core:detector-kc761")
 include(":core:detector-bgeigie")
 include(":core:detector-multigeiger")
+include(":core:detector-radpro")
+include(":core:detector-gqgmc")
 include(":core:signal")
 include(":core:alarms")
 include(":core:export")

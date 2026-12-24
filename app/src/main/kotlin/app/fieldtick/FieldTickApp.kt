@@ -55,7 +55,10 @@ class FieldTickApp : Application() {
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
             runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
-            runCatching { graph.engine }.onFailure { Log.e(TAG, "engine init failed", it) }
+            runCatching {
+                graph.engine
+                graph.usbMonitor.start()
+            }.onFailure { Log.e(TAG, "engine init failed", it) }
             // A hand-off to the vendor app that was pending when the process died.
             runCatching { graph.handOff.load() }.onFailure { Log.w(TAG, "hand-off state", it) }
             // Backup bookkeeping: start the "never backed up" reminder clock once.
@@ -165,6 +168,17 @@ class FieldTickApp : Application() {
         val p = getSharedPreferences("device", Context.MODE_PRIVATE)
         // "simDriver": which simulator (missing = the RadiaCode one, as stored before the driver layer).
         if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
+        if (p.getString("kind", "ble") == "usb") {
+            val deviceId = p.getString("usbDeviceId", null) ?: return null
+            val driver = p.getString("driver", null) ?: Target.DEFAULT_DRIVER
+            return Target.Usb(
+                deviceId = deviceId,
+                name = p.getString("name", deviceId) ?: deviceId,
+                vendorId = p.getInt("usbVid", 0),
+                productId = p.getInt("usbPid", 0),
+                driverId = driver,
+            )
+        }
         val addr = p.getString("address", null) ?: return null
         // "driver" missing = RadiaCode (targets remembered before the driver layer).
         return Target.Ble(addr, p.getString("name", addr) ?: addr, p.getString("driver", null) ?: Target.DEFAULT_DRIVER)
@@ -178,7 +192,8 @@ class FieldTickApp : Application() {
     fun saveTarget(t: Target) {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit().apply {
             when (t) {
-                is Target.Ble -> putBoolean("sim", false).putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
+                is Target.Ble -> putBoolean("sim", false).putString("kind", "ble").putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
+                is Target.Usb -> putBoolean("sim", false).putString("kind", "usb").putString("usbDeviceId", t.deviceId).putInt("usbVid", t.vendorId).putInt("usbPid", t.productId).putString("name", t.name).putString("driver", t.driverId)
                 Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId)
             }
         }.apply()
@@ -191,7 +206,9 @@ class FieldTickApp : Application() {
      */
     fun forgetTarget() {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit()
-            .remove("address").remove("name").remove("driver").putBoolean("sim", false).putBoolean("autoResume", false)
+            .remove("address").remove("name").remove("driver")
+            .remove("kind").remove("usbDeviceId").remove("usbVid").remove("usbPid").remove("simDriver")
+            .putBoolean("sim", false).putBoolean("autoResume", false)
             .commit()
     }
 

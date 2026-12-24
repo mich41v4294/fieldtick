@@ -21,4 +21,8 @@
     <string name="ft_dev_restore_managed_note">Nastavuje FieldTick podle svých prahů, neobnovuje se</string>
     <string name="ft_dev_register_written">Registr zapsán a ověřen</string>
     <string name="ft_dev_register_not_kept">Registr zapsán, ale detektor hodnotu nepodržel</string>
+    <string name="ft_dev_usb_unlock_required">Odemkněte telefon pro opětovné připojení USB</string>
+    <string name="ft_dev_usb_detached">USB detektor je odpojený — znovu připojte kabel</string>
+    <string name="ft_dev_usb_permission_denied">Oprávnění k USB bylo zamítnuto</string>
+    <string name="ft_dev_usb_battery_drain_note">USB detektory odebírají energii z telefonu a mohou z něj nabíjet svou baterii, takže se telefon vybíjí rychleji.</string>
 </resources>

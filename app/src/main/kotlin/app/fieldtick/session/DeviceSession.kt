@@ -4,7 +4,13 @@ import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.usb.OpenableTransport
+import app.fieldtick.usb.UsbBulkTransport
+import app.fieldtick.usb.UsbDeviceMonitor
+import app.fieldtick.usb.UsbProbeTables
+import app.fieldtick.usb.UsbSerialTransport
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorClock
@@ -66,6 +72,15 @@ sealed interface Target {
     /** A real detector over Bluetooth LE. Missing driver ids (targets remembered before the driver layer) mean RadiaCode. */
     data class Ble(val address: String, val name: String, override val driverId: String = DEFAULT_DRIVER) : Target
 
+    /** A real detector connected over USB OTG (serial or raw vendor bulk). */
+    data class Usb(
+        val deviceId: String,
+        val name: String,
+        val vendorId: Int,
+        val productId: Int,
+        override val driverId: String,
+    ) : Target
+
     /** The built-in simulated RadiaCode (demo mode). */
     data object Simulator : Target {
         override val driverId: String get() = SIMULATOR_DRIVER
@@ -84,7 +99,7 @@ sealed interface Target {
 }
 
 /** True for any simulated target. */
-val Target.isSimulated: Boolean get() = this !is Target.Ble
+val Target.isSimulated: Boolean get() = this is Target.Simulator || this is Target.DriverSimulator
 
 /** Link + device telemetry of the current connection target. Readings flow through [DeviceUpdate]s. */
 data class SessionState(
@@ -163,6 +178,7 @@ sealed interface LinkReconnectPolicy {
 /** Maps a [Target] and its active [LinkProfile] to the appropriate [LinkReconnectPolicy]. */
 fun reconnectPolicyFor(target: Target, link: LinkProfile?): LinkReconnectPolicy = when {
     target.isSimulated -> LinkReconnectPolicy.Simulator()
+    target is Target.Usb -> LinkReconnectPolicy.UsbAttachWait
     link is LinkProfile.UsbSerial || link is LinkProfile.UsbBulk -> LinkReconnectPolicy.UsbAttachWait
     link is LinkProfile.BtSpp -> LinkReconnectPolicy.SppBackoff()
     link is LinkProfile.Tcp || link is LinkProfile.HttpPoll -> LinkReconnectPolicy.LanPauseOnLoss()
@@ -249,6 +265,10 @@ class DeviceSession(
     private val drivers: DriverRegistry,
     /** Link to a simulated device (tests inject a controllable one); default: the driver's own loopback. */
     private val simulatorTransport: ((SimulatedDetectorDriver) -> DetectorTransport)? = null,
+    /** Optional USB device monitor for permission requests and attach/detach checks. */
+    private val usbMonitor: UsbDeviceMonitor? = null,
+    /** Optional factory for USB transports (tests inject loopback transports). */
+    private val usbTransportFactory: ((Target.Usb, app.fieldtick.detector.DetectorDriver) -> DetectorTransport)? = null,
     /**
      * Folder of the raw captures (decoder fixtures); returning null disables them. Resolved lazily, first on the
      * IO dispatcher: `getExternalFilesDir` does disk I/O, and the session may be built on the main thread.
@@ -505,7 +525,7 @@ class DeviceSession(
         withTimeoutOrNull(ms) { wake.receive() }
     }
 
-    private fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): Pair<DetectorTransport, GattTransport?> =
+    private suspend fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): Pair<DetectorTransport, GattTransport?> =
         when (target) {
             is Target.Simulator, is Target.DriverSimulator -> {
                 val sim = driver as? SimulatedDetectorDriver ?: throw DetectorStateException("${driver.id} has no simulator")
@@ -527,6 +547,53 @@ class DeviceSession(
                 log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
                 val g = GattTransport(context, adapter.getRemoteDevice(target.address), bleProfile, target.name) { log(it) }
                 g to g
+            }
+            is Target.Usb -> {
+                usbTransportFactory?.let { return@transportFor it(target, driver) to null }
+                val usbManager = context.getSystemService(UsbManager::class.java)
+                    ?: throw UsbDetachedException("USB host not available on this device")
+                val monitor = usbMonitor
+                val device = monitor?.findDevice(target.deviceId, target.vendorId, target.productId)
+                    ?: usbManager.deviceList.values.firstOrNull {
+                        it.deviceName == target.deviceId || (it.vendorId == target.vendorId && it.productId == target.productId)
+                    }
+                    ?: if (UsbProbeTables.isDeviceLocked(context)) {
+                        updateIf(gen) { it.copy(usbAttached = false) }
+                        throw UsbBlockedWhileLockedException("Unlock phone to reconnect USB")
+                    } else {
+                        updateIf(gen) { it.copy(usbAttached = false) }
+                        throw UsbDetachedException("USB device not attached")
+                    }
+                if (UsbProbeTables.isDeviceLocked(context) && !usbManager.hasPermission(device)) {
+                    updateIf(gen) { it.copy(usbAttached = false) }
+                    throw UsbBlockedWhileLockedException("Unlock phone to reconnect USB")
+                }
+                if (!usbManager.hasPermission(device)) {
+                    val granted = monitor?.requestPermission(device) ?: false
+                    if (!granted) {
+                        if (UsbProbeTables.isDeviceLocked(context)) {
+                            throw UsbBlockedWhileLockedException("Unlock phone to reconnect USB")
+                        }
+                        throw UsbPermissionDeniedException("USB permission denied for ${target.name}")
+                    }
+                }
+                updateIf(gen) { it.copy(usbAttached = true) }
+                val bulkProfile = driver.links.filterIsInstance<LinkProfile.UsbBulk>().firstOrNull { profile ->
+                    profile.ids.any { UsbProbeTables.matchesVendorBulk(device, it) }
+                }
+                val serialProfile = driver.links.filterIsInstance<LinkProfile.UsbSerial>().firstOrNull()
+                val transport: DetectorTransport = when {
+                    bulkProfile != null -> {
+                        log("connecting USB bulk to ${target.name} (${"%04X:%04X".format(device.vendorId, device.productId)}, ${driver.displayName}), attempt $attempt")
+                        UsbBulkTransport(context, usbManager, device, bulkProfile, scope) { log(it) }
+                    }
+                    serialProfile != null -> {
+                        log("connecting USB serial to ${target.name} (${"%04X:%04X".format(device.vendorId, device.productId)}, ${driver.displayName}), attempt $attempt")
+                        UsbSerialTransport(context, usbManager, device, serialProfile, scope) { log(it) }
+                    }
+                    else -> throw DetectorStateException("${driver.id} has no matching USB link profile")
+                }
+                transport to null
             }
         }
 
@@ -568,6 +635,7 @@ class DeviceSession(
         while (currentCoroutineContext().isActive) {
             attempt++
             var gatt: GattTransport? = null
+            var openable: OpenableTransport? = null
             var c: DetectorConnection? = null
             var handshakeDone = false
             var unsupportedFirmware = false
@@ -576,6 +644,7 @@ class DeviceSession(
             var terminalEvent: TransportEvent? = null
             var activeLink: LinkProfile? = null
             val useAuto = target is Target.Ble && directFailures >= DIRECT_FAILURES_BEFORE_AUTOCONNECT
+            activePolicy = reconnectPolicyFor(target, null)
             try {
                 updateIf(gen) {
                     it.copy(
@@ -586,6 +655,7 @@ class DeviceSession(
                 val driver = drivers.byId(target.driverId) ?: throw DetectorStateException("unknown detector driver '${target.driverId}'")
                 val (rawTransport, g) = transportFor(target, driver, useAuto, attempt, gen)
                 gatt = g
+                openable = rawTransport as? OpenableTransport
                 activeLink = rawTransport.link
                 activePolicy = reconnectPolicyFor(target, activeLink)
                 val transport = ObservingTransport(rawTransport) { ev ->
@@ -610,6 +680,8 @@ class DeviceSession(
                         if (e !is CancellationException && e !is MtuTooSmallException) directFailures = if (useAuto) 0 else directFailures + 1
                         throw e
                     }
+                } else if (openable != null) {
+                    openable.open()
                 }
                 val hs = conn.handshake()
                 handshakeDone = true
@@ -662,6 +734,9 @@ class DeviceSession(
                         is TransportEvent.Detached -> LinkProblem.Detached(ev.reason)
                         else -> when {
                             e is MtuTooSmallException -> LinkProblem.MtuTooSmall(e.profileName, e.required, e.actual)
+                            e is UsbBlockedWhileLockedException -> LinkProblem.UnlockRequired(e.message ?: "Unlock phone to reconnect USB")
+                            e is UsbPermissionDeniedException -> LinkProblem.PermissionDenied(LinkKind.USB, e.message ?: "USB permission denied")
+                            e is UsbDetachedException -> LinkProblem.Detached(e.message ?: "USB device detached")
                             activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable -> LinkProblem.NetworkUnavailable
                             else -> null
                         }
@@ -672,6 +747,7 @@ class DeviceSession(
             } finally {
                 if (connection === c) connection = null
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
+                runCatching { openable?.close() }
                 gatt?.close()
             }
             if (poweredOff) return
@@ -838,6 +914,9 @@ class DeviceSession(
     }
 
     private class BluetoothOffException : DetectorException("Bluetooth is off")
+    private class UsbBlockedWhileLockedException(message: String) : DetectorException(message)
+    private class UsbPermissionDeniedException(message: String) : DetectorException(message)
+    private class UsbDetachedException(message: String) : DetectorException(message)
 
     companion object {
         private const val TAG = "FieldTick"

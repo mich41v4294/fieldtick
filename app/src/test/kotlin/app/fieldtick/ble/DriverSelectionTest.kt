@@ -83,4 +83,21 @@ class DriverSelectionTest {
         assertThat(user.found(Advertisement("R1", "RC-110-000009", listOf(RadiacodeGatt.SERVICE)))!!.driverId).isEqualTo("radiacode")
         assertThat(user.found(Advertisement("R2", "ESP32", listOf(NordicUart.SERVICE)))).isNull()
     }
+
+    @Test fun wpfUsbSpectrometersRegisteredOnlyInDeveloperModeAndNeverAutoClaimUsb() {
+        for (id in listOf("opengamma", "shproto")) {
+            assertThat(all.byId(id)).isNotNull()
+            assertThat(all.byId(id)!!.experimental).isTrue()
+            assertThat(user.byId(id)).isNull()
+            assertThat(all.byId(id)!!.usbMatcher).isEqualTo(app.fieldtick.detector.UsbMatcher.NONE)
+        }
+        val pico = app.fieldtick.detector.DiscoveredEndpoint.Usb("p1", 0x2E8A, 0x000A, setOf(app.fieldtick.detector.UsbId.CLASS_CDC_COMM))
+        val ftdi = app.fieldtick.detector.DiscoveredEndpoint.Usb("f1", 0x0403, 0x6001, setOf(app.fieldtick.detector.UsbId.CLASS_VENDOR))
+        val ch340 = app.fieldtick.detector.DiscoveredEndpoint.Usb("c1", 0x1A86, 0x7523, setOf(app.fieldtick.detector.UsbId.CLASS_VENDOR))
+        val dfu = app.fieldtick.detector.DiscoveredEndpoint.Usb("d1", 0x0483, 0xDF11, setOf(app.fieldtick.detector.UsbId.CLASS_VENDOR))
+        assertThat(all.match(pico)).isNull()
+        assertThat(all.match(ftdi)).isNull()
+        assertThat(all.match(ch340)).isNull()
+        assertThat(all.match(dfu)).isNull()
+    }
 }

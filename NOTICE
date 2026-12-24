@@ -91,3 +91,18 @@ Facts only, no code, from repositories without a licence file or under the GPL:
 Safecast/bGeigieNanoKit and Safecast/bGeigieCast (sentence format, UUIDs, BLE segmentation; one
 README log line as a test vector) and ecocurious2/MultiGeiger (GPL-3.0; BLE Heart Rate layout and
 tube table). AtomFast sensitivity: KB Radar brochure as published by Gammaspectacular.
+
+USB spectrometer drivers (core/detector-opengamma, core/detector-shproto) are FieldTick's own
+Kotlin code. Protocol facts and framing rules were taken from:
+
+- VibeEngineering-LLC/atomspectra-esp32 — https://github.com/VibeEngineering-LLC/atomspectra-esp32
+  Copyright (c) 2026 VibeEngineering LLC. MIT License.
+  (shproto framing: 0xFF 0xFE start, 0xFD escape with bitwise NOT, 0xA5 finish, CRC16-Modbus;
+   command codes 0x01 histogram / 0x02 oscilloscope / 0x03 text / 0x04 stat; histogram chunk
+   offset + u32 LE bins; stat payload layout; NUL-terminated text commands -sta/-sto/-rst/-inf/-nos;
+   -inf response format; FTDI FT232R 0403:6001 600000 baud)
+
+Facts only, no code copied, from GPL repositories:
+OpenGammaProject/Open-Gamma-Detector (GPL-3.0; documented case-sensitive serial commands in
+software/README.md and semicolon-separated event/histogram line format). No code was taken from
+ssesselmann/impulse (GPL-3.0) or Am6er/BecqMoni (GPL-2.0).

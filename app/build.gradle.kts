@@ -74,6 +74,8 @@ dependencies {
     implementation(project(":core:detector-kc761"))
     implementation(project(":core:detector-bgeigie"))
     implementation(project(":core:detector-multigeiger"))
+    implementation(project(":core:detector-opengamma"))
+    implementation(project(":core:detector-shproto"))
     implementation(project(":feature:detectorinfo"))
     implementation(project(":core:signal"))
     implementation(project(":core:alarms"))

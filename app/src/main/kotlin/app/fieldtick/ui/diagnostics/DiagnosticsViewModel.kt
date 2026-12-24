@@ -224,9 +224,9 @@ class DiagnosticsViewModel(
     companion object {
         /** What the bundle leaves out (README.txt); the UI text says the same in en/cs/sk. */
         const val PRIVACY_NOTE: String =
-            "Privacy: no locations, altitudes, notes, names or photos. The detector serial, Bluetooth address and " +
-                "watch ids are replaced by salted hashes (the same within this install). Settings are limited to " +
-                "non-personal options.\n"
+            "Privacy: no locations, altitudes, notes, names or photos. Raw captures are omitted unless explicitly " +
+                "requested. The detector serial, Bluetooth address and watch ids are replaced by salted hashes " +
+                "(the same within this install). Settings are limited to non-personal options.\n"
 
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {

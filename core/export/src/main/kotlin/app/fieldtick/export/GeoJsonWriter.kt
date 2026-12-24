@@ -13,7 +13,8 @@ import java.io.Writer
  *
  * Positions are `[lon, lat]` (+ altitude only if every vertex of the geometry has one).
  * Non-finite numbers are written as `null`; segments with fewer than two points are dropped
- * from line geometries (RFC 7946 requires ≥ 2 positions).
+ * from line geometries (RFC 7946 requires ≥ 2 positions). A singleton segment is instead emitted
+ * as a `Point` feature, so a one-sample track is not silently lost.
  */
 object GeoJsonWriter {
 
@@ -31,7 +32,8 @@ object GeoJsonWriter {
         j.name("features").beginArray()
 
         if (track != null) {
-            val segs = TrackGeometry.segments(track.points, maxGapMs).filter { it.size >= 2 }
+            val allSegments = TrackGeometry.segments(track.points, maxGapMs)
+            val segs = allSegments.filter { it.size >= 2 }
             if (segs.isNotEmpty()) {
                 val all = segs.flatten()
                 val alt = all.all { it.altitudeM?.isFinite() == true }
@@ -68,20 +70,12 @@ object GeoJsonWriter {
                 j.endObject()
             }
             if (samplePoints) {
-                for (p in track.points) {
-                    if (!p.lat.isFinite() || !p.lon.isFinite()) continue
-                    j.beginObject()
-                    j.name("type").value("Feature")
-                    point(j, p.lon, p.lat, p.altitudeM)
-                    j.name("properties").beginObject()
-                    j.name("kind").value("sample")
-                    j.name("time").value(ExportFormat.isoUtcMillis(p.wallMs))
-                    j.name("doseRateMicroSvH").value(p.doseRateMicroSvH, 4)
-                    j.name("cps").value(p.cps, 2)
-                    p.accuracyM?.let { j.name("accuracyM").value(it, 1) }
-                    p.comment?.let { j.name("comment").value(it) }
-                    j.endObject()
-                    j.endObject()
+                for (p in track.points) writeSample(j, p)
+            } else {
+                // RFC 7946 line strings need at least two positions. Keep isolated samples as points
+                // rather than dropping a one-point track (or a lone point after a large time gap).
+                for (segment in allSegments) {
+                    if (segment.size == 1) writeSample(j, segment[0])
                 }
             }
         }
@@ -122,6 +116,22 @@ object GeoJsonWriter {
 
     fun toString(track: ExportTrack?, finds: List<ExportFind> = emptyList(), samplePoints: Boolean = false): String =
         java.io.StringWriter().also { write(track, finds, it, samplePoints = samplePoints) }.toString()
+
+    private fun writeSample(j: JsonWriter, p: ExportTrackPoint) {
+        if (!p.lat.isFinite() || !p.lon.isFinite()) return
+        j.beginObject()
+        j.name("type").value("Feature")
+        point(j, p.lon, p.lat, p.altitudeM)
+        j.name("properties").beginObject()
+        j.name("kind").value("sample")
+        j.name("time").value(ExportFormat.isoUtcMillis(p.wallMs))
+        j.name("doseRateMicroSvH").value(p.doseRateMicroSvH, 4)
+        j.name("cps").value(p.cps, 2)
+        p.accuracyM?.let { j.name("accuracyM").value(it, 1) }
+        p.comment?.let { j.name("comment").value(it) }
+        j.endObject()
+        j.endObject()
+    }
 
     private fun line(j: JsonWriter, seg: List<ExportTrackPoint>, alt: Boolean) {
         j.beginArray()

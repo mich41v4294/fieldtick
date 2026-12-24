@@ -8,6 +8,7 @@ import app.fieldtick.integration.schema.ReadingEvent
 import app.fieldtick.integration.schema.SensorKind
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -113,4 +114,72 @@ class MqttHelpersTest {
         assertThat(pub.enqueue(FindEvent(2_000L, 1L, 3.0, 200.0, detector = det))).isFalse()
         assertThat(pub.status.value.connectionState).isEqualTo(MqttConnectionState.OFFLINE_NO_NETWORK)
     } }
+
+    @Test
+    fun reconfigurationDisconnectsWithPreviousConfig() = runTest {
+        val transports = mutableListOf<FakeTransport>()
+        val pub = MqttIntegrationPublisher(
+            scope = backgroundScope,
+            transportFactory = { FakeTransport().also { transports += it } },
+        )
+        val old = MqttConfig(
+            enabled = true, host = "old.broker", port = 1883, tlsMode = TlsMode.NONE,
+            baseTopic = "old/phone", haDiscoveryEnabled = false,
+        )
+        pub.configure(old)
+        runCurrent()
+        assertThat(transports).isNotEmpty()
+        val oldTransport = transports.single()
+
+        pub.configure(old.copy(enabled = false, baseTopic = "new/phone"))
+        runCurrent()
+
+        assertThat(oldTransport.published.map { it.topic }).contains("old/phone/availability")
+        assertThat(oldTransport.published.map { it.topic }).doesNotContain("new/phone/availability")
+        pub.shutdown()
+    }
+
+    @Test
+    fun discoveryRemovalUsesPreviousConfigAfterReconfiguration() = runTest {
+        val transports = mutableListOf<FakeTransport>()
+        var discoveryTopics = emptySet<String>()
+        val pub = MqttIntegrationPublisher(
+            scope = backgroundScope,
+            transportFactory = { FakeTransport().also { transports += it } },
+            onDiscoveryTopicsChanged = { discoveryTopics = it },
+        )
+        val old = MqttConfig(
+            enabled = true, host = "old.broker", port = 1883, tlsMode = TlsMode.NONE,
+            baseTopic = "old/phone", minReadingIntervalMs = 0L,
+        )
+        pub.configure(old)
+        runCurrent()
+        val detector = DetectorPayload("radiacode", "RadiaCode", "RC-110", SensorKind.SCINTILLATOR)
+        pub.enqueue(ReadingEvent(1_000L, 0.2, countRate_cps = 10.0, detector = detector))
+        runCurrent()
+        assertThat(discoveryTopics).isNotEmpty()
+        pub.shutdown()
+
+        pub.configure(old.copy(enabled = false, host = "new.broker", baseTopic = "new/phone"))
+        runCurrent()
+
+        assertThat(transports.size).isGreaterThan(1)
+        assertThat(transports.last().connectedConfig).isEqualTo(old)
+        pub.shutdown()
+    }
+
+    private class FakeTransport : MqttTransport {
+        override var isConnected = false
+        override var onMessage: ((String, ByteArray) -> Unit)? = null
+        override var onDisconnected: ((Throwable?) -> Unit)? = null
+        val published = mutableListOf<MqttOutbound>()
+        var connectedConfig: MqttConfig? = null
+        override suspend fun connect(config: MqttConfig) {
+            connectedConfig = config
+            isConnected = true
+        }
+        override suspend fun subscribe(topic: String, qos: Int) = Unit
+        override suspend fun publish(message: MqttOutbound) { published += message }
+        override suspend fun disconnect() { isConnected = false }
+    }
 }

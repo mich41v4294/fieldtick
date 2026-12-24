@@ -66,11 +66,18 @@ abstract class FieldTickDatabase : RoomDatabase() {
     /**
      * v3 → v4: adds `deviceDriver` / `deviceKey` (and `sessions.firmwareBuild`). Every pre-v4 row came from a
      * RadiaCode (or the simulator), whose storage key is the bare serial, so `deviceKey = deviceSerial`.
+     * The built-in simulator had a fixed, unique serial before driver identities were persisted; retain that
+     * identity instead of labelling all simulator rows as physical RadiaCode hardware.
      */
     class Migration3To4 : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             for (table in listOf("sessions", "rock_measurements", "spectra")) {
                 db.execSQL("UPDATE $table SET deviceKey = deviceSerial")
+                db.execSQL(
+                    "UPDATE $table SET deviceDriver = 'simulator' " +
+                        "WHERE deviceSerial = 'RC-110-000001' " +
+                        "OR lower(deviceModel) LIKE '%simulator%' OR lower(deviceSerial) LIKE '%simulator%'",
+                )
             }
         }
     }

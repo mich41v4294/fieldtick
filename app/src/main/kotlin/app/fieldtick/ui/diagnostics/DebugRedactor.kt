@@ -35,16 +35,44 @@ class DebugRedactor(private val salt: String) {
 
     /**
      * Free text (log lines, error messages, `toString()` dumps, file names): MAC addresses, RadiaCode
-     * serials, `lat=`/`lon=`/`alt=` values, coordinate pairs and `note=`/`name=` values are replaced.
+     * and other detector serials, common identifier fields, `lat=`/`lon=`/`alt=` values, coordinate pairs
+     * and `note=`/`name=` values are replaced.
      */
     fun text(s: String): String {
         var t = s
         t = MAC.replace(t) { "MAC" + hash(it.value.replace('-', ':')) }
         t = SERIAL.replace(t) { serial(it.value) }
+        t = JSON_IDENTIFIER_FIELD.replace(t) { m ->
+            "\"${m.groupValues[1]}\":\"${identifierValue(m.groupValues[1], m.groupValues[2])}\""
+        }
+        t = IDENTIFIER_FIELD.replace(t) { m ->
+            val value = m.groupValues[3]
+            val redacted = identifierValue(m.groupValues[1], value)
+            if (redacted == value) m.value else m.groupValues[1] + m.groupValues[2] + redacted
+        }
+        t = OTHER_SERIAL.replace(t) { "id" + hash(it.value) }
         t = GEO_FIELD.replace(t) { it.groupValues[1] + "=<redacted>" }
         t = COORD_PAIR.replace(t, "<coordinates>")
         t = TEXT_FIELD.replace(t) { it.groupValues[1] + "=<redacted>" }
         return t
+    }
+
+    /** Hashes an identifier while retaining a useful, non-identifying field prefix. */
+    private fun identifierValue(key: String, value: String): String {
+        val trimmed = value.trim()
+        val unquoted = trimmed.removeSurrounding("\"").removeSurrounding("'")
+        if (unquoted.isEmpty() || unquoted.contains('#') || unquoted.contains("<redacted>")) return value
+        val prefix = when (key.lowercase(Locale.ROOT)) {
+            "host" -> "HOST"
+            "address", "mac", "bleaddress" -> "MAC"
+            else -> "id"
+        }
+        val rendered = prefix + hash(unquoted)
+        return when {
+            trimmed.startsWith("\"") && trimmed.endsWith("\"") -> "\"$rendered\""
+            trimmed.startsWith("'") && trimmed.endsWith("'") -> "'$rendered'"
+            else -> rendered
+        }
     }
 
     /**
@@ -79,6 +107,19 @@ class DebugRedactor(private val salt: String) {
     companion object {
         private val MAC = Regex("""\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b""")
         private val SERIAL = Regex("""\bRC-(\d{3}[A-Za-z]?)-\d{3,}\b""", RegexOption.IGNORE_CASE)
+        private val JSON_IDENTIFIER_FIELD = Regex(
+            "\"((?:deviceSerial|serialNumber|storageKey|deviceKey|watchId|nodeId|host|address|serial|mac|usbSerial|bleAddress))\"\\s*:\\s*\"([^\"]*)\"",
+            RegexOption.IGNORE_CASE,
+        )
+        private val IDENTIFIER_FIELD = Regex(
+            """\b((?:deviceSerial|serialNumber|storageKey|deviceKey|watchId|nodeId|host|address|serial|mac|usbSerial|bleAddress))\b(\s*=\s*)("[^"]*"|'[^']*'|[^\s,;)\]}]+)""",
+            RegexOption.IGNORE_CASE,
+        )
+        /** Other detector families use different serial shapes; field-based redaction handles the rest. */
+        private val OTHER_SERIAL = Regex(
+            """\b(?:SC|BG|AF|RS|OGD|GM|KC|ATOM|SN)-[A-Za-z0-9][A-Za-z0-9_-]*\b""",
+            RegexOption.IGNORE_CASE,
+        )
         private val GEO_FIELD = Regex("""\b(lat|lon|lng|latitude|longitude|alt|altitude|altitudeM)\s*=\s*-?\d+(?:\.\d+)?(?:E-?\d+)?""", RegexOption.IGNORE_CASE)
         private val COORD_PAIR = Regex("""-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}""")
         /** `note=…`/`name=…` up to the next `, field=` or closing bracket (data-class `toString` layout). */

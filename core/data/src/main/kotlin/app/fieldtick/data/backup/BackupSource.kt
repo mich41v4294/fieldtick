@@ -1,6 +1,7 @@
 package app.fieldtick.data.backup
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import app.fieldtick.data.db.FieldTickDatabase
@@ -277,6 +278,35 @@ class BackupSource internal constructor(
             if (integrity != "ok") throw BackupException("Backup database is corrupt: $integrity")
         } finally {
             d.close()
+        }
+        validateWithRoom(dbFile)
+    }
+
+    /**
+     * SQLite's header check cannot tell a FieldTick database from a foreign Room database (or a database
+     * whose schema does not match this app). Open a copy through Room's own open helper so Room performs
+     * its identity-hash check and any required migrations before the staged file is allowed to replace the
+     * live database. The copy is deliberate: validating an old backup must not migrate the staged archive.
+     */
+    private fun validateWithRoom(dbFile: File) {
+        val validation = File(context.cacheDir, "restore-validation-${System.nanoTime()}.db")
+        try {
+            dbFile.copyTo(validation, overwrite = true)
+            val roomContext = object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context = this
+                override fun getDatabasePath(name: String): File = validation
+            }
+            val room = FieldTickDatabase.build(roomContext)
+            try {
+                room.openHelper.writableDatabase
+            } finally {
+                room.close()
+            }
+        } catch (e: Exception) {
+            throw BackupException("Backup database is incompatible with this app: ${e.message}", e)
+        } finally {
+            validation.delete()
+            for (suffix in listOf("-wal", "-shm", "-journal")) File(validation.path + suffix).delete()
         }
     }
 

@@ -76,6 +76,7 @@ class DebugBundlePrivacyTest {
 
     private class CapturingFiles(private val snapshot: String) : DiagnosticsFiles {
         var texts: Map<String, String> = emptyMap()
+        var requestedCaptureCount: Int? = null
         override suspend fun listCaptures(): List<CaptureFile> = emptyList()
         override suspend fun delete(name: String) = false
         override suspend fun shareUri(name: String): Uri = throw UnsupportedOperationException()
@@ -85,6 +86,7 @@ class DebugBundlePrivacyTest {
         override fun redactor(): DebugRedactor = DebugRedactor("per-install-salt")
         override suspend fun writeBundle(texts: Map<String, String>, captureCount: Int): Uri {
             this.texts = texts
+            requestedCaptureCount = captureCount
             throw IllegalStateException("no Uri in JVM tests")
         }
     }
@@ -110,6 +112,7 @@ class DebugBundlePrivacyTest {
         vm.exportBundle()
         runCurrent()
         assertThat(files.texts.keys).containsAtLeast("README.txt", "log.txt", "state.txt", "device.txt", "settings.json", "ui_prefs.txt")
+        assertThat(files.requestedCaptureCount).isEqualTo(0)
         files.texts.forEach { (name, text) -> assertNoPersonalData(name, text) }
 
         // Still useful for debugging: model, firmware, stable hashes, counts and non-personal settings.
@@ -141,5 +144,17 @@ class DebugBundlePrivacyTest {
         assertThat(a.text("config-$serial-4.15.txt")).isEqualTo("config-RC-110-${a.hash(serial)}-4.15.txt")
         assertThat(a.text("at 50.372912, 12.918640 now")).isEqualTo("at <coordinates> now")
         assertThat(a.hash("")).isEmpty()
+    }
+
+    @Test fun nonRadiaCodeIdentifiersAreRedacted() {
+        val r = DebugRedactor("per-install-salt")
+        val redacted = r.text("serial=SC-1 host=192.168.1.20 watchId=a1b2c3d4 {\"deviceSerial\":\"BG-1234\"}")
+        for (secret in listOf("SC-1", "192.168.1.20", "a1b2c3d4", "BG-1234")) {
+            assertThat(redacted).doesNotContain(secret)
+        }
+        assertThat(redacted).contains(r.hash("SC-1"))
+        assertThat(redacted).contains(r.hash("192.168.1.20"))
+        assertThat(redacted).contains(r.hash("a1b2c3d4"))
+        assertThat(redacted).contains(r.hash("BG-1234"))
     }
 }

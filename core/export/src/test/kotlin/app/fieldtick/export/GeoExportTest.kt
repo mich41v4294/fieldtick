@@ -270,6 +270,16 @@ class GeoJsonWriterTest {
         assertThat(features.drop(1).map { (it["properties"] as Map<String, Any?>)["kind"] }).containsExactly("sample", "sample", "sample")
     }
 
+    @Suppress("UNCHECKED_CAST")
+    @Test
+    fun singletonTrack_isEmittedAsPointWithoutSamplePoints() {
+        val root = parse(GeoJsonWriter.toString(ExportTrack("one", null, null, listOf(Geo.point(0, 0.4)))))
+        val features = root["features"] as List<Map<String, Any?>>
+        assertThat(features).hasSize(1)
+        assertThat((features[0]["geometry"] as Map<String, Any?>)["type"]).isEqualTo("Point")
+        assertThat((features[0]["properties"] as Map<String, Any?>)["kind"]).isEqualTo("sample")
+    }
+
     @Test
     fun emptyCollection_andEscaping() {
         val s = GeoJsonWriter.toString(null, listOf(Geo.finds[0].copy(name = "tab\tnl\n\u0001 \u2028 \"q\" \\")))

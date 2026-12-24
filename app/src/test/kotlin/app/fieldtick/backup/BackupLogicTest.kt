@@ -36,6 +36,16 @@ class BackupLogicTest {
         assertThat(BackupNaming.isOurs(SafTreeFolder.PROBE_NAME)).isFalse()
     }
 
+    @Test fun sameMinuteSharesAreUniqueAndRemainRetentionCandidates() {
+        val first = BackupNaming.shareFileName(now, "0.1.0", prague)
+        val second = BackupNaming.shareFileName(now, "0.1.0", prague)
+        assertThat(first).isNotEqualTo(second)
+        assertThat(BackupNaming.isOurs(first)).isTrue()
+        assertThat(BackupNaming.isOurs(second)).isTrue()
+        val old = "FieldTick-backup-2026-12-20_0300-v0.1.0.zip"
+        assertThat(BackupNaming.toDelete(listOf(old, first, second), keep = 2)).containsExactly(old)
+    }
+
     @Test fun retentionKeepsTheNewestAndNeverTouchesOtherFiles() {
         val names = listOf(
             "FieldTick-backup-2026-12-20_0300-v0.1.0.zip",

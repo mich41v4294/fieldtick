@@ -57,7 +57,7 @@ class LocalBackups(
         val now = nowWallMs()
         // Older share copies are not needed any more (the 24 h transient cleanup would remove them anyway).
         dir.listFiles()?.filter { BackupNaming.isOurs(it.name) && now - it.lastModified() > STALE_SHARE_MS }?.forEach { it.delete() }
-        val target = File(dir, BackupNaming.fileName(now, appVersion))
+        val target = File(dir, BackupNaming.shareFileName(now, appVersion))
         val archive = createArchive(target)
         ShareableBackup(archive.file, archive.file.length(), archive.manifest)
     }

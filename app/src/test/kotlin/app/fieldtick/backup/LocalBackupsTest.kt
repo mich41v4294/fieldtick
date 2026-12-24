@@ -168,12 +168,17 @@ class LocalBackupsTest {
     }
 
     @Test fun shareCopyLivesInTheFileProviderBackupsDirWithAFriendlyName() = runTest {
-        val shared = backups().prepareShare()
-        assertThat(shared.file.parentFile).isEqualTo(dir)
-        assertThat(shared.file.name).startsWith("FieldTick-backup-2026-12-23_")
-        assertThat(shared.file.name).endsWith("-v0.1.0.zip")
-        assertThat(shared.sizeBytes).isEqualTo(shared.file.length())
-        assertThat(shared.manifest).isEqualTo(manifest)
+        val first = backups().prepareShare()
+        val second = backups().prepareShare()
+        assertThat(first.file.parentFile).isEqualTo(dir)
+        assertThat(first.file.name).startsWith("FieldTick-backup-2026-12-23_")
+        assertThat(first.file.name).contains("-v0.1.0-")
+        assertThat(first.file.name).endsWith(".zip")
+        assertThat(second.file).isNotEqualTo(first.file)
+        assertThat(first.file.exists()).isTrue()
+        assertThat(second.file.exists()).isTrue()
+        assertThat(first.sizeBytes).isEqualTo(first.file.length())
+        assertThat(first.manifest).isEqualTo(manifest)
     }
 
     /** Minimal documents provider: answers size queries and records `deleteDocument` calls. */

@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.detector.Capability
+import app.fieldtick.model.LinkState
 import app.fieldtick.session.Target
 import java.util.Locale
 
@@ -277,6 +278,86 @@ private fun EndpointField(value: String, label: String, onValueChange: (String) 
 }
 
 @Composable
+private fun diagnosticLinkLabel(link: LinkState): String = when (link) {
+    LinkState.DISCONNECTED -> stringResource(R.string.guide_disconnected)
+    LinkState.SCANNING -> stringResource(R.string.guide_diagnostic_link_scanning)
+    LinkState.CONNECTING -> stringResource(R.string.guide_diagnostic_link_connecting)
+    LinkState.CONNECTED -> stringResource(R.string.guide_connected)
+    LinkState.RECONNECTING -> stringResource(R.string.guide_diagnostic_link_reconnecting)
+    LinkState.NO_DATA -> stringResource(R.string.guide_diagnostic_link_no_data)
+}
+
+@Composable
+private fun diagnosticTargetLabel(target: Target): String = when (target) {
+    is Target.Ble -> stringResource(R.string.guide_diagnostic_target_ble)
+    is Target.Usb -> stringResource(R.string.guide_diagnostic_target_usb)
+    is Target.Spp -> stringResource(R.string.guide_diagnostic_target_spp)
+    is Target.Lan -> stringResource(R.string.guide_diagnostic_target_lan)
+    is Target.Audio -> stringResource(R.string.guide_diagnostic_target_audio)
+    Target.Simulator -> stringResource(R.string.guide_diagnostic_target_simulator)
+    is Target.DriverSimulator -> stringResource(R.string.guide_diagnostic_target_driver_simulator)
+}
+
+@Composable
+private fun diagnosticTransportLabel(transport: DetectorGuideTransport): String = when (transport) {
+    DetectorGuideTransport.BLE -> stringResource(R.string.guide_diagnostic_target_ble)
+    DetectorGuideTransport.SPP -> stringResource(R.string.guide_diagnostic_target_spp)
+    DetectorGuideTransport.USB -> stringResource(R.string.guide_diagnostic_target_usb)
+    DetectorGuideTransport.LAN -> stringResource(R.string.guide_diagnostic_target_lan)
+    DetectorGuideTransport.AUDIO -> stringResource(R.string.guide_diagnostic_target_audio)
+    DetectorGuideTransport.SIMULATOR -> stringResource(R.string.guide_diagnostic_target_simulator)
+}
+
+@Composable
+private fun diagnosticCapabilityLabel(capability: Capability): String = when (capability) {
+    Capability.LIVE_COUNT_RATE -> stringResource(R.string.guide_capability_live_count_rate)
+    Capability.DOSE_RATE -> stringResource(R.string.guide_capability_dose_rate)
+    Capability.DEVICE_UNCERTAINTY -> stringResource(R.string.guide_capability_device_uncertainty)
+    Capability.INTERVAL_COUNTS -> stringResource(R.string.guide_capability_interval_counts)
+    Capability.PULSE_EVENTS -> stringResource(R.string.guide_capability_pulse_events)
+    Capability.ACCUMULATED_DOSE -> stringResource(R.string.guide_capability_accumulated_dose)
+    Capability.BATTERY -> stringResource(R.string.guide_capability_battery)
+    Capability.CHARGING_STATE -> stringResource(R.string.guide_capability_charging_state)
+    Capability.TEMPERATURE -> stringResource(R.string.guide_capability_temperature)
+    Capability.DEVICE_ALARM_EVENTS -> stringResource(R.string.guide_capability_device_alarm_events)
+    Capability.SPECTRUM -> stringResource(R.string.guide_capability_spectrum)
+    Capability.SPECTRUM_ACCUMULATED -> stringResource(R.string.guide_capability_spectrum_accumulated)
+    Capability.SPECTRUM_RESET -> stringResource(R.string.guide_capability_spectrum_reset)
+    Capability.DOSE_RESET -> stringResource(R.string.guide_capability_dose_reset)
+    Capability.DEVICE_ALARM_LEVELS -> stringResource(R.string.guide_capability_device_alarm_levels)
+    Capability.SOUND_CONTROL -> stringResource(R.string.guide_capability_sound_control)
+    Capability.VIBRATION_CONTROL -> stringResource(R.string.guide_capability_vibration_control)
+    Capability.ALERT_SOURCES -> stringResource(R.string.guide_capability_alert_sources)
+    Capability.DISPLAY_CONTROL -> stringResource(R.string.guide_capability_display_control)
+    Capability.LOCATOR_BEEP -> stringResource(R.string.guide_capability_locator_beep)
+    Capability.TIME_SYNC -> stringResource(R.string.guide_capability_time_sync)
+    Capability.DEVICE_UNITS -> stringResource(R.string.guide_capability_device_units)
+    Capability.DEVICE_LANGUAGE -> stringResource(R.string.guide_capability_device_language)
+    Capability.SETTINGS_BACKUP -> stringResource(R.string.guide_capability_settings_backup)
+    Capability.ENERGY_CALIBRATION_WRITE -> stringResource(R.string.guide_capability_energy_calibration_write)
+    Capability.POWER_OFF -> stringResource(R.string.guide_capability_power_off)
+    Capability.REGISTER_WRITE -> stringResource(R.string.guide_capability_register_write)
+    Capability.DIAGNOSTICS -> stringResource(R.string.guide_capability_diagnostics)
+    Capability.FIRMWARE_INFO -> stringResource(R.string.guide_capability_firmware_info)
+    Capability.FIRMWARE_UPDATE -> stringResource(R.string.guide_capability_firmware_update)
+    Capability.REGISTER_BROWSER -> stringResource(R.string.guide_capability_register_browser)
+    Capability.RAW_CONFIG_TEXT -> stringResource(R.string.guide_capability_raw_config_text)
+    Capability.EXPERIMENTAL_READS -> stringResource(R.string.guide_capability_experimental_reads)
+    Capability.RSSI -> stringResource(R.string.guide_capability_rssi)
+    Capability.DEVICE_POSITION -> stringResource(R.string.guide_capability_device_position)
+}
+
+@Composable
+private fun diagnosticCapabilitiesLabel(capabilities: Iterable<Capability>?): String {
+    if (capabilities == null) return ""
+    val labels = mutableListOf<String>()
+    for (capability in capabilities) {
+        labels += diagnosticCapabilityLabel(capability)
+    }
+    return labels.joinToString("\n").ifEmpty { stringResource(R.string.guide_no_capabilities) }
+}
+
+@Composable
 private fun ConnectionPage(state: DetectorGuideUiState, actions: DetectorGuideActions) {
     GuideCard {
         Text(stringResource(R.string.guide_connection_help), style = MaterialTheme.typography.bodyMedium)
@@ -301,14 +382,16 @@ private fun ConnectionPage(state: DetectorGuideUiState, actions: DetectorGuideAc
             if (state.connected) stringResource(R.string.guide_connected) else stringResource(R.string.guide_disconnected),
             style = MaterialTheme.typography.headlineSmall,
         )
-        Text("${state.link.name} · ${state.target?.javaClass?.simpleName ?: state.manual.transport.name}")
+        val targetName = state.target?.let { diagnosticTargetLabel(it) }
+            ?: diagnosticTransportLabel(state.manual.transport)
+        Text("${diagnosticLinkLabel(state.link)} · $targetName")
         state.identity?.let { identity ->
             Text("${identity.model} · ${identity.serial}\n${identity.driverId}", style = MaterialTheme.typography.bodyMedium)
         }
         if (state.capabilities != null) {
             Text(stringResource(R.string.guide_capabilities), style = MaterialTheme.typography.labelLarge)
             Text(
-                state.capabilities.supported.joinToString("\n") { it.name }.ifEmpty { stringResource(R.string.guide_no_capabilities) },
+                diagnosticCapabilitiesLabel(state.capabilities.supported),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

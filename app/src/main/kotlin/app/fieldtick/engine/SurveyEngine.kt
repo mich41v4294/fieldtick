@@ -724,7 +724,11 @@ class SurveyEngine(
                     result = snap.rock?.result ?: current.rock.result,
                 ) else current.rock,
             )
-            next.copy(link = next.link.copy(state = effectiveLink(next, clock.elapsedMs(), device.state.value.link)))
+            next.copy(link = next.link.copy(state = effectiveLink(
+                next,
+                clock.elapsedMs(),
+                if (running) device.state.value.link else LinkState.DISCONNECTED,
+            )))
         }
         runAlarms(clock.elapsedMs())
         if (!running || epoch != sampleEpoch) return

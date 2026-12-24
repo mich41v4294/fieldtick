@@ -273,18 +273,16 @@ class IntegrationHub(
     }
 
     override fun onFind(state: SurveyState, find: FindSummary, fixFromDetector: Boolean) {
-        // Find publishing is opt-in per transport, but a private find is never implicitly shared by
-        // either one. The engine propagates the persisted Find.isPrivate flag in FindSummary; making
-        // the find public is the explicit share action.
-        if (find.isPrivate) return
         runCatching {
             val ev = IntegrationEventMapper.find(state, find, fixFromDetector)
-            broadcastSender.emit(ev)
-            // Do not return early for private finds: local broadcasts keep their existing behavior.
-            // The publisher applies the same MQTT-only privacy opt-in for direct callers as well.
-            if (!find.isPrivate || sharePrivateFindsViaMqtt) {
-                mqttPublisher.enqueue(ev, state.device?.storageKey ?: ev.detector.model)
+            // Local broadcasts retain their existing privacy policy: private finds stay local even
+            // when the broadcast Finds switch is enabled. MQTT has its own explicit privacy opt-in.
+            if (!find.isPrivate) {
+                broadcastSender.emit(ev)
             }
+            // Do not return early for private finds: the MQTT-only opt-in must be able to share them.
+            // MqttIntegrationPublisher applies that opt-in before buffering or discovery.
+            mqttPublisher.enqueue(ev, state.device?.storageKey ?: ev.detector.model)
         }.onFailure { Log.w(TAG, "integration find failed", it) }
     }
 

@@ -117,7 +117,6 @@ dependencies {
     implementation(project(":feature:zhava"))
     implementation(project(":feature:safecast"))
     // ---- records (sessions / finds / rocks / spectrum routes in app.fieldtick.ui.records) ----
-    implementation(project(":core:export"))
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)

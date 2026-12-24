@@ -1,0 +1,8 @@
+{
+  "displayName": "Zeta",
+  "transports": ["Test transport"],
+  "status": "supported",
+  "capabilities": ["Test readings"],
+  "limitations": "Fixture limitation.",
+  "attribution": "Fixture attribution"
+}

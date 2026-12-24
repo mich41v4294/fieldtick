@@ -1,0 +1,13 @@
+{
+  "displayName": "Raysid",
+  "transports": ["Bluetooth LE (BLE GATT)"],
+  "status": "supported",
+  "capabilities": [
+    "Live count rate and device dose rate; battery, charging and temperature",
+    "Compressed spectra, spectrum and dose resets, device alarms, sound and vibration",
+    "Diagnostics, firmware information and RSSI; optional experimental reads"
+  ],
+  "limitations": "BLE GATT only; accumulated dose and some raw/version reads require experimental opt-in, and hardware verification items remain in RAYSID.md.",
+  "attribution": "LuRaCs RaysidClient (BSD-3-Clause), nullt3r/raysid-client (Apache-2.0), and manufacturer, GPL and unlicensed protocol facts",
+  "documentation": "docs/drivers/RAYSID.md"
+}

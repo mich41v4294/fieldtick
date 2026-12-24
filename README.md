@@ -85,6 +85,93 @@ FieldTick is a hands-free Android and Wear OS companion for the **RadiaCode** ga
   - MQTT (3.1.1 / 5.0, TLS / custom CA / SHA-256 pinning, Keystore-encrypted credentials) with Home Assistant auto-discovery ([`docs/integrations/MQTT.md`](docs/integrations/MQTT.md)).
   - Full v1 JSON Schema and privacy guarantees ([`docs/integrations/SCHEMA.md`](docs/integrations/SCHEMA.md)). Serials and coordinates are excluded unless opted in; finds are off by default.
 
+<!-- supported-detectors:begin -->
+## Supported detectors
+
+Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation.
+
+### [Atom (AtomFast / AtomSwift / AtomTag)](docs/drivers/ATOM.md)
+
+- **Transport:** Bluetooth LE (BLE GATT)
+- **Status:** Supported; read-only
+- **Implemented:** Live count rate and device dose rate; Accumulated dose, battery and temperature; Diagnostics and firmware information
+- **Limitations:** Read-only: no spectrum, alarms, time sync or settings writes. The pulse count rate is indicative and hardware testing is still pending.
+- **Attribution:** OpenRadiation (Apache-2.0), ble2mqtt and atomfast-esp32 (MIT). See [NOTICE](NOTICE).
+
+### [Audio input](docs/drivers/AUDIO_INPUT.md)
+
+- **Transport:** Audio input (Android AudioRecord; wired pulses, microphone or USB audio interface)
+- **Status:** Experimental
+- **Implemented:** Wired and acoustic pulse counting with dead-time correction and uncertainty; Interval counts and pulse events; Pulse-height spectra and spectrum reset with user calibration; Diagnostics and DSP version information
+- **Limitations:** Experimental: not registered in the app on this branch. Requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.
+- **Attribution:** Original FieldTick Kotlin code (Apache-2.0); third-party projects were used for facts only. See [NOTICE](NOTICE).
+
+### [KC761 (A / B / C / CN)](docs/drivers/KC761.md)
+
+- **Transport:** Bluetooth LE (BLE GATT)
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate and device dose rate; Battery, temperature, diagnostics and firmware information; On-demand gamma spectra when calibration is available
+- **Limitations:** Experimental and read-only: BLE requires MTU 185 or greater; the advertised name, service UUID and hardware behavior need confirmation; no writes, resets, alarms or time sync.
+- **Attribution:** GImDX/kc761-ha (MIT) and vendor manual facts. See [NOTICE](NOTICE).
+
+### [MultiGeiger](docs/drivers/MULTIGEIGER.md)
+
+- **Transport:** Bluetooth LE (BLE Heart Rate service)
+- **Status:** Supported; read-only
+- **Implemented:** Live CPM-derived count rate; Tube-specific estimated dose conversion; Diagnostics and firmware information
+- **Limitations:** Read-only BLE Heart Rate service; no device dose rate, spectrum, alarms or writes. BLE must be enabled in the MultiGeiger firmware and hardware testing is pending.
+- **Attribution:** ecocurious2/MultiGeiger (GPL-3.0, facts only). See [NOTICE](NOTICE).
+
+### RadiaCode (RC-101/102/103/103G/110)
+
+- **Transport:** Bluetooth LE (BLE GATT)
+- **Status:** Supported
+- **Implemented:** Live count rate, dose rate and accumulated dose; Spectra, resets, alarms, sound, vibration, display and locator controls; Time sync, diagnostics, firmware information, registers and settings backup
+- **Limitations:** BLE GATT only in this branch; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.
+- **Attribution:** cdump/radiacode and 303Bryan/ha-radiacode (MIT). See [NOTICE](NOTICE).
+
+### RadiaCode simulator
+
+- **Transport:** Loopback BLE GATT (simulated; no hardware)
+- **Status:** Supported (simulator)
+- **Implemented:** The RadiaCode protocol pipeline used by the hardware driver; Developer and onboarding simulations
+- **Limitations:** Simulated data only; it does not validate a physical detector or its firmware.
+- **Attribution:** FieldTick simulator. See [NOTICE](NOTICE).
+
+### [Raysid](docs/drivers/RAYSID.md)
+
+- **Transport:** Bluetooth LE (BLE GATT)
+- **Status:** Supported
+- **Implemented:** Live count rate and device dose rate; battery, charging and temperature; Compressed spectra, spectrum and dose resets, device alarms, sound and vibration; Diagnostics, firmware information and RSSI; optional experimental reads
+- **Limitations:** BLE GATT only; accumulated dose and some raw/version reads require experimental opt-in, and hardware verification items remain in RAYSID.md.
+- **Attribution:** LuRaCs RaysidClient (BSD-3-Clause), nullt3r/raysid-client (Apache-2.0), and manufacturer, GPL and unlicensed protocol facts. See [NOTICE](NOTICE).
+
+### [Safecast bGeigie](docs/drivers/BGEIGIE.md)
+
+- **Transport:** Bluetooth LE (BLE GATT)
+- **Status:** Supported; read-only
+- **Implemented:** Live CPM-derived count rate and exact five-second counts; Device GPS position, diagnostics and firmware information
+- **Limitations:** Read-only BLE; dose rate is derived and labelled estimated, void counts are skipped, current bGeigieCast firmware disables BLE, and hardware testing is pending.
+- **Attribution:** OpenRadiation (Apache-2.0) and Safecast protocol facts (no licence file). See [NOTICE](NOTICE).
+
+### [ScintiCore](docs/drivers/SCINTICORE_SPEC_TEMPLATE.md)
+
+- **Transport:** Bluetooth LE (placeholder Nordic UART GATT)
+- **Status:** Experimental
+- **Implemented:** Placeholder live count rate and interval counts; Battery, temperature, locator beep, time sync, diagnostics and firmware information
+- **Limitations:** Placeholder Nordic UART UUIDs and invented protocol; the real vendor specification, hardware validation, spectrum and device dose rate are still missing.
+- **Attribution:** FieldTick placeholder implementation; no vendor code or firmware. See [NOTICE](NOTICE).
+
+### [ScintiCore simulator](docs/drivers/SCINTICORE_SPEC_TEMPLATE.md)
+
+- **Transport:** Loopback BLE GATT (simulated placeholder protocol)
+- **Status:** Experimental (simulator)
+- **Implemented:** Placeholder count-rate and status pipeline; Capability-gated app paths and developer tests
+- **Limitations:** Simulated placeholder protocol only; no physical ScintiCore hardware or validated vendor protocol.
+- **Attribution:** FieldTick simulator and placeholder protocol. See [NOTICE](NOTICE).
+
+<!-- supported-detectors:end -->
+
 ## Safety notice
 
 **FieldTick is not a certified dosimeter or a safety device.** It is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)).
@@ -115,9 +202,17 @@ Steps:
    ```sh
    ./gradlew build                 # everything: unit, Robolectric and screenshot tests, lint
    ./gradlew readmeScreenshots     # re-render the README screenshots (docs/screenshots/readme/)
+   ./gradlew generateSupportedDetectors  # regenerate the Supported detectors section
+   ./gradlew checkSupportedDetectors     # fail if that section is stale
    ./gradlew :app:assembleDebug    # phone app
    ./gradlew :wear:assembleDebug   # watch app (same applicationId, same signing key as the phone)
    ```
+
+The **Supported detectors** section is generated from `driver-metadata.json` files kept beside the
+production drivers. After adding or changing a driver, run `./gradlew generateSupportedDetectors` and
+commit the README together with its metadata. CI runs the generator tests and `checkSupportedDetectors`,
+so a stale section fails the build. See [Adding a detector](docs/drivers/ADDING_A_DETECTOR.md) for the
+metadata format.
 
 The app includes a **detector simulator**: during onboarding choose "Try with simulator", or enable it in Settings › Diagnostics. It works without hardware.
 
@@ -144,6 +239,7 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 | `feature/*` | Live, map, sessions and finds, spectrum, settings |
 | `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |
 | `tools/screenshot-kit`, `tools/readme-composer` | README screenshot suite: test helpers and the image composer |
+| `tools/readme-detectors` | Generates and checks the README's Supported detectors section from driver metadata |
 
 [PLAN.md](PLAN.md) has the full design notes and implementation status. [docs/RELEASING.md](docs/RELEASING.md) explains releases, signing and the screenshots.
 

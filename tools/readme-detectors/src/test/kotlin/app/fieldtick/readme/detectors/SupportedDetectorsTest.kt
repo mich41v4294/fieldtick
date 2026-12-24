@@ -1,0 +1,86 @@
+package app.fieldtick.readme.detectors
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class SupportedDetectorsTest {
+    @Test
+    fun discoversMetadataRecursivelyAndRendersInStableOrder() {
+        val detectors = discoverDetectors(fixtureRoot())
+
+        assertThat(detectors.map { it.metadata.displayName })
+            .containsExactly("Alpha", "Audio input", "Zeta").inOrder()
+        assertThat(detectors.map { it.source }).contains(
+            "core/audiopulse-android/src/main/kotlin/example/audio/audio-input-driver-metadata.json",
+        )
+
+        val original = File(fixtureRoot(), "README.md").readText()
+        val rendered = renderReadme(original, detectors)
+        assertThat(rendered).contains("## Supported detectors")
+        assertThat(rendered).contains("### Alpha")
+        assertThat(rendered).contains("Experimental; read-only")
+        assertThat(rendered).contains("Experimental (simulator)")
+        assertThat(rendered).contains("Tail remains unchanged.")
+        assertThat(renderReadme(rendered, detectors)).isEqualTo(rendered)
+    }
+
+    @Test
+    fun generationIsIdempotentAndCheckModeRejectsStaleReadme() = withTempFixture { repo ->
+        val stale = assertThrows(StaleReadmeException::class.java) { generate(repo, check = true) }
+        assertThat(stale).hasMessageThat().contains("generateSupportedDetectors")
+
+        val first = generate(repo, check = false)
+        assertThat(first.changed).isTrue()
+        assertThat(first.detectorCount).isEqualTo(3)
+        assertThat(generate(repo, check = true).changed).isFalse()
+        assertThat(generate(repo, check = false).changed).isFalse()
+    }
+
+    @Test
+    fun invalidMetadataFailsWithItsPath() = withTempFixture { repo ->
+        val invalid = File(repo, "core/detector-bad/src/main/kotlin/bad/bad-driver-metadata.json")
+        invalid.parentFile.mkdirs()
+        invalid.writeText(
+            """
+            {
+              "displayName": "Bad",
+              "transports": ["Test"],
+              "status": "unknown",
+              "capabilities": ["Test"],
+              "limitations": "Test",
+              "attribution": "Test"
+            }
+            """.trimIndent(),
+        )
+
+        val error = assertThrows(IllegalArgumentException::class.java) { generate(repo, check = false) }
+        assertThat(error).hasMessageThat().contains("bad-driver-metadata.json")
+        assertThat(error).hasMessageThat().contains("status")
+    }
+
+    @Test
+    fun missingOrDuplicateMarkersAreRejected() {
+        assertThrows(IllegalArgumentException::class.java) { renderReadme("# No markers", emptyList()) }
+        val duplicate = "$BEGIN_MARKER\n$BEGIN_MARKER\n$END_MARKER"
+        assertThrows(IllegalArgumentException::class.java) { renderReadme(duplicate, emptyList()) }
+    }
+
+    private fun fixtureRoot(): File {
+        val resource = requireNotNull(javaClass.getResource("/fixtures/supported-detectors/README.md"))
+        return File(resource.toURI()).parentFile
+    }
+
+    private fun withTempFixture(block: (File) -> Unit) {
+        val temp = Files.createTempDirectory("supported-detectors-test").toFile()
+        try {
+            val repo = File(temp, "repo")
+            fixtureRoot().copyRecursively(repo, overwrite = true)
+            block(repo)
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+}

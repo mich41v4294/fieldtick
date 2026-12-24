@@ -1,0 +1,12 @@
+{
+  "displayName": "ScintiCore",
+  "transports": ["Bluetooth LE (placeholder Nordic UART GATT)"],
+  "status": "experimental",
+  "capabilities": [
+    "Placeholder live count rate and interval counts",
+    "Battery, temperature, locator beep, time sync, diagnostics and firmware information"
+  ],
+  "limitations": "Placeholder Nordic UART UUIDs and invented protocol; the real vendor specification, hardware validation, spectrum and device dose rate are still missing.",
+  "attribution": "FieldTick placeholder implementation; no vendor code or firmware",
+  "documentation": "docs/drivers/SCINTICORE_SPEC_TEMPLATE.md"
+}

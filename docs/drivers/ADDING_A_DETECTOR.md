@@ -146,6 +146,27 @@ Configurable drivers (generic text-line serial/SPP counters, audio click counter
 }
 ```
 
+## 7. Generate the README support list
+
+Each production driver keeps a JSON file next to its `*Driver.kt`, named `*-driver-metadata.json`.
+The README generator discovers every `core/**/*driver-metadata.json` file recursively; there is no
+separate hand-written README detector list to update. A new driver therefore needs its metadata, not a README edit.
+The metadata contains `displayName`, `transports`, `status` (`supported` or `experimental`),
+`readOnly`, `capabilities`, `limitations`, and `attribution`. Optional `documentation` adds a link to
+the driver notes, and `simulator: true` identifies a simulator. Keep attribution aligned with
+[NOTICE](../../NOTICE) and the driver-specific documents.
+
+After changing a driver or its metadata, regenerate and commit the marked README section:
+
+```sh
+./gradlew generateSupportedDetectors
+./gradlew checkSupportedDetectors   # verifies without changing the file
+```
+
+CI runs the generator tests and the check task. The release workflow regenerates the section and
+includes it in the same conditional README pull request as the screenshots. Do not edit the text
+between `supported-detectors:begin` and `supported-detectors:end` by hand.
+
 ## Checklist
 
 - [ ] Spec template filled; raw captures for every message type saved as fixtures

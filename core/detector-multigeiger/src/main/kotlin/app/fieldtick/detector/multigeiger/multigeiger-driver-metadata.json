@@ -1,0 +1,14 @@
+{
+  "displayName": "MultiGeiger",
+  "transports": ["Bluetooth LE (BLE Heart Rate service)"],
+  "status": "supported",
+  "readOnly": true,
+  "capabilities": [
+    "Live CPM-derived count rate",
+    "Tube-specific estimated dose conversion",
+    "Diagnostics and firmware information"
+  ],
+  "limitations": "Read-only BLE Heart Rate service; no device dose rate, spectrum, alarms or writes. BLE must be enabled in the MultiGeiger firmware and hardware testing is pending.",
+  "attribution": "ecocurious2/MultiGeiger (GPL-3.0, facts only)",
+  "documentation": "docs/drivers/MULTIGEIGER.md"
+}

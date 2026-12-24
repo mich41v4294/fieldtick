@@ -4,8 +4,8 @@ Two GitHub Actions workflows build FieldTick:
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main`, every pull request, by hand | `./gradlew build`: compiles everything, runs the unit, Robolectric and screenshot tests and lint. Test and lint reports are uploaded when it fails. |
-| [`release.yml`](../.github/workflows/release.yml) | a **published** GitHub release, or by hand | Builds the phone and watch APKs and re-renders the README screenshots. It attaches both to the release and opens a pull request if the screenshots changed. |
+| [`ci.yml`](../.github/workflows/ci.yml) | every push to `main`, every pull request, by hand | Runs the supported-detectors generator tests and stale-README check, then `./gradlew build`: compiles everything, runs the unit, Robolectric and screenshot tests and lint. Test and lint reports are uploaded when it fails. |
+| [`release.yml`](../.github/workflows/release.yml) | a **published** GitHub release, or by hand | Builds the phone and watch APKs, regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
 
 Both use [`.github/actions/setup-build`](../.github/actions/setup-build/action.yml) for setup:
 - JDK 21 (Temurin);
@@ -27,18 +27,18 @@ Third-party actions are pinned to commit SHAs, with the version in a comment. Up
    - Without signing secrets, you get `…-unsigned.apk` release builds and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
    - `fieldtick-screenshots-<tag>.zip`, the README images.
    - `SHA256SUMS.txt`.
-5. If the README screenshots differ from `main`, a pull request **"docs: README screenshots for <tag>"** opens from the branch `automation/readme-screenshots`. Look at the images and merge it.
+5. If the README screenshots or generated Supported detectors section differ from `main`, a pull request **"docs: README updates for <tag>"** opens from the branch `automation/readme-screenshots`. Review the changes and merge it. The pull request is created only when those files differ, so an unchanged release does not create one.
 
-To try the workflow without a release, run it by hand: *Actions › Release › Run workflow*. It builds everything and uploads the files as workflow artifacts (`release-files`, `readme-screenshots`). It doesn't touch any release and doesn't open a pull request.
+To try the workflow without a release, run it by hand: *Actions › Release › Run workflow*. It builds everything and uploads the files as workflow artifacts (`release-files`, `readme-screenshots`, `readme`). It doesn't touch any release and doesn't open a pull request.
 
 ### Repository settings the release workflow needs
 
-- *Settings › Actions › General › Workflow permissions*: allow **"GitHub Actions to create and approve pull requests"**. Without it, the screenshot pull request can't be opened. The APKs are still attached.
+- *Settings › Actions › General › Workflow permissions*: allow **"GitHub Actions to create and approve pull requests"**. Without it, the README pull request can't be opened. The APKs are still attached.
 - The workflow token has read-only rights by default. Only the jobs that need more ask for it:
   - `attach` gets `contents: write`, to upload to the release;
-  - `screenshots-pr` gets `contents: write` and `pull-requests: write`.
+  - `screenshots-pr` (the README pull-request job) gets `contents: write` and `pull-requests: write`.
   - The `build` job, which runs Gradle, stays read-only.
-- Pull requests opened with the workflow token **don't trigger CI**; this is a GitHub rule. To get a CI run on the screenshot PR, close and reopen it, or push a commit to its branch.
+- Pull requests opened with the workflow token **don't trigger CI**; this is a GitHub rule. To get a CI run on the README PR, close and reopen it, or push a commit to its branch.
 
 ## Signing
 
@@ -81,6 +81,22 @@ FIELDTICK_KEYSTORE_PASSWORD=… FIELDTICK_KEY_ALIAS=fieldtick FIELDTICK_KEY_PASS
 ./gradlew :app:assembleRelease :wear:assembleRelease
 ```
 The signed APKs are `app/build/outputs/apk/release/app-release.apk` and `wear/build/outputs/apk/release/wear-release.apk`.
+
+## Supported detectors README
+
+The **Supported detectors** section is generated from JSON metadata beside each production driver;
+there is no central README detector list. After adding a driver or changing its metadata, run:
+
+```sh
+./gradlew generateSupportedDetectors
+./gradlew checkSupportedDetectors
+```
+
+The first command rewrites only the marked README section. The second exits non-zero when the section
+is stale and is run by CI together with `:tools:readme-detectors:test`. The release workflow runs the
+generator before collecting release files and includes `README.md` in its conditional README pull
+request, alongside the screenshots. See [Adding a detector](drivers/ADDING_A_DETECTOR.md) for the
+metadata format.
 
 ## README screenshots
 

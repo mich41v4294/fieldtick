@@ -1,0 +1,13 @@
+{
+  "displayName": "ScintiCore simulator",
+  "transports": ["Loopback BLE GATT (simulated placeholder protocol)"],
+  "status": "experimental",
+  "capabilities": [
+    "Placeholder count-rate and status pipeline",
+    "Capability-gated app paths and developer tests"
+  ],
+  "limitations": "Simulated placeholder protocol only; no physical ScintiCore hardware or validated vendor protocol.",
+  "attribution": "FieldTick simulator and placeholder protocol",
+  "documentation": "docs/drivers/SCINTICORE_SPEC_TEMPLATE.md",
+  "simulator": true
+}

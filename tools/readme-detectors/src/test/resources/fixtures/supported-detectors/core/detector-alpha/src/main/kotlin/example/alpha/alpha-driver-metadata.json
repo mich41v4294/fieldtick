@@ -1,0 +1,9 @@
+{
+  "displayName": "Alpha",
+  "transports": ["Test BLE"],
+  "status": "experimental",
+  "readOnly": true,
+  "capabilities": ["Test status"],
+  "limitations": "Fixture read-only limitation.",
+  "attribution": "Fixture attribution"
+}

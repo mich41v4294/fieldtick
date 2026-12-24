@@ -1,0 +1,14 @@
+{
+  "displayName": "Atom (AtomFast / AtomSwift / AtomTag)",
+  "transports": ["Bluetooth LE (BLE GATT)"],
+  "status": "supported",
+  "readOnly": true,
+  "capabilities": [
+    "Live count rate and device dose rate",
+    "Accumulated dose, battery and temperature",
+    "Diagnostics and firmware information"
+  ],
+  "limitations": "Read-only: no spectrum, alarms, time sync or settings writes. The pulse count rate is indicative and hardware testing is still pending.",
+  "attribution": "OpenRadiation (Apache-2.0), ble2mqtt and atomfast-esp32 (MIT)",
+  "documentation": "docs/drivers/ATOM.md"
+}

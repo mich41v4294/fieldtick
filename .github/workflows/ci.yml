@@ -28,6 +28,10 @@ jobs:
           # Only main writes the Gradle cache; pull requests read it.
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # Keep the generated README and its metadata covered without running the screenshot suite.
+      - name: Supported detectors README
+        run: ./gradlew :tools:readme-detectors:test checkSupportedDetectors --stacktrace
+
       # The README screenshot suite (*ReadmeShots) is excluded here; see docs/RELEASING.md.
       - name: Build
         run: ./gradlew build --stacktrace

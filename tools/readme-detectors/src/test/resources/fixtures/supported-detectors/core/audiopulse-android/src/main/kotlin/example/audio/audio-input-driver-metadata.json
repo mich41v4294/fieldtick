@@ -1,0 +1,9 @@
+{
+  "displayName": "Audio input",
+  "transports": ["Test audio"],
+  "status": "experimental",
+  "capabilities": ["Test pulses"],
+  "limitations": "Fixture audio limitation.",
+  "attribution": "Fixture attribution",
+  "simulator": true
+}

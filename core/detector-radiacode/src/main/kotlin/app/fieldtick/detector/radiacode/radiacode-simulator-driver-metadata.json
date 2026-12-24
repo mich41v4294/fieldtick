@@ -1,0 +1,12 @@
+{
+  "displayName": "RadiaCode simulator",
+  "transports": ["Loopback BLE GATT (simulated; no hardware)"],
+  "status": "supported",
+  "capabilities": [
+    "The RadiaCode protocol pipeline used by the hardware driver",
+    "Developer and onboarding simulations"
+  ],
+  "limitations": "Simulated data only; it does not validate a physical detector or its firmware.",
+  "attribution": "FieldTick simulator",
+  "simulator": true
+}

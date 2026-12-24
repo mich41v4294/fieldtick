@@ -1,0 +1,14 @@
+{
+  "displayName": "Audio input",
+  "transports": ["Audio input (Android AudioRecord; wired pulses, microphone or USB audio interface)"],
+  "status": "experimental",
+  "capabilities": [
+    "Wired and acoustic pulse counting with dead-time correction and uncertainty",
+    "Interval counts and pulse events",
+    "Pulse-height spectra and spectrum reset with user calibration",
+    "Diagnostics and DSP version information"
+  ],
+  "limitations": "Experimental: not registered in the app on this branch. Requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.",
+  "attribution": "Original FieldTick Kotlin code (Apache-2.0); third-party projects were used for facts only",
+  "documentation": "docs/drivers/AUDIO_INPUT.md"
+}

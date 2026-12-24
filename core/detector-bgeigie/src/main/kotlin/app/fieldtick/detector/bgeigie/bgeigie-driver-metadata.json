@@ -1,0 +1,13 @@
+{
+  "displayName": "Safecast bGeigie",
+  "transports": ["Bluetooth LE (BLE GATT)"],
+  "status": "supported",
+  "readOnly": true,
+  "capabilities": [
+    "Live CPM-derived count rate and exact five-second counts",
+    "Device GPS position, diagnostics and firmware information"
+  ],
+  "limitations": "Read-only BLE; dose rate is derived and labelled estimated, void counts are skipped, current bGeigieCast firmware disables BLE, and hardware testing is pending.",
+  "attribution": "OpenRadiation (Apache-2.0) and Safecast protocol facts (no licence file)",
+  "documentation": "docs/drivers/BGEIGIE.md"
+}

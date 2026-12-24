@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Bluetooth
@@ -108,6 +109,14 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                         title = stringResource(R.string.device_cdm_title),
                         body = stringResource(R.string.device_cdm_body),
                         icon = Icons.Outlined.Hub,
+                    )
+                }
+            }
+            group("add_detector") {
+                row {
+                    NavRow(
+                        it, stringResource(R.string.device_add_detector), onClick = actions::onOpenDetectorGuide,
+                        summary = stringResource(R.string.device_add_detector_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
                     )
                 }
             }
@@ -251,6 +260,12 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
         }
 
         group("connection", header = { stringResource(R.string.device_connection_header) }) {
+            row {
+                NavRow(
+                    it, stringResource(R.string.device_add_detector), onClick = actions::onOpenDetectorGuide,
+                    summary = stringResource(R.string.device_add_detector_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
+                )
+            }
             if (state.link == LinkState.DISCONNECTED) {
                 row {
                     NavRow(

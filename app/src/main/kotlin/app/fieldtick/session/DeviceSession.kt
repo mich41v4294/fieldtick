@@ -69,6 +69,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -340,6 +341,17 @@ class DeviceSession(
     /** Receives readings and connection events. Called on the acquisition coroutine; must not block. */
     @Volatile var sink: ((DeviceUpdate) -> Unit)? = null
 
+    /**
+     * Additional observers for screens such as the detector-addition assistant. Unlike [sink], observers do
+     * not replace the engine's consumer. The returned function unregisters the observer.
+     */
+    private val observers = CopyOnWriteArrayList<(DeviceUpdate) -> Unit>()
+
+    fun addObserver(observer: (DeviceUpdate) -> Unit): () -> Unit {
+        observers += observer
+        return { observers.remove(observer) }
+    }
+
     private var job: Job? = null
     /** The last cancelled run; the next start waits for it so the old GATT is closed first. */
     private var lastJob: Job? = null
@@ -570,6 +582,13 @@ class DeviceSession(
             sink?.invoke(u)
         } catch (e: Exception) {
             log("sink failed: ${e.message}")
+        }
+        observers.forEach { observer ->
+            try {
+                observer.invoke(u)
+            } catch (e: Exception) {
+                log("observer failed: ${e.message}")
+            }
         }
     }
 

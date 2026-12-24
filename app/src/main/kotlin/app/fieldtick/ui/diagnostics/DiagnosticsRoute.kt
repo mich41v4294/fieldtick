@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,13 +63,19 @@ import kotlinx.coroutines.launch
 
 /** Diagnostics (log, record counts, captures, debug bundle, developer switches). CONTRACT. */
 @Composable
-fun DiagnosticsRoute(onBack: () -> Unit, onOpenDebug: () -> Unit, onOpenDetectorDetails: () -> Unit = {}) {
+fun DiagnosticsRoute(
+    onBack: () -> Unit,
+    onOpenDebug: () -> Unit,
+    onOpenDetectorDetails: () -> Unit = {},
+    onOpenDetectorGuide: () -> Unit = {},
+) {
     val context = LocalContext.current
     val vm: DiagnosticsViewModel = viewModel(factory = DiagnosticsViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
     val survey by context.app.graph.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
+    val detectorGuide by rememberUpdatedState(onOpenDetectorGuide)
     var exportName by rememberSaveable { mutableStateOf<String?>(null) }
     val noApp = stringResource(R.string.ft_setup_no_app)
 
@@ -140,6 +147,12 @@ fun DiagnosticsRoute(onBack: () -> Unit, onOpenDebug: () -> Unit, onOpenDetector
                 )
             }
             if (state.developerMode) {
+                ExtendedFloatingActionButton(
+                    onClick = { detectorGuide() },
+                    icon = { Icon(Icons.Outlined.Add, null) },
+                    text = { Text(stringResource(R.string.guide_title)) },
+                    modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_guide" },
+                )
                 ExtendedFloatingActionButton(
                     onClick = onOpenDebug,
                     icon = { Icon(Icons.Outlined.BugReport, null) },

@@ -119,6 +119,8 @@ interface DeviceActions {
     fun onOpenDiagnostics() {}
     /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
     fun onOpenDetectorDetails() {}
+    /** Universal guided detector addition and report. */
+    fun onOpenDetectorGuide() {}
 
     // Detector-side settings (shown only when [DeviceUiState.features] allows them)
     /** Switch the detector's screen on/off now. */

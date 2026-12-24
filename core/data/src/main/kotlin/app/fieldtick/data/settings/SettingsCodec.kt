@@ -115,6 +115,7 @@ object SettingsCodec {
     private val mCell = intPreferencesKey("map.heatCellMeters")
     private val mTrack = booleanPreferencesKey("map.recordTrack")
     private val sPrivate = booleanPreferencesKey("sharing.privateByDefault")
+    private val sSharePrivateFindsMqtt = booleanPreferencesKey("sharing.sharePrivateFindsViaMqtt")
     private val sBlur = intPreferencesKey("sharing.blurMeters")
     private val sObserver = stringPreferencesKey("sharing.observerName")
 
@@ -188,6 +189,7 @@ object SettingsCodec {
             ),
             sharing = SharingConfig(
                 privateByDefault = p.get(sPrivate, dS.privateByDefault),
+                sharePrivateFindsViaMqtt = p.get(sSharePrivateFindsMqtt, dS.sharePrivateFindsViaMqtt),
                 blurMeters = p.get(sBlur, dS.blurMeters).coerceIn(0, 100_000),
                 observerName = p.get(sObserver, dS.observerName),
             ),
@@ -222,7 +224,9 @@ object SettingsCodec {
         p[wHaptic] = s.watch.hapticGeiger; p[wRelayHz] = s.watch.relayHz
         p[wSpeaker] = s.watch.speaker.name; p[wSpeakerAt] = s.watch.speakerChangedAtMs
         p[mStyle] = s.map.style.name; p[mCell] = s.map.heatCellMeters; p[mTrack] = s.map.recordTrack
-        p[sPrivate] = s.sharing.privateByDefault; p[sBlur] = s.sharing.blurMeters; p[sObserver] = s.sharing.observerName
+        p[sPrivate] = s.sharing.privateByDefault
+        p[sSharePrivateFindsMqtt] = s.sharing.sharePrivateFindsViaMqtt
+        p[sBlur] = s.sharing.blurMeters; p[sObserver] = s.sharing.observerName
     }
 
     fun readDevice(p: Preferences): DeviceMemory {

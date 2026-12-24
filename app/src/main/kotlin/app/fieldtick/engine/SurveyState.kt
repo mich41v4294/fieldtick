@@ -277,6 +277,8 @@ data class FindSummary(
     val peakCps: Double,
     val ratio: Double?,
     val note: String,
+    /** Delivery metadata; the engine supplies the persisted privacy flag. */
+    val isPrivate: Boolean = false,
 )
 
 data class FindsInfo(

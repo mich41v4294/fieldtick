@@ -59,3 +59,4 @@ Home Assistant Companion can listen for custom intents via its **Last Update** /
 
 - Detector serial numbers and coordinates are **excluded by default**.
 - Finds are **off by default** and never broadcast unless explicitly enabled.
+- The **Share private finds via MQTT** privacy setting does not change local broadcasts. Broadcast find delivery continues to follow only the Local Broadcast API's own **Finds** switch and payload privacy settings.

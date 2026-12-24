@@ -51,6 +51,8 @@ data class MqttConfig(
     val backoffMaxMs: Long = 60_000L,
     val backoffJitter: Double = 0.25,
     val connectTimeoutMs: Long = 10_000L,
+    /** Additional opt-in required for finds whose persisted privacy flag is private. */
+    val sharePrivateFindsViaMqtt: Boolean = false,
 ) {
     val sanitizedBaseTopic: String get() = baseTopic.trim().trim('/')
     val sanitizedHaPrefix: String get() = haDiscoveryPrefix.trim().trim('/').ifEmpty { DEFAULT_HA_PREFIX }

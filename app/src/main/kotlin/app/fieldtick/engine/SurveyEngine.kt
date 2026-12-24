@@ -1270,7 +1270,9 @@ class SurveyEngine(
             log("find earcon failed: ${e.message}")
         }
         log("find #$findsCount saved (id $id${if (fix == null) ", no GPS fix" else ""}), peak ${fmt(find.peakCps)} cps")
-        val summary = FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note)
+        val summary = FindSummary(
+            id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note, find.isPrivate,
+        )
         _state.update {
             it.copy(
                 finds = FindsInfo(
@@ -1553,7 +1555,12 @@ class SurveyEngine(
         findsCount++
         lastFind = FindRecord(id, now, fix)
         _state.update {
-            it.copy(finds = FindsInfo(findsCount, FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note)))
+            it.copy(
+                finds = FindsInfo(
+                    findsCount,
+                    FindSummary(id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note, find.isPrivate),
+                ),
+            )
         }
         return id to true
     }

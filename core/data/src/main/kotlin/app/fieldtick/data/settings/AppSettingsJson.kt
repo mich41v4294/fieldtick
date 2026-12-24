@@ -117,6 +117,7 @@ object AppSettingsJson {
 
         val sharing = JSONObject()
             .put("privateByDefault", settings.sharing.privateByDefault)
+            .put("sharePrivateFindsViaMqtt", settings.sharing.sharePrivateFindsViaMqtt)
             .put("blurMeters", settings.sharing.blurMeters)
             .put("observerName", settings.sharing.observerName)
 
@@ -273,6 +274,7 @@ object AppSettingsJson {
         val sharing = if (shObj == null) base.sharing else base.sharing.let { d ->
             SharingConfig(
                 privateByDefault = shObj.optBool("privateByDefault", d.privateByDefault),
+                sharePrivateFindsViaMqtt = shObj.optBool("sharePrivateFindsViaMqtt", d.sharePrivateFindsViaMqtt),
                 blurMeters = shObj.optIntIn("blurMeters", d.blurMeters, 0, 100_000),
                 observerName = if (shObj.has("observerName") && !shObj.isNull("observerName")) {
                     shObj.optString("observerName").take(80)
@@ -349,6 +351,7 @@ object AppSettingsJson {
         cmp("map", "recordTrack", current.map.recordTrack, incoming.map.recordTrack)
 
         cmp("sharing", "privateByDefault", current.sharing.privateByDefault, incoming.sharing.privateByDefault)
+        cmp("sharing", "sharePrivateFindsViaMqtt", current.sharing.sharePrivateFindsViaMqtt, incoming.sharing.sharePrivateFindsViaMqtt)
         cmp("sharing", "blurMeters", current.sharing.blurMeters, incoming.sharing.blurMeters)
         cmp("sharing", "observerName", current.sharing.observerName, incoming.sharing.observerName)
         return out
@@ -413,5 +416,5 @@ object AppSettingsJson {
     private val DISPLAY_KEYS = setOf("hero", "doseRateUnit", "sunlightMode", "gloveMode", "keepScreenOn", "dynamicColor", "appearance")
     private val WATCH_KEYS = setOf("hapticGeiger", "relayHz", "speaker")
     private val MAP_KEYS = setOf("style", "heatCellMeters", "recordTrack")
-    private val SHARING_KEYS = setOf("privateByDefault", "blurMeters", "observerName")
+    private val SHARING_KEYS = setOf("privateByDefault", "sharePrivateFindsViaMqtt", "blurMeters", "observerName")
 }

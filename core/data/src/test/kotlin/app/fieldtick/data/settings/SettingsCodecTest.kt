@@ -42,7 +42,7 @@ class SettingsCodecTest {
         display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK),
         watch = WatchConfig(hapticGeiger = true, relayHz = 2, speaker = WatchSpeakerMode.ALARMS_AND_READINGS, speakerChangedAtMs = 1_766_000_000_000),
         map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
-        sharing = SharingConfig(privateByDefault = false, blurMeters = 100, observerName = "Alex Č."),
+        sharing = SharingConfig(privateByDefault = false, sharePrivateFindsViaMqtt = true, blurMeters = 100, observerName = "Alex Č."),
     )
 
     @Test fun emptyPreferencesGiveDefaults() {
@@ -55,6 +55,18 @@ class SettingsCodecTest {
         val settings = SettingsCodec.readSettings(legacy)
         assertThat(settings.display.appearance).isEqualTo(AppearanceMode.AUTO)
         assertThat(settings.display.dynamicColor).isFalse()
+    }
+
+    @Test fun privateFindsMqttSharingDefaultsOffAndRoundTrips() {
+        assertThat(SettingsCodec.readSettings(emptyPreferences()).sharing.sharePrivateFindsViaMqtt).isFalse()
+
+        val p = mutablePreferencesOf()
+        val enabled = AppSettings(sharing = SharingConfig(sharePrivateFindsViaMqtt = true))
+        SettingsCodec.writeSettings(p, enabled)
+        assertThat(SettingsCodec.readSettings(p).sharing.sharePrivateFindsViaMqtt).isTrue()
+
+        SettingsCodec.writeSettings(p, enabled.copy(sharing = enabled.sharing.copy(sharePrivateFindsViaMqtt = false)))
+        assertThat(SettingsCodec.readSettings(p).sharing.sharePrivateFindsViaMqtt).isFalse()
     }
 
     @Test fun unknownAppearanceFallsBackToAuto() {

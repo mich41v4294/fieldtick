@@ -212,6 +212,8 @@ data class FindEvent(
     override val detector: DetectorPayload,
     override val location: LocationPayload? = null,
     override val sessionId: Long? = null,
+    /** Delivery-only metadata; the stable v1 JSON payload does not serialize this flag. */
+    val isPrivate: Boolean = false,
 ) : IntegrationEvent {
     override val schema: String = IntegrationSchema.SCHEMA_FIND
     override val version: Int = IntegrationSchema.VERSION

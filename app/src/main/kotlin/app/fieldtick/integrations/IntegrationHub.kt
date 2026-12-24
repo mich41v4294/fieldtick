@@ -18,14 +18,17 @@ import app.fieldtick.integration.mqtt.MqttIntegrationPublisher
 import app.fieldtick.integration.schema.AlarmEventKind
 import app.fieldtick.integration.schema.SessionEventKind
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,6 +45,8 @@ class IntegrationHub(
     val prefsStore: IntegrationPrefsStore = IntegrationPrefsStore.get(context),
     val credentialStore: MqttCredentialStore = MqttCredentialStore.create(context),
     val broadcastSender: LocalBroadcastSender = LocalBroadcastSender(context),
+    /** App settings supply the MQTT-only private-find opt-in; tests may omit it for the default OFF behavior. */
+    private val settings: Flow<AppSettings> = emptyFlow(),
 ) : IntegrationSink {
 
     private val _prefs = MutableStateFlow(IntegrationPrefs())
@@ -75,6 +80,7 @@ class IntegrationHub(
     }.stateIn(scope, SharingStarted.Eagerly, IntegrationStatusSnapshot())
 
     @Volatile private var started = false
+    @Volatile private var sharePrivateFindsViaMqtt = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** Initializes preferences, encrypted credentials, and network listener off the main thread. */
@@ -82,6 +88,14 @@ class IntegrationHub(
         if (started) return
         started = true
         registerNetworkCallback()
+        scope.launch {
+            settings.collect { appSettings ->
+                val enabled = appSettings.sharing.sharePrivateFindsViaMqtt
+                if (enabled == sharePrivateFindsViaMqtt) return@collect
+                sharePrivateFindsViaMqtt = enabled
+                applyMqtt(_prefs.value, _secrets.value)
+            }
+        }
         scope.launch {
             val loadedSecrets = withContext(Dispatchers.IO) { credentialStore.load() }
             _secrets.value = loadedSecrets
@@ -97,7 +111,11 @@ class IntegrationHub(
 
     private fun applyAll(p: IntegrationPrefs, s: MqttSecrets) {
         broadcastSender.configure(p.broadcast)
-        mqttPublisher.configure(buildMqttConfig(p, s))
+        applyMqtt(p, s)
+    }
+
+    private fun applyMqtt(p: IntegrationPrefs, s: MqttSecrets) {
+        mqttPublisher.configure(buildMqttConfig(p, s, sharePrivateFindsViaMqtt))
     }
 
     suspend fun updateBroadcast(transform: (BroadcastConfig) -> BroadcastConfig) {
@@ -113,13 +131,13 @@ class IntegrationHub(
             prefsStore.update { it.copy(mqtt = transform(it.mqtt)) }
         }
         _prefs.value = next
-        mqttPublisher.configure(buildMqttConfig(next, _secrets.value))
+        applyMqtt(next, _secrets.value)
     }
 
     suspend fun updateSecrets(next: MqttSecrets) {
         withContext(Dispatchers.IO) { credentialStore.save(next) }
         _secrets.value = next
-        mqttPublisher.configure(buildMqttConfig(_prefs.value, next))
+        applyMqtt(_prefs.value, next)
     }
 
     fun refreshPermissions() {
@@ -133,7 +151,7 @@ class IntegrationHub(
         candidateSecrets: MqttSecrets = _secrets.value,
     ): ConnectionTestResult = withContext(Dispatchers.IO) {
         val merged = _prefs.value.copy(mqtt = candidatePrefs)
-        mqttPublisher.testConnection(buildMqttConfig(merged, candidateSecrets))
+        mqttPublisher.testConnection(buildMqttConfig(merged, candidateSecrets, sharePrivateFindsViaMqtt))
     }
 
     /** Removes HA discovery entities cleanly, disables MQTT, and deletes stored credentials. */
@@ -148,7 +166,7 @@ class IntegrationHub(
             )
         }
         _prefs.value = next
-        mqttPublisher.configure(buildMqttConfig(next, MqttSecrets()))
+        applyMqtt(next, MqttSecrets())
         cleared
     }
 
@@ -258,7 +276,11 @@ class IntegrationHub(
         runCatching {
             val ev = IntegrationEventMapper.find(state, find, fixFromDetector)
             broadcastSender.emit(ev)
-            mqttPublisher.enqueue(ev, state.device?.storageKey ?: ev.detector.model)
+            // Do not return early for private finds: local broadcasts keep their existing behavior.
+            // The publisher applies the same MQTT-only privacy opt-in for direct callers as well.
+            if (!find.isPrivate || sharePrivateFindsViaMqtt) {
+                mqttPublisher.enqueue(ev, state.device?.storageKey ?: ev.detector.model)
+            }
         }.onFailure { Log.w(TAG, "integration find failed", it) }
     }
 

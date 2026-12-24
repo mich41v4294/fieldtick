@@ -194,6 +194,8 @@ data class SharingConfig(
      */
     val blurMeters: Int = DEFAULT_BLUR_M,
     val observerName: String = "",
+    /** Explicitly allow finds already marked private to be published by the MQTT integration. */
+    val sharePrivateFindsViaMqtt: Boolean = false,
 ) {
     companion object {
         /** Default blur: Žhavá místa asks not to publish small U/Th occurrences or mine workings precisely. */

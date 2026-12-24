@@ -105,7 +105,8 @@ class MqttIntegrationPublisher(
             prev.clientId != next.clientId || prev.baseTopic != next.baseTopic ||
             prev.haDiscoveryPrefix != next.haDiscoveryPrefix ||
             prev.haDiscoveryEnabled != next.haDiscoveryEnabled ||
-            prev.privacy != next.privacy || prev.publishFinds != next.publishFinds
+            prev.privacy != next.privacy || prev.publishFinds != next.publishFinds ||
+            prev.sharePrivateFindsViaMqtt != next.sharePrivateFindsViaMqtt
         if (brokerChanged || !prev.enabled) {
             reconnectRequested = true
             rateLimiter.reset()
@@ -152,7 +153,10 @@ class MqttIntegrationPublisher(
             }
             is AlarmEvent -> if (!cfg.publishAlarms) return false
             is SessionEvent -> if (!cfg.publishSessions) return false
-            is FindEvent -> if (!cfg.publishFinds) return false
+            is FindEvent -> {
+                if (!cfg.publishFinds) return false
+                if (event.isPrivate && !cfg.sharePrivateFindsViaMqtt) return false
+            }
         }
         val safe = cfg.privacy.applyTo(event)
         val detId = IntegrationIds.detectorId(safe.detector.driver, safe.detector.model, storageKey, cfg.installSalt)

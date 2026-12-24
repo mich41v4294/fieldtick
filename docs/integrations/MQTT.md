@@ -8,8 +8,10 @@ MQTT is **disabled by default**. Configure it in **Settings › Integrations ›
 
 - **TLS modes**: System CA (default), Custom CA PEM certificate, Leaf SHA-256 certificate pinning (ideal for self-signed LAN brokers), or plaintext (shows a warning).
 - **Encrypted credentials**: username, password, and custom CA PEM are encrypted with an **Android Keystore AES-256-GCM** key and stored in `noBackupFilesDir/integrations/mqtt_credentials.bin`, excluded from Android cloud backups, device transfer, and FieldTick backup ZIPs.
-- **Privacy by default**: detector serials and GPS coordinates are excluded unless explicitly opted in. Location coarsening defaults to a **500 m grid**. Finds are off by default.
+- **Privacy by default**: detector serials and GPS coordinates are excluded unless explicitly opted in. Location coarsening defaults to a **500 m grid**. Finds are off by default. Finds already marked private are additionally excluded unless **Settings › Sharing & privacy › Share private finds via MQTT** is enabled; this privacy opt-in is required in addition to the MQTT **Finds** switch.
 - **Android 17+ (`ACCESS_LOCAL_NETWORK`)**: connecting to LAN brokers (e.g. `homeassistant.local` or `192.168.1.x`) requires the Local Network runtime permission; Settings › Integrations prompts you when needed.
+
+The private-find privacy switch is MQTT-specific. A rejected private find produces no find or find-location payload and does not trigger discovery from that event. When sharing is enabled, the find note is included in the find payload, while coordinates remain subject to the MQTT **Include location** switch and coarsening rules. Broker availability continues to use the retained `online`/`offline` topic, and Home Assistant entities retain their normal `payload_not_available` (`offline`) behavior.
 
 ## Topic layout
 
@@ -22,7 +24,7 @@ Default base topic: `fieldtick/<phone-device-id>` (configurable). Detector IDs a
 | `<base>/detector/<id>/status` | Configurable | 0/1 | `{ link, readingStale, alarmLevel, alarmActive, battery_pct?, charging?, temperature_C?, sessionId?, timestamp, timestampMs }` |
 | `<base>/detector/<id>/alarm` | **No** | 1 | `fieldtick.alarm` v1 JSON (always immediate) |
 | `<base>/session` | Configurable | 0/1 | `fieldtick.session` v1 JSON |
-| `<base>/detector/<id>/find` | Configurable | 0/1 | `fieldtick.find` v1 JSON (opt-in only) |
+| `<base>/detector/<id>/find` | Configurable | 0/1 | `fieldtick.find` v1 JSON (MQTT Finds and, for private finds, the privacy opt-in) |
 | `<base>/detector/<id>/location` | Configurable | 0/1 | `{ latitude, longitude, gps_accuracy? }` (opt-in only, coarsened) |
 
 ## Home Assistant Auto-Discovery
@@ -41,7 +43,7 @@ With prefix `homeassistant` (configurable), FieldTick registers:
   - `temperature` (`sensor`, `device_class: temperature`, `°C`, diagnostic)
   - `connectivity` (`binary_sensor`, `device_class: connectivity`, diagnostic)
   - `alarm_active` (`binary_sensor`, `device_class: safety`)
-  - `last_find` (`sensor`, `µSv/h`) — only when **Finds** are opted in
+  - `last_find` (`sensor`, `µSv/h`) — only when **Finds** are opted in; private finds also require the privacy opt-in
   - `location` (`device_tracker`, `source_type: gps`) — only when **Location** is opted in
 
 ### Why `session_dose` uses `state_class: measurement`

@@ -116,6 +116,69 @@ class MqttHelpersTest {
     } }
 
     @Test
+    fun privateFindOptInControlsMqttDeliveryAndPayloadPrivacy() = runTest {
+        val transport = FakeTransport()
+        val pub = MqttIntegrationPublisher(scope = backgroundScope, transportFactory = { transport })
+        val det = DetectorPayload("radiacode", "RadiaCode", "RC-110", SensorKind.SCINTILLATOR)
+        val privateFind = FindEvent(
+            timestampMs = 2_000L,
+            findId = 1L,
+            peakDoseRate_uSvh = 3.0,
+            peakCountRate_cps = 200.0,
+            note = "Sensitive note",
+            detector = det,
+            location = LocationPayload(50.087451, 14.420671),
+            isPrivate = true,
+        )
+        fun config(sharePrivate: Boolean) = MqttConfig(
+            enabled = true,
+            host = "broker.local",
+            tlsMode = TlsMode.NONE,
+            publishFinds = true,
+            haDiscoveryEnabled = false,
+            sharePrivateFindsViaMqtt = sharePrivate,
+        )
+
+        // Default OFF: the private find, its note and its location never reach MQTT.
+        pub.configure(config(false))
+        runCurrent()
+        assertThat(pub.enqueue(privateFind)).isFalse()
+        assertThat(transport.published.count { it.topic.endsWith("/find") }).isEqualTo(0)
+
+        // Explicit opt-in: the note is shared, while strict location privacy still removes coordinates.
+        pub.configure(config(true))
+        runCurrent()
+        assertThat(pub.enqueue(privateFind)).isTrue()
+        runCurrent()
+        val findMessages = transport.published.filter { it.topic.endsWith("/find") }
+        assertThat(findMessages).hasSize(1)
+        val payload = findMessages.single().payload.toString(Charsets.UTF_8)
+        assertThat(payload).contains("Sensitive note")
+        assertThat(payload).doesNotContain("\"location\"")
+
+        // The existing MQTT location opt-in still controls the separate location payload.
+        pub.configure(config(true).copy(privacy = PrivacyOptions(includeLocation = true, locationCoarsenMeters = 0)))
+        runCurrent()
+        assertThat(pub.enqueue(privateFind.copy(findId = 2L))).isTrue()
+        runCurrent()
+        assertThat(transport.published.any { it.topic.endsWith("/location") }).isTrue()
+
+        // Turning the privacy opt-in off again rejects new private finds without disabling MQTT.
+        pub.configure(config(false))
+        runCurrent()
+        assertThat(pub.enqueue(privateFind.copy(findId = 3L))).isFalse()
+        assertThat(transport.published.count { it.topic.endsWith("/find") }).isEqualTo(2)
+
+        // Disabling MQTT retains the normal offline availability state.
+        pub.configure(config(false).copy(enabled = false))
+        runCurrent()
+        assertThat(transport.published.any {
+            it.topic.endsWith("/availability") && it.payload.toString(Charsets.UTF_8) == "offline"
+        }).isTrue()
+        pub.shutdown()
+    }
+
+    @Test
     fun reconfigurationDisconnectsWithPreviousConfig() = runTest {
         val transports = mutableListOf<FakeTransport>()
         val pub = MqttIntegrationPublisher(

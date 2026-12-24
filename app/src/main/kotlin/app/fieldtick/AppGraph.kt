@@ -193,7 +193,7 @@ open class AppGraph(private val app: FieldTickApp) {
     val engineTexts: EngineTexts by lazy { ResourceEngineTexts(app) }
 
     /** Local broadcast API and MQTT / Home Assistant integrations. */
-    open val integrations: IntegrationHub by lazy { IntegrationHub(app, appScope) }
+    open val integrations: IntegrationHub by lazy { IntegrationHub(app, appScope, settings = settings) }
 
     val engine: SurveyEngine by lazy {
         SurveyEngine(

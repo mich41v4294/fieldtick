@@ -277,7 +277,7 @@ data class FindSummary(
     val peakCps: Double,
     val ratio: Double?,
     val note: String,
-    /** Private finds must be skipped by integrations that do not explicitly opt in. */
+    /** Private finds must be skipped by integrations that do not explicitly opt in; the engine supplies the persisted flag. */
     val isPrivate: Boolean = false,
 )
 

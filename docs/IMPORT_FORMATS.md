@@ -34,7 +34,7 @@ Contains only non-secret `AppSettings` preferences (`alarm`, `audio`, `display`,
     "display": { "hero": "DOSE_RATE", "doseRateUnit": "MICRO_SV_H", "gloveMode": false },
     "watch": { "hapticGeiger": false, "relayHz": 1, "speaker": "OFF" },
     "map": { "style": "TOPO", "heatCellMeters": 4, "recordTrack": true },
-    "sharing": { "privateByDefault": true, "blurMeters": 500, "observerName": "" }
+    "sharing": { "privateByDefault": true, "sharePrivateFindsViaMqtt": false, "blurMeters": 500, "observerName": "" }
   }
 }
 ```

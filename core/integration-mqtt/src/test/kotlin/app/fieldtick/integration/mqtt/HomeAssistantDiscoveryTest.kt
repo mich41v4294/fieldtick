@@ -113,6 +113,17 @@ class HomeAssistantDiscoveryTest {
     }
 
     @Test
+    fun privateFindOptInKeepsStandardAvailabilityStates() {
+        val cfg = baseConfig(publishFinds = true).copy(sharePrivateFindsViaMqtt = true)
+        val msgs = HomeAssistantDiscovery.buildMessages(cfg, "radiacode_rc_110_abcd1234", detector)
+        val lastFind = msgs.single { it.topic.endsWith("/last_find/config") }
+        val node = mapper.readTree(lastFind.payload)
+        assertThat(node.get("availability_topic").asText()).isEqualTo("fieldtick/ft_demo/availability")
+        assertThat(node.get("payload_available").asText()).isEqualTo("online")
+        assertThat(node.get("payload_not_available").asText()).isEqualTo("offline")
+    }
+
+    @Test
     fun removalMessagesEmitEmptyPayloads() {
         val topics = listOf("homeassistant/sensor/a/dose_rate/config", "homeassistant/sensor/a/dose_rate/config", "homeassistant/sensor/a/sigma/config")
         val rem = HomeAssistantDiscovery.removalMessages(topics)

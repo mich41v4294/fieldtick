@@ -56,6 +56,8 @@
     <string name="sharing_privacy_header">Súkromie</string>
     <string name="sharing_private_default">Nové nálezy sú súkromné</string>
     <string name="sharing_private_default_summary">Nálezy a záznamy sa zdieľajú, len keď ich výslovne zdieľate</string>
+    <string name="sharing_private_finds_mqtt">Zdieľať súkromné nálezy cez MQTT</string>
+    <string name="sharing_private_finds_mqtt_summary">Predvolene vypnuté. Po povolení nálezov v MQTT sa súkromné poznámky a polohy riadia súkromím MQTT</string>
     <string name="sharing_blur">Rozmazať zdieľanú polohu</string>
     <string name="sharing_blur_summary">Zaokrúhli súradnice v zdieľaných súhrnoch, kartách a exportoch. „Presne“ sa pri každom zdieľaní znova pýta; fotokarty zaokrúhľujú vždy aspoň na 100\u00A0m. Vaše vlastné záznamy si ponechajú presnú polohu.</string>
     <string name="sharing_blur_exact">Presne</string>

@@ -51,7 +51,12 @@ class BackupRoundTripTest {
     @Test fun backupStageApplyRestoresEverything() = runBlocking<Unit> {
         val g = TestGraph(db = FieldTickDatabase.build(ctx))
         val settingsA = settings("a")
-        val saved = settingsA.update { it.copy(audio = it.audio.copy(soundMode = SoundMode.VARIO)) }
+        val saved = settingsA.update {
+            it.copy(
+                audio = it.audio.copy(soundMode = SoundMode.VARIO),
+                sharing = it.sharing.copy(sharePrivateFindsViaMqtt = true),
+            )
+        }
         settingsA.saveBackground("RC-110-1", DeviceBackground(19.0, 0.25, T0))
 
         val rec = g.sessions.startSession("RC-110-1", "RC-110", "4.15", name = "Jáchymov")

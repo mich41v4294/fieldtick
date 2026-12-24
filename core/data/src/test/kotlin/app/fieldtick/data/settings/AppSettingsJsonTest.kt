@@ -25,7 +25,7 @@ class AppSettingsJsonTest {
             display = DisplayConfig(doseRateUnit = DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, appearance = AppearanceMode.DARK),
             watch = app.fieldtick.model.WatchConfig(hapticGeiger = true, relayHz = 4, speaker = WatchSpeakerMode.ALARMS),
             map = app.fieldtick.model.MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
-            sharing = app.fieldtick.model.SharingConfig(privateByDefault = true, blurMeters = 1000, observerName = "Alex"),
+            sharing = app.fieldtick.model.SharingConfig(privateByDefault = true, sharePrivateFindsViaMqtt = true, blurMeters = 1000, observerName = "Alex"),
         )
         val json = AppSettingsJson.encode(original, createdAtWallMs = 1_735_000_000_000L, appVersion = "0.1.0")
         assertThat(AppSettingsJson.matches(json)).isTrue()
@@ -36,6 +36,20 @@ class AppSettingsJsonTest {
         assertThat(decoded.settings).isEqualTo(original)
         assertThat(decoded.ignoredKeys).isEmpty()
         assertThat(AppSettingsJson.diff(original, decoded.settings)).isEmpty()
+    }
+
+    @Test
+    fun privateFindsMqttSharingDefaultsOffForLegacyJsonAndRoundTrips() {
+        val legacy = """
+            {"schema":"fieldtick.app-settings","version":1,"settings":{}}
+        """.trimIndent()
+        assertThat(AppSettingsJson.decode(legacy).settings.sharing.sharePrivateFindsViaMqtt).isFalse()
+
+        val original = AppSettings(
+            sharing = app.fieldtick.model.SharingConfig(sharePrivateFindsViaMqtt = true),
+        )
+        val json = AppSettingsJson.encode(original, createdAtWallMs = 1L, appVersion = "test")
+        assertThat(AppSettingsJson.decode(json).settings.sharing.sharePrivateFindsViaMqtt).isTrue()
     }
 
     @Test

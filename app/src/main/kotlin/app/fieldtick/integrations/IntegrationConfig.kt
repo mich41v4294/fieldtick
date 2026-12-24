@@ -284,12 +284,17 @@ object IntegrationEventMapper {
             detector = toDetector(state.device),
             location = loc,
             sessionId = state.recording.activeSessionId,
+            isPrivate = find.isPrivate,
         )
     }
 }
 
 /** Merges non-secret [IntegrationPrefs] and decrypted [MqttSecrets] into a live [MqttConfig]. */
-fun buildMqttConfig(prefs: IntegrationPrefs, secrets: MqttSecrets): MqttConfig {
+fun buildMqttConfig(
+    prefs: IntegrationPrefs,
+    secrets: MqttSecrets,
+    sharePrivateFindsViaMqtt: Boolean = false,
+): MqttConfig {
     val m = prefs.mqtt
     val phoneId = prefs.phoneDeviceId.ifBlank { "ft_phone" }
     val baseTopic = m.baseTopic.ifBlank { "fieldtick/$phoneId" }
@@ -313,6 +318,7 @@ fun buildMqttConfig(prefs: IntegrationPrefs, secrets: MqttSecrets): MqttConfig {
         publishAlarms = m.publishAlarms,
         publishSessions = m.publishSessions,
         publishFinds = m.publishFinds,
+        sharePrivateFindsViaMqtt = sharePrivateFindsViaMqtt,
         haDiscoveryEnabled = m.haDiscoveryEnabled,
         haDiscoveryPrefix = m.haDiscoveryPrefix,
         haExpireAfterSeconds = m.haExpireAfterSeconds,

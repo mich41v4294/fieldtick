@@ -36,7 +36,7 @@ Every event includes both:
 - **`detector.serial`** is **omitted** unless the user explicitly enables *Include detector serial number*.
 - **`location`** is **omitted** unless the user explicitly enables *Include location*.
 - When location is enabled, **coarsening defaults to a 500 m deterministic grid** (snapped to the cell centre; matching FieldTick's public sharing blur) and omits `alt_m`. `location.coarsened_m` reports the grid size when coarsening is active.
-- **`fieldtick.find`** events are **disabled by default** on every integration transport and never auto-public.
+- **`fieldtick.find`** events are **disabled by default** on every integration transport and never auto-public. The MQTT integration additionally excludes finds marked private unless **Share private finds via MQTT** is enabled in FieldTick's privacy settings. This flag is delivery metadata, not a new v1 JSON field; the local broadcast API keeps its own existing find delivery behavior.
 
 ## Common objects
 
@@ -98,6 +98,6 @@ Recording session lifecycle event.
 
 ### `fieldtick.find`
 
-User-marked find (**disabled by default**).
+User-marked find (**disabled by default**). MQTT requires both its Finds switch and, for a private find, the privacy opt-in described above. Notes are included when the event is delivered; location remains optional and follows the transport's location privacy policy.
 
 - `findId`, `peakDoseRate_uSvh`, `peakCountRate_cps`, `ratio_bg?`, `note?`, `sessionId?`

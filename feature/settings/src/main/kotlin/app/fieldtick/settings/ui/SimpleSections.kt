@@ -286,6 +286,14 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                 )
             }
             row {
+                SwitchRow(
+                    it, stringResource(R.string.sharing_private_finds_mqtt), s.sharePrivateFindsViaMqtt,
+                    { v -> set(s.copy(sharePrivateFindsViaMqtt = v)) },
+                    summary = stringResource(R.string.sharing_private_finds_mqtt_summary),
+                    leading = { RowIcon(Icons.Outlined.PrivacyTip) },
+                )
+            }
+            row {
                 ChoiceRow(
                     it, stringResource(R.string.sharing_blur),
                     options = BlurChoices,

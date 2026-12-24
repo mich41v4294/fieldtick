@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lg_title">Textový Geiger</string>
+    <string name="lg_subtitle">Sériový port, Bluetooth SPP a BLE UART</string>
+    <string name="lg_no_autoclaim_title">Iba ručný výber</string>
+    <string name="lg_no_autoclaim_body">Neznáme sériové, SPP ani BLE UART zariadenia sa nikdy nepripájajú automaticky. Vyberte predvoľbu alebo regulárny výraz a otestujte vzorový riadok nižšie.</string>
+    <string name="lg_no_spp_devices">Žiadne spárované zariadenia s klasickým Bluetooth. Najprv spárujte detektor v nastaveniach Bluetooth Androidu.</string>
+
+    <string name="lg_profile_header">Profil</string>
+    <string name="lg_name_label">Zobrazovaný názov</string>
+
+    <string name="lg_preset_header">Formát riadka</string>
+    <string name="lg_preset_footer">Vyberte vstavaný formát alebo zadajte vlastný regulárny výraz s pomenovanými skupinami: cps, cpm, usvh, vbat.</string>
+    <string name="lg_preset_bare_cpm">Samostatné CPM / GK-B5</string>
+    <string name="lg_preset_custom">Vlastný regex</string>
+
+    <string name="lg_regex_label">Vlastný regulárny výraz</string>
+    <string name="lg_regex_hint">Skupiny: (?&lt;cps&gt;…), (?&lt;cpm&gt;…), (?&lt;usvh&gt;…), (?&lt;vbat&gt;…)</string>
+
+    <string name="lg_tester_title">Živý tester vzorového riadka</string>
+    <string name="lg_tester_reset_sample">Použiť ukážku</string>
+    <string name="lg_tester_input_label">Vzorový riadok</string>
+    <string name="lg_tester_ok">Rozpoznané</string>
+    <string name="lg_tester_ignored">Ignorované: %1$s</string>
+    <string name="lg_tester_error">Chyba: %1$s</string>
+    <string name="lg_chip_usvh_est">odhad %1$s\u00A0µSv/h</string>
+
+    <string name="lg_tube_header">Prevod trubice</string>
+    <string name="lg_tube_footer">Použije sa na odhad dávkového príkonu, ak riadok uvádza iba CPS alebo CPM. Ekvivalent Cs-137.</string>
+    <string name="lg_tube_custom">Vlastná</string>
+    <string name="lg_tube_factor_title">Prevodný faktor</string>
+    <string name="lg_tube_factor_summary">CPM na µSv/h (Cs-137)</string>
+    <string name="lg_tube_selected_factor">Faktor: %1$s\u00A0cpm/µSv/h</string>
+
+    <string name="lg_link_header">Nastavenia spojenia</string>
+    <string name="lg_link_footer">Inicializačné a dopytovacie príkazy podporujú sekvencie \\r, \\n a \\t. Pre pasívny tok nechajte prázdne.</string>
+    <string name="lg_baud_title">Prenosová rýchlosť</string>
+    <string name="lg_init_cmd_label">Inicializačný príkaz (voliteľné)</string>
+    <string name="lg_poll_cmd_label">Dopytovací príkaz (voliteľné)</string>
+    <string name="lg_cmd_placeholder">napr. GETVER\\r\\n</string>
+    <string name="lg_poll_cmd_placeholder">napr. S\\n</string>
+    <string name="lg_poll_interval_title">Interval dopytovania</string>
+
+    <string name="lg_transports_header">Podporované prenosy</string>
+    <string name="lg_transport_spp">Klasické Bluetooth SPP (RFCOMM, zabezpečené s nezabezpečenou zálohou)</string>
+    <string name="lg_transport_usb">USB OTG sériový port (ručný výber)</string>
+    <string name="lg_transport_ble">BLE Nordic UART (6E400001) a HM-10 (FFE0/FFE1)</string>
+
+    <string name="lg_save">Uložiť profil</string>
+    <string name="lg_export_json">Exportovať JSON</string>
+    <string name="lg_import_json">Importovať JSON</string>
+    <string name="lg_saved_header">Uložené profily</string>
+    <string name="lg_saved_summary">%1$s · %2$s</string>
+    <string name="lg_delete_cd">Odstrániť %1$s</string>
+
+    <string name="lg_err_positive_number">Zadajte kladné číslo</string>
+    <string name="lg_err_poll_interval">Minimálny interval dopytovania je 200\u00A0ms</string>
+</resources>

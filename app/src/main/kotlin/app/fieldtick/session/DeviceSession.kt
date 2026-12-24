@@ -4,6 +4,7 @@ import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
@@ -27,6 +28,8 @@ import app.fieldtick.detector.RawFrame
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.detector.linegeiger.LineGeigerConfig
+import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.UnsupportedFirmwareException
 import app.fieldtick.engine.PositionChoice
 import app.fieldtick.engine.SurveyClock
@@ -66,6 +69,16 @@ sealed interface Target {
     /** A real detector over Bluetooth LE. Missing driver ids (targets remembered before the driver layer) mean RadiaCode. */
     data class Ble(val address: String, val name: String, override val driverId: String = DEFAULT_DRIVER) : Target
 
+    /** A real detector over Classic Bluetooth SPP, optionally using a saved line-Geiger profile. */
+    data class Spp(
+        val address: String,
+        val name: String,
+        override val driverId: String = LineGeigerDriver.ID,
+        val configId: String? = null,
+        val configJson: String? = null,
+        val configDisplayName: String? = null,
+    ) : Target
+
     /** The built-in simulated RadiaCode (demo mode). */
     data object Simulator : Target {
         override val driverId: String get() = SIMULATOR_DRIVER
@@ -84,7 +97,7 @@ sealed interface Target {
 }
 
 /** True for any simulated target. */
-val Target.isSimulated: Boolean get() = this !is Target.Ble
+val Target.isSimulated: Boolean get() = this !is Target.Ble && this !is Target.Spp
 
 /** Link + device telemetry of the current connection target. Readings flow through [DeviceUpdate]s. */
 data class SessionState(
@@ -505,11 +518,17 @@ class DeviceSession(
         withTimeoutOrNull(ms) { wake.receive() }
     }
 
-    private fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): Pair<DetectorTransport, GattTransport?> =
+    private data class TransportHandle(
+        val transport: DetectorTransport,
+        val gatt: GattTransport? = null,
+        val spp: BtSppTransport? = null,
+    )
+
+    private fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): TransportHandle =
         when (target) {
             is Target.Simulator, is Target.DriverSimulator -> {
                 val sim = driver as? SimulatedDetectorDriver ?: throw DetectorStateException("${driver.id} has no simulator")
-                (simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope)) to null
+                TransportHandle(simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope))
             }
             is Target.Ble -> {
                 if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -526,7 +545,30 @@ class DeviceSession(
                     ?: throw DetectorStateException("${driver.id} has no BleGatt link profile")
                 log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
                 val g = GattTransport(context, adapter.getRemoteDevice(target.address), bleProfile, target.name) { log(it) }
-                g to g
+                TransportHandle(g, gatt = g)
+            }
+            is Target.Spp -> {
+                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                    throw DetectorStateException("Bluetooth permission missing")
+                }
+                val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+                    ?: throw DetectorStateException("no Bluetooth adapter")
+                if (!adapter.isEnabled) {
+                    updateIf(gen) { it.copy(bluetoothOn = false) }
+                    throw BluetoothOffException()
+                }
+                updateIf(gen) { it.copy(bluetoothOn = true) }
+                val sppProfile = driver.links.filterIsInstance<LinkProfile.BtSpp>().firstOrNull()
+                    ?: throw DetectorStateException("${driver.id} has no Bluetooth SPP link profile")
+                log("connecting to ${target.name} (${target.address}, ${driver.displayName}) over SPP, attempt $attempt")
+                val spp = BtSppTransport.fromAndroidDevice(
+                    context = context,
+                    device = adapter.getRemoteDevice(target.address),
+                    sppProfile = sppProfile,
+                    advertisedName = target.name,
+                    log = { log(it) },
+                )
+                TransportHandle(spp, spp = spp)
             }
         }
 
@@ -568,6 +610,7 @@ class DeviceSession(
         while (currentCoroutineContext().isActive) {
             attempt++
             var gatt: GattTransport? = null
+            var spp: BtSppTransport? = null
             var c: DetectorConnection? = null
             var handshakeDone = false
             var unsupportedFirmware = false
@@ -583,9 +626,19 @@ class DeviceSession(
                         attempt = attempt, autoConnect = useAuto,
                     )
                 }
-                val driver = drivers.byId(target.driverId) ?: throw DetectorStateException("unknown detector driver '${target.driverId}'")
-                val (rawTransport, g) = transportFor(target, driver, useAuto, attempt, gen)
-                gatt = g
+                val registeredDriver = drivers.byId(target.driverId)
+                    ?: throw DetectorStateException("unknown detector driver '${target.driverId}'")
+                val driver = if (target is Target.Spp && registeredDriver is LineGeigerDriver) {
+                    val config = target.configJson?.let { raw -> LineGeigerConfig.decodeConfigJson(raw) } ?: registeredDriver.config
+                    LineGeigerDriver(config, target.configId, target.configDisplayName)
+                } else {
+                    registeredDriver
+                }
+                val handle = transportFor(target, driver, useAuto, attempt, gen)
+                val rawTransport = handle.transport
+                gatt = handle.gatt
+                spp = handle.spp
+                val g = gatt
                 activeLink = rawTransport.link
                 activePolicy = reconnectPolicyFor(target, activeLink)
                 val transport = ObservingTransport(rawTransport) { ev ->
@@ -610,6 +663,8 @@ class DeviceSession(
                         if (e !is CancellationException && e !is MtuTooSmallException) directFailures = if (useAuto) 0 else directFailures + 1
                         throw e
                     }
+                } else if (spp != null) {
+                    spp.open(scope)
                 }
                 val hs = conn.handshake()
                 handshakeDone = true
@@ -673,10 +728,11 @@ class DeviceSession(
                 if (connection === c) connection = null
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 gatt?.close()
+                spp?.close()
             }
             if (poweredOff) return
             when {
-                !_state.value.bluetoothOn && target is Target.Ble ->
+                !_state.value.bluetoothOn && (target is Target.Ble || target is Target.Spp) ->
                     // Nothing to do until Bluetooth comes back; the state receiver kicks us.
                     waitOrKick(BT_OFF_RECHECK_MS)
                 activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable ->

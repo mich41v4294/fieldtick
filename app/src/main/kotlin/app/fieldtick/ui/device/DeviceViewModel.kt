@@ -142,9 +142,15 @@ internal fun mapDeviceUiState(
             firmwareBuild = device.firmwareBuild.takeIf { it.isNotBlank() },
             bootloader = device.bootloader,
             configSource = device.configSource,
-            address = (target as? Target.Ble)?.address,
+            address = (target as? Target.Ble)?.address ?: (target as? Target.Spp)?.address,
         )
         target is Target.Ble -> DetectorIdentityUi(
+            model = modelFromName(target.name),
+            serial = target.name,
+            firmware = unknown,
+            address = target.address,
+        )
+        target is Target.Spp -> DetectorIdentityUi(
             model = modelFromName(target.name),
             serial = target.name,
             firmware = unknown,
@@ -725,6 +731,7 @@ class DeviceViewModel(
         local.update { it.copy(lastResult = null) }
         val name = when (target) {
             is Target.Ble -> target.name
+            is Target.Spp -> target.name
             Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
         emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))

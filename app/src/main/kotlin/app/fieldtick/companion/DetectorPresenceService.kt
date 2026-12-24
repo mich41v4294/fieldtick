@@ -47,7 +47,7 @@ class DetectorPresenceService : CompanionDeviceService() {
             engine.onDetectorNearby()
             return
         }
-        if (app.autoResume && app.savedTarget() is Target.Ble) {
+        if (app.autoResume && app.savedTarget().let { it is Target.Ble || it is Target.Spp }) {
             runCatching { RadiacodeService.start(this, userVisible = false) }
                 .onFailure { Log.w(TAG, "background start refused", it) }
         }

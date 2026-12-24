@@ -243,6 +243,31 @@ class CompanionLinker internal constructor(
         }
     }
 
+    /** Classic Bluetooth equivalent of [associateThenConnect], using a [BluetoothDeviceFilter]. */
+    fun associateClassicThenConnect(target: Target.Spp, connect: (Target.Spp) -> Unit) {
+        val once = AtomicBoolean(false)
+        val done: (Boolean) -> Unit = { ok ->
+            if (once.compareAndSet(false, true)) {
+                log(if (ok) "SPP detector associated (CompanionDeviceManager)" else "no companion association; plain SPP connection")
+                connect(target)
+            }
+        }
+        pendingAddress = null
+        pendingDone = null
+        DetectorCompanion.associateClassic(
+            context, target.address, target.name,
+            onPending = { sender ->
+                pendingAddress = target.address
+                pendingDone = done
+                runCatching { launch(IntentSenderRequest.Builder(sender).build()) }
+                    .onFailure { pendingAddress = null; pendingDone = null; done(false) }
+            },
+            onDone = { ok ->
+                if (pendingAddress == null) done(ok)
+            },
+        )
+    }
+
     internal fun onDialogResult() {
         val address = pendingAddress ?: return
         val done = pendingDone

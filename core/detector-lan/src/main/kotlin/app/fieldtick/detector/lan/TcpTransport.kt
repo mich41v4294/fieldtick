@@ -10,6 +10,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -83,17 +85,28 @@ class TcpTransport(
             reportTerminal(TransportEvent.PermissionLost(reason), reason)
             throw DetectorLinkLostException(reason)
         }
+        // Keep the socket reachable from the cancellation path: a NonCancellable withContext can
+        // throw at its boundary before the assignment to [sock] completes.
+        var pendingSocket: Socket? = null
         val sock = try {
-            withContext(Dispatchers.IO) {
-                val s = socketFactory.createSocket()
-                s.tcpNoDelay = true
-                if (readTimeoutMs > 0) s.soTimeout = readTimeoutMs
-                s.connect(InetSocketAddress(host, port), connectTimeoutMs)
-                s
+            withContext(Dispatchers.IO + NonCancellable) {
+                val s = socketFactory.createSocket().also { pendingSocket = it }
+                try {
+                    s.tcpNoDelay = true
+                    if (readTimeoutMs > 0) s.soTimeout = readTimeoutMs
+                    s.connect(InetSocketAddress(host, port), connectTimeoutMs)
+                    s
+                } catch (e: Throwable) {
+                    runCatching { s.close() }
+                    throw e
+                }
             }
         } catch (e: CancellationException) {
+            runCatching { pendingSocket?.close() }
             throw e
         } catch (e: Throwable) {
+            runCatching { pendingSocket?.close() }
+            if (!currentCoroutineContext().isActive) throw CancellationException("TCP connect cancelled")
             if (LanTransportSupport.isPermissionError(e)) {
                 val reason = e.message ?: "local network permission denied"
                 reportTerminal(TransportEvent.PermissionLost(reason), reason)
@@ -103,8 +116,10 @@ class TcpTransport(
             reportTerminal(TransportEvent.Disconnected(reason), reason)
             throw DetectorLinkLostException(reason, e)
         }
-        if (closed.get()) {
+        pendingSocket = null
+        if (closed.get() || !currentCoroutineContext().isActive) {
             runCatching { sock.close() }
+            if (!currentCoroutineContext().isActive) throw CancellationException("TCP connect cancelled")
             throw DetectorLinkLostException("TCP transport closed during connect")
         }
         socket = sock

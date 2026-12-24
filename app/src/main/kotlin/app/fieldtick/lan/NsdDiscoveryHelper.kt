@@ -24,6 +24,10 @@ interface NsdDiscoveryBackend {
     fun discoverWithPicker(serviceType: String, executor: Executor, listener: NsdManager.DiscoveryListener)
     fun discoverLegacy(serviceType: String, listener: NsdManager.DiscoveryListener)
     fun stop(listener: NsdManager.DiscoveryListener)
+    /** Resolves a found service; simple fakes can resolve synchronously by default. */
+    fun resolveService(serviceInfo: NsdServiceInfo, listener: NsdManager.ResolveListener) {
+        listener.onServiceResolved(serviceInfo)
+    }
 }
 
 /**
@@ -54,6 +58,11 @@ class NsdDiscoveryHelper(
             NsdDiscoveryMode.LEGACY_DISCOVERY -> backend.discoverLegacy(serviceType, listener)
         }
         return chosen
+    }
+
+    /** Resolves a discovered service before its host and port are exposed to the UI. */
+    fun resolveService(serviceInfo: NsdServiceInfo, listener: NsdManager.ResolveListener) {
+        backend.resolveService(serviceInfo, listener)
     }
 
     /** Stops an active discovery session. */
@@ -110,5 +119,9 @@ private class AndroidNsdBackend(private val nsd: NsdManager) : NsdDiscoveryBacke
 
     override fun stop(listener: NsdManager.DiscoveryListener) {
         nsd.stopServiceDiscovery(listener)
+    }
+
+    override fun resolveService(serviceInfo: NsdServiceInfo, listener: NsdManager.ResolveListener) {
+        nsd.resolveService(serviceInfo, listener)
     }
 }

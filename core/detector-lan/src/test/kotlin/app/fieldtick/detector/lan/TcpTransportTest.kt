@@ -22,7 +22,10 @@ import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketAddress
 import java.net.SocketException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.SocketFactory
 
@@ -140,6 +143,44 @@ class TcpTransportTest {
         assertThat(streaming).containsExactly(true, false).inOrder()
         assertThat(runCatching { transport.write(byteArrayOf(0, 0x53, 1, 0)) }.exceptionOrNull())
             .isInstanceOf(DetectorLinkLostException::class.java)
+    }
+
+    @Test
+    fun cancellationDuringBlockingConnectClosesTheSocket() = runBlocking {
+        val connectStarted = CountDownLatch(1)
+        val finishConnect = CountDownLatch(1)
+        val socket = object : Socket() {
+            var closedByTest = false
+            override fun connect(endpoint: SocketAddress?, timeout: Int) {
+                connectStarted.countDown()
+                finishConnect.await(5, TimeUnit.SECONDS)
+            }
+            override fun close() {
+                closedByTest = true
+                super.close()
+            }
+        }
+        val factory = object : SocketFactory() {
+            override fun createSocket(): Socket = socket
+            override fun createSocket(host: String?, port: Int): Socket = socket
+            override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = socket
+            override fun createSocket(host: InetAddress?, port: Int): Socket = socket
+            override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = socket
+        }
+        val transport = TcpTransport(
+            host = "192.0.2.76",
+            port = 7601,
+            link = LinkProfile.Tcp("test", defaultPort = 7601),
+            socketFactory = factory,
+        )
+        val scope = this
+        val job = launch(Dispatchers.IO) { transport.open(scope) }
+        assertThat(connectStarted.await(5, TimeUnit.SECONDS)).isTrue()
+        job.cancel()
+        finishConnect.countDown()
+        job.join()
+
+        assertThat(socket.closedByTest).isTrue()
     }
 
     @Test

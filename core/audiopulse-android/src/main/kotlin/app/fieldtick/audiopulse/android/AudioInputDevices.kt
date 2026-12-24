@@ -37,6 +37,8 @@ data class AudioInputInfo(
     val name: String,
     val sampleRates: List<Int>,
     val channelCounts: List<Int>,
+    /** Stable identity across AudioDeviceInfo id changes when an adapter is replugged. */
+    val deviceKey: String = kind.key,
 )
 
 /**
@@ -68,6 +70,19 @@ class AudioInputDevices(context: Context) {
     fun list(): List<AudioInputInfo> = am.getDevices(AudioManager.GET_DEVICES_INPUTS).mapNotNull { it.toInfo() }
 
     fun device(id: Int): AudioDeviceInfo? = am.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.id == id }
+
+    /**
+     * Finds a previously selected input without confusing it with another adapter that reused the
+     * numeric [id]. Legacy targets store only [InputKind.key], so those retain the old id lookup.
+     */
+    fun device(id: Int, stableKey: String?): AudioDeviceInfo? {
+        val devices = am.getDevices(AudioManager.GET_DEVICES_INPUTS)
+        val byId = devices.firstOrNull { it.id == id }
+        if (byId != null && (stableKey == null || stableKey == stableDeviceKey(byId) || stableKey == kindOf(byId.type)?.key)) {
+            return byId
+        }
+        return stableKey?.let { key -> devices.firstOrNull { stableDeviceKey(it) == key } }
+    }
 
     /** True if the device implements `MediaRecorder.AudioSource.UNPROCESSED` (CDD 5.11). */
     val unprocessedSupported: Boolean
@@ -109,6 +124,21 @@ class AudioInputDevices(context: Context) {
             else -> null // Bluetooth SCO, telephony, FM tuner, remote submix …
         }
 
+        /**
+         * Stable, non-personal identity for an input adapter. Android's numeric [AudioDeviceInfo.id]
+         * is only valid for the current enumeration; USB address/type (with product name as a
+         * fallback) survives unplug/replug and keeps saved audio targets and storage keys unique.
+         */
+        fun stableDeviceKey(device: AudioDeviceInfo): String {
+            val kind = kindOf(device.type) ?: return "audio-type-${device.type}"
+            if (kind == InputKind.BUILT_IN_MIC) return kind.key
+            val address = runCatching { device.address }.getOrNull().orEmpty().trim()
+            val product = runCatching { device.productName?.toString() }.getOrNull().orEmpty().trim()
+            val identity = address.ifBlank { product.ifBlank { "id-${device.id}" } }
+            return listOf(kind.key, device.type.toString(), identity)
+                .joinToString(":") { it.replace(Regex("[^A-Za-z0-9._-]+"), "-") }
+        }
+
         /** Decides the tick route from the media output device types, most specific first. */
         @android.annotation.SuppressLint("InlinedApi") // plain int comparisons; newer types never occur on older devices
         fun routeOf(outputTypes: List<Int>): TickOutputRoute {
@@ -132,7 +162,14 @@ class AudioInputDevices(context: Context) {
             if (!isSource) return null
             val kind = kindOf(type) ?: return null
             val label = productName?.toString()?.takeIf { it.isNotBlank() && kind != InputKind.BUILT_IN_MIC } ?: kind.key
-            return AudioInputInfo(id, kind, label, sampleRates.toList(), channelCounts.toList())
+            return AudioInputInfo(
+                id = id,
+                kind = kind,
+                name = label,
+                sampleRates = sampleRates.toList(),
+                channelCounts = channelCounts.toList(),
+                deviceKey = stableDeviceKey(this),
+            )
         }
     }
 }

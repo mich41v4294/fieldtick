@@ -26,7 +26,7 @@ FieldTick can count radiation pulses from the phone's **audio input**. This cove
                           Reuses the Settings components.
 ```
 
-The app does **not** depend on these modules yet. Wiring them in comes after WP-0 (see the end of this document).
+The app includes these modules. `AudioInputDriver` is registered in the production driver registry, and the Connect sheet and audio setup screen use the Android input enumeration and `AudioRecordPcmSource` described below.
 
 ## How counting works
 
@@ -203,12 +203,13 @@ The driver passes the `DetectorConformanceSuite` for all three modes (see "Confo
   - `UNPROCESSED` when `AudioManager.getProperty(PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)` is `"true"`. CDD 5.11: no AGC or high-pass; ±10 dB from 100 Hz to 7 kHz, but ±30 dB from 7 to 22 kHz.
   - Otherwise `VOICE_RECOGNITION`. CDD 5.4.2: AGC and noise reduction off by default; flat only from 100 Hz to 4 kHz.
   - Raw 100 µs pulse *shapes* are therefore not guaranteed on phone inputs. Counting only needs the edge; spectrometry should use a USB audio interface.
-- **Device:** `AudioRecord.setPreferredDevice`.
-  - If the system routes elsewhere or the device is removed, the source reports `Lost`. A wired session never silently falls back to the phone's own microphone.
+- **Device and identity:** `AudioRecord.setPreferredDevice` selects the picked input.
+  - `AudioInputDevices.stableDeviceKey` derives the saved identity from the input kind, device type and USB address (with product name/id fallback), rather than relying on Android's short-lived numeric `AudioDeviceInfo.id`. A replugged adapter can therefore reconnect to the same saved target without confusing it with another adapter that reused the old id.
+  - If the system routes elsewhere, returns no routed device, or the device is removed, the source reports `Lost`. The driver maps that to `TransportEvent.Detached`; a wired session never silently falls back to the phone's own microphone. The session uses audio-specific backoff and waits for the selected adapter to return.
   - Bluetooth SCO microphones are excluded: 8–16 kHz and voice-processed.
 - **Rate:** counting asks for 48 kHz (44.1 kHz as fallback). Every device must capture 44.1/48 kHz for all sources (CDD 5.4.1). Spectrum asks for 192, 176.4, 96, 88.2, then 48 kHz, filtered by `AudioDeviceInfo.getSampleRates()` (empty = any).
 - **Encoding:** float, falling back to 16-bit. Overruns are detected through `getTimestamp` and reported as lost frames, which become dead time.
-- **Permissions:** `RECORD_AUDIO` is declared in `:core:audiopulse-android`'s manifest. The app has to request it at runtime.
+- **Permissions:** `RECORD_AUDIO` is declared in `:core:audiopulse-android`'s manifest and requested by the app's audio setup/Connect flow. Remembered audio targets also check it before auto-resume.
 - **Foreground service:** type **`microphone`** plus `FOREGROUND_SERVICE_MICROPHONE`.
   - Since Android 14 a microphone FGS cannot be *started* while the app is in the background (a `SecurityException` at creation), nor from BOOT_COMPLETED.
   - So an audio-input session must start from the foreground (the setup screen or the Live screen), or from a notification action.
@@ -237,47 +238,28 @@ The driver passes the `DetectorConformanceSuite` for all three modes (see "Confo
 - **Uncalibrated spectra:**
   - Before the two-peak calibration, `ReadSpectrum` returns `calibration = [0, 1]`, which means "energy = channel number" (`AudioInputConnection.UNCALIBRATED`). `DetectorSpectrum` has no flag for this, so the app must treat exactly this value as uncalibrated: no keV axis and no isotope hints.
   - `SpectrumInfo.calibrationDegree` is 1 for the linear two-peak fit, and 2 only with a three-peak quadratic.
-- Identity: `serial = "<input kind>:<mode>:<tube or label>"`, for example `usb-headset:wired_pulses:sbm20`. Backgrounds of two counters on the same adapter therefore don't mix.
+- Identity: `serial = "<stable input key>:<mode>:<tube or label>"`, for example `usb-headset:7:adapter-a:wired_pulses:sbm20`. The stable key includes the adapter identity, so backgrounds of two counters on the same adapter don't mix and a different adapter does not inherit the first counter's storage key.
 
-## What WP-0 should generalise
+## App integration
 
-Today's `DetectorTransport` is GATT-shaped. `AudioInputTransport` is a small adapter:
+The production app is wired to the audio driver:
+
+1. **Registry and discovery:** `AppGraph` registers `AudioInputDriver()`. The Connect sheet's Audio tab lists `AudioInputDevices.changes()` and starts a persisted `Target.Audio` with the stable device key.
+2. **Permission flow:** the setup and Connect flows request `RECORD_AUDIO`; a denied request links to settings. Auto-resume checks the permission required by the selected transport instead of applying the Bluetooth gate to audio or LAN targets.
+3. **Foreground service:** the manifest declares `connectedDevice|location|microphone` and `FOREGROUND_SERVICE_MICROPHONE`. The service starts the microphone foreground type only for an audio session started with foreground visibility and permission.
+4. **Setup screen:** `AudioPulseSetupScreen` is hosted under Settings › Device. Its view model maps `AudioInputMonitor.state` to the setup UI and persists `AudioInputSettings` through the detector-config store.
+5. **Session:** `AppGraph` creates `AudioRecordPcmSource` for the selected stable device and `AudioInputTransport`. The session keeps the concrete transport required by `AudioInputDriver` and adds a second link listener for detach/permission events. Audio detach uses `AudioBackoff`, not the USB attach-wait policy; unrelated Bluetooth, USB-serial and LAN callbacks do not abort it.
+6. **Diagnostics and live data:** the existing detector-details and Live screens render the driver's diagnostics and spectrum capability. Uncalibrated spectra continue to hide the keV axis and isotope hints for `calibration == [0, 1]`.
+
+## Transport follow-up
+
+`AudioInputTransport` is still a small adapter over the GATT-shaped `DetectorTransport` API:
 - a placeholder `GattProfile` that is valid but never connected;
 - `write`/`read` reject;
-- the link listener carries `Disconnected` when the input is lost;
+- the link listener carries `Disconnected` for conformance/fault-injection callers and `Detached` for a real input loss;
 - the driver casts it and reads its `PcmSource`.
 
-WP-0 should:
-
-1. Add `LinkProfile.AudioIn(settings: AudioInputSettings)` next to BleGatt, UsbSerial, Spp and Tcp, and a `DiscoveredEndpoint.AudioInput(deviceId, kind)` that comes from `AudioInputDevices` (plug and unplug events), not from scans.
-2. Let a transport expose a **sample stream** (`PcmSource`) instead of packets. In `DetectorTransport` terms: `Channel.Pcm` with float blocks, or a separate `SampleTransport` interface. Then retire `PLACEHOLDER_PROFILE` and the cast in `AudioInputDriver.create`.
-3. Make `DetectorDriver.gattProfile` optional (`links` instead), and parameterise the conformance kit by link type so `discoveredByBleScan` becomes `link is BleGatt`.
-4. Give `TransportEvent` a `PermissionLost` (RECORD_AUDIO revoked) and a `Silenced` state, so the session manager doesn't back off on a muted microphone the way it does on a lost link.
-
-## App wiring plan (after WP-0)
-
-1. **Registry:** add `AudioInputDriver()` to the app's `DriverRegistry`. In the Connect sheet (WP-E) show an "Audio input" section with `AudioInputDevices.changes()`.
-2. **Permission flow:**
-   - Request `RECORD_AUDIO` only when the user opens the audio-input setup, with the rationale card from `:feature:audiopulse` (`MicPermission`).
-   - If denied, show the settings deep link.
-   - Watch `SensorPrivacyManager.supportsSensorToggle(MICROPHONE)` and show the toggle hint when the input is silent.
-3. **Foreground service:**
-   - Add `microphone` to the service's `foregroundServiceType` (`connectedDevice|location|microphone`) and `FOREGROUND_SERVICE_MICROPHONE` to the manifest.
-   - Call `startForeground(..., FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ..._MICROPHONE)` **only** for audio sessions, and **only while in the foreground**: the start button on the setup or Live screen, or a notification action.
-   - Never auto-start an audio session on boot or from CompanionDeviceManager presence.
-4. **Setup screen:**
-   - Host `AudioPulseSetupScreen` under Settings › Device.
-   - The view model maps `AudioInputMonitor.state` to `LiveUi` (scope, level, cps, polarity, silent, feedback) and `ThresholdCalibrator.Result` to the result card.
-   - Persist `AudioInputSettings`: mode, polarity, k or the calibrated threshold, tube or custom factor, PHA calibration.
-5. **Muting ticks:**
-   - While an audio session runs, evaluate `FeedbackRules.decide(mode, AudioInputDevices.tickRoute(), inputIsBuiltInMic)` on every route change.
-   - `MUTE_TICKS` → the engine mutes ticks. Speech and alarm earcons stay on: they are rare, and if their play times are reported like ticks, the guard rejects their echoes too.
-   - `WARN` → a hint.
-   - Feed every rendered tick's presentation time to `AudioInputConnection.onOwnTick(nanos)`.
-6. **Diagnostics:** the detector-details screen already renders `ReadDiagnostics`. The audio keys (`audio.*`) need labels in its string table.
-7. **Live screen:** the spectrum tab appears automatically with `SPECTRUM`.
-   - Two-peak calibration writes `PhaSettings.calibration`. Today that takes a connection restart, which **clears the histogram and the learned pulse shape**. WP-0 or the app should let calibration be applied to a running analyser instead; `PulseHeightAnalyzer` only uses it when snapshotting, so this is a small API addition.
-   - Until then, hide the keV axis and isotope hints for `calibration == [0, 1]`.
+A future transport generalization can expose a sample stream (`PcmSource`, or a separate `SampleTransport` interface) and retire that cast. The current app integration deliberately keeps the concrete audio transport so the driver and session can coexist without changing the other transport wrappers.
 
 ## Needs on-device verification
 
@@ -290,7 +272,7 @@ WP-0 should:
   - mic bias behaviour with a 1 kΩ + capacitor load.
 - Overrun detection via `getTimestamp` with the screen off; check that the FGS keeps capture running on GrapheneOS.
 - `isClientSilenced` and the zeros when toggling the mic in quick settings: no readings, and the no-data warning appears.
-- Unplugging the adapter mid-session gives `Lost`, not a silent fallback to the built-in mic.
+- Unplugging the adapter mid-session gives `Lost`/`Detached`, not a silent fallback to the built-in mic. Replugging the same adapter reconnects the saved target even when Android assigns a new numeric device id; plugging in a different adapter does not satisfy that target.
 - Acoustic mode next to real counters (MightyOhm piezo, GMC speaker, others) in a quiet room and an office:
   - the **tonality** of each counter's click (NOT_A_CLICK rejects in diagnostics);
   - false CPM with speech;

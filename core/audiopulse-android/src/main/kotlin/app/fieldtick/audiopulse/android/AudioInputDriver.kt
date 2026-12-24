@@ -193,7 +193,7 @@ class AudioInputConnection(
 
     private fun onSourceEvent(e: PcmSourceEvent) {
         when (e) {
-            is PcmSourceEvent.Lost -> transport.drop(e.reason)
+            is PcmSourceEvent.Lost -> transport.drop(e.reason, TransportEvent.Detached(e.reason))
             is PcmSourceEvent.Silenced -> {
                 silencedByPlatform = e.silenced
                 diag(LinkDiagnosticKind.INFO, if (e.silenced) "the system is silencing the microphone (privacy toggle or another app)" else "microphone available again")

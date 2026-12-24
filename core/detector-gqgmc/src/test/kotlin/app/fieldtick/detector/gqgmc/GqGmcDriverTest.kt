@@ -19,6 +19,8 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.detector.testkit.SimulatedStreamPeer
+import app.fieldtick.detector.testkit.StreamPeerLink
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -179,5 +181,62 @@ class GqGmcProtocolAndFaultTest {
         runCurrent()
         job.cancel()
         assertThat(failure).isInstanceOf(DetectorLinkLostException::class.java)
+    }
+
+    @Test
+    fun coalescedResponsesRemainBufferedForFollowingReadsAndHeartbeat() = runTest {
+        val clock = object : DetectorClock {
+            override fun elapsedMs() = testScheduler.currentTime
+            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+        }
+        val serial = byteArrayOf(0x01, 0x23, 0x45, 0x67, 0x89.toByte(), 0xAB.toByte(), 0xCD.toByte())
+        val voltage = "3.97v".toByteArray(Charsets.US_ASCII)
+        val cpm = GqGmcProtocol.encodeCount(1_680L, 4)
+        val heartbeat = GqGmcProtocol.encodeCount(28L, 4)
+        lateinit var peerLink: StreamPeerLink
+        val peer = object : SimulatedStreamPeer {
+            override fun attach(link: StreamPeerLink) { peerLink = link }
+            override suspend fun onWrite(data: ByteArray) {
+                when (data.toString(Charsets.US_ASCII)) {
+                    "<GETVER>>" -> peerLink.send("GMC-600+Re 1.14".toByteArray(Charsets.US_ASCII))
+                    "<GETSERIAL>>" -> peerLink.send(serial + voltage + cpm + heartbeat)
+                    // Voltage, CPM and the first heartbeat were coalesced with the serial response.
+                }
+            }
+        }
+        val loopback = LoopbackStreamTransport(GqGmcDriver.USB_SERIAL_PROFILE, peer)
+        val fake = FakeGqGmc(backgroundScope)
+        val transport = ConfigurableLoopbackTransport(loopback, fake)
+        val conn = GqGmcDriver().create(transport, DriverEnvironment(clock))
+        val hs = conn.handshake()
+
+        assertThat(hs.identity.serial).isEqualTo("0123456789ABCD")
+        assertThat(hs.identity.extra["gqgmc.baud"]).isEqualTo("115200")
+        val events = mutableListOf<DetectorEvent>()
+        val job = backgroundScope.launch { conn.events().collect { events += it } }
+        advanceTimeBy(100)
+        runCurrent()
+        assertThat(events.filterIsInstance<DetectorEvent.Reading>().map { it.cps }).contains(28.0)
+        job.cancel()
+        conn.close()
+    }
+
+    @Test
+    fun heartbeatSlidingWindowResynchronizesAfterGarbage() = runTest {
+        val clock = object : DetectorClock {
+            override fun elapsedMs() = testScheduler.currentTime
+            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+        }
+        val dev = GqGmcSimulatedDetector(backgroundScope, cps = 5L)
+        val conn = GqGmcDriver().create(dev.transport, DriverEnvironment(clock))
+        conn.handshake()
+        val events = mutableListOf<DetectorEvent>()
+        val job = backgroundScope.launch { conn.events().collect { events += it } }
+        dev.loopback.deliverBurst(byteArrayOf(0x7F) + GqGmcProtocol.encodeCount(9L, 4))
+        advanceTimeBy(100)
+        runCurrent()
+        assertThat(events.filterIsInstance<DetectorEvent.Reading>().map { it.cps }).contains(9.0)
+        job.cancel()
+        conn.close()
     }
 }

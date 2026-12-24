@@ -52,6 +52,8 @@ data class UsbId(
             0x0403 to 0x6001, // FTDI FT232R
             0x0403 to 0x6015, // FTDI FT230X / FT231X
             0x067B to 0x2303, // Prolific PL2303
+            0x2E8A to 0x000A, // Raspberry Pi Pico CDC (Open Gamma Detector and other Pico projects)
+            0x2E8A to 0xF00A, // Raspberry Pi Pico 2 / Arduino Pico CDC
         )
 
         fun isAmbiguous(vid: Int, pid: Int): Boolean = (vid to pid) in AMBIGUOUS_USB_IDS

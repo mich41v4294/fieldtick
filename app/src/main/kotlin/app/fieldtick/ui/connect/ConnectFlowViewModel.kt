@@ -10,6 +10,7 @@ import app.fieldtick.audiopulse.android.AudioInputSettings
 import app.fieldtick.ble.FoundDevice
 import app.fieldtick.detector.DetectorConfigStore
 import app.fieldtick.detector.linegeiger.LineGeigerConfigRepository
+import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
@@ -52,6 +53,8 @@ data class ConnectUiState(
     val sppSupported: Boolean = true,
     val sppDevices: List<SppEndpointItem> = emptyList(),
     val lineGeigerProfiles: List<SavedLineGeigerConfig> = emptyList(),
+    val manualBleAddress: String = "",
+    val lineGeigerBleLinks: List<Pair<String, String>> = emptyList(),
     // ---- USB ----
     val usbDevices: List<UsbEndpointItem> = emptyList(),
     val usbDeviceLocked: Boolean = false,
@@ -62,9 +65,11 @@ data class ConnectUiState(
     val networkPermissionGranted: Boolean = true,
     val networkScanning: Boolean = false,
     val networkDevices: List<LanEndpointItem> = emptyList(),
+    val networkDrivers: List<LanDriverChoice> = emptyList(),
     val manualHost: String = "",
     val manualPort: String = LanProtocol.TCP.defaultPort.toString(),
     val manualProtocol: LanProtocol = LanProtocol.TCP,
+    val manualDriverId: String? = null,
     val manualError: Boolean = false,
     // ---- Audio input (WP-G) ----
     val audioDevices: List<AudioEndpointItem> = emptyList(),
@@ -101,6 +106,8 @@ internal fun mapConnectUiState(
         sppSupported = extras.sppSupported,
         sppDevices = extras.sppDevices,
         lineGeigerProfiles = extras.lineGeigerProfiles,
+        manualBleAddress = extras.manualBleAddress,
+        lineGeigerBleLinks = extras.lineGeigerBleLinks,
         usbDevices = extras.usbDevices,
         usbDeviceLocked = extras.usbDeviceLocked,
         pendingUsbDisambiguation = extras.pendingUsbDisambiguation,
@@ -109,9 +116,11 @@ internal fun mapConnectUiState(
         networkPermissionGranted = extras.networkPermissionGranted,
         networkScanning = extras.networkScanning,
         networkDevices = extras.networkDevices,
+        networkDrivers = extras.networkDrivers,
         manualHost = extras.manualHost,
         manualPort = extras.manualPort,
         manualProtocol = extras.manualProtocol,
+        manualDriverId = extras.manualDriverId,
         manualError = extras.manualError,
         audioDevices = extras.audioDevices,
         audioConfig = extras.audioConfig,
@@ -124,6 +133,8 @@ internal data class ConnectExtras(
     val sppSupported: Boolean = true,
     val sppDevices: List<SppEndpointItem> = emptyList(),
     val lineGeigerProfiles: List<SavedLineGeigerConfig> = emptyList(),
+    val manualBleAddress: String = "",
+    val lineGeigerBleLinks: List<Pair<String, String>> = emptyList(),
     val usbDevices: List<UsbEndpointItem> = emptyList(),
     val usbDeviceLocked: Boolean = false,
     val pendingUsbDisambiguation: UsbEndpointItem? = null,
@@ -132,9 +143,11 @@ internal data class ConnectExtras(
     val networkPermissionGranted: Boolean = true,
     val networkScanning: Boolean = false,
     val networkDevices: List<LanEndpointItem> = emptyList(),
+    val networkDrivers: List<LanDriverChoice> = emptyList(),
     val manualHost: String = "",
     val manualPort: String = LanProtocol.TCP.defaultPort.toString(),
     val manualProtocol: LanProtocol = LanProtocol.TCP,
+    val manualDriverId: String? = null,
     val manualError: Boolean = false,
     val audioDevices: List<AudioEndpointItem> = emptyList(),
     val audioConfig: AudioInputSettings? = null,
@@ -156,6 +169,9 @@ class ConnectFlowViewModel(
     private val networkSource: NetworkDiscoverySource = EmptyNetworkDiscoverySource,
     private val audioSource: AudioDiscoverySource = EmptyAudioDiscoverySource,
     private val connector: MultiTransportConnector = DefaultMultiTransportConnector,
+    private val usbChoices: List<UsbDisambiguationChoice> = DEFAULT_USB_DISAMBIGUATION_CHOICES,
+    private val networkDriverChoices: List<LanDriverChoice> = emptyList(),
+    private val lineGeigerBleLinks: List<Pair<String, String>> = emptyList(),
     private val configStore: (suspend () -> DetectorConfigStore)? = null,
     private val lineGeigerConfigRepository: LineGeigerConfigRepository? = null,
 ) : ViewModel() {
@@ -165,7 +181,11 @@ class ConnectFlowViewModel(
     private val extras = MutableStateFlow(
         ConnectExtras(
             sppSupported = sppSource.supported,
+            lineGeigerBleLinks = lineGeigerBleLinks,
+            usbDisambiguationChoices = usbChoices,
             networkPickerAvailable = networkSource.pickerAvailable,
+            networkDrivers = networkDriverChoices,
+            manualDriverId = networkDriverChoices.firstOrNull { LanProtocol.TCP in it.protocols }?.driverId,
         ),
     )
 
@@ -289,6 +309,28 @@ class ConnectFlowViewModel(
         handleResult(connector.connectSpp(item))
     }
 
+    fun updateManualBleAddress(address: String) = extras.update { it.copy(manualBleAddress = address) }
+
+    /** Explicitly connects a saved text-line profile over one of its BLE GATT profiles. */
+    fun connectLineGeigerBle(address: String, profile: SavedLineGeigerConfig, bleProfileName: String) {
+        val cleanAddress = address.trim()
+        if (cleanAddress.isEmpty()) {
+            extras.update { it.copy(noticeMessage = "Enter a BLE MAC address") }
+            return
+        }
+        connect(
+            Target.Ble(
+                address = cleanAddress,
+                name = profile.displayName,
+                driverId = LineGeigerDriver.ID,
+                configId = profile.id,
+                configJson = profile.config.encodeConfigJson(),
+                configDisplayName = profile.displayName,
+                bleProfileName = bleProfileName,
+            ),
+        )
+    }
+
     // ---- USB ----
 
     fun onUsbDeviceClick(item: UsbEndpointItem) {
@@ -296,7 +338,7 @@ class ConnectFlowViewModel(
         if (!item.permissionGranted) {
             usbSource.requestPermission(item.deviceId)
         }
-        if (item.isAmbiguous) {
+        if (item.isAmbiguous || item.matchedDriverId == null) {
             extras.update { it.copy(pendingUsbDisambiguation = item) }
         } else {
             handleResult(connector.connectUsb(item, item.matchedDriverId))
@@ -331,8 +373,11 @@ class ConnectFlowViewModel(
     fun updateManualProtocol(protocol: LanProtocol) = extras.update {
         val oldDefault = it.manualProtocol.defaultPort.toString()
         val nextPort = if (it.manualPort.isBlank() || it.manualPort == oldDefault) protocol.defaultPort.toString() else it.manualPort
-        it.copy(manualProtocol = protocol, manualPort = nextPort, manualError = false)
+        val driver = it.networkDrivers.firstOrNull { choice -> protocol in choice.protocols }?.driverId
+        it.copy(manualProtocol = protocol, manualPort = nextPort, manualDriverId = driver ?: it.manualDriverId, manualError = false)
     }
+
+    fun updateManualDriver(driverId: String) = extras.update { it.copy(manualDriverId = driverId, manualError = false) }
 
     fun connectNetworkDevice(item: LanEndpointItem) {
         handleResult(connector.connectLan(item))
@@ -340,7 +385,7 @@ class ConnectFlowViewModel(
 
     fun submitManualNetwork() {
         val cur = extras.value
-        val item = validateLanManualEntry(cur.manualHost, cur.manualPort, cur.manualProtocol)
+        val item = validateLanManualEntry(cur.manualHost, cur.manualPort, cur.manualProtocol, cur.manualDriverId)
         if (item == null) {
             extras.update { it.copy(manualError = true) }
             return
@@ -386,9 +431,14 @@ class ConnectFlowViewModel(
                     driverSimulators = g.drivers.simulators.map { it.id to it.displayName },
                     sppSource = AndroidSppDiscoverySource(app) { g.drivers },
                     usbSource = AndroidUsbDiscoverySource(app) { g.drivers },
-                    networkSource = DefaultNetworkDiscoverySource(app),
+                    networkSource = DefaultNetworkDiscoverySource(app, drivers = { g.drivers }),
                     audioSource = AndroidAudioDiscoverySource(g.audioInputDevices),
                     connector = AndroidMultiTransportConnector(g.commands) { g.drivers },
+                    usbChoices = usbDisambiguationChoices(g.drivers),
+                    networkDriverChoices = lanDriverChoices(g.drivers),
+                    lineGeigerBleLinks = LineGeigerDriver().links
+                        .filterIsInstance<app.fieldtick.detector.LinkProfile.BleGatt>()
+                        .map { it.name to it.gatt.name },
                     configStore = { g.dataAsync().detectorConfigs },
                     lineGeigerConfigRepository = LineGeigerConfigRepository(g.data.detectorConfigs),
                 )

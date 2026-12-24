@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.engine.AudioProblem
 import app.fieldtick.importer.IntentUriExtractor
+import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.service.RadiacodeService
 import app.fieldtick.session.Target
 import app.fieldtick.ui.shell.AppRequest
@@ -99,8 +100,9 @@ class MainActivity : ComponentActivity() {
     private fun resumeRememberedDetector() {
         lifecycleScope.launch {
             val target = withContext(Dispatchers.IO) { if (app.autoResume) app.savedTarget() else null } ?: return@launch
-            // USB needs only its per-device permission; keep the existing Bluetooth gate for every other target.
-            if (target !is Target.Usb && (!granted(Manifest.permission.BLUETOOTH_CONNECT) || !granted(Manifest.permission.BLUETOOTH_SCAN))) return@launch
+            // Each target declares the permissions its own transport needs. In particular, audio
+            // auto-resume must not be blocked by Bluetooth and LAN must not require it either.
+            if (requiredPermissionsForTarget(target).any { !granted(it) }) return@launch
             if (app.graph.state.value.isRunning) return@launch
             runCatching { app.graph.commands.start(target) }
                 .onFailure { app.graph.session.log("auto-resume failed: ${it.message}") }
@@ -119,5 +121,16 @@ class MainActivity : ComponentActivity() {
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_OPEN, OPEN_LIVE)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Runtime permissions required to auto-resume [target]; USB permission is requested by the session. */
+        fun requiredPermissionsForTarget(target: Target): List<String> = when (target) {
+            is Target.Ble, is Target.Spp -> listOf(
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_SCAN,
+            )
+            is Target.Audio -> listOf(Manifest.permission.RECORD_AUDIO)
+            is Target.Lan -> listOf(Manifest.permission.INTERNET) + LocalNetworkPermission.requiredRuntimePermissions()
+            else -> emptyList()
+        }
     }
 }

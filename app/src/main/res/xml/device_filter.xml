@@ -31,4 +31,9 @@
 
     <!-- FTDI FT230X / FT231X (0x0403:0x6015, class 0xFF) -->
     <usb-device vendor-id="1027" product-id="24597" class="255" />
+
+    <!-- Raspberry Pi Pico / Pico 2 CDC (0x2E8A:0x000A and 0x2E8A:0xF00A, class 0x02).
+         These IDs are shared with other Pico projects; FieldTick still requires an explicit driver choice. -->
+    <usb-device vendor-id="11914" product-id="10" class="2" />
+    <usb-device vendor-id="11914" product-id="61450" class="2" />
 </resources>

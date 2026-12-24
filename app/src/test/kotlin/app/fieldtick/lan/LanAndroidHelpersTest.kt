@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
 import java.util.concurrent.Executor
@@ -137,6 +138,60 @@ class LanAndroidHelpersTest {
         advanceTimeBy(30_000)
         runCurrent()
         assertThat(attempts).isEqualTo(countAfterFailure)
+        session.stop()
+        runCurrent()
+    }
+
+    @Test
+    fun networkLossPausesLanReconnectAndRecoveryResumesIt() = runTest {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        var attempts = 0
+        val failingFactory = object : SocketFactory() {
+            private fun fail(): Nothing {
+                attempts++
+                throw IOException("network down")
+            }
+            override fun createSocket(): Socket = fail()
+            override fun createSocket(host: String?, port: Int): Socket = fail()
+            override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket = fail()
+            override fun createSocket(host: InetAddress?, port: Int): Socket = fail()
+            override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = fail()
+        }
+        val clock = object : SurveyClock {
+            override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
+            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        }
+        val session = DeviceSession(
+            context = app,
+            scope = backgroundScope,
+            clock = clock,
+            drivers = DriverRegistry(AppGraph.DRIVERS()),
+            captureDir = { null },
+            lanSocketFactory = { failingFactory },
+            lanPermissionCheck = { true },
+        )
+        fun await(condition: () -> Boolean) {
+            val deadline = System.currentTimeMillis() + 5_000
+            while (!condition() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10)
+                runCurrent()
+            }
+            assertThat(condition()).isTrue()
+        }
+
+        session.start(Target.Lan(host = "192.0.2.76", port = 7601, name = "KC761 LAN", driverId = "kc761"))
+        await { attempts > 0 && session.state.value.lastError != null }
+        session.onNetworkStateChanged(false)
+        await { session.state.value.problem is LinkProblem.NetworkUnavailable }
+        val pausedAttempts = attempts
+
+        advanceTimeBy(29_000)
+        runCurrent()
+        assertThat(attempts).isEqualTo(pausedAttempts)
+
+        session.onNetworkStateChanged(true)
+        await { attempts > pausedAttempts }
+        assertThat(session.state.value.networkAvailable).isTrue()
         session.stop()
         runCurrent()
     }

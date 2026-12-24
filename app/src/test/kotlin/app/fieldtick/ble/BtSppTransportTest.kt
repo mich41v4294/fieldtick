@@ -251,6 +251,38 @@ class BtSppTransportTest {
     }
 
     @Test
+    fun cancellationDuringBlockingConnectClosesTheSocket() = runTest {
+        val connectStarted = CountDownLatch(1)
+        val finishConnect = CountDownLatch(1)
+        lateinit var socket: FakeSocket
+        val device = FakeDevice(
+            secureFactory = {
+                FakeSocket(
+                    inputStream = java.io.ByteArrayInputStream(ByteArray(0)),
+                    onConnect = {
+                        connectStarted.countDown()
+                        finishConnect.await(5, TimeUnit.SECONDS)
+                    },
+                ).also { socket = it }
+            },
+            insecureFactory = { error("insecure should not be called") },
+        )
+        val transport = BtSppTransport(
+            sppProfile = LinkProfile.BtSpp("SPP", insecureFallback = false),
+            device = device,
+            ioDispatcher = Dispatchers.IO,
+        )
+        val job = launch(Dispatchers.IO) { transport.open(backgroundScope) }
+        assertThat(connectStarted.await(5, TimeUnit.SECONDS)).isTrue()
+        job.cancel()
+        finishConnect.countDown()
+        job.join()
+
+        assertThat(socket.closed).isTrue()
+        assertThat(transport.isConnected).isFalse()
+    }
+
+    @Test
     fun cdmClassicBluetoothDeviceFilterBuildsWithSppUuid() {
         val filter = DetectorCompanion.buildClassicDeviceFilter(
             address = "aa:bb:cc:dd:ee:ff",

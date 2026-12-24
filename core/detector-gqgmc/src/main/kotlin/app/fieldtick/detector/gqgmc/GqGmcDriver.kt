@@ -90,6 +90,8 @@ class GqGmcConnection(
 ) : BaseDetectorConnection(GqGmcDriver.ID, env) {
 
     private val inboundBytes = Channel<ByteArray>(Channel.UNLIMITED)
+    /** Bytes not yet consumed by a response or heartbeat frame; serial reads may be coalesced. */
+    private val receiveBuffer = ByteArrayOutputStream()
     private val stamper = ReadingStamper(GqGmcProtocol.NOMINAL_INTERVAL_MS)
 
     @Volatile private var versionInfo: GqGmcProtocol.VersionInfo? = null
@@ -131,47 +133,73 @@ class GqGmcConnection(
         inboundBytes.close()
     }
 
+    /** Drops stale input only at a baud/probe boundary; response reads never discard their tail. */
     private fun drainInbound() {
+        receiveBuffer.reset()
         while (inboundBytes.tryReceive().isSuccess) {
             // discard stale bytes
         }
     }
 
-    private suspend fun readExactly(count: Int, timeoutMs: Long = GqGmcDriver.REPLY_TIMEOUT_MS): ByteArray? {
-        val buf = ByteArrayOutputStream(count)
-        val deadline = env.clock.elapsedMs() + timeoutMs
-        while (buf.size() < count) {
-            val remaining = (deadline - env.clock.elapsedMs()).coerceAtLeast(1L)
-            val chunk = try {
-                withTimeoutOrNull(remaining) { inboundBytes.receive() }
-            } catch (e: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("GQ GMC stream closed")
-            } ?: return null
-            buf.write(chunk)
+    private fun prependReceive(bytes: ByteArray) {
+        if (bytes.isEmpty()) return
+        val pending = receiveBuffer.toByteArray()
+        receiveBuffer.reset()
+        receiveBuffer.write(bytes)
+        receiveBuffer.write(pending)
+    }
+
+    private suspend fun receiveChunk(timeoutMs: Long): ByteArray? {
+        if (receiveBuffer.size() > 0) {
+            val pending = receiveBuffer.toByteArray()
+            receiveBuffer.reset()
+            return pending
         }
-        return buf.toByteArray().copyOf(count)
+        return try {
+            if (timeoutMs == Long.MAX_VALUE) inboundBytes.receive()
+            else withTimeoutOrNull(timeoutMs) { inboundBytes.receive() }
+        } catch (e: ClosedReceiveChannelException) {
+            checkUsable()
+            throw DetectorLinkLostException("GQ GMC stream closed")
+        }
+    }
+
+    private suspend fun readExactly(count: Int, timeoutMs: Long = GqGmcDriver.REPLY_TIMEOUT_MS): ByteArray? {
+        val deadline = env.clock.elapsedMs() + timeoutMs
+        while (receiveBuffer.size() < count) {
+            val remaining = (deadline - env.clock.elapsedMs()).coerceAtLeast(1L)
+            val chunk = receiveChunk(remaining) ?: return null
+            receiveBuffer.write(chunk)
+        }
+        val pending = receiveBuffer.toByteArray()
+        val result = pending.copyOf(count)
+        receiveBuffer.reset()
+        receiveBuffer.write(pending, count, pending.size - count)
+        return result
     }
 
     private suspend fun readVariableAscii(timeoutMs: Long = GqGmcDriver.PROBE_TIMEOUT_MS): ByteArray? {
         val buf = ByteArrayOutputStream()
-        val firstChunk = try {
-            withTimeoutOrNull(timeoutMs) { inboundBytes.receive() }
-        } catch (e: ClosedReceiveChannelException) {
-            checkUsable()
-            throw DetectorLinkLostException("GQ GMC stream closed")
-        } ?: return null
-        buf.write(firstChunk)
+        val deadline = env.clock.elapsedMs() + timeoutMs
         while (buf.size() < 64) {
-            val more = try {
-                withTimeoutOrNull(GqGmcDriver.QUIET_WINDOW_MS) { inboundBytes.receive() }
-            } catch (e: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("GQ GMC stream closed")
-            } ?: break
-            buf.write(more)
+            val wait = if (buf.size() == 0) (deadline - env.clock.elapsedMs()).coerceAtLeast(1L)
+            else GqGmcDriver.QUIET_WINDOW_MS
+            val chunk = receiveChunk(wait) ?: break
+            buf.write(chunk)
         }
-        return buf.toByteArray()
+        if (buf.size() == 0) return null
+        val raw = buf.toByteArray()
+        if (GqGmcProtocol.parseVersion(raw) != null) return raw
+
+        // A USB read can contain a version response and the first heartbeat/response bytes in one
+        // chunk. Return the valid version prefix and put the coalesced tail back for the next read.
+        for (end in raw.size - 1 downTo 1) {
+            if (GqGmcProtocol.parseVersion(raw.copyOf(end)) != null) {
+                prependReceive(raw.copyOfRange(end, raw.size))
+                return raw.copyOf(end)
+            }
+        }
+        return raw
     }
 
     private suspend fun probeVersion(): GqGmcProtocol.VersionInfo {
@@ -207,22 +235,21 @@ class GqGmcConnection(
         versionInfo = version
         val variant = version.variant
 
+        // The version response may have been coalesced with stale heartbeat bytes. Start the
+        // request/response sequence with a clean buffer, then retain every later response tail.
         drainInbound()
         transport.write(GqGmcProtocol.CMD_GETSERIAL, LinkChannel.Stream)
         val rawSerial = readExactly(GqGmcProtocol.SERIAL_BYTES)
         serialHex = rawSerial?.let(GqGmcProtocol::formatSerial)
 
-        drainInbound()
         transport.write(GqGmcProtocol.CMD_GETVOLT, LinkChannel.Stream)
         val rawVolt = readExactly(variant.voltageBytes)
         lastVoltage = rawVolt?.let(GqGmcProtocol::parseVoltage)
 
-        drainInbound()
         transport.write(GqGmcProtocol.CMD_GETCPM, LinkChannel.Stream)
         val rawCpm = readExactly(variant.countBytes)
         lastCpm = rawCpm?.let { GqGmcProtocol.decodeCount(it) }
 
-        drainInbound()
         transport.write(GqGmcProtocol.CMD_HEARTBEAT_ON, LinkChannel.Stream)
         heartbeatEnabled = true
 
@@ -264,17 +291,13 @@ class GqGmcConnection(
         while (true) {
             checkUsable()
             val chunk = try {
-                inboundBytes.receive()
-            } catch (e: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("GQ GMC stream closed")
+                receiveChunk(Long.MAX_VALUE) ?: continue
             } catch (e: CancellationException) {
                 throw e
             }
             for (b in chunk) {
                 frameBuf[filled++] = b
                 if (filled < width) continue
-                filled = 0
                 val now = env.clock.elapsedMs()
                 val wall = env.clock.wallMs()
                 val cpsCount = GqGmcProtocol.decodeCount(frameBuf, 0, width)
@@ -288,8 +311,13 @@ class GqGmcConnection(
                             "GQ GMC: implausible heartbeat count $cpsCount",
                         ),
                     )
+                    // Heartbeats have no delimiter. Drop one byte and retry the sliding window so
+                    // garbage or a partial response cannot permanently misalign subsequent frames.
+                    System.arraycopy(frameBuf, 1, frameBuf, 0, width - 1)
+                    filled = width - 1
                     continue
                 }
+                filled = 0
                 heartbeats++
                 lastCps = cpsCount
                 val st = stamper.stamp(1, now, wall).single()

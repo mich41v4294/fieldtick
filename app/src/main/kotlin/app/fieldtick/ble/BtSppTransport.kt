@@ -20,6 +20,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -159,9 +162,24 @@ class BtSppTransport(
      */
     suspend fun open(scope: CoroutineScope) {
         if (closed) throw DetectorLinkLostException("SPP transport already closed")
-        val opened = withContext(ioDispatcher) { connectSocket() }
-        if (closed) {
+        // RFCOMM connect is blocking. Let it finish on the IO dispatcher, then close the socket if
+        // the caller was cancelled while connect was in flight instead of leaking an unowned socket.
+        // `withContext` can throw CancellationException when its NonCancellable block returns after
+        // the caller was cancelled. Keep the socket in a local holder so that path also closes it.
+        var pendingSocket: RfcommSocketAdapter? = null
+        val opened = try {
+            withContext(ioDispatcher + NonCancellable) {
+                connectSocket().also { pendingSocket = it }
+            }
+        } catch (e: Throwable) {
+            runCatching { pendingSocket?.close() }
+            if (!currentCoroutineContext().isActive) throw CancellationException("SPP open cancelled")
+            throw e
+        }
+        pendingSocket = null
+        if (closed || !currentCoroutineContext().isActive) {
             runCatching { opened.close() }
+            if (!currentCoroutineContext().isActive) throw CancellationException("SPP open cancelled")
             throw DetectorLinkLostException("SPP transport closed during open")
         }
         socket = opened

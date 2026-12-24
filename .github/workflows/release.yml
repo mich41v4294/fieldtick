@@ -37,14 +37,24 @@ jobs:
         id: signing
         env:
           FIELDTICK_KEYSTORE_BASE64: ${{ secrets.FIELDTICK_KEYSTORE_BASE64 }}
+          FIELDTICK_KEYSTORE_PASSWORD: ${{ secrets.FIELDTICK_KEYSTORE_PASSWORD }}
+          FIELDTICK_KEY_ALIAS: ${{ secrets.FIELDTICK_KEY_ALIAS }}
+          FIELDTICK_KEY_PASSWORD: ${{ secrets.FIELDTICK_KEY_PASSWORD }}
         run: |
-          if [ -n "$FIELDTICK_KEYSTORE_BASE64" ]; then
+          missing=()
+          for name in FIELDTICK_KEYSTORE_BASE64 FIELDTICK_KEYSTORE_PASSWORD FIELDTICK_KEY_ALIAS FIELDTICK_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -eq 4 ]; then
+            echo "::notice::No release signing secrets: release APKs stay unsigned; debug-signed APKs are attached as well."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          elif [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::Incomplete release signing configuration. Set all four signing secrets; missing: ${missing[*]}."
+            exit 1
+          else
             printf '%s' "$FIELDTICK_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
             echo "FIELDTICK_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No FIELDTICK_KEYSTORE_BASE64 secret: release APKs stay unsigned; debug-signed APKs are attached as well."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build APKs
@@ -78,6 +88,8 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "dist/fieldtick-phone-$v-debug.apk"
             cp wear/build/outputs/apk/debug/wear-debug.apk "dist/fieldtick-watch-$v-debug.apk"
           fi
+          # Keep the licence and attribution bundle beside the binaries; sha256sum includes it too.
+          (cd "$GITHUB_WORKSPACE" && zip -q -r "dist/fieldtick-licenses-$v.zip" LICENSE NOTICE third_party_licenses)
           (cd docs/screenshots/readme && zip -q -r "$GITHUB_WORKSPACE/dist/fieldtick-screenshots-$v.zip" .)
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -la dist

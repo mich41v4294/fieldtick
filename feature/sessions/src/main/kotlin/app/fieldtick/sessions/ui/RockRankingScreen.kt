@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.Lists
@@ -158,6 +159,7 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
                         order = state.order,
                         fraction = Lists.barFraction(barValue(r, state.order), best),
                         best = best,
+                        doseUnit = state.display.doseUnit,
                         onClick = r.findId?.let { id -> { actions.onOpenFind(id) } },
                         modifier = Modifier.animateItem(),
                     )
@@ -189,6 +191,7 @@ private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
                                 RockOrder.RATIO -> R.string.st_rock_sort_ratio
                                 RockOrder.NEWEST -> R.string.st_rock_sort_newest
                             },
+                            state.display.doseUnit.label,
                         ),
                     )
                 },
@@ -223,11 +226,18 @@ private fun RockRow(
     order: RockOrder,
     fraction: Float,
     best: Double,
+    doseUnit: DoseRateUnit,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
+    // Contact dose has no background-subtraction uncertainty of its own. In particular, do not
+    // attach the net measurement's σ to a different, gross contact value.
+    val contactDose = order == RockOrder.CONTACT_DOSE
+    val metricValue = if (contactDose) rock.contactMicroSvH else rock.netMicroSvH
+    val metricSigma = if (contactDose) 0.0 else rock.netMicroSvHSigma
+    val metricLabel = stringResource(if (contactDose) R.string.st_rock_contact_dose else R.string.st_rock_net_dose)
     val content: @Composable () -> Unit = {
         Row(Modifier.padding(12.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
             // Rank in an expressive shape; the podium gets bolder shapes.
@@ -273,14 +283,19 @@ private fun RockRow(
                     Spacer(Modifier.size(6.dp))
                     RockStateChip(rock)
                 }
+                Text(
+                    metricLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale),
+                        SessionFormat.withSigma(metricValue, metricSigma, locale, doseUnit),
                         style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.tertiary,
                     )
                     Spacer(Modifier.size(4.dp))
-                    Text("µSv/h", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp))
+                    Text(doseUnit.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp))
                     Spacer(Modifier.size(10.dp))
                     Text(SessionFormat.ratio(rock.ratio, locale), style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.padding(bottom = 1.dp))
                 }

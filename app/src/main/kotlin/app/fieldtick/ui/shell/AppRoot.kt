@@ -135,6 +135,18 @@ fun FieldTickAppRoot(
     }
 }
 
+/** Localized description of the alarm represented by the Live navigation badge. */
+@Composable
+private fun alarmBadgeDescription(level: AlarmLevel): String = stringResource(
+    when (level) {
+        AlarmLevel.NONE -> R.string.ft_notif_alarm_normal
+        AlarmLevel.NOTICE -> R.string.ft_notif_alarm_notice
+        AlarmLevel.WARNING -> R.string.ft_notif_alarm_warning
+        AlarmLevel.DANGER -> R.string.ft_notif_alarm_danger
+        AlarmLevel.CONNECTION_LOST -> R.string.ft_notif_alarm_lost
+    },
+)
+
 /**
  * Edge-to-edge system bars whose icons follow FieldTick's own theme. `enableEdgeToEdge()` alone picks
  * light or dark icons from the *system* night mode, but the app can differ from it: sunlight mode is
@@ -192,6 +204,7 @@ internal fun AppShell(
     // so a short landscape window keeps its height for the reading.
     val windowWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
     val wide = with(androidx.compose.ui.platform.LocalDensity.current) { windowWidthPx.toDp() } >= 600.dp
+    val alarmDescription = alarmBadgeDescription(state.alarm)
     NavigationSuiteScaffold(
         layoutType = if (wide) NavigationSuiteType.NavigationRail else NavigationSuiteType.ShortNavigationBarCompact,
         navigationSuiteItems = {
@@ -205,7 +218,12 @@ internal fun AppShell(
                     },
                     label = { Text(stringResource(tab.label)) },
                     badge = if (tab == Tab.LIVE && state.alarm != AlarmLevel.NONE && !selected) {
-                        { Badge(containerColor = LevelColors.of(state.alarm)) }
+                        {
+                            Badge(
+                                containerColor = LevelColors.of(state.alarm),
+                                modifier = Modifier.semantics { contentDescription = alarmDescription },
+                            )
+                        }
                     } else {
                         null
                     },

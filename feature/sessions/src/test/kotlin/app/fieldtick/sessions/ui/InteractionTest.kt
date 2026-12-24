@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindDetailUiState
@@ -23,6 +24,9 @@ import app.fieldtick.sessions.model.FindOrder
 import app.fieldtick.sessions.model.FindsUiState
 import app.fieldtick.sessions.model.SessionDetailUiState
 import app.fieldtick.sessions.model.SessionExportFormat
+import app.fieldtick.sessions.model.RockOrder
+import app.fieldtick.sessions.model.RockRankingUiState
+import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.SessionsUiState
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -123,6 +127,25 @@ class InteractionTest {
         rule.onNodeWithText("Rocks").assertExists().performClick()
         assertThat(sessions).isEqualTo(1)
         assertThat(rocks).isEqualTo(1)
+    }
+
+    @Test fun contactRankingShowsContactMetricInSelectedUnit() {
+        val rock = FakeData.rockJachymov.copy(netMicroSvH = 1.84, netMicroSvHSigma = 0.06, contactMicroSvH = 2.0)
+        rule.setContent {
+            ShotFrame {
+                RockRankingScreen(
+                    RockRankingUiState(
+                        rocks = listOf(rock), order = RockOrder.CONTACT_DOSE, onlyStandard = false,
+                        display = SessionsDisplay(doseUnit = DoseRateUnit.NANO_SV_H),
+                    ),
+                    object : RockRankingActions {},
+                )
+            }
+        }
+        rule.onNodeWithText("Contact dose").assertExists()
+        rule.onNodeWithText("2000", substring = true).assertExists()
+        rule.onAllNodesWithText("nSv/h", substring = true).onFirst().assertExists()
+        rule.onNodeWithText("1.84", substring = true).assertDoesNotExist()
     }
 
     @Test fun findWithoutRockOffersMeasurement() {

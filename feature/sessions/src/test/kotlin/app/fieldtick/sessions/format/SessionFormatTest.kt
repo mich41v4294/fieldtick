@@ -46,6 +46,12 @@ class SessionFormatTest {
         assertThat(SessionFormat.withSigma(0.004, 0.0012, en)).isEqualTo("0.004$nb±${nb}0.001")
     }
 
+    @Test fun withSigmaConvertsValueAndUncertaintyToSelectedUnit() {
+        assertThat(SessionFormat.withSigma(1.84, 0.06, en, DoseRateUnit.MICRO_SV_H)).isEqualTo("1.84$nb±${nb}0.06")
+        assertThat(SessionFormat.withSigma(1.84, 0.06, en, DoseRateUnit.NANO_SV_H)).isEqualTo("1840$nb±${nb}60")
+        assertThat(SessionFormat.withSigma(1.84, 0.06, en, DoseRateUnit.MICRO_R_H)).isEqualTo("184$nb±${nb}6")
+    }
+
     @Test fun durations() {
         assertThat(SessionFormat.duration(38_400)).isEqualTo("38${nb}s")
         assertThat(SessionFormat.duration(12 * 60_000L)).isEqualTo("12${nb}min")

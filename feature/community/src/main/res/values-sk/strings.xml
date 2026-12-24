@@ -155,6 +155,8 @@
     <string name="cm_show_route">Ukázať celú jazdu</string>
     <string name="cm_licence">Licencia: %1$s</string>
     <string name="cm_layer_filters">Filtre</string>
+    <string name="cm_layer_on">Zapnuté</string>
+    <string name="cm_layer_off">Vypnuté</string>
     <plurals name="cm_readings_count">
         <item quantity="one">%1$d meranie</item>
         <item quantity="few">%1$d merania</item>

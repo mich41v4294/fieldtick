@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.FindComparator
@@ -182,7 +183,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                     onRocks = actions::onOpenRocks,
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, actions::onOrderChange) }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, state.display.doseUnit, actions::onOrderChange) }
             when {
                 state.loading && state.finds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -226,7 +227,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
 }
 
 @Composable
-private fun SortChips(order: FindOrder, onChange: (FindOrder) -> Unit) {
+private fun SortChips(order: FindOrder, doseUnit: DoseRateUnit, onChange: (FindOrder) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(FindOrder.entries) { o ->
             FilterChip(
@@ -241,6 +242,7 @@ private fun SortChips(order: FindOrder, onChange: (FindOrder) -> Unit) {
                                 FindOrder.RATIO -> R.string.st_sort_ratio
                                 FindOrder.SCORE -> R.string.st_sort_score
                             },
+                            doseUnit.label,
                         ),
                     )
                 },
@@ -259,14 +261,14 @@ internal fun whoLine(f: FindItem): String = listOfNotNull(
 
 /** "1.84 ± 0.06 µSv/h net · Settled". */
 @Composable
-internal fun rockSummary(r: RockUi): String {
+internal fun rockSummary(r: RockUi, doseUnit: DoseRateUnit): String {
     val locale = currentLocale()
     val state = when {
         !r.backgroundKnown -> stringResource(R.string.st_rock_no_bg)
         r.settled -> stringResource(R.string.st_rock_settled)
         else -> stringResource(R.string.st_rock_cut_short)
     }
-    return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale) + " µSv/h · " + state
+    return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, doseUnit) + " " + doseUnit.label + " · " + state
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -356,7 +358,7 @@ fun FindCardRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Diamond, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
                         Spacer(Modifier.size(4.dp))
-                        Text(rockSummary(r), style = MaterialTheme.typography.labelMedium.tabular(), color = MaterialTheme.colorScheme.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(rockSummary(r, display.doseUnit), style = MaterialTheme.typography.labelMedium.tabular(), color = MaterialTheme.colorScheme.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

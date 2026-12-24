@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -48,9 +49,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -142,13 +147,19 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Expressive connected button group: single-select time range.
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        Row(
+            Modifier.weight(1f).selectableGroup().semantics { testTag = "live_chart_ranges" },
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
             labels.forEachIndexed { i, (range, label) ->
                 val checked = chart.range == range
                 ToggleButton(
                     checked = checked,
                     onCheckedChange = { onRange(range) },
-                    modifier = Modifier.weight(1f).heightIn(min = minHeight),
+                    modifier = Modifier.weight(1f).heightIn(min = minHeight).semantics {
+                        role = Role.RadioButton
+                        selected = checked
+                    },
                     shapes = connectedToggleButtonShapes(index = i, count = labels.size, selectedIndex = selectedIndex),
                     contentPadding = PaddingValues(horizontal = 4.dp),
                 ) {

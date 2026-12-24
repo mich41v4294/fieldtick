@@ -136,6 +136,12 @@ class ZhavaMistaTest {
     }
 
     @Test
+    fun summary_usesSelectedDoseUnit() {
+        assertThat(ZhavaMista.findSummary(find, 500, prague, doseUnit = DoseRateUnit.NANO_SV_H)).contains("2346 nSv/h")
+        assertThat(ZhavaMista.findSummary(find, 500, prague, doseUnit = DoseRateUnit.MICRO_R_H)).contains("235 µR/h")
+    }
+
+    @Test
     fun summary_exactWithoutConfirmationIsClampedTo100m() {
         for (blur in listOf(0, -5, 10, 99)) {
             val s = ZhavaMista.findSummary(find, blur, prague)

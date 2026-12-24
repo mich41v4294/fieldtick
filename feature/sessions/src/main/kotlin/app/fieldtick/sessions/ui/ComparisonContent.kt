@@ -65,7 +65,7 @@ fun ComparisonContent(cmp: FindComparison, display: SessionsDisplay, modifier: M
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(stringResource(R.string.st_cmp_title), style = MaterialTheme.typography.headlineSmall)
-        VerdictCard(cmp)
+        VerdictCard(cmp, display)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CompareColumn(cmp.first, winner = cmp.verdict == RockComparison.FIRST_HOTTER || (cmp.verdict == null && cmp.higher == 1), cmp.basis, display, Modifier.weight(1f).fillMaxHeight())
             CompareColumn(cmp.second, winner = cmp.verdict == RockComparison.SECOND_HOTTER || (cmp.verdict == null && cmp.higher == 2), cmp.basis, display, Modifier.weight(1f).fillMaxHeight())
@@ -89,7 +89,7 @@ fun ComparisonContent(cmp: FindComparison, display: SessionsDisplay, modifier: M
                 Column {
                     Text(stringResource(R.string.st_cmp_fair_title), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        stringResource(R.string.st_cmp_fair_body, SessionFormat.sigma(cmp.sigmas, locale)),
+                        stringResource(R.string.st_cmp_fair_body, SessionFormat.sigma(cmp.sigmas, locale), display.doseUnit.label),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -100,21 +100,22 @@ fun ComparisonContent(cmp: FindComparison, display: SessionsDisplay, modifier: M
 }
 
 @Composable
-private fun VerdictCard(cmp: FindComparison) {
+private fun VerdictCard(cmp: FindComparison, display: SessionsDisplay) {
     val locale = currentLocale()
+    val unit = display.doseUnit
     val firstName = findTitle(cmp.first)
     val secondName = findTitle(cmp.second)
     val (title, body) = when (cmp.basis) {
         ComparisonBasis.ROCK_NET -> {
             val sig = cmp.significance ?: 0.0
-            val diff = SessionFormat.withSigma(abs(cmp.differenceMicroSvH), cmp.combinedSigma ?: 0.0, locale)
+            val diff = SessionFormat.withSigma(abs(cmp.differenceMicroSvH), cmp.combinedSigma ?: 0.0, locale, unit) + SessionFormat.NBSP + unit.label
             when (cmp.verdict) {
                 RockComparison.FIRST_HOTTER -> stringResource(R.string.st_cmp_first_hotter, firstName) to
                     stringResource(R.string.st_cmp_diff_sigma, diff, SessionFormat.sigma(sig, locale), SessionFormat.sigma(cmp.sigmas, locale))
                 RockComparison.SECOND_HOTTER -> stringResource(R.string.st_cmp_first_hotter, secondName) to
                     stringResource(R.string.st_cmp_diff_sigma, diff, SessionFormat.sigma(sig, locale), SessionFormat.sigma(cmp.sigmas, locale))
                 else -> stringResource(R.string.st_cmp_indistinguishable) to
-                    stringResource(R.string.st_cmp_diff_within, SessionFormat.doseRate(abs(cmp.differenceMicroSvH), locale), SessionFormat.sigma(cmp.sigmas, locale))
+                    stringResource(R.string.st_cmp_diff_within, SessionFormat.doseRateWithUnit(abs(cmp.differenceMicroSvH), locale, unit), SessionFormat.sigma(cmp.sigmas, locale))
             }
         }
         ComparisonBasis.PEAK -> when (cmp.higher) {
@@ -173,7 +174,11 @@ private fun CompareColumn(f: FindItem, winner: Boolean, basis: ComparisonBasis, 
                 val who = whoLine(f)
                 if (who.isNotBlank()) Text(who, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                 f.rock?.takeIf { basis == ComparisonBasis.ROCK_NET }?.let { r ->
-                    Metric(stringResource(R.string.st_cmp_net), SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale) + " µSv/h", emphasized = true)
+                    Metric(
+                        stringResource(R.string.st_cmp_net),
+                        SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, display.doseUnit) + SessionFormat.NBSP + display.doseUnit.label,
+                        emphasized = true,
+                    )
                     r.ratio?.let { ratio ->
                         val rs = r.ratioSigma
                         Metric(
@@ -182,7 +187,12 @@ private fun CompareColumn(f: FindItem, winner: Boolean, basis: ComparisonBasis, 
                         )
                     }
                     Text(
-                        stringResource(R.string.st_cmp_sensitivity, r.deviceModel.ifBlank { "?" }, SessionFormat.cps(r.cpsPerMicroSvH, locale)),
+                        stringResource(
+                            R.string.st_cmp_sensitivity,
+                            r.deviceModel.ifBlank { "?" },
+                            SessionFormat.cps(r.cpsPerMicroSvH / display.doseUnit.fromMicroSvH(1.0), locale),
+                            display.doseUnit.label,
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

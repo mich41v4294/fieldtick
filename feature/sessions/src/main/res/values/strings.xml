@@ -138,7 +138,7 @@
     <!-- Finds leaderboard -->
     <string name="st_finds_leaderboard">Finds</string>
     <string name="st_sort_newest">Newest</string>
-    <string name="st_sort_peak">Peak µSv/h</string>
+    <string name="st_sort_peak">Peak %1$s</string>
     <string name="st_sort_ratio">× background</string>
     <string name="st_sort_score">Rock score</string>
     <string name="st_compare">Compare</string>
@@ -161,8 +161,8 @@
     <string name="st_cmp_title">Compare finds</string>
     <string name="st_cmp_first_hotter">%1$s is hotter</string>
     <string name="st_cmp_indistinguishable">Too close to call</string>
-    <string name="st_cmp_diff_sigma">Difference %1$s\u00A0µSv/h, that is %2$s (more than %3$s needed)</string>
-    <string name="st_cmp_diff_within">Difference %1$s\u00A0µSv/h is within %2$s of the counting noise. Measure longer to separate them.</string>
+    <string name="st_cmp_diff_sigma">Difference %1$s, that is %2$s (more than %3$s needed)</string>
+    <string name="st_cmp_diff_within">Difference %1$s is within %2$s of the counting noise. Measure longer to separate them.</string>
     <string name="st_cmp_peak_basis">Based on single peak readings without uncertainty. Measure both rocks for a statistical verdict.</string>
     <string name="st_cmp_peak_higher">%1$s reads higher</string>
     <string name="st_cmp_equal">Both read the same</string>
@@ -170,9 +170,9 @@
     <string name="st_cmp_net">Net at contact</string>
     <string name="st_cmp_ratio">× background</string>
     <string name="st_cmp_peak">Peak</string>
-    <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps per µSv/h</string>
+    <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps per %3$s</string>
     <string name="st_cmp_fair_title">Fair across detectors</string>
-    <string name="st_cmp_fair_body">Finds are compared in µSv/h and × local background, never in raw cps: a detector with a larger crystal counts several times more in the same spot. Uncertainties come from counting statistics, plus 15\u00A0%% calibration uncertainty between different detector models; “hotter” needs at least %1$s.</string>
+    <string name="st_cmp_fair_body">Finds are compared in %2$s and × local background, never in raw cps: a detector with a larger crystal counts several times more in the same spot. Uncertainties come from counting statistics, plus 15\u00A0%% calibration uncertainty between different detector models; “hotter” needs at least %1$s.</string>
     <string name="st_cmp_cross_device">Different detectors: %1$s vs %2$s</string>
 
     <!-- Find detail -->
@@ -191,6 +191,8 @@
     <string name="st_ratio">× background</string>
     <string name="st_rock_title">Rock measurement</string>
     <string name="st_rock_net">Net at contact</string>
+    <string name="st_rock_contact_dose">Contact dose</string>
+    <string name="st_rock_net_dose">Net dose</string>
     <string name="st_rock_gross">Gross</string>
     <string name="st_rock_significance">Significance</string>
     <string name="st_rock_duration">Counted for</string>
@@ -225,13 +227,13 @@
     <string name="st_card_include_place">Show place</string>
     <string name="st_card_preview_cd">Preview of the share card</string>
     <string name="st_card_ratio_pattern">×%s background</string>
-    <string name="st_card_rock_line">Rock %1$s\u00A0µSv/h net · %2$s</string>
+    <string name="st_card_rock_line">Rock %1$s\u00A0%3$s net · %2$s</string>
 
     <!-- Rock ranking -->
     <string name="st_rocks_title">Rock ranking</string>
     <string name="st_rocks_only_settled">Only settled</string>
     <string name="st_rock_sort_score">Score</string>
-    <string name="st_rock_sort_contact">Contact µSv/h</string>
+    <string name="st_rock_sort_contact">Contact %1$s</string>
     <string name="st_rock_sort_ratio">× background</string>
     <string name="st_rock_sort_newest">Newest</string>
     <string name="st_rocks_empty_title">No rock measurements</string>

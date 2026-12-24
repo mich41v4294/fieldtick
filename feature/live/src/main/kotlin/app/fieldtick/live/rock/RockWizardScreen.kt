@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,9 +70,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -314,14 +313,14 @@ private fun ColumnScope.PrepareStep(state: RockWizardUiState, actions: RockWizar
 private fun CheckRow(checked: Boolean, title: String, hint: String, onChange: (Boolean) -> Unit) {
     val on = MaterialTheme.colorScheme.primaryContainer
     Surface(
-        onClick = { onChange(!checked) },
         shape = RoundedCornerShape(28.dp),
         color = if (checked) on else MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (LocalLiveTokens.current.sunlight) BorderStroke(LocalLiveTokens.current.outline, MaterialTheme.colorScheme.onSurface) else null,
-        modifier = Modifier.fillMaxWidth().heightIn(min = LocalLiveTokens.current.touch + 16.dp).semantics {
-            role = Role.Checkbox
-            stateDescription = if (checked) "✓" else "–"
-        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = LocalLiveTokens.current.touch + 16.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+            .semantics(mergeDescendants = true) {},
     ) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(

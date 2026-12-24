@@ -8,6 +8,7 @@ import app.fieldtick.export.ExportFind
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.fixtures.SyntheticPhotos
+import app.fieldtick.sessions.ui.renderedFindCardLines
 import androidx.compose.ui.graphics.toArgb
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -43,6 +44,19 @@ class FindCardRendererTest {
     )
 
     private val style = FindCardStyle(levelLabel = "Zvýšené", rockLine = "Kámen 1,84 ± 0,06 µSv/h netto · ustáleno", observerLine = "Naměřil Alex")
+
+    @Test fun accessibilityDescriptionIncludesEveryPaintedLineInReadingOrder() {
+        val card = card()
+        val lines = renderedFindCardLines(card, style)
+        assertThat(lines).contains("Zvýšené")
+        assertThat(lines).contains(style.rockLine)
+        assertThat(lines).contains(style.observerLine)
+        assertThat(lines.indexOf("Zvýšené")).isLessThan(lines.indexOf(card.title))
+        assertThat(lines.indexOf(card.footer)).isLessThan(lines.indexOf(card.title))
+        assertThat(lines.indexOf(card.title)).isLessThan(lines.indexOf(style.rockLine))
+        assertThat(lines.indexOf(style.rockLine)).isLessThan(lines.indexOf(style.observerLine))
+        assertThat(renderedFindCardLines(card, style.copy(showWordmark = false))).doesNotContain(card.footer)
+    }
 
     @Test fun rendersPortraitWithPhoto() {
         val photo = SyntheticPhotos.rock(1600, 1200, seed = 3)

@@ -145,6 +145,8 @@
     <string name="cm_show_route">Show the whole drive</string>
     <string name="cm_licence">Licence: %1$s</string>
     <string name="cm_layer_filters">Filters</string>
+    <string name="cm_layer_on">On</string>
+    <string name="cm_layer_off">Off</string>
     <plurals name="cm_readings_count">
         <item quantity="one">%1$d reading</item>
         <item quantity="other">%1$d readings</item>

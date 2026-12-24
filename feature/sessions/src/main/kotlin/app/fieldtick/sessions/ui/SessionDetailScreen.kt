@@ -264,7 +264,7 @@ fun SessionDetailScreen(
             ZhavaMistaSheet(
                 blurMeters = blur,
                 onBlurChange = actions::onBlurChange,
-                summary = { exact -> ShareText.sessionSummary(h, title, state.hottestLat, state.hottestLon, blur, zone, labels, exact) },
+                summary = { exact -> ShareText.sessionSummary(h, title, state.hottestLat, state.hottestLon, blur, zone, labels, exact, doseUnit = state.display.doseUnit) },
                 isPrivate = h.isPrivate,
                 onOpenMap = { exact ->
                     // Never flips privacy by itself: ask once the user is back from their form.

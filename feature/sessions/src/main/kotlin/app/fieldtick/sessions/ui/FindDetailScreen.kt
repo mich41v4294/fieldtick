@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.export.ZhavaMista
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.card.FindCardRequest
 import app.fieldtick.sessions.format.SessionFormat
@@ -215,7 +216,7 @@ fun FindDetailScreen(
         val summaryLabels = zhavaLabels()
         val onCopy = {
             guard.run(state.blurMeters) { exact ->
-                copy(f.name, ShareText.findSummary(f, state.blurMeters, zone, summaryLabels, exactConfirmed = exact))
+                copy(f.name, ShareText.findSummary(f, state.blurMeters, zone, summaryLabels, exactConfirmed = exact, doseUnit = state.display.doseUnit))
                 scope.launch { snackbar.showSnackbar(copiedMsg) }
             }
         }
@@ -227,7 +228,7 @@ fun FindDetailScreen(
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
                         Gallery(f, actions, onRemove = { removing = it }, height = 240)
                         ValuesBlock(f, state, actions)
-                        RockBlock(f.rock, state.otherRocks.size, actions::onStartRockMeasurement)
+                        RockBlock(f.rock, state.otherRocks.size, state.display.doseUnit, actions::onStartRockMeasurement)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
                         ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
@@ -242,7 +243,7 @@ fun FindDetailScreen(
                     Gallery(f, actions, onRemove = { removing = it }, height = 260)
                     ValuesBlock(f, state, actions)
                     ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
-                    RockBlock(f.rock, state.otherRocks.size, actions::onStartRockMeasurement)
+                    RockBlock(f.rock, state.otherRocks.size, state.display.doseUnit, actions::onStartRockMeasurement)
                     SpectrumBlock(state, actions)
                     LocationBlock(f, mapSlot, actions)
                     PrivacyBlock(f, state.blurMeters, actions)
@@ -259,7 +260,7 @@ fun FindDetailScreen(
             ZhavaMistaSheet(
                 blurMeters = state.blurMeters,
                 onBlurChange = actions::onBlurChange,
-                summary = { exact -> ShareText.findSummary(f, state.blurMeters, zone, labels, exactConfirmed = exact) },
+                summary = { exact -> ShareText.findSummary(f, state.blurMeters, zone, labels, exactConfirmed = exact, doseUnit = state.display.doseUnit) },
                 isPrivate = f.isPrivate,
                 onOpenMap = { exact ->
                     // Never flips privacy by itself: ask once the user is back from their form.
@@ -464,7 +465,7 @@ private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZh
 }
 
 @Composable
-private fun RockBlock(rock: RockUi?, older: Int, onStartRockMeasurement: () -> Unit) {
+private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStartRockMeasurement: () -> Unit) {
     val locale = currentLocale()
     SectionTitle(stringResource(R.string.st_rock_title))
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
@@ -488,8 +489,8 @@ private fun RockBlock(rock: RockUi?, older: Int, onStartRockMeasurement: () -> U
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Stat(
                     stringResource(R.string.st_rock_net),
-                    SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale),
-                    unit = "µSv/h",
+                    SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale, doseUnit),
+                    unit = doseUnit.label,
                     emphasized = true,
                     valueColor = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f),
@@ -509,7 +510,12 @@ private fun RockBlock(rock: RockUi?, older: Int, onStartRockMeasurement: () -> U
                 Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), Modifier.weight(1f))
             }
             Text(
-                stringResource(R.string.st_cmp_sensitivity, rock.deviceModel.ifBlank { "?" }, SessionFormat.cps(rock.cpsPerMicroSvH, locale)) +
+                stringResource(
+                    R.string.st_cmp_sensitivity,
+                    rock.deviceModel.ifBlank { "?" },
+                    SessionFormat.cps(rock.cpsPerMicroSvH / doseUnit.fromMicroSvH(1.0), locale),
+                    doseUnit.label,
+                ) +
                     if (older > 0) " · " + pluralStringResource(R.plurals.st_rock_older, older, older) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

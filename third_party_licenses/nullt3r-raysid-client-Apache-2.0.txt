@@ -1,9 +1,10 @@
 nullt3r/raysid-client — https://github.com/nullt3r/raysid-client
 Unofficial RaySID library by @nullt3r.
 
-Licence: the repository's LICENSE file is the Apache License, Version 2.0 (the same text as this
-project's LICENSE file; no copyright holder line is filled in). Its pyproject.toml declares
-"MIT". Both are permissive; FieldTick relies on the Apache-2.0 grant and keeps this attribution.
+Licence: the repository's LICENSE file is the Apache License, Version 2.0 (no copyright holder
+line is filled in). The full licence text is bundled as Apache-2.0.txt in this directory. Its
+pyproject.toml declares "MIT". Both are permissive; FieldTick relies on the Apache-2.0 grant and
+keeps this attribution.
 
 Used in core/detector-raysid (reimplemented, no code copied):
 - the energy-calibration anchor tables per input range (raysid/calibration.py), as numeric facts

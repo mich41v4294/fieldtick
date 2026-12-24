@@ -88,4 +88,6 @@
     <string name="device_forget_summary">Odstráni ho z FieldTicku; budete ho musieť znova spárovať</string>
     <string name="device_forget_q">Zabudnúť tento detektor?</string>
     <string name="device_forget_text">FieldTick sa odpojí a zabudne detektor aj jeho zmerané pozadie. Uložené záznamy zostanú.</string>
+    <string name="device_add_detector">Pridať detektor</string>
+    <string name="device_add_detector_summary">Sprievodca pripojením, pozorovaniami a správou pre vývojára</string>
 </resources>

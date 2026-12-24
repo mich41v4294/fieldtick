@@ -51,6 +51,8 @@ sealed interface Route : NavKey {
     @Serializable data object Safety : Route
     /** Developer: raw engine state and the Phase-0 controls. */
     @Serializable data object Debug : Route
+    /** Universal guided detector addition and developer report. */
+    @Serializable data object DetectorGuide : Route
     /** Share / Open-With Import Hub. */
     @Serializable data object ImportHub : Route
 }

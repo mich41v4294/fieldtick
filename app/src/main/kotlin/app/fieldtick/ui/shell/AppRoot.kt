@@ -68,6 +68,7 @@ import app.fieldtick.ui.connect.ConnectFlow
 import app.fieldtick.ui.connect.ConnectFlowHost
 import app.fieldtick.ui.connect.rememberConnectFlow
 import app.fieldtick.ui.device.DeviceRoute
+import app.fieldtick.ui.detectoradd.DetectorGuideRoute
 import app.fieldtick.ui.diagnostics.DebugRoute
 import app.fieldtick.ui.diagnostics.DiagnosticsRoute
 import app.fieldtick.ui.live.LiveRoute
@@ -417,6 +418,7 @@ private fun appEntryProvider(
                 DeviceRoute(
                     onBack = back, onOpenDiagnostics = { nav.navigate(Route.Diagnostics) },
                     onOpenDetectorDetails = { nav.navigate(Route.DetectorDetails) },
+                    onOpenDetectorGuide = { nav.navigate(Route.DetectorGuide) },
                 )
             }
             entry<Route.Integrations> {
@@ -432,10 +434,14 @@ private fun appEntryProvider(
                 DiagnosticsRoute(
                     onBack = back, onOpenDebug = { nav.navigate(Route.Debug) },
                     onOpenDetectorDetails = { nav.navigate(Route.DetectorDetails) },
+                    onOpenDetectorGuide = { nav.navigate(Route.DetectorGuide) },
                 )
             }
             entry<Route.DetectorDetails> { app.fieldtick.ui.detectorinfo.DetectorInfoRoute(onBack = back) }
             entry<Route.Debug> { DebugRoute(onBack = back) }
+            entry<Route.DetectorGuide> {
+                DetectorGuideRoute(onBack = back, onOpenConnectionSetup = connectFlow::open)
+            }
             entry<Route.Permissions> { PermissionsRoute(onBack = back) }
             entry<Route.About> { AboutRoute(onBack = back, onOpenSafety = { nav.navigate(Route.Safety) }) }
             entry<Route.Safety> { SafetyRoute(onBack = back) }

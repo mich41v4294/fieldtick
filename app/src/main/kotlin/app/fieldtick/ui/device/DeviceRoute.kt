@@ -43,7 +43,12 @@ import kotlinx.coroutines.launch
 
 /** Detector screen (identity, controls, scan & pair). CONTRACT with the navigation graph. */
 @Composable
-fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetectorDetails: () -> Unit = {}) {
+fun DeviceRoute(
+    onBack: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenDetectorDetails: () -> Unit = {},
+    onOpenDetectorGuide: () -> Unit = {},
+) {
     val context = LocalContext.current
     val vm: DeviceViewModel = viewModel(factory = DeviceViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -52,6 +57,7 @@ fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetecto
     val back by rememberUpdatedState(onBack)
     val diagnostics by rememberUpdatedState(onOpenDiagnostics)
     val details by rememberUpdatedState(onOpenDetectorDetails)
+    val detectorGuide by rememberUpdatedState(onOpenDetectorGuide)
 
     val gate = rememberBluetoothGate { msg ->
         if (msg != GateMessage.NoLocation) vm.cancelConnect()
@@ -138,6 +144,7 @@ fun DeviceRoute(onBack: () -> Unit, onOpenDiagnostics: () -> Unit, onOpenDetecto
             }
             override fun onOpenDiagnostics() = diagnostics()
             override fun onOpenDetectorDetails() = details()
+            override fun onOpenDetectorGuide() = detectorGuide()
 
             override fun onDisplayPowerChange(on: Boolean) = vm.setScreenOn(on)
             override fun onBacklightChange(on: Boolean) = vm.setBacklight(on)

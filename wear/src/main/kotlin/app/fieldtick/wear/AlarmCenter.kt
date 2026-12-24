@@ -177,4 +177,7 @@ object AlarmCenter {
 
     /** True when the alarm screen should be shown. */
     fun needsScreen(a: ActiveAlarm?): Boolean = a != null && !a.acked && AlarmPolicy.isSerious(a.level)
+
+    /** A test alarm may share the vibrator with an acknowledged alarm, but not with one still awaiting acknowledgement. */
+    internal fun testAlarmSuppressed(a: ActiveAlarm?): Boolean = a != null && !a.acked
 }

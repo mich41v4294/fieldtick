@@ -33,6 +33,10 @@ enum class GuardState {
 object LiveStore {
     private val _latest = MutableStateFlow<Received?>(null)
     val latest: StateFlow<Received?> = _latest.asStateFlow()
+    private val epochLock = Any()
+    @Volatile private var currentEpoch: Long? = null
+    /** Newest survey epoch accepted from either a live frame or an alarm message. */
+    val currentSurveyEpoch: Long? get() = currentEpoch
 
     /** Last frame (convenience). */
     val frame: LiveFrame? get() = _latest.value?.frame
@@ -66,13 +70,30 @@ object LiveStore {
         get() = !userDisarmed && _latest.value?.frame?.let { it.link != LinkState.DISCONNECTED } == true
 
     /**
+     * Accepts an epoch from a live or alarm message. Older messages are stale after a newer survey has
+     * arrived; legacy messages without an epoch retain the old behaviour.
+     */
+    fun acceptEpoch(epoch: Long?): Boolean = synchronized(epochLock) {
+        if (epoch == null) return@synchronized true
+        val current = currentEpoch
+        if (current != null && epoch < current) return@synchronized false
+        currentEpoch = epoch
+        true
+    }
+
+    /**
      * Stores a frame received from the phone. Returns true if it starts a new session (first
-     * non-DISCONNECTED frame after none/DISCONNECTED); the sparkline is reset then.
+     * non-DISCONNECTED frame after none/DISCONNECTED, or a newer survey epoch); the sparkline is reset then.
      */
     fun update(f: LiveFrame, nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean {
+        if (!acceptEpoch(f.surveyEpoch)) return false
         val prevRx = _latest.value
         val prev = prevRx?.frame
-        val sessionStarted = f.link != LinkState.DISCONNECTED && (prev == null || prev.link == LinkState.DISCONNECTED)
+        val previousEpoch = prev?.surveyEpoch
+        val incomingEpoch = f.surveyEpoch
+        val epochChanged = previousEpoch != null && incomingEpoch != null && previousEpoch != incomingEpoch
+        val sessionStarted = f.link != LinkState.DISCONNECTED &&
+            (prev == null || prev.link == LinkState.DISCONNECTED || epochChanged)
         if (sessionStarted) synchronized(spark) { spark.clear() }
         userDisarmed = false
         disarmReason = null
@@ -103,6 +124,7 @@ object LiveStore {
     /** Test hook: back to "nothing received" (screenshot and UI tests). */
     internal fun resetForTest() {
         _latest.value = null
+        synchronized(epochLock) { currentEpoch = null }
         synchronized(spark) { spark.clear() }
         phoneReachable.value = null
         phoneName.value = null

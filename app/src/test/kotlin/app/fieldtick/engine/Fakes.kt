@@ -72,7 +72,11 @@ class FakeWatch(private val clock: (() -> Long)? = null) : WatchPort {
     var reachable = true
     val frames = mutableListOf<LiveFrame>()
     val alarms = mutableListOf<AlarmMessage>()
+    /** Cross-type send order, used by the session-ending reliability tests. */
+    val events = mutableListOf<String>()
     override var watchExpected = false
+    /** Null uses the legacy delivery-based default; set false to model a plain node without the watch app. */
+    var appPresent: Boolean? = null
     var guard: Boolean? = null
     var openResult = false
     var openCalls = 0
@@ -84,12 +88,21 @@ class FakeWatch(private val clock: (() -> Long)? = null) : WatchPort {
         val at = lastOkAt ?: return false
         return c() - at <= withinMs
     }
+    override suspend fun watchAppPresent(): Boolean = appPresent ?: deliveredRecently(5_000)
     private fun delivered(): Boolean {
         if (reachable) clock?.let { lastOkAt = it() }
         return reachable
     }
-    override suspend fun sendLive(frame: LiveFrame): Boolean { frames += frame; return delivered() }
-    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean { alarms += alarm; return delivered() }
+    override suspend fun sendLive(frame: LiveFrame): Boolean {
+        frames += frame
+        events += "live:${frame.link}"
+        return delivered()
+    }
+    override suspend fun sendAlarm(alarm: AlarmMessage): Boolean {
+        alarms += alarm
+        events += "alarm:${alarm.level}"
+        return delivered()
+    }
     override fun guardArmed(): Boolean? = guard
     override suspend fun openWatchApp(): Boolean { openCalls++; return openResult }
     override suspend fun ping(): Long? = if (reachable) 42 else null

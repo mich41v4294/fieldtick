@@ -38,7 +38,12 @@ class SafetyReviewTest {
         override fun invoke(t: Double) = cps
     }
 
-    private inner class H(val ts: TestScope, settings: AppSettings = AppSettings(), texts: EngineTexts = EnglishEngineTexts) {
+    private inner class H(
+        val ts: TestScope,
+        settings: AppSettings = AppSettings(),
+        texts: EngineTexts = EnglishEngineTexts,
+        tuning: EngineTuning = EngineTuning(),
+    ) {
         val clock = object : SurveyClock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
             override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
@@ -57,7 +62,7 @@ class SafetyReviewTest {
         val dispatcher = StandardTestDispatcher(ts.testScheduler)
         val engine = SurveyEngine(
             session, store, audio, watch, notifier, FakeLocation(), FakeBattery(), clock, ts.backgroundScope,
-            dispatcher = dispatcher, computeDispatcher = dispatcher, texts = texts,
+            dispatcher = dispatcher, computeDispatcher = dispatcher, texts = texts, tuning = tuning,
         )
         val state get() = engine.state.value
 
@@ -382,5 +387,81 @@ class SafetyReviewTest {
         h.advance(120_000)
         assertThat(h.watchAlerts()).isEmpty()
         assertThat(h.state.health.watch).isNull()
+    }
+
+    @Test
+    fun watchAppAbsenceDoesNotSuppressPhoneAlarm() = runTest {
+        val h = H(this)
+        h.watch.appPresent = false
+        h.start()
+        h.advance(5_000)
+        h.transport.unplugged = true
+        h.advance(17_000)
+        val shown = h.notifier.current!!
+        assertThat(shown.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        assertThat(shown.localOnly).isFalse()
+        assertThat(shown.alert).isTrue()
+    }
+
+    @Test
+    fun connectedWithoutFirstReadingIsNoDataOnPhoneAndWatch() = runTest {
+        // Relay before the simulator's first sample (at 1,000 ms), so both outputs are checked in the
+        // actual pre-sample state rather than after a reading has arrived.
+        val h = H(this, tuning = EngineTuning(watchRelayMs = 100))
+        h.start()
+        h.advance(100)
+        assertThat(h.state.reading).isNull()
+        assertThat(h.state.link.state).isEqualTo(LinkState.NO_DATA)
+        h.ts.runCurrent() // drain the ordered watch queue without advancing to the first sample
+        assertThat(h.watch.frames.last().link).isEqualTo(LinkState.NO_DATA)
+    }
+
+    @Test
+    fun targetSwitchSendsOrderedEpochTaggedFinalFrame() = runTest {
+        val h = H(this)
+        h.start()
+        h.advance(5_000)
+        h.transport.unplugged = true
+        h.advance(17_000)
+        assertThat(h.watch.alarms.last().level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        val oldEpoch = h.watch.frames.last().surveyEpoch!!
+        h.transport.unplugged = false
+
+        h.engine.startSurvey(Target.DriverSimulator("simulator"), userVisible = true)
+        h.advance(5_000)
+
+        val finalIndex = h.watch.events.indexOfLast { it == "live:DISCONNECTED" }
+        val alarmIndex = h.watch.events.indexOfLast { it.startsWith("alarm:") }
+        assertThat(finalIndex).isGreaterThan(alarmIndex)
+        assertThat(h.watch.frames.last().surveyEpoch).isGreaterThan(oldEpoch)
+        assertThat(h.watch.finals).isNotEmpty()
+    }
+
+    @Test
+    fun newSurveyClearsDeviceAndSpectrumState() = runTest {
+        val h = H(this)
+        h.start()
+        h.advance(30_000)
+        assertThat(h.engine.readSpectrum().isSuccess).isTrue()
+        assertThat(h.state.device).isNotNull()
+        assertThat(h.state.spectrum.latest).isNotNull()
+        h.transport.unplugged = true
+
+        h.engine.startSurvey(Target.DriverSimulator("simulator"), userVisible = true)
+        h.advance(100)
+
+        assertThat(h.state.device).isNull()
+        assertThat(h.state.spectrum.latest).isNull()
+    }
+
+    @Test
+    fun findSummaryCarriesPrivacyFlag() = runTest {
+        val settings = AppSettings(sharing = AppSettings().sharing.copy(privateByDefault = true))
+        val h = H(this, settings)
+        h.start()
+        h.advance(5_000)
+        h.engine.markFind()
+        assertThat(h.store.finds.single().isPrivate).isTrue()
+        assertThat(h.state.finds.last?.isPrivate).isTrue()
     }
 }

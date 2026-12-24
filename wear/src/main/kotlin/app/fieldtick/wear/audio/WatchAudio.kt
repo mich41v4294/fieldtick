@@ -26,11 +26,13 @@ import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchPrefs
 import app.fieldtick.wear.logic.AlarmEffect
 import app.fieldtick.wear.logic.AlarmSound
+import app.fieldtick.wear.logic.Freshness
 import app.fieldtick.wear.logic.FreshnessRules
 import app.fieldtick.wear.logic.SpeakerEnv
 import app.fieldtick.wear.logic.WatchAlarmSound
 import app.fieldtick.wear.logic.WatchPhrases
 import app.fieldtick.wear.logic.WatchSpeakerRules
+import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAudioStatus
 import app.fieldtick.wearbridge.WatchSettingsMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,10 +160,25 @@ object WatchAudio {
 
     // ---- environment -------------------------------------------------------------------------------------------
 
+    internal fun freshness(
+        frame: LiveFrame?,
+        ageMs: Long,
+        readingAgeMs: Long?,
+        phoneReachable: Boolean?,
+    ): Freshness? = frame?.let {
+        FreshnessRules.classify(
+            it.link,
+            ageMs,
+            phoneReachable = phoneReachable,
+            readingAgeMs = readingAgeMs,
+        )
+    }
+
     private fun env(context: Context, mode: WatchSpeakerMode): SpeakerEnv {
         val f = LiveStore.frame
-        val age = LiveStore.ageMs()
-        val freshness = f?.let { FreshnessRules.classify(it.link, age, phoneReachable = LiveStore.phoneReachable.value) }
+        val now = SystemClock.elapsedRealtime()
+        val age = LiveStore.ageMs(now)
+        val freshness = freshness(f, age, LiveStore.readingAgeMs(now), LiveStore.phoneReachable.value)
         return SpeakerEnv(
             mode = mode,
             phoneAudioOnHeadset = f?.phoneAudioOnHeadset,
@@ -206,13 +223,23 @@ object WatchAudio {
         speech = null
     }
 
+    internal fun announcementConfig(config: AudioConfig): AudioConfig = config.copy(
+        announceEnabled = config.announceIntervalS > 0,
+        announceIntervalS = config.announceIntervalS.coerceAtLeast(0),
+        announceMinChangePct = config.announceMinChangePct,
+        // An empty selection means "announce nothing", not "restore the default items".
+        announceItems = config.announceItems,
+    )
+
     private fun maybeSpeakReading(prefs: WatchPrefs) {
         val s = speech ?: return
         val f = LiveStore.frame ?: return
         val a = prefs.announce
-        scheduler.config = AudioConfig(
-            announceEnabled = a.intervalS > 0, announceIntervalS = a.intervalS.coerceAtLeast(0),
-            announceMinChangePct = a.minChangePct, announceItems = a.items.ifEmpty { AudioConfig().announceItems },
+        scheduler.config = announcementConfig(
+            AudioConfig(
+                announceEnabled = a.intervalS > 0, announceIntervalS = a.intervalS.coerceAtLeast(0),
+                announceMinChangePct = a.minChangePct, announceItems = a.items,
+            ),
         )
         val r = SpokenReading(
             doseRateMicroSvH = f.doseRateMicroSvH.toDouble().takeIf { it.isFinite() },

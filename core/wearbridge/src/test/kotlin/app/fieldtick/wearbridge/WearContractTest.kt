@@ -90,7 +90,8 @@ class WearContractTest {
         assertThat(LiveFrame.SIZE_R2).isEqualTo(43)
         assertThat(LiveFrame.SIZE_R3).isEqualTo(44)
         assertThat(LiveFrame.SIZE).isEqualTo(52)
-        assertThat(LiveFrame.REVISION).isEqualTo(4)
+        assertThat(LiveFrame.REVISION).isEqualTo(5)
+        assertThat(LiveFrame.SIZE_R5).isEqualTo(60)
         assertThat(sample.encode()).hasLength(LiveFrame.SIZE)
         // Far below the Data Layer message limit (100 KB) and cheap at 1 Hz.
     }
@@ -140,6 +141,15 @@ class WearContractTest {
         val f = LiveFrame.decode(unhex(goldenR2))!!
         assertThat(f).isEqualTo(sample)
         assertThat(f.alarmAcknowledged).isNull()
+    }
+
+    @Test fun surveyEpochTailRoundTripsAndLegacyFramesRemainValid() {
+        val f = sample.copy(surveyEpoch = 42L)
+        assertThat(f.encode()).hasLength(LiveFrame.SIZE_R5)
+        assertThat(LiveFrame.decode(f.encode())).isEqualTo(f)
+        assertThat(LiveFrame.decode(sample.encode())!!.surveyEpoch).isNull()
+        // A revision-2 decoder only checks the major version and the original minimum size.
+        assertThat(f.encode().size >= LiveFrame.SIZE_R2 && f.encode()[0] == LiveFrame.VERSION).isTrue()
     }
 
     @Test fun r3RoundTripsEveryAckState() {
@@ -236,6 +246,15 @@ class WearContractTest {
         assertThat(AlarmMessage.decode(m.encode())).isEqualTo(m)
     }
 
+    @Test fun epochTaggedAlarmRoundTripsWithoutChangingLegacyLayout() {
+        val m = AlarmMessage(AlarmLevel.DANGER, "Nebezpečí", surveyEpoch = 99L)
+        assertThat(m.encode()[0]).isEqualTo(AlarmMessage.EXTENDED_MARKER)
+        assertThat(AlarmMessage.decode(m.encode())).isEqualTo(m)
+        // The old decoder sees an unknown level and ignores the extended envelope.
+        assertThat(AlarmLevel.entries.getOrNull(m.encode()[0].toInt())).isNull()
+        assertThat(AlarmMessage.decode(byteArrayOf(2))).isEqualTo(AlarmMessage(AlarmLevel.WARNING, ""))
+    }
+
     // ---- WatchStatus ---------------------------------------------------------------------------------------
 
     @Test fun watchStatusRoundTripsAndIsPinned() {
@@ -313,5 +332,14 @@ class WearContractTest {
         assertThat(WatchSettingsMessage.decode(unknownMode)!!.speaker).isNull()
         assertThat(WatchSettingsMessage.decode(m.encode().also { it[0] = 2 })).isNull()
         assertThat(WatchSettingsMessage.decode(ByteArray(9))).isNull()
+    }
+
+    @Test fun nullableSpeakerAndEmptyAnnouncementItemsRoundTrip() {
+        val m = WatchSettingsMessage(null, 5L, announceItems = emptySet())
+        assertThat(m.encode()[1].toInt() and 0xFF).isEqualTo(WatchSettingsMessage.UNKNOWN_SPEAKER_ORDINAL)
+        val decoded = WatchSettingsMessage.decode(m.encode())!!
+        assertThat(decoded).isEqualTo(m)
+        assertThat(decoded.speaker).isNull()
+        assertThat(decoded.announceItems).isEmpty()
     }
 }

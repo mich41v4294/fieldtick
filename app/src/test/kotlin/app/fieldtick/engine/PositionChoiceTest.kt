@@ -18,8 +18,11 @@ class PositionChoiceTest {
         assertThat(PositionChoice.choose(phone, fix(140_000, 5f), 140_500, max)!!.fromDetector).isTrue()
         // Worse phone fix (40 m indoors vs 5 m).
         assertThat(PositionChoice.choose(fix(100_000, 40f), det, 101_000, max)!!.fromDetector).isTrue()
-        // A stale detector fix never replaces the phone's (even a stale phone fix: callers apply their own age limit).
+        // A stale detector fix never replaces a fresh phone fix.
         assertThat(PositionChoice.choose(phone, fix(10_000, 1f), 101_000, max)).isEqualTo(PositionChoice.Chosen(phone, false))
+        // The phone fix is subject to the same maxAgeMs rule when no detector fix is available.
+        assertThat(PositionChoice.choose(fix(10_000, 1f), null, 101_000, max)).isNull()
+        assertThat(PositionChoice.choose(fix(10_000, 1f), fix(10_000, 1f), 101_000, max)).isNull()
         assertThat(PositionChoice.choose(null, null, 0, max)).isNull()
     }
 

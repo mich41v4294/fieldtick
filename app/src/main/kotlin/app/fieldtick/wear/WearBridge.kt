@@ -89,6 +89,17 @@ class WearBridge(context: Context) : WatchPort {
     override fun deliveredRecently(withinMs: Long): Boolean =
         lastDeliveredElapsed > 0 && SystemClock.elapsedRealtime() - lastDeliveredElapsed <= withinMs
 
+    override suspend fun watchAppPresent(): Boolean {
+        // Do not infer presence from sendAll(): its fallback to all connected nodes also succeeds for a
+        // companion app without FieldTick. Query the actual app capability for each alarm decision.
+        val present = withTimeoutOrNull(CALL_TIMEOUT_MS) {
+            capabilities.getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
+                .await().nodes.isNotEmpty()
+        } == true
+        if (present) markWatchSeen()
+        return present
+    }
+
     private fun invalidateNodes() {
         nodesFetchedAt = 0
     }

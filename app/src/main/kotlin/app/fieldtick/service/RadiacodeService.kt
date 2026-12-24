@@ -62,44 +62,37 @@ class RadiacodeService : LifecycleService() {
                 stopSurvey()
                 return START_NOT_STICKY
             }
-            ACTION_ACK -> {
-                engine.acknowledgeAlarms()
-                // Delivered while a survey stop was finishing: that stop may complete now.
-                maybeFinishStop()
-                if (!inForeground) stopSelf()
-                return if (inForeground) START_STICKY else START_NOT_STICKY
+            ACTION_ACK -> engine.acknowledgeAlarms()
+            ACTION_TOGGLE_MUTE -> engine.toggleMute()
+            ACTION_MARK_FIND -> lifecycleScope.launch {
+                runCatching { app.graph.commands.markFind() }
+                    .onFailure { app.graph.session.log("notification find failed: ${it.message}") }
             }
-            ACTION_TOGGLE_MUTE -> {
-                engine.toggleMute()
-                if (!inForeground) stopSelf()
-                return if (inForeground) START_STICKY else START_NOT_STICKY
-            }
-            ACTION_MARK_FIND -> {
-                lifecycleScope.launch {
-                    runCatching { app.graph.commands.markFind() }
-                        .onFailure { app.graph.session.log("notification find failed: ${it.message}") }
+            else -> {
+                // A survey start: a stop still finishing must not take the service down after it.
+                stopGate.onStartRequested()
+                val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
+                val target = app.savedTarget()
+                if (target == null) {
+                    engine.stopSurvey()
+                    stopSelf()
+                    return START_NOT_STICKY
                 }
-                if (!inForeground) stopSelf()
-                return if (inForeground) START_STICKY else START_NOT_STICKY
+                app.graph.integrations.start()
+                val isAudio = target is app.fieldtick.session.Target.Audio
+                if (!goForeground(userVisible, isAudio)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                engine.startSurvey(target, userVisible)
+                return START_STICKY
             }
         }
-        // A survey start: a stop still finishing must not take the service down after it.
-        stopGate.onStartRequested()
-        val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
-        val target = app.savedTarget()
-        if (target == null) {
-            engine.stopSurvey()
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        app.graph.integrations.start()
-        val isAudio = target is app.fieldtick.session.Target.Audio
-        if (!goForeground(userVisible, isAudio)) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        engine.startSurvey(target, userVisible)
-        return START_STICKY
+        // Every command can be the one that lets a completed stop finish. In particular, mute/find commands
+        // must not leave a foreground service alive after its survey has already ended.
+        maybeFinishStop()
+        if (!inForeground) stopSelf()
+        return if (inForeground) START_STICKY else START_NOT_STICKY
     }
 
     /** Enters (or updates) the foreground state with the types this start is allowed to use. */
@@ -215,6 +208,10 @@ class RadiacodeService : LifecycleService() {
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     override fun onDestroy() {
+        // A destroyed FGS must not leave a survey running without its foreground service. The engine owns the
+        // stop job (including recording finalisation and the final watch frame); presence/start paths can then
+        // start a fresh service when auto-resume is still enabled.
+        if (app.graph.engine.isRunning) app.graph.engine.stopSurvey()
         notifJob?.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null

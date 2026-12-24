@@ -50,6 +50,8 @@ fun DetectorGuideRoute(
     onOpenConnectionSetup: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val shareSubject = stringResource(R.string.guide_share_subject)
+    val noAppMessage = stringResource(R.string.ft_setup_no_app)
     val vm: DetectorGuideViewModel = viewModel(factory = DetectorGuideViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -85,7 +87,7 @@ fun DetectorGuideRoute(
         }
     }
 
-    LaunchedEffect(vm) {
+    LaunchedEffect(vm, shareSubject, noAppMessage) {
         vm.effects.collect { event ->
             when (event) {
                 is DetectorGuideUiEvent.Message -> launch { snackbar.showSnackbar(event.text) }
@@ -93,11 +95,11 @@ fun DetectorGuideRoute(
                     val send = DetectorGuideShare.sendIntent(
                         event.report.uri,
                         event.report.fileName,
-                        context.getString(R.string.guide_share_subject),
+                        shareSubject,
                     )
                     val chooser = DetectorGuideShare.chooser(send, event.title)
                     if (!context.startActivitySafely(chooser)) {
-                        launch { snackbar.showSnackbar(context.getString(R.string.ft_setup_no_app)) }
+                        launch { snackbar.showSnackbar(noAppMessage) }
                     }
                 }
             }

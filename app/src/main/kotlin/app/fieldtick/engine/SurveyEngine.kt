@@ -724,7 +724,7 @@ class SurveyEngine(
                     result = snap.rock?.result ?: current.rock.result,
                 ) else current.rock,
             )
-            next.copy(link = next.link.copy(state = effectiveLink(next, clock.elapsedMs())))
+            next.copy(link = next.link.copy(state = effectiveLink(next, clock.elapsedMs(), device.state.value.link)))
         }
         runAlarms(clock.elapsedMs())
         if (!running || epoch != sampleEpoch) return
@@ -996,7 +996,7 @@ class SurveyEngine(
                 val stale = readingStale(now, _state.value.reading)
                 _state.update { current ->
                     val next = current.copy(link = current.link.copy(dataAgeMs = age, readingStale = stale))
-                    next.copy(link = next.link.copy(state = effectiveLink(next, now)))
+                    next.copy(link = next.link.copy(state = effectiveLink(next, now, device.state.value.link)))
                 }
                 if (detectorFix != null) publishPositionSource(now)
             }
@@ -1113,8 +1113,10 @@ class SurveyEngine(
     }
 
     /** The link state presented to both the phone notification and the watch, including pre-sample NO_DATA. */
-    private fun effectiveLink(s: SurveyState, now: Long): LinkState {
-        if (s.link.state != LinkState.CONNECTED) return s.link.state
+    private fun effectiveLink(s: SurveyState, now: Long, transportState: LinkState): LinkState {
+        // Use the session's state, not the effective state stored in [s]: once a stale reading has
+        // produced NO_DATA, a fresh sample must be able to restore CONNECTED immediately.
+        if (transportState != LinkState.CONNECTED) return transportState
         val r = s.reading ?: return LinkState.NO_DATA
         return if (readingStale(now, r)) LinkState.NO_DATA else LinkState.CONNECTED
     }
@@ -1123,7 +1125,7 @@ class SurveyEngine(
         val r = s.reading
         // A CONNECTED link with no reading yet, or with an old reading, is not live: older watch builds
         // then show "no data" too. In particular, do not show LIVE during the pre-first-sample interval.
-        val link = effectiveLink(s, clock.elapsedMs())
+        val link = effectiveLink(s, clock.elapsedMs(), if (running) device.state.value.link else LinkState.DISCONNECTED)
         return LiveFrame(
             timestampMs = r?.wallMs ?: clock.wallMs(),
             doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
@@ -1167,7 +1169,8 @@ class SurveyEngine(
                     transport = if (running) s.transport else null,
                 ),
             )
-            next.copy(link = next.link.copy(state = effectiveLink(next, clock.elapsedMs())))
+            val transportState = if (running) s.link else LinkState.DISCONNECTED
+            next.copy(link = next.link.copy(state = effectiveLink(next, clock.elapsedMs(), transportState)))
         }
         publishDevice(s)
     }

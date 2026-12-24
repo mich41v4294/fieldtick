@@ -140,7 +140,11 @@ class BtSppTransportTest {
             ioDispatcher = Dispatchers.IO,
         )
         val disconnects = mutableListOf<TransportEvent>()
-        transport.setLinkListener { disconnects += it }
+        val disconnected = CountDownLatch(1)
+        transport.setLinkListener {
+            disconnects += it
+            if (it is TransportEvent.Disconnected) disconnected.countDown()
+        }
         transport.open(backgroundScope)
 
         assertThat(callOrder).containsExactly(
@@ -156,6 +160,7 @@ class BtSppTransportTest {
         pipeOut.close()
         transport.close()
         transport.close() // idempotent
+        assertThat(disconnected.await(5, TimeUnit.SECONDS)).isTrue()
         assertThat(disconnects.filterIsInstance<TransportEvent.Disconnected>()).hasSize(1)
     }
 

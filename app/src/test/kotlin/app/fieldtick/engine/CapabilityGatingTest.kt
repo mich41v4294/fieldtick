@@ -11,6 +11,7 @@ import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
 import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
 import app.fieldtick.model.LinkState
+import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.Target
 import app.fieldtick.settings.ScanUiState
@@ -46,7 +47,10 @@ class CapabilityGatingTest {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
             override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
-        val drivers = DriverRegistry(listOf(RadiacodeDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver()))
+        val drivers = DriverRegistry(listOf(
+            RadiacodeDriver(), ScintiCoreDriver(),
+            SimulatorDriver { SimulatedRadiacode(clockMs = { clock.wallMs() }) }, ScintiCoreSimulatorDriver(),
+        ))
         val session = DeviceSession(ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock, drivers = drivers, captureDir = { null })
         val store = FakeStore()
         val audio = FakeAudio()

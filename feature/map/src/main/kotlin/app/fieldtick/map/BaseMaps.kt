@@ -19,6 +19,8 @@ import app.fieldtick.model.MapStyle
  *   for commercial and non-commercial use "if the scope of use does not harm the provider"
  *   (Podmínky poskytování síťových služeb ČÚZK v1.0, 2016). Attribution "ČÚZK – on-line" / "© ČÚZK".
  * - GKÚ Bratislava / ÚGKK SR ortofotomozaika (SK): WMS AccessConstraints = CC BY 4.0, Fees = none.
+ * - LIDAR: ČÚZK DMR 5G and GKÚ/ÚGKK SR DMR 5.0 WMS hillshade, both CC BY 4.0; coverage, formats,
+ *   update notes and the live-outage caveat are documented in docs/LIDAR_SOURCES.md.
  * - NOT used: tile.openstreetmap.org (OSMF tile policy forbids offline/prefetch: "Offline use is not
  *   permitted"), OpenTopoMap (bulk downloads only tolerated "if the server is not overloaded";
  *   no offline permission), Mapy.com (API key, own terms; could be an optional online layer later).
@@ -125,6 +127,9 @@ enum class BaseMap(
     ;
 
     val styleUrl: String get() = MapProxy.styleUrl(styleId)
+
+    /** Style variant with the optional national LIDAR overlay included for offline downloads. */
+    fun styleUrl(lidar: Boolean): String = MapProxy.styleUrl(styleId, lidar)
 
     companion object {
         fun forStyle(style: MapStyle): BaseMap = entries.first { it.mapStyle == style }

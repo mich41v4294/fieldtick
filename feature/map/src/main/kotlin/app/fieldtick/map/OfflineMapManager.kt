@@ -97,7 +97,7 @@ class OfflineMapManager private constructor(private val context: Context) {
             byteGuard = est.byteGuard ?: 0L,
         )
         val definition = OfflineTilePyramidRegionDefinition(
-            request.baseMap.styleUrl,
+            request.baseMap.styleUrl(request.lidarEnabled),
             LatLngBounds.from(request.bounds.north, request.bounds.east, request.bounds.south, request.bounds.west),
             request.minZoom.toDouble(),
             request.maxZoom.toDouble(),
@@ -180,11 +180,11 @@ class OfflineMapManager private constructor(private val context: Context) {
 
     /** Sets [OfflineRegionsUiState.visibleAreaEstimate] (call on camera idle with the visible bounds). */
     @MainThread
-    fun setVisibleArea(baseMap: BaseMap, bounds: GeoBounds?, zoom: Double) {
+    fun setVisibleArea(baseMap: BaseMap, bounds: GeoBounds?, zoom: Double, lidarEnabled: Boolean = false) {
         val est = bounds?.takeIf { it.isValid }?.let {
             val minZ = (zoom.toInt() - 4).coerceIn(5, 12)
-            val maxZ = OfflinePlanner.suggestMaxZoom(baseMap, it, minZ) ?: baseMap.maxUsefulZoom
-            OfflinePlanner.estimate(OfflineRequest("", baseMap, it, minZ, maxZ))
+            val maxZ = OfflinePlanner.suggestMaxZoom(baseMap, it, minZ, lidarEnabled) ?: baseMap.maxUsefulZoom
+            OfflinePlanner.estimate(OfflineRequest("", baseMap, it, minZ, maxZ, lidarEnabled))
         }
         _state.update { it.copy(visibleAreaEstimate = est) }
     }

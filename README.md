@@ -174,4 +174,5 @@ The protocol implementation builds on [cdump/radiacode](https://github.com/cdump
 Map data and tiles are credited in the app:
 - © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;
 - ČÚZK and GKÚ orthophotos (CC BY 4.0);
+- optional ČÚZK and GKÚ LIDAR hillshade (CC BY 4.0; see `docs/LIDAR_SOURCES.md`);
 - AWS Terrain Tiles.

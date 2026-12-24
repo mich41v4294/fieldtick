@@ -105,6 +105,8 @@ fun SurveyMap(
     showControls: Boolean = true,
     /** Off when the host lays out the attribution itself (with [AttributionBar]) around its own overlays. */
     showAttribution: Boolean = true,
+    /** Include the optional national LIDAR sources in the loaded style. */
+    lidarEnabled: Boolean = false,
     plugins: List<MapOverlayPlugin> = emptyList(),
     onMapClick: (LatLon) -> Unit = {},
     extraAttributions: List<Attribution> = emptyList(),
@@ -121,7 +123,7 @@ fun SurveyMap(
                 baseMap, track, heatCells, finds, position, selectedFindId, detectorLastKnown, navigationTarget, colorScale,
                 showTrack, showHeat, followPosition, onFollowPositionChange, orientation, onLongPress, onFindClick,
                 onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom,
-                plugins, onMapClick, nightMode,
+                plugins, onMapClick, nightMode, lidarEnabled,
             )
         }
         val band = attributionBand(gloveMode)
@@ -191,6 +193,7 @@ private fun MapLibreSurface(
     plugins: List<MapOverlayPlugin>,
     onEmptyClick: (LatLon) -> Unit,
     nightMode: Boolean,
+    lidarEnabled: Boolean,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -299,7 +302,7 @@ private fun MapLibreSurface(
 
     // Base style (and re-style on change). Overlays are re-installed with their last payloads.
     // The key includes the night flag: switching theme reloads the style, then re-applies the treatment.
-    val styleKey = baseMap.styleUrl + if (nightMode) "#night" else ""
+    val styleKey = baseMap.styleUrl(lidarEnabled) + if (nightMode) "#night" else ""
     LaunchedEffect(mapReady, styleKey) {
         val map = mapReady ?: return@LaunchedEffect
         if (holder.styleUrl == styleKey) return@LaunchedEffect
@@ -308,7 +311,7 @@ private fun MapLibreSurface(
         holder.installedPlugins.forEach { it.detach() }
         holder.installedPlugins.clear()
         holder.style = null
-        map.setStyle(Style.Builder().fromUri(baseMap.styleUrl)) { style ->
+        map.setStyle(Style.Builder().fromUri(baseMap.styleUrl(lidarEnabled))) { style ->
             if (holder.map == null || holder.styleUrl != styleKey) return@setStyle
             if (nightMode) runCatching { MapNight.apply(style, satellite = baseMap == BaseMap.SATELLITE) }
             holder.overlays.install(style, density)

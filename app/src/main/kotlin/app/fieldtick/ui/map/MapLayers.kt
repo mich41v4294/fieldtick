@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
@@ -46,6 +47,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.map.LidarLayerReason
+import app.fieldtick.map.LidarLayerState
+import app.fieldtick.map.LidarLayerStatus
 import app.fieldtick.community.CommunityGraph
 import app.fieldtick.community.ui.CommunityActions
 import app.fieldtick.community.ui.CommunityLayerSection
@@ -58,11 +62,11 @@ import app.fieldtick.community.R as CR
 
 /** Which overlays the Map tab draws (community layer switches live in their own persisted prefs). */
 @Immutable
-data class MapLayers(val track: Boolean = true, val heat: Boolean = true, val finds: Boolean = true)
+data class MapLayers(val track: Boolean = true, val heat: Boolean = true, val finds: Boolean = true, val lidar: Boolean = false)
 
 internal val MapLayersSaver = androidx.compose.runtime.saveable.listSaver<MapLayers, Boolean>(
-    save = { listOf(it.track, it.heat, it.finds) },
-    restore = { MapLayers(it[0], it[1], it[2]) },
+    save = { listOf(it.track, it.heat, it.finds, it.lidar) },
+    restore = { MapLayers(it[0], it[1], it[2], it.getOrNull(3) ?: false) },
 )
 
 /** Activity-scoped community layers state (survives tab switches like the map itself). */
@@ -89,6 +93,7 @@ internal fun MapLayersSheet(
     communityActions: CommunityActions,
     onClose: () -> Unit,
     maxHeight: Dp,
+    lidarState: LidarLayerState = LidarLayerState(),
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = maxHeight),
@@ -105,12 +110,33 @@ internal fun MapLayersSheet(
             LayerSwitch(Icons.Rounded.Route, stringResource(R.string.ft_map_layer_track), null, layers.track) { onLayers(layers.copy(track = it)) }
             LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_layer_heat), null, layers.heat) { onLayers(layers.copy(heat = it)) }
             LayerSwitch(Icons.Rounded.Place, stringResource(R.string.ft_map_layer_finds), null, layers.finds) { onLayers(layers.copy(finds = it)) }
+            val lidarSubtitle = buildString {
+                append(stringResource(R.string.ft_map_lidar_description))
+                if (layers.lidar) {
+                    append('\n')
+                    append(lidarStatusText(lidarState))
+                }
+            }
+            LayerSwitch(Icons.Rounded.Layers, stringResource(R.string.ft_map_lidar_layer), lidarSubtitle, layers.lidar) { onLayers(layers.copy(lidar = it)) }
             for (l in community.layers.asReversed()) {
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
                 CommunityLayerSection(l, communityActions, onLegend = { onClose(); communityActions.onPanel(Panel.LEGEND) })
             }
         }
     }
+}
+
+@Composable
+private fun lidarStatusText(state: LidarLayerState): String = when {
+    state.status == LidarLayerStatus.READY -> stringResource(R.string.ft_map_lidar_ready)
+    state.status == LidarLayerStatus.LOADING -> stringResource(R.string.ft_map_lidar_loading)
+    state.reason == LidarLayerReason.OUTSIDE_COVERAGE -> stringResource(R.string.ft_map_lidar_outside)
+    state.reason == LidarLayerReason.NO_DATA -> stringResource(R.string.ft_map_lidar_unavailable)
+    state.reason == LidarLayerReason.NETWORK -> stringResource(R.string.ft_map_lidar_network_error, state.detail.orEmpty())
+    state.reason == LidarLayerReason.HTTP -> stringResource(R.string.ft_map_lidar_http_error, state.detail.orEmpty())
+    state.reason == LidarLayerReason.INVALID_RESPONSE -> stringResource(R.string.ft_map_lidar_invalid_response)
+    state.status == LidarLayerStatus.ERROR -> stringResource(R.string.ft_map_lidar_error)
+    else -> stringResource(R.string.ft_map_lidar_unavailable)
 }
 
 @Composable

@@ -80,6 +80,10 @@ import app.fieldtick.live.LiveFormat
 import app.fieldtick.ui.live.FindSavedDialog
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.LatLon
+import app.fieldtick.map.LidarLayerController
+import app.fieldtick.map.LidarProvider
+import app.fieldtick.map.LidarSources
+import app.fieldtick.map.MapProxy
 import app.fieldtick.map.MapOrientation
 import app.fieldtick.map.MapViewport
 import app.fieldtick.map.OfflineMapManager
@@ -98,6 +102,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.ui.MapOverlayPlugin
+import app.fieldtick.map.ui.LidarMapPlugin
 import androidx.compose.runtime.CompositionLocalProvider
 import app.fieldtick.community.CommunityGraph
 import app.fieldtick.community.data.CommunityColors
@@ -148,6 +153,7 @@ class MapSurfaceParams(
     /** A tap on an empty spot of the map. */
     val onMapClick: (LatLon) -> Unit = {},
     val extraAttributions: List<Attribution> = emptyList(),
+    val lidarEnabled: Boolean = false,
 )
 
 /** The map renderer. Tests replace it (MapLibre needs a GL surface that Robolectric doesn't have). */
@@ -185,6 +191,7 @@ internal fun SurveyMapSurface(p: MapSurfaceParams, modifier: Modifier) {
         // The Map tab lays out its own controls and attribution around its bars and sheets.
         showControls = false,
         showAttribution = false,
+        lidarEnabled = p.lidarEnabled,
         plugins = p.plugins,
         onMapClick = p.onMapClick,
         extraAttributions = p.extraAttributions,
@@ -274,6 +281,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
             // The entry point is labelled "Žhavá místa nearby": switch that layer on if none is.
             onCommunityFocus = { at -> cvm.showNearAt(at, app.fieldtick.zhava.ZhavaSourceInfo.ID) },
             onMapClick = { if (community.selection != null) cvm.clearSelection() },
+            lidarController = context.app.graph.lidarLayer,
         )
     }
     pending?.let { at ->
@@ -308,12 +316,19 @@ internal fun MapContent(
     nowMs: Long = System.currentTimeMillis(),
     initialLayers: MapLayers = MapLayers(),
     layersOpen: Boolean = false,
+    lidarController: LidarLayerController? = null,
 ) {
+    val lidar = remember(lidarController) { lidarController ?: LidarLayerController() }
     val controller = rememberSurveyMapController()
     var follow by rememberSaveable { mutableStateOf(true) }
     var orientation by rememberSaveable { mutableStateOf(MapOrientation.NORTH_UP) }
-    var layers by rememberSaveable(stateSaver = MapLayersSaver) { mutableStateOf(initialLayers) }
+    var layers by rememberSaveable(stateSaver = MapLayersSaver) {
+        mutableStateOf(initialLayers.copy(lidar = initialLayers.lidar || lidar.state.value.enabled))
+    }
     var showLayers by rememberSaveable { mutableStateOf(layersOpen) }
+    val lidarState by lidar.state.collectAsStateWithLifecycle()
+    LaunchedEffect(lidar) { MapProxy.lidarController = lidar }
+    LaunchedEffect(lidar, layers.lidar) { lidar.setEnabled(layers.lidar) }
     // Anything a community layer opens (detail, near me, legend…) replaces the layers sheet.
     LaunchedEffect(community.selection != null, community.panel) {
         if (community.selection != null || community.panel != Panel.NONE) showLayers = false
@@ -372,8 +387,20 @@ internal fun MapContent(
     val surface = LocalMapSurface.current
     val glove = LocalGloveMode.current
     val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
-    val plugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
-    val attributions = community.attributions()
+    val communityPlugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
+    val lidarPlugin = remember(layers.lidar, lidar) { if (layers.lidar) LidarMapPlugin(lidar) else null }
+    val plugins = remember(communityPlugins, lidarPlugin) { communityPlugins + listOfNotNull(lidarPlugin) }
+    val attributions = community.attributions() + if (layers.lidar) LidarSources.ALL.map { provider ->
+        Attribution(
+            text = stringResource(
+                when (provider) {
+                    LidarProvider.CZ -> R.string.ft_map_lidar_attribution_cz
+                    LidarProvider.SK -> R.string.ft_map_lidar_attribution_sk
+                },
+            ),
+            url = provider.attribution.url,
+        )
+    } else emptyList()
     var showMapData by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().semantics { testTag = "map" }) {
         surface(
@@ -387,13 +414,17 @@ internal fun MapContent(
                 onLongPress = onLongPress,
                 onFindClick = onFindClick,
                 onDetectorClick = {},
-                onViewportChange = onViewport,
+                onViewportChange = { viewport ->
+                    lidar.onViewport(viewport)
+                    onViewport(viewport)
+                },
                 gloveMode = glove,
                 layers = layers,
                 plugins = plugins,
                 onMapClick = onMapClick,
                 // Only the sources that are switched on are credited.
                 extraAttributions = attributions,
+                lidarEnabled = layers.lidar,
             ),
             Modifier.fillMaxSize(),
         )
@@ -470,6 +501,7 @@ internal fun MapContent(
                         communityActions = communityActions,
                         onClose = { showLayers = false },
                         maxHeight = sheetMax,
+                        lidarState = lidarState,
                     )
                     community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null) ->
                         CommunitySheet(community, cColors, nowMs, communityActions, sheetMax)
@@ -713,6 +745,7 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
     val vm = mapViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val viewport by vm.viewport.collectAsStateWithLifecycle()
+    val lidarState by context.app.graph.lidarLayer.state.collectAsStateWithLifecycle()
     // The map engine is native; if it can't load (unsupported ABI, tests) say so instead of crashing.
     val manager = remember { runCatching { OfflineMapManager.get(context.applicationContext) }.getOrNull() }
     if (manager == null) {
@@ -730,5 +763,6 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
         visibleViewport = viewport,
         onBack = onBack,
         onShowOnMap = onShowOnMap,
+        lidarEnabled = lidarState.enabled,
     )
 }

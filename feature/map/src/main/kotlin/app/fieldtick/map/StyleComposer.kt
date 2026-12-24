@@ -46,7 +46,14 @@ object StyleComposer {
      * Rewrites an OpenFreeMap style (Liberty/Bright) so every URL goes through the proxy, and
      * optionally adds terrarium hill shading below water and roads.
      */
-    fun composeOpenFreeMap(upstreamStyle: String, upstreamId: String, base: String, hillshade: Boolean, name: String): String {
+    fun composeOpenFreeMap(
+        upstreamStyle: String,
+        upstreamId: String,
+        base: String,
+        hillshade: Boolean,
+        name: String,
+        lidar: Boolean = false,
+    ): String {
         val root = json.parseToJsonElement(upstreamStyle).jsonObject
         val out = LinkedHashMap<String, JsonElement>(root)
         out["name"] = JsonPrimitive(name)
@@ -91,13 +98,23 @@ object StyleComposer {
             val idx = hillshadeInsertIndex(layers)
             layers = layers.toMutableList().also { it.add(idx, hillshadeLayer()) }
         }
+        if (lidar) {
+            // Insert below labels and vector content. Reversing the registry keeps the same
+            // SK-then-CZ drawing order as the satellite style when both border tiles intersect.
+            val idx = hillshadeInsertIndex(layers)
+            layers = layers.toMutableList()
+            for (provider in LidarSources.ALL.asReversed()) {
+                sources[provider.sourceId] = lidarSource(provider, base)
+                layers.add(idx, lidarLayer(provider))
+            }
+        }
         out["sources"] = JsonObject(sources)
         out["layers"] = JsonArray(layers)
         return JsonObject(out).toString()
     }
 
     /** Satellite style: national orthophotos of CZ and SK, each limited to its coverage. */
-    fun composeSatellite(base: String): String = buildJsonObject {
+    fun composeSatellite(base: String, lidar: Boolean = false): String = buildJsonObject {
         put("version", 8)
         put("name", "FieldTick Aerial CZ+SK")
         put(
@@ -105,6 +122,7 @@ object StyleComposer {
             buildJsonObject {
                 put(CZ_SOURCE_ID, rasterSource("$base/cz/{z}/{x}/{y}", CZ_COVERAGE, 7, 20, "<a href=\"https://www.cuzk.gov.cz/\">© ČÚZK – on-line</a> (CC BY 4.0)"))
                 put(SK_SOURCE_ID, rasterSource("$base/sk/{z}/{x}/{y}", SK_COVERAGE, 7, 19, "<a href=\"https://www.skgeodesy.sk/\">© GKÚ Bratislava, ÚGKK SR</a> (CC BY 4.0)"))
+                if (lidar) for (provider in LidarSources.ALL) put(provider.sourceId, lidarSource(provider, base))
             },
         )
         put(
@@ -114,6 +132,7 @@ object StyleComposer {
                 // SK first so CZ draws on top along the shared border.
                 add(rasterLayer("ortho-sk", SK_SOURCE_ID))
                 add(rasterLayer("ortho-cz", CZ_SOURCE_ID))
+                if (lidar) for (provider in LidarSources.ALL) add(lidarLayer(provider))
             },
         )
     }.toString()
@@ -196,6 +215,23 @@ object StyleComposer {
         put("type", "raster")
         put("source", source)
         put("paint", buildJsonObject { put("raster-fade-duration", 0) })
+    }
+
+    private fun lidarSource(provider: LidarProvider, base: String) = rasterSource(
+        provider.tileTemplate(base), provider.coverage, provider.minZoom, provider.maxZoom, provider.attributionHtml,
+    )
+
+    private fun lidarLayer(provider: LidarProvider) = buildJsonObject {
+        put("id", provider.layerId)
+        put("type", "raster")
+        put("source", provider.sourceId)
+        put(
+            "paint",
+            buildJsonObject {
+                put("raster-opacity", 0.65)
+                put("raster-fade-duration", 0)
+            },
+        )
     }
 
     private fun JsonPrimitive.contentOrNullSafe(): String? = if (isString) content else null

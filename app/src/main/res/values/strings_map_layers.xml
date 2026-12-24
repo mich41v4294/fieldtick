@@ -5,4 +5,16 @@
     <string name="ft_map_layer_track">My track</string>
     <string name="ft_map_layer_heat">Heat grid</string>
     <string name="ft_map_layer_finds">My finds</string>
+    <string name="ft_map_lidar_layer">LIDAR terrain (CZ + SK)</string>
+    <string name="ft_map_lidar_description">Airborne laser scanning hillshade from ČÚZK DMR 5G and GKÚ/ÚGKK SR DMR 5.0. Online WMS; cached tiles are used offline.</string>
+    <string name="ft_map_lidar_loading">Loading LIDAR tiles…</string>
+    <string name="ft_map_lidar_ready">LIDAR layer ready</string>
+    <string name="ft_map_lidar_error">LIDAR tiles could not be loaded. Check your connection and try again.</string>
+    <string name="ft_map_lidar_unavailable">LIDAR data is not available for this area.</string>
+    <string name="ft_map_lidar_outside">No Czech or Slovak LIDAR coverage in the visible area.</string>
+    <string name="ft_map_lidar_network_error">LIDAR provider could not be reached: %1$s</string>
+    <string name="ft_map_lidar_http_error">LIDAR provider returned an error: %1$s</string>
+    <string name="ft_map_lidar_invalid_response">LIDAR provider returned an invalid tile.</string>
+    <string name="ft_map_lidar_attribution_cz">LIDAR terrain © ČÚZK (CC BY 4.0)</string>
+    <string name="ft_map_lidar_attribution_sk">LIDAR terrain © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
 </resources>

@@ -35,6 +35,7 @@ class MapProxy(
         data class Style(val styleId: String) : Route
         data class OfmTile(val z: Int, val x: Int, val y: Int) : Route
         data class OfmSprite(val upstreamId: String, val spriteId: String?, val suffix: String) : Route
+        data class LidarTile(val provider: LidarProvider, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
     }
@@ -63,6 +64,7 @@ class MapProxy(
         when (val r = route(req.url.encodedPath)) {
             is Route.Style -> serveStyle(req, r.styleId)
             is Route.OfmTile -> proceedOfmTile(chain, req, r)
+            is Route.LidarTile -> proceedLidarTile(chain, req, r)
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
                     ?.takeIf { it.startsWith("$OFM_UPSTREAM/") }
@@ -72,6 +74,22 @@ class MapProxy(
             is Route.Upstream -> chain.proceed(req.rewrite(r.url))
             is Route.NotFound -> notFound(req, r.why)
         }
+
+    /** WMS hillshade tile, with the same IOException/cache behaviour as every other map tile. */
+    private fun proceedLidarTile(chain: Interceptor.Chain, req: Request, route: Route.LidarTile): Response {
+        val provider = route.provider
+        return try {
+            val response = chain.proceed(req.rewrite(provider.wmsUrl(route.z, route.x, route.y)))
+            lidarController?.onTileResponse(provider, response.code, response.header("Content-Type"))
+            response
+        } catch (e: IOException) {
+            lidarController?.onTileError(provider, e.message.orEmpty())
+            throw e
+        } catch (e: RuntimeException) {
+            lidarController?.onTileError(provider, e.message.orEmpty())
+            throw e
+        }
+    }
 
     /**
      * Vector tile via the current dated build. If upstream answers 404/410 (the cached build was
@@ -103,10 +121,15 @@ class MapProxy(
     private fun Request.rewrite(url: String): Request = newBuilder().url(url).build()
 
     private fun serveStyle(req: Request, styleId: String): Response {
+        val lidar = req.url.queryParameter("lidar") == "1"
         val body = when (BaseMap.byStyleId(styleId)) {
-            BaseMap.TOPO -> StyleComposer.composeOpenFreeMap(upstreamStyle("liberty"), "liberty", BASE_URL, hillshade = true, name = "FieldTick Topo")
-            BaseMap.STANDARD -> StyleComposer.composeOpenFreeMap(upstreamStyle("bright"), "bright", BASE_URL, hillshade = false, name = "FieldTick Standard")
-            BaseMap.SATELLITE -> StyleComposer.composeSatellite(BASE_URL)
+            BaseMap.TOPO -> StyleComposer.composeOpenFreeMap(
+                upstreamStyle("liberty"), "liberty", BASE_URL, hillshade = true, name = "FieldTick Topo", lidar = lidar,
+            )
+            BaseMap.STANDARD -> StyleComposer.composeOpenFreeMap(
+                upstreamStyle("bright"), "bright", BASE_URL, hillshade = false, name = "FieldTick Standard", lidar = lidar,
+            )
+            BaseMap.SATELLITE -> StyleComposer.composeSatellite(BASE_URL, lidar = lidar)
             null -> return notFound(req, "unknown style")
         }
         return Response.Builder()
@@ -177,6 +200,11 @@ class MapProxy(
         const val DEM_UPSTREAM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
         const val CZ_UPSTREAM = "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile"
         const val SK_WMS = "https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get"
+
+        /** Set by the active LIDAR plugin; null in tests and when the optional layer is off. */
+        @Volatile
+        var lidarController: LidarLayerController? = null
+
         const val METADATA_TTL_MS = 6L * 60 * 60 * 1000
         const val MIN_REFRESH_MS = 60_000L
 
@@ -186,6 +214,9 @@ class MapProxy(
         private val SPRITE_SUFFIXES = listOf("@2x.json", "@2x.png", ".json", ".png")
 
         fun styleUrl(styleId: String): String = "$BASE_URL/style/$styleId.json"
+
+        fun styleUrl(styleId: String, lidar: Boolean): String =
+            if (lidar) "${styleUrl(styleId)}?lidar=1" else styleUrl(styleId)
 
         /** Pure routing of a virtual path (no I/O). */
         fun route(encodedPath: String): Route {
@@ -227,6 +258,15 @@ class MapProxy(
                         if (OFM_PASSTHROUGH.any { rest.startsWith(it) } && ".." !in rest) Route.Upstream("$OFM_UPSTREAM/$rest")
                         else Route.NotFound("ofm")
                     }
+                }
+                "lidar" -> {
+                    val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }
+                    if (provider == null) Route.NotFound("lidar")
+                    else zxy(2, ".png")?.let { (z, x, y) ->
+                        if (z in provider.minZoom..provider.maxZoom &&
+                            GeoMath.tileBounds(z, x, y).intersects(provider.coverage)
+                        ) Route.LidarTile(provider, z, x, y) else Route.NotFound("outside LIDAR coverage")
+                    } ?: Route.NotFound("lidar")
                 }
                 "dem" -> zxy(1, ".png")?.let { (z, x, y) ->
                     if (z <= StyleComposer.DEM_MAX_ZOOM) Route.Upstream("$DEM_UPSTREAM/$z/$x/$y.png") else null

@@ -61,6 +61,7 @@ import kotlinx.coroutines.withContext
 import app.fieldtick.importer.DetectorConfigRegistry
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.model.AppSettings
+import app.fieldtick.map.LidarLayerController
 
 /**
  * Process-wide singletons (a small service locator; no DI framework). Everything is lazy, so a process
@@ -184,6 +185,9 @@ open class AppGraph(private val app: FieldTickApp) {
 
     /** What the Map tab should focus next (navigate-to-find, detector, offline area); consumed by the Map. */
     val mapFocus = MutableStateFlow<MapFocus?>(null)
+
+    /** Optional national LIDAR overlay, shared by the Map tab and offline-region planner. */
+    val lidarLayer = LidarLayerController()
 
     /** Extensible registry for custom detector configuration plugins (`fieldtick.detector-config` v1). */
     val detectorConfigRegistry: DetectorConfigRegistry by lazy {

@@ -5,6 +5,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.SoundMode
+import app.fieldtick.model.TransportKind
 import app.fieldtick.model.Trend
 
 /**
@@ -69,6 +70,8 @@ data class LinkUiState(
     val nextRetryInS: Int? = null,
     /** Wall time of the last good sample (for "NO DATA · 23 s"). */
     val lastDataWallMs: Long? = null,
+    /** Active transport family shown as a compact badge (BLE / USB / SPP / LAN / Audio). */
+    val transport: TransportKind? = null,
 )
 
 @Immutable

@@ -189,6 +189,20 @@ class FieldTickApp : Application() {
             val name = p.getString("name", "$host:$port") ?: "$host:$port"
             return Target.Lan(host, port, name, driver, p.getString("url", null))
         }
+        if (p.getString("kind", null) == "audio") {
+            val id = p.getInt("audioInputId", -1)
+            val key = p.getString("audioInputKey", null)
+            val name = p.getString("audioInputName", null)
+            if (key != null && name != null) {
+                return Target.Audio(
+                    inputId = id,
+                    inputKey = key,
+                    inputName = name,
+                    configId = p.getString("audioConfigId", null),
+                    label = p.getString("audioLabel", "").orEmpty(),
+                )
+            }
+        }
         val addr = p.getString("address", null) ?: return null
         val name = p.getString("name", addr) ?: addr
         val driver = p.getString("driver", null)
@@ -268,6 +282,18 @@ class FieldTickApp : Application() {
                     .remove("host")
                     .remove("port")
                     .remove("url")
+                is Target.Audio -> putBoolean("sim", false)
+                    .putString("kind", "audio")
+                    .putBoolean("spp", false)
+                    .putInt("audioInputId", t.inputId)
+                    .putString("audioInputKey", t.inputKey)
+                    .putString("audioInputName", t.inputName)
+                    .putString("audioConfigId", t.configId)
+                    .putString("audioLabel", t.label)
+                    .remove("address")
+                    .remove("host")
+                    .remove("port")
+                    .remove("url")
             }
         }.apply()
         when (t) {
@@ -291,6 +317,8 @@ class FieldTickApp : Application() {
             .remove("kind").remove("usbDeviceId").remove("usbVid").remove("usbPid").remove("simDriver")
             .remove("host").remove("port").remove("url")
             .remove("configId").remove("configJson").remove("configDisplayName")
+            .remove("audioInputId").remove("audioInputKey").remove("audioInputName")
+            .remove("audioConfigId").remove("audioLabel")
             .putBoolean("sim", false).putBoolean("spp", false).putBoolean("autoResume", false)
             .commit()
     }

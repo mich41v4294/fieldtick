@@ -119,6 +119,7 @@ object LiveMapping {
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,
                 lastDataWallMs = readingUi?.wallMs,
+                transport = s.link.transport,
             ),
             reading = readingUi,
             level = if (running) s.alarms.level else AlarmLevel.NONE,
@@ -204,6 +205,7 @@ object LiveMapping {
             s.target is Target.Usb -> (s.target as Target.Usb).name
             s.target is Target.Spp -> (s.target as Target.Spp).name
             s.target is Target.Lan -> (s.target as Target.Lan).name
+            s.target is Target.Audio -> (s.target as Target.Audio).label.ifBlank { (s.target as Target.Audio).inputName }
             s.target?.isSimulated == true -> strings.simulatorName()
             else -> null
         }

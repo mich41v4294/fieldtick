@@ -214,6 +214,7 @@ private fun targetName(s: SurveyState) = when (val t = s.target) {
     is app.fieldtick.session.Target.Usb -> t.name
     is app.fieldtick.session.Target.Spp -> t.name
     is app.fieldtick.session.Target.Lan -> t.name
+    is app.fieldtick.session.Target.Audio -> t.label.ifBlank { t.inputName }
     app.fieldtick.session.Target.Simulator -> "simulator"
     is app.fieldtick.session.Target.DriverSimulator -> "${t.driverId} simulator"
     null -> "detector"

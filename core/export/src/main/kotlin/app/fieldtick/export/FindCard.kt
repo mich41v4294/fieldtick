@@ -26,6 +26,7 @@ import java.util.Locale
  * @property place optional place line (user-entered place name and/or blurred coordinates).
  * @property level severity of the value per the user's alarm ladder, for the fixed level colours.
  * @property footer small attribution line (`FieldTick`).
+ * @property transport optional compact transport badge label (`BLE`, `USB`, `SPP`, `LAN`, `Audio`).
  */
 data class FindCard(
     val title: String,
@@ -38,10 +39,13 @@ data class FindCard(
     val place: String?,
     val level: AlarmLevel,
     val footer: String,
+    val transport: String? = null,
 ) {
     /** All lines in reading order (for accessibility descriptions and plain-text fallbacks). */
     fun lines(): List<String> = listOfNotNull(
-        title, "$value $unit", ratio, secondary, device, date, place, footer,
+        title, "$value $unit", ratio, secondary,
+        listOfNotNull(device, transport?.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { null },
+        date, place, footer,
     )
 
     /** Labels used on the card; the app passes localised strings. */
@@ -78,6 +82,7 @@ data class FindCard(
             alarms: AlarmConfig = AlarmConfig(),
             labels: Labels = Labels(),
             firmware: String? = null,
+            transport: String? = null,
         ): FindCard {
             val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator
             fun loc(s: String) = if (sep == '.') s else s.replace('.', sep)
@@ -117,6 +122,7 @@ data class FindCard(
                 place = place,
                 level = levelFor(find.doseRateMicroSvH, find.ratio, alarms),
                 footer = labels.footer,
+                transport = transport?.trim()?.takeIf { it.isNotEmpty() },
             )
         }
 

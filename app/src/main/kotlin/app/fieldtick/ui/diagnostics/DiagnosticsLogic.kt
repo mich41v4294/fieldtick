@@ -128,6 +128,7 @@ object DiagnosticsLogic {
         is Target.Usb -> "Usb(id=${r.hash(t.deviceId)}, vidPid=${"%04X:%04X".format(t.vendorId, t.productId)}, driver=${t.driverId})"
         is Target.Spp -> "Spp(address=MAC${r.hash(t.address)}, name=${r.text(t.name)})"
         is Target.Lan -> "Lan(host=HOST${r.hash(t.host)}, port=${t.port}, name=${r.text(t.name)})"
+        is Target.Audio -> "Audio(key=${r.text(t.inputKey)}, name=${r.text(t.inputName)})"
         Target.Simulator -> "Simulator"
         is Target.DriverSimulator -> "Simulator(${t.driverId})"
     }

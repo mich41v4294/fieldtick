@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Multi-transport Connect sheet (WP-E) and LinkProblem messages -->
+
+    <!-- Transport tabs -->
+    <string name="ft_connect_tab_bluetooth">Bluetooth</string>
+    <string name="ft_connect_tab_usb">USB</string>
+    <string name="ft_connect_tab_network">Network</string>
+    <string name="ft_connect_tab_audio">Audio</string>
+    <string name="ft_connect_tab_simulator">Simulator</string>
+
+    <!-- LinkProblem banners -->
+    <string name="ft_connect_problem_title_mtu">Bluetooth packets too small</string>
+    <string name="ft_connect_problem_title_permission">Permission required</string>
+    <string name="ft_connect_problem_title_unlock">Phone locked</string>
+    <string name="ft_connect_problem_title_detached">Detector unplugged</string>
+    <string name="ft_connect_problem_title_network">Network unavailable</string>
+    <string name="ft_connect_problem_permission">%1$s access was denied (%2$s). Allow the permission to reconnect.</string>
+    <string name="ft_connect_problem_unlock">Unlock phone to reconnect USB. GrapheneOS blocks new USB connections while the screen is locked.</string>
+    <string name="ft_connect_problem_detached">The USB detector was disconnected. Reconnect the cable to continue.</string>
+    <string name="ft_connect_problem_network">No Wi-Fi or local network connection. FieldTick will reconnect when the network returns.</string>
+    <string name="ft_connect_problem_retry">Retry</string>
+
+    <!-- Bluetooth tab: Classic SPP -->
+    <string name="ft_connect_bt_ble_header">Bluetooth LE</string>
+    <string name="ft_connect_bt_spp_header">Classic Bluetooth (SPP)</string>
+    <string name="ft_connect_bt_spp_empty">No paired Classic Bluetooth serial detectors. Pair HC-05/06 or ESP32 boards in system Bluetooth settings first (typical PIN 1234 or 0000).</string>
+    <string name="ft_connect_bt_spp_note">Classic SPP transport arrives in a future update. Paired devices are already listed here.</string>
+    <string name="ft_connect_bt_spp_bonded">Paired</string>
+    <string name="ft_connect_bt_settings">Bluetooth settings</string>
+
+    <!-- USB tab -->
+    <string name="ft_connect_usb_header">Attached USB devices</string>
+    <string name="ft_connect_usb_empty">No USB detector attached. Connect a detector with a USB-C OTG cable or adapter.</string>
+    <string name="ft_connect_usb_locked_title">Unlock phone to connect USB</string>
+    <string name="ft_connect_usb_locked_body">Security settings block new USB connections while locked. Unlock the phone and reconnect if needed.</string>
+    <string name="ft_connect_usb_battery_title">Phone battery drain</string>
+    <string name="ft_connect_usb_battery_body">The phone supplies power over USB. Detectors with batteries will charge from the phone; use a powered hub or Y-cable for long walks.</string>
+    <string name="ft_connect_usb_permission_hint">USB access is requested only when you tap a device.</string>
+    <string name="ft_connect_usb_generic_badge">Generic chip</string>
+    <string name="ft_connect_usb_disambig_title">Which detector is connected?</string>
+    <string name="ft_connect_usb_disambig_body">This USB serial chip (%1$s) is used by many devices. Pick the protocol to use:</string>
+    <string name="ft_connect_usb_cancel">Cancel</string>
+    <string name="ft_connect_usb_pending">USB detector drivers arrive in a future update. Attached devices and disambiguation are ready.</string>
+
+    <!-- Network tab -->
+    <string name="ft_connect_net_header">Local network detectors</string>
+    <string name="ft_connect_net_perm_title">Allow Local network</string>
+    <string name="ft_connect_net_perm_body">Android 17 requires Local network permission to reach detectors over Wi-Fi, hotspot or Ethernet. FieldTick asks only when you use this tab.</string>
+    <string name="ft_connect_net_picker">Choose with system picker</string>
+    <string name="ft_connect_net_picker_note">The system picker avoids needing the Local network permission.</string>
+    <string name="ft_connect_net_empty">No network detectors found. Make sure the phone and detector share the same Wi-Fi or hotspot.</string>
+    <string name="ft_connect_net_manual_header">Manual address</string>
+    <string name="ft_connect_net_host">IP address or hostname</string>
+    <string name="ft_connect_net_port">Port</string>
+    <string name="ft_connect_net_protocol">Protocol</string>
+    <string name="ft_connect_net_invalid">Enter a valid host and port (1–65535).</string>
+    <string name="ft_connect_net_connect">Connect</string>
+    <string name="ft_connect_net_pending">LAN detector drivers arrive in a future update.</string>
+
+    <!-- Audio tab -->
+    <string name="ft_connect_audio_header">Audio inputs</string>
+    <string name="ft_connect_audio_perm_title">Allow Microphone access</string>
+    <string name="ft_connect_audio_perm_body">FieldTick reads audio only while counting pulses from a cable or speaker clicks. Nothing is recorded or sent anywhere.</string>
+    <string name="ft_connect_audio_empty">No audio input found. Phones without a jack need a USB-C adapter with a microphone input (4-pole TRRS).</string>
+    <string name="ft_connect_audio_external">External input</string>
+    <string name="ft_connect_audio_builtin">Built-in microphone</string>
+    <string name="ft_connect_audio_configure">Configure audio input</string>
+    <string name="ft_connect_audio_start">Start counting</string>
+    <string name="ft_connect_audio_config_summary">Saved setup: %1$s · %2$s</string>
+    <string name="ft_connect_audio_fgs_note">Audio counting starts only from the foreground and stops automatically if Microphone permission is revoked.</string>
+
+    <!-- Simulator tab -->
+    <string name="ft_connect_sim_header">Simulators</string>
+    <string name="ft_connect_sim_disabled">Simulator mode is turned off. Enable it in Settings › Developer to test with simulated readings.</string>
+
+    <!-- Unavailable notice -->
+    <string name="ft_connect_transport_unavailable">This transport is not active in this build yet.</string>
+</resources>

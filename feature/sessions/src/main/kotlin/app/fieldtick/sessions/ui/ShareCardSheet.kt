@@ -107,6 +107,7 @@ fun rememberFindCard(
         alarms = display.alarms,
         labels = labels,
         firmware = find.deviceFirmware.ifBlank { null },
+        transport = find.transport?.badge,
     )
     val observer = find.observer?.takeIf { it.isNotBlank() } ?: display.observerName.takeIf { it.isNotBlank() }
     val rockLine = find.rock?.let { r ->

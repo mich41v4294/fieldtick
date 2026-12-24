@@ -1093,6 +1093,7 @@ internal fun detectorSummary(d: DetectorBits, saved: Target?, simulatorLabel: St
         is Target.Usb -> DetectorSummary(model = t.name, serial = "%04X:%04X".format(t.vendorId, t.productId), link = d.link)
         is Target.Spp -> DetectorSummary(model = t.name, serial = t.address, link = d.link)
         is Target.Lan -> DetectorSummary(model = t.name, serial = t.url ?: "${t.host}:${t.port}", link = d.link)
+        is Target.Audio -> DetectorSummary(model = t.label.ifBlank { t.inputName }, serial = t.inputKey, link = d.link)
         Target.Simulator, is Target.DriverSimulator -> DetectorSummary(model = simulatorLabel, serial = "", link = d.link)
         null -> null
     }

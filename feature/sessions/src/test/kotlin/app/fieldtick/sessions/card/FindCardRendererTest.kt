@@ -39,6 +39,7 @@ class FindCardRendererTest {
         locale = locale, zone = prague, placeName = "Jáchymov", blurMeters = 500,
         labels = FindCard.Labels(ratioPattern = "×%s pozadí"),
         firmware = "4.15",
+        transport = "BLE",
     )
 
     private val style = FindCardStyle(levelLabel = "Zvýšené", rockLine = "Kámen 1,84 ± 0,06 µSv/h netto · ustáleno", observerLine = "Naměřil Alex")

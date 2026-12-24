@@ -211,6 +211,7 @@ class I18nResourcesTest {
             "imp_img_gps", "live_sample_detail_dose_rate",
             "integrations_summary_broadcast", "integrations_summary_mqtt", "integrations_status_mqtt",
             "integrations_mqtt_port", "integrations_mqtt_client_id", "integrations_ha_header", "diag_integrations_mqtt",
+            "ft_connect_tab_bluetooth", "ft_connect_tab_usb", "ft_connect_bt_ble_header", "ft_connect_net_port",
         )
 
         /** Phrase-table fields that are the same in every language ("sigma", "plus minus"). */

@@ -73,10 +73,6 @@ class RadiacodeService : LifecycleService() {
         // A survey start: a stop still finishing must not take the service down after it.
         stopGate.onStartRequested()
         val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
-        if (!goForeground(userVisible)) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
         val target = app.savedTarget()
         if (target == null) {
             engine.stopSurvey()
@@ -84,16 +80,28 @@ class RadiacodeService : LifecycleService() {
             return START_NOT_STICKY
         }
         app.graph.integrations.start()
+        val isAudio = target is app.fieldtick.session.Target.Audio
+        if (!goForeground(userVisible, isAudio)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         engine.startSurvey(target, userVisible)
         return START_STICKY
     }
 
     /** Enters (or updates) the foreground state with the types this start is allowed to use. */
-    private fun goForeground(userVisible: Boolean): Boolean {
+    private fun goForeground(userVisible: Boolean, isAudio: Boolean): Boolean {
         val wantLocation = userVisible && hasFineLocation()
+        val wantMicrophone = isAudio && userVisible && hasRecordAudio()
+        // Never start an audio session without foreground user visibility + RECORD_AUDIO (Android 14+ restriction).
+        if (isAudio && !wantMicrophone) {
+            app.graph.session.log("audio FGS requires foreground start and RECORD_AUDIO permission")
+            return false
+        }
         // Never drop a location type we already hold just because a later start came from the background.
         val location = wantLocation || locationTypeHeld
-        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+            if (wantMicrophone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         val n = buildNotification(app.graph.state.value)
         if (location) {
             try {
@@ -110,7 +118,7 @@ class RadiacodeService : LifecycleService() {
             true
         } catch (e: Exception) {
             // e.g. ForegroundServiceStartNotAllowedException after a background restart, or a revoked
-            // Bluetooth permission. Tell the user instead of crash-looping.
+            // Bluetooth/microphone permission. Tell the user instead of crash-looping.
             app.graph.session.log("cannot start foreground service: ${e.message}")
             if (!inForeground) {
                 val tap = AndroidAlarmNotifier.openApp(this)
@@ -156,6 +164,9 @@ class RadiacodeService : LifecycleService() {
 
     private fun hasFineLocation() =
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasRecordAudio() =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun stopSurvey() {
         // A stop from the notification is a user decision: don't let CDM presence restart the survey.

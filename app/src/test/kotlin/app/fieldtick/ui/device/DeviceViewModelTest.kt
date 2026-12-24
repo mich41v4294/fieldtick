@@ -382,6 +382,21 @@ class DeviceViewModelTest {
         assertThat(map(connected).linkProblem).isNull()
     }
 
+    @Test fun `all link problem states are surfaced in DeviceUiState`() {
+        val cases = listOf(
+            app.fieldtick.session.LinkProblem.MtuTooSmall("KC761", 185, 23) to fakeText(R.string.ft_dev_mtu_too_small, "KC761", 185),
+            app.fieldtick.session.LinkProblem.PermissionDenied(app.fieldtick.model.TransportKind.LAN, "denied") to
+                fakeText(R.string.ft_connect_problem_permission, "LAN", "denied"),
+            app.fieldtick.session.LinkProblem.UnlockRequired("locked") to fakeText(R.string.ft_connect_problem_unlock),
+            app.fieldtick.session.LinkProblem.Detached("unplugged") to fakeText(R.string.ft_connect_problem_detached),
+            app.fieldtick.session.LinkProblem.NetworkUnavailable to fakeText(R.string.ft_connect_problem_network),
+        )
+        for ((problem, expected) in cases) {
+            val s = connected.copy(link = LinkInfo(state = LinkState.RECONNECTING, problem = problem))
+            assertThat(map(s).linkProblem).isEqualTo(expected)
+        }
+    }
+
     @Test fun `export saves a personal backup with the serial`() = runTest(main) {
         val e = Env(this, connected) {
             detectorAnswers[app.fieldtick.detector.DetectorCommand.ReadSettingsSnapshot.javaClass] = app.fieldtick.detector.DeviceSettingsSnapshot(

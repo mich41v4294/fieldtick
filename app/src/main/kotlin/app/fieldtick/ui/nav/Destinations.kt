@@ -39,6 +39,8 @@ sealed interface Route : NavKey {
     @Serializable data class SettingsSection(val destination: SettingsDestination) : Route
     @Serializable data object Device : Route
     @Serializable data object Integrations : Route
+    /** WP-G audio-input pulse counter / sound-card MCA setup screen. */
+    @Serializable data object AudioInputSetup : Route
     /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
     @Serializable data object DetectorDetails : Route
     @Serializable data object Diagnostics : Route

@@ -6,6 +6,7 @@ import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
+import app.fieldtick.model.TransportKind
 import app.fieldtick.signal.ComparableScore
 
 /*
@@ -151,6 +152,8 @@ data class FindItem(
     val sessionName: String? = null,
     val spectrumId: Long? = null,
     val level: AlarmLevel = AlarmLevel.NONE,
+    /** Transport link used when the find was recorded (null when unknown). */
+    val transport: TransportKind? = null,
 ) {
     val hasLocation: Boolean
         get() = lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
@@ -224,6 +227,8 @@ data class SessionHeader(
     val sampleCount: Int,
     val isPrivate: Boolean,
     val level: AlarmLevel,
+    /** Transport link used for the session (null when unknown). */
+    val transport: TransportKind? = null,
 ) {
     val isActive: Boolean get() = endWallMs == null
     val maxRatio: Double? get() = backgroundMicroSvH?.takeIf { it > 0 }?.let { maxDoseRate / it }

@@ -63,6 +63,7 @@ import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ProvideTickingNow
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.ui.audiopulse.AudioPulseSetupRoute
 import app.fieldtick.ui.connect.ConnectFlow
 import app.fieldtick.ui.connect.ConnectFlowHost
 import app.fieldtick.ui.connect.rememberConnectFlow
@@ -215,7 +216,13 @@ internal fun AppShell(
     ) {
         AppNavDisplay(navigator, connectFlow, onMapFocus = focus)
     }
-    ConnectFlowHost(connectFlow)
+    ConnectFlowHost(
+        flow = connectFlow,
+        onOpenAudioSetup = {
+            connectFlow.close()
+            navigator.navigateIn(Tab.SETTINGS, Route.AudioInputSetup)
+        },
+    )
 }
 
 @Composable
@@ -381,6 +388,12 @@ private fun appEntryProvider(
             }
             entry<Route.Integrations> {
                 app.fieldtick.ui.integrations.IntegrationsRoute(onBack = back)
+            }
+            entry<Route.AudioInputSetup> {
+                AudioPulseSetupRoute(
+                    onBack = back,
+                    onOpenSoundSettings = { nav.navigate(Route.SettingsSection(SettingsDestination.SOUND)) },
+                )
             }
             entry<Route.Diagnostics> {
                 DiagnosticsRoute(

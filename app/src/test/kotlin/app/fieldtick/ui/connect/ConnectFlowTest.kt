@@ -86,7 +86,14 @@ class ConnectFlowTest {
 
     @Test fun `view model loads the remembered detector and connects`() = runTest(main) {
         val commands = FakeSurveyCommands()
-        val vm = ConnectFlowViewModel(MutableStateFlow(SurveyState()), commands, MutableStateFlow(UiPrefs()), FakeMemory(ble), FakeText) { commands.scanFlow }
+        val vm = ConnectFlowViewModel(
+            survey = MutableStateFlow(SurveyState()),
+            commands = commands,
+            prefs = MutableStateFlow(UiPrefs()),
+            memory = FakeMemory(ble),
+            text = FakeText,
+            scanSource = { commands.scanFlow },
+        )
         backgroundScope.launch { vm.state.collect { } }
         vm.onOpen()
         vm.startScan()
@@ -102,5 +109,97 @@ class ConnectFlowTest {
         assertThat(vm.state.value.scan.connectingAddress).isNull()
         vm.onClose()
         assertThat(vm.state.value.scan.scanning).isFalse()
+    }
+
+    @Test fun `usb generic chip opens disambiguation dialog and records choice`() = runTest(main) {
+        val ch340 = UsbEndpointItem(
+            deviceId = "/dev/bus/usb/001/002",
+            vendorId = 0x1A86,
+            productId = 0x7523,
+            interfaceClasses = setOf(0xFF),
+            manufacturer = "WCH",
+            product = "USB Serial",
+            isAmbiguous = true,
+            permissionGranted = true,
+        )
+        val chosen = mutableListOf<Pair<UsbEndpointItem, String?>>()
+        val vm = ConnectFlowViewModel(
+            survey = MutableStateFlow(SurveyState()),
+            commands = FakeSurveyCommands(),
+            prefs = MutableStateFlow(UiPrefs()),
+            memory = FakeMemory(null),
+            text = FakeText,
+            usbSource = object : UsbDiscoverySource {
+                override val devices = MutableStateFlow(listOf(ch340))
+                override val deviceLocked = MutableStateFlow(false)
+            },
+            connector = object : MultiTransportConnector {
+                override fun connectUsb(item: UsbEndpointItem, chosenDriverId: String?): ConnectAttemptResult {
+                    chosen += item to chosenDriverId
+                    return ConnectAttemptResult.Started
+                }
+            },
+        )
+        backgroundScope.launch { vm.state.collect { } }
+        vm.selectTab(ConnectTab.USB)
+        runCurrent()
+        assertThat(vm.state.value.selectedTab).isEqualTo(ConnectTab.USB)
+        vm.onUsbDeviceClick(ch340)
+        runCurrent()
+        assertThat(vm.state.value.pendingUsbDisambiguation).isEqualTo(ch340)
+        vm.onUsbDisambiguationPick("radpro")
+        runCurrent()
+        assertThat(vm.state.value.pendingUsbDisambiguation).isNull()
+        assertThat(chosen).containsExactly(ch340 to "radpro")
+    }
+
+    @Test fun `manual network entry validates host and port`() = runTest(main) {
+        val connected = mutableListOf<LanEndpointItem>()
+        val vm = ConnectFlowViewModel(
+            survey = MutableStateFlow(SurveyState()),
+            commands = FakeSurveyCommands(),
+            prefs = MutableStateFlow(UiPrefs()),
+            memory = FakeMemory(null),
+            text = FakeText,
+            connector = object : MultiTransportConnector {
+                override fun connectLan(item: LanEndpointItem): ConnectAttemptResult {
+                    connected += item
+                    return ConnectAttemptResult.Started
+                }
+            },
+        )
+        backgroundScope.launch { vm.state.collect { } }
+        vm.selectTab(ConnectTab.NETWORK)
+        vm.updateManualHost("   ")
+        vm.submitManualNetwork()
+        runCurrent()
+        assertThat(vm.state.value.manualError).isTrue()
+        assertThat(connected).isEmpty()
+
+        vm.updateManualHost("192.168.1.42")
+        vm.updateManualPort("99999")
+        vm.submitManualNetwork()
+        runCurrent()
+        assertThat(vm.state.value.manualError).isTrue()
+
+        vm.updateManualProtocol(LanProtocol.HTTP_POLL)
+        vm.updateManualPort("")
+        vm.submitManualNetwork()
+        runCurrent()
+        assertThat(vm.state.value.manualError).isFalse()
+        assertThat(connected).containsExactly(LanEndpointItem("192.168.1.42", 80, "192.168.1.42", LanProtocol.HTTP_POLL))
+    }
+
+    @Test fun `all five LinkProblem states map to distinct non-empty text`() {
+        val problems = listOf(
+            app.fieldtick.session.LinkProblem.MtuTooSmall("KC761", 185, 23),
+            app.fieldtick.session.LinkProblem.PermissionDenied(app.fieldtick.model.TransportKind.USB, "denied"),
+            app.fieldtick.session.LinkProblem.UnlockRequired("locked"),
+            app.fieldtick.session.LinkProblem.Detached("unplugged"),
+            app.fieldtick.session.LinkProblem.NetworkUnavailable,
+        )
+        val texts = problems.map { linkProblemText(FakeText, it) }
+        assertThat(texts.all { it.isNotBlank() }).isTrue()
+        assertThat(texts.toSet()).hasSize(5)
     }
 }

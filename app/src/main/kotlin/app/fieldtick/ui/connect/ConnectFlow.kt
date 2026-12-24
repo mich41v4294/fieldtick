@@ -2,37 +2,61 @@
 
 package app.fieldtick.ui.connect
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
+import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.BluetoothConnected
+import androidx.compose.material.icons.outlined.Cable
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SignalCellularAlt1Bar
 import androidx.compose.material.icons.outlined.SignalCellularAlt2Bar
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material.icons.outlined.UsbOff
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -40,6 +64,11 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,15 +81,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -68,13 +104,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
-import app.fieldtick.ble.BondedSppDevice
+import app.fieldtick.audiopulse.InputMode
+import app.fieldtick.audiopulse.android.InputKind
+import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.detector.linegeiger.GeigerTube
 import app.fieldtick.detector.linegeiger.LineGeigerPreset
 import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
 import app.fieldtick.linegeiger.ui.LineGeigerConfigActions
 import app.fieldtick.linegeiger.ui.LineGeigerConfigScreen
 import app.fieldtick.model.LinkState
+import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
 import app.fieldtick.session.isSimulated
 import app.fieldtick.settings.FoundDetector
@@ -84,8 +124,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * "Connect a detector" flow shared by the Live screen's Connect button (and anything else):
- * permissions → remembered detector / scan list / simulator → CompanionDeviceManager offer → start.
+ * "Connect a detector" multi-transport sheet shared by the Live screen's Connect button and shell.
+ * Tabs (each 1 tap): Bluetooth (BLE + Classic SPP), USB, Network (NSD/mDNS + manual), Audio input, Simulator.
  * CONTRACT with the navigation graph: [rememberConnectFlow] + [ConnectFlowHost] + [ConnectFlow.open].
  */
 @Stable
@@ -99,61 +139,45 @@ class ConnectFlow {
 
 @Composable
 fun rememberConnectFlow(): ConnectFlow = androidx.compose.runtime.saveable.rememberSaveable(
-    // The sheet survives rotation / theme changes (its permission and CDM launchers re-register with it).
     saver = androidx.compose.runtime.saveable.Saver(save = { it.visible }, restore = { v -> ConnectFlow().apply { visible = v } }),
 ) { ConnectFlow() }
 
 /** Renders the flow's sheet/dialogs while [ConnectFlow.visible]. Place once in the shell. */
 @Composable
-fun ConnectFlowHost(flow: ConnectFlow) {
+fun ConnectFlowHost(
+    flow: ConnectFlow,
+    onOpenAudioSetup: () -> Unit = {},
+) {
     if (!flow.visible) return
     val context = LocalContext.current
     val vm: ConnectFlowViewModel = viewModel(factory = ConnectFlowViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
     val lineGeigerVm: LineGeigerConfigViewModel = viewModel(factory = LineGeigerConfigViewModel.factory(context.app))
     val lineGeigerState by lineGeigerVm.state.collectAsStateWithLifecycle()
-    val sppDevices by vm.sppDevices.collectAsStateWithLifecycle()
-    val lineGeigerProfiles by vm.lineGeigerProfiles.collectAsStateWithLifecycle()
-    var showLineGeigerConfig by rememberSaveable { mutableStateOf(false) }
+    var showLineGeigerConfig by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var gateMessage by remember { mutableStateOf<GateMessage?>(null) }
-    var granted by remember { mutableStateOf(SurveyPermissions.bluetoothGranted(context)) }
+    var btGranted by remember { mutableStateOf(SurveyPermissions.bluetoothGranted(context)) }
+    var micGranted by remember { mutableStateOf(SurveyPermissions.granted(context, Manifest.permission.RECORD_AUDIO)) }
+    var micDeniedForever by remember { mutableStateOf(false) }
+
     val gate = rememberBluetoothGate { msg ->
         if (msg != GateMessage.NoLocation) vm.cancelConnect()
         gateMessage = msg
-        granted = SurveyPermissions.bluetoothGranted(context)
+        btGranted = SurveyPermissions.bluetoothGranted(context)
     }
+
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        micGranted = ok
+        micDeniedForever = !ok && SurveyPermissions.permanentlyDenied(context.findActivity(), Manifest.permission.RECORD_AUDIO)
+    }
+
+    val localNetLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.refreshNetworkPermission()
+    }
+
     val linker = rememberCompanionLinker()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-
-    fun dismiss() {
-        showLineGeigerConfig = false
-        vm.onClose()
-        scope.launch { sheetState.hide() }.invokeOnCompletion { flow.close() }
-    }
-
-    fun connected(t: Target) {
-        vm.connect(t)
-        BatteryExemption.requestOnce(context)
-        dismiss()
-    }
-
-    fun search() {
-        gateMessage = null
-        gate.run {
-            granted = true
-            vm.startScan()
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        vm.onOpen()
-        search()
-    }
-    LifecycleResumeEffect(Unit) {
-        granted = SurveyPermissions.bluetoothGranted(context)
-        onPauseOrDispose { }
-    }
 
     val importLineGeiger = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -178,6 +202,63 @@ fun ConnectFlowHost(flow: ConnectFlow) {
     }
     LaunchedEffect(lineGeigerVm) {
         lineGeigerVm.messages.collect { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    }
+
+    fun dismiss() {
+        showLineGeigerConfig = false
+        vm.onClose()
+        scope.launch { sheetState.hide() }.invokeOnCompletion { flow.close() }
+    }
+
+    fun connected(t: Target) {
+        vm.connect(t)
+        BatteryExemption.requestOnce(context)
+        dismiss()
+    }
+
+    fun searchBt() {
+        gateMessage = null
+        gate.run {
+            btGranted = true
+            vm.startScan()
+        }
+    }
+
+    fun requestMic() {
+        val activity = context.findActivity()
+        if (SurveyPermissions.permanentlyDenied(activity, Manifest.permission.RECORD_AUDIO)) {
+            SurveyPermissions.openAppSettings(context)
+        } else {
+            SurveyPermissions.markAsked(listOf(Manifest.permission.RECORD_AUDIO))
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    fun requestLocalNetwork() {
+        if (Build.VERSION.SDK_INT >= 37) {
+            val perm = Manifest.permission.ACCESS_LOCAL_NETWORK
+            if (SurveyPermissions.permanentlyDenied(context.findActivity(), perm)) {
+                SurveyPermissions.openAppSettings(context)
+            } else {
+                SurveyPermissions.markAsked(listOf(perm))
+                localNetLauncher.launch(perm)
+            }
+        } else {
+            vm.startNetworkDiscovery()
+        }
+    }
+
+    // Never request any permission automatically on open — only load passive lists and start BLE scan if already granted.
+    LaunchedEffect(Unit) {
+        vm.onOpen()
+        if (SurveyPermissions.bluetoothGranted(context)) vm.startScan()
+    }
+    LifecycleResumeEffect(Unit) {
+        btGranted = SurveyPermissions.bluetoothGranted(context)
+        micGranted = SurveyPermissions.granted(context, Manifest.permission.RECORD_AUDIO)
+        vm.refreshNetworkPermission()
+        vm.reloadAudioConfig()
+        onPauseOrDispose { }
     }
 
     ModalBottomSheet(
@@ -211,252 +292,915 @@ fun ConnectFlowHost(flow: ConnectFlow) {
         } else {
             ConnectSheetContent(
                 state = state,
-                bluetoothGranted = granted,
-                gateMessage = gateMessage,
-                onAllow = { search() },
+            bluetoothGranted = btGranted,
+            micGranted = micGranted,
+            micDeniedForever = micDeniedForever,
+            gateMessage = gateMessage,
+            actions = ConnectSheetActions(
+                onSelectTab = vm::selectTab,
+                onAllowBluetooth = { searchBt() },
                 onOpenSettings = { SurveyPermissions.openAppSettings(context) },
-                onSearch = { search() },
-                onStop = vm::stopScan,
-                onReconnect = { t -> gate.run(requireAdapter = !t.isSimulated) { connected(t) } },
-                onPick = { d ->
+                onOpenBluetoothSettings = { context.startActivitySafely(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                onSearchBluetooth = { searchBt() },
+                onStopBluetooth = vm::stopScan,
+                onReconnect = { t ->
+                    when (t) {
+                        is Target.Ble -> gate.run(requireAdapter = true) { connected(t) }
+                        is Target.Audio -> if (micGranted) connected(t) else requestMic()
+                        else -> connected(t)
+                    }
+                },
+                onPickBle = { d ->
                     val t = vm.prepareConnect(d.address)
                     gate.run { linker.associateThenConnect(t) { connected(it) } }
                 },
-                onSimulator = { id -> gate.run(requireAdapter = false) { connected(Target.simulatorFor(id)) } },
-                onDone = { dismiss() },
+                onPickSpp = vm::connectSpp,
                 onOpenLineGeiger = {
                     vm.stopScan()
                     showLineGeigerConfig = true
                 },
-                sppDevices = sppDevices,
-                lineGeigerProfiles = lineGeigerProfiles,
-                onPickSpp = { device, profile ->
-                    val t = vm.prepareSppConnect(device, profile)
-                    gate.run { linker.associateClassicThenConnect(t) { connected(it) } }
+                onPickUsb = vm::onUsbDeviceClick,
+                onUsbDisambigPick = vm::onUsbDisambiguationPick,
+                onUsbDisambigDismiss = vm::dismissUsbDisambiguation,
+                onAllowNetwork = { requestLocalNetwork() },
+                onStartNetworkSearch = vm::startNetworkDiscovery,
+                onStopNetworkSearch = vm::stopNetworkDiscovery,
+                onLaunchNetworkPicker = vm::startNetworkDiscovery,
+                onPickNetworkDevice = vm::connectNetworkDevice,
+                onManualHostChange = vm::updateManualHost,
+                onManualPortChange = vm::updateManualPort,
+                onManualProtocolChange = vm::updateManualProtocol,
+                onSubmitManualNetwork = vm::submitManualNetwork,
+                onAllowMic = { requestMic() },
+                onStartAudio = { item ->
+                    if (micGranted) connected(vm.targetForAudio(item)) else requestMic()
                 },
+                onOpenAudioSetup = onOpenAudioSetup,
+                onSimulator = { id -> connected(Target.simulatorFor(id)) },
+                onRetryProblem = {
+                    val t = state.runningTarget
+                    if (t != null) connected(t) else context.app.graph.session.kick()
+                },
+                onDone = { dismiss() },
+            ),
             )
         }
     }
 }
 
+internal data class ConnectSheetActions(
+    val onSelectTab: (ConnectTab) -> Unit = {},
+    val onAllowBluetooth: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+    val onOpenBluetoothSettings: () -> Unit = {},
+    val onSearchBluetooth: () -> Unit = {},
+    val onStopBluetooth: () -> Unit = {},
+    val onReconnect: (Target) -> Unit = {},
+    val onPickBle: (FoundDetector) -> Unit = {},
+    val onPickSpp: (SppEndpointItem) -> Unit = {},
+    val onOpenLineGeiger: () -> Unit = {},
+    val onPickUsb: (UsbEndpointItem) -> Unit = {},
+    val onUsbDisambigPick: (String) -> Unit = {},
+    val onUsbDisambigDismiss: () -> Unit = {},
+    val onAllowNetwork: () -> Unit = {},
+    val onStartNetworkSearch: () -> Unit = {},
+    val onStopNetworkSearch: () -> Unit = {},
+    val onLaunchNetworkPicker: () -> Unit = {},
+    val onPickNetworkDevice: (LanEndpointItem) -> Unit = {},
+    val onManualHostChange: (String) -> Unit = {},
+    val onManualPortChange: (String) -> Unit = {},
+    val onManualProtocolChange: (LanProtocol) -> Unit = {},
+    val onSubmitManualNetwork: () -> Unit = {},
+    val onAllowMic: () -> Unit = {},
+    val onStartAudio: (AudioEndpointItem) -> Unit = {},
+    val onOpenAudioSetup: () -> Unit = {},
+    val onSimulator: (String) -> Unit = {},
+    val onRetryProblem: () -> Unit = {},
+    val onDone: () -> Unit = {},
+)
+
 @Composable
 internal fun ConnectSheetContent(
     state: ConnectUiState,
     bluetoothGranted: Boolean,
-    gateMessage: GateMessage?,
-    onAllow: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onSearch: () -> Unit,
-    onStop: () -> Unit,
-    onReconnect: (Target) -> Unit,
-    onPick: (FoundDetector) -> Unit,
-    /** Starts the simulator of the given driver id ("simulator" = the RadiaCode demo). */
-    onSimulator: (String) -> Unit,
-    onDone: () -> Unit,
-    onOpenLineGeiger: () -> Unit = {},
-    sppDevices: List<BondedSppDevice> = emptyList(),
-    lineGeigerProfiles: List<SavedLineGeigerConfig> = emptyList(),
-    onPickSpp: (BondedSppDevice, SavedLineGeigerConfig?) -> Unit = { _, _ -> },
+    micGranted: Boolean = false,
+    micDeniedForever: Boolean = false,
+    gateMessage: GateMessage? = null,
+    actions: ConnectSheetActions = ConnectSheetActions(),
 ) {
     val cs = MaterialTheme.colorScheme
-    val scan = state.scan
-    val busy = scan.connectingAddress != null
+    val glove = LocalGloveMode.current
+    val sunlight = LocalSunlightMode.current
+    val busy = state.scan.connectingAddress != null
+
     Column(
         Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp),
     ) {
+        // ---- Header ----
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                if (scan.scanning) {
-                    LoadingIndicator(Modifier.size(56.dp))
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if ((state.selectedTab == ConnectTab.BLUETOOTH && state.scan.scanning) ||
+                    (state.selectedTab == ConnectTab.NETWORK && state.networkScanning)
+                ) {
+                    LoadingIndicator(Modifier.size(48.dp))
                 } else {
-                    ShapeIcon(Icons.AutoMirrored.Outlined.BluetoothSearching, MaterialShapes.Cookie9Sided.toShape(), cs.primaryContainer, cs.onPrimaryContainer)
-                }
-            }
-            Spacer(Modifier.size(16.dp))
-            Text(stringResource(R.string.ft_setup_connect_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.size(8.dp))
-        Text(stringResource(R.string.ft_setup_connect_subtitle), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-
-        if (!bluetoothGranted || gateMessage != null) {
-            Spacer(Modifier.size(16.dp))
-            Card(
-                colors = CardDefaults.cardColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer),
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
-                        style = MaterialTheme.typography.titleSmall,
+                    ShapeIcon(
+                        icon = tabIcon(state.selectedTab),
+                        shape = MaterialShapes.Cookie9Sided.toShape(),
+                        container = cs.primaryContainer,
+                        content = cs.onPrimaryContainer,
                     )
-                    if (gateMessage == null) {
-                        Spacer(Modifier.size(4.dp))
-                        Text(stringResource(R.string.ft_setup_connect_permission_body), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Spacer(Modifier.size(8.dp))
-                    if (gateMessage?.opensSettings == true) {
-                        FilledTonalButton(onClick = onOpenSettings) { Text(stringResource(R.string.ft_setup_action_settings)) }
-                    } else if (gateMessage != GateMessage.NoLocation) {
-                        FilledTonalButton(onClick = onAllow) { Text(stringResource(R.string.ft_setup_connect_grant)) }
-                    }
                 }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.ft_setup_connect_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.ft_setup_connect_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 
-        state.remembered?.let { r ->
-            Spacer(Modifier.size(16.dp))
-            val current = state.isCurrent(r)
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.ft_setup_connect_remembered), style = MaterialTheme.typography.labelLarge)
-                        Text(r.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            r.address + (state.rememberedRssi?.let { " · " + stringResource(R.string.ft_setup_connect_rssi, it) } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+        // ---- Persistent WP-0 LinkProblem banner ----
+        state.linkProblem?.let { problem ->
+            Spacer(Modifier.size(12.dp))
+            LinkProblemBanner(
+                problem = problem,
+                onOpenSettings = actions.onOpenSettings,
+                onRetry = actions.onRetryProblem,
+            )
+        }
+
+        // ---- Transport tabs (each reachable in 1 tap) ----
+        Spacer(Modifier.size(14.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .semantics { testTag = "connect_tabs" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ConnectTab.entries.forEach { tab ->
+                val isSelected = state.selectedTab == tab
+                val label = stringResource(tabLabelRes(tab))
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { actions.onSelectTab(tab) },
+                    label = { Text(label, maxLines = 1, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon = { Icon(tabIcon(tab), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    border = if (sunlight) BorderStroke(if (isSelected) 2.dp else 1.dp, cs.onSurface) else null,
+                    modifier = Modifier
+                        .heightIn(min = if (glove) 56.dp else 44.dp)
+                        .semantics {
+                            testTag = "connect_tab_${tab.name.lowercase()}"
+                            role = Role.Tab
+                            selected = isSelected
+                            contentDescription = label
+                        },
+                )
+            }
+        }
+
+        state.noticeMessage?.let { msg ->
+            Spacer(Modifier.size(12.dp))
+            InfoNoticeCard(
+                icon = Icons.Outlined.WarningAmber,
+                title = msg,
+                body = null,
+                container = cs.secondaryContainer,
+                content = cs.onSecondaryContainer,
+            )
+        }
+
+        Spacer(Modifier.size(14.dp))
+        when (state.selectedTab) {
+            ConnectTab.BLUETOOTH -> BluetoothTabContent(state, bluetoothGranted, gateMessage, busy, actions)
+            ConnectTab.USB -> UsbTabContent(state, actions)
+            ConnectTab.NETWORK -> NetworkTabContent(state, actions)
+            ConnectTab.AUDIO -> AudioTabContent(state, micGranted, micDeniedForever, actions)
+            ConnectTab.SIMULATOR -> SimulatorTabContent(state, busy, actions)
+        }
+
+        if (state.running) {
+            Spacer(Modifier.size(12.dp))
+            TextButton(onClick = actions.onDone, modifier = Modifier.align(Alignment.End).heightIn(min = if (glove) 56.dp else 48.dp)) {
+                Text(stringResource(R.string.ft_setup_ok))
+            }
+        }
+    }
+
+    // ---- Generic-USB disambiguation dialog ----
+    state.pendingUsbDisambiguation?.let { item ->
+        UsbDisambiguationDialog(
+            item = item,
+            choices = state.usbDisambiguationChoices,
+            onPick = actions.onUsbDisambigPick,
+            onDismiss = actions.onUsbDisambigDismiss,
+        )
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Bluetooth tab: BLE scan + Remembered + Classic SPP paired devices
+// -------------------------------------------------------------------------------------------------
+
+@Composable
+private fun BluetoothTabContent(
+    state: ConnectUiState,
+    bluetoothGranted: Boolean,
+    gateMessage: GateMessage?,
+    busy: Boolean,
+    actions: ConnectSheetActions,
+) {
+    val cs = MaterialTheme.colorScheme
+    val glove = LocalGloveMode.current
+    val scan = state.scan
+
+    if (!bluetoothGranted || gateMessage != null) {
+        InfoNoticeCard(
+            icon = Icons.Outlined.Bluetooth,
+            title = if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
+            body = if (gateMessage == null) stringResource(R.string.ft_setup_connect_permission_body) else null,
+            container = cs.errorContainer,
+            content = cs.onErrorContainer,
+            modifier = Modifier.semantics { testTag = "bt_permission_card" },
+            action = {
+                if (gateMessage?.opensSettings == true) {
+                    FilledTonalButton(onClick = actions.onOpenSettings, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                        Text(stringResource(R.string.ft_setup_action_settings))
                     }
-                    Spacer(Modifier.size(12.dp))
-                    if (current) {
-                        if (state.link == LinkState.CONNECTED) {
-                            Icon(Icons.Outlined.BluetoothConnected, null)
-                            Spacer(Modifier.size(6.dp))
-                            Text(stringResource(R.string.ft_setup_connect_connected), style = MaterialTheme.typography.labelLarge)
-                        } else {
-                            LoadingIndicator(Modifier.size(40.dp))
-                        }
+                } else if (gateMessage != GateMessage.NoLocation) {
+                    FilledTonalButton(onClick = actions.onAllowBluetooth, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                        Text(stringResource(R.string.ft_setup_connect_grant))
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.size(12.dp))
+    }
+
+    state.remembered?.let { r ->
+        val current = state.isCurrent(r)
+        val sunlight = LocalSunlightMode.current
+        Card(
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer),
+            border = if (sunlight) BorderStroke(2.dp, cs.onSurface) else null,
+            modifier = Modifier.fillMaxWidth().semantics { testTag = "remembered_detector_card" },
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.ft_setup_connect_remembered), style = MaterialTheme.typography.labelLarge)
+                    Text(r.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        r.address + (state.rememberedRssi?.let { " · " + stringResource(R.string.ft_setup_connect_rssi, it) } ?: ""),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                if (current) {
+                    if (state.link == LinkState.CONNECTED) {
+                        Icon(Icons.Outlined.BluetoothConnected, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.ft_setup_connect_connected), style = MaterialTheme.typography.labelLarge)
                     } else {
-                        Button(onClick = { onReconnect(r) }, enabled = !busy) { Text(stringResource(R.string.ft_setup_connect_connect)) }
+                        LoadingIndicator(Modifier.size(40.dp))
                     }
+                } else {
+                    Button(
+                        onClick = { actions.onReconnect(r) },
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = if (glove) 56.dp else 44.dp),
+                    ) { Text(stringResource(R.string.ft_setup_connect_connect)) }
                 }
             }
         }
+        Spacer(Modifier.size(16.dp))
+    }
 
-        Spacer(Modifier.size(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.ft_setup_connect_found), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+    SectionHeader(
+        title = stringResource(R.string.ft_connect_bt_ble_header),
+        trailing = {
             if (scan.scanning) {
-                TextButton(onClick = onStop) { Text(stringResource(R.string.ft_setup_connect_stop)) }
+                TextButton(onClick = actions.onStopBluetooth) { Text(stringResource(R.string.ft_setup_connect_stop)) }
             } else {
-                TextButton(onClick = onSearch, enabled = !busy) {
+                TextButton(onClick = actions.onSearchBluetooth, enabled = !busy) {
                     Text(stringResource(if (state.searched) R.string.ft_setup_connect_search_again else R.string.ft_setup_connect_search))
                 }
             }
-        }
-        if (scan.scanning && scan.devices.isEmpty()) {
-            Text(stringResource(R.string.ft_setup_connect_scanning), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-        }
-        scan.error?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.error)
-        }
-        if (!scan.scanning && state.searched && scan.devices.isEmpty() && scan.error == null) {
-            Text(stringResource(R.string.ft_setup_connect_none), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-            scan.devices.forEach { d ->
-                val connecting = scan.connectingAddress == d.address
-                SheetRow(
-                    icon = signalIcon(d.rssiDbm),
-                    title = d.name,
-                    subtitle = listOfNotNull(d.vendorLabel, d.address).joinToString(" · "),
-                    trailing = {
-                        if (connecting) LoadingIndicator(Modifier.size(32.dp))
-                        else d.rssiDbm?.let { Text(stringResource(R.string.ft_setup_connect_rssi, it), style = MaterialTheme.typography.labelLarge, color = cs.primary) }
-                    },
-                    enabled = !busy,
-                    onClick = { onPick(d) },
-                )
-            }
-            Spacer(Modifier.size(12.dp))
-            Text(
-                stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
+        },
+    )
+    if (scan.scanning && scan.devices.isEmpty()) {
+        Text(stringResource(R.string.ft_setup_connect_scanning), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+    }
+    scan.error?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.error)
+    }
+    if (!scan.scanning && state.searched && scan.devices.isEmpty() && scan.error == null) {
+        Text(
+            stringResource(R.string.ft_setup_connect_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.semantics { testTag = "bt_empty_state" },
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+        scan.devices.forEach { d ->
+            val connecting = scan.connectingAddress == d.address
             SheetRow(
-                icon = Icons.Outlined.Bluetooth,
-                title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
-                subtitle = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_subtitle),
-                trailing = {},
+                icon = signalIcon(d.rssiDbm),
+                title = d.name,
+                subtitle = listOfNotNull(d.vendorLabel, d.address).joinToString(" · "),
+                trailing = {
+                    if (connecting) LoadingIndicator(Modifier.size(32.dp))
+                    else d.rssiDbm?.let {
+                        Text(stringResource(R.string.ft_setup_connect_rssi, it), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                    }
+                },
                 enabled = !busy,
-                onClick = onOpenLineGeiger,
+                onClick = { actions.onPickBle(d) },
             )
-            if (sppDevices.isEmpty()) {
-                Text(
-                    stringResource(app.fieldtick.linegeiger.ui.R.string.lg_no_spp_devices),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                )
+        }
+    }
+
+    Spacer(Modifier.size(16.dp))
+    HorizontalDivider()
+    Spacer(Modifier.size(12.dp))
+
+    // Classic BT SPP section
+    SectionHeader(
+        title = stringResource(R.string.ft_connect_bt_spp_header),
+        trailing = {
+            TextButton(onClick = actions.onOpenBluetoothSettings) {
+                Text(stringResource(R.string.ft_connect_bt_settings))
             }
-            sppDevices.forEach { device ->
-                val defaultProfile = lineGeigerProfiles.firstOrNull()
+        },
+    )
+    SheetRow(
+        icon = Icons.Outlined.Bluetooth,
+        title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
+        subtitle = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_subtitle),
+        trailing = {},
+        enabled = !busy,
+        onClick = actions.onOpenLineGeiger,
+    )
+    if (state.sppDevices.isEmpty()) {
+        Text(stringResource(R.string.ft_connect_bt_spp_empty), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+            state.sppDevices.forEach { dev ->
+                val defaultProfile = state.lineGeigerProfiles.firstOrNull()
                 SheetRow(
                     icon = Icons.Outlined.Bluetooth,
-                    title = device.name ?: device.address,
-                    subtitle = listOfNotNull(device.address, defaultProfile?.displayName).joinToString(" · "),
-                    trailing = {
-                        if (scan.connectingAddress == device.address) LoadingIndicator(Modifier.size(32.dp))
-                    },
+                    title = dev.name,
+                    subtitle = listOfNotNull(dev.matchedDriverName, dev.address, defaultProfile?.displayName, if (dev.bonded) stringResource(R.string.ft_connect_bt_spp_bonded) else null).joinToString(" · "),
+                    trailing = { TransportBadgePill("SPP") },
                     enabled = !busy,
-                    onClick = { onPickSpp(device, defaultProfile) },
+                    onClick = {
+                        actions.onPickSpp(
+                            dev.copy(
+                                configId = defaultProfile?.id,
+                                configJson = defaultProfile?.config?.encodeConfigJson(),
+                                configDisplayName = defaultProfile?.displayName,
+                            ),
+                        )
+                    },
                 )
-                if (lineGeigerProfiles.size > 1) {
-                    lineGeigerProfiles.forEach { profile ->
+                if (state.lineGeigerProfiles.size > 1) {
+                    state.lineGeigerProfiles.forEach { profile ->
                         SheetRow(
                             icon = Icons.Outlined.Bluetooth,
                             title = profile.displayName,
-                            subtitle = listOfNotNull(device.name, device.address).joinToString(" · "),
+                            subtitle = listOfNotNull(dev.name, dev.address).joinToString(" · "),
                             trailing = {},
                             enabled = !busy,
-                            onClick = { onPickSpp(device, profile) },
+                            onClick = {
+                                actions.onPickSpp(
+                                    dev.copy(
+                                        configId = profile.id,
+                                        configJson = profile.config.encodeConfigJson(),
+                                        configDisplayName = profile.displayName,
+                                    ),
+                                )
+                            },
                         )
                     }
                 }
             }
-            if (state.showSimulator) {
-                val current = state.isCurrent(Target.Simulator)
-                SheetRow(
-                    icon = Icons.Outlined.Science,
-                    title = stringResource(R.string.ft_setup_connect_simulator),
-                    subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
-                    trailing = { if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary) },
-                    enabled = !busy && !current,
-                    onClick = { onSimulator(Target.SIMULATOR_DRIVER) },
-                )
-            }
-            // Developer mode: simulators of the other drivers (capability-gated paths: no spectrum, derived dose …).
-            state.driverSimulators.forEach { (id, label) ->
-                val current = state.isCurrent(Target.DriverSimulator(id))
-                SheetRow(
-                    icon = Icons.Outlined.Science,
-                    title = label,
-                    subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
-                    trailing = { if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary) },
-                    enabled = !busy && !current,
-                    onClick = { onSimulator(id) },
-                )
-            }
         }
+    }
+    Spacer(Modifier.size(6.dp))
+    Text(stringResource(R.string.ft_connect_bt_spp_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 
-        Spacer(Modifier.size(16.dp))
-        Row(verticalAlignment = Alignment.Top) {
-            Icon(Icons.Outlined.Hub, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
-            Spacer(Modifier.size(8.dp))
-            Text(stringResource(R.string.ft_setup_connect_cdm_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    Spacer(Modifier.size(14.dp))
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(Icons.Outlined.Hub, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.ft_setup_connect_cdm_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// USB tab: locked banner, battery-drain notice, attached list, generic-USB disambiguation
+// -------------------------------------------------------------------------------------------------
+
+@Composable
+private fun UsbTabContent(
+    state: ConnectUiState,
+    actions: ConnectSheetActions,
+) {
+    val cs = MaterialTheme.colorScheme
+    if (state.usbDeviceLocked) {
+        InfoNoticeCard(
+            icon = Icons.Outlined.Lock,
+            title = stringResource(R.string.ft_connect_usb_locked_title),
+            body = stringResource(R.string.ft_connect_usb_locked_body),
+            container = cs.errorContainer,
+            content = cs.onErrorContainer,
+            modifier = Modifier.semantics { testTag = "usb_locked_banner" },
+        )
+        Spacer(Modifier.size(10.dp))
+    }
+
+    InfoNoticeCard(
+        icon = Icons.Outlined.BatteryAlert,
+        title = stringResource(R.string.ft_connect_usb_battery_title),
+        body = stringResource(R.string.ft_connect_usb_battery_body),
+        container = cs.secondaryContainer,
+        content = cs.onSecondaryContainer,
+        modifier = Modifier.semantics { testTag = "usb_battery_notice" },
+    )
+    Spacer(Modifier.size(14.dp))
+
+    SectionHeader(title = stringResource(R.string.ft_connect_usb_header))
+    if (state.usbDevices.isEmpty()) {
+        Text(
+            stringResource(R.string.ft_connect_usb_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.semantics { testTag = "usb_empty_state" },
+        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+            state.usbDevices.forEach { dev ->
+                val sub = listOfNotNull(
+                    dev.matchedDriverName ?: if (dev.isAmbiguous) stringResource(R.string.ft_connect_usb_generic_badge) else null,
+                    dev.vidPidLabel,
+                ).joinToString(" · ")
+                SheetRow(
+                    icon = Icons.Outlined.Usb,
+                    title = dev.displayName,
+                    subtitle = sub,
+                    trailing = {
+                        TransportBadgePill(if (dev.isAmbiguous) "?" else "USB")
+                    },
+                    enabled = !state.usbDeviceLocked,
+                    onClick = { actions.onPickUsb(dev) },
+                    modifier = Modifier.semantics { testTag = "usb_device_${dev.vidPidLabel}" },
+                )
+            }
         }
-        if (state.running) {
-            Spacer(Modifier.size(8.dp))
-            TextButton(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.ft_setup_ok)) }
+    }
+    Spacer(Modifier.size(10.dp))
+    Text(stringResource(R.string.ft_connect_usb_permission_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    Spacer(Modifier.size(4.dp))
+    Text(stringResource(R.string.ft_connect_usb_pending), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+}
+
+@Composable
+private fun UsbDisambiguationDialog(
+    item: UsbEndpointItem,
+    choices: List<UsbDisambiguationChoice>,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val glove = LocalGloveMode.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Cable, null) },
+        title = { Text(stringResource(R.string.ft_connect_usb_disambig_title)) },
+        modifier = Modifier.semantics { testTag = "usb_disambig_dialog" },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.ft_connect_usb_disambig_body, item.vidPidLabel), style = MaterialTheme.typography.bodyMedium)
+                choices.forEach { choice ->
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(choice.driverId) }
+                            .heightIn(min = if (glove) 56.dp else 48.dp)
+                            .semantics { testTag = "usb_choice_${choice.driverId}" },
+                    ) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text(choice.label, style = MaterialTheme.typography.titleSmall)
+                            Text(choice.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_connect_usb_cancel)) }
+        },
+    )
+}
+
+// -------------------------------------------------------------------------------------------------
+// Network tab: API 37 ACCESS_LOCAL_NETWORK rationale, NSD picker, manual IP/port/protocol
+// -------------------------------------------------------------------------------------------------
+
+@Composable
+private fun NetworkTabContent(
+    state: ConnectUiState,
+    actions: ConnectSheetActions,
+) {
+    val cs = MaterialTheme.colorScheme
+    val glove = LocalGloveMode.current
+
+    if (!state.networkPermissionGranted) {
+        InfoNoticeCard(
+            icon = Icons.Outlined.WifiOff,
+            title = stringResource(R.string.ft_connect_net_perm_title),
+            body = stringResource(R.string.ft_connect_net_perm_body),
+            container = cs.errorContainer,
+            content = cs.onErrorContainer,
+            modifier = Modifier.semantics { testTag = "net_permission_card" },
+            action = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                        Text(stringResource(R.string.ft_setup_connect_grant))
+                    }
+                    if (state.networkPickerAvailable) {
+                        OutlinedButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                            Text(stringResource(R.string.ft_connect_net_picker))
+                        }
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.size(12.dp))
+    }
+
+    SectionHeader(
+        title = stringResource(R.string.ft_connect_net_header),
+        trailing = {
+            if (state.networkScanning) {
+                TextButton(onClick = actions.onStopNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_stop)) }
+            } else if (state.networkPickerAvailable) {
+                TextButton(onClick = actions.onLaunchNetworkPicker) { Text(stringResource(R.string.ft_connect_net_picker)) }
+            } else {
+                TextButton(onClick = actions.onStartNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_search)) }
+            }
+        },
+    )
+    if (state.networkPickerAvailable) {
+        Text(stringResource(R.string.ft_connect_net_picker_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Spacer(Modifier.size(6.dp))
+    }
+    if (state.networkDevices.isEmpty()) {
+        Text(
+            stringResource(R.string.ft_connect_net_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.semantics { testTag = "net_empty_state" },
+        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+            state.networkDevices.forEach { dev ->
+                SheetRow(
+                    icon = Icons.Outlined.Wifi,
+                    title = dev.name,
+                    subtitle = listOfNotNull(dev.matchedDriverName, dev.addressLabel, dev.protocol.label).joinToString(" · "),
+                    trailing = { TransportBadgePill("LAN") },
+                    enabled = true,
+                    onClick = { actions.onPickNetworkDevice(dev) },
+                )
+            }
         }
+    }
+
+    Spacer(Modifier.size(16.dp))
+    HorizontalDivider()
+    Spacer(Modifier.size(12.dp))
+
+    SectionHeader(title = stringResource(R.string.ft_connect_net_manual_header))
+    Spacer(Modifier.size(6.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        LanProtocol.entries.forEachIndexed { idx, proto ->
+            SegmentedButton(
+                selected = state.manualProtocol == proto,
+                onClick = { actions.onManualProtocolChange(proto) },
+                shape = SegmentedButtonDefaults.itemShape(idx, LanProtocol.entries.size),
+                label = { Text(proto.label) },
+                modifier = Modifier.heightIn(min = if (glove) 56.dp else 44.dp),
+            )
+        }
+    }
+    Spacer(Modifier.size(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = state.manualHost,
+            onValueChange = actions.onManualHostChange,
+            label = { Text(stringResource(R.string.ft_connect_net_host)) },
+            singleLine = true,
+            isError = state.manualError,
+            modifier = Modifier.weight(2f).semantics { testTag = "net_manual_host" },
+        )
+        OutlinedTextField(
+            value = state.manualPort,
+            onValueChange = actions.onManualPortChange,
+            label = { Text(stringResource(R.string.ft_connect_net_port)) },
+            singleLine = true,
+            isError = state.manualError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f).semantics { testTag = "net_manual_port" },
+        )
+    }
+    if (state.manualError) {
+        Spacer(Modifier.size(4.dp))
+        Text(stringResource(R.string.ft_connect_net_invalid), style = MaterialTheme.typography.bodySmall, color = cs.error)
+    }
+    Spacer(Modifier.size(10.dp))
+    Button(
+        onClick = actions.onSubmitManualNetwork,
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "net_manual_connect" },
+    ) {
+        Text(stringResource(R.string.ft_connect_net_connect))
+    }
+    Spacer(Modifier.size(8.dp))
+    Text(stringResource(R.string.ft_connect_net_pending), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+}
+
+// -------------------------------------------------------------------------------------------------
+// Audio tab: WP-G AudioPulseSetupScreen wiring + mic permission rationale + input list
+// -------------------------------------------------------------------------------------------------
+
+@Composable
+private fun AudioTabContent(
+    state: ConnectUiState,
+    micGranted: Boolean,
+    micDeniedForever: Boolean,
+    actions: ConnectSheetActions,
+) {
+    val cs = MaterialTheme.colorScheme
+    val glove = LocalGloveMode.current
+
+    if (!micGranted) {
+        InfoNoticeCard(
+            icon = Icons.Outlined.Mic,
+            title = stringResource(R.string.ft_connect_audio_perm_title),
+            body = stringResource(R.string.ft_connect_audio_perm_body),
+            container = cs.errorContainer,
+            content = cs.onErrorContainer,
+            modifier = Modifier.semantics { testTag = "audio_permission_card" },
+            action = {
+                FilledTonalButton(
+                    onClick = if (micDeniedForever) actions.onOpenSettings else actions.onAllowMic,
+                    modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
+                ) {
+                    Text(stringResource(if (micDeniedForever) R.string.ft_setup_action_settings else R.string.ft_setup_connect_grant))
+                }
+            },
+        )
+        Spacer(Modifier.size(12.dp))
+    }
+
+    state.audioConfig?.let { cfg ->
+        val modeLabel = when (cfg.processing.mode) {
+            InputMode.WIRED_PULSES -> stringResource(app.fieldtick.audiopulse.ui.R.string.ap_mode_wired)
+            InputMode.ACOUSTIC -> stringResource(app.fieldtick.audiopulse.ui.R.string.ap_mode_acoustic)
+            InputMode.PULSE_HEIGHT_SPECTRUM -> stringResource(app.fieldtick.audiopulse.ui.R.string.ap_mode_pha)
+        }
+        val sensorLabel = if (cfg.spectrumMode) {
+            cfg.label.ifBlank { "MCA" }
+        } else {
+            cfg.tube?.name ?: "custom"
+        }
+        Text(
+            stringResource(R.string.ft_connect_audio_config_summary, modeLabel, sensorLabel),
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(8.dp))
+    }
+
+    SectionHeader(title = stringResource(R.string.ft_connect_audio_header))
+    if (state.audioDevices.isEmpty()) {
+        Text(
+            stringResource(R.string.ft_connect_audio_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.semantics { testTag = "audio_empty_state" },
+        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+            state.audioDevices.forEach { dev ->
+                val kindLabel = stringResource(
+                    if (dev.isExternal) R.string.ft_connect_audio_external else R.string.ft_connect_audio_builtin,
+                )
+                val rates = dev.sampleRatesHz.maxOrNull()?.let { hz ->
+                    if (hz % 1000 == 0) "${hz / 1000}\u00A0kHz" else "$hz\u00A0Hz"
+                }
+                val isCurrent = state.running && (state.runningTarget as? Target.Audio)?.inputId == dev.id
+                SheetRow(
+                    icon = if (dev.kind == InputKind.BUILT_IN_MIC) Icons.Outlined.Mic else Icons.Outlined.Usb,
+                    title = dev.name,
+                    subtitle = listOfNotNull(kindLabel, rates).joinToString(" · "),
+                    trailing = {
+                        if (isCurrent) {
+                            Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                        } else {
+                            TransportBadgePill("Audio")
+                        }
+                    },
+                    enabled = !isCurrent,
+                    onClick = { actions.onStartAudio(dev) },
+                    modifier = Modifier.semantics { testTag = "audio_device_${dev.id}" },
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.size(12.dp))
+    FilledTonalButton(
+        onClick = actions.onOpenAudioSetup,
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "audio_open_setup" },
+    ) {
+        Icon(Icons.Outlined.Tune, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.ft_connect_audio_configure))
+    }
+    Spacer(Modifier.size(8.dp))
+    Text(stringResource(R.string.ft_connect_audio_fgs_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+}
+
+// -------------------------------------------------------------------------------------------------
+// Simulator tab
+// -------------------------------------------------------------------------------------------------
+
+@Composable
+private fun SimulatorTabContent(
+    state: ConnectUiState,
+    busy: Boolean,
+    actions: ConnectSheetActions,
+) {
+    val cs = MaterialTheme.colorScheme
+    SectionHeader(title = stringResource(R.string.ft_connect_sim_header))
+    if (!state.showSimulator && state.driverSimulators.isEmpty()) {
+        Text(stringResource(R.string.ft_connect_sim_disabled), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+        if (state.showSimulator) {
+            val current = state.isCurrent(Target.Simulator)
+            SheetRow(
+                icon = Icons.Outlined.Science,
+                title = stringResource(R.string.ft_setup_connect_simulator),
+                subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
+                trailing = {
+                    if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                },
+                enabled = !busy && !current,
+                onClick = { actions.onSimulator(Target.SIMULATOR_DRIVER) },
+            )
+        }
+        state.driverSimulators.forEach { (id, label) ->
+            val current = state.isCurrent(Target.DriverSimulator(id))
+            SheetRow(
+                icon = Icons.Outlined.Science,
+                title = label,
+                subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
+                trailing = {
+                    if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                },
+                enabled = !busy && !current,
+                onClick = { actions.onSimulator(id) },
+            )
+        }
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Shared components
+// -------------------------------------------------------------------------------------------------
+
+@Composable
+internal fun LinkProblemBanner(
+    problem: LinkProblem,
+    onOpenSettings: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val glove = LocalGloveMode.current
+    val text = remember(context) { TextResolver.of(context.resources) }
+    val icon = when (problem) {
+        is LinkProblem.MtuTooSmall -> Icons.Outlined.Bluetooth
+        is LinkProblem.PermissionDenied -> Icons.Outlined.WarningAmber
+        is LinkProblem.UnlockRequired -> Icons.Outlined.Lock
+        is LinkProblem.Detached -> Icons.Outlined.UsbOff
+        LinkProblem.NetworkUnavailable -> Icons.Outlined.WifiOff
+    }
+    InfoNoticeCard(
+        icon = icon,
+        title = stringResource(linkProblemTitleRes(problem)),
+        body = linkProblemText(text, problem),
+        container = cs.errorContainer,
+        content = cs.onErrorContainer,
+        modifier = Modifier.semantics { testTag = "link_problem_banner" },
+        action = {
+            when {
+                linkProblemOpensSettings(problem) -> FilledTonalButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
+                ) { Text(stringResource(R.string.ft_setup_action_settings)) }
+                problem is LinkProblem.NetworkUnavailable || problem is LinkProblem.Detached -> FilledTonalButton(
+                    onClick = onRetry,
+                    modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
+                ) { Text(stringResource(R.string.ft_connect_problem_retry)) }
+                else -> Unit
+            }
+        },
+    )
+}
+
+@Composable
+private fun InfoNoticeCard(
+    icon: ImageVector,
+    title: String,
+    body: String?,
+    container: Color,
+    content: Color,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+) {
+    val sunlight = LocalSunlightMode.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        shape = MaterialTheme.shapes.large,
+        border = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface) else null,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            }
+            if (!body.isNullOrBlank()) {
+                Spacer(Modifier.size(4.dp))
+                Text(body, style = MaterialTheme.typography.bodySmall)
+            }
+            if (action != null) {
+                Spacer(Modifier.size(8.dp))
+                action()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun TransportBadgePill(label: String) {
+    val sunlight = LocalSunlightMode.current
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        border = if (sunlight) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 
@@ -468,11 +1212,15 @@ private fun SheetRow(
     trailing: @Composable () -> Unit,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val glove = LocalGloveMode.current
+    val sunlight = LocalSunlightMode.current
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
+        border = if (sunlight) BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface) else null,
+        modifier = modifier.fillMaxWidth(),
     ) {
         ListItem(
             headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -480,9 +1228,27 @@ private fun SheetRow(
             leadingContent = { Icon(icon, null) },
             trailingContent = trailing,
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
+            modifier = Modifier
+                .heightIn(min = if (glove) 64.dp else 56.dp)
+                .clickable(enabled = enabled, onClick = onClick),
         )
     }
+}
+
+private fun tabLabelRes(tab: ConnectTab): Int = when (tab) {
+    ConnectTab.BLUETOOTH -> R.string.ft_connect_tab_bluetooth
+    ConnectTab.USB -> R.string.ft_connect_tab_usb
+    ConnectTab.NETWORK -> R.string.ft_connect_tab_network
+    ConnectTab.AUDIO -> R.string.ft_connect_tab_audio
+    ConnectTab.SIMULATOR -> R.string.ft_connect_tab_simulator
+}
+
+private fun tabIcon(tab: ConnectTab): ImageVector = when (tab) {
+    ConnectTab.BLUETOOTH -> Icons.AutoMirrored.Outlined.BluetoothSearching
+    ConnectTab.USB -> Icons.Outlined.Usb
+    ConnectTab.NETWORK -> Icons.Outlined.Router
+    ConnectTab.AUDIO -> Icons.Outlined.GraphicEq
+    ConnectTab.SIMULATOR -> Icons.Outlined.Science
 }
 
 private fun signalIcon(rssi: Int?): ImageVector = when {

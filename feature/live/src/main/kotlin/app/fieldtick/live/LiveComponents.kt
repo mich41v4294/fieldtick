@@ -185,7 +185,10 @@ private fun LinkPill(link: LinkUiState) {
     }
     val palette = tone?.let { levelPalette(it) }
     val loud = tone == AlarmLevel.CONNECTION_LOST
-    val desc = stringResource(R.string.live_status_link, label)
+    val desc = buildString {
+        append(stringResource(R.string.live_status_link, label))
+        link.transport?.let { append(", "); append(it.badge) }
+    }
     val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     Surface(
@@ -234,6 +237,22 @@ private fun LinkPill(link: LinkUiState) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+            }
+            link.transport?.takeIf { link.state != LinkState.DISCONNECTED }?.let { t ->
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (LocalLiveTokens.current.sunlight) 1f else 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = if (LocalLiveTokens.current.sunlight) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
+                ) {
+                    Text(
+                        t.badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
             }
         }
     }

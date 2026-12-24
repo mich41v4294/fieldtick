@@ -32,6 +32,27 @@ data class GeoFix(
 
 enum class LinkState { DISCONNECTED, SCANNING, CONNECTING, CONNECTED, RECONNECTING, NO_DATA }
 
+/** High-level detector transport family, shown as a badge in session headers and share cards. */
+enum class TransportKind {
+    BLE,
+    USB,
+    SPP,
+    LAN,
+    AUDIO,
+    SIMULATOR;
+
+    /** Short compact badge label suitable for pills and share cards. */
+    val badge: String
+        get() = when (this) {
+            BLE -> "BLE"
+            USB -> "USB"
+            SPP -> "SPP"
+            LAN -> "LAN"
+            AUDIO -> "Audio"
+            SIMULATOR -> "SIM"
+        }
+}
+
 /** Overall alarm severity, ordered from least to most urgent. */
 enum class AlarmLevel { NONE, NOTICE, WARNING, DANGER, CONNECTION_LOST }
 

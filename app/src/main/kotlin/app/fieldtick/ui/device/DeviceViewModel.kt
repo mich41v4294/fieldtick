@@ -60,6 +60,7 @@ import app.fieldtick.ui.connect.DetectorMemory
 import app.fieldtick.ui.connect.DisplayMemory
 import app.fieldtick.ui.connect.ScanController
 import app.fieldtick.ui.connect.TextResolver
+import app.fieldtick.ui.connect.linkProblemText
 import app.fieldtick.ui.connect.scanErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -163,6 +164,17 @@ internal fun mapDeviceUiState(
             firmware = unknown,
             address = target.address,
         )
+        target is Target.Lan -> DetectorIdentityUi(
+            model = target.name,
+            serial = target.url ?: "${target.host}:${target.port}",
+            firmware = unknown,
+            address = target.url ?: "${target.host}:${target.port}",
+        )
+        target is Target.Audio -> DetectorIdentityUi(
+            model = target.label.ifBlank { target.inputName },
+            serial = target.inputKey,
+            firmware = unknown,
+        )
         else -> text.get(R.string.ft_setup_dev_simulator_name).let { DetectorIdentityUi(model = it, serial = it, firmware = unknown) }
     }
     val regs = device?.alarmRegisters
@@ -195,19 +207,7 @@ internal fun mapDeviceUiState(
         language = st?.language,
         vendorValues = st?.vendorValues.orEmpty().mapKeys { (k, _) -> k.removePrefix(SettingKeys.VENDOR_PREFIX) },
     )
-    val problem = when (val p = s.link.problem) {
-        is LinkProblem.MtuTooSmall -> text.get(R.string.ft_dev_mtu_too_small, p.detector, p.required)
-        is LinkProblem.UnlockRequired -> text.get(R.string.ft_dev_usb_unlock_required)
-        is LinkProblem.Detached -> text.get(R.string.ft_dev_usb_detached)
-        is LinkProblem.PermissionDenied -> when (p.link) {
-            LinkKind.USB -> text.get(R.string.ft_dev_usb_permission_denied)
-            LinkKind.LAN -> text.get(R.string.ft_dev_lan_permission_denied)
-            else -> text.get(R.string.ft_dev_permission_denied)
-        }
-        is LinkProblem.NetworkUnavailable -> null
-        null -> null
-        else -> null
-    }
+    val problem = s.link.problem?.let { linkProblemText(text, it) }
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
         simulated = simulated,
@@ -754,6 +754,7 @@ class DeviceViewModel(
             is Target.Usb -> target.name
             is Target.Spp -> target.name
             is Target.Lan -> target.name
+            is Target.Audio -> target.label.ifBlank { target.inputName }
             Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
         emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))

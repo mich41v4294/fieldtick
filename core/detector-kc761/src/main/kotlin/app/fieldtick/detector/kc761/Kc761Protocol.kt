@@ -29,6 +29,8 @@ object Kc761Protocol {
     /** The device stays silent when the ATT MTU is below this (manual). */
     const val MIN_MTU = 185
     const val PREFERRED_MTU = 517
+    /** Observed wired RJ45/PoE TCP server port (undocumented in manual; kc761-ha / survey §2.1). */
+    const val DEFAULT_TCP_PORT = 7601
 
     const val CMD_GET_MC_DATA = 0x52
     const val CMD_GET_STA = 0x53

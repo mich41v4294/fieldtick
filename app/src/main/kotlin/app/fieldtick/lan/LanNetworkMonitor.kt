@@ -1,0 +1,62 @@
+package app.fieldtick.lan
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Monitors Wi-Fi/Ethernet connectivity so [app.fieldtick.session.DeviceSession.onNetworkStateChanged]
+ * pauses LAN reconnect loops while the network is lost and resumes immediately when it returns.
+ */
+class LanNetworkMonitor(
+    context: Context,
+    private val onAvailabilityChanged: (Boolean) -> Unit,
+) : Closeable {
+    private val cm: ConnectivityManager? = context.getSystemService(ConnectivityManager::class.java)
+    private val activeNetworks = HashSet<Network>()
+    private val lock = Any()
+    private val registered = AtomicBoolean(false)
+
+    private val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            val changed = synchronized(lock) {
+                val wasEmpty = activeNetworks.isEmpty()
+                activeNetworks += network
+                wasEmpty
+            }
+            if (changed) onAvailabilityChanged(true)
+        }
+
+        override fun onLost(network: Network) {
+            val changed = synchronized(lock) {
+                val removed = activeNetworks.remove(network)
+                removed && activeNetworks.isEmpty()
+            }
+            if (changed) onAvailabilityChanged(false)
+        }
+    }
+
+    /** Starts observing Wi-Fi and Ethernet networks (idempotent). */
+    fun start() {
+        val manager = cm ?: return
+        if (!registered.compareAndSet(false, true)) return
+        val req = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            // Do not remove NET_CAPABILITY_INTERNET: a normal home-LAN Wi-Fi network has it,
+            // while a detector-only AP may not. Both must drive the LAN reconnect policy.
+            .build()
+        runCatching { manager.registerNetworkCallback(req, callback) }
+            .onFailure { registered.set(false) }
+    }
+
+    override fun close() {
+        if (!registered.compareAndSet(true, false)) return
+        runCatching { cm?.unregisterNetworkCallback(callback) }
+        synchronized(lock) { activeNetworks.clear() }
+    }
+}

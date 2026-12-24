@@ -25,6 +25,7 @@ import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.SettingGroup
 import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingsRestore
+import app.fieldtick.session.LinkKind
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceAlarmRangeUi
@@ -182,7 +183,14 @@ internal fun mapDeviceUiState(
         language = st?.language,
         vendorValues = st?.vendorValues.orEmpty().mapKeys { (k, _) -> k.removePrefix(SettingKeys.VENDOR_PREFIX) },
     )
-    val problem = (s.link.problem as? LinkProblem.MtuTooSmall)?.let { text.get(R.string.ft_dev_mtu_too_small, it.detector, it.required) }
+    val problem = when (val p = s.link.problem) {
+        is LinkProblem.MtuTooSmall -> text.get(R.string.ft_dev_mtu_too_small, p.detector, p.required)
+        is LinkProblem.PermissionDenied -> when (p.link) {
+            LinkKind.LAN -> text.get(R.string.ft_dev_lan_permission_denied)
+            else -> text.get(R.string.ft_dev_permission_denied)
+        }
+        else -> null
+    }
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
         simulated = simulated,
@@ -725,6 +733,7 @@ class DeviceViewModel(
         local.update { it.copy(lastResult = null) }
         val name = when (target) {
             is Target.Ble -> target.name
+            is Target.Lan -> target.name
             Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
         emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))

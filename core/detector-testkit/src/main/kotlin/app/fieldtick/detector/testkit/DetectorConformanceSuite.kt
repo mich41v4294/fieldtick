@@ -343,7 +343,9 @@ abstract class DetectorConformanceSuite {
             advance(300)
         }
         val before = c.readings.size
-        advance(5_000)
+        // Slow polling devices (uRADMonitor, for example) may not produce another reading in
+        // the old fixed five-second window. Give them one full advertised interval plus margin.
+        advance(maxOf(5_000L, caps.nominalReadingIntervalMs + 1_000L))
         c.job!!.cancel()
         assertWithMessage("stream failed: ${c.failure}").that(c.failure).isNull()
         assertWithMessage("readings continue after commands").that(c.readings.size).isGreaterThan(before)

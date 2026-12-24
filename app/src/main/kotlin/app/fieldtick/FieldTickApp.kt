@@ -165,6 +165,13 @@ class FieldTickApp : Application() {
         val p = getSharedPreferences("device", Context.MODE_PRIVATE)
         // "simDriver": which simulator (missing = the RadiaCode one, as stored before the driver layer).
         if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
+        if (p.getString("kind", null) == "lan") {
+            val host = p.getString("host", null) ?: return null
+            val port = p.getInt("port", 0)
+            val driver = p.getString("driver", null) ?: return null
+            val name = p.getString("name", "$host:$port") ?: "$host:$port"
+            return Target.Lan(host, port, name, driver, p.getString("url", null))
+        }
         val addr = p.getString("address", null) ?: return null
         // "driver" missing = RadiaCode (targets remembered before the driver layer).
         return Target.Ble(addr, p.getString("name", addr) ?: addr, p.getString("driver", null) ?: Target.DEFAULT_DRIVER)
@@ -178,8 +185,9 @@ class FieldTickApp : Application() {
     fun saveTarget(t: Target) {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit().apply {
             when (t) {
-                is Target.Ble -> putBoolean("sim", false).putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
-                Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId)
+                is Target.Ble -> putBoolean("sim", false).putString("kind", "ble").putString("address", t.address).putString("name", t.name).putString("driver", t.driverId).remove("host").remove("port").remove("url")
+                is Target.Lan -> putBoolean("sim", false).putString("kind", "lan").putString("host", t.host).putInt("port", t.port).putString("name", t.name).putString("driver", t.driverId).putString("url", t.url).remove("address")
+                Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId).remove("kind").remove("host").remove("port").remove("url")
             }
         }.apply()
         if (t is Target.Ble) graph.appScope.launch { runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) } }
@@ -191,7 +199,7 @@ class FieldTickApp : Application() {
      */
     fun forgetTarget() {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit()
-            .remove("address").remove("name").remove("driver").putBoolean("sim", false).putBoolean("autoResume", false)
+            .remove("kind").remove("address").remove("host").remove("port").remove("url").remove("name").remove("driver").putBoolean("sim", false).putBoolean("autoResume", false)
             .commit()
     }
 

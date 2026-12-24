@@ -1746,6 +1746,7 @@ class SurveyEngine(
 
     private fun describe(t: Target) = when (t) {
         is Target.Ble -> "${t.name} ${t.address} [${t.driverId}]"
+        is Target.Lan -> "${t.name} ${t.url ?: "${t.host}:${t.port}"} [${t.driverId}]"
         Target.Simulator -> "simulator"
         is Target.DriverSimulator -> "${t.driverId} simulator"
     }

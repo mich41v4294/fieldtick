@@ -199,6 +199,7 @@ object LiveMapping {
         return when {
             d != null && d.serial.isNotBlank() -> if (d.serial.startsWith(d.model)) d.serial else "${d.model} · ${d.serial}"
             s.target is Target.Ble -> (s.target as Target.Ble).name
+            s.target is Target.Lan -> (s.target as Target.Lan).name
             s.target?.isSimulated == true -> strings.simulatorName()
             else -> null
         }

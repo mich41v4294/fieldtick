@@ -37,6 +37,12 @@ import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.UnsupportedFirmwareException
+import app.fieldtick.detector.lan.HttpPollTransport
+import app.fieldtick.detector.lan.TcpTransport
+import app.fieldtick.detector.lan.URadMonitorDriver
+import app.fieldtick.detector.lan.URadMonitorProtocol
+import app.fieldtick.lan.LocalNetworkPermission
+import app.fieldtick.lan.WifiStreamLock
 import app.fieldtick.engine.PositionChoice
 import app.fieldtick.engine.SurveyClock
 import app.fieldtick.engine.SystemSurveyClock
@@ -66,6 +72,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import javax.net.SocketFactory
 import kotlin.math.sqrt
 
 /** What the session connects to. [driverId] picks the driver in the [DriverRegistry]. */
@@ -92,6 +99,16 @@ sealed interface Target {
         val configId: String? = null,
         val configJson: String? = null,
         val configDisplayName: String? = null,
+    ) : Target
+
+    /** A real detector over LAN/Wi-Fi (TCP stream such as KC761 :7601, or HTTP JSON poll). */
+    data class Lan(
+        val host: String,
+        val port: Int,
+        val name: String,
+        override val driverId: String,
+        /** Explicit URL for [LinkProfile.HttpPoll] drivers; null uses `http://<host>:<port><link.path>`. */
+        val url: String? = null,
     ) : Target
 
     /** The built-in simulated RadiaCode (demo mode). */
@@ -287,9 +304,14 @@ class DeviceSession(
      * IO dispatcher: `getExternalFilesDir` does disk I/O, and the session may be built on the main thread.
      */
     captureDir: () -> File? = { File(context.getExternalFilesDir(null) ?: context.filesDir, "captures") },
+    /** Optional socket factory for LAN targets (e.g. `DetectorApConnection.socketFactory`, or fault injection in tests). */
+    private val lanSocketFactory: () -> SocketFactory? = { null },
+    /** Local-network permission gate for LAN targets (API 37+ `ACCESS_LOCAL_NETWORK`, API ≤ 36 `INTERNET`). */
+    private val lanPermissionCheck: () -> Boolean = { LocalNetworkPermission.isGranted(context) },
 ) {
 
     private val captureDir: File? by lazy(captureDir)
+    private val wifiStreamLock: WifiStreamLock by lazy { WifiStreamLock(context) }
 
     private val _state = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -538,10 +560,18 @@ class DeviceSession(
         withTimeoutOrNull(ms) { wake.receive() }
     }
 
+    /** Lifecycle handle for an active transport (GATT, TCP, HTTP poll, SPP, or USB). */
+    private class ManagedLink(
+        val open: suspend (scope: CoroutineScope, useAuto: Boolean) -> Unit,
+        val close: () -> Unit,
+        val isGatt: Boolean = false,
+    )
+
     private data class TransportHandle(
         val transport: DetectorTransport,
         val gatt: GattTransport? = null,
         val spp: BtSppTransport? = null,
+        val managed: ManagedLink? = null,
     )
 
     private fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): TransportHandle =
@@ -637,6 +667,63 @@ class DeviceSession(
                 }
                 TransportHandle(transport)
             }
+            is Target.Lan -> {
+                val tcp = driver.links.filterIsInstance<LinkProfile.Tcp>().firstOrNull()
+                val http = driver.links.filterIsInstance<LinkProfile.HttpPoll>().firstOrNull()
+                val sf = lanSocketFactory() ?: SocketFactory.getDefault()
+                val onStreaming: (Boolean) -> Unit = { active -> wifiStreamLock.setStreaming(active) }
+                when {
+                    tcp != null -> {
+                        val port = if (target.port in 1..65535) target.port else (tcp.defaultPort ?: throw DetectorStateException("${driver.id} has no TCP port"))
+                        log("connecting TCP to ${target.name} (${target.host}:$port, ${driver.displayName}), attempt $attempt")
+                        val t = TcpTransport(
+                            host = target.host,
+                            port = port,
+                            link = tcp,
+                            socketFactory = sf,
+                            permissionCheck = lanPermissionCheck,
+                            peerName = target.name,
+                            onStreamingChanged = onStreaming,
+                            log = { log(it) },
+                        )
+                        TransportHandle(
+                            t,
+                            managed = ManagedLink(
+                                open = { linkScope, _ -> t.open(linkScope) },
+                                close = { t.close() },
+                            ),
+                        )
+                    }
+                    http != null -> {
+                        val url = target.url ?: "http://${target.host}:${target.port}${http.path}"
+                        val minPeriod = if (driver.id == URadMonitorDriver.ID) {
+                            URadMonitorProtocol.MIN_POLL_PERIOD_MS
+                        } else {
+                            HttpPollTransport.DEFAULT_MIN_POLL_PERIOD_MS
+                        }
+                        log("connecting HTTP poll to ${target.name} ($url, ${driver.displayName}), attempt $attempt")
+                        val t = HttpPollTransport(
+                            url = url,
+                            link = http,
+                            socketFactory = sf,
+                            minPollPeriodMs = minPeriod,
+                            clock = detectorClock,
+                            permissionCheck = lanPermissionCheck,
+                            peerName = target.name,
+                            onStreamingChanged = onStreaming,
+                            log = { log(it) },
+                        )
+                        TransportHandle(
+                            t,
+                            managed = ManagedLink(
+                                open = { linkScope, _ -> t.open(linkScope) },
+                                close = { t.close() },
+                            ),
+                        )
+                    }
+                    else -> throw DetectorStateException("${driver.id} has no LAN (Tcp or HttpPoll) link profile")
+                }
+            }
         }
 
     /** Wraps [inner] so session observes link-level events (detach, permission loss, locked USB) without replacing the driver's listener. */
@@ -679,6 +766,7 @@ class DeviceSession(
             var gatt: GattTransport? = null
             var openable: OpenableTransport? = null
             var spp: BtSppTransport? = null
+            var managed: ManagedLink? = null
             var c: DetectorConnection? = null
             var handshakeDone = false
             var unsupportedFirmware = false
@@ -707,6 +795,7 @@ class DeviceSession(
                 val rawTransport = handle.transport
                 gatt = handle.gatt
                 spp = handle.spp
+                managed = handle.managed
                 openable = rawTransport as? OpenableTransport
                 val g = gatt
                 activeLink = rawTransport.link
@@ -725,12 +814,24 @@ class DeviceSession(
                 val env = DriverEnvironment(detectorClock, log = { log(it) }, rawFrames = { capture(it) })
                 val conn = driver.create(transport, env)
                 c = conn
-                if (g != null) {
+                if (managed != null) {
+                    try {
+                        managed.open(scope, useAuto)
+                    } catch (e: Exception) {
+                        // Two failed direct connects → one background connect → two direct again …
+                        if (managed.isGatt && e !is CancellationException && e !is MtuTooSmallException) {
+                            directFailures = if (useAuto) 0 else directFailures + 1
+                        }
+                        throw e
+                    }
+                } else if (g != null) {
                     try {
                         g.open(timeoutMs = if (useAuto) AUTOCONNECT_TIMEOUT_MS else 20_000, autoConnect = useAuto)
                     } catch (e: Exception) {
                         // Two failed direct connects → one background connect → two direct again …
-                        if (e !is CancellationException && e !is MtuTooSmallException) directFailures = if (useAuto) 0 else directFailures + 1
+                        if (e !is CancellationException && e !is MtuTooSmallException) {
+                            directFailures = if (useAuto) 0 else directFailures + 1
+                        }
                         throw e
                     }
                 } else if (openable != null) {
@@ -805,6 +906,7 @@ class DeviceSession(
                 runCatching { openable?.close() }
                 gatt?.close()
                 spp?.close()
+                managed?.close()
             }
             if (poweredOff) return
             when {

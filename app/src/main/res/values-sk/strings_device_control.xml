@@ -2,6 +2,8 @@
 <resources>
     <string name="ft_dev_powered_off">Detektor je vypnutý — zapni ho a ťukni na Pripojiť</string>
     <string name="ft_dev_mtu_too_small">Bluetooth tohto telefónu nevie väčšie pakety, ktoré %1$s potrebuje (MTU %2$d)</string>
+    <string name="ft_dev_lan_permission_denied">Na pripojenie cez LAN/Wi-Fi je potrebné povolenie k miestnej sieti</string>
+    <string name="ft_dev_permission_denied">Na pripojenie k tomuto detektoru je potrebné povolenie</string>
     <string name="ft_dev_screen_on">Displej detektora zapnutý</string>
     <string name="ft_dev_screen_off">Displej detektora vypnutý</string>
     <string name="ft_dev_backlight_on">Podsvietenie detektora zapnuté</string>

@@ -72,7 +72,8 @@ class Kc761Driver(serviceUuid: UUID = Kc761Protocol.SERVICE) : DetectorDriver {
                 serviceUuid = serviceUuid,
                 minimumMtu = Kc761Protocol.MIN_MTU,
             )
-        )
+        ),
+        LinkProfile.Tcp(name = "KC761 LAN", defaultPort = Kc761Protocol.DEFAULT_TCP_PORT),
     )
 
     /**
@@ -141,7 +142,15 @@ class Kc761Connection(
                 is FramerOutput.Discarded -> { discardedBytes += out.bytes.size; data.trySend(Item.Bad(out.reason)) }
             }
         }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        transport.setLinkListener {
+            when (it) {
+                is TransportEvent.Disconnected -> abort("link lost: ${it.reason}")
+                is TransportEvent.PermissionLost -> abort("permission denied: ${it.reason}")
+                is TransportEvent.Detached -> abort("detached: ${it.reason}")
+                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${it.reason}")
+                is TransportEvent.MtuChanged -> Unit
+            }
+        }
     }
 
     private fun route(bytes: ByteArray) {
@@ -412,7 +421,8 @@ class Kc761Connection(
                     s?.let { DiagnosticEntry("live.led_status", "LED/screen status", "0x%02x".format(it.ledScreenStatus)) },
                 )),
                 DiagnosticSection(DiagnosticSectionId.LINK, listOfNotNull(
-                    DiagnosticEntry(DiagnosticKeys.LINK_MTU, "MTU", "${transport.mtu}"),
+                    if (transport.link is LinkProfile.BleGatt) DiagnosticEntry(DiagnosticKeys.LINK_MTU, "MTU", "${transport.mtu}") else null,
+                    transport.peerAddress?.takeIf { transport.link !is LinkProfile.BleGatt }?.let { DiagnosticEntry("link.peer", "Peer", it) },
                     rssi?.let { DiagnosticEntry(DiagnosticKeys.LIVE_RSSI, "Signal (RSSI)", "$it", unit = "dBm") },
                     DiagnosticEntry("link.frames", "Frames", "$frames"),
                     DiagnosticEntry("link.discarded", "Discarded bytes", "$discardedBytes"),

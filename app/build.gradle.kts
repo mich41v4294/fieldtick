@@ -87,6 +87,7 @@ dependencies {
     implementation(project(":core:detector-radpro"))
     implementation(project(":core:detector-gqgmc"))
     implementation(project(":core:detector-linegeiger"))
+    implementation(project(":core:detector-lan"))
     implementation(libs.usb.serial.android)
     implementation(project(":feature:detectorinfo"))
     implementation(project(":feature:importer"))

@@ -1770,6 +1770,7 @@ class SurveyEngine(
         is Target.Ble -> "${t.name} ${t.address} [${t.driverId}]"
         is Target.Usb -> "${t.name} USB ${"%04X:%04X".format(t.vendorId, t.productId)} [${t.driverId}]"
         is Target.Spp -> "${t.name} ${t.address} [${t.driverId}]"
+        is Target.Lan -> "${t.name} ${t.url ?: "${t.host}:${t.port}"} [${t.driverId}]"
         Target.Simulator -> "simulator"
         is Target.DriverSimulator -> "${t.driverId} simulator"
     }

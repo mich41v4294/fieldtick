@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Narrow cleartext policy for FieldTick:
+  - Base config keeps cleartext HTTP disabled globally (HTTPS required for internet traffic).
+  - Local mDNS hostnames (*.local) allow cleartext for LAN radiation detectors (e.g. uRADMonitor, ESP32).
+  - Android's domain-config cannot whitelist IP ranges. HttpPollTransport uses a dedicated OkHttp
+    client with a fieldtick-lan.local alias and DNS mapping for user-entered LAN IPv4/IPv6 addresses;
+    raw TCP sockets (TcpTransport) do not use the HTTP cleartext policy.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">local</domain>
+    </domain-config>
+</network-security-config>

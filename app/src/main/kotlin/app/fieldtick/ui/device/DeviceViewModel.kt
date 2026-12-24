@@ -25,6 +25,7 @@ import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.SettingGroup
 import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingsRestore
+import app.fieldtick.session.LinkKind
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceAlarmRangeUi
@@ -198,9 +199,14 @@ internal fun mapDeviceUiState(
         is LinkProblem.MtuTooSmall -> text.get(R.string.ft_dev_mtu_too_small, p.detector, p.required)
         is LinkProblem.UnlockRequired -> text.get(R.string.ft_dev_usb_unlock_required)
         is LinkProblem.Detached -> text.get(R.string.ft_dev_usb_detached)
-        is LinkProblem.PermissionDenied -> if (p.link == app.fieldtick.session.LinkKind.USB) text.get(R.string.ft_dev_usb_permission_denied) else p.reason
+        is LinkProblem.PermissionDenied -> when (p.link) {
+            LinkKind.USB -> text.get(R.string.ft_dev_usb_permission_denied)
+            LinkKind.LAN -> text.get(R.string.ft_dev_lan_permission_denied)
+            else -> text.get(R.string.ft_dev_permission_denied)
+        }
         is LinkProblem.NetworkUnavailable -> null
         null -> null
+        else -> null
     }
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
@@ -747,6 +753,7 @@ class DeviceViewModel(
             is Target.Ble -> target.name
             is Target.Usb -> target.name
             is Target.Spp -> target.name
+            is Target.Lan -> target.name
             Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
         emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))

@@ -182,6 +182,13 @@ class FieldTickApp : Application() {
                 driverId = driver,
             )
         }
+        if (p.getString("kind", null) == "lan") {
+            val host = p.getString("host", null) ?: return null
+            val port = p.getInt("port", 0)
+            val driver = p.getString("driver", null) ?: return null
+            val name = p.getString("name", "$host:$port") ?: "$host:$port"
+            return Target.Lan(host, port, name, driver, p.getString("url", null))
+        }
         val addr = p.getString("address", null) ?: return null
         val name = p.getString("name", addr) ?: addr
         val driver = p.getString("driver", null)
@@ -213,6 +220,9 @@ class FieldTickApp : Application() {
                     .putString("address", t.address)
                     .putString("name", t.name)
                     .putString("driver", t.driverId)
+                    .remove("host")
+                    .remove("port")
+                    .remove("url")
                     .remove("configId")
                     .remove("configJson")
                     .remove("configDisplayName")
@@ -224,6 +234,10 @@ class FieldTickApp : Application() {
                     .putInt("usbPid", t.productId)
                     .putString("name", t.name)
                     .putString("driver", t.driverId)
+                    .remove("address")
+                    .remove("host")
+                    .remove("port")
+                    .remove("url")
                 is Target.Spp -> putBoolean("sim", false)
                     .putString("kind", "ble")
                     .putBoolean("spp", true)
@@ -233,7 +247,27 @@ class FieldTickApp : Application() {
                     .putString("configId", t.configId)
                     .putString("configJson", t.configJson)
                     .putString("configDisplayName", t.configDisplayName)
-                Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId)
+                    .remove("host")
+                    .remove("port")
+                    .remove("url")
+                is Target.Lan -> putBoolean("sim", false)
+                    .putString("kind", "lan")
+                    .putBoolean("spp", false)
+                    .putString("host", t.host)
+                    .putInt("port", t.port)
+                    .putString("name", t.name)
+                    .putString("driver", t.driverId)
+                    .putString("url", t.url)
+                    .remove("address")
+                    .remove("configId")
+                    .remove("configJson")
+                    .remove("configDisplayName")
+                Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true)
+                    .putString("simDriver", t.driverId)
+                    .remove("kind")
+                    .remove("host")
+                    .remove("port")
+                    .remove("url")
             }
         }.apply()
         when (t) {
@@ -255,6 +289,7 @@ class FieldTickApp : Application() {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit()
             .remove("address").remove("name").remove("driver")
             .remove("kind").remove("usbDeviceId").remove("usbVid").remove("usbPid").remove("simDriver")
+            .remove("host").remove("port").remove("url")
             .remove("configId").remove("configJson").remove("configDisplayName")
             .putBoolean("sim", false).putBoolean("spp", false).putBoolean("autoResume", false)
             .commit()

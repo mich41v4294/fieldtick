@@ -203,6 +203,7 @@ object LiveMapping {
             s.target is Target.Ble -> (s.target as Target.Ble).name
             s.target is Target.Usb -> (s.target as Target.Usb).name
             s.target is Target.Spp -> (s.target as Target.Spp).name
+            s.target is Target.Lan -> (s.target as Target.Lan).name
             s.target?.isSimulated == true -> strings.simulatorName()
             else -> null
         }

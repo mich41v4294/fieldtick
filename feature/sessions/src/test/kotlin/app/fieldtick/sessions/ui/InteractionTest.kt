@@ -111,12 +111,34 @@ class InteractionTest {
         assertThat(a.queries).contains("vojna")
     }
 
-    @Test fun findsTopBarOpensSessions() {
-        var opened = 0
-        val actions = object : FindsActions { override fun onOpenSessions() { opened++ } }
+    @Test fun findsDestinationsOpenSessionsAndRocks() {
+        var sessions = 0
+        var rocks = 0
+        val actions = object : FindsActions {
+            override fun onOpenSessions() { sessions++ }
+            override fun onOpenRocks() { rocks++ }
+        }
         rule.setContent { ShotFrame { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), actions, showBack = false) } }
         rule.onNodeWithText("Sessions").assertExists().performClick()
-        assertThat(opened).isEqualTo(1)
+        rule.onNodeWithText("Rocks").assertExists().performClick()
+        assertThat(sessions).isEqualTo(1)
+        assertThat(rocks).isEqualTo(1)
+    }
+
+    @Test fun findWithoutRockOffersMeasurement() {
+        var started = 0
+        val actions = object : FindDetailActions {
+            override fun onStartRockMeasurement() { started++ }
+        }
+        rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = FakeData.findQuarry), actions) } }
+        rule.onNodeWithText("Measure rock").performScrollTo().performClick()
+        assertThat(started).isEqualTo(1)
+    }
+
+    @Test fun quickRockRemainsValidAndOffersGuidedMeasurement() {
+        rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = FakeData.findVojna), object : FindDetailActions {}) } }
+        rule.onNodeWithText("Measure rock").performScrollTo().assertExists()
+        rule.onNodeWithText("Settled").assertExists()
     }
 
     @Test fun compareTwoFindsShowsVerdict() {

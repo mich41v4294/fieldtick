@@ -32,10 +32,12 @@
 
     <!-- Live snackbars -->
     <string name="ft_live_find_saved">Find #%1$d saved</string>
+    <string name="ft_live_find_undone">Find undone</string>
     <string name="ft_live_find_not_saved">Find not saved: no detector data yet</string>
     <string name="ft_live_rock_saved">Rock measurement saved as a find</string>
     <string name="ft_live_rock_discarded">Rock measurement discarded</string>
     <string name="ft_live_error">Something went wrong: %1$s</string>
     <string name="ft_action_open">Open</string>
+    <string name="ft_action_undo">Undo</string>
     <string name="ft_detector_last_seen">Detector (last data)</string>
 </resources>

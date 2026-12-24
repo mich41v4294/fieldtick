@@ -134,6 +134,9 @@ interface FindDetailActions {
     fun onOpenSpectrum(spectrumId: Long) {}
     fun onOpenSession(sessionId: Long) {}
 
+    /** Starts the guided rock measurement and links its result to this find. */
+    fun onStartRockMeasurement() {}
+
     /** Confirmed by the user; the caller deletes and navigates back. */
     fun onDelete() {}
 }
@@ -224,7 +227,7 @@ fun FindDetailScreen(
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
                         Gallery(f, actions, onRemove = { removing = it }, height = 240)
                         ValuesBlock(f, state, actions)
-                        RockBlock(f.rock, state.otherRocks.size)
+                        RockBlock(f.rock, state.otherRocks.size, actions::onStartRockMeasurement)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
                         ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
@@ -239,7 +242,7 @@ fun FindDetailScreen(
                     Gallery(f, actions, onRemove = { removing = it }, height = 260)
                     ValuesBlock(f, state, actions)
                     ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
-                    RockBlock(f.rock, state.otherRocks.size)
+                    RockBlock(f.rock, state.otherRocks.size, actions::onStartRockMeasurement)
                     SpectrumBlock(state, actions)
                     LocationBlock(f, mapSlot, actions)
                     PrivacyBlock(f, state.blurMeters, actions)
@@ -399,13 +402,8 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                 LevelShape(f.level, size = 60.dp)
                 Spacer(Modifier.size(16.dp))
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                    val headlineLabel = when {
-                        f.rock == null -> R.string.st_peak_dose_rate
-                        f.rock.backgroundKnown -> R.string.st_rock_net
-                        else -> R.string.st_rock_sort_contact
-                    }
                     Text(
-                        stringResource(headlineLabel),
+                        stringResource(R.string.st_peak_dose_rate),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -466,15 +464,23 @@ private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZh
 }
 
 @Composable
-private fun RockBlock(rock: RockUi?, older: Int) {
+private fun RockBlock(rock: RockUi?, older: Int, onStartRockMeasurement: () -> Unit) {
     val locale = currentLocale()
     SectionTitle(stringResource(R.string.st_rock_title))
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         if (rock == null) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Diamond, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.size(12.dp))
-                Text(stringResource(R.string.st_rock_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Diamond, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        stringResource(R.string.st_rock_none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                MeasureRockButton(onStartRockMeasurement)
             }
             return@Surface
         }
@@ -508,7 +514,20 @@ private fun RockBlock(rock: RockUi?, older: Int) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (!rock.compliant) MeasureRockButton(onStartRockMeasurement)
         }
+    }
+}
+
+@Composable
+private fun MeasureRockButton(onStartRockMeasurement: () -> Unit) {
+    FilledTonalButton(
+        onClick = onStartRockMeasurement,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Icon(Icons.Rounded.Diamond, null, Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(stringResource(R.string.st_rock_measure))
     }
 }
 

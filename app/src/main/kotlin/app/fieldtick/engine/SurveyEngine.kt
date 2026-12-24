@@ -213,10 +213,13 @@ class SurveyEngine(
     private var rockLastSpokenMs = 0L
     /** Standard-protocol setup of the running/saving rock measurement (null = quick measurement). */
     private var rockProtocol: RockProtocolSetup? = null
+    /** Explicit find to link when the measurement was started from that find's detail screen. */
+    private var rockTargetFindId: Long? = null
     /** Capture time of the background frozen at the start of a standard measurement (null = automatic/unknown). */
     private var rockBackgroundCapturedAt: Long? = null
     /** Armed by the open wizard: the watch's rock button then starts a standard measurement. */
     private var armedRockProtocol: RockProtocolSetup? = null
+    private var armedRockFindId: Long? = null
     private var backgroundSpectrum: Pair<String, SpectrumSnapshot?>? = null
     /** Bumped by [invalidateBackgroundSpectrum]; a lookup that raced an invalidation doesn't cache its result. */
     private var backgroundSpectrumGen = 0
@@ -339,6 +342,8 @@ class SurveyEngine(
         rockActive = false
         rockSaving = false
         rockBaseline = null
+        rockTargetFindId = null
+        armedRockFindId = null
         alarmRegisters = null
         detectorFix = null
         expectedShutdown = false
@@ -1278,20 +1283,40 @@ class SurveyEngine(
         return id
     }
 
+    override suspend fun undoFind(findId: Long): Boolean = onEngine {
+        if (!store.deleteFind(findId)) return@onEngine false
+        if (lastFind?.id == findId) lastFind = null
+        findsCount = (findsCount - 1).coerceAtLeast(0)
+        _state.update { current ->
+            val finds = current.finds
+            current.copy(
+                finds = finds.copy(
+                    count = (finds.count - 1).coerceAtLeast(0),
+                    last = finds.last?.takeUnless { it.id == findId },
+                ),
+            )
+        }
+        log("find #$findId undone")
+        true
+    }
+
     // =============================================================================================
     // Rock measurement
     // =============================================================================================
 
     override fun startRockMeasurement() {
-        post { startRockInternal(null) }
+        post { startRockInternal(null, null) }
     }
 
-    override fun startStandardRockMeasurement(setup: RockProtocolSetup) {
-        post { startRockInternal(setup) }
+    override fun startStandardRockMeasurement(setup: RockProtocolSetup, findId: Long?) {
+        post { startRockInternal(setup, findId) }
     }
 
-    override fun armRockProtocol(setup: RockProtocolSetup?) {
-        post { armedRockProtocol = setup }
+    override fun armRockProtocol(setup: RockProtocolSetup?, findId: Long?) {
+        post {
+            armedRockProtocol = setup
+            armedRockFindId = findId
+        }
     }
 
     override fun speakRockPrompt(prompt: RockPrompt) {
@@ -1299,12 +1324,14 @@ class SurveyEngine(
     }
 
     /** Engine thread. [protocol] non-null = standard measurement (protocol counting rule and metadata). */
-    private fun startRockInternal(protocol: RockProtocolSetup?) {
+    private fun startRockInternal(protocol: RockProtocolSetup?, findId: Long?) {
+        rockTargetFindId = findId
         run {
             val p = processor
             val started = p != null && currentSnap != null &&
                 if (protocol != null) p.startRockMeasurement(RockProtocol.config(base = p.config.rock)) else p.startRockMeasurement()
             if (!started) {
+                rockTargetFindId = null
                 _state.update { it.copy(rock = RockInfo(error = texts.rockNoData())) }
                 return log("rock measurement: no data yet")
             }
@@ -1351,6 +1378,7 @@ class SurveyEngine(
             rockActive = false
             rockSaving = false
             rockProtocol = null
+            rockTargetFindId = null
             _state.update { it.copy(rock = RockInfo()) }
             log("rock measurement cancelled")
         }
@@ -1377,6 +1405,8 @@ class SurveyEngine(
         processor?.cancelRockMeasurement()
         val final = result
         val protocol = rockProtocol
+        val targetFindId = rockTargetFindId
+        rockTargetFindId = null
         val bgCapturedAt = rockBackgroundCapturedAt
         // Take this measurement's baseline now and invalidate a late baseline read: a new measurement started while
         // this one is still saving (wizard "Repeat") must neither lose its own baseline nor lend it to this one.
@@ -1400,7 +1430,7 @@ class SurveyEngine(
         log("rock settled: ${fmt(final.grossMicroSvH)} µSv/h gross, net ${fmt(final.netMicroSvH)} ± ${fmt(final.netMicroSvHSigma)}")
         scope.launch {
             try {
-                val (findId, findCreated) = rockFind(final)
+                val (findId, findCreated) = rockFind(final, targetFindId)
                 val m = RockMeasurement(
                     findId = findId,
                     sessionId = recorder?.sessionId,
@@ -1498,8 +1528,9 @@ class SurveyEngine(
         )
     }
 
-    /** The latest find if recent and close (created = false), else a new find for this rock (created = true). */
-    private suspend fun rockFind(r: RockResult): Pair<Long, Boolean> {
+    /** The requested find, or the latest recent nearby find (created = false), else a new find for this rock. */
+    private suspend fun rockFind(r: RockResult, targetFindId: Long? = null): Pair<Long, Boolean> {
+        if (targetFindId != null && store.getFind(targetFindId) != null) return targetFindId to false
         val now = clock.elapsedMs()
         val fix = chosenFix(now)?.fix?.takeIf { now - it.elapsedMs <= tuning.findFixMaxAgeMs }
         val lf = lastFind
@@ -1761,7 +1792,7 @@ class SurveyEngine(
                 // While the standard-measurement wizard is open it starts a standard measurement.
                 WatchAction.START_ROCK_MEASUREMENT -> when {
                     rockActive -> finishRockMeasurement()
-                    armedRockProtocol != null -> startRockInternal(armedRockProtocol)
+                    armedRockProtocol != null -> startRockInternal(armedRockProtocol, armedRockFindId)
                     else -> startRockMeasurement()
                 }
             }

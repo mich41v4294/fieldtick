@@ -130,12 +130,6 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                 },
                 navigationIcon = { BackButton(if (showBack) actions::onBack else null) },
                 actions = {
-                    // Recorded walks live behind the Finds tab: a labelled entry, not just an icon.
-                    TextButton(onClick = actions::onOpenSessions) {
-                        Icon(Icons.Rounded.Route, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.st_sessions_title))
-                    }
                     IconToggleButton(
                         checked = compareMode,
                         onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
@@ -144,7 +138,6 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                         Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
                     }
                     IconButton(onClick = actions::onOpenRockHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help)) }
-                    IconButton(onClick = actions::onOpenRocks) { Icon(Icons.Rounded.Diamond, stringResource(R.string.st_open_rocks)) }
                 },
                 scrollBehavior = scroll,
             )
@@ -181,6 +174,14 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "records-destinations") {
+                RecordsDestinationSelector(
+                    selected = RecordsDestination.FINDS,
+                    onFinds = {},
+                    onSessions = actions::onOpenSessions,
+                    onRocks = actions::onOpenRocks,
+                )
+            }
             item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, actions::onOrderChange) }
             when {
                 state.loading && state.finds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {

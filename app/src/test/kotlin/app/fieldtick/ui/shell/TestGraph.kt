@@ -44,6 +44,7 @@ class FakeCommands(private val state: MutableStateFlow<SurveyState>? = null) : S
     override fun startRecording() = c("startRecording")
     override fun stopRecording() = c("stopRecording")
     override suspend fun markFind(note: String?): Long? { c("markFind"); return nextFindId }
+    override suspend fun undoFind(findId: Long): Boolean { c("undoFind:$findId"); return true }
     override fun startRockMeasurement() = c("startRock")
     override fun finishRockMeasurement() = c("finishRock")
     override fun cancelRockMeasurement() = c("cancelRock")

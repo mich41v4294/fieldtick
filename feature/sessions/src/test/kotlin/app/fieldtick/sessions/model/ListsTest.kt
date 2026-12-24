@@ -12,18 +12,17 @@ class ListsTest {
     private val en = Locale.US
     private val zone = FakeData.zone
 
-    @Test fun rockFindHeadlineIsTheRockResultNotThePeak() {
+    @Test fun findHeadlineAlwaysUsesTheFindPeakNotTheRockResult() {
         val f = FakeData.findJachymov // peak 2.35 µSv/h ×16.8 while measuring; rock 1.84 net ×14.1
-        assertThat(f.headlineDoseRate).isEqualTo(f.rock!!.netMicroSvH)
-        assertThat(f.headlineRatio).isEqualTo(f.rock!!.ratio)
-        // No background when the rock was measured: the contact reading, and no ratio.
+        assertThat(f.headlineDoseRate).isEqualTo(2.35)
+        assertThat(f.headlineRatio).isEqualTo(16.8)
+        // A rock measurement, including one without background, never replaces the find's own readings.
         val noBg = f.copy(rock = FakeData.rockNoBg)
-        assertThat(noBg.headlineDoseRate).isEqualTo(FakeData.rockNoBg.contactMicroSvH)
-        assertThat(noBg.headlineRatio).isNull()
-        // A dud at background: net 0 ± noise is never headlined as negative.
+        assertThat(noBg.headlineDoseRate).isEqualTo(2.35)
+        assertThat(noBg.headlineRatio).isEqualTo(16.8)
         val dud = f.copy(rock = f.rock!!.copy(netMicroSvH = -0.02))
-        assertThat(dud.headlineDoseRate).isEqualTo(0.0)
-        // No rock: the peak.
+        assertThat(dud.headlineDoseRate).isEqualTo(2.35)
+        // A general find without rock metadata keeps the same valid peak reading.
         val plain = f.copy(rock = null)
         assertThat(plain.headlineDoseRate).isEqualTo(2.35)
         assertThat(plain.headlineRatio).isEqualTo(16.8)

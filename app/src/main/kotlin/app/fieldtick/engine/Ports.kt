@@ -154,6 +154,8 @@ interface SurveyStore {
         firmwareBuild: String? = null,
     ): RecorderPort
     suspend fun createFind(find: Find): Long
+    suspend fun getFind(id: Long): Find? = null
+    suspend fun deleteFind(id: Long): Boolean = false
     suspend fun saveRock(rock: RockMeasurement): Long
     /** Updates a saved rock measurement (protocol metadata once its spectrum is stored). */
     suspend fun updateRock(rock: RockMeasurement) {}

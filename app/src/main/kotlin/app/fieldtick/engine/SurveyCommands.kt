@@ -42,6 +42,8 @@ interface EngineCommands {
      * @return the new find id, or null if it could not be saved.
      */
     suspend fun markFind(note: String? = null): Long?
+    /** Deletes a just-marked find when the user chooses Undo. */
+    suspend fun undoFind(findId: Long): Boolean = false
     /** Starts a rock measurement (hold the rock against the detector). */
     fun startRockMeasurement()
     /** Stops the measurement now and saves the result (if past warm-up). */
@@ -51,14 +53,15 @@ interface EngineCommands {
     /**
      * Starts a standard measurement ("FieldTick Rock Protocol v1", [RockProtocol]): protocol counting rule
      * (≥ 180 s counted, then until 3 %), and protocol metadata + compliance flags saved with the result.
+     * When [findId] is set, the result is linked to that existing find instead of an automatically created one.
      */
-    fun startStandardRockMeasurement(setup: RockProtocolSetup) = startRockMeasurement()
+    fun startStandardRockMeasurement(setup: RockProtocolSetup, findId: Long? = null) = startRockMeasurement()
 
     /**
      * While the standard-measurement wizard is open, [setup] is armed: the watch's rock button then starts a
      * *standard* measurement. Null disarms (wizard closed).
      */
-    fun armRockProtocol(setup: RockProtocolSetup?) {}
+    fun armRockProtocol(setup: RockProtocolSetup?, findId: Long? = null) {}
 
     /** Speaks a step prompt of the standard measurement (earbuds / speaker), if speech is available. */
     fun speakRockPrompt(prompt: RockPrompt) {}

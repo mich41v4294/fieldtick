@@ -166,15 +166,13 @@ data class FindItem(
     val hasReading: Boolean get() = peakDoseRate > 0.0 || peakCps > 0.0 || rock != null
 
     /**
-     * The headline dose rate: with a rock measurement linked, its result (net at contact, or the contact reading
-     * when no background was known) rather than the peak seen while it was measured; else the peak. A rock at
-     * background has a net of 0 ± noise: never shown below 0.
+     * The find's own peak dose rate. A linked rock measurement is shown separately in the rock-measurement
+     * group; it must not replace the peak reading captured when the find was marked.
      */
-    val headlineDoseRate: Double
-        get() = rock?.let { if (it.backgroundKnown) it.netMicroSvH.coerceAtLeast(0.0) else it.contactMicroSvH } ?: peakDoseRate
+    val headlineDoseRate: Double get() = peakDoseRate
 
-    /** × background matching [headlineDoseRate] (the rock's ratio when a rock is linked). */
-    val headlineRatio: Double? get() = if (rock != null) rock.ratio else ratio
+    /** × background matching [headlineDoseRate], captured with the find's peak reading. */
+    val headlineRatio: Double? get() = ratio
 }
 
 /** Leaderboard orderings (mirrors `FindSort` in :core:data). */

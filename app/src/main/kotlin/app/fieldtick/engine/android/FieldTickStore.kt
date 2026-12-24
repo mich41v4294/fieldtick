@@ -64,6 +64,8 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
     }
 
     override suspend fun createFind(find: Find): Long = data().finds.create(find)
+    override suspend fun getFind(id: Long): Find? = data().finds.get(id)
+    override suspend fun deleteFind(id: Long): Boolean = data().finds.delete(id)
     override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
     override suspend fun updateRock(rock: RockMeasurement) = data().rocks.update(rock)
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data().spectra.save(spectrum)

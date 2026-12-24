@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 /** One-shot feedback for the Live screen (snackbar). */
 sealed interface LiveMessage {
     data class FindSaved(val findId: Long, val number: Int) : LiveMessage
+    data object FindUndone : LiveMessage
     data object FindNotSaved : LiveMessage
     data class RockSaved(val findId: Long?) : LiveMessage
     data object RockDiscarded : LiveMessage
@@ -151,6 +152,14 @@ class LiveViewModel(
     /** Re-reads the system animation scale and the notification access (call on resume). */
     fun refreshSystemState() {
         local.update { it.copy(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()) }
+    }
+
+    /** Undo a find just marked on Live; the engine also updates its survey counters and last-find link. */
+    fun undoFind(findId: Long) {
+        viewModelScope.launch {
+            val deleted = runCatching { commands.undoFind(findId) }.getOrDefault(false)
+            _messages.trySend(if (deleted) LiveMessage.FindUndone else LiveMessage.Error("Find could not be undone"))
+        }
     }
 
     fun actions(

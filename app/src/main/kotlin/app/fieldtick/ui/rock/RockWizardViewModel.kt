@@ -77,6 +77,8 @@ class RockWizardViewModel(
     /** UI name of the (connected or last) detector, for "not supported by …". */
     private val detectorName: (SurveyState) -> String? = { it.device?.model },
     reduceMotion: Boolean = false,
+    /** Existing find that the measurement must link to, rather than the most recently marked find. */
+    private val findId: Long? = null,
 ) : ViewModel(), RockWizardActions {
 
     private data class Local(
@@ -107,7 +109,7 @@ class RockWizardViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RockWizardUiState(reduceMotion = reduceMotion))
 
     init {
-        commands.armRockProtocol(setup(local.value, surveyState.value))
+        commands.armRockProtocol(setup(local.value, surveyState.value), findId)
         commands.speakRockPrompt(RockPrompt.PREPARE)
         viewModelScope.launch { survey.collect { onSurvey(it) } }
     }
@@ -188,7 +190,7 @@ class RockWizardViewModel(
         repeatOfRockId = l.repeatOf?.first,
     )
 
-    private fun rearm() = commands.armRockProtocol(setup(local.value, surveyState.value))
+    private fun rearm() = commands.armRockProtocol(setup(local.value, surveyState.value), findId)
 
     // ---- UI state -----------------------------------------------------------------------------
 
@@ -324,8 +326,8 @@ class RockWizardViewModel(
 
     override fun onStartCounting() {
         val setup = setup(local.value, surveyState.value)
-        commands.armRockProtocol(setup)
-        commands.startStandardRockMeasurement(setup)
+        commands.armRockProtocol(setup, findId)
+        commands.startStandardRockMeasurement(setup, findId)
         local.update { it.copy(step = WizardStep.MEASURE, rank = null, sawRunning = false) }
     }
 

@@ -197,10 +197,7 @@ fun SessionsScreen(
                     if (state.items.isNotEmpty()) Text(pluralStringResource(R.plurals.st_sessions_count, state.items.size, state.items.size))
                 },
                 navigationIcon = { BackButton(onBack) },
-                actions = {
-                    IconButton(onClick = { actions.onOpenFinds() }) { Icon(Icons.Rounded.EmojiEvents, stringResource(R.string.st_open_finds)) }
-                    IconButton(onClick = { actions.onOpenRocks() }) { Icon(Icons.Rounded.Diamond, stringResource(R.string.st_open_rocks)) }
-                },
+                actions = {},
                 scrollBehavior = scroll,
             )
         },
@@ -209,6 +206,15 @@ fun SessionsScreen(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
+            item(key = "records-destinations") {
+                RecordsDestinationSelector(
+                    selected = RecordsDestination.SESSIONS,
+                    onFinds = actions::onOpenFinds,
+                    onSessions = {},
+                    onRocks = actions::onOpenRocks,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
             item(key = "search") {
                 SearchField(state.query, actions::onQueryChange, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }

@@ -1,6 +1,7 @@
 package app.fieldtick.importer
 
 import app.fieldtick.data.backup.BackupManifest
+import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
@@ -37,6 +38,13 @@ interface ImportBackend {
         sourceLabel: String,
         format: String,
     ): Long
+
+    /** Returns an existing custom map layer imported from the same content hash, or null. */
+    suspend fun findImportedMapLayerByHash(sha256: String): Long? = null
+
+    /** Persists a reusable custom map layer and returns its row id. */
+    suspend fun importMapLayer(layer: CustomMapLayerRecord, allowDuplicate: Boolean = false): Long =
+        throw UnsupportedOperationException("Custom map layers are not available")
 
     /** Persists a spectrum snapshot and returns its row id. */
     suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long

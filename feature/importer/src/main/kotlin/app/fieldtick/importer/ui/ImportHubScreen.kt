@@ -349,6 +349,7 @@ private fun PreviewContent(
         is ImportPreview.Backup -> BackupPreview(preview)
         is ImportPreview.DetectorSettings -> DetectorSettingsPreview(preview, options, onUpdateOptions)
         is ImportPreview.Track -> TrackPreview(preview, options, onUpdateOptions)
+        is ImportPreview.Gpx -> GpxPreview(preview, options, onUpdateOptions)
         is ImportPreview.Spectrum -> SpectrumPreview(preview, options, onUpdateOptions)
         is ImportPreview.Image -> ImagePreview(preview, options, onUpdateOptions)
         is ImportPreview.AppSettings -> AppSettingsPreview(preview, options, onUpdateOptions)
@@ -448,6 +449,57 @@ private fun TrackPreview(
             label = stringResource(R.string.imp_track_import_anyway),
             checked = options.allowDuplicateTrack,
             onCheckedChange = { v -> onUpdateOptions { it.copy(allowDuplicateTrack = v) } },
+        )
+    }
+}
+
+@Composable
+private fun GpxPreview(
+    p: ImportPreview.Gpx,
+    options: ImportOptions,
+    onUpdateOptions: ((ImportOptions) -> ImportOptions) -> Unit,
+) {
+    val layer = p.layer
+    Text(layer.name.ifBlank { p.title }, style = MaterialTheme.typography.titleSmall)
+    Text(
+        stringResource(R.string.imp_gpx_format),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+        stringResource(
+            R.string.imp_gpx_counts,
+            layer.totalPointCount, layer.routes.size, layer.tracks.size, layer.areas.size,
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (layer.segmentCount > 0) {
+        Text(
+            stringResource(R.string.imp_gpx_segments, layer.segmentCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (layer.description.isNotBlank()) {
+        Text(
+            layer.description,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (p.errors.isNotEmpty()) {
+        WarningBanner(stringResource(R.string.imp_gpx_errors, p.errors.size))
+    }
+    if (layer.unsupportedFeatures.isNotEmpty()) {
+        WarningBanner(stringResource(R.string.imp_gpx_unsupported, layer.unsupportedFeatures.joinToString(", ")))
+    }
+    if (p.duplicateLayerId != null) {
+        WarningBanner(stringResource(R.string.imp_gpx_duplicate_warning, p.duplicateLayerId))
+        SwitchOptionRow(
+            label = stringResource(R.string.imp_gpx_import_anyway),
+            checked = options.allowDuplicateMapLayer,
+            onCheckedChange = { v -> onUpdateOptions { it.copy(allowDuplicateMapLayer = v) } },
         )
     }
 }
@@ -670,6 +722,7 @@ private fun ImportKind.icon(): ImageVector = when (this) {
     ImportKind.BACKUP_ZIP -> Icons.Outlined.Backup
     ImportKind.DETECTOR_SETTINGS -> Icons.Outlined.Tune
     ImportKind.TRACK -> Icons.Outlined.Route
+    ImportKind.GPX -> Icons.Outlined.Route
     ImportKind.SPECTRUM -> Icons.Outlined.Equalizer
     ImportKind.IMAGE -> Icons.Outlined.Image
     ImportKind.APP_SETTINGS -> Icons.Outlined.Settings
@@ -681,6 +734,7 @@ private fun ImportKind.labelRes(): Int = when (this) {
     ImportKind.BACKUP_ZIP -> R.string.imp_kind_backup
     ImportKind.DETECTOR_SETTINGS -> R.string.imp_kind_detector_settings
     ImportKind.TRACK -> R.string.imp_kind_track
+    ImportKind.GPX -> R.string.imp_kind_gpx
     ImportKind.SPECTRUM -> R.string.imp_kind_spectrum
     ImportKind.IMAGE -> R.string.imp_kind_image
     ImportKind.APP_SETTINGS -> R.string.imp_kind_app_settings

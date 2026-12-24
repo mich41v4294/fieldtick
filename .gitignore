@@ -9,3 +9,6 @@ captures/
 *.keystore
 *.jks
 .claude/
+# Owner-supplied real-world GPX used for local verification; keep fixtures in test resources instead.
+CZ_dulni_dila_foto.gpx
+**/CZ_dulni_dila_foto.gpx

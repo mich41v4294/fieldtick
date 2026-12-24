@@ -343,8 +343,9 @@ object PendingRestore {
     private fun readLong(f: File): Long? = if (f.isFile) runCatching { f.readText().trim().toLong() }.getOrNull() else null
 
     /**
-     * Newest timestamp of user data in the database file [db] (sessions, samples, finds, rocks, spectra), or
-     * null if there is no readable FieldTick database. Opened read-write (WAL needs `-shm`) but never written.
+     * Newest timestamp of user data in the database file [db] (sessions, samples, finds, rocks, spectra,
+     * custom map layers), or null if there is no readable FieldTick database. Opened read-write (WAL needs
+     * `-shm`) but never written.
      */
     fun newestDataMs(db: File): Long? {
         if (!db.isFile || !hasSqliteHeader(db)) return null
@@ -384,6 +385,7 @@ object PendingRestore {
         "SELECT MAX(wallMs) FROM finds",
         "SELECT MAX(wallMs) FROM rock_measurements",
         "SELECT MAX(endWallMs) FROM spectra",
+        "SELECT MAX(createdAtWallMs) FROM custom_map_layers",
     )
 
     private const val OLD = "old"

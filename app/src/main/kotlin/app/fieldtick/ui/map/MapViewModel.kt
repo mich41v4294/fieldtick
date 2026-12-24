@@ -11,7 +11,9 @@ import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindWithRock
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.export.GpxReader
 import app.fieldtick.map.BaseMap
+import app.fieldtick.model.CustomMapLayer
 import app.fieldtick.map.DetectorLastKnown
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoMath
@@ -25,6 +27,7 @@ import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -45,6 +48,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Everything the Map tab renders. */
@@ -53,6 +57,8 @@ data class MapUiState(
     val track: List<MapTrackPoint> = emptyList(),
     val heatCellMeters: Int = 4,
     val finds: List<MapFind> = emptyList(),
+    /** Reusable user-created geographic content, independent of the live recording. */
+    val customLayers: List<CustomMapLayer> = emptyList(),
     val position: MapPosition? = null,
     val detectorLastKnown: DetectorLastKnown? = null,
     /** Navigate-to target (find or detector) or an area to show. */
@@ -70,6 +76,8 @@ data class MapUiState(
 interface MapSources {
     val settings: Flow<AppSettings>
     fun finds(): Flow<List<FindWithRock>>
+    /** Persisted custom geographic layers; the default keeps lightweight test fakes small. */
+    fun customLayers(): Flow<List<CustomMapLayer>> = emptyFlow()
     /** Samples of [sessionId] after [afterRowId] (insertion order), at most [limit]. */
     suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint>
     /** Own GPS fixes (only collected while no survey runs; the engine tracks during a survey). */
@@ -131,10 +139,13 @@ class MapViewModel(
     val state: StateFlow<MapUiState> = combine(
         survey,
         sources.settings.distinctUntilChanged(),
-        sources.finds().onStart { emit(emptyList()) },
+        combine(
+            sources.finds().onStart { emit(emptyList()) },
+            sources.customLayers().onStart { emit(emptyList()) },
+        ) { finds, custom -> finds to custom },
         combine(track.onStart { emit(emptyList()) }, position, ticks) { t, p, _ -> t to p },
         focusStore,
-    ) { s, settings, finds, (trackPoints, fix), focus ->
+    ) { s, settings, (finds, customLayers), (trackPoints, fix), focus ->
         val alarm = settings.alarm
         // Quantised so a slowly drifting background estimate doesn't re-colour the whole track every tick.
         val bg = s.background.doseRateMicroSvH?.takeIf { s.background.known }?.let { (it * 1000).roundToInt() / 1000.0 }
@@ -144,6 +155,7 @@ class MapViewModel(
             track = if (settings.map.recordTrack) trackPoints else emptyList(),
             heatCellMeters = settings.map.heatCellMeters.coerceIn(1, 50),
             finds = finds.mapNotNull { it.find.toMapFind(alarm) },
+            customLayers = customLayers,
             position = fix?.toMapPosition(stale = elapsedNow() - fix.elapsedMs > STALE_FIX_MS),
             detectorLastKnown = (focus as? MapFocus.Target)?.takeIf { it.isDetector }?.let { DetectorLastKnown(it.lat, it.lon, now) },
             focus = focus,
@@ -260,6 +272,19 @@ class MapViewModel(
                         override val settings: Flow<AppSettings> = g.settings
                         override fun finds(): Flow<List<FindWithRock>> =
                             flow { emitAll(g.dataAsync().finds.observeFinds(FindSort.NEWEST)) }
+                        override fun customLayers(): Flow<List<CustomMapLayer>> = flow {
+                            val data = g.dataAsync()
+                            data.mapLayers.observeAll().collect { records ->
+                                val parsed = withContext(Dispatchers.Default) {
+                                    records.filter { it.visible }.mapNotNull { record ->
+                                        runCatching {
+                                            record.xml.inputStream().use { GpxReader.read(it).layer }
+                                        }.getOrNull()
+                                    }
+                                }
+                                emit(parsed)
+                            }
+                        }
                         override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint> =
                             g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
                         override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()

@@ -20,6 +20,7 @@
     <string name="imp_kind_backup">Záloha FieldTick</string>
     <string name="imp_kind_detector_settings">Nastavení detektoru</string>
     <string name="imp_kind_track">Trasa RadiaCode</string>
+    <string name="imp_kind_gpx">Vrstva mapy GPX</string>
     <string name="imp_kind_spectrum">Gama spektrum</string>
     <string name="imp_kind_image">Fotografie</string>
     <string name="imp_kind_app_settings">Nastavení aplikace</string>
@@ -42,6 +43,14 @@
     <string name="imp_track_peak">Špičkový příkon dávky: %1$s\u00A0µSv/h</string>
     <string name="imp_track_duplicate_warning">Již importováno jako záznam #%1$d.</string>
     <string name="imp_track_import_anyway">Přesto importovat jako nový záznam</string>
+
+    <string name="imp_gpx_format">GPX 1.1 · rozšíření OSMAND</string>
+    <string name="imp_gpx_counts">%1$d bodů · %2$d tras · %3$d stop · %4$d oblastí</string>
+    <string name="imp_gpx_segments">%1$d úseků</string>
+    <string name="imp_gpx_duplicate_warning">Již importováno jako vrstva mapy #%1$d.</string>
+    <string name="imp_gpx_import_anyway">Přesto importovat jako novou vrstvu mapy</string>
+    <string name="imp_gpx_errors">Neplatných položek přeskočeno: %1$d</string>
+    <string name="imp_gpx_unsupported">Zachováno, ale nevykresleno: %1$s</string>
 
     <string name="imp_spec_channels">%1$d kanálů · %2$s impulsů</string>
     <string name="imp_spec_time">Skutečný čas: %1$s\u00A0s</string>

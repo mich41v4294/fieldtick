@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
@@ -62,11 +63,17 @@ import app.fieldtick.community.R as CR
 
 /** Which overlays the Map tab draws (community layer switches live in their own persisted prefs). */
 @Immutable
-data class MapLayers(val track: Boolean = true, val heat: Boolean = true, val finds: Boolean = true, val lidar: Boolean = false)
+data class MapLayers(
+    val track: Boolean = true,
+    val heat: Boolean = true,
+    val finds: Boolean = true,
+    val lidar: Boolean = false,
+    val custom: Boolean = true,
+)
 
 internal val MapLayersSaver = androidx.compose.runtime.saveable.listSaver<MapLayers, Boolean>(
-    save = { listOf(it.track, it.heat, it.finds, it.lidar) },
-    restore = { MapLayers(it[0], it[1], it[2], it.getOrNull(3) ?: false) },
+    save = { listOf(it.track, it.heat, it.finds, it.lidar, it.custom) },
+    restore = { MapLayers(it[0], it[1], it[2], it.getOrNull(3) ?: false, it.getOrNull(4) ?: true) },
 )
 
 /** Activity-scoped community layers state (survives tab switches like the map itself). */
@@ -110,6 +117,7 @@ internal fun MapLayersSheet(
             LayerSwitch(Icons.Rounded.Route, stringResource(R.string.ft_map_layer_track), null, layers.track) { onLayers(layers.copy(track = it)) }
             LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_layer_heat), null, layers.heat) { onLayers(layers.copy(heat = it)) }
             LayerSwitch(Icons.Rounded.Place, stringResource(R.string.ft_map_layer_finds), null, layers.finds) { onLayers(layers.copy(finds = it)) }
+            LayerSwitch(Icons.Rounded.Map, stringResource(R.string.ft_map_layer_custom), null, layers.custom) { onLayers(layers.copy(custom = it)) }
             val lidarSubtitle = buildString {
                 append(stringResource(R.string.ft_map_lidar_description))
                 if (layers.lidar) {

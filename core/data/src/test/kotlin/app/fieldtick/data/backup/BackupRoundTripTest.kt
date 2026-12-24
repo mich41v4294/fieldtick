@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.fieldtick.data.T0
 import app.fieldtick.data.TestGraph
+import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.DaoTest
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.Find
@@ -365,6 +366,18 @@ class BackupRoundTripTest {
         assertThat(PendingRestore.status(ctx)).isEqualTo(PendingRestoreStatus.PENDING)
         assertThat(PendingRestore.applyIfPresent(ctx, photosDir = photos)).isTrue()
         assertThat(ctx.getDatabasePath(FieldTickDatabase.NAME).readText()).isEqualTo("restored")
+    }
+
+    @Test fun customMapLayerIsIncludedInRestoreSafetyTimestamp() = runBlocking {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            g.db.customMapLayerDao().insert(
+                CustomMapLayerRecord(contentHash = "map", name = "Map", xml = byteArrayOf(1), createdAtWallMs = 9_000),
+            )
+        } finally {
+            g.close()
+        }
+        assertThat(PendingRestore.newestDataMs(ctx.getDatabasePath(FieldTickDatabase.NAME))).isEqualTo(9_000)
     }
 
     @Test fun discardKeepsTheLiveDataAndRemovesTheStage() = runBlocking<Unit> {

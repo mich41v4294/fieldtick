@@ -1,6 +1,8 @@
 package app.fieldtick.ui.map
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +57,9 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.map.ui.AttributionBar
+import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.MapCompassButton
 import app.fieldtick.map.ui.MapControlMetrics
@@ -97,6 +101,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
@@ -209,7 +214,7 @@ internal fun mapViewModel(): MapViewModel {
 
 /** The Map tab. */
 @Composable
-fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
+fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenImport: () -> Unit = {}) {
     val vm = mapViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
@@ -221,6 +226,13 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
     var savedFind by remember { mutableStateOf<MapMessage.FindSaved?>(null) }
     val uri = LocalUriHandler.current
     val context = LocalContext.current
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+            context.app.graph.pendingImportUris.value = listOf(IncomingImportUri(uri, mime))
+            onOpenImport()
+        }
+    }
     val images = remember { CommunityGraph.imageLoader(context.applicationContext, CommunitySources.all(context.applicationContext)) }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
@@ -274,6 +286,14 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
             onViewport = { v -> vm.onViewport(v); cvm.onViewport(v) },
             onCloseFocus = vm::clearFocus,
             onOpenOfflineMaps = onOpenOfflineMaps,
+            onImportGpx = {
+                importLauncher.launch(
+                    arrayOf(
+                        "application/gpx+xml", "application/xml", "text/xml",
+                        "application/octet-stream", "*/*",
+                    ),
+                )
+            },
             snackbar = snackbar,
             community = community,
             communityActions = communityActions,
@@ -307,6 +327,7 @@ internal fun MapContent(
     onViewport: (MapViewport) -> Unit,
     onCloseFocus: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
+    onImportGpx: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     community: CommunityUiState = CommunityUiState(),
     communityActions: CommunityActions = CommunityActions(),
@@ -389,7 +410,14 @@ internal fun MapContent(
     val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
     val communityPlugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
     val lidarPlugin = remember(layers.lidar, lidar) { if (layers.lidar) LidarMapPlugin(lidar) else null }
-    val plugins = remember(communityPlugins, lidarPlugin) { communityPlugins + listOfNotNull(lidarPlugin) }
+    val customPlugin = remember { CustomMapPlugin() }
+    customPlugin.visible = layers.custom
+    LaunchedEffect(customPlugin, state.customLayers, layers.custom) {
+        customPlugin.update(if (layers.custom) state.customLayers else emptyList())
+    }
+    val plugins = remember(communityPlugins, lidarPlugin, customPlugin) {
+        communityPlugins + listOfNotNull(lidarPlugin) + customPlugin
+    }
     val attributions = community.attributions() + if (layers.lidar) LidarSources.ALL.map { provider ->
         Attribution(
             text = stringResource(
@@ -466,6 +494,7 @@ internal fun MapContent(
                         layersOpen = showLayers,
                         onLayers = { showLayers = !showLayers },
                         onOpenOfflineMaps = onOpenOfflineMaps,
+                        onImportGpx = onImportGpx,
                         onMapData = { showMapData = true },
                     )
                     if (community.enabled) {
@@ -564,6 +593,7 @@ private fun MapTopBar(
     layersOpen: Boolean,
     onLayers: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
+    onImportGpx: () -> Unit,
     onMapData: () -> Unit,
 ) {
     val glove = LocalGloveMode.current
@@ -592,14 +622,14 @@ private fun MapTopBar(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onMapData, Modifier.padding(end = 4.dp))
+                    MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onImportGpx, onMapData, Modifier.padding(end = 4.dp))
                 }
             }
         } else {
             LiveValuePill(state)
             Spacer(Modifier.weight(1f))
             Surface(shape = CircleShape, color = barColor, shadowElevation = 6.dp, modifier = Modifier.heightIn(min = height)) {
-                MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onMapData, Modifier.padding(horizontal = 4.dp))
+                MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onImportGpx, onMapData, Modifier.padding(horizontal = 4.dp))
             }
         }
     }
@@ -611,6 +641,7 @@ private fun MapBarActions(
     layersOpen: Boolean,
     onLayers: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
+    onImportGpx: () -> Unit,
     onMapData: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -629,6 +660,11 @@ private fun MapBarActions(
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ft_map_more))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ft_map_import_gpx)) },
+                    leadingIcon = { Icon(Icons.Rounded.UploadFile, null) },
+                    onClick = { menu = false; onImportGpx() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.ft_map_offline)) },
                     leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, null) },

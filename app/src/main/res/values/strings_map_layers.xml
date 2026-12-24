@@ -5,6 +5,8 @@
     <string name="ft_map_layer_track">My track</string>
     <string name="ft_map_layer_heat">Heat grid</string>
     <string name="ft_map_layer_finds">My finds</string>
+    <string name="ft_map_layer_custom">Custom map layers</string>
+    <string name="ft_map_import_gpx">Import GPX…</string>
     <string name="ft_map_lidar_layer">LIDAR terrain (CZ + SK)</string>
     <string name="ft_map_lidar_description">Airborne laser scanning hillshade from ČÚZK DMR 5G and GKÚ/ÚGKK SR DMR 5.0. Online WMS; cached tiles are used offline.</string>
     <string name="ft_map_lidar_loading">Loading LIDAR tiles…</string>

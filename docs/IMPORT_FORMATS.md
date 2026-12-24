@@ -11,10 +11,37 @@ All incoming files are copied to app-private cache (`cacheDir/import_staging/`),
 | **FieldTick backup ZIP** | ZIP magic + `manifest.json` + `database/fieldtick.db` | 512 MiB (2 GiB uncompressed inspection cap) | Validates archive and calls `BackupSource.stageRestore()`. **Never** auto-applies or restarts; user must confirm and restart in Settings › Backup. |
 | **Detector settings snapshot** (`fieldtick.detector-settings` v1) | JSON object with `"format": "fieldtick.detector-settings"` | 1 MiB | Routes to Detector restore-preview flow (never writes directly to hardware) or saves into app snapshot storage (`.fieldtick-settings.json`). |
 | **RadiaCode track** (`.rctrk` TSV / iOS JSON) | Leading `Track:` header (TSV) or JSON object with `"markers"` | 32 MiB (TSV) / 16 MiB (JSON) | Imports as a new completed session with `EventKinds.IMPORTED`, preserving device model/serial. Deduplicates via SHA-256 content hash (overrideable). |
+| **GPX 1.1 / OSMAND map layer** (`.gpx`) | XML root `gpx` | 64 MiB | Creates a reusable custom map layer with points, areas, routes and tracks. Deduplicates via SHA-256 content hash (overrideable). |
 | **Gamma spectrum XML** (RadiaCode / BecqMoni & ANSI N42.42) | XML root `ResultDataFile` or `RadInstrumentData` | 16 MiB | Saves spectrum snapshot(s) including optional background spectrum. Rejects `<!DOCTYPE` and `<!ENTITY` before parsing. |
 | **Images** (JPEG, PNG, WebP, GIF, HEIC, AVIF) | Magic bytes | 32 MiB | Reads EXIF GPS/timestamp; lets user attach to an existing find or create a new find at EXIF GPS. Strips EXIF metadata by default when privacy-by-default is enabled. |
 | **App settings** (`fieldtick.app-settings` v1) | JSON object with `"schema"` or `"format": "fieldtick.app-settings"` | 1 MiB | Shows field-level diff preview, supports selective section import, ignores secret-like/unknown keys. Exported via Settings › Backup (`.fieldtick-app-settings.json`). |
 | **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema"` or `"format": "fieldtick.detector-config"` | 1 MiB | Validates and applies via registered `DetectorConfigPlugin` hooks (designed for upcoming audio-input and configurable serial text-line drivers). |
+
+## GPX / OSMAND custom map layers
+
+The GPX handler accepts GPX 1.1 documents and their OSMAND extensions. It uses streaming StAX parsing,
+rejects `DOCTYPE`/`ENTITY` declarations and external entities, and reports invalid individual items without
+discarding valid siblings. A file with no importable geographic items is rejected.
+
+Supported content includes:
+
+- Document metadata, author/copyright/link information, keywords, bounds and timestamps.
+- Waypoints, route points and track points, including names, descriptions, elevation, timestamps,
+  links, GPS accuracy fields and common speed/heading extensions.
+- Multiple routes and tracks, with separate track segments preserved as separate lines.
+- OSMAND point groups, colours, widths, line styles, icons and common visibility settings.
+- Extension polygons/areas, with rings closed for GeoJSON rendering.
+- Unknown extension values and semantic extension XML are retained in the model and in the original
+  source bytes stored with the layer.
+
+The original GPX bytes are persisted in the `custom_map_layers` Room table. The SHA-256 content hash
+is the dedupe key; the preview offers an explicit **import anyway** option for a duplicate. Custom
+layers are independent of recording sessions and can be shown or hidden from the Map layers sheet.
+
+The renderer displays generic points, lines and polygons. It does not create finds, sessions,
+navigation routes or offline map downloads. OSMAND features without a corresponding renderer—such as
+3D visualisation, arrows, split settings and colour palettes—remain preserved but are not rendered;
+the preview lists these unsupported features instead of implying full OSMAND rendering support.
 
 ## JSON Envelopes
 
@@ -65,7 +92,7 @@ Exported from the Detector screen with filename suffix `.fieldtick-settings.json
 
 ## Security Guarantees
 
-- **Stream-only ingestion**: only `content://` and `android.resource://` URIs are accepted; streams are copied with hard byte caps into app-private cache.
+- **Stream-only ingestion**: `content://`, `android.resource://` and `file://` URIs are accepted; streams are copied with hard byte caps into app-private cache.
 - **No extension/MIME trust**: wrong MIME types and spoofed filenames are ignored; content magic/headers decide the handler.
 - **Zip-slip & zip-bomb protection**: entry names with `..`, leading `/`/`\`, colons, NUL bytes, or canonical path escapes are rejected; entry counts (10,000), metadata entry size (64 KiB), and uncompressed totals are capped.
 - **XML XXE / entity-bomb guard**: shared `XmlSecurity.parseSecure` rejects `<!DOCTYPE` and `<!ENTITY` (case-insensitive, UTF-8 / UTF-16BE / UTF-16LE with or without BOM) *before* invoking the XML parser.

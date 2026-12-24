@@ -8,6 +8,8 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.map.LatLon
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.CustomMapLayer
+import app.fieldtick.model.CustomMapPoint
 import app.fieldtick.model.GeoFix
 import app.fieldtick.ui.live.LiveFixtures
 import com.google.common.truth.Truth.assertThat
@@ -35,6 +37,7 @@ class MapViewModelTest {
     private val focus = MutableStateFlow<MapFocus?>(null)
     private val samples = MutableStateFlow<List<SamplePoint>>(emptyList())
     private val finds = MutableStateFlow<List<FindWithRock>>(emptyList())
+    private val customLayers = MutableStateFlow<List<CustomMapLayer>>(emptyList())
     private val created = mutableListOf<Find>()
     private val deleted = mutableListOf<Long>()
     private val ticks = MutableStateFlow(LiveFixtures.NOW)
@@ -43,6 +46,7 @@ class MapViewModelTest {
     private val sources = object : MapSources {
         override val settings: Flow<AppSettings> = MutableStateFlow(AppSettings())
         override fun finds(): Flow<List<FindWithRock>> = finds
+        override fun customLayers(): Flow<List<CustomMapLayer>> = customLayers
         override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int) =
             samples.value.filter { it.sessionId == sessionId && it.rowId > afterRowId }.take(limit)
         override fun fixes(): Flow<GeoFix> = emptyFlow()
@@ -96,6 +100,17 @@ class MapViewModelTest {
         vm.clearFocus()
         runCurrent()
         assertThat(vm.state.value.focus).isNull()
+        job.cancel()
+    }
+
+    @Test
+    fun `persisted custom layers are exposed without a recording`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
+        val job = launch { vm.state.collect {} }
+        customLayers.value = listOf(CustomMapLayer(name = "Survey", waypoints = listOf(CustomMapPoint(49.0, 14.0))))
+        runCurrent()
+        assertThat(vm.state.value.customLayers.single().name).isEqualTo("Survey")
+        assertThat(vm.state.value.customLayers.single().waypoints.single().lon).isEqualTo(14.0)
         job.cancel()
     }
 

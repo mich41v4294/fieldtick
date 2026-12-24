@@ -2,6 +2,7 @@ package app.fieldtick.ui.importer
 
 import app.fieldtick.AppGraph
 import app.fieldtick.data.backup.BackupManifest
+import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
@@ -49,6 +50,12 @@ class AppImportBackend(
         sourceLabel = sourceLabel,
         format = format,
     )
+
+    override suspend fun findImportedMapLayerByHash(sha256: String): Long? =
+        graph.dataAsync().mapLayers.findByHash(sha256)?.id
+
+    override suspend fun importMapLayer(layer: CustomMapLayerRecord, allowDuplicate: Boolean): Long =
+        graph.dataAsync().mapLayers.import(layer, allowDuplicate)
 
     override suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long =
         graph.dataAsync().spectra.save(snapshot)

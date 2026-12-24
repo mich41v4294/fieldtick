@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Fixture Creator"
+     xmlns="https://www.topografix.com/GPX/1/1"
+     xmlns:osmand="https://osmand.net"
+     xmlns:gpxtpx="https://www8.garmin.com/xmlschemas/TrackPointExtensionv1.xsd">
+  <metadata>
+    <name>Universal survey</name>
+    <desc>Points, areas, routes and tracks</desc>
+    <author><name>Example Author</name><email id="author" domain="example.org"/><link href="https://example.org/author"><text>Author page</text></link></author>
+    <copyright author="Example Holder"><year>2026</year><license>https://example.org/license</license></copyright>
+    <link href="https://example.org/data"><text>Data page</text><type>text/html</type></link>
+    <time>2026-01-02T03:04:05Z</time>
+    <keywords>generic,map</keywords>
+    <bounds minlat="49.0" minlon="14.0" maxlat="50.0" maxlon="15.0"/>
+    <extensions><osmand:activity>off_road_motorcycling_dirt_biking</osmand:activity></extensions>
+  </metadata>
+  <wpt lat="49.1" lon="14.1">
+    <ele>123.5</ele><time>2026-01-02T03:04:06.123Z</time><magvar>2.5</magvar><geoidheight>45.2</geoidheight>
+    <name>First point</name><cmt>Comment</cmt><desc>Description</desc><src>Fixture</src>
+    <link href="https://example.org/point"><text>Point page</text></link><sym>Flag, Red</sym><type>castle</type>
+    <fix>3d</fix><sat>8</sat><hdop>1.2</hdop><vdop>1.4</vdop><pdop>1.8</pdop><ageofdgpsdata>2.5</ageofdgpsdata><dgpsid>42</dgpsid>
+    <extensions><osmand:icon>historic_castle</osmand:icon><osmand:color>#FF5020</osmand:color><osmand:background>square</osmand:background><osmand:name_-_en>First point EN</osmand:name_-_en></extensions>
+  </wpt>
+  <wpt lat="49.2" lon="14.2"><name>Grouped point</name><type>castle</type></wpt>
+  <rte>
+    <name>Route A</name><cmt>Route comment</cmt><desc>Route description</desc><src>Fixture</src>
+    <link href="https://example.org/route"><text>Route page</text></link><number>7</number><type>pedestrian</type>
+    <extensions><osmand:color>#4e4eff</osmand:color><osmand:width>bold</osmand:width><osmand:line_style>dashed</osmand:line_style></extensions>
+    <rtept lat="49.3" lon="14.3"><ele>100</ele><time>2026-01-02T03:05:00+01:00</time><name>Route start</name><extensions><profile>pedestrian</profile><trkpt_idx>0</trkpt_idx><speed>1.25</speed><heading>90</heading></extensions></rtept>
+    <rtept lat="49.4" lon="14.4"><name>Route end</name></rtept>
+  </rte>
+  <trk>
+    <name>Track A</name><desc>Track description</desc>
+    <trkseg>
+      <trkpt lat="49.5" lon="14.5"><ele>200</ele><time>2026-01-02T03:06:00Z</time><hdop>2</hdop><extensions><speed>2.5</speed><heading>180</heading><gpxtpx:TrackPointExtension><gpxtpx:hr>145</gpxtpx:hr><gpxtpx:cad>80</gpxtpx:cad><gpxtpx:atemp>22</gpxtpx:atemp><gpxtpx:power>250</gpxtpx:power></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="49.6" lon="14.6"><ele>201</ele><time>2026-01-02T03:06:01Z</time></trkpt>
+      <extensions><route><segment id="road-1" length="2" startTrkptIdx="0" turnType="T"/></route><types><type t="highway" v="residential"/></types></extensions>
+    </trkseg>
+    <trkseg><trkpt lat="49.7" lon="14.7"><name>Separate segment</name></trkpt></trkseg>
+  </trk>
+  <extensions>
+    <osmand:color>#00000080</osmand:color><osmand:width>medium</osmand:width><osmand:show_arrows>true</osmand:show_arrows><osmand:coloring_type>solid</osmand:coloring_type><osmand:color_palette>default</osmand:color_palette>
+    <osmand:points_groups><group name="castle" color="#FF0000" icon="historic_castle" background="circle"/></osmand:points_groups>
+    <osmand:area name="Extension area"><osmand:polygon><osmand:point lat="49.0" lon="14.0"/><osmand:point lat="49.0" lon="14.1"/><osmand:point lat="49.1" lon="14.1"/><osmand:point lat="49.1" lon="14.0"/></osmand:polygon></osmand:area>
+  </extensions>
+</gpx>

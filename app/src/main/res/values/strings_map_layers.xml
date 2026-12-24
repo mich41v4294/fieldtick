@@ -17,4 +17,23 @@
     <string name="ft_map_lidar_invalid_response">LIDAR provider returned an invalid tile.</string>
     <string name="ft_map_lidar_attribution_cz">LIDAR terrain © ČÚZK (CC BY 4.0)</string>
     <string name="ft_map_lidar_attribution_sk">LIDAR terrain © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
+    <string name="ft_map_satellite_layer">Satellite imagery</string>
+    <string name="ft_map_satellite_description">National orthophotos for Czechia and Slovakia plus global Sentinel-2 imagery. Online tiles; downloaded areas and cached tiles are used offline.</string>
+    <string name="ft_map_terrain_layer">Terrain relief</string>
+    <string name="ft_map_terrain_description">Global elevation hillshade from AWS Terrain Tiles. Online tiles; downloaded areas and cached tiles are used offline.</string>
+    <string name="ft_map_tourist_layer">Tourist map</string>
+    <string name="ft_map_tourist_description">OpenTopoMap trails, contours and points of interest. Online and ambient cache only; not included in offline-region downloads.</string>
+    <string name="ft_map_layer_loading">Loading %1$s tiles…</string>
+    <string name="ft_map_layer_ready">%1$s layer ready</string>
+    <string name="ft_map_layer_error">%1$s tiles could not be loaded. Check your connection and try again.</string>
+    <string name="ft_map_layer_unavailable">%1$s data is not available for this area.</string>
+    <string name="ft_map_layer_outside">No %1$s coverage in the visible area.</string>
+    <string name="ft_map_layer_network_error">%1$s provider could not be reached: %2$s</string>
+    <string name="ft_map_layer_http_error">%1$s provider returned an error: %2$s</string>
+    <string name="ft_map_layer_invalid_response">%1$s provider returned an invalid tile.</string>
+    <string name="ft_map_satellite_attribution_cz">Satellite imagery © ČÚZK – on-line (CC BY 4.0)</string>
+    <string name="ft_map_satellite_attribution_sk">Satellite imagery © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)</string>
+    <string name="ft_map_satellite_attribution_global">Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017; CC BY 4.0)</string>
+    <string name="ft_map_terrain_attribution">Relief: Mapzen Terrain Tiles (EU-DEM © Copernicus, SRTM © USGS)</string>
+    <string name="ft_map_tourist_attribution">Map data © OpenStreetMap contributors, SRTM | Map style © OpenTopoMap (CC BY-SA 3.0)</string>
 </resources>

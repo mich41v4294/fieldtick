@@ -62,6 +62,8 @@ import app.fieldtick.importer.DetectorConfigRegistry
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.model.AppSettings
 import app.fieldtick.map.LidarLayerController
+import app.fieldtick.map.MapLayerController
+import app.fieldtick.map.MapLayerKind
 
 /**
  * Process-wide singletons (a small service locator; no DI framework). Everything is lazy, so a process
@@ -188,6 +190,11 @@ open class AppGraph(private val app: FieldTickApp) {
 
     /** Optional national LIDAR overlay, shared by the Map tab and offline-region planner. */
     val lidarLayer = LidarLayerController()
+
+    /** Optional global raster layers, shared by the Map tab and offline-region planner. */
+    val satelliteLayer = MapLayerController(MapLayerKind.SATELLITE)
+    val terrainLayer = MapLayerController(MapLayerKind.TERRAIN)
+    val touristLayer = MapLayerController(MapLayerKind.TOURIST)
 
     /** Extensible registry for custom detector configuration plugins (`fieldtick.detector-config` v1). */
     val detectorConfigRegistry: DetectorConfigRegistry by lazy {

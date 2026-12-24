@@ -84,6 +84,11 @@ between a number and its unit. It does not check wording, so check new strings a
 | Finds / Map / Spectrum / Settings (tabs) | Nálezy / Mapa / Spektrum / Nastavení | Nálezy / Mapa / Spektrum / Nastavenia | |
 | heat map / heat grid | tepelná mapa / tepelná mřížka | tepelná mapa / tepelná mriežka | Not "teplotní" (that means temperature). |
 | offline maps / offline area | offline mapy / offline oblast | offline mapy / offline oblasť | |
+| satellite imagery | satelitní snímky | satelitné snímky | |
+| terrain relief / hillshade | stínovaný reliéf | tieňovaný reliéf | |
+| tourist map | turistická mapa | turistická mapa | |
+| layer loading / ready | načítání / připraveno | načítavanie / pripravené | |
+| layer unavailable / no data | není k dispozici / žádná data | nie je k dispozícii / žiadne dáta | |
 | share / shareable / private | sdílet / sdílitelné / soukromé | zdieľať / zdieľateľné / súkromné | |
 | blur (coordinates) | rozmazat | rozmazať | |
 

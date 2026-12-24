@@ -78,11 +78,17 @@ import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.ui.live.FindSavedDialog
+import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.LidarLayerController
 import app.fieldtick.map.LidarProvider
 import app.fieldtick.map.LidarSources
+import app.fieldtick.map.MapLayerController
+import app.fieldtick.map.MapLayerKind
+import app.fieldtick.map.MapLayerProvider
+import app.fieldtick.map.MapLayerProviders
+import app.fieldtick.map.MapLayerSelection
 import app.fieldtick.map.MapProxy
 import app.fieldtick.map.MapOrientation
 import app.fieldtick.map.MapViewport
@@ -103,6 +109,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.ui.MapOverlayPlugin
 import app.fieldtick.map.ui.LidarMapPlugin
+import app.fieldtick.map.ui.OptionalMapLayerPlugin
 import androidx.compose.runtime.CompositionLocalProvider
 import app.fieldtick.community.CommunityGraph
 import app.fieldtick.community.data.CommunityColors
@@ -154,6 +161,7 @@ class MapSurfaceParams(
     val onMapClick: (LatLon) -> Unit = {},
     val extraAttributions: List<Attribution> = emptyList(),
     val lidarEnabled: Boolean = false,
+    val layerSelection: MapLayerSelection = MapLayerSelection(),
 )
 
 /** The map renderer. Tests replace it (MapLibre needs a GL surface that Robolectric doesn't have). */
@@ -195,6 +203,7 @@ internal fun SurveyMapSurface(p: MapSurfaceParams, modifier: Modifier) {
         plugins = p.plugins,
         onMapClick = p.onMapClick,
         extraAttributions = p.extraAttributions,
+        layerSelection = p.layerSelection,
     )
 }
 
@@ -282,6 +291,9 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit) {
             onCommunityFocus = { at -> cvm.showNearAt(at, app.fieldtick.zhava.ZhavaSourceInfo.ID) },
             onMapClick = { if (community.selection != null) cvm.clearSelection() },
             lidarController = context.app.graph.lidarLayer,
+            satelliteController = context.app.graph.satelliteLayer,
+            terrainController = context.app.graph.terrainLayer,
+            touristController = context.app.graph.touristLayer,
         )
     }
     pending?.let { at ->
@@ -317,18 +329,46 @@ internal fun MapContent(
     initialLayers: MapLayers = MapLayers(),
     layersOpen: Boolean = false,
     lidarController: LidarLayerController? = null,
+    satelliteController: MapLayerController? = null,
+    terrainController: MapLayerController? = null,
+    touristController: MapLayerController? = null,
 ) {
     val lidar = remember(lidarController) { lidarController ?: LidarLayerController() }
+    val satellite = remember(satelliteController) { satelliteController ?: MapLayerController(MapLayerKind.SATELLITE) }
+    val terrain = remember(terrainController) { terrainController ?: MapLayerController(MapLayerKind.TERRAIN) }
+    val tourist = remember(touristController) { touristController ?: MapLayerController(MapLayerKind.TOURIST) }
     val controller = rememberSurveyMapController()
     var follow by rememberSaveable { mutableStateOf(true) }
     var orientation by rememberSaveable { mutableStateOf(MapOrientation.NORTH_UP) }
     var layers by rememberSaveable(stateSaver = MapLayersSaver) {
-        mutableStateOf(initialLayers.copy(lidar = initialLayers.lidar || lidar.state.value.enabled))
+        mutableStateOf(
+            initialLayers.copy(
+                lidar = initialLayers.lidar || lidar.state.value.enabled,
+                satellite = initialLayers.satellite || satellite.state.value.enabled,
+                terrain = initialLayers.terrain || terrain.state.value.enabled,
+                tourist = initialLayers.tourist || tourist.state.value.enabled,
+            ),
+        )
     }
     var showLayers by rememberSaveable { mutableStateOf(layersOpen) }
     val lidarState by lidar.state.collectAsStateWithLifecycle()
+    val satelliteState by satellite.state.collectAsStateWithLifecycle()
+    val terrainState by terrain.state.collectAsStateWithLifecycle()
+    val touristState by tourist.state.collectAsStateWithLifecycle()
     LaunchedEffect(lidar) { MapProxy.lidarController = lidar }
     LaunchedEffect(lidar, layers.lidar) { lidar.setEnabled(layers.lidar) }
+    LaunchedEffect(satellite, layers.satellite) {
+        MapProxy.setLayerController(MapLayerKind.SATELLITE, satellite)
+        satellite.setEnabled(layers.satellite)
+    }
+    LaunchedEffect(terrain, layers.terrain) {
+        MapProxy.setLayerController(MapLayerKind.TERRAIN, terrain)
+        terrain.setEnabled(layers.terrain)
+    }
+    LaunchedEffect(tourist, layers.tourist) {
+        MapProxy.setLayerController(MapLayerKind.TOURIST, tourist)
+        tourist.setEnabled(layers.tourist)
+    }
     // Anything a community layer opens (detail, near me, legend…) replaces the layers sheet.
     LaunchedEffect(community.selection != null, community.panel) {
         if (community.selection != null || community.panel != Panel.NONE) showLayers = false
@@ -389,8 +429,36 @@ internal fun MapContent(
     val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
     val communityPlugins = rememberCommunityMapPlugins(community, cColors, communityActions.onPointClick, communityActions.onStationClick)
     val lidarPlugin = remember(layers.lidar, lidar) { if (layers.lidar) LidarMapPlugin(lidar) else null }
-    val plugins = remember(communityPlugins, lidarPlugin) { communityPlugins + listOfNotNull(lidarPlugin) }
-    val attributions = community.attributions() + if (layers.lidar) LidarSources.ALL.map { provider ->
+    val optionalPlugins = remember(layers.satellite, layers.terrain, layers.tourist, satellite, terrain, tourist) {
+        val controllers = buildMap {
+            if (layers.satellite) put(MapLayerKind.SATELLITE, satellite)
+            if (layers.terrain) put(MapLayerKind.TERRAIN, terrain)
+            if (layers.tourist) put(MapLayerKind.TOURIST, tourist)
+        }
+        if (controllers.isEmpty()) emptyList() else listOf(OptionalMapLayerPlugin(controllers))
+    }
+    val plugins = remember(communityPlugins, lidarPlugin, optionalPlugins) {
+        communityPlugins + listOfNotNull(lidarPlugin) + optionalPlugins
+    }
+    val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
+        .filterNot { provider ->
+            state.baseMap == BaseMap.SATELLITE && provider in setOf(MapLayerProvider.SATELLITE_CZ, MapLayerProvider.SATELLITE_SK)
+        }
+        .map { provider ->
+            Attribution(
+                text = stringResource(
+                    when (provider) {
+                        MapLayerProvider.SATELLITE_CZ -> R.string.ft_map_satellite_attribution_cz
+                        MapLayerProvider.SATELLITE_SK -> R.string.ft_map_satellite_attribution_sk
+                        MapLayerProvider.SATELLITE_GLOBAL -> R.string.ft_map_satellite_attribution_global
+                        MapLayerProvider.TERRAIN_GLOBAL -> R.string.ft_map_terrain_attribution
+                        MapLayerProvider.TOURIST_GLOBAL -> R.string.ft_map_tourist_attribution
+                    },
+                ),
+                url = provider.attribution.url,
+            )
+        }
+    val lidarAttributions = if (layers.lidar) LidarSources.ALL.map { provider ->
         Attribution(
             text = stringResource(
                 when (provider) {
@@ -401,6 +469,7 @@ internal fun MapContent(
             url = provider.attribution.url,
         )
     } else emptyList()
+    val attributions = (community.attributions() + lidarAttributions + optionalAttributions).distinct()
     var showMapData by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().semantics { testTag = "map" }) {
         surface(
@@ -416,6 +485,9 @@ internal fun MapContent(
                 onDetectorClick = {},
                 onViewportChange = { viewport ->
                     lidar.onViewport(viewport)
+                    satellite.onViewport(viewport)
+                    terrain.onViewport(viewport)
+                    tourist.onViewport(viewport)
                     onViewport(viewport)
                 },
                 gloveMode = glove,
@@ -425,6 +497,7 @@ internal fun MapContent(
                 // Only the sources that are switched on are credited.
                 extraAttributions = attributions,
                 lidarEnabled = layers.lidar,
+                layerSelection = layers.toLayerSelection(),
             ),
             Modifier.fillMaxSize(),
         )
@@ -502,6 +575,9 @@ internal fun MapContent(
                         onClose = { showLayers = false },
                         maxHeight = sheetMax,
                         lidarState = lidarState,
+                        satelliteState = satelliteState,
+                        terrainState = terrainState,
+                        touristState = touristState,
                     )
                     community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null) ->
                         CommunitySheet(community, cColors, nowMs, communityActions, sheetMax)
@@ -746,6 +822,9 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val viewport by vm.viewport.collectAsStateWithLifecycle()
     val lidarState by context.app.graph.lidarLayer.state.collectAsStateWithLifecycle()
+    val satelliteState by context.app.graph.satelliteLayer.state.collectAsStateWithLifecycle()
+    val terrainState by context.app.graph.terrainLayer.state.collectAsStateWithLifecycle()
+    val touristState by context.app.graph.touristLayer.state.collectAsStateWithLifecycle()
     // The map engine is native; if it can't load (unsupported ABI, tests) say so instead of crashing.
     val manager = remember { runCatching { OfflineMapManager.get(context.applicationContext) }.getOrNull() }
     if (manager == null) {
@@ -764,5 +843,11 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
         onBack = onBack,
         onShowOnMap = onShowOnMap,
         lidarEnabled = lidarState.enabled,
+        layerSelection = MapLayerSelection(
+            lidar = lidarState.enabled,
+            satellite = satelliteState.enabled,
+            terrain = terrainState.enabled,
+            tourist = touristState.enabled,
+        ),
     )
 }

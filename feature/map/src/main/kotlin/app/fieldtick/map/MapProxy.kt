@@ -36,6 +36,7 @@ class MapProxy(
         data class OfmTile(val z: Int, val x: Int, val y: Int) : Route
         data class OfmSprite(val upstreamId: String, val spriteId: String?, val suffix: String) : Route
         data class LidarTile(val provider: LidarProvider, val z: Int, val x: Int, val y: Int) : Route
+        data class LayerTile(val provider: MapLayerProvider, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
     }
@@ -65,6 +66,7 @@ class MapProxy(
             is Route.Style -> serveStyle(req, r.styleId)
             is Route.OfmTile -> proceedOfmTile(chain, req, r)
             is Route.LidarTile -> proceedLidarTile(chain, req, r)
+            is Route.LayerTile -> proceedLayerTile(chain, req, r)
             is Route.OfmSprite -> {
                 val spriteBase = StyleComposer.spriteBase(upstreamStyle(r.upstreamId), r.spriteId)
                     ?.takeIf { it.startsWith("$OFM_UPSTREAM/") }
@@ -87,6 +89,22 @@ class MapProxy(
             throw e
         } catch (e: RuntimeException) {
             lidarController?.onTileError(provider, e.message.orEmpty())
+            throw e
+        }
+    }
+
+    /** Optional raster tile, reported to the same kind of state holder as LIDAR. */
+    private fun proceedLayerTile(chain: Interceptor.Chain, req: Request, route: Route.LayerTile): Response {
+        val provider = route.provider
+        return try {
+            val response = chain.proceed(req.rewrite(provider.upstreamUrl(route.z, route.x, route.y)))
+            layerController(provider.kind)?.onTileResponse(provider, response.code, response.header("Content-Type"))
+            response
+        } catch (e: IOException) {
+            layerController(provider.kind)?.onTileError(provider, e.message.orEmpty())
+            throw e
+        } catch (e: RuntimeException) {
+            layerController(provider.kind)?.onTileError(provider, e.message.orEmpty())
             throw e
         }
     }
@@ -121,15 +139,23 @@ class MapProxy(
     private fun Request.rewrite(url: String): Request = newBuilder().url(url).build()
 
     private fun serveStyle(req: Request, styleId: String): Response {
-        val lidar = req.url.queryParameter("lidar") == "1"
+        val selection = MapLayerSelection(
+            lidar = req.url.queryParameter("lidar") == "1",
+            satellite = req.url.queryParameter("satellite") == "1",
+            terrain = req.url.queryParameter("terrain") == "1",
+            tourist = req.url.queryParameter("tourist") == "1",
+        )
+        val offline = req.url.queryParameter("offline") == "1"
         val body = when (BaseMap.byStyleId(styleId)) {
             BaseMap.TOPO -> StyleComposer.composeOpenFreeMap(
-                upstreamStyle("liberty"), "liberty", BASE_URL, hillshade = true, name = "FieldTick Topo", lidar = lidar,
+                upstreamStyle("liberty"), "liberty", BASE_URL, hillshade = true, name = "FieldTick Topo",
+                layerSelection = selection, offline = offline,
             )
             BaseMap.STANDARD -> StyleComposer.composeOpenFreeMap(
-                upstreamStyle("bright"), "bright", BASE_URL, hillshade = false, name = "FieldTick Standard", lidar = lidar,
+                upstreamStyle("bright"), "bright", BASE_URL, hillshade = false, name = "FieldTick Standard",
+                layerSelection = selection, offline = offline,
             )
-            BaseMap.SATELLITE -> StyleComposer.composeSatellite(BASE_URL, lidar = lidar)
+            BaseMap.SATELLITE -> StyleComposer.composeSatellite(BASE_URL, layerSelection = selection, offline = offline)
             null -> return notFound(req, "unknown style")
         }
         return Response.Builder()
@@ -205,6 +231,35 @@ class MapProxy(
         @Volatile
         var lidarController: LidarLayerController? = null
 
+        /** Optional raster-layer controllers, cleared by their plugins on detach. */
+        @Volatile var satelliteController: MapLayerController? = null
+        @Volatile var terrainController: MapLayerController? = null
+        @Volatile var touristController: MapLayerController? = null
+
+        fun setLayerController(kind: MapLayerKind, controller: MapLayerController) {
+            when (kind) {
+                MapLayerKind.SATELLITE -> satelliteController = controller
+                MapLayerKind.TERRAIN -> terrainController = controller
+                MapLayerKind.TOURIST -> touristController = controller
+            }
+        }
+
+        fun clearLayerController(kind: MapLayerKind, controller: MapLayerController) {
+            val current = layerController(kind)
+            if (current !== controller) return
+            when (kind) {
+                MapLayerKind.SATELLITE -> satelliteController = null
+                MapLayerKind.TERRAIN -> terrainController = null
+                MapLayerKind.TOURIST -> touristController = null
+            }
+        }
+
+        private fun layerController(kind: MapLayerKind): MapLayerController? = when (kind) {
+            MapLayerKind.SATELLITE -> satelliteController
+            MapLayerKind.TERRAIN -> terrainController
+            MapLayerKind.TOURIST -> touristController
+        }
+
         const val METADATA_TTL_MS = 6L * 60 * 60 * 1000
         const val MIN_REFRESH_MS = 60_000L
 
@@ -216,7 +271,18 @@ class MapProxy(
         fun styleUrl(styleId: String): String = "$BASE_URL/style/$styleId.json"
 
         fun styleUrl(styleId: String, lidar: Boolean): String =
-            if (lidar) "${styleUrl(styleId)}?lidar=1" else styleUrl(styleId)
+            styleUrl(styleId, MapLayerSelection(lidar = lidar))
+
+        fun styleUrl(styleId: String, layers: MapLayerSelection, offline: Boolean = false): String {
+            val query = buildList {
+                if (layers.lidar) add("lidar=1")
+                if (layers.satellite) add("satellite=1")
+                if (layers.terrain) add("terrain=1")
+                if (layers.tourist) add("tourist=1")
+                if (offline) add("offline=1")
+            }.joinToString("&")
+            return if (query.isEmpty()) styleUrl(styleId) else "${styleUrl(styleId)}?$query"
+        }
 
         /** Pure routing of a virtual path (no I/O). */
         fun route(encodedPath: String): Route {
@@ -258,6 +324,16 @@ class MapProxy(
                         if (OFM_PASSTHROUGH.any { rest.startsWith(it) } && ".." !in rest) Route.Upstream("$OFM_UPSTREAM/$rest")
                         else Route.NotFound("ofm")
                     }
+                }
+                "layers" -> {
+                    val providerPath = seg.take(3).joinToString("/")
+                    val provider = MapLayerProviders.ALL.firstOrNull { it.virtualPath == providerPath }
+                    if (provider == null) Route.NotFound("layers")
+                    else zxy(3, ".${provider.extension}")?.let { (z, x, y) ->
+                        if (z in provider.minZoom..provider.maxZoom &&
+                            GeoMath.tileBounds(z, x, y).intersects(provider.coverage)
+                        ) Route.LayerTile(provider, z, x, y) else Route.NotFound("outside layer coverage")
+                    } ?: Route.NotFound("layers")
                 }
                 "lidar" -> {
                     val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }

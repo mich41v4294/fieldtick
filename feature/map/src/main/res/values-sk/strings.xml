@@ -93,4 +93,5 @@
     <string name="offline_block_tiles">Na jedno stiahnutie príliš veľké: %1$s dlaždíc %2$s (limit %3$s). Priblížte mapu, znížte najväčšie priblíženie alebo stiahnite niekoľko menších oblastí.</string>
     <string name="offline_block_bytes">Na jedno stiahnutie príliš veľké: asi %1$s z %2$s (limit %3$s). Priblížte mapu alebo znížte najväčšie priblíženie.</string>
     <string name="offline_lidar_note">Keď je LIDAR zapnutý, do tejto oblasti sa sťahujú aj dlaždice národného tieňovaného reliéfu. Predtým vyrovnané dlaždice zostávajú dostupné offline.</string>
+    <string name="offline_tourist_note">Turistické dlaždice sú iba online a vo vyrovnávacej pamäti. Verejná dlaždicová služba OpenTopoMap neumožňuje predstiahnutie offline oblastí.</string>
 </resources>

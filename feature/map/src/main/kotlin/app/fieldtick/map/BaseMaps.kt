@@ -45,6 +45,12 @@ enum class TileProvider(
 
     /** No stated limit; self-imposed courtesy cap. */
     GKU_SK("GKÚ Bratislava", 3_000, null, 20_000),
+
+    /** CC BY 4.0 2016 mosaic; no numeric limit is published, so use a courtesy cap. */
+    EOX_SENTINEL2("EOX Sentinel-2 cloudless", 3_000, null, 45_000),
+
+    /** Public tile service: interactive use and ambient cache, not offline-region prefetching. */
+    OPEN_TOPO_MAP("OpenTopoMap", null, null, 35_000),
 }
 
 enum class TileSourceType { VECTOR, RASTER, RASTER_DEM }
@@ -60,6 +66,8 @@ data class TileSourceSpec(
     val maxZoom: Int,
     /** Data coverage; tiles outside are never requested (the proxy answers 404 locally). */
     val coverage: GeoBounds? = null,
+    /** False for public services whose terms prohibit offline-region prefetching. */
+    val offlineAllowed: Boolean = true,
 )
 
 data class Attribution(val text: String, val url: String)
@@ -130,6 +138,10 @@ enum class BaseMap(
 
     /** Style variant with the optional national LIDAR overlay included for offline downloads. */
     fun styleUrl(lidar: Boolean): String = MapProxy.styleUrl(styleId, lidar)
+
+    /** Style variant with the selected optional layers; offline styles omit online-only providers. */
+    fun styleUrl(layers: MapLayerSelection, offline: Boolean = false): String =
+        MapProxy.styleUrl(styleId, layers, offline)
 
     companion object {
         fun forStyle(style: MapStyle): BaseMap = entries.first { it.mapStyle == style }

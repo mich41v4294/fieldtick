@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,11 @@ import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.map.LidarLayerReason
 import app.fieldtick.map.LidarLayerState
 import app.fieldtick.map.LidarLayerStatus
+import app.fieldtick.map.MapLayerKind
+import app.fieldtick.map.MapLayerReason
+import app.fieldtick.map.MapLayerSelection
+import app.fieldtick.map.MapLayerState
+import app.fieldtick.map.MapLayerStatus
 import app.fieldtick.community.CommunityGraph
 import app.fieldtick.community.ui.CommunityActions
 import app.fieldtick.community.ui.CommunityLayerSection
@@ -62,11 +68,36 @@ import app.fieldtick.community.R as CR
 
 /** Which overlays the Map tab draws (community layer switches live in their own persisted prefs). */
 @Immutable
-data class MapLayers(val track: Boolean = true, val heat: Boolean = true, val finds: Boolean = true, val lidar: Boolean = false)
+data class MapLayers(
+    val track: Boolean = true,
+    val heat: Boolean = true,
+    val finds: Boolean = true,
+    val lidar: Boolean = false,
+    val satellite: Boolean = false,
+    val terrain: Boolean = false,
+    val tourist: Boolean = false,
+) {
+    fun toLayerSelection() = MapLayerSelection(
+        lidar = lidar,
+        satellite = satellite,
+        terrain = terrain,
+        tourist = tourist,
+    )
+}
 
 internal val MapLayersSaver = androidx.compose.runtime.saveable.listSaver<MapLayers, Boolean>(
-    save = { listOf(it.track, it.heat, it.finds, it.lidar) },
-    restore = { MapLayers(it[0], it[1], it[2], it.getOrNull(3) ?: false) },
+    save = { listOf(it.track, it.heat, it.finds, it.lidar, it.satellite, it.terrain, it.tourist) },
+    restore = {
+        MapLayers(
+            track = it[0],
+            heat = it[1],
+            finds = it[2],
+            lidar = it.getOrNull(3) ?: false,
+            satellite = it.getOrNull(4) ?: false,
+            terrain = it.getOrNull(5) ?: false,
+            tourist = it.getOrNull(6) ?: false,
+        )
+    },
 )
 
 /** Activity-scoped community layers state (survives tab switches like the map itself). */
@@ -94,6 +125,9 @@ internal fun MapLayersSheet(
     onClose: () -> Unit,
     maxHeight: Dp,
     lidarState: LidarLayerState = LidarLayerState(),
+    satelliteState: MapLayerState = MapLayerState(),
+    terrainState: MapLayerState = MapLayerState(),
+    touristState: MapLayerState = MapLayerState(),
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = maxHeight),
@@ -118,6 +152,30 @@ internal fun MapLayersSheet(
                 }
             }
             LayerSwitch(Icons.Rounded.Layers, stringResource(R.string.ft_map_lidar_layer), lidarSubtitle, layers.lidar) { onLayers(layers.copy(lidar = it)) }
+            val satelliteSubtitle = buildString {
+                append(stringResource(R.string.ft_map_satellite_description))
+                if (layers.satellite) {
+                    append('\n')
+                    append(mapLayerStatusText(MapLayerKind.SATELLITE, satelliteState))
+                }
+            }
+            LayerSwitch(Icons.Rounded.Layers, stringResource(R.string.ft_map_satellite_layer), satelliteSubtitle, layers.satellite) { onLayers(layers.copy(satellite = it)) }
+            val terrainSubtitle = buildString {
+                append(stringResource(R.string.ft_map_terrain_description))
+                if (layers.terrain) {
+                    append('\n')
+                    append(mapLayerStatusText(MapLayerKind.TERRAIN, terrainState))
+                }
+            }
+            LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_terrain_layer), terrainSubtitle, layers.terrain) { onLayers(layers.copy(terrain = it)) }
+            val touristSubtitle = buildString {
+                append(stringResource(R.string.ft_map_tourist_description))
+                if (layers.tourist) {
+                    append('\n')
+                    append(mapLayerStatusText(MapLayerKind.TOURIST, touristState))
+                }
+            }
+            LayerSwitch(Icons.Rounded.TravelExplore, stringResource(R.string.ft_map_tourist_layer), touristSubtitle, layers.tourist) { onLayers(layers.copy(tourist = it)) }
             for (l in community.layers.asReversed()) {
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
                 CommunityLayerSection(l, communityActions, onLegend = { onClose(); communityActions.onPanel(Panel.LEGEND) })
@@ -137,6 +195,28 @@ private fun lidarStatusText(state: LidarLayerState): String = when {
     state.reason == LidarLayerReason.INVALID_RESPONSE -> stringResource(R.string.ft_map_lidar_invalid_response)
     state.status == LidarLayerStatus.ERROR -> stringResource(R.string.ft_map_lidar_error)
     else -> stringResource(R.string.ft_map_lidar_unavailable)
+}
+
+@Composable
+private fun mapLayerStatusText(kind: MapLayerKind, state: MapLayerState): String {
+    val name = stringResource(
+        when (kind) {
+            MapLayerKind.SATELLITE -> R.string.ft_map_satellite_layer
+            MapLayerKind.TERRAIN -> R.string.ft_map_terrain_layer
+            MapLayerKind.TOURIST -> R.string.ft_map_tourist_layer
+        },
+    )
+    return when {
+        state.status == MapLayerStatus.READY -> stringResource(R.string.ft_map_layer_ready, name)
+        state.status == MapLayerStatus.LOADING -> stringResource(R.string.ft_map_layer_loading, name)
+        state.reason == MapLayerReason.OUTSIDE_COVERAGE -> stringResource(R.string.ft_map_layer_outside, name)
+        state.reason == MapLayerReason.NO_DATA -> stringResource(R.string.ft_map_layer_unavailable, name)
+        state.reason == MapLayerReason.NETWORK -> stringResource(R.string.ft_map_layer_network_error, name, state.detail.orEmpty())
+        state.reason == MapLayerReason.HTTP -> stringResource(R.string.ft_map_layer_http_error, name, state.detail.orEmpty())
+        state.reason == MapLayerReason.INVALID_RESPONSE -> stringResource(R.string.ft_map_layer_invalid_response, name)
+        state.status == MapLayerStatus.ERROR -> stringResource(R.string.ft_map_layer_error, name)
+        else -> stringResource(R.string.ft_map_layer_unavailable, name)
+    }
 }
 
 @Composable

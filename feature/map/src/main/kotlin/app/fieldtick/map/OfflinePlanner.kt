@@ -15,7 +15,11 @@ data class OfflineRequest(
     val maxZoom: Int,
     /** Include the optional national LIDAR raster sources in this region. */
     val lidarEnabled: Boolean = false,
-)
+    /** Optional satellite, terrain and tourist sources; [lidarEnabled] remains backward compatible. */
+    val layers: MapLayerSelection = MapLayerSelection(),
+) {
+    val effectiveLayers: MapLayerSelection get() = layers.copy(lidar = layers.lidar || lidarEnabled)
+}
 
 data class ProviderEstimate(val provider: TileProvider, val tiles: Long, val bytes: Long)
 
@@ -72,7 +76,14 @@ object OfflinePlanner {
     fun estimate(req: OfflineRequest): OfflineEstimate {
         val per = LinkedHashMap<TileProvider, LongArray>()
         if (req.bounds.isValid && req.minZoom in 0..req.maxZoom) {
-            val sources = req.baseMap.sources + if (req.lidarEnabled) LidarSources.ALL.map { it.tileSourceSpec() } else emptyList()
+            val selection = req.effectiveLayers
+            val optional = MapLayerProviders.enabled(selection).map { it.tileSourceSpec() }
+            val lidar = if (selection.lidar) LidarSources.ALL.map { it.tileSourceSpec() } else emptyList()
+            // A source can be shared by a base style and an overlay (notably CZ/SK aerial and
+            // the AWS DEM). Count it once, and never prefetch an online-only provider.
+            val sources = (req.baseMap.sources + optional + lidar)
+                .distinctBy { it.id }
+                .filter { it.offlineAllowed }
             for (src in sources) {
                 val area = src.coverage?.let { req.bounds.intersect(it) } ?: req.bounds
                 if (src.coverage != null && !req.bounds.intersects(src.coverage)) continue
@@ -132,10 +143,16 @@ object OfflinePlanner {
      * Largest max-zoom (≤ [BaseMap.maxUsefulZoom]) for which [bounds] fits in one download, or null
      * if even [minZoom] does not fit. Used to pre-fill the zoom slider.
      */
-    fun suggestMaxZoom(baseMap: BaseMap, bounds: GeoBounds, minZoom: Int, lidarEnabled: Boolean = false): Int? {
+    fun suggestMaxZoom(
+        baseMap: BaseMap,
+        bounds: GeoBounds,
+        minZoom: Int,
+        lidarEnabled: Boolean = false,
+        layers: MapLayerSelection = MapLayerSelection(),
+    ): Int? {
         var best: Int? = null
         for (z in minZoom..baseMap.maxUsefulZoom) {
-            val e = estimate(OfflineRequest("", baseMap, bounds, minZoom, z, lidarEnabled))
+            val e = estimate(OfflineRequest("", baseMap, bounds, minZoom, z, lidarEnabled, layers))
             if (e.allowed) best = z else if (best != null) break
         }
         return best

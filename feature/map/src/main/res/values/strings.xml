@@ -101,4 +101,5 @@
     <string name="offline_block_tiles">Too large for one download: %1$s %2$s tiles (limit %3$s). Zoom in, lower the maximum zoom, or download several smaller areas.</string>
     <string name="offline_block_bytes">Too large for one download: about %1$s from %2$s (limit %3$s). Zoom in or lower the maximum zoom.</string>
     <string name="offline_lidar_note">With LIDAR enabled, this area also downloads the national hillshade tiles. Previously cached tiles remain available offline.</string>
+    <string name="offline_tourist_note">Tourist tiles are online and ambient-cache only. OpenTopoMap\'s public tile service does not allow offline-region prefetching.</string>
 </resources>

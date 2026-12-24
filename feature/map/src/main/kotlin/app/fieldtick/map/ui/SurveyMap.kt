@@ -42,6 +42,7 @@ import app.fieldtick.map.GeoMath
 import app.fieldtick.map.HeatCell
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapFind
+import app.fieldtick.map.MapLayerSelection
 import app.fieldtick.map.MapOrientation
 import app.fieldtick.map.MapPosition
 import app.fieldtick.map.MapTrackPoint
@@ -111,7 +112,9 @@ fun SurveyMap(
     onMapClick: (LatLon) -> Unit = {},
     extraAttributions: List<Attribution> = emptyList(),
     nightMode: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.4f,
+    layerSelection: MapLayerSelection = MapLayerSelection(),
 ) {
+    val selection = layerSelection.copy(lidar = layerSelection.lidar || lidarEnabled)
     Box(modifier) {
         if (LocalInspectionMode.current) {
             SchematicMap(
@@ -123,7 +126,7 @@ fun SurveyMap(
                 baseMap, track, heatCells, finds, position, selectedFindId, detectorLastKnown, navigationTarget, colorScale,
                 showTrack, showHeat, followPosition, onFollowPositionChange, orientation, onLongPress, onFindClick,
                 onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom,
-                plugins, onMapClick, nightMode, lidarEnabled,
+                plugins, onMapClick, nightMode, selection,
             )
         }
         val band = attributionBand(gloveMode)
@@ -193,7 +196,7 @@ private fun MapLibreSurface(
     plugins: List<MapOverlayPlugin>,
     onEmptyClick: (LatLon) -> Unit,
     nightMode: Boolean,
-    lidarEnabled: Boolean,
+    layerSelection: MapLayerSelection,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -302,7 +305,7 @@ private fun MapLibreSurface(
 
     // Base style (and re-style on change). Overlays are re-installed with their last payloads.
     // The key includes the night flag: switching theme reloads the style, then re-applies the treatment.
-    val styleKey = baseMap.styleUrl(lidarEnabled) + if (nightMode) "#night" else ""
+    val styleKey = baseMap.styleUrl(layerSelection) + if (nightMode) "#night" else ""
     LaunchedEffect(mapReady, styleKey) {
         val map = mapReady ?: return@LaunchedEffect
         if (holder.styleUrl == styleKey) return@LaunchedEffect
@@ -311,7 +314,7 @@ private fun MapLibreSurface(
         holder.installedPlugins.forEach { it.detach() }
         holder.installedPlugins.clear()
         holder.style = null
-        map.setStyle(Style.Builder().fromUri(baseMap.styleUrl(lidarEnabled))) { style ->
+        map.setStyle(Style.Builder().fromUri(baseMap.styleUrl(layerSelection))) { style ->
             if (holder.map == null || holder.styleUrl != styleKey) return@setStyle
             if (nightMode) runCatching { MapNight.apply(style, satellite = baseMap == BaseMap.SATELLITE) }
             holder.overlays.install(style, density)

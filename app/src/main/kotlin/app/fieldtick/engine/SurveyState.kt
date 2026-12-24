@@ -101,6 +101,8 @@ data class LinkInfo(
      * link watchdog): it must not be presented as a live value.
      */
     val readingStale: Boolean = false,
+    /** Active transport family (BLE / USB / SPP / LAN / Audio / SIM). */
+    val transport: app.fieldtick.model.TransportKind? = null,
 )
 
 data class DeviceInfo(

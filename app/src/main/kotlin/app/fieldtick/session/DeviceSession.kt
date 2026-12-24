@@ -34,6 +34,7 @@ import app.fieldtick.engine.SystemSurveyClock
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
+import app.fieldtick.model.TransportKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,17 @@ sealed interface Target {
     /** A real detector over Bluetooth LE. Missing driver ids (targets remembered before the driver layer) mean RadiaCode. */
     data class Ble(val address: String, val name: String, override val driverId: String = DEFAULT_DRIVER) : Target
 
+    /** Pulse counting or sound-card MCA from the phone's audio input (WP-G). */
+    data class Audio(
+        val inputId: Int,
+        val inputKey: String,
+        val inputName: String,
+        val configId: String? = null,
+        val label: String = "",
+    ) : Target {
+        override val driverId: String get() = AUDIO_DRIVER
+    }
+
     /** The built-in simulated RadiaCode (demo mode). */
     data object Simulator : Target {
         override val driverId: String get() = SIMULATOR_DRIVER
@@ -76,6 +88,7 @@ sealed interface Target {
 
     companion object {
         const val DEFAULT_DRIVER = "radiacode"
+        const val AUDIO_DRIVER = "audio-input"
         const val SIMULATOR_DRIVER = "simulator"
 
         /** The simulator target for a simulator driver id. */
@@ -84,7 +97,7 @@ sealed interface Target {
 }
 
 /** True for any simulated target. */
-val Target.isSimulated: Boolean get() = this !is Target.Ble
+val Target.isSimulated: Boolean get() = this is Target.Simulator || this is Target.DriverSimulator
 
 /** Link + device telemetry of the current connection target. Readings flow through [DeviceUpdate]s. */
 data class SessionState(
@@ -120,12 +133,14 @@ data class SessionState(
     val problem: LinkProblem? = null,
     /** The user turned the detector off from the app: the session ended on purpose and won't reconnect. */
     val poweredOff: Boolean = false,
+    /** Active transport family (BLE / USB / SPP / LAN / Audio / SIM). */
+    val transport: TransportKind? = null,
 ) {
     val identity: DetectorIdentity? get() = handshake?.identity
 }
 
 /** High-level transport family for reconnect policies and UI status. */
-enum class LinkKind { BLE, USB, SPP, LAN, AUDIO, SIMULATOR }
+typealias LinkKind = TransportKind
 
 /**
  * Per-link reconnect policy used by [DeviceSession]:
@@ -254,6 +269,8 @@ class DeviceSession(
      * IO dispatcher: `getExternalFilesDir` does disk I/O, and the session may be built on the main thread.
      */
     captureDir: () -> File? = { File(context.getExternalFilesDir(null) ?: context.filesDir, "captures") },
+    /** Factory for [Target.Audio] transports (WP-G audio input); null = audio sessions unavailable. */
+    private val audioTransportFactory: (suspend (Target.Audio) -> DetectorTransport)? = null,
 ) {
 
     private val captureDir: File? by lazy(captureDir)
@@ -505,11 +522,20 @@ class DeviceSession(
         withTimeoutOrNull(ms) { wake.receive() }
     }
 
-    private fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): Pair<DetectorTransport, GattTransport?> =
+    private suspend fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): Pair<DetectorTransport, GattTransport?> =
         when (target) {
             is Target.Simulator, is Target.DriverSimulator -> {
                 val sim = driver as? SimulatedDetectorDriver ?: throw DetectorStateException("${driver.id} has no simulator")
                 (simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope)) to null
+            }
+            is Target.Audio -> {
+                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    throw DetectorStateException("Microphone permission missing")
+                }
+                val factory = audioTransportFactory
+                    ?: throw DetectorStateException("Audio input transport is not configured")
+                log("starting audio input ${target.inputName} (${target.inputKey}), attempt $attempt")
+                factory(target) to null
             }
             is Target.Ble -> {
                 if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -588,6 +614,8 @@ class DeviceSession(
                 gatt = g
                 activeLink = rawTransport.link
                 activePolicy = reconnectPolicyFor(target, activeLink)
+                val activeTransportKind = if (target.isSimulated) TransportKind.SIMULATOR else linkKindOf(activeLink)
+                updateIf(gen) { it.copy(transport = activeTransportKind) }
                 val transport = ObservingTransport(rawTransport) { ev ->
                     when (ev) {
                         is TransportEvent.PermissionLost,
@@ -662,6 +690,8 @@ class DeviceSession(
                         is TransportEvent.Detached -> LinkProblem.Detached(ev.reason)
                         else -> when {
                             e is MtuTooSmallException -> LinkProblem.MtuTooSmall(e.profileName, e.required, e.actual)
+                            target is Target.Audio && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                                LinkProblem.PermissionDenied(LinkKind.AUDIO, e.message ?: "Microphone permission required")
                             activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable -> LinkProblem.NetworkUnavailable
                             else -> null
                         }

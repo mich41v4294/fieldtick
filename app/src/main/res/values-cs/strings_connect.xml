@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Transport tabs -->
+    <string name="ft_connect_tab_bluetooth">Bluetooth</string>
+    <string name="ft_connect_tab_usb">USB</string>
+    <string name="ft_connect_tab_network">Síť</string>
+    <string name="ft_connect_tab_audio">Zvuk</string>
+    <string name="ft_connect_tab_simulator">Simulátor</string>
+
+    <!-- LinkProblem banners -->
+    <string name="ft_connect_problem_title_mtu">Pakety Bluetooth jsou příliš malé</string>
+    <string name="ft_connect_problem_title_permission">Je vyžadováno oprávnění</string>
+    <string name="ft_connect_problem_title_unlock">Telefon je zamčený</string>
+    <string name="ft_connect_problem_title_detached">Detektor odpojen</string>
+    <string name="ft_connect_problem_title_network">Síť není dostupná</string>
+    <string name="ft_connect_problem_permission">Přístup pro %1$s byl odepřen (%2$s). Pro obnovení spojení povolte oprávnění.</string>
+    <string name="ft_connect_problem_unlock">Odemkněte telefon pro obnovení USB. GrapheneOS blokuje nová USB připojení, když je obrazovka zamčená.</string>
+    <string name="ft_connect_problem_detached">USB detektor byl odpojen. Pro pokračování zapojte kabel znovu.</string>
+    <string name="ft_connect_problem_network">Žádné připojení k Wi-Fi nebo místní síti. FieldTick se připojí, jakmile se síť vrátí.</string>
+    <string name="ft_connect_problem_retry">Zkusit znovu</string>
+
+    <!-- Bluetooth tab: Classic SPP -->
+    <string name="ft_connect_bt_ble_header">Bluetooth LE</string>
+    <string name="ft_connect_bt_spp_header">Klasický Bluetooth (SPP)</string>
+    <string name="ft_connect_bt_spp_empty">Žádné spárované sériové detektory přes klasický Bluetooth. Moduly HC-05/06 nebo ESP32 spárujte nejdřív v nastavení Bluetooth (obvyklý PIN 1234 nebo 0000).</string>
+    <string name="ft_connect_bt_spp_note">Přenos přes klasické SPP přibude v další aktualizaci. Spárovaná zařízení se už zde vypisují.</string>
+    <string name="ft_connect_bt_spp_bonded">Spárováno</string>
+    <string name="ft_connect_bt_settings">Nastavení Bluetooth</string>
+
+    <!-- USB tab -->
+    <string name="ft_connect_usb_header">Připojená USB zařízení</string>
+    <string name="ft_connect_usb_empty">Žádný USB detektor není připojen. Zapojte detektor pomocí kabelu nebo adaptéru USB-C OTG.</string>
+    <string name="ft_connect_usb_locked_title">Odemkněte telefon pro připojení USB</string>
+    <string name="ft_connect_usb_locked_body">Zabezpečení blokuje nová USB připojení při zamčeném telefonu. Odemkněte telefon a případně kabel znovu zapojte.</string>
+    <string name="ft_connect_usb_battery_title">Spotřeba baterie telefonu</string>
+    <string name="ft_connect_usb_battery_body">Telefon napájí USB port. Detektory s baterií se z telefonu dobíjejí; pro delší vycházky použijte napájený rozbočovač nebo Y-kabel.</string>
+    <string name="ft_connect_usb_permission_hint">Oprávnění pro USB se vyžádá až po klepnutí na zařízení.</string>
+    <string name="ft_connect_usb_generic_badge">Obecný čip</string>
+    <string name="ft_connect_usb_disambig_title">Který detektor je připojen?</string>
+    <string name="ft_connect_usb_disambig_body">Tento USB sériový čip (%1$s) používá mnoho zařízení. Vyberte protokol:</string>
+    <string name="ft_connect_usb_cancel">Zrušit</string>
+    <string name="ft_connect_usb_pending">Ovladače USB detektorů přibudou v další aktualizaci. Seznam zařízení a volba typu jsou připraveny.</string>
+
+    <!-- Network tab -->
+    <string name="ft_connect_net_header">Detektory v místní síti</string>
+    <string name="ft_connect_net_perm_title">Povolte místní síť</string>
+    <string name="ft_connect_net_perm_body">Android 17 vyžaduje oprávnění pro místní síť k přístupu k detektorům přes Wi-Fi, hotspot nebo Ethernet. FieldTick se ptá až při otevření této karty.</string>
+    <string name="ft_connect_net_picker">Vybrat v systémovém výběru</string>
+    <string name="ft_connect_net_picker_note">Systémový výběr nevyžaduje oprávnění pro místní síť.</string>
+    <string name="ft_connect_net_empty">Žádné síťové detektory nenalezeny. Zkontrolujte, že telefon a detektor jsou na stejné Wi-Fi nebo hotspotu.</string>
+    <string name="ft_connect_net_manual_header">Ruční adresa</string>
+    <string name="ft_connect_net_host">IP adresa nebo název hostitele</string>
+    <string name="ft_connect_net_port">Port</string>
+    <string name="ft_connect_net_protocol">Protokol</string>
+    <string name="ft_connect_net_invalid">Zadejte platného hostitele a port (1–65535).</string>
+    <string name="ft_connect_net_connect">Připojit</string>
+    <string name="ft_connect_net_pending">Ovladače síťových detektorů přibudou v další aktualizaci.</string>
+
+    <!-- Audio tab -->
+    <string name="ft_connect_audio_header">Zvukové vstupy</string>
+    <string name="ft_connect_audio_perm_title">Povolte přístup k mikrofonu</string>
+    <string name="ft_connect_audio_perm_body">FieldTick čte zvuk pouze při počítání impulzů z kabelu nebo cvakání reproduktoru. Nic se nenahrává ani nikam neodesílá.</string>
+    <string name="ft_connect_audio_empty">Žádný zvukový vstup nenalezen. Telefony bez jacku potřebují USB-C adaptér se vstupem pro mikrofon (4pólový TRRS).</string>
+    <string name="ft_connect_audio_external">Externí vstup</string>
+    <string name="ft_connect_audio_builtin">Vestavěný mikrofon</string>
+    <string name="ft_connect_audio_configure">Nastavit zvukový vstup</string>
+    <string name="ft_connect_audio_start">Spustit počítání</string>
+    <string name="ft_connect_audio_config_summary">Uložené nastavení: %1$s · %2$s</string>
+    <string name="ft_connect_audio_fgs_note">Počítání ze zvuku se spouští jen na popředí a automaticky se zastaví při odebrání oprávnění k mikrofonu.</string>
+
+    <!-- Simulator tab -->
+    <string name="ft_connect_sim_header">Simulátory</string>
+    <string name="ft_connect_sim_disabled">Režim simulátoru je vypnutý. Zapněte ho v Nastavení › Vývojář pro testování s vymyšlenými hodnotami.</string>
+
+    <!-- Unavailable notice -->
+    <string name="ft_connect_transport_unavailable">Tento přenos v tomto sestavení ještě není aktivní.</string>
+</resources>

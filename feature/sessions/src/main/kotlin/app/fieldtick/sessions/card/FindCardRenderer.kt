@@ -219,17 +219,46 @@ private class FindCardPainter(
 
         var y = h - stripe - pad * 0.85f // baseline cursor moving up
 
-        // Meta lines (bottom-up: place, date, device, observer).
+        // Meta lines (bottom-up: place, date, device (+ transport badge), observer).
         val meta = text(32 * u, regular, withAlpha(Color.WHITE, 205))
+        val badgeLabel = card.transport?.trim()?.takeIf { it.isNotEmpty() }
+        val deviceText = card.device?.takeIf { it.isNotBlank() }
         val metaLines = listOfNotNull(
-            style.observerLine?.takeIf { it.isNotBlank() },
-            card.device?.takeIf { it.isNotBlank() },
-            card.date.takeIf { it.isNotBlank() },
-            card.place?.takeIf { it.isNotBlank() },
+            style.observerLine?.takeIf { it.isNotBlank() }?.let { it to false },
+            if (deviceText != null || badgeLabel != null) (deviceText.orEmpty() to (badgeLabel != null)) else null,
+            card.date.takeIf { it.isNotBlank() }?.let { it to false },
+            card.place?.takeIf { it.isNotBlank() }?.let { it to false },
         )
         val lineH = 46 * u
-        for (line in metaLines.asReversed()) {
-            c.drawText(ellipsize(line, meta, maxW), pad, y, meta)
+        for ((line, hasBadge) in metaLines.asReversed()) {
+            if (hasBadge && badgeLabel != null) {
+                val badgeTp = text(24 * u, bold, Color.WHITE).apply { letterSpacing = 0.05f }
+                val bw = badgeTp.measureText(badgeLabel) + 28 * u
+                val bh = 36 * u
+                val gap = if (line.isNotEmpty()) 16 * u else 0f
+                val maxDeviceW = (maxW - bw - gap).coerceAtLeast(0f)
+                val dx = pad
+                val textW = if (line.isNotEmpty() && maxDeviceW > 0f) {
+                    val drawn = ellipsize(line, meta, maxDeviceW)
+                    c.drawText(drawn, dx, y, meta)
+                    meta.measureText(drawn)
+                } else 0f
+                val bx = dx + textW + if (textW > 0f) 16 * u else 0f
+                val cy = y - meta.textSize * 0.34f
+                val badgeRect = RectF(bx, cy - bh / 2, bx + bw, cy + bh / 2)
+                c.drawRoundRect(badgeRect, bh / 2, bh / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.WHITE, 46) })
+                c.drawRoundRect(
+                    badgeRect, bh / 2, bh / 2,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        this.style = Paint.Style.STROKE
+                        strokeWidth = 1.5f * u
+                        color = withAlpha(Color.WHITE, 120)
+                    },
+                )
+                c.drawText(badgeLabel, bx + 14 * u, baselineCentered(badgeTp, badgeRect.centerY()), badgeTp)
+            } else {
+                c.drawText(ellipsize(line, meta, maxW), pad, y, meta)
+            }
             y -= lineH
         }
         y += lineH - meta.textSize - 24 * u

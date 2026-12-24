@@ -117,6 +117,7 @@ object LiveMapping {
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,
                 lastDataWallMs = readingUi?.wallMs,
+                transport = s.link.transport,
             ),
             reading = readingUi,
             level = if (running) s.alarms.level else AlarmLevel.NONE,
@@ -199,6 +200,7 @@ object LiveMapping {
         return when {
             d != null && d.serial.isNotBlank() -> if (d.serial.startsWith(d.model)) d.serial else "${d.model} · ${d.serial}"
             s.target is Target.Ble -> (s.target as Target.Ble).name
+            s.target is Target.Audio -> (s.target as Target.Audio).label.ifBlank { (s.target as Target.Audio).inputName }
             s.target?.isSimulated == true -> strings.simulatorName()
             else -> null
         }

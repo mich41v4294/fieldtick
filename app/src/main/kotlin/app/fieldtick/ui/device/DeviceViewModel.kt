@@ -59,6 +59,7 @@ import app.fieldtick.ui.connect.DetectorMemory
 import app.fieldtick.ui.connect.DisplayMemory
 import app.fieldtick.ui.connect.ScanController
 import app.fieldtick.ui.connect.TextResolver
+import app.fieldtick.ui.connect.linkProblemText
 import app.fieldtick.ui.connect.scanErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -150,6 +151,11 @@ internal fun mapDeviceUiState(
             firmware = unknown,
             address = target.address,
         )
+        target is Target.Audio -> DetectorIdentityUi(
+            model = target.label.ifBlank { target.inputName },
+            serial = target.inputKey,
+            firmware = unknown,
+        )
         else -> text.get(R.string.ft_setup_dev_simulator_name).let { DetectorIdentityUi(model = it, serial = it, firmware = unknown) }
     }
     val regs = device?.alarmRegisters
@@ -182,7 +188,7 @@ internal fun mapDeviceUiState(
         language = st?.language,
         vendorValues = st?.vendorValues.orEmpty().mapKeys { (k, _) -> k.removePrefix(SettingKeys.VENDOR_PREFIX) },
     )
-    val problem = (s.link.problem as? LinkProblem.MtuTooSmall)?.let { text.get(R.string.ft_dev_mtu_too_small, it.detector, it.required) }
+    val problem = s.link.problem?.let { linkProblemText(text, it) }
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
         simulated = simulated,
@@ -725,6 +731,7 @@ class DeviceViewModel(
         local.update { it.copy(lastResult = null) }
         val name = when (target) {
             is Target.Ble -> target.name
+            is Target.Audio -> target.label.ifBlank { target.inputName }
             Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
         emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))

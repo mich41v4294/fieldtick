@@ -11,6 +11,7 @@ import app.fieldtick.export.ExportFind
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.TransportKind
 import app.fieldtick.sessions.format.SessionFormat
 import org.json.JSONObject
 
@@ -42,7 +43,7 @@ object SessionsMapper {
         )
     }
 
-    fun header(x: Session, alarms: AlarmConfig = AlarmConfig()): SessionHeader = SessionHeader(
+    fun header(x: Session, alarms: AlarmConfig = AlarmConfig(), transport: TransportKind? = inferTransport(x.deviceDriver)): SessionHeader = SessionHeader(
         id = x.id,
         name = x.name,
         note = x.note,
@@ -60,7 +61,16 @@ object SessionsMapper {
         sampleCount = x.sampleCount,
         isPrivate = x.isPrivate,
         level = levelOf(x.maxDoseRate, x.backgroundMicroSvH, alarms),
+        transport = transport,
     )
+
+    /** Best-effort transport inference from driver id when no explicit CONNECTED event payload is present. */
+    fun inferTransport(deviceDriver: String?): TransportKind? = when (deviceDriver?.lowercase()) {
+        "audio-input" -> TransportKind.AUDIO
+        "simulator" -> TransportKind.SIMULATOR
+        "radiacode", "raysid", "atom", "bgeigie", "multigeiger", "kc761", "scinticore" -> TransportKind.BLE
+        else -> null
+    }
 
     /** Severity of a dose rate on the user's ladder; the ratio counts only when a background is known. */
     fun levelOf(doseRate: Double, backgroundMicroSvH: Double?, alarms: AlarmConfig = AlarmConfig()): AlarmLevel {
@@ -161,6 +171,7 @@ object SessionsMapper {
             sessionName = session?.name,
             spectrumId = x.spectrumId,
             level = FindCard.levelFor(x.peakDoseRate, x.ratio, alarms),
+            transport = inferTransport(session?.deviceDriver),
         )
     }
 

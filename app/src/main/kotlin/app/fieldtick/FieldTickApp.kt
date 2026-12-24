@@ -165,6 +165,20 @@ class FieldTickApp : Application() {
         val p = getSharedPreferences("device", Context.MODE_PRIVATE)
         // "simDriver": which simulator (missing = the RadiaCode one, as stored before the driver layer).
         if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
+        if (p.getString("kind", null) == "audio") {
+            val id = p.getInt("audioInputId", -1)
+            val key = p.getString("audioInputKey", null)
+            val name = p.getString("audioInputName", null)
+            if (key != null && name != null) {
+                return Target.Audio(
+                    inputId = id,
+                    inputKey = key,
+                    inputName = name,
+                    configId = p.getString("audioConfigId", null),
+                    label = p.getString("audioLabel", "").orEmpty(),
+                )
+            }
+        }
         val addr = p.getString("address", null) ?: return null
         // "driver" missing = RadiaCode (targets remembered before the driver layer).
         return Target.Ble(addr, p.getString("name", addr) ?: addr, p.getString("driver", null) ?: Target.DEFAULT_DRIVER)
@@ -178,7 +192,14 @@ class FieldTickApp : Application() {
     fun saveTarget(t: Target) {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit().apply {
             when (t) {
-                is Target.Ble -> putBoolean("sim", false).putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
+                is Target.Ble -> putBoolean("sim", false).putString("kind", "ble")
+                    .putString("address", t.address).putString("name", t.name).putString("driver", t.driverId)
+                is Target.Audio -> putBoolean("sim", false).putString("kind", "audio")
+                    .putInt("audioInputId", t.inputId)
+                    .putString("audioInputKey", t.inputKey)
+                    .putString("audioInputName", t.inputName)
+                    .putString("audioConfigId", t.configId)
+                    .putString("audioLabel", t.label)
                 Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true).putString("simDriver", t.driverId)
             }
         }.apply()
@@ -191,7 +212,10 @@ class FieldTickApp : Application() {
      */
     fun forgetTarget() {
         getSharedPreferences("device", Context.MODE_PRIVATE).edit()
-            .remove("address").remove("name").remove("driver").putBoolean("sim", false).putBoolean("autoResume", false)
+            .remove("kind").remove("address").remove("name").remove("driver")
+            .remove("audioInputId").remove("audioInputKey").remove("audioInputName")
+            .remove("audioConfigId").remove("audioLabel")
+            .putBoolean("sim", false).putBoolean("autoResume", false)
             .commit()
     }
 

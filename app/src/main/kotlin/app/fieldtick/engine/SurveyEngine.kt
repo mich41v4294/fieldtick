@@ -545,7 +545,12 @@ class SurveyEngine(
                 log("background restored for ${id.storageKey}: ${fmt(saved.cps)} cps")
             }
         }
-        recorder?.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
+        val transport = device.state.value.transport
+        recorder?.event(
+            EventKinds.CONNECTED,
+            payload = if (transport != null) jsonObject("serial" to id.serial, "transport" to transport.name) else jsonString("serial", id.serial),
+            wallMs = clock.wallMs(),
+        )
         publishBackground()
         publishDevice(device.state.value)
         maybeStartRecording()
@@ -964,6 +969,7 @@ class SurveyEngine(
                     state = if (running) s.link else LinkState.DISCONNECTED,
                     reconnects = s.reconnects, attempt = s.attempt, autoConnect = s.autoConnect,
                     bluetoothOn = s.bluetoothOn, lastError = s.lastError, problem = s.problem,
+                    transport = if (running) s.transport else null,
                 ),
             )
         }
@@ -1164,7 +1170,12 @@ class SurveyEngine(
                     return@launch
                 }
                 recorder = r
-                r.event(EventKinds.CONNECTED, payload = jsonString("serial", id.serial), wallMs = clock.wallMs())
+                val transport = device.state.value.transport
+                r.event(
+                    EventKinds.CONNECTED,
+                    payload = if (transport != null) jsonObject("serial" to id.serial, "transport" to transport.name) else jsonString("serial", id.serial),
+                    wallMs = clock.wallMs(),
+                )
                 val started = r.startWallMs ?: clock.wallMs()
                 _state.update { it.copy(recording = RecordingInfo(active = true, sessionId = r.sessionId, startedAtWallMs = started)) }
                 recorderStatsJob = scope.launch { r.stats.collect { st -> publishRecording(r, st, started) } }
@@ -1746,6 +1757,7 @@ class SurveyEngine(
 
     private fun describe(t: Target) = when (t) {
         is Target.Ble -> "${t.name} ${t.address} [${t.driverId}]"
+        is Target.Audio -> "${t.inputName} (${t.inputKey}) [${t.driverId}]"
         Target.Simulator -> "simulator"
         is Target.DriverSimulator -> "${t.driverId} simulator"
     }
@@ -1813,5 +1825,9 @@ class SurveyEngine(
         private fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", v) else "–"
         private fun jsonString(key: String, value: String) =
             "{\"$key\":\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}"
+        private fun jsonObject(vararg pairs: Pair<String, String>): String =
+            pairs.joinToString(",", "{", "}") { (k, v) ->
+                "\"$k\":\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+            }
     }
 }

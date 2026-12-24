@@ -5,6 +5,11 @@ import app.fieldtick.prefs.PrefsKnownDetectorStore
 import app.fieldtick.prefs.detectorDisplayName
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.data.FieldTickData
+import app.fieldtick.audiopulse.android.AudioInputDevices
+import app.fieldtick.audiopulse.android.AudioInputDriver
+import app.fieldtick.audiopulse.android.AudioInputSettings
+import app.fieldtick.audiopulse.android.AudioInputTransport
+import app.fieldtick.audiopulse.android.AudioRecordPcmSource
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.atom.AtomDriver
 import app.fieldtick.detector.bgeigie.BGeigieDriver
@@ -15,6 +20,7 @@ import app.fieldtick.detector.raysid.RaysidDriver
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
 import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
+import app.fieldtick.ui.connect.AudioConfigCodec
 import app.fieldtick.engine.EngineTexts
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyEngine
@@ -107,7 +113,22 @@ open class AppGraph(private val app: FieldTickApp) {
     /** The drivers the user can pick right now (experimental ones only in developer mode). */
     fun visibleDrivers(): DriverRegistry = if (developerMode) drivers else drivers.withoutExperimental()
 
-    val session: DeviceSession by lazy { DeviceSession(app, appScope, drivers = drivers) }
+    /** Audio input devices (USB-C adapter, headset jack, built-in mic) for WP-G. */
+    val audioInputDevices: AudioInputDevices by lazy { AudioInputDevices(app) }
+
+    val session: DeviceSession by lazy {
+        DeviceSession(
+            app, appScope, drivers = drivers,
+            audioTransportFactory = { target ->
+                val saved = target.configId?.let { id -> runCatching { dataAsync().detectorConfigs.get(id) }.getOrNull() }
+                    ?: runCatching { dataAsync().detectorConfigs.get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
+                val settings = saved?.let(AudioConfigCodec::fromCustomConfig) ?: AudioInputSettings(label = target.label)
+                val device = audioInputDevices.device(target.inputId)
+                val source = AudioRecordPcmSource(app, settings.processing.mode, device)
+                AudioInputTransport(source, settings)
+            },
+        )
+    }
 
     /** Saves a settings snapshot, releases the detector for its vendor's app and compares on return. */
     val handOff: HandOffCoordinator by lazy { HandOffCoordinator(app, appScope) }
@@ -151,7 +172,7 @@ open class AppGraph(private val app: FieldTickApp) {
         val DRIVERS: () -> List<app.fieldtick.detector.DetectorDriver> = {
             listOf(
                 RadiacodeDriver(), RaysidDriver(), AtomDriver(), BGeigieDriver(), MultiGeigerDriver(), Kc761Driver(),
-                ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
+                AudioInputDriver(), ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
             )
         }
     }

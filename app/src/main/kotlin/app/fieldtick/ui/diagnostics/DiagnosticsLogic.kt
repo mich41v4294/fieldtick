@@ -125,6 +125,7 @@ object DiagnosticsLogic {
     fun target(t: Target?, r: DebugRedactor): String = when (t) {
         null -> "null"
         is Target.Ble -> "Ble(address=MAC${r.hash(t.address)}, name=${r.text(t.name)})"
+        is Target.Audio -> "Audio(key=${r.text(t.inputKey)}, name=${r.text(t.inputName)})"
         Target.Simulator -> "Simulator"
         is Target.DriverSimulator -> "Simulator(${t.driverId})"
     }

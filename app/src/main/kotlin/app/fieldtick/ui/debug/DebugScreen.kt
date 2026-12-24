@@ -211,6 +211,7 @@ private fun StatusLine(state: SurveyState) {
 
 private fun targetName(s: SurveyState) = when (val t = s.target) {
     is app.fieldtick.session.Target.Ble -> t.name
+    is app.fieldtick.session.Target.Audio -> t.label.ifBlank { t.inputName }
     app.fieldtick.session.Target.Simulator -> "simulator"
     is app.fieldtick.session.Target.DriverSimulator -> "${t.driverId} simulator"
     null -> "detector"

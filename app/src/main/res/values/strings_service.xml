@@ -12,6 +12,9 @@
     <string name="ft_notif_chip_off">OFF</string>
     <string name="ft_notif_recording">recording</string>
     <string name="ft_notif_stop">Stop</string>
+    <string name="ft_notif_mute">Mute sounds</string>
+    <string name="ft_notif_unmute">Unmute sounds</string>
+    <string name="ft_notif_mark_find">Log find</string>
     <string name="ft_notif_enable_audio">Enable audio</string>
     <string name="ft_notif_stopped">FieldTick stopped. Tap to resume monitoring</string>
     <!-- Alarm notification -->

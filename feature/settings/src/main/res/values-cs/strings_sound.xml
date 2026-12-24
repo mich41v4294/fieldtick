@@ -4,6 +4,9 @@
     <string name="sound_mode_header">Zvuk ve sluchátkách</string>
     <string name="sound_mode_footer">Bluetooth sluchátka přidávají zpoždění asi 0,2\u00A0s. Přejíždějte pomaleji než zhruba 1 m/s, aby zvuk stíhal tyč.</string>
     <string name="sound_audition">Přehrát ukázku: %1$s</string>
+    <string name="sound_survey_running_title">Měření probíhá</string>
+    <string name="sound_survey_running_body">Měření používá zvukové výstupy. Ukončete měření, abyste slyšeli ukázky zvuků a zkušební alarmy bez míchání s živým zvukem.</string>
+    <string name="sound_stop_survey">Ukončit měření</string>
     <string name="sound_mode_mixed">Smíšený</string>
     <string name="sound_mode_mixed_desc">Jemné cvakání a stoupající tón při anomáliích</string>
     <string name="sound_mode_geiger">Geigerovo cvakání</string>

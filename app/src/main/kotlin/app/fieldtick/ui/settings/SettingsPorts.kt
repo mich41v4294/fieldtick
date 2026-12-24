@@ -40,7 +40,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 /** A transient message for the snackbar, resolved from string resources by the route. */
-data class SettingsMessage(@param:StringRes val res: Int, val args: List<Any> = emptyList())
+data class SettingsMessage(
+    @param:StringRes val res: Int,
+    val args: List<Any> = emptyList(),
+    @param:StringRes val actionRes: Int? = null,
+)
 
 /** The speech engine as Settings sees it (engines, languages, readiness). */
 interface TtsPort {

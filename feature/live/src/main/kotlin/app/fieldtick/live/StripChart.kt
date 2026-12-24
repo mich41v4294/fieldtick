@@ -59,6 +59,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -134,6 +135,7 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
         ChartRange.SESSION to R.string.live_range_session,
     )
     val minHeight = if (tokens.glove) tokens.touch else 40.dp
+    val selectedIndex = labels.indexOfFirst { it.first == chart.range }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -147,11 +149,7 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
                     checked = checked,
                     onCheckedChange = { onRange(range) },
                     modifier = Modifier.weight(1f).heightIn(min = minHeight),
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
+                    shapes = connectedToggleButtonShapes(index = i, count = labels.size, selectedIndex = selectedIndex),
                     contentPadding = PaddingValues(horizontal = 4.dp),
                 ) {
                     Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.labelLarge)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,7 +83,13 @@ fun SettingsRoute(
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             val text = resources.getString(m.res, *m.args.toTypedArray())
-            snackbar.showSnackbar(text)
+            val result = snackbar.showSnackbar(
+                message = text,
+                actionLabel = m.actionRes?.let { resources.getString(it) },
+            )
+            if (result == SnackbarResult.ActionPerformed && m.actionRes == R.string.ft_settings_action_stop_survey) {
+                vm.stopSurvey()
+            }
         }
     }
     LifecycleResumeEffect(vm) {
@@ -154,6 +161,7 @@ fun SettingsRoute(
             override fun onTestAlarm(level: AlarmLevel) = vm.testAlarm(level, (current?.settings ?: AppSettings()).alarm)
             override fun onAuditionSound(mode: SoundMode) = vm.auditionSound(mode)
             override fun onTestVoice() = vm.testVoice()
+            override fun onStopSurvey() = vm.stopSurvey()
             override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
             override fun onOpenRhVoice() = launch(Intent(Intent.ACTION_VIEW, Uri.parse(SettingsViewModel.RHVOICE_URL)))
             override fun onOpenSystemTtsSettings() {

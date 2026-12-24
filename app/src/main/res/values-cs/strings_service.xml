@@ -10,6 +10,9 @@
     <string name="ft_notif_chip_off">VYP</string>
     <string name="ft_notif_recording">nahrávání</string>
     <string name="ft_notif_stop">Ukončit</string>
+    <string name="ft_notif_mute">Ztlumit zvuky</string>
+    <string name="ft_notif_unmute">Zapnout zvuky</string>
+    <string name="ft_notif_mark_find">Zaznamenat nález</string>
     <string name="ft_notif_enable_audio">Zapnout zvuk</string>
     <string name="ft_notif_stopped">FieldTick se zastavil. Klepnutím obnovíte sledování</string>
     <string name="ft_notif_acknowledge">Potvrdit</string>

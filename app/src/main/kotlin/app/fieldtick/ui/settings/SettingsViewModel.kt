@@ -238,6 +238,7 @@ class SettingsViewModel(
     ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), (maps, knownDetector) ->
         SettingsUiState(
             settings = settings,
+            surveyRunning = bits.running,
             tts = mapTts(announcer, l.engines, l.voices, engine, bits.audio, deps.canOpenRhVoice, deps.strings(R.string.ft_settings_tts_failed)),
             watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running),
             backup = mapBackup(
@@ -337,8 +338,19 @@ class SettingsViewModel(
 
     private fun refuseDuringSurvey(): Boolean {
         if (!deps.survey.value.isRunning) return false
-        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_stop_survey_to_audition))
+        _messages.trySend(
+            SettingsMessage(
+                R.string.ft_settings_msg_stop_survey_to_audition,
+                actionRes = R.string.ft_settings_action_stop_survey,
+            ),
+        )
         return true
+    }
+
+    /** Stops the survey from the explanatory card on the Sound & speech screen. */
+    fun stopSurvey() {
+        if (!deps.survey.value.isRunning) return
+        runCatching { deps.stopSurvey() }
     }
 
     // ---- watch -------------------------------------------------------------------------------

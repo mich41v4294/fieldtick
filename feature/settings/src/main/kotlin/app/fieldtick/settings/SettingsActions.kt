@@ -35,6 +35,8 @@ interface SettingsActions {
     fun onOpenSystemTtsSettings() {}
     /** Ask the engine to install voice data for [languageTag]. */
     fun onInstallTtsVoice(languageTag: String) {}
+    /** Stop the running survey before playing a sound sample or test alarm. */
+    fun onStopSurvey() {}
 
     // Watch
     fun onPingWatch() {}

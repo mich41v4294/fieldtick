@@ -62,6 +62,7 @@ class LiveInteractionTest {
         onDiscardRockResult = { calls += "discard" },
         onStopRockMeasurement = { calls += "rockStop" },
         onFixAlarmNotifications = { calls += "fixNotifications" },
+        onOpenStatus = { calls += "status" },
     )
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -139,6 +140,12 @@ class LiveInteractionTest {
         compose.onNodeWithContentDescription("Set background").performClick()
         compose.onNodeWithContentDescription("Mark find").performClick()
         assertThat(calls).containsExactly("mute", "announce", "bg", "find").inOrder()
+    }
+
+    @Test fun detectorPillOpensDeviceSettings() {
+        show(LiveSamples.calm())
+        compose.onNodeWithContentDescription("Detector RC-110 · 001234").performClick()
+        assertThat(calls).containsExactly("status")
     }
 
     @Test fun muteIsAToggleWithState() {

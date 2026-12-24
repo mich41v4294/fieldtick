@@ -1,5 +1,8 @@
 package app.fieldtick.service
 
+import app.fieldtick.engine.DeviceInfo
+import app.fieldtick.engine.RecordingInfo
+import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -30,5 +33,27 @@ class NotificationReadingTest {
         val cps = notificationReading(0.214, 160.4, 2.04, DisplayConfig(hero = HeroValue.CPS), Locale.ROOT)
         assertThat(cps.first).isEqualTo("160 cps · 0.21 µSv/h · ×2.0")
         assertThat(cps.second).isEqualTo("160")
+    }
+
+    @Test fun subtitleDoesNotExposeTheDetectorSerial() {
+        val state = SurveyState(
+            device = DeviceInfo(
+                serial = "RC-110-001234",
+                model = "RC-110",
+                firmware = "4.15",
+                firmwareBuild = "1",
+                cpsPerMicroSvH = 77.0,
+            ),
+            recording = RecordingInfo(active = true),
+        )
+        val subtitle = notificationSubtitle(
+            state,
+            audioOffText = "Audio off",
+            watchLostText = "Watch lost",
+            watchGuardOffText = "Guard off",
+            recordingText = "recording",
+        )
+        assertThat(subtitle).isEqualTo("recording")
+        assertThat(subtitle).doesNotContain("RC-110-001234")
     }
 }

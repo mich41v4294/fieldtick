@@ -534,6 +534,17 @@ class SettingsViewModelTest {
         assertThat(audition.samples).isEqualTo(1)
         assertThat(audition.alerts).isEmpty()
         assertThat(messages.map { it.res }.distinct()).containsExactly(R.string.ft_settings_msg_stop_survey_to_audition)
+        assertThat(messages.map { it.actionRes }.distinct()).containsExactly(R.string.ft_settings_action_stop_survey)
+    }
+
+    @Test fun stopSurveyActionDelegatesToTheSurveyController() = runTest(dispatcher) {
+        var stopped = 0
+        val vm = vm(destination = SettingsDestination.SOUND, stopSurvey = { stopped++ })
+        survey.value = SurveyState(phase = SurveyPhase.RUNNING)
+        advanceUntilIdle()
+        assertThat(vm.ui.surveyRunning).isTrue()
+        vm.stopSurvey()
+        assertThat(stopped).isEqualTo(1)
     }
 
     @Test fun testAlarmUsesTheUsersThresholds() = runTest(dispatcher) {

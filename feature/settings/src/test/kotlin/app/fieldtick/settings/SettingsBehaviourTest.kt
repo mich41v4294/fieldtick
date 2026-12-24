@@ -55,6 +55,7 @@ class SettingsBehaviourTest {
         override fun onAuditionSound(mode: SoundMode) { events += "audition:$mode" }
         override fun onTestAlarm(level: AlarmLevel) { events += "test:$level" }
         override fun onTestVoice() { events += "voice" }
+        override fun onStopSurvey() { events += "stopSurvey" }
         override fun onResetDose() { events += "resetDose" }
         override fun onRelease() { events += "release" }
         override fun onLocator() { events += "locator" }
@@ -121,6 +122,15 @@ class SettingsBehaviourTest {
         rule.onNode(hasContentDescription("Play a sample of Geiger ticks")).performClick()
         assertThat(r.changes.single().audio.soundMode).isEqualTo(SoundMode.VARIO)
         assertThat(r.events).containsExactly("audition:GEIGER")
+    }
+
+    @Test fun runningSurveyOffersStopSurveyAction() {
+        val r = Recorder()
+        val running = Samples.settings.copy(surveyRunning = true)
+        rule.setContent { SettingsPreviewTheme { SoundSettingsScreen(running, r) } }
+        rule.onNodeWithText("Survey running").assertExists()
+        rule.onNodeWithText("Stop survey").performClick()
+        assertThat(r.events).containsExactly("stopSurvey")
     }
 
     @Test fun announceItemsNeverBecomeEmpty() {

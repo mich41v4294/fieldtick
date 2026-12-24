@@ -17,6 +17,11 @@
     <string name="display_keep_on">Keep screen on</string>
     <string name="display_keep_on_summary">While the live screen is open. Uses more battery.</string>
     <string name="display_appearance_header">Appearance</string>
+    <string name="display_appearance">Appearance mode</string>
+    <string name="display_appearance_summary">Auto follows the system theme. Sunlight mode always uses a light, high-contrast theme.</string>
+    <string name="display_appearance_auto">Auto</string>
+    <string name="display_appearance_light">Light</string>
+    <string name="display_appearance_dark">Dark</string>
     <string name="display_dynamic">Wallpaper colours</string>
     <string name="display_dynamic_summary">Tint the app with your wallpaper colours</string>
     <string name="display_levels">Level colours</string>

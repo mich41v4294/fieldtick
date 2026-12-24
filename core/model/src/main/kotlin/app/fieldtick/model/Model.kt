@@ -115,6 +115,9 @@ data class AudioConfig(
     val speechRate: Float = 1.0f,
 )
 
+/** App-wide light/dark appearance. [AppearanceMode.AUTO] follows the system; sunlight mode overrides either explicit choice. */
+enum class AppearanceMode { AUTO, LIGHT, DARK }
+
 data class DisplayConfig(
     val hero: HeroValue = HeroValue.DOSE_RATE,
     val doseRateUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
@@ -122,6 +125,8 @@ data class DisplayConfig(
     val gloveMode: Boolean = false,
     val keepScreenOn: Boolean = false,
     val dynamicColor: Boolean = true,
+    /** Explicit appearance override; AUTO preserves the system-following behaviour for existing users. */
+    val appearance: AppearanceMode = AppearanceMode.AUTO,
 )
 
 data class WatchConfig(

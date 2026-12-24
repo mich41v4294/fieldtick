@@ -1,5 +1,6 @@
 package app.fieldtick.data.settings
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -8,6 +9,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.AudioConfig
@@ -37,7 +39,7 @@ class SettingsCodecTest {
             announceMinChangePct = 10, announceItems = setOf(AnnounceItem.CPS, AnnounceItem.SESSION_DOSE),
             headsetButtonAnnounces = false, alarmsOnPhoneSpeaker = true, ttsLanguageTag = "cs-CZ", speechRate = 1.3f,
         ),
-        display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false),
+        display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK),
         watch = WatchConfig(hapticGeiger = true, relayHz = 2, speaker = WatchSpeakerMode.ALARMS_AND_READINGS, speakerChangedAtMs = 1_766_000_000_000),
         map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
         sharing = SharingConfig(privateByDefault = false, blurMeters = 100, observerName = "Alex Č."),
@@ -46,6 +48,18 @@ class SettingsCodecTest {
     @Test fun emptyPreferencesGiveDefaults() {
         assertThat(SettingsCodec.readSettings(emptyPreferences())).isEqualTo(AppSettings())
         assertThat(SettingsCodec.readDevice(emptyPreferences())).isEqualTo(DeviceMemory())
+    }
+
+    @Test fun legacyPreferencesDefaultToAutoAppearance() {
+        val legacy = mutablePreferencesOf(booleanPreferencesKey("display.dynamicColor") to false)
+        val settings = SettingsCodec.readSettings(legacy)
+        assertThat(settings.display.appearance).isEqualTo(AppearanceMode.AUTO)
+        assertThat(settings.display.dynamicColor).isFalse()
+    }
+
+    @Test fun unknownAppearanceFallsBackToAuto() {
+        val p = mutablePreferencesOf(stringPreferencesKey("display.appearance") to "SEPIA")
+        assertThat(SettingsCodec.readSettings(p).display.appearance).isEqualTo(AppearanceMode.AUTO)
     }
 
     @Test fun roundTripAllFields() {

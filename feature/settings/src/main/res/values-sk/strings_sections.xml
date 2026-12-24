@@ -17,6 +17,11 @@
     <string name="display_keep_on">Nechať obrazovku zapnutú</string>
     <string name="display_keep_on_summary">Kým je otvorená živá obrazovka. Spotrebúva viac batérie.</string>
     <string name="display_appearance_header">Vzhľad</string>
+    <string name="display_appearance">Režim vzhľadu</string>
+    <string name="display_appearance_summary">Automatický režim sleduje systémový vzhľad. Režim na slnko vždy používa svetlý, vysoko kontrastný vzhľad.</string>
+    <string name="display_appearance_auto">Automaticky</string>
+    <string name="display_appearance_light">Svetlý</string>
+    <string name="display_appearance_dark">Tmavý</string>
     <string name="display_dynamic">Farby tapety</string>
     <string name="display_dynamic_summary">Zafarbí aplikáciu podľa farieb tapety</string>
     <string name="display_levels">Farby úrovní</string>

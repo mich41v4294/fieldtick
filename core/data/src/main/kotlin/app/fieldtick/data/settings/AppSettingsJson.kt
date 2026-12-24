@@ -103,6 +103,7 @@ object AppSettingsJson {
             .put("gloveMode", settings.display.gloveMode)
             .put("keepScreenOn", settings.display.keepScreenOn)
             .put("dynamicColor", settings.display.dynamicColor)
+            .put("appearance", settings.display.appearance.name)
 
         val watch = JSONObject()
             .put("hapticGeiger", settings.watch.hapticGeiger)
@@ -245,6 +246,7 @@ object AppSettingsJson {
                 gloveMode = dObj.optBool("gloveMode", d.gloveMode),
                 keepScreenOn = dObj.optBool("keepScreenOn", d.keepScreenOn),
                 dynamicColor = dObj.optBool("dynamicColor", d.dynamicColor),
+                appearance = dObj.optEnum("appearance", d.appearance),
             )
         }
 
@@ -336,6 +338,7 @@ object AppSettingsJson {
         cmp("display", "gloveMode", current.display.gloveMode, incoming.display.gloveMode)
         cmp("display", "keepScreenOn", current.display.keepScreenOn, incoming.display.keepScreenOn)
         cmp("display", "dynamicColor", current.display.dynamicColor, incoming.display.dynamicColor)
+        cmp("display", "appearance", current.display.appearance, incoming.display.appearance)
 
         cmp("watch", "hapticGeiger", current.watch.hapticGeiger, incoming.watch.hapticGeiger)
         cmp("watch", "relayHz", current.watch.relayHz, incoming.watch.relayHz)
@@ -407,7 +410,7 @@ object AppSettingsJson {
         "soundMode", "volume", "announceEnabled", "announceIntervalS", "announceMinChangePct",
         "announceItems", "headsetButtonAnnounces", "alarmsOnPhoneSpeaker", "ttsLanguageTag", "speechRate",
     )
-    private val DISPLAY_KEYS = setOf("hero", "doseRateUnit", "sunlightMode", "gloveMode", "keepScreenOn", "dynamicColor")
+    private val DISPLAY_KEYS = setOf("hero", "doseRateUnit", "sunlightMode", "gloveMode", "keepScreenOn", "dynamicColor", "appearance")
     private val WATCH_KEYS = setOf("hapticGeiger", "relayHz", "speaker")
     private val MAP_KEYS = setOf("style", "heatCellMeters", "recordTrack")
     private val SHARING_KEYS = setOf("privateByDefault", "blurMeters", "observerName")

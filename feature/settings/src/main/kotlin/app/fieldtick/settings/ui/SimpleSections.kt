@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BackHand
+import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.GridOn
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -121,6 +123,24 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
             }
         }
         group("appearance", header = { stringResource(R.string.display_appearance_header) }) {
+            row {
+                ChoiceRow(
+                    it, stringResource(R.string.display_appearance),
+                    options = AppearanceMode.entries, selected = d.appearance,
+                    onSelect = { v -> set(d.copy(appearance = v)) },
+                    label = { v ->
+                        stringResource(
+                            when (v) {
+                                AppearanceMode.AUTO -> R.string.display_appearance_auto
+                                AppearanceMode.LIGHT -> R.string.display_appearance_light
+                                AppearanceMode.DARK -> R.string.display_appearance_dark
+                            },
+                        )
+                    },
+                    summary = stringResource(R.string.display_appearance_summary),
+                    leading = { RowIcon(Icons.Outlined.BrightnessAuto) },
+                )
+            }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_dynamic), d.dynamicColor, { v -> set(d.copy(dynamicColor = v)) },

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -112,6 +113,14 @@ class SettingsBehaviourTest {
         assertThat(r.changes.map { it.display.hero }).contains(HeroValue.CPS)
         assertThat(r.changes.map { it.display.doseRateUnit }).contains(DoseRateUnit.NANO_SV_H)
         assertThat(r.changes.last().display.gloveMode).isTrue()
+    }
+
+    @Test fun displayAppearanceChoice() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(Samples.settings, r) } }
+        scrollTo("Appearance mode")
+        rule.onNodeWithText("Dark").performClick()
+        assertThat(r.changes.single().display.appearance).isEqualTo(AppearanceMode.DARK)
     }
 
     @Test fun soundModeSelectAndAudition() {

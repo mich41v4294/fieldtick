@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig
 import kotlinx.coroutines.delay
 
@@ -166,6 +167,17 @@ fun sunlightColorScheme(): ColorScheme {
     )
 }
 
+/**
+ * Resolves the effective night mode. [systemDark] is the current system night mode (or a preview's
+ * explicit override); LIGHT and DARK always win, while AUTO retains the system-following behaviour.
+ * Sunlight mode is applied by [fieldTickColorScheme] and always selects its light high-contrast scheme.
+ */
+fun resolveDarkTheme(display: DisplayConfig, systemDark: Boolean): Boolean = when (display.appearance) {
+    AppearanceMode.AUTO -> systemDark
+    AppearanceMode.LIGHT -> false
+    AppearanceMode.DARK -> true
+}
+
 /** The colour scheme FieldTick uses for [display] (sunlight > dynamic > brand). */
 @Composable
 fun fieldTickColorScheme(display: DisplayConfig, dark: Boolean): ColorScheme {
@@ -188,7 +200,8 @@ fun fieldTickColorScheme(display: DisplayConfig, dark: Boolean): ColorScheme {
  * ([LocalGloveMode], [LocalSunlightMode]).
  *
  * @param display the user's display settings; default = dynamic colour, no outdoor modes.
- * @param darkTheme follows the system unless overridden (sunlight mode is always light).
+ * @param darkTheme the system night mode, or an explicit preview override for AUTO. LIGHT and DARK
+ * in [display.appearance] override it; sunlight mode is always light.
  * @param colorScheme explicit scheme override (screenshot tests).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -199,7 +212,8 @@ fun FieldTickTheme(
     colorScheme: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
-    val scheme = colorScheme ?: fieldTickColorScheme(display, darkTheme)
+    val dark = resolveDarkTheme(display, darkTheme)
+    val scheme = colorScheme ?: fieldTickColorScheme(display, dark)
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),

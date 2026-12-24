@@ -104,6 +104,7 @@ object SettingsCodec {
     private val dGlove = booleanPreferencesKey("display.gloveMode")
     private val dKeepOn = booleanPreferencesKey("display.keepScreenOn")
     private val dDynamic = booleanPreferencesKey("display.dynamicColor")
+    private val dAppearance = stringPreferencesKey("display.appearance")
 
     // ---- Watch / Map / Sharing
     private val wHaptic = booleanPreferencesKey("watch.hapticGeiger")
@@ -172,6 +173,7 @@ object SettingsCodec {
                 gloveMode = p.get(dGlove, dD.gloveMode),
                 keepScreenOn = p.get(dKeepOn, dD.keepScreenOn),
                 dynamicColor = p.get(dDynamic, dD.dynamicColor),
+                appearance = p.enum(dAppearance, dD.appearance),
             ),
             watch = WatchConfig(
                 hapticGeiger = p.get(wHaptic, dW.hapticGeiger),
@@ -215,6 +217,7 @@ object SettingsCodec {
         with(s.display) {
             p[dHero] = hero.name; p[dUnit] = doseRateUnit.name; p[dSunlight] = sunlightMode
             p[dGlove] = gloveMode; p[dKeepOn] = keepScreenOn; p[dDynamic] = dynamicColor
+            p[dAppearance] = appearance.name
         }
         p[wHaptic] = s.watch.hapticGeiger; p[wRelayHz] = s.watch.relayHz
         p[wSpeaker] = s.watch.speaker.name; p[wSpeakerAt] = s.watch.speakerChangedAtMs

@@ -24,6 +24,7 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.designsystem.ProvideTickingNow
+import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.screenshotkit.STATUS_BAR_DP
 import app.fieldtick.screenshotkit.SimulatedSystemBars
@@ -157,6 +158,24 @@ class StatusBarTest {
         sunlight = false
         compose.waitForIdle()
         assertWithMessage("light icons on the dark scheme").that(bars.isAppearanceLightStatusBars).isFalse()
+    }
+
+    /** Explicit appearance wins over the system night mode for both the app palette and system bars. */
+    @Test @Config(qualifiers = "+night")
+    fun explicitAppearanceOverridesSystemForStatusBar() {
+        var appearance by mutableStateOf(AppearanceMode.LIGHT)
+        compose.setContent {
+            FieldTickTheme(display = DisplayConfig(appearance = appearance, dynamicColor = false)) {
+                SystemBarsFollowTheme()
+            }
+        }
+        compose.waitForIdle()
+        val window = compose.activity.window
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        assertWithMessage("explicit light theme on a dark system").that(bars.isAppearanceLightStatusBars).isTrue()
+        appearance = AppearanceMode.DARK
+        compose.waitForIdle()
+        assertWithMessage("explicit dark theme").that(bars.isAppearanceLightStatusBars).isFalse()
     }
 
     private fun close(a: Int, b: Int): Boolean =

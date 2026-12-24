@@ -484,6 +484,8 @@ data class DeviceUiState(
     val poweredOff: Boolean = false,
     /** Why connecting can't work here (resolved text, e.g. the MTU a KC761 needs); null = none. */
     val linkProblem: String? = null,
+    /** USB OTG power notice shown for a USB-connected detector; null for other transports. */
+    val usbBatteryDrainNotice: String? = null,
     /** Display name of the detector from its driver ("RadiaCode RC-110"); null = unknown. */
     val detectorName: String? = null,
     /** [features] come from a connected detector's capabilities (not the defaults): unsupported sections are listed. */

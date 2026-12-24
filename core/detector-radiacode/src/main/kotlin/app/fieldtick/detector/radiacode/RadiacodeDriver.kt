@@ -18,6 +18,8 @@ import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.SimulatedPeripheral
 import app.fieldtick.detector.SubscribeMode
+import app.fieldtick.detector.UsbId
+import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.WriteType
 import app.fieldtick.protocol.RadiacodeGatt
 import app.fieldtick.protocol.RadiacodeTransport
@@ -36,16 +38,41 @@ val RadiacodeGattProfile = GattProfile(
     chunking = Chunking.Fixed(RadiacodeGatt.WRITE_CHUNK),
 )
 
-/** RadiaCode 10x / 110 over BLE. */
+/**
+ * RadiaCode USB vendor bulk identifier (cdump/radiacode `transports/usb.py`):
+ * VID 0x0483 / PID 0xF123, vendor-specific interface class 0xFF, endpoints OUT 0x01 / IN 0x81.
+ * Never matches STM32 CDC (0x02/0x0A) or the STM32 DFU bootloader (0483:DF11).
+ */
+val RadiacodeUsbId = UsbId(
+    vid = 0x0483,
+    pid = 0xF123,
+    interfaceClass = UsbId.CLASS_VENDOR,
+)
+
+/** RadiaCode 10x / 110 raw USB vendor bulk profile. */
+val RadiacodeUsbBulkProfile = LinkProfile.UsbBulk(
+    name = "RadiaCode USB",
+    ids = listOf(RadiacodeUsbId),
+    iface = 0,
+    epOut = 0x01,
+    epIn = 0x81,
+    maxPacket = 256,
+)
+
+/** RadiaCode 10x / 110 over BLE GATT or raw USB vendor bulk. */
 class RadiacodeDriver : DetectorDriver {
     override val id = ID
     override val displayName = "RadiaCode"
     override val vendor = "RadiaCode"
-    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(RadiacodeGattProfile))
+    override val links: List<LinkProfile> = listOf(
+        LinkProfile.BleGatt(RadiacodeGattProfile),
+        RadiacodeUsbBulkProfile,
+    )
     override val matcher = AdvertisementMatcher(
         serviceUuids = setOf(RadiacodeGatt.SERVICE),
         namePrefixes = RadiacodeGatt.NAME_PREFIXES,
     )
+    override val usbMatcher = UsbMatcher(ids = listOf(RadiacodeUsbId))
 
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
         RadiacodeConnection(ID, transport, env, simulated = false, storageKey = ::storageKey)

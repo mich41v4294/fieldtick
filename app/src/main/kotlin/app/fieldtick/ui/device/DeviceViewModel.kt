@@ -150,6 +150,12 @@ internal fun mapDeviceUiState(
             firmware = unknown,
             address = target.address,
         )
+        target is Target.Usb -> DetectorIdentityUi(
+            model = target.name,
+            serial = "%04X:%04X".format(target.vendorId, target.productId),
+            firmware = unknown,
+            address = target.deviceId,
+        )
         else -> text.get(R.string.ft_setup_dev_simulator_name).let { DetectorIdentityUi(model = it, serial = it, firmware = unknown) }
     }
     val regs = device?.alarmRegisters
@@ -182,7 +188,14 @@ internal fun mapDeviceUiState(
         language = st?.language,
         vendorValues = st?.vendorValues.orEmpty().mapKeys { (k, _) -> k.removePrefix(SettingKeys.VENDOR_PREFIX) },
     )
-    val problem = (s.link.problem as? LinkProblem.MtuTooSmall)?.let { text.get(R.string.ft_dev_mtu_too_small, it.detector, it.required) }
+    val problem = when (val p = s.link.problem) {
+        is LinkProblem.MtuTooSmall -> text.get(R.string.ft_dev_mtu_too_small, p.detector, p.required)
+        is LinkProblem.UnlockRequired -> text.get(R.string.ft_dev_usb_unlock_required)
+        is LinkProblem.Detached -> text.get(R.string.ft_dev_usb_detached)
+        is LinkProblem.PermissionDenied -> if (p.link == app.fieldtick.session.LinkKind.USB) text.get(R.string.ft_dev_usb_permission_denied) else p.reason
+        is LinkProblem.NetworkUnavailable -> null
+        null -> null
+    }
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
         simulated = simulated,
@@ -202,6 +215,7 @@ internal fun mapDeviceUiState(
         detectorName = device?.let(nameOf),
         featuresKnown = device?.capabilities != null,
         linkProblem = problem,
+        usbBatteryDrainNotice = if (target is Target.Usb) text.get(R.string.ft_dev_usb_battery_drain_note) else null,
         restorePreview = local.restore?.preview,
         restoreResult = local.restoreResult,
         developerMode = developerMode,
@@ -725,6 +739,7 @@ class DeviceViewModel(
         local.update { it.copy(lastResult = null) }
         val name = when (target) {
             is Target.Ble -> target.name
+            is Target.Usb -> target.name
             Target.Simulator, is Target.DriverSimulator -> text.get(R.string.ft_setup_dev_simulator_name)
         }
         emit(if (target.isSimulated) text.get(R.string.ft_setup_dev_simulator_started) else text.get(R.string.ft_setup_dev_reconnecting, name))

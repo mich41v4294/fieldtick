@@ -8,9 +8,11 @@ import app.fieldtick.data.FieldTickData
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.atom.AtomDriver
 import app.fieldtick.detector.bgeigie.BGeigieDriver
+import app.fieldtick.detector.gqgmc.GqGmcDriver
 import app.fieldtick.detector.kc761.Kc761Driver
 import app.fieldtick.detector.multigeiger.MultiGeigerDriver
 import app.fieldtick.detector.radiacode.RadiacodeDriver
+import app.fieldtick.detector.radpro.RadProDriver
 import app.fieldtick.detector.raysid.RaysidDriver
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
@@ -32,6 +34,7 @@ import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.integrations.IntegrationHub
 import app.fieldtick.session.DeviceSession
+import app.fieldtick.usb.UsbDeviceMonitor
 import app.fieldtick.wear.WearBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +113,20 @@ open class AppGraph(private val app: FieldTickApp) {
     /** The drivers the user can pick right now (experimental ones only in developer mode). */
     fun visibleDrivers(): DriverRegistry = if (developerMode) drivers else drivers.withoutExperimental()
 
-    val session: DeviceSession by lazy { DeviceSession(app, appScope, drivers = drivers) }
+    /** Monitors USB attach/detach events, permissions, and GrapheneOS lock state. */
+    val usbMonitor: UsbDeviceMonitor by lazy {
+        UsbDeviceMonitor(
+            context = app,
+            onUsbStateChanged = { attached, blockedWhileLocked, _ ->
+                session.onUsbAttachChanged(attached = attached, blockedWhileLocked = blockedWhileLocked)
+            },
+            log = { session.log(it) },
+        )
+    }
+
+    val session: DeviceSession by lazy {
+        DeviceSession(app, appScope, drivers = drivers, usbMonitor = usbMonitor)
+    }
 
     /** Saves a settings snapshot, releases the detector for its vendor's app and compares on return. */
     val handOff: HandOffCoordinator by lazy { HandOffCoordinator(app, appScope) }
@@ -169,6 +185,7 @@ open class AppGraph(private val app: FieldTickApp) {
         val DRIVERS: () -> List<app.fieldtick.detector.DetectorDriver> = {
             listOf(
                 RadiacodeDriver(), RaysidDriver(), AtomDriver(), BGeigieDriver(), MultiGeigerDriver(), Kc761Driver(),
+                RadProDriver(), GqGmcDriver(),
                 ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
             )
         }

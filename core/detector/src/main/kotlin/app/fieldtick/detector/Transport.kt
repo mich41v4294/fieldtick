@@ -98,6 +98,23 @@ interface DetectorTransport {
     val peerName: String? get() = null
 }
 
+/**
+ * Optional capability implemented by serial transports (e.g. `UsbSerialTransport` and test fakes)
+ * so drivers such as GQ GMC can probe multiple baud rates (115200 → 57600) on the open port.
+ */
+interface SerialPortConfigurable {
+    /** Reconfigures line parameters on the open serial port. */
+    suspend fun configureSerial(
+        baud: Int,
+        dataBits: Int = 8,
+        parity: Parity = Parity.NONE,
+        stopBits: Int = 1,
+    )
+
+    /** Discards buffered unread bytes from the host receive path (best-effort). */
+    suspend fun flushInput() {}
+}
+
 /** Splits [data] per [chunking] at [mtu]. */
 fun splitForWrite(data: ByteArray, chunking: Chunking, mtu: Int): List<ByteArray> {
     val size = chunking.chunkSize(mtu)

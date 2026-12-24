@@ -91,3 +91,25 @@ Facts only, no code, from repositories without a licence file or under the GPL:
 Safecast/bGeigieNanoKit and Safecast/bGeigieCast (sentence format, UUIDs, BLE segmentation; one
 README log line as a test vector) and ecocurious2/MultiGeiger (GPL-3.0; BLE Heart Rate layout and
 tube table). AtomFast sensitivity: KB Radar brochure as published by Gammaspectacular.
+
+USB transports and drivers (app/src/main/kotlin/app/fieldtick/usb, core/detector-radpro,
+core/detector-gqgmc, core/detector-radiacode USB bulk profile):
+
+- mik3y/usb-serial-for-android — https://github.com/mik3y/usb-serial-for-android
+  Copyright (c) 2011-2013 Google Inc., Copyright (c) 2013 Mike Wakerly, and contributors. MIT License.
+  (Android USB host serial drivers: CDC-ACM, CH340/CH341/CH343/CH9102, CP210x, FTDI, PL2303.)
+
+- Gissio/radpro — https://github.com/Gissio/radpro
+  Copyright (c) Gissio and contributors. MIT License.
+  (Rad Pro plain-text serial protocol facts from docs/comm.md: 115200 8N1 CRLF commands, OK/ERROR
+   responses, datalog semicolon/;;/;ERROR format, and test-vector examples. No firmware code copied.)
+
+- cdump/radiacode — https://github.com/cdump/radiacode
+  Copyright (c) cdump. MIT License.
+  (USB vendor bulk endpoint facts from transports/usb.py: VID 0x0483 / PID 0xF123, class 0xFF,
+   endpoints OUT 0x01 / IN 0x81, 256-byte reads and drain on open.)
+
+- GQ Electronics LLC — GQ-RFC1201 v1.40 (2015) and GQ-RFC1801 v1.00 (2018)
+  Copyright (C) GQ Electronics LLC. "Distribution of this memo is unlimited."
+  (Protocol specification facts only: <GETVER>>, <GETCPM>>, <HEARTBEAT1/0>>, <GETVOLT>>, <GETSERIAL>>
+   command/response formats for GMC-280/300/320/500/600/800 stock firmware. No GPL code copied.)

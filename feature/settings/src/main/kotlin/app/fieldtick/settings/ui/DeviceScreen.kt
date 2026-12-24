@@ -131,6 +131,15 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 NoticeCard(NoticeKind.WARNING, title = stringResource(R.string.device_link_problem_title), body = problem)
             }
         }
+        state.usbBatteryDrainNotice?.let { notice ->
+            block("usb_battery_drain") {
+                NoticeCard(
+                    NoticeKind.INFO,
+                    title = stringResource(R.string.device_power_header),
+                    body = notice,
+                )
+            }
+        }
         if (state.handOffReview) {
             block("handoff") {
                 NoticeCard(

@@ -116,7 +116,15 @@ class RadiacodeConnection(
     @Volatile private var lastStopReason: String? = null
 
     init {
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        transport.setLinkListener { ev ->
+            when (ev) {
+                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
+                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
+                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
+                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
+                is TransportEvent.MtuChanged -> Unit
+            }
+        }
     }
 
     override fun onAbort(reason: String) = client.abort(reason)

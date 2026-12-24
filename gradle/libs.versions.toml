@@ -39,6 +39,8 @@ hivemqClient = "1.4.2"
 hivemqCe = "2026.5"
 jsonSchemaValidator = "1.5.9"
 bouncycastle = "1.87"
+# USB OTG serial driver library (MIT, distributed via JitPack).
+usbSerial = "3.12.0"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -99,6 +101,7 @@ wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.r
 wear-protolayout-expression = { module = "androidx.wear.protolayout:protolayout-expression", version.ref = "wearProtolayout" }
 wear-protolayout-material3 = { module = "androidx.wear.protolayout:protolayout-material3", version.ref = "wearProtolayout" }
 wear-complications-data-source-ktx = { module = "androidx.wear.watchface:watchface-complications-data-source-ktx", version.ref = "wearComplications" }
+usb-serial-android = { module = "com.github.mik3y:usb-serial-for-android", version.ref = "usbSerial" }
 
 hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "hivemqClient" }
 hivemq-ce-embedded = { module = "com.hivemq:hivemq-community-edition-embedded", version.ref = "hivemqCe" }

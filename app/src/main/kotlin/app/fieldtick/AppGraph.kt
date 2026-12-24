@@ -19,6 +19,7 @@ import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.lan.URadMonitorDriver
 import app.fieldtick.detector.multigeiger.MultiGeigerDriver
+import app.fieldtick.detector.opengamma.OpenGammaDriver
 import app.fieldtick.detector.radiacode.RadiacodeDriver
 import app.fieldtick.detector.radpro.RadProDriver
 import app.fieldtick.detector.raysid.RaysidDriver
@@ -26,6 +27,7 @@ import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
 import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
 import app.fieldtick.ui.connect.AudioConfigCodec
+import app.fieldtick.detector.shproto.ShprotoDriver
 import app.fieldtick.engine.EngineTexts
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyEngine
@@ -209,6 +211,7 @@ open class AppGraph(private val app: FieldTickApp) {
                 RadiacodeDriver(), RaysidDriver(), AtomDriver(), BGeigieDriver(), MultiGeigerDriver(), Kc761Driver(),
                 RadProDriver(), GqGmcDriver(), LineGeigerDriver(),
                 URadMonitorDriver(), GenericJsonHttpDriver(), AudioInputDriver(),
+                OpenGammaDriver(), ShprotoDriver(),
                 ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
             )
         }

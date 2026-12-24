@@ -91,6 +91,8 @@ dependencies {
     implementation(project(":core:audiopulse"))
     implementation(project(":core:audiopulse-android"))
     implementation(project(":feature:audiopulse"))
+    implementation(project(":core:detector-opengamma"))
+    implementation(project(":core:detector-shproto"))
     implementation(libs.usb.serial.android)
     implementation(project(":feature:detectorinfo"))
     implementation(project(":feature:importer"))

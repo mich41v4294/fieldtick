@@ -33,15 +33,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *   (NOT NULL DEFAULT 'radiacode') and `deviceKey` (NOT NULL DEFAULT '', the driver's storage key used for
  *   per-device lookups; [Migration3To4] sets it to `deviceSerial` for old rows); `sessions.firmwareBuild`
  *   (nullable); index `spectra(deviceKey, isBackground)`. `deviceSerial` stays the display/export value.
+ * - v5: `custom_map_layers` stores reusable imported geographic content and its original XML.
  */
 @Database(
-    entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class],
+    entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class, CustomMapLayerRecord::class],
     version = FieldTickDatabase.VERSION,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = FieldTickDatabase.Migration1To2::class),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = FieldTickDatabase.Migration3To4::class),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @TypeConverters(Converters::class)
@@ -52,6 +54,7 @@ abstract class FieldTickDatabase : RoomDatabase() {
     abstract fun findDao(): FindDao
     abstract fun rockDao(): RockDao
     abstract fun spectrumDao(): SpectrumDao
+    abstract fun customMapLayerDao(): CustomMapLayerDao
 
     /**
      * v1 → v2: adds `rock_measurements.backgroundKnown` (default 0) and derives it for existing rows — the v1
@@ -83,7 +86,7 @@ abstract class FieldTickDatabase : RoomDatabase() {
     }
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val NAME = "fieldtick.db"
 
         /** Manual migrations, in order (v1 → v2 → v3 → v4 are [AutoMigration]s, so none yet). */

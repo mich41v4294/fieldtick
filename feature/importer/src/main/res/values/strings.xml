@@ -21,6 +21,7 @@
     <string name="imp_kind_backup">FieldTick backup</string>
     <string name="imp_kind_detector_settings">Detector settings</string>
     <string name="imp_kind_track">RadiaCode track</string>
+    <string name="imp_kind_gpx">GPX map layer</string>
     <string name="imp_kind_spectrum">Gamma spectrum</string>
     <string name="imp_kind_image">Photo</string>
     <string name="imp_kind_app_settings">App settings</string>
@@ -46,6 +47,15 @@
     <string name="imp_track_peak">Peak dose rate: %1$s\u00A0µSv/h</string>
     <string name="imp_track_duplicate_warning">Already imported as session #%1$d.</string>
     <string name="imp_track_import_anyway">Import anyway as a new session</string>
+
+    <!-- GPX preview -->
+    <string name="imp_gpx_format">GPX 1.1 · OSMAND extensions</string>
+    <string name="imp_gpx_counts">%1$d points · %2$d routes · %3$d tracks · %4$d areas</string>
+    <string name="imp_gpx_segments">%1$d segments</string>
+    <string name="imp_gpx_duplicate_warning">Already imported as map layer #%1$d.</string>
+    <string name="imp_gpx_import_anyway">Import anyway as a new map layer</string>
+    <string name="imp_gpx_errors">%1$d invalid item(s) skipped</string>
+    <string name="imp_gpx_unsupported">Preserved but not rendered: %1$s</string>
 
     <!-- Spectrum preview -->
     <string name="imp_spec_channels">%1$d channels · %2$s counts</string>

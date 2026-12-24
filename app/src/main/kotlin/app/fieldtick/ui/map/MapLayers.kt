@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
@@ -77,6 +78,7 @@ data class MapLayers(
     val satellite: Boolean = false,
     val terrain: Boolean = false,
     val tourist: Boolean = false,
+    val custom: Boolean = true,
 ) {
     fun toLayerSelection() = MapLayerSelection(
         lidar = lidar,
@@ -87,16 +89,20 @@ data class MapLayers(
 }
 
 internal val MapLayersSaver = androidx.compose.runtime.saveable.listSaver<MapLayers, Boolean>(
-    save = { listOf(it.track, it.heat, it.finds, it.lidar, it.satellite, it.terrain, it.tourist) },
+    save = { listOf(it.track, it.heat, it.finds, it.lidar, it.satellite, it.terrain, it.tourist, it.custom) },
     restore = {
+        // Older saves used either [track, heat, finds, lidar, custom] or the
+        // satellite/terrain/tourist layout. Keep both readable during upgrades.
+        val legacyCustomLayout = it.size == 5
         MapLayers(
             track = it[0],
             heat = it[1],
             finds = it[2],
             lidar = it.getOrNull(3) ?: false,
-            satellite = it.getOrNull(4) ?: false,
-            terrain = it.getOrNull(5) ?: false,
-            tourist = it.getOrNull(6) ?: false,
+            satellite = if (legacyCustomLayout) false else it.getOrNull(4) ?: false,
+            terrain = if (legacyCustomLayout) false else it.getOrNull(5) ?: false,
+            tourist = if (legacyCustomLayout) false else it.getOrNull(6) ?: false,
+            custom = if (legacyCustomLayout) it.getOrNull(4) ?: true else it.getOrNull(7) ?: true,
         )
     },
 )
@@ -145,6 +151,7 @@ internal fun MapLayersSheet(
             LayerSwitch(Icons.Rounded.Route, stringResource(R.string.ft_map_layer_track), null, layers.track) { onLayers(layers.copy(track = it)) }
             LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_layer_heat), null, layers.heat) { onLayers(layers.copy(heat = it)) }
             LayerSwitch(Icons.Rounded.Place, stringResource(R.string.ft_map_layer_finds), null, layers.finds) { onLayers(layers.copy(finds = it)) }
+            LayerSwitch(Icons.Rounded.Map, stringResource(R.string.ft_map_layer_custom), null, layers.custom) { onLayers(layers.copy(custom = it)) }
             val lidarSubtitle = buildString {
                 append(stringResource(R.string.ft_map_lidar_description))
                 if (layers.lidar) {

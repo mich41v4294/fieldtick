@@ -14,6 +14,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.backup.BackupManifest
+import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
@@ -194,6 +195,45 @@ class ImportHubTest {
             thrown = e
         }
         assertThat(thrown?.code).isEqualTo(ImportErrorCode.TOO_LARGE)
+    }
+
+    @Test
+    fun gpx_previewPersistsAndDeduplicatesMapLayer() = runTest {
+        val gpx = File(tmp.root, "custom.gpx").apply {
+            writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1" xmlns:osmand="https://osmand.net"><metadata><name>Custom places</name></metadata><wpt lat="49.0" lon="14.0"><name>Place</name><extensions><osmand:color>#FF0000</osmand:color></extensions></wpt></gpx>""")
+        }
+        val first = ImportSessionController(ingestion, registry)
+        first.inspectFiles(listOf(stage(gpx, "custom.gpx", "application/gpx+xml")))
+        val preview = first.state.value.items.single().preview as ImportPreview.Gpx
+        assertThat(preview.layer.name).isEqualTo("Custom places")
+        assertThat(preview.layer.totalPointCount).isEqualTo(1)
+        first.importAllReady()
+        assertThat(backend.importedMapLayers).hasSize(1)
+        assertThat((first.state.value.items.single().status as ImportItemStatus.Done).result.openTarget).isEqualTo(OpenTarget.Map)
+
+        val second = ImportSessionController(ingestion, registry)
+        second.inspectFiles(listOf(stage(gpx, "copy.gpx", "application/octet-stream")))
+        val duplicate = second.state.value.items.single()
+        assertThat((duplicate.preview as ImportPreview.Gpx).duplicateLayerId).isNotNull()
+        assertThat(duplicate.canImport).isFalse()
+        second.updateOptions(duplicate.id) { it.copy(allowDuplicateMapLayer = true) }
+        second.importAllReady()
+        assertThat(backend.importedMapLayers).hasSize(2)
+    }
+
+    @Test
+    fun gpx_malformedInputIsIsolatedAndOpenWithExtractsIt() = runTest {
+        val valid = File(tmp.root, "valid.gpx").apply {
+            writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="49" lon="14"/></gpx>""")
+        }
+        val invalid = File(tmp.root, "invalid.gpx").apply { writeText("<gpx>") }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(valid, "valid.gpx", "application/gpx+xml"), stage(invalid, "invalid.gpx", "application/xml")))
+        assertThat(controller.state.value.readyCount).isEqualTo(1)
+        assertThat(controller.state.value.failedCount).isEqualTo(1)
+
+        val view = Intent(Intent.ACTION_VIEW).apply { setDataAndType(Uri.parse("content://$AUTHORITY/invalid.gpx"), "application/gpx+xml") }
+        assertThat(IntentUriExtractor.extract(view).single().uri.lastPathSegment).isEqualTo("invalid.gpx")
     }
 
     // ---- Handler golden fixtures + invariants ---------------------------------------------------
@@ -439,7 +479,9 @@ class ImportHubTest {
         var autoAppliedOrRestarted = false
         val savedSnapshots = mutableListOf<File>()
         val importedSessions = mutableListOf<Session>()
+        val importedMapLayers = mutableListOf<CustomMapLayerRecord>()
         private val hashes = HashMap<String, Long>()
+        private val mapHashes = HashMap<String, Long>()
         val savedSpectra = mutableListOf<SpectrumSnapshot>()
         val createdFinds = mutableListOf<Find>()
         var settings = AppSettings()
@@ -466,6 +508,16 @@ class ImportHubTest {
             val id = (importedSessions.size + 1).toLong()
             importedSessions += session.copy(id = id)
             hashes[contentHash] = id
+            return id
+        }
+
+        override suspend fun findImportedMapLayerByHash(sha256: String): Long? = mapHashes[sha256]
+
+        override suspend fun importMapLayer(layer: CustomMapLayerRecord, allowDuplicate: Boolean): Long {
+            if (!allowDuplicate) mapHashes[layer.contentHash]?.let { return it }
+            val id = (importedMapLayers.size + 1).toLong()
+            importedMapLayers += layer.copy(id = id)
+            mapHashes[layer.contentHash] = id
             return id
         }
 

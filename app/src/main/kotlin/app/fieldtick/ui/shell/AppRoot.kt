@@ -307,6 +307,7 @@ private fun appEntryProvider(
                 MapRoute(
                     onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
+                    onOpenImport = { nav.navigate(Route.ImportHub) },
                 )
             }
             entry<Route.Finds> {
@@ -450,6 +451,8 @@ private fun appEntryProvider(
                                 nav.navigateIn(Tab.SETTINGS, Route.Device)
                             is OpenTarget.Session ->
                                 nav.navigateIn(Tab.FINDS, Route.SessionDetail(target.sessionId))
+                            OpenTarget.Map ->
+                                nav.navigateIn(Tab.MAP, Route.Map)
                             is OpenTarget.Spectrum ->
                                 nav.navigateIn(Tab.SPECTRUM, Route.SpectrumSnapshot(target.snapshotId))
                             OpenTarget.SpectrumList ->

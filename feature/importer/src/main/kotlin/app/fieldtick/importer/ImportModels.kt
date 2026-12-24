@@ -3,6 +3,7 @@ package app.fieldtick.importer
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.settings.SettingsDiffEntry
 import app.fieldtick.detector.DeviceSettingsSnapshot
+import app.fieldtick.model.CustomMapLayer
 import java.io.File
 
 /** Confidence returned by an [ImportHandler] during content-based detection. */
@@ -19,6 +20,7 @@ enum class ImportKind {
     BACKUP_ZIP,
     DETECTOR_SETTINGS,
     TRACK,
+    GPX,
     SPECTRUM,
     IMAGE,
     APP_SETTINGS,
@@ -49,6 +51,7 @@ enum class DetectorSettingsAction {
 data class ImportOptions(
     val detectorSettingsAction: DetectorSettingsAction = DetectorSettingsAction.OPEN_PREVIEW,
     val allowDuplicateTrack: Boolean = false,
+    val allowDuplicateMapLayer: Boolean = false,
     val importSpectrumBackground: Boolean = true,
     /** Mark a single imported spectrum as background for its detector. */
     val markSpectrumAsBackground: Boolean = false,
@@ -68,6 +71,7 @@ sealed interface OpenTarget {
     data object BackupSettings : OpenTarget
     data class DetectorPreview(val json: String, val sourceLabel: String) : OpenTarget
     data class Session(val sessionId: Long) : OpenTarget
+    data object Map : OpenTarget
     data class Spectrum(val snapshotId: Long) : OpenTarget
     data object SpectrumList : OpenTarget
     data class Find(val findId: Long) : OpenTarget
@@ -133,6 +137,18 @@ sealed interface ImportPreview {
         override val warning: String? = null,
     ) : ImportPreview {
         override val kind: ImportKind = ImportKind.TRACK
+    }
+
+    data class Gpx(
+        override val title: String,
+        override val fileName: String,
+        override val sizeBytes: Long,
+        val layer: CustomMapLayer,
+        val duplicateLayerId: Long?,
+        val errors: List<String> = emptyList(),
+        override val warning: String? = null,
+    ) : ImportPreview {
+        override val kind: ImportKind = ImportKind.GPX
     }
 
     data class Spectrum(

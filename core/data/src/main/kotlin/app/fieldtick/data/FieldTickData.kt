@@ -7,6 +7,7 @@ import app.fieldtick.data.backup.BackupSource
 import app.fieldtick.data.backup.NoopBackupManager
 import app.fieldtick.data.backup.PendingRestore
 import app.fieldtick.data.backup.PendingRestoreStatus
+import app.fieldtick.data.db.CustomMapLayerRepository
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.settings.SettingsDetectorConfigStore
 import app.fieldtick.data.settings.SettingsRepository
@@ -61,6 +62,7 @@ class FieldTickData internal constructor(
     val finds: FindRepository = FindRepository(this.database, files, io, nowWallMs)
     val rocks: RockRepository = RockRepository(this.database, io)
     val spectra: SpectrumRepository = SpectrumRepository(this.database, io)
+    val mapLayers: CustomMapLayerRepository = CustomMapLayerRepository(this.database, io)
     val backupSource: BackupSource = BackupSource(appContext, this.database, settings, files, io, nowWallMs)
 
     /** Remote backup transport; replace with the Drive implementation when available. */

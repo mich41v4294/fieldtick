@@ -26,6 +26,8 @@ object ImportSizeCaps {
     const val JSON_TRACK_BYTES: Long = 16L * 1024 * 1024
     const val TSV_TRACK_BYTES: Long = 32L * 1024 * 1024
     const val XML_SPECTRUM_BYTES: Long = 16L * 1024 * 1024
+    /** Large OSMAND exports can contain tens of thousands of waypoints. */
+    const val GPX_BYTES: Long = 64L * 1024 * 1024
     const val IMAGE_BYTES: Long = 32L * 1024 * 1024
     const val UNKNOWN_BYTES: Long = 16L * 1024 * 1024
     const val MAX_ZIP_ENTRIES: Int = 10_000
@@ -39,6 +41,7 @@ object ImportSizeCaps {
         ImportKind.BACKUP_ZIP -> BACKUP_ZIP_BYTES
         ImportKind.DETECTOR_SETTINGS, ImportKind.APP_SETTINGS, ImportKind.DETECTOR_CONFIG -> JSON_CONFIG_BYTES
         ImportKind.TRACK -> if (isJsonTrack) JSON_TRACK_BYTES else TSV_TRACK_BYTES
+        ImportKind.GPX -> GPX_BYTES
         ImportKind.SPECTRUM -> XML_SPECTRUM_BYTES
         ImportKind.IMAGE -> IMAGE_BYTES
         ImportKind.UNKNOWN -> UNKNOWN_BYTES
@@ -204,7 +207,7 @@ object ContentSniffer {
     }
 
     private fun checkXmlThreatBounded(file: File): Boolean {
-        if (file.length() > ImportSizeCaps.XML_SPECTRUM_BYTES) return false
+        if (file.length() > ImportSizeCaps.GPX_BYTES) return false
         val bytes = file.readBytes()
         return XmlSecurity.containsDoctypeOrEntity(bytes)
     }
@@ -366,7 +369,7 @@ class SafeIngestion(
         maxBytes: Long = ImportSizeCaps.HARD_INGEST_BYTES,
     ): StagedImportFile {
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        if (scheme != ContentResolver.SCHEME_CONTENT && scheme != ContentResolver.SCHEME_ANDROID_RESOURCE) {
+        if (scheme != ContentResolver.SCHEME_CONTENT && scheme != ContentResolver.SCHEME_ANDROID_RESOURCE && scheme != ContentResolver.SCHEME_FILE) {
             throw ImportException(ImportErrorCode.READ_FAILED, "Unsupported URI scheme: ${scheme ?: "none"}")
         }
         val displayName = queryDisplayName(resolver, uri) ?: uri.lastPathSegment ?: "import"

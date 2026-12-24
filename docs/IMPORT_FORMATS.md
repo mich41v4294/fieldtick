@@ -14,7 +14,7 @@ All incoming files are copied to app-private cache (`cacheDir/import_staging/`),
 | **Gamma spectrum XML** (RadiaCode / BecqMoni & ANSI N42.42) | XML root `ResultDataFile` or `RadInstrumentData` | 16 MiB | Saves spectrum snapshot(s) including optional background spectrum. Rejects `<!DOCTYPE` and `<!ENTITY` before parsing. |
 | **Images** (JPEG, PNG, WebP, GIF, HEIC, AVIF) | Magic bytes | 32 MiB | Reads EXIF GPS/timestamp; lets user attach to an existing find or create a new find at EXIF GPS. Strips EXIF metadata by default when privacy-by-default is enabled. |
 | **App settings** (`fieldtick.app-settings` v1) | JSON object with `"schema"` or `"format": "fieldtick.app-settings"` | 1 MiB | Shows field-level diff preview, supports selective section import, ignores secret-like/unknown keys. Exported via Settings › Backup (`.fieldtick-app-settings.json`). |
-| **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema"` or `"format": "fieldtick.detector-config"` | 1 MiB | Validates and applies via registered `DetectorConfigPlugin` hooks (designed for upcoming audio-input and configurable serial text-line drivers). |
+| **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema"` or `"format": "fieldtick.detector-config"` | 1 MiB | Validates and applies through the `DetectorConfigPlugin` mechanism used by audio-input, configurable text-line and generic JSON HTTP driver profiles. |
 
 ## JSON Envelopes
 
@@ -41,18 +41,19 @@ Contains only non-secret `AppSettings` preferences (`alarm`, `audio`, `display`,
 
 ### `fieldtick.detector-config` v1
 
-Extensible envelope for custom detector drivers (`audio-input`, configurable serial text-line, etc.):
+Extensible envelope for custom detector drivers (`audio-input`, `line-geiger`, `json-http`, etc.):
 
 ```json
 {
   "schema": "fieldtick.detector-config",
   "version": 1,
-  "driverId": "serial-line",
+  "driverId": "line-geiger",
   "displayName": "Custom Geiger",
   "createdAt": 1735000000000,
   "config": {
-    "baudRate": 9600,
-    "pattern": "CPS=(?<cps>[0-9.]+)"
+    "preset": "custom",
+    "customRegex": "CPS=(?<cps>[0-9.]+)",
+    "baudRate": 9600
   }
 }
 ```

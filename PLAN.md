@@ -1,16 +1,16 @@
-# RadiaCode Field Companion: Plan
+# FieldTick: plan and implementation notes
 
-**Working name:** *FieldTick* (placeholder, see Q32).
-**What it is:** an Android phone app and a Wear OS companion for hands-free radiation prospecting with a RadiaCode detector carried on a stick.
+**Working name:** *FieldTick*.
+**What it is:** an Android phone app and a Wear OS companion for hands-free radiation prospecting with supported detectors carried on a stick. RadiaCode was the original reference detector; the app now has a vendor-neutral driver layer and multi-transport support.
 
-**Status:** v2, 2026-12-23. Answers received (§15 supersedes earlier sections where they differ). Phase 0 in progress (§16).
+**Status:** implementation notes updated 2026-12-24. Sections 1–15 retain the original RadiaCode research and design context; §9 and §17 describe the current architecture and implementation, §16 is historical Phase 0 progress. The original answers are retained for context and do not limit supported hardware.
 
 ---
 
 ## 0. TL;DR
 
-- **The phone is the only Bluetooth client of the RadiaCode.** The device effectively accepts only one BLE connection. The phone owns it in a foreground service and relays data to the watch and the earbuds.
-- **Ticks are synthesized.** The RadiaCode does not stream individual pulses over BLE, only rates about twice a second. Ticks are generated from the count data. If per-interval raw counts are available, the app plays exactly that many ticks per interval; otherwise it falls back to a Poisson process driven by the rate. Phase 0 verifies which applies. Several audio modes better suited to prospecting are added on top, the most important being a variometer-style *hotter/colder* tone.
+- **For RadiaCode BLE, the phone is the only Bluetooth client.** The device effectively accepts only one BLE connection. The phone owns it in a foreground service and relays data to the watch and the earbuds; RadiaCode USB bulk is also available on the phone.
+- **Ticks are synthesized when a driver does not provide pulses.** The RadiaCode does not stream individual pulses over BLE, only rates about twice a second. Ticks are generated from the count data. If per-interval raw counts are available, the app plays exactly that many ticks per interval; otherwise it falls back to a Poisson process driven by the rate. Other drivers can provide exact interval counts or pulse events, and audio input can count pulses directly. Several audio modes better suited to prospecting are added on top, the most important being a variometer-style *hotter/colder* tone.
 - **Disconnect is safety-critical.** The detector is out of sight, so a silent disconnect looks exactly like "all clear". A data watchdog raises a loud spoken alarm and a watch vibration when data stops.
 - **UI** uses Compose Material 3 **1.5.0**, where `MaterialExpressiveTheme` and `MotionScheme.expressive()` are stable. The watch uses Wear Compose Material3 **1.7.x** plus Tiles and ProtoLayout Material3.
 - **Build order:** protocol spike + simulator → reliable live MVP + audio + alarms → watch → map and finds → spectrum and isotope hints → polish.
@@ -161,7 +161,7 @@ The official knowledge base, Home Assistant integration and community apps all a
     - time sync;
     - dose and spectrum reset;
     - push thresholds to the device itself as a backup alarm.
-21. **Simulator / demo mode.** A fake RadiaCode generates Poisson counts with scriptable hotspots and replays recorded sessions. This is essential for development and testing, and handy for showing the app without radioactive rocks.
+21. **Simulator / demo mode.** Built-in simulators include a byte-level RadiaCode that generates Poisson counts with scriptable hotspots and a ScintiCore placeholder for capability-gated paths. They are essential for development and testing, and handy for showing the app without radioactive rocks.
 22. **Diagnostics screen.** Connection event log, RSSI, packet rate, reconnect count and an exportable debug bundle, for when BLE misbehaves in the field.
 23. **Optional standalone watch mode, later.** The watch connects directly to the RadiaCode when the phone is left in the car. It reuses the same pure-Kotlin protocol module.
 
@@ -399,37 +399,43 @@ Optional **haptic Geiger**: pulse rate tracks σ above background. Watch-battery
 
 ## 9. Architecture
 
-Kotlin 2.2+, Jetpack Compose, coroutines and Flow, Hilt, Room, DataStore and kotlinx.serialization.
+Kotlin 2.2+, Jetpack Compose, coroutines and Flow, Hilt, Room, DataStore and kotlinx.serialization. The app uses a vendor-neutral driver layer; RadiaCode-specific protocol code is an implementation detail of its driver, not a requirement for other detectors.
 
 ```
-:app                     phone UI shell, navigation, DI
-:wear                    watch app, tile, complications
-:core:protocol           PURE Kotlin/JVM. Framing, commands, DATA_BUF + spectrum decoders, VSFR map.
-                         No Android deps → unit-testable, shared by phone + watch.
-:core:ble                Android GATT transport, operation queue, reconnect, CDM integration
-:core:device             RadiacodeService (FGS), session state machine, polling, watchdog
-:core:sim                Fake transport: Poisson generator, hotspot scripts, session replay
-:core:signal             Background estimation, σ, smoothing, trend, isotope ROI math
+:app / :wear             phone and watch UI, navigation, DI, foreground service
+app/.../ble, usb, lan    Android BLE, Classic SPP, USB serial/bulk and LAN transports
+app/.../session          DeviceSession: connection lifecycle, reconnects and watchdogs
+:core:detector           DetectorDriver, DetectorTransport, LinkProfile and capabilities
+:core:detector-testkit   Shared conformance suite and loopback transports
+:core:detector-<vendor>  Registered RadiaCode, Raysid, Atom, KC761, bGeigie, MultiGeiger,
+                         Rad Pro, GQ, text-line, LAN, Open Gamma, shproto and ScintiCore drivers
+:core:protocol           RadiaCode-only framing, DATA_BUF/spectrum decoding and simulator
+:core:audiopulse         Audio-input DSP
+:core:audiopulse-android Android capture and audio-input driver
+:feature:audiopulse      Audio-input setup UI
+:core:signal             Background estimation, σ, smoothing, trend and isotope ROI math
 :core:alarms             Rule engine (pure Kotlin, testable)
-:core:audio              AudioTrack tick/vario synth, TTS, earcons, MediaSession button capture
-:core:data               Room (sessions, samples, events, finds, spectra), DataStore settings, exporters
-:core:location           Fused location, track recorder
-:core:wearbridge         Shared Data Layer contract (paths, protobuf/kotlinx-serialization DTOs)
+:core:audio, :core:audiologic  Audio output, speech and shared watch audio logic
+:core:data               Room sessions/finds/spectra, DataStore settings, backup and restore
+:core:export             CSV, GPX, KML, GeoJSON, N42, RadiaCode track and spectrum XML
+:core:integration-schema  Versioned integration payloads and local broadcasts
+:core:integration-mqtt    MQTT and Home Assistant integration
+:core:location           GNSS and track recorder
+:core:wearbridge         Shared Data Layer contract
 :core:designsystem       Expressive theme, level colors/shapes, shared composables
-:feature:live | :feature:map | :feature:spectrum | :feature:sessions | :feature:device | :feature:settings
+:feature/*               Live, map, sessions, spectrum, settings, detector info and integrations
 ```
 
-**Data flow:** `Transport → ProtocolClient → DeviceRepository (StateFlow<Reading>) →` {UI, AudioEngine, AlarmEngine, Recorder, WearBridge, LiveUpdateNotifier}.
+**Data flow:** `DetectorDriver → DetectorTransport → DetectorConnection → DeviceSession / SurveyEngine →` {UI, AudioEngine, AlarmEngine, Recorder, WearBridge, LiveUpdateNotifier}. Features are gated by driver **capabilities**, not by detector brand.
 
 **Storage**
-- About 1 sample per second.
-- An 8 h session is about 30 k rows, which is trivial.
+- Accepted samples are stored at the active driver's nominal rate; push, polling and audio drivers can use different intervals.
+- Row count depends on that rate and the session duration; the database and backup format are shared across drivers.
 - Spectra are stored as compressed blobs per snapshot.
 
 **Build targets**
-- compileSdk 37, targetSdk 36 (or 37).
-- minSdk **31 (Android 12)**, which makes the new BLE permissions and companion presence API straightforward. See Q2.
-- Wear: minSdk 30, target 35+.
+- Phone: compileSdk **37.2**, targetSdk **37**, minSdk **31 (Android 12)**; the BLE permissions and companion presence API are available at that minimum.
+- Wear: compileSdk **37.2**, targetSdk **36**, minSdk **30**.
 
 ---
 
@@ -644,7 +650,9 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 
 ---
 
-## 16. Phase 0 progress
+## 16. Historical Phase 0 progress (2026-12-23)
+
+The following is the original RadiaCode spike status, retained for context. Current multi-detector status is in §17.
 
 **Done, in code**
 - **Gradle build:** Gradle 9.9.4, AGP 9.5.3 (built-in Kotlin 2.5.0), compileSdk 37.2. Modules: `:core:protocol` (pure JVM), `:core:wearbridge`, `:app`, `:wear`.
@@ -681,14 +689,18 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 
 ---
 
-## 17. Implementation status (2026-12-23)
+## 17. Implementation status (2026-12-24)
 
-**Modules** (all build; `./gradlew build` runs unit, Robolectric and screenshot tests plus lint):
+The app is multi-detector and multi-transport. The table summarizes the current layout; a full app build is separate from the focused documentation and driver checks used during this documentation update.
 
 | Module | What it does |
 |---|---|
 | `:core:detector` | Vendor-neutral driver API: `DetectorDriver`/`DriverRegistry`, `GattProfile`, `DetectorConnection` (events + typed commands), `Capabilities`, diagnostics, firmware types, settings snapshot/restore |
-| `:core:detector-radiacode` | RadiaCode driver and the RadiaCode simulator driver (on top of `:core:protocol`) |
+| `:core:detector-radiacode` | RadiaCode BLE/USB driver and the RadiaCode simulator driver (on top of `:core:protocol`) |
+| `:core:detector-raysid`, `:core:detector-atom`, `:core:detector-kc761`, `:core:detector-bgeigie`, `:core:detector-multigeiger` | Registered BLE drivers; see their driver-specific documents and the generated README list |
+| `:core:detector-radpro`, `:core:detector-gqgmc`, `:core:detector-linegeiger`, `:core:detector-opengamma`, `:core:detector-shproto` | Registered USB serial/bulk drivers, including configurable text-line and spectrum protocols |
+| `:core:detector-lan` | TCP/HTTP transports, generic JSON HTTP and uRADMonitor drivers |
+| `:core:audiopulse`, `:core:audiopulse-android`, `:feature:audiopulse` | Audio-input DSP, Android capture, audio driver and setup UI |
 | `:core:detector-scinticore` | ScintiCore skeleton + developer-mode simulator (placeholder protocol, `experimental`) |
 | `:core:detector-testkit` | Conformance suite every driver passes |
 | `:core:protocol` | Framing, schema-driven DATA_BUF decoder, spectrum decoder, VSFR access and a byte-level RC-110 simulator (implementation detail of the RadiaCode driver) |
@@ -699,18 +711,19 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 | `:core:data` | Room v4 (v3 rock protocol; v4 `deviceDriver`/`deviceKey` on sessions, rocks, spectra and `sessions.firmwareBuild`), DataStore settings (backgrounds keyed by storage key, `device.lastDriverId`), backup and restore (incl. `device-snapshots/`) |
 | `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
 | `:core:drive` | Optional direct Google Drive sync (AppAuth, `drive.file`); shown only in builds with an OAuth client ID |
+| `:core:integration-schema`, `:core:integration-mqtt` | Versioned integration payloads, local broadcasts, MQTT and Home Assistant discovery |
 | `:core:location`, `:core:designsystem`, `:core:model`, `:core:wearbridge` | GNSS, the shared theme (including sunlight mode), models, and the pinned phone↔watch wire contract |
 | `:feature:community` | Community-data abstraction: `CommunitySource` (+ `SourceInfo`: id, name, badge, attribution, licence, capabilities, coverage Bulk/Viewport, marker shape, politeness `GateConfig`, texts), normalised records (`CommunityPoint/Route/Station`, `Reading` with µSv/h only when convertible + documented `conversion`), shared plumbing (`PoliteHttpClient` with per-server `RequestGate`, coalescing, conditional GET; `ResponseCache`; `CachedLoader` TTL/revalidate/stale-fallback; `AreaGrid` quantised boxes), shared filter model, one `CommunityViewModel` for all sources (one selection, merged near me, search, per-source filters), shared UI (layer rows, status chips with source badges, detail sheet, legend, `CommunityMapPlugin` per source) |
 | `:feature:community-testkit` | `CommunitySourceContract`: the tests every source passes (MockWebServer, hand-made fixtures) |
 | `:feature:zhava` | Žhavá místa source (bulk list + routes in view + details + search; diamonds) |
 | `:feature:safecast` | Safecast source (viewport-driven `/measurements.json` circle per quantised box, ≥ zoom 11, ≤ 1000, captured ≥ 10 years; bGeigie drives on tap; import search; hexagons) |
 | `:feature:*` | live, map, sessions (rock ranking), spectrum (live and snapshot modes), settings, detectorinfo (Detector details, firmware card, hand-off review) |
-| `:app` | Engine (`SurveyEngine`), foreground service, BLE, CompanionDeviceManager presence, and the routes. User-visible engine texts follow the app locale (`ResourceEngineTexts`). |
+| `:app` | Engine (`SurveyEngine`), foreground service, BLE/SPP/USB/LAN/audio transports, CompanionDeviceManager presence, discovery and routes. User-visible engine texts follow the app locale (`ResourceEngineTexts`). |
 | `:wear` | Live screen, alarm haptics and screen, guard service with an Ongoing Activity, watch actions, test alarm |
 
 **Behaviour settled in code**
 - **Driver layer (Phase 2, docs/drivers/PHASE2_WIRING_PLAN.md):** the app talks to every detector through `DriverRegistry` (`AppGraph.DRIVERS`). Scanning attributes results to drivers; `DeviceSession` collects the driver's events and runs typed commands; every control, the spectrum screen, rock-wizard spectrum steps, device-alarm read/write and the live "≈" estimated-dose marker are gated on `Capabilities`, never on the brand. A detector without `DOSE_RATE` gets µSv/h = cps / Cs-137 sensitivity, flagged as derived; without `DEVICE_UNCERTAINTY`, Poisson errors. RadiaCode and the simulator keep bare-serial storage keys (no data migration); other drivers use `driver:serial`.
-- **Firmware hand-off:** Detector details › Firmware saves a settings snapshot (`files/device-snapshots/`), releases the detector with auto-reconnect off and opens the vendor app; on return FieldTick reconnects, compares firmware and settings and offers a one-tap restore (calibration only after a second confirmation, written with cdump's `ENERGY_CALIB` and read back).
+- **Firmware hand-off:** for drivers that declare a vendor-app update path (currently RadiaCode), Detector details › Firmware saves a settings snapshot (`files/device-snapshots/`), releases the detector with auto-reconnect off and opens the vendor app; on return FieldTick reconnects, compares firmware and settings and offers a one-tap restore (calibration only after a second confirmation, written with cdump's `ENERGY_CALIB` and read back).
 - Detector dose-rate alarms (DR_LEV1/2) are mirrored only while the app's own data is stale (no samples for `noDataWarnMs`, or the link is degraded). They are mirrored at the level the register values map to, which avoids double alarms on a healthy link.
 - The registers are read on connect even when backup-alarm writing is off.
 - Background-spectrum edits made anywhere apply to isotope hints at once.
@@ -741,7 +754,10 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
 - Conversion: 334 CPM/µSv/h for `cpm` with no device (bGeigie, LND 7317), per-device 350/100/132 from Safecast's export SQL; everything else raw. bGeigie readings are drives ~1 m above the road; the intro says so.
 - Žhavá regression check: 21 of 24 `MapZhavaScreenshotTest` images are pixel-identical before and after the refactor; the layers sheet (shape glyph, licence link) and legend (per-source rows, fixed "100" tick) changed on purpose. Community photos were never loaded on device before (no `LocalZhavaImageLoader` was provided); the Map tab now provides the loader.
 
-**Needs on-device verification** (phone, RC-110 and watch)
+**Needs on-device verification** (representative phone, detectors and watch; the multi-driver hardware matrix remains open)
+
+Simulators and protocol fixtures do not establish physical validation for any driver. Device-specific checklists are in `docs/drivers`, including [RADIACODE.md](docs/drivers/RADIACODE.md).
+
 - **Community layers:** Safecast hexagon SDF and Žhavá diamonds side by side in MapLibre (Robolectric screenshots use the schematic stand-in on a grid, not the real base map); taps on overlapping markers go to Žhavá (top); Safecast loads after zooming ≥ 11 and pans within a box don't re-request (`adb logcat` OkHttp / count requests); a drive opens and fits; Safecast `captured_at` format in real answers (parser accepts ISO and `yyyy/MM/dd HH:mm:ss Z`); Žhavá photos now load.
 - **Protocol and units:** µSv/h matches the detector screen. Measure the DATA_BUF record mix and rate, and collect captures as fixtures.
 - **Register writes** (SOUND_CTRL, VIBRO_CTRL, DR_LEV, display, dose reset, locator beep) were made from cdump semantics; the register read format is unverified. Check the logged read-back before and after a write.

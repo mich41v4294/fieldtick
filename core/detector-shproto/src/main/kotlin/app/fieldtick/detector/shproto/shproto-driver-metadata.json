@@ -8,5 +8,6 @@
     "Optional temperature, diagnostics and firmware information"
   ],
   "limitations": "Experimental: FTDI FT232R is a shared USB bridge and is never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.",
-  "attribution": "FieldTick Kotlin code (Apache-2.0); VibeEngineering-LLC/atomspectra-esp32 protocol facts (MIT)"
+  "attribution": "FieldTick Kotlin code (Apache-2.0); VibeEngineering-LLC/atomspectra-esp32 protocol facts (MIT)",
+  "documentation": "docs/drivers/USB_TRANSPORTS.md"
 }

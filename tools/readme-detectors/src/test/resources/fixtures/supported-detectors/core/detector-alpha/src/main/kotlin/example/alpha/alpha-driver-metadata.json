@@ -5,5 +5,6 @@
   "readOnly": true,
   "capabilities": ["Test status"],
   "limitations": "Fixture read-only limitation.",
-  "attribution": "Fixture attribution"
+  "attribution": "Fixture attribution",
+  "documentationNote": "No dedicated guide; this fixture intentionally omits a link."
 }

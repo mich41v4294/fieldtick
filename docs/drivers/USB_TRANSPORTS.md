@@ -9,13 +9,20 @@ FieldTick supports USB OTG detectors on the phone via two Android transports in
 - **`UsbBulkTransport`** (raw `UsbDeviceConnection.bulkTransfer`) for **RadiaCode** vendor bulk
   (`0483:F123`, vendor interface class `0xFF`, OUT `0x01`, IN `0x81`, 256-byte reads, drain on open).
 
-## Supported drivers
+## Implemented USB drivers
 
-| Driver module | Link | Probe / streaming | Notes |
+These drivers have protocol and/or simulator tests. Physical hardware validation remains pending unless a driver-specific document says otherwise. The app offers KC761, Open Gamma, shproto and ScintiCore only in developer mode; other entries marked experimental in the README remain manually selectable.
+
+| Driver module | Link | Probe / streaming | Status and safety notes |
 |---|---|---|---|
-| `:core:detector-radiacode` | `LinkProfile.UsbBulk` (`0483:F123`, class `0xFF`) | Existing RadiaCode binary protocol | Never matches STM32 CDC or DFU `0483:DF11`. |
-| `:core:detector-radpro` | `LinkProfile.UsbSerial` (115200 8N1 CRLF) | Safe read-only probe `GET deviceId\r\n`; polls `tubeRate`, `tubePulseCount`, `deviceBatteryVoltage` | Dose rate = `tubeRate / tubeSensitivity` (derived). Never sends `START bootloader` or `RESET datalog`. |
-| `:core:detector-gqgmc` | `LinkProfile.UsbSerial` (CH340 `1A86:7523`, 115200 → 57600) | `<GETVER>>`, `<GETSERIAL>>`, `<GETVOLT>>`, `<GETCPM>>`, then `<HEARTBEAT1>>` 1 Hz streaming | Implements GQ-RFC1201/1801 facts only. CH340 is ambiguous and never auto-claimed. |
+| `:core:detector-radiacode` | `LinkProfile.UsbBulk` (`0483:F123`, class `0xFF`) | Existing RadiaCode binary protocol | Supported by the driver; never matches STM32 CDC or DFU `0483:DF11`. See [RadiaCode driver](RADIACODE.md). |
+| `:core:detector-radpro` | `LinkProfile.UsbSerial` (115200 8N1 CRLF) | Safe read-only probe `GET deviceId\r\n`; polls `tubeRate`, `tubePulseCount`, `deviceBatteryVoltage` | Experimental and read-only. Dose rate = `tubeRate / tubeSensitivity` (derived). Never sends `START bootloader` or `RESET datalog`. |
+| `:core:detector-gqgmc` | `LinkProfile.UsbSerial` (CH340 `1A86:7523`, 115200 → 57600) | `<GETVER>>`, `<GETSERIAL>>`, `<GETVOLT>>`, `<GETCPM>>`, then `<HEARTBEAT1>>` 1 Hz streaming | Experimental and read-only. Implements GQ-RFC1201/1801 facts only. CH340 is ambiguous and never auto-claimed. |
+| `:core:detector-linegeiger` | `LinkProfile.UsbSerial` with a user-selected profile | Newline-delimited text presets or a custom expression; optional init and poll commands | Experimental and read-only. The user selects the driver and protocol; unknown USB devices are never auto-claimed. Supported formats are listed in the [survey](DETECTOR_AND_TRANSPORT_SURVEY.md#28-generic-text-line-geiger-driver-recommended). |
+| `:core:detector-opengamma` | `LinkProfile.UsbSerial` (USB CDC) | `read spectrum`, `read info`, event/spectrum output and spectrum reset | Experimental, developer-mode only; no reboot, settings reset or file removal. Generic RP2040/RP2350 CDC devices are never auto-claimed. |
+| `:core:detector-shproto` | `LinkProfile.UsbSerial` (FTDI FT232R `0403:6001`) | Binary `shproto` frames and safe text commands (`-sta`, `-sto`, `-rst`, `-inf`) | Experimental, developer-mode only. The shared FTDI bridge is never auto-claimed; bootloader mode is not transmitted. |
+
+Protocol references for the USB spectrometers are [Open Gamma Detector](https://github.com/OpenGammaProject/Open-Gamma-Detector) and [atomspectra-esp32](https://github.com/VibeEngineering-LLC/atomspectra-esp32). The original protocol research is collected in the [detector and transport survey](DETECTOR_AND_TRANSPORT_SURVEY.md).
 
 ## Device filter safety
 

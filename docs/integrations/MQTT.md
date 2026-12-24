@@ -74,6 +74,8 @@ openssl x509 -in server.crt -noout -fingerprint -sha256
 
 ## Home Assistant dashboard card YAML
 
+Entity IDs are generated from the detector's driver, model and privacy-safe hash. The RadiaCode IDs below are only one example; replace them with the IDs shown in Home Assistant for your detector.
+
 ```yaml
 type: entities
 title: FieldTick

@@ -1,20 +1,26 @@
 # Adding a detector to FieldTick
 
-FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detector`. A new detector needs one driver module, a simulator for it, and a test class that passes the shared conformance kit. No app, engine or UI code branches on the detector type: features are switched on and off by **capabilities**.
+FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detector`. A new detector normally needs one driver module, a simulator or fake peripheral, and a test class that passes the shared conformance kit. App, engine and UI feature selection is driven by **capabilities**, not by detector brand; brand-specific branches are limited to persistence, display and format hand-off.
 
 ```
 :core:detector            API: DetectorDriver, DetectorTransport, LinkProfile, Channel, DiscoveredEndpoint,
                           GattProfile, DetectorConnection, Capabilities, DetectorEvent, DetectorCommand,
                           CustomDetectorConfig, DetectorConfigStore, diagnostics, firmware types, framers
 :core:detector-testkit    DetectorConformanceSuite (JUnit), SimulatedDetector, LoopbackStreamTransport
-:core:detector-radiacode  RadiacodeDriver, SimulatorDriver (reference implementation, polling)
-:core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
+:core:detector-radiacode  RadiacodeDriver and SimulatorDriver (BLE GATT and USB bulk; see RADIACODE.md)
 :core:detector-raysid     RaysidDriver (push style, Microchip Transparent UART, compressed spectra; see RAYSID.md)
 :core:detector-atom       AtomDriver: AtomFast/AtomSwift/AtomTag, fixed 13-byte frames, DIS identity    (ATOM.md)
 :core:detector-kc761      Kc761Driver: NUS under a vendor service, MTU floor, spectrum, read-only      (KC761.md)
 :core:detector-bgeigie    BGeigieDriver: $BNRDD sentences, device GPS position, derived dose            (BGEIGIE.md)
 :core:detector-multigeiger MultiGeigerDriver: standard Heart Rate service carrying CPM                  (MULTIGEIGER.md)
-:core:audiopulse-android  AudioInputDriver (self-sourcing: PCM from the audio input via an adapter transport; see AUDIO_INPUT.md)
+:core:detector-radpro     RadProDriver: read-only USB serial protocol
+:core:detector-gqgmc      GqGmcDriver: GQ stock-firmware USB serial protocol
+:core:detector-linegeiger LineGeigerDriver: configurable text lines over SPP, USB serial or BLE
+:core:detector-lan        TcpTransport, HttpPollTransport, generic JSON and uRADMonitor drivers (LAN_TRANSPORTS.md)
+:core:detector-opengamma  OpenGammaDriver: USB CDC text protocol and spectra
+:core:detector-shproto    ShprotoDriver: Atom Spectra / Atom-Nano / GS-MAX binary USB protocol
+:core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
+:core:audiopulse-android  AudioInputDriver (self-sourcing PCM through LinkProfile.AudioInput; see AUDIO_INPUT.md)
 ```
 
 Useful core helpers: `NordicUart.profile(serviceUuid = …, minimumMtu = …)` with
@@ -108,7 +114,7 @@ Run `./gradlew :core:detector-<name>:test`. Add driver-specific tests next to it
 
 ## 4. Wire it in
 
-Add the driver to the app's `DriverRegistry` (Phase 2, see [`PHASE2_WIRING_PLAN.md`](PHASE2_WIRING_PLAN.md)). Scanning, connecting, the Live screen, alarms, audio, the watch, recording and exports then work through capabilities:
+Register the driver in `AppGraph.DRIVERS` (the original Phase 2 design is retained in [`PHASE2_WIRING_PLAN.md`](PHASE2_WIRING_PLAN.md)). Scanning, connecting, the Live screen, alarms, audio, the watch, recording and exports then work through capabilities:
 - no `DOSE_RATE`: the app derives µSv/h from cps / sensitivity and labels it as estimated;
 - no `SPECTRUM`: the spectrum tab is hidden;
 - no `DEVICE_ALARM_LEVELS`: the "write alarms to the detector" option is hidden.
@@ -130,7 +136,7 @@ Add the driver to the app's `DriverRegistry` (Phase 2, see [`PHASE2_WIRING_PLAN.
 
 ## 6. Custom detector configuration persistence
 
-Configurable drivers (generic text-line serial/SPP counters, audio click counters) store user-created profiles via `CustomDetectorConfig` and `DetectorConfigStore` (`:core:detector`), implemented in `:core:data` by `SettingsDetectorConfigStore` (`FieldTickData.detectorConfigs`).
+Configurable drivers (generic text-line serial/SPP counters, audio click counters and generic JSON HTTP endpoints) store user-created profiles via `CustomDetectorConfig` and `DetectorConfigStore` (`:core:detector`), implemented in `:core:data` by `SettingsDetectorConfigStore` (`FieldTickData.detectorConfigs`).
 
 - Entries are stored in the `fieldtick_settings` Preferences DataStore under `device.custom.<id>`, so they are **automatically included** in local ZIP backups, folder backups, and Google Drive backup & restore without a Room schema migration.
 - Single-file import/export uses the `fieldtick.detector-config` v1 JSON envelope (`CustomDetectorConfig.encode` / `decode`):
@@ -141,7 +147,7 @@ Configurable drivers (generic text-line serial/SPP counters, audio click counter
   "version": 1,
   "driverId": "line-geiger",
   "displayName": "ESP32 SBM-20",
-  "config": { "preset": "curiebt", "baud": 115200 },
+  "config": { "preset": "curiebt", "baudRate": 115200 },
   "createdAt": 1798027200000
 }
 ```
@@ -152,8 +158,10 @@ Each production driver keeps a JSON file next to its `*Driver.kt`, named `*-driv
 The README generator discovers every `core/**/*driver-metadata.json` file recursively; there is no
 separate hand-written README detector list to update. A new driver therefore needs its metadata, not a README edit.
 The metadata contains `displayName`, `transports`, `status` (`supported` or `experimental`),
-`readOnly`, `capabilities`, `limitations`, and `attribution`. Optional `documentation` adds a link to
-the driver notes, and `simulator: true` identifies a simulator. Keep attribution aligned with
+`readOnly`, `capabilities`, `limitations`, and `attribution`. Every entry must have either
+`documentation`, a repository-relative link to the driver notes, or `documentationNote`, a visible
+explanation of why no dedicated link is provided. The two fields are mutually exclusive, and a linked
+file must exist. `simulator: true` identifies a simulator. Keep attribution aligned with
 [NOTICE](../../NOTICE) and the driver-specific documents.
 
 After changing a driver or its metadata, regenerate and commit the marked README section:
@@ -178,4 +186,5 @@ between `supported-detectors:begin` and `supported-detectors:end` by hand.
 - [ ] Conformance kit green; protocol parser fixtures green
 - [ ] Serials marked sensitive; storage key = `"$id:$serial"`
 - [ ] Licence of any reference code checked (MIT, BSD or Apache only; keep notices in `NOTICE`)
+- [ ] Metadata has a valid `documentation` link or an intentional `documentationNote`
 - [ ] Firmware: `FirmwareUpdatePath` set honestly; no `FirmwareManager` unless the spec documents the protocol and every `FirmwareUpdateGuard` check is implemented

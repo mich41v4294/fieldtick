@@ -8,5 +8,6 @@
     "Diagnostics and firmware information"
   ],
   "limitations": "Experimental: generic RP2040 CDC devices are never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.",
-  "attribution": "FieldTick Kotlin code (Apache-2.0); OpenGammaProject/Open-Gamma-Detector protocol facts (GPL-3.0)"
+  "attribution": "FieldTick Kotlin code (Apache-2.0); OpenGammaProject/Open-Gamma-Detector protocol facts (GPL-3.0)",
+  "documentation": "docs/drivers/USB_TRANSPORTS.md"
 }

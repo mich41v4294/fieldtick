@@ -1,6 +1,6 @@
 # Emulator screenshots (QA pass, 2026-12-23)
 
-These were taken on emulators with the built-in detector **simulator**, not real hardware:
+These were taken on emulators with the built-in **RadiaCode detector simulator**, not real hardware. The app also includes other driver simulators for development and testing:
 - **Phone:** `ft_phone`, Android 36.1, 1344×2992 (the Example Phone resolution). Screenshots are downscaled to 900 px high.
 - **Watch:** `ft_watch`, Wear OS 6.1, 454×454 round.
 

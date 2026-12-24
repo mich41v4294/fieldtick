@@ -7,6 +7,7 @@
     "Spectra, resets, alarms, sound, vibration, display and locator controls",
     "Time sync, diagnostics, firmware information, registers and settings backup"
   ],
-  "limitations": "BLE GATT and USB bulk; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.",
-  "attribution": "cdump/radiacode and 303Bryan/ha-radiacode (MIT)"
+  "limitations": "BLE GATT and USB bulk; some model sensitivity data are assumptions, physical hardware verification remains pending, and firmware updates remain with the vendor app.",
+  "attribution": "cdump/radiacode and 303Bryan/ha-radiacode (MIT)",
+  "documentation": "docs/drivers/RADIACODE.md"
 }

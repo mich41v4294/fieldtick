@@ -21,6 +21,8 @@ internal data class DetectorMetadata(
     val limitations: String,
     val attribution: String,
     val documentation: String? = null,
+    /** Visible explanation when no dedicated driver guide is linked. */
+    val documentationNote: String? = null,
     val simulator: Boolean = false,
 )
 
@@ -73,6 +75,15 @@ private fun readMetadata(file: File, root: File): DetectorMetadata {
     }
     require(metadata.limitations.isNotBlank()) { "$relative: limitations must not be blank" }
     require(metadata.attribution.isNotBlank()) { "$relative: attribution must not be blank" }
+    metadata.documentationNote?.let { note ->
+        require(note.isNotBlank()) { "$relative: documentationNote must not be blank" }
+    }
+    require(metadata.documentation != null || metadata.documentationNote != null) {
+        "$relative: add documentation or an intentional documentationNote"
+    }
+    require(metadata.documentation == null || metadata.documentationNote == null) {
+        "$relative: documentation and documentationNote are mutually exclusive"
+    }
     metadata.documentation?.let { documentation ->
         require(File(root, documentation).isFile) { "$relative: documentation does not exist: $documentation" }
     }
@@ -92,12 +103,18 @@ internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>)
         append("## Supported detectors\n\n")
         append("Generated from metadata beside the production drivers; do not edit this section manually. ")
         append("Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. ")
-        append("Simulator entries are identified separately and are not hardware validation.\n\n")
+        append("Simulator entries are identified separately and are not hardware validation. ")
+        append("Status describes driver maturity; developer-mode visibility is controlled separately by the app. ")
+        append("Every entry has a documentation link or an explicit note explaining the missing link.\n\n")
         detectors.forEach { detector ->
             val metadata = detector.metadata
             val name = metadata.displayName.singleLine()
-            if (metadata.documentation == null) append("### ").append(name).append("\n\n")
-            else append("### [").append(name).append("](").append(metadata.documentation).append(")\n\n")
+            if (metadata.documentation == null) {
+                append("### ").append(name).append("\n\n")
+                metadata.documentationNote?.let {
+                    append("- **Documentation:** ").append(it.singleLine()).append("\n\n")
+                }
+            } else append("### [").append(name).append("](").append(metadata.documentation).append(")\n\n")
             append("- **Transport:** ").append(metadata.transports.joinToString(", ") { it.singleLine() }).append('\n')
             append("- **Status:** ").append(statusLabel(metadata)).append('\n')
             append("- **Implemented:** ").append(metadata.capabilities.joinToString("; ") { it.singleLine() }).append('\n')

@@ -9,5 +9,6 @@
     "Diagnostics"
   ],
   "limitations": "Experimental and read-only: the user must select a preset or custom text protocol; unknown devices are never auto-claimed and behavior depends on the attached detector.",
-  "attribution": "FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor"
+  "attribution": "FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor",
+  "documentation": "docs/drivers/USB_TRANSPORTS.md"
 }

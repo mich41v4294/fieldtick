@@ -26,7 +26,7 @@ FieldTick can count radiation pulses from the phone's **audio input**. This cove
                           Reuses the Settings components.
 ```
 
-The app includes these modules. `AudioInputDriver` is registered in the production driver registry, and the Connect sheet and audio setup screen use the Android input enumeration and `AudioRecordPcmSource` described below.
+The app includes these modules. `AudioInputDriver` is registered in the production driver registry, and the Connect sheet and audio setup screen use the Android input enumeration and `AudioRecordPcmSource` described below. The modules remain separate so the DSP can also be tested on the JVM; the current transport and app wiring are described near the end of this document.
 
 ## How counting works
 
@@ -240,26 +240,26 @@ The driver passes the `DetectorConformanceSuite` for all three modes (see "Confo
   - `SpectrumInfo.calibrationDegree` is 1 for the linear two-peak fit, and 2 only with a three-peak quadratic.
 - Identity: `serial = "<stable input key>:<mode>:<tube or label>"`, for example `usb-headset:7:adapter-a:wired_pulses:sbm20`. The stable key includes the adapter identity, so backgrounds of two counters on the same adapter don't mix and a different adapter does not inherit the first counter's storage key.
 
-## App integration
+## Current transport and app wiring
 
-The production app is wired to the audio driver:
+The transport refactor is complete for audio input. `AudioInputDriver` declares `LinkProfile.AudioInput`; it is registered in `AppGraph.DRIVERS`, and audio devices are discovered separately from BLE scans. `AudioInputTransport` is a self-sourcing `DetectorTransport` adapter: the connection pulls PCM from its `PcmSource`, while writes and reads reject because an audio input has no byte channel to write or read. Link loss is reported through `TransportEvent.Disconnected`.
 
-1. **Registry and discovery:** `AppGraph` registers `AudioInputDriver()`. The Connect sheet's Audio tab lists `AudioInputDevices.changes()` and starts a persisted `Target.Audio` with the stable device key.
-2. **Permission flow:** the setup and Connect flows request `RECORD_AUDIO`; a denied request links to settings. Auto-resume checks the permission required by the selected transport instead of applying the Bluetooth gate to audio or LAN targets.
-3. **Foreground service:** the manifest declares `connectedDevice|location|microphone` and `FOREGROUND_SERVICE_MICROPHONE`. The service starts the microphone foreground type only for an audio session started with foreground visibility and permission.
-4. **Setup screen:** `AudioPulseSetupScreen` is hosted under Settings › Device. Its view model maps `AudioInputMonitor.state` to the setup UI and persists `AudioInputSettings` through the detector-config store.
-5. **Session:** `AppGraph` creates `AudioRecordPcmSource` for the selected stable device and `AudioInputTransport`. The session keeps the concrete transport required by `AudioInputDriver` and adds a second link listener for detach/permission events. Audio detach uses `AudioBackoff`, not the USB attach-wait policy; unrelated Bluetooth, USB-serial and LAN callbacks do not abort it.
-6. **Diagnostics and live data:** the existing detector-details and Live screens render the driver's diagnostics and spectrum capability. Uncalibrated spectra continue to hide the keV axis and isotope hints for `calibration == [0, 1]`.
+The app includes the following wiring:
 
-## Transport follow-up
+- **Registry and discovery:** `AppGraph` registers `AudioInputDriver()`. The Connect sheet's Audio tab lists `AudioInputDevices.changes()` and starts a persisted `Target.Audio` with the stable device key.
+- **Permission flow:** the setup and Connect flows request `RECORD_AUDIO`; a denied request links to settings. Auto-resume checks the permission required by the selected transport instead of applying the Bluetooth gate to audio or LAN targets.
+- **Foreground service:** the manifest declares `connectedDevice|location|microphone` and `FOREGROUND_SERVICE_MICROPHONE`. The service starts the microphone foreground type only for an audio session started with foreground visibility and permission.
+- **Setup screen:** `AudioPulseSetupScreen` is hosted under Settings › Device. Its view model maps `AudioInputMonitor.state` to the setup UI and persists `AudioInputSettings` through the detector-config store.
+- **Session:** `AppGraph` creates `AudioRecordPcmSource` for the selected stable device and `AudioInputTransport`. The session keeps the concrete transport required by `AudioInputDriver` and adds a second link listener for detach/permission events. Audio detach uses `AudioBackoff`, not the USB attach-wait policy; unrelated Bluetooth, USB-serial and LAN callbacks do not abort it.
+- **Feedback and diagnostics:** tick feedback uses `AudioInputConnection.onOwnTick(nanos)`; the detector-details screen renders `ReadDiagnostics`. Audio-specific diagnostic labels remain a localization follow-up.
+- **Live screen and diagnostics:** the existing detector-details and Live screens render the driver's diagnostics and spectrum capability. `SPECTRUM` enables the spectrum path when the selected audio mode supports it. Uncalibrated spectra continue to hide the keV axis and isotope hints for `calibration == [0, 1]`.
 
-`AudioInputTransport` is still a small adapter over the GATT-shaped `DetectorTransport` API:
-- a placeholder `GattProfile` that is valid but never connected;
-- `write`/`read` reject;
-- the link listener carries `Disconnected` for conformance/fault-injection callers and `Detached` for a real input loss;
-- the driver casts it and reads its `PcmSource`.
+Remaining implementation notes:
 
-A future transport generalization can expose a sample stream (`PcmSource`, or a separate `SampleTransport` interface) and retire that cast. The current app integration deliberately keeps the concrete audio transport so the driver and session can coexist without changing the other transport wrappers.
+- Two-peak calibration currently takes a connection restart, which **clears the histogram and the learned pulse shape**. Applying calibration to a running analyser remains a small API improvement; until then, the app hides the keV axis and isotope hints for the uncalibrated `[0, 1]` calibration.
+- Audio-specific diagnostic keys still need localized labels in the detector-details string tables.
+- The hardware checks below are still required, especially actual adapter sample rates, acoustic counter behavior, feedback routing and high-rate pulse-height captures.
+- The conformance tests use synthetic PCM and virtual time; they are not a substitute for testing a physical audio adapter or counter.
 
 ## Needs on-device verification
 

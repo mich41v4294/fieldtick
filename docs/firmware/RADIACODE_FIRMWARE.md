@@ -1,14 +1,15 @@
 # RadiaCode firmware: what FieldTick does and doesn't do
 
-Status: 2026-12-23. Decision: **read-only firmware information plus a hand-off to the official app. FieldTick never flashes, updates or downgrades RadiaCode firmware.**
+Status: 2026-12-24. Decision: **read-only firmware information plus a hand-off to the official app. FieldTick never flashes, updates or downgrades RadiaCode firmware.** The driver overview and hardware-verification checklist are in [the RadiaCode driver guide](../drivers/RADIACODE.md).
 
 ## Conclusion
 
 | Option | Verdict | Why |
 |---|---|---|
-| Read firmware/boot loader versions, signature, BT module version, flash "public" area | **Implemented** (`core/protocol` `Diagnostics.kt`, "Detector details" screen) | The official app sends exactly these reads when it connects; formats are documented by MIT-licensed sources. |
+| Read firmware/boot loader versions, signature and flash "public" area | **Implemented** (`core/protocol` `Diagnostics.kt`, "Detector details" screen) | The official app sends exactly these reads when it connects; formats are documented by MIT-licensed sources. |
+| BLE module firmware (`SYS_FW_VER_BT`) | **Not read yet** | The address is unconfirmed; see the details below. |
 | "A newer firmware may be available" | **Implemented** as a bundled, hand-maintained table (`RadiacodeModels.latestKnown`) | radiacode.com has no machine-readable feed and its terms forbid automated use, so nothing is scraped; we link to the changelog instead. |
-| Update via the official app | **Planned hand-off** (`FirmwareUpdatePath.VendorApp`, `OfficialAppLauncher`, `HandOffPolicy`) | The vendor app updates over BLE (boot loader ≥ 4.0) or USB OTG (older). FieldTick must release the single BLE link first. |
+| Update via the official app | **Implemented hand-off** (`FirmwareUpdatePath.VendorApp`, `OfficialAppLauncher`, `HandOffPolicy`) | The vendor app updates over BLE (boot loader ≥ 4.0) or USB OTG (older). FieldTick must release the single BLE link first. |
 | Flash/downgrade from FieldTick | **Not implemented, not planned** | See below. `FirmwareManager` exists in the API but no RadiaCode implementation will be written. |
 
 ## Why no in-app flashing
@@ -31,7 +32,7 @@ Reconsider only if the manufacturer publishes an update protocol and grants perm
 - `RD_HW_CONFIG`: raw bytes.
 - Advisories: below 4.14, "update recommended" (the vendor fixed the dose calculation in 4.14); below 4.8, unsupported by the protocol layer.
 
-## Hand-off flow (Phase 2 wiring)
+## Hand-off flow
 
 1. Take a `DetectorCommand.ReadSettingsSnapshot`: calibration A0–A2, alarm levels, sound, vibration and display settings, plus identity. Store it locally; the user may share it.
 2. Release the detector: disconnect and pause auto-reconnect (`HandOffPolicy`).

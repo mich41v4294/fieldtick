@@ -98,20 +98,44 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Read-only: no spectrum, alarms, time sync or settings writes. The pulse count rate is indicative and hardware testing is still pending.
 - **Attribution:** OpenRadiation (Apache-2.0), ble2mqtt and atomfast-esp32 (MIT). See [NOTICE](NOTICE).
 
+### Atom Spectra (shproto)
+
+- **Transport:** USB serial (USB OTG)
+- **Status:** Experimental
+- **Implemented:** Live count rate; Gamma spectra and spectrum reset; Optional temperature, diagnostics and firmware information
+- **Limitations:** Experimental: FTDI FT232R is a shared USB bridge and is never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0); VibeEngineering-LLC/atomspectra-esp32 protocol facts (MIT). See [NOTICE](NOTICE).
+
 ### [Audio input](docs/drivers/AUDIO_INPUT.md)
 
 - **Transport:** Audio input (Android AudioRecord; wired pulses, microphone or USB audio interface)
 - **Status:** Experimental
 - **Implemented:** Wired and acoustic pulse counting with dead-time correction and uncertainty; Interval counts and pulse events; Pulse-height spectra and spectrum reset with user calibration; Diagnostics and DSP version information
-- **Limitations:** Experimental: not registered in the app on this branch. Requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.
+- **Limitations:** Experimental: requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.
 - **Attribution:** Original FieldTick Kotlin code (Apache-2.0); third-party projects were used for facts only. See [NOTICE](NOTICE).
+
+### Generic JSON HTTP detector
+
+- **Transport:** LAN / Wi-Fi (HTTP polling)
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate; Optional dose rate, battery and temperature from JSON fields; Diagnostics and firmware information
+- **Limitations:** Experimental and read-only: requires a user-configured JSON endpoint and field mappings; readings depend on network availability.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0). See [NOTICE](NOTICE).
+
+### [GQ GMC](docs/drivers/USB_TRANSPORTS.md)
+
+- **Transport:** USB serial (USB OTG)
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
+- **Limitations:** Experimental and read-only: CH340 is a shared USB bridge and is never auto-claimed; dose rate is derived from the device tube profile and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and GQ Electronics LLC protocol facts. See [NOTICE](NOTICE).
 
 ### [KC761 (A / B / C / CN)](docs/drivers/KC761.md)
 
-- **Transport:** Bluetooth LE (BLE GATT)
+- **Transport:** Bluetooth LE (BLE GATT), LAN / Wi-Fi (TCP)
 - **Status:** Experimental; read-only
 - **Implemented:** Live count rate and device dose rate; Battery, temperature, diagnostics and firmware information; On-demand gamma spectra when calibration is available
-- **Limitations:** Experimental and read-only: BLE requires MTU 185 or greater; the advertised name, service UUID and hardware behavior need confirmation; no writes, resets, alarms or time sync.
+- **Limitations:** Experimental and read-only: BLE requires MTU 185 or greater; LAN requires network access; the advertised name, service UUID and hardware behavior need confirmation; no writes, resets, alarms or time sync.
 - **Attribution:** GImDX/kc761-ha (MIT) and vendor manual facts. See [NOTICE](NOTICE).
 
 ### [MultiGeiger](docs/drivers/MULTIGEIGER.md)
@@ -122,12 +146,28 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Read-only BLE Heart Rate service; no device dose rate, spectrum, alarms or writes. BLE must be enabled in the MultiGeiger firmware and hardware testing is pending.
 - **Attribution:** ecocurious2/MultiGeiger (GPL-3.0, facts only). See [NOTICE](NOTICE).
 
+### Open Gamma Detector
+
+- **Transport:** USB serial (USB CDC)
+- **Status:** Experimental
+- **Implemented:** Live count rate and interval counts; Gamma spectra and spectrum reset; Diagnostics and firmware information
+- **Limitations:** Experimental: generic RP2040 CDC devices are never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0); OpenGammaProject/Open-Gamma-Detector protocol facts (GPL-3.0). See [NOTICE](NOTICE).
+
+### [Rad Pro](docs/drivers/USB_TRANSPORTS.md)
+
+- **Transport:** USB serial (USB OTG)
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
+- **Limitations:** Experimental and read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and Gissio/radpro protocol facts (MIT). See [NOTICE](NOTICE).
+
 ### RadiaCode (RC-101/102/103/103G/110)
 
-- **Transport:** Bluetooth LE (BLE GATT)
+- **Transport:** Bluetooth LE (BLE GATT), USB bulk (vendor interface)
 - **Status:** Supported
 - **Implemented:** Live count rate, dose rate and accumulated dose; Spectra, resets, alarms, sound, vibration, display and locator controls; Time sync, diagnostics, firmware information, registers and settings backup
-- **Limitations:** BLE GATT only in this branch; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.
+- **Limitations:** BLE GATT and USB bulk; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.
 - **Attribution:** cdump/radiacode and 303Bryan/ha-radiacode (MIT). See [NOTICE](NOTICE).
 
 ### RadiaCode simulator
@@ -169,6 +209,22 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Implemented:** Placeholder count-rate and status pipeline; Capability-gated app paths and developer tests
 - **Limitations:** Simulated placeholder protocol only; no physical ScintiCore hardware or validated vendor protocol.
 - **Attribution:** FieldTick simulator and placeholder protocol. See [NOTICE](NOTICE).
+
+### Text-line Geiger
+
+- **Transport:** Classic Bluetooth SPP, USB serial (USB OTG), Bluetooth LE (BLE GATT)
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate; Optional dose rate and interval counts from the configured profile; Diagnostics
+- **Limitations:** Experimental and read-only: the user must select a preset or custom text protocol; unknown devices are never auto-claimed and behavior depends on the attached detector.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor. See [NOTICE](NOTICE).
+
+### uRADMonitor
+
+- **Transport:** LAN / Wi-Fi (HTTP polling)
+- **Status:** Experimental; read-only
+- **Implemented:** Live count rate; Temperature, diagnostics and firmware information
+- **Limitations:** Experimental and read-only: HTTP polling has a 20 second minimum period, dose rate is estimated from CPM, and physical hardware validation is pending.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0); uRADMonitor protocol facts. See [NOTICE](NOTICE).
 
 <!-- supported-detectors:end -->
 

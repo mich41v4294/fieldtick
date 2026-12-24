@@ -1,0 +1,13 @@
+{
+  "displayName": "GQ GMC",
+  "transports": ["USB serial (USB OTG)"],
+  "status": "experimental",
+  "readOnly": true,
+  "capabilities": [
+    "Live count rate and interval counts",
+    "Diagnostics and firmware information"
+  ],
+  "limitations": "Experimental and read-only: CH340 is a shared USB bridge and is never auto-claimed; dose rate is derived from the device tube profile and physical hardware validation is pending.",
+  "attribution": "FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and GQ Electronics LLC protocol facts",
+  "documentation": "docs/drivers/USB_TRANSPORTS.md"
+}

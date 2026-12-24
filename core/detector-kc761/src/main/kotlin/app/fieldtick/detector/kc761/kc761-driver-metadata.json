@@ -1,6 +1,6 @@
 {
   "displayName": "KC761 (A / B / C / CN)",
-  "transports": ["Bluetooth LE (BLE GATT)"],
+  "transports": ["Bluetooth LE (BLE GATT)", "LAN / Wi-Fi (TCP)"],
   "status": "experimental",
   "readOnly": true,
   "capabilities": [
@@ -8,7 +8,7 @@
     "Battery, temperature, diagnostics and firmware information",
     "On-demand gamma spectra when calibration is available"
   ],
-  "limitations": "Experimental and read-only: BLE requires MTU 185 or greater; the advertised name, service UUID and hardware behavior need confirmation; no writes, resets, alarms or time sync.",
+  "limitations": "Experimental and read-only: BLE requires MTU 185 or greater; LAN requires network access; the advertised name, service UUID and hardware behavior need confirmation; no writes, resets, alarms or time sync.",
   "attribution": "GImDX/kc761-ha (MIT) and vendor manual facts",
   "documentation": "docs/drivers/KC761.md"
 }

@@ -1,0 +1,13 @@
+{
+  "displayName": "Text-line Geiger",
+  "transports": ["Classic Bluetooth SPP", "USB serial (USB OTG)", "Bluetooth LE (BLE GATT)"],
+  "status": "experimental",
+  "readOnly": true,
+  "capabilities": [
+    "Live count rate",
+    "Optional dose rate and interval counts from the configured profile",
+    "Diagnostics"
+  ],
+  "limitations": "Experimental and read-only: the user must select a preset or custom text protocol; unknown devices are never auto-claimed and behavior depends on the attached detector.",
+  "attribution": "FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor"
+}

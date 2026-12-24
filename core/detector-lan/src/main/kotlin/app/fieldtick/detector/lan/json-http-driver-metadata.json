@@ -1,0 +1,13 @@
+{
+  "displayName": "Generic JSON HTTP detector",
+  "transports": ["LAN / Wi-Fi (HTTP polling)"],
+  "status": "experimental",
+  "readOnly": true,
+  "capabilities": [
+    "Live count rate",
+    "Optional dose rate, battery and temperature from JSON fields",
+    "Diagnostics and firmware information"
+  ],
+  "limitations": "Experimental and read-only: requires a user-configured JSON endpoint and field mappings; readings depend on network availability.",
+  "attribution": "FieldTick Kotlin code (Apache-2.0)"
+}

@@ -8,7 +8,7 @@
     "Pulse-height spectra and spectrum reset with user calibration",
     "Diagnostics and DSP version information"
   ],
-  "limitations": "Experimental: not registered in the app on this branch. Requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.",
+  "limitations": "Experimental: requires audio permission and a foreground microphone service; acoustic counts are approximate and spectra require calibration.",
   "attribution": "Original FieldTick Kotlin code (Apache-2.0); third-party projects were used for facts only",
   "documentation": "docs/drivers/AUDIO_INPUT.md"
 }

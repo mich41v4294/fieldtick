@@ -42,13 +42,8 @@ interface SettingsActions : TtsGuidanceActions {
     fun onAuditionSound(mode: SoundMode) {}
     /** Speak a sample announcement with the current TTS settings. */
     fun onTestVoice() {}
-    /** null = system default engine. Not stored in AppSettings; the host persists it. */
-    fun onSelectTtsEngine(packageName: String?) {}
     /** Open RHVoice on F-Droid (Czech/Slovak voices for GrapheneOS). */
     fun onOpenRhVoice() {}
-    fun onOpenSystemTtsSettings() {}
-    /** Ask the engine to install voice data for [languageTag]. */
-    fun onInstallTtsVoice(languageTag: String) {}
     /** Stop the running survey before playing a sound sample or test alarm. */
     fun onStopSurvey() {}
 

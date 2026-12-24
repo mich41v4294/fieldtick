@@ -1,12 +1,12 @@
 {
   "displayName": "RadiaCode (RC-101/102/103/103G/110)",
-  "transports": ["Bluetooth LE (BLE GATT)"],
+  "transports": ["Bluetooth LE (BLE GATT)", "USB bulk (vendor interface)"],
   "status": "supported",
   "capabilities": [
     "Live count rate, dose rate and accumulated dose",
     "Spectra, resets, alarms, sound, vibration, display and locator controls",
     "Time sync, diagnostics, firmware information, registers and settings backup"
   ],
-  "limitations": "BLE GATT only in this branch; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.",
+  "limitations": "BLE GATT and USB bulk; some model sensitivity data are assumptions, and firmware updates remain with the vendor app.",
   "attribution": "cdump/radiacode and 303Bryan/ha-radiacode (MIT)"
 }

@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** Android rotation-vector/compass headings, normalized clockwise from true north. */
+/** Android rotation-vector/compass headings, normalized clockwise from magnetic north. */
 class CompassHeadingSource(context: Context) {
     private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
@@ -46,11 +46,15 @@ class CompassHeadingSource(context: Context) {
         return runCatching {
             SensorManager.getRotationMatrixFromVector(rotation, values)
             SensorManager.getOrientation(rotation, orientation)
-            normalizeHeading(Math.toDegrees(orientation[0].toDouble()))
+            headingFromAndroidAzimuth(orientation[0].toDouble())
         }.getOrNull()
     }
 
     companion object {
+        /** Android azimuth is counter-clockwise positive; FieldTick headings are clockwise from north. */
+        internal fun headingFromAndroidAzimuth(azimuthRadians: Double): Float? =
+            normalizeHeading(-Math.toDegrees(azimuthRadians))
+
         internal fun normalizeHeading(degrees: Double): Float? =
             if (degrees.isFinite()) (((degrees % 360.0) + 360.0) % 360.0).toFloat() else null
     }

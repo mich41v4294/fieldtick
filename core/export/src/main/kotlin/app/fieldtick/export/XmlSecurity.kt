@@ -281,8 +281,10 @@ object XmlSecurity {
                                 position += piOpen.size
                             }
                             else -> {
-                                output.write(data, position, unitSize)
-                                position += unitSize
+                                // A truncated code unit at EOF is passed through for StAX to reject.
+                                val count = minOf(unitSize, data.size - position)
+                                output.write(data, position, count)
+                                position += count
                             }
                         }
                     }

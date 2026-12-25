@@ -28,3 +28,21 @@ tasks.withType<Test>().configureEach {
         providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
     }
 }
+
+// Xerces can buffer a complete comment. Keep this regression in a small dedicated heap so the
+// normal test worker's larger default cannot hide a comment-sized allocation.
+tasks.register<Test>("gpxMemoryTest") {
+    group = "verification"
+    description = "Runs the large GPX comment regression with a constrained heap."
+    dependsOn(tasks.named("testClasses"))
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter {
+        includeTestsMatching("app.fieldtick.export.GpxReaderTest.largePrologCommentDoesNotNeedCommentSizedHeap")
+    }
+    maxHeapSize = "128m"
+}
+
+tasks.named("check") {
+    dependsOn("gpxMemoryTest")
+}

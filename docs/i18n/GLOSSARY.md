@@ -86,7 +86,7 @@ between a number and its unit. It does not check wording, so check new strings a
 | offline maps / offline area | offline mapy / offline oblast | offline mapy / offline oblasť | |
 | satellite imagery | satelitní snímky | satelitné snímky | |
 | terrain relief / hillshade | stínovaný reliéf | tieňovaný reliéf | |
-| Terrain & LIDAR | Terén a LIDAR | Terén a LIDAR | Hungary's 25 m DEM derivative is credited as Terrain, not LIDAR. |
+| Terrain & LIDAR | Terén a LIDAR | Terén a LIDAR | Hungary's contour-derived 25 m DEM derivative is credited as Terrain, not LIDAR; PL and DE products are LIDAR-derived. |
 | tourist map | turistická mapa | turistická mapa | |
 | layer loading / ready | načítání / připraveno | načítavanie / pripravené | |
 | layer unavailable / no data | není k dispozici / žádná data | nie je k dispozícii / žiadne dáta | |

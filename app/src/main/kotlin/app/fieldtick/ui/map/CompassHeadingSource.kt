@@ -51,9 +51,9 @@ class CompassHeadingSource(context: Context) {
     }
 
     companion object {
-        /** Android azimuth is counter-clockwise positive; FieldTick headings are clockwise from north. */
+        /** Android azimuth is already clockwise from magnetic north, like FieldTick headings. */
         internal fun headingFromAndroidAzimuth(azimuthRadians: Double): Float? =
-            normalizeHeading(-Math.toDegrees(azimuthRadians))
+            normalizeHeading(Math.toDegrees(azimuthRadians))
 
         internal fun normalizeHeading(degrees: Double): Float? =
             if (degrees.isFinite()) (((degrees % 360.0) + 360.0) % 360.0).toFloat() else null

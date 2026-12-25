@@ -113,6 +113,31 @@ class LidarLayerTest {
     }
 
     @Test
+    fun `offline styles omit providers that disallow harvesting`() {
+        val selection = MapLayerSelection(lidar = true)
+        val styles = listOf(
+            StyleComposer.composeOpenFreeMap(
+                StyleFixtures.LIBERTY, "liberty", MapProxy.BASE_URL,
+                hillshade = false, name = "FT", layerSelection = selection, offline = true,
+            ),
+            StyleComposer.composeSatellite(
+                MapProxy.BASE_URL, layerSelection = selection, offline = true,
+            ),
+        )
+        for (text in styles) {
+            val style = Json.parseToJsonElement(text).jsonObject
+            val sources = style.getValue("sources").jsonObject
+            val layerIds = style.getValue("layers").jsonArray.map {
+                it.jsonObject.getValue("id").jsonPrimitive.content
+            }
+            for (provider in LidarSources.ALL) {
+                assertThat(sources.containsKey(provider.sourceId)).isEqualTo(provider.offlineAllowed)
+                assertThat(layerIds.contains(provider.layerId)).isEqualTo(provider.offlineAllowed)
+            }
+        }
+    }
+
+    @Test
     fun `offline planning and style variants include LIDAR only on request`() {
         val area = GeoBounds(50.0, 14.0, 50.01, 14.02)
         val withLidar = OfflinePlanner.estimate(OfflineRequest("cz", BaseMap.TOPO, area, 10, 12, true))

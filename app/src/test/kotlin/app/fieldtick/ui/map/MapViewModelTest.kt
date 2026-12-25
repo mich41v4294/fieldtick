@@ -54,6 +54,11 @@ class MapViewModelTest {
         override suspend fun deleteFind(id: Long): Boolean { deleted += id; return true }
     }
 
+    private fun setGpsBearing(bearingDeg: Float) {
+        val state = survey.value
+        survey.value = state.copy(gps = state.gps.copy(lastFix = LiveFixtures.fix().copy(bearingDeg = bearingDeg)))
+    }
+
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
@@ -105,6 +110,7 @@ class MapViewModelTest {
 
     @Test
     fun `compass heading is used instead of GPS course`() = runTest(dispatcher) {
+        setGpsBearing(45f)
         val headings = MutableStateFlow(90f)
         val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, headings = headings, elapsedNow = { elapsed })
         val job = launch { vm.state.collect {} }
@@ -119,10 +125,11 @@ class MapViewModelTest {
 
     @Test
     fun `gps course is retained without a compass sensor`() = runTest(dispatcher) {
+        setGpsBearing(123f)
         val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, headings = emptyFlow(), elapsedNow = { elapsed })
         val job = launch { vm.state.collect {} }
         runCurrent()
-        assertThat(vm.state.value.position!!.headingDeg).isEqualTo(LiveFixtures.fix.bearingDeg)
+        assertThat(vm.state.value.position!!.headingDeg).isEqualTo(123f)
         job.cancel()
     }
 

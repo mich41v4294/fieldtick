@@ -106,7 +106,7 @@ object StyleComposer {
             // SK-then-CZ drawing order as the satellite style when both border tiles intersect.
             val idx = hillshadeInsertIndex(layers)
             layers = layers.toMutableList()
-            for (provider in LidarSources.ALL.asReversed()) {
+            for (provider in lidarProviders(offline).asReversed()) {
                 sources[provider.sourceId] = lidarSource(provider, base)
                 layers.add(idx, lidarLayer(provider))
             }
@@ -128,7 +128,7 @@ object StyleComposer {
         val sources = LinkedHashMap<String, JsonElement>()
         sources[CZ_SOURCE_ID] = rasterSource("$base/cz/{z}/{x}/{y}", CZ_COVERAGE, 7, 20, "<a href=\"https://www.cuzk.gov.cz/\">© ČÚZK – on-line</a> (CC BY 4.0)")
         sources[SK_SOURCE_ID] = rasterSource("$base/sk/{z}/{x}/{y}", SK_COVERAGE, 7, 19, "<a href=\"https://www.skgeodesy.sk/\">© GKÚ Bratislava, ÚGKK SR</a> (CC BY 4.0)")
-        if (selection.lidar) for (provider in LidarSources.ALL) sources[provider.sourceId] = lidarSource(provider, base)
+        if (selection.lidar) for (provider in lidarProviders(offline)) sources[provider.sourceId] = lidarSource(provider, base)
 
         val layers = mutableListOf<JsonElement>()
         layers.add(buildJsonObject { put("id", "background"); put("type", "background"); put("paint", buildJsonObject { put("background-color", "#2b2f2a") }) })
@@ -144,7 +144,7 @@ object StyleComposer {
             // above the base imagery (and before LIDAR) so offline downloads contain them too.
             addOptionalLayers(sources, layers, base, selection, offline, insertIndex = layers.size)
         }
-        if (selection.lidar) for (provider in LidarSources.ALL) layers.add(lidarLayer(provider))
+        if (selection.lidar) for (provider in lidarProviders(offline)) layers.add(lidarLayer(provider))
         return buildJsonObject {
             put("version", 8)
             put("name", "FieldTick Aerial CZ+SK")
@@ -298,6 +298,10 @@ object StyleComposer {
         put("source", source)
         put("paint", buildJsonObject { put("raster-fade-duration", 0) })
     }
+
+    /** Offline styles must not declare sources whose terms prohibit automatic harvesting. */
+    private fun lidarProviders(offline: Boolean): List<LidarProvider> =
+        LidarSources.ALL.filter { !offline || it.offlineAllowed }
 
     private fun lidarSource(provider: LidarProvider, base: String) = rasterSource(
         provider.tileTemplate(base), provider.coverage, provider.minZoom, provider.maxZoom, provider.attributionHtml,

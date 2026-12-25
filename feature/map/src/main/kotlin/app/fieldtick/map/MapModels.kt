@@ -97,7 +97,10 @@ data class MapPosition(
     val lon: Double,
     /** Horizontal accuracy radius (68 %), metres. */
     val accuracyM: Float,
-    /** Direction the user faces (compass) or moves (GPS course), degrees clockwise from true north. */
+    /**
+     * Direction the user faces (compass) or moves (GPS course), degrees clockwise from north.
+     * Compass input is magnetic-north referenced; GPS course is true-north referenced.
+     */
     val headingDeg: Float? = null,
     /** Fix age is the caller's business; a stale fix can be drawn greyed out. */
     val stale: Boolean = false,

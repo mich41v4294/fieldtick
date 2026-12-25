@@ -112,6 +112,57 @@ class GpxReaderTest {
         assertThat(result.layer.totalPointCount).isEqualTo(1)
     }
 
+    /**
+     * Constrained-heap regression (run by the `gpxMemoryTest` task) for large real-world exports:
+     * a ~22 MiB track of 200k points must parse while streaming, retaining only the point model —
+     * never a document-sized String or byte[].
+     */
+    @Test
+    fun largeGeneratedTrackStreamsInConstrainedHeap() {
+        val result = GpxReader.read(largeTrack(200_000))
+        val track = result.layer.tracks.single()
+        assertThat(result.errors).isEmpty()
+        assertThat(track.segments.single().points).hasSize(200_000)
+        assertThat(result.layer.totalPointCount).isEqualTo(200_000)
+        assertThat(track.segments.single().points.last().timestampMs).isNotNull()
+    }
+
+    /** Streams a GPX with [points] track points without ever building the file in memory. */
+    private fun largeTrack(points: Int): InputStream {
+        val head = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+            "<gpx version=\"1.1\" creator=\"probe\" xmlns=\"http://www.topografix.com/GPX/1/1\">" +
+            "<trk><name>Big survey</name><trkseg>").toByteArray(Charsets.US_ASCII)
+        val row = ("<trkpt lat=\"50.123456\" lon=\"14.654321\"><ele>250.5</ele>" +
+            "<time>2026-06-21T17:31:14Z</time></trkpt>").toByteArray(Charsets.US_ASCII)
+        val tail = "</trkseg></trk></gpx>".toByteArray(Charsets.US_ASCII)
+        val repeated = object : InputStream() {
+            private var remaining = points
+            private var pos = 0
+            override fun read(): Int {
+                if (remaining == 0) return -1
+                val b = row[pos].toInt() and 0xFF
+                pos++
+                if (pos == row.size) { pos = 0; remaining-- }
+                return b
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (remaining == 0) return -1
+                var count = 0
+                while (count < length && remaining > 0) {
+                    buffer[offset + count] = row[pos]
+                    pos++
+                    count++
+                    if (pos == row.size) { pos = 0; remaining-- }
+                }
+                return count
+            }
+        }
+        return SequenceInputStream(
+            Collections.enumeration(listOf(head.inputStream(), repeated, tail.inputStream())),
+        )
+    }
+
     @Test
     fun commentFilterPreservesCdataAndUtf16() {
         val xml = "<?note <!-- processing instruction -->?><gpx version=\"1.1\" creator=\"test\" " +

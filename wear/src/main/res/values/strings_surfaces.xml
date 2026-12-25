@@ -4,6 +4,11 @@
     <!-- Names shown in the watch-face complication picker and the tile picker -->
     <string name="complication_dose_rate">Dose rate</string>
     <string name="complication_cumulative_dose">Cumulative dose</string>
+    <string name="complication_status">Status</string>
+    <string name="watch_face_name" translatable="false">FieldTick</string>
+    <string name="surf_short_battery">%1$d%%</string>
+    <string name="surf_muted">Muted</string>
+    <string name="cd_surf_status">FieldTick status</string>
     <string name="tile_label">Dose rate and dose</string>
     <string name="tile_description">Live dose rate, session dose and detector total, with Mark find and Announce.</string>
 

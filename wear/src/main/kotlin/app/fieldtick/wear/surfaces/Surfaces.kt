@@ -231,7 +231,11 @@ object Surfaces {
     // ---- Requests ------------------------------------------------------------------------------------------
 
     private fun requestComplications(context: Context) {
-        for (cls in listOf(DoseRateComplicationService::class.java, CumulativeDoseComplicationService::class.java)) {
+        for (cls in listOf(
+            DoseRateComplicationService::class.java,
+            CumulativeDoseComplicationService::class.java,
+            StatusComplicationService::class.java,
+        )) {
             runCatching {
                 ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, cls)).requestUpdateAll()
             }.onFailure { Log.w(TAG, "complication update request failed", it) }

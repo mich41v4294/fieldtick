@@ -387,6 +387,13 @@ class DeviceViewModel(
     val scan = ScanController(scanSource, viewModelScope, describeError = { scanErrorText(text, it) })
     private val local = MutableStateFlow(DeviceLocal())
     private val saved = MutableStateFlow<Target?>(null)
+
+    /**
+     * True once the remembered detector has been read from storage. [state] stays null until then: the empty
+     * [DeviceUiState] would show the pairing card, and a paired detector must never flash that screen — not even
+     * for a frame while the navigation animation plays.
+     */
+    private val savedReady = MutableStateFlow(false)
     private val messageChannel = Channel<String>(Channel.BUFFERED)
 
     /** Transient results for a snackbar. */
@@ -402,18 +409,28 @@ class DeviceViewModel(
     private val writeDeviceAlarms: StateFlow<Boolean> =
         alarmConfig.map { it.writeDeviceAlarms }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, AlarmConfig().writeDeviceAlarms)
 
-    val state: StateFlow<DeviceUiState> = combine(
+    /**
+     * The screen state, or null while the remembered detector is still being read (the route holds a loading
+     * placeholder instead of showing a false pairing card). After [savedReady], a paired-but-disconnected
+     * detector maps to its identity straight away.
+     */
+    val state: StateFlow<DeviceUiState?> = combine(
         combine(survey, saved, local, scan.state, handOffReview) { s, sv, l, sc, review -> Inputs(s, sv, l, sc, review) },
-        writeDeviceAlarms, developer,
-    ) { i, write, dev ->
+        writeDeviceAlarms, developer, savedReady,
+    ) { i, write, dev, ready ->
+        if (!ready) return@combine null
         val address = ((if (i.s.isRunning) i.s.target else i.saved) as? Target.Ble)?.address
         mapDeviceUiState(i.s, i.saved, i.local, i.scan, scan.lastRssi(address), companion.supported, text, write, dev, nameOf).copy(handOffReview = i.review)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeviceUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private data class Inputs(val s: SurveyState, val saved: Target?, val local: DeviceLocal, val scan: ScanUiState, val review: Boolean)
 
     init {
-        viewModelScope.launch { saved.value = memory.savedTarget() }
+        viewModelScope.launch {
+            // runCatching: a storage hiccup must not hold the screen open forever; null just shows the pairing card.
+            saved.value = runCatching { memory.savedTarget() }.getOrNull()
+            savedReady.value = true
+        }
         // New detector: load what the app last wrote to it, drop overrides of the previous one.
         viewModelScope.launch {
             survey.map { it.device?.storageKey }.distinctUntilChanged().collect { serial ->
@@ -505,7 +522,7 @@ class DeviceViewModel(
     }
 
     fun setDisplayOff(seconds: Int) {
-        if (seconds !in state.value.features.displayOffChoices) return
+        if (seconds !in state.value?.features?.displayOffChoices.orEmpty()) return
         run(DeviceCommand.WRITE_SETTINGS) {
             commands.setDeviceDisplay(autoOffS = seconds).map {
                 rememberDisplay { it.copy(autoOffS = seconds) }
@@ -589,7 +606,7 @@ class DeviceViewModel(
             local.update { it.copy(lastResult = msg) }
             return emit(msg)
         }
-        val c = state.value.controls
+        val c = state.value?.controls ?: return emit(text.get(R.string.ft_dev_alarm_unknown))
         val pair = listOf(c.alarm(q, 1), c.alarm(q, 2))
         if (level !in 1..2 || pair.any { it == null }) return emit(text.get(R.string.ft_dev_alarm_unknown))
         val levels = pair.map { it!! }.toMutableList().also { it[level - 1] = value }

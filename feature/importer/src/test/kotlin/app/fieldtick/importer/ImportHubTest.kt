@@ -235,6 +235,96 @@ class ImportHubTest {
         assertThat((item.preview as ImportPreview.Gpx).layer.totalPointCount).isEqualTo(1)
     }
 
+    /**
+     * Regression for the reported large-GPX crash: a multi-megabyte export must inspect, preview
+     * and import through the whole hub, and the parsed preview layer must be released when the
+     * import starts (it otherwise stayed in state on top of the re-parse and the BLOB bytes).
+     */
+    @Test
+    fun gpx_largeTrackImportsEndToEndAndReleasesPreview() = runTest {
+        val points = 60_000
+        val gpx = File(tmp.root, "big-survey.gpx")
+        gpx.outputStream().buffered().use { out ->
+            out.write(("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<gpx version=\"1.1\" creator=\"test\" " +
+                "xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>Big survey</name><trkseg>").toByteArray())
+            val row = "<trkpt lat=\"50.123456\" lon=\"14.654321\"><ele>250.5</ele><time>2026-06-21T17:31:14Z</time></trkpt>".toByteArray()
+            repeat(points) { out.write(row) }
+            out.write("</trkseg></trk></gpx>".toByteArray())
+        }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(gpx, "big-survey.gpx", "application/gpx+xml")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
+        assertThat((item.preview as ImportPreview.Gpx).layer.totalPointCount).isEqualTo(points)
+
+        controller.importAllReady()
+        assertThat(controller.state.value.doneCount).isEqualTo(1)
+        // The preview (whole parsed layer) is dropped while/after importing, not retained in state.
+        assertThat(controller.state.value.items.single().preview).isNull()
+        assertThat(backend.importedMapLayers.single().xml.size).isEqualTo(gpx.length().toInt())
+    }
+
+    /** A prolog comment far beyond the sniff header must not defeat root detection or the parse. */
+    @Test
+    fun gpx_hugePrologCommentStillDetectsAndImports() = runTest {
+        val gpx = File(tmp.root, "huge-prolog.gpx")
+        gpx.outputStream().buffered().use { out ->
+            out.write("<!--".toByteArray())
+            val chunk = ByteArray(64 * 1024) { 'x'.code.toByte() }
+            repeat(20 * 1024 * 1024 / chunk.size) { out.write(chunk) }
+            out.write("--><gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>".toByteArray())
+        }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(gpx, gpx.name, "application/gpx+xml")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
+        assertThat(item.preview).isInstanceOf(ImportPreview.Gpx::class.java)
+        controller.importAllReady()
+        assertThat(controller.state.value.doneCount).isEqualTo(1)
+    }
+
+    /**
+     * Regression for the unbounded pre-cap read: an oversize track must fail as TOO_LARGE based on
+     * its staged size, without first materialising the file as a document-sized String.
+     */
+    @Test
+    fun track_oversizeFileIsRejectedBySizeCap() = runTest {
+        val big = File(tmp.root, "oversize.rctrk")
+        val target = 33L * 1024 * 1024 // > the 32 MiB TSV cap
+        big.outputStream().buffered().use { out ->
+            out.write(("Track: Big\tRC-110-000123\t \tEC\n" +
+                "Timestamp\tTime\tLatitude\tLongitude\tAccuracy\tDoseRate\tCountRate\tComment\n").toByteArray())
+            val row = "134109538153470000\t2026-06-21 17:31:14\t50\t14.5\t3\t13.5\t11.2\t \n".toByteArray()
+            val chunk = ByteArray(64 * 1024)
+            for (i in chunk.indices) chunk[i] = row[i % row.size]
+            var written = 0L
+            while (written + chunk.size <= target) {
+                out.write(chunk)
+                written += chunk.size
+            }
+            out.write(chunk, 0, (target - written).toInt())
+        }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(big, "oversize.rctrk", "application/octet-stream")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.TOO_LARGE)
+    }
+
+    /** An empty/truncated download is corrupt, not "unsupported". */
+    @Test
+    fun emptyFile_isReportedAsCorruptNotUnsupported() = runTest {
+        val empty = File(tmp.root, "empty.bin").apply { writeBytes(ByteArray(0)) }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(empty, "empty.bin", "application/octet-stream")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.CORRUPT_FILE)
+        assertThat(failed.reason).contains("empty")
+    }
+
     @Test
     fun gpx_previewFailureRetainsMatchedFormat() = runTest {
         val empty = File(tmp.root, "empty.gpx").apply {

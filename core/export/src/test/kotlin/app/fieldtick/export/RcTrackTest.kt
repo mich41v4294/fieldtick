@@ -222,6 +222,72 @@ class RcTrackTest {
         assertThrows(ExportFormatException::class.java) { RcTrackReader.read("{\"markers\": [") }
         assertThrows(ExportFormatException::class.java) { RcTrackReader.read("{\"x\": 1}") }
         assertThrows(ExportFormatException::class.java) { RcTrackReader.read("Track: a\tb\t \tEC\nTimestamp\tFoo\n") }
+        // The streaming reader rejects the same garbage with the same errors.
+        assertThrows(ExportFormatException::class.java) { RcTrackReader.read("hello".reader()) }
+        assertThrows(ExportFormatException::class.java) { RcTrackReader.read("Track: a\tb\t \tEC\nTimestamp\tFoo\n".reader()) }
+    }
+
+    @Test
+    fun reader_streamedTsvIsEquivalentToStringApi() {
+        val text = "\uFEFFTrack: streamed\tRC-110-000123\t \tEC\n" +
+            "Timestamp\tTime\tLatitude\tLongitude\tAccuracy\tDoseRate\tCountRate\tComment\n" +
+            "134109538153470000\t2025-12-23 08:56:55\t50.1\t12.9\t3\t13.5\t11.2\t \n" +
+            "\n" +
+            "not-a-number\tbad-time\t50.2\t12.9\t3\t1\t1\t \n"
+        val streamed = RcTrackReader.read(text.reader())
+        val fromString = RcTrackReader.read(text)
+        assertThat(streamed.track.name).isEqualTo(fromString.track.name)
+        assertThat(streamed.track.points).hasSize(1)
+        assertThat(streamed.skippedRows).isEqualTo(1)
+        assertThat(streamed.format).isEqualTo(RcTrackReader.Format.ANDROID_TSV)
+    }
+
+    /**
+     * Constrained-heap regression (run by the `gpxMemoryTest` task): a ~30 MiB export must stream
+     * line by line. Materialising it as one UTF-16 String plus a split-line list needed roughly
+     * three times the file size in heap on top of the retained track model — what large `.rctrk`
+     * imports used to exhaust (a ~38 MiB file alone asked for a 76 MB char[] allocation).
+     */
+    @Test
+    fun largeTsvTrackStreamsInConstrainedHeap() {
+        val result = RcTrackReader.read(largeTsv(400_000))
+        assertThat(result.track.points).hasSize(400_000)
+        assertThat(result.skippedRows).isEqualTo(0)
+        assertThat(result.track.points.last().lat).isWithin(1e-9).of(50.0)
+    }
+
+    /** Streams `rows` identical TSV data rows without ever building the file in memory. */
+    private fun largeTsv(rows: Int): java.io.Reader {
+        val header = ("Track: Big survey\tRC-110-000123\t \tEC\n" +
+            "Timestamp\tTime\tLatitude\tLongitude\tAccuracy\tDoseRate\tCountRate\tComment\n").toByteArray(Charsets.US_ASCII)
+        val row = "${FileTime.fromEpochMs(t0)}\t2026-06-21 17:31:14\t50\t14.5\t3\t13.5\t11.2\t \n".toByteArray(Charsets.US_ASCII)
+        val repeated = object : java.io.InputStream() {
+            private var remaining = rows
+            private var pos = 0
+            override fun read(): Int {
+                if (remaining == 0) return -1
+                val b = row[pos].toInt() and 0xFF
+                pos++
+                if (pos == row.size) { pos = 0; remaining-- }
+                return b
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (remaining == 0) return -1
+                var count = 0
+                while (count < length && remaining > 0) {
+                    buffer[offset + count] = row[pos]
+                    pos++
+                    count++
+                    if (pos == row.size) { pos = 0; remaining-- }
+                }
+                return count
+            }
+        }
+        return java.io.InputStreamReader(
+            java.io.SequenceInputStream(java.util.Collections.enumeration(listOf(header.inputStream(), repeated))),
+            Charsets.UTF_8,
+        )
     }
 
     @Test

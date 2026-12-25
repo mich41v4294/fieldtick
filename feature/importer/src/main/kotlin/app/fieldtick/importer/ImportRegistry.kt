@@ -28,6 +28,10 @@ class ImportRegistry(initialHandlers: List<ImportHandler> = emptyList()) {
      * checks per-type size caps, and picks the best matching handler.
      */
     suspend fun resolve(file: StagedImportFile): HandlerMatch {
+        if (file.sizeBytes == 0L) {
+            // An empty or truncated download is not "unsupported": say what is actually wrong.
+            throw ImportException(ImportErrorCode.CORRUPT_FILE, "The file is empty")
+        }
         val sniff = ContentSniffer.inspect(file.file)
         if (sniff.xmlThreatDetected) {
             throw ImportException(

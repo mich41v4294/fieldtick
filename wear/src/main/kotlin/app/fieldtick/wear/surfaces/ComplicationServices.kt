@@ -14,7 +14,7 @@ abstract class FieldTickComplicationService(private val kind: ComplicationKind) 
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline? {
         val factory = ComplicationFactory(this)
-        if (!factory.supports(request.complicationType)) return null
+        if (!factory.supports(kind, request.complicationType)) return null
         return factory.timeline(kind, request.complicationType, Surfaces.model(this), Surfaces.complicationGraceMs(this))
     }
 
@@ -34,3 +34,6 @@ class DoseRateComplicationService : FieldTickComplicationService(ComplicationKin
 
 /** "Cumulative dose": the session dose, plus the detector's own total in the long form. */
 class CumulativeDoseComplicationService : FieldTickComplicationService(ComplicationKind.CUMULATIVE_DOSE)
+
+/** "Status": the alarm level, or the recording/battery/link details while everything is fine. */
+class StatusComplicationService : FieldTickComplicationService(ComplicationKind.STATUS)

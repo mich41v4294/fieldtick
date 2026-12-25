@@ -4,8 +4,8 @@
     <string name="settings_group_field">In the field</string>
     <string name="settings_group_screen">Screen &amp; map</string>
     <string name="settings_group_data">Your data</string>
-    <string name="settings_sessions_title">Sessions</string>
-    <string name="settings_sessions_summary">Recorded tracks, finds and exports</string>
+    <string name="settings_records_title">Records</string>
+    <string name="settings_records_summary">Recorded tracks, finds and exports</string>
     <string name="settings_group_system">Detector &amp; system</string>
     <string name="settings_sound_speech_every">speech every %1$s</string>
     <string name="settings_map_cells">%1$s cells</string>

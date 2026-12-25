@@ -138,14 +138,29 @@ class TrackImportHandler(
     }
 
     private fun parseTrack(file: StagedImportFile): RcTrackReader.Result {
-        val text = file.file.readText(Charsets.UTF_8)
-        val isJson = text.removePrefix("\uFEFF").trimStart().startsWith("{")
+        // Enforce the size cap *before* the file is materialised: a staged file can be up to the
+        // 512 MiB ingestion ceiling, and readText() on it would allocate a 2×-file-size char[] (the
+        // OOM the cap was meant to prevent). Peek only a small head to choose the exact cap.
+        val isJson = file.file.inputStream().buffered().use { input ->
+            var first = -1
+            while (first < 0) {
+                val c = input.read()
+                if (c < 0) break
+                val ch = c.toChar()
+                if (ch != '\uFEFF' && !ch.isWhitespace()) first = c
+            }
+            first == '{'.code
+        }
         val cap = ImportSizeCaps.capFor(ImportKind.TRACK, isJsonTrack = isJson)
         if (file.sizeBytes > cap) {
             throw ImportException(ImportErrorCode.TOO_LARGE, "Track file exceeds allowed size limit")
         }
         return try {
-            RcTrackReader.read(text)
+            file.file.inputStream().buffered().use { input ->
+                // TSV streams line by line; JSON needs the whole text (bounded by the cap above).
+                if (isJson) RcTrackReader.read(input.bufferedReader(Charsets.UTF_8).readText())
+                else RcTrackReader.read(input.reader(Charsets.UTF_8))
+            }
         } catch (e: Exception) {
             throw ImportException(ImportErrorCode.CORRUPT_FILE, "Invalid RadiaCode track: ${e.message}", e)
         }

@@ -14,6 +14,7 @@ import app.fieldtick.settings.DeviceCommand
 import app.fieldtick.settings.DeviceCountUnitUi
 import app.fieldtick.settings.DeviceDoseUnitUi
 import app.fieldtick.settings.DeviceOrientationUi
+import app.fieldtick.settings.DeviceUiState
 import app.fieldtick.settings.ScanUiState
 import app.fieldtick.settings.logic.DeviceSignal
 import com.google.common.truth.Truth.assertThat
@@ -166,17 +167,20 @@ class DeviceViewModelTest {
         }
     }
 
+    /** The published state after the load hold: a fresh ViewModel emits nothing until the remembered detector is read. */
+    private fun DeviceViewModel.ui(): DeviceUiState = checkNotNull(state.value) { "state is held (null) until the remembered detector loads" }
+
     @Test fun `command shows busy, then its localised result`() = runTest(main) {
         val e = Env(this, connected)
         e.commands.gate = CompletableDeferred()
         e.vm.syncTime()
-        assertThat(e.vm.state.value.busy).isEqualTo(DeviceCommand.SYNC_TIME)
+        assertThat(e.vm.ui().busy).isEqualTo(DeviceCommand.SYNC_TIME)
         e.vm.resetDose() // refused while busy
         assertThat(e.commands.calls).doesNotContain("resetDose")
         e.commands.gate!!.complete(Unit)
         advanceUntilIdle()
-        assertThat(e.vm.state.value.busy).isNull()
-        assertThat(e.vm.state.value.lastResult).isEqualTo(fakeText(R.string.ft_setup_dev_time_synced))
+        assertThat(e.vm.ui().busy).isNull()
+        assertThat(e.vm.ui().lastResult).isEqualTo(fakeText(R.string.ft_setup_dev_time_synced))
         assertThat(e.messages).contains(fakeText(R.string.ft_setup_dev_busy))
     }
 
@@ -186,7 +190,7 @@ class DeviceViewModelTest {
         e.vm.resetDose()
         advanceUntilIdle()
         val expected = fakeText(R.string.ft_setup_failed, "not connected")
-        assertThat(e.vm.state.value.lastResult).isEqualTo(expected)
+        assertThat(e.vm.ui().lastResult).isEqualTo(expected)
         assertThat(e.messages).contains(expected)
     }
 
@@ -205,7 +209,7 @@ class DeviceViewModelTest {
         e.vm.readSettings()
         advanceUntilIdle()
         assertThat(e.commands.calls).doesNotContain("writeDeviceAlarms")
-        assertThat(e.vm.state.value.lastResult).isEqualTo(fakeText(R.string.ft_setup_dev_read_needs_write))
+        assertThat(e.vm.ui().lastResult).isEqualTo(fakeText(R.string.ft_setup_dev_read_needs_write))
         e.config.value = AlarmConfig(writeDeviceAlarms = true)
         e.vm.readSettings()
         advanceUntilIdle()
@@ -218,15 +222,15 @@ class DeviceViewModelTest {
         e.vm.setSound(false)
         advanceUntilIdle()
         assertThat(e.commands.calls).contains("sound:false")
-        assertThat(e.vm.state.value.controls.soundOn).isFalse()
+        assertThat(e.vm.ui().controls.soundOn).isFalse()
         e.vm.setBrightness(7)
         advanceUntilIdle()
         assertThat(e.commands.calls).contains("display:7:null")
-        assertThat(e.vm.state.value.controls.brightness).isEqualTo(7)
+        assertThat(e.vm.ui().controls.brightness).isEqualTo(7)
         assertThat(e.memory.display[device.serial]?.brightness).isEqualTo(7)
         e.vm.setDisplayOff(30)
         advanceUntilIdle()
-        assertThat(e.vm.state.value.controls.displayOffSeconds).isEqualTo(30)
+        assertThat(e.vm.ui().controls.displayOffSeconds).isEqualTo(30)
         assertThat(e.memory.display[device.serial]).isEqualTo(app.fieldtick.ui.connect.DisplayMemory(7, 30))
     }
 
@@ -239,7 +243,7 @@ class DeviceViewModelTest {
         assertThat(e.memory.forgotten).isEqualTo(1)
         assertThat(e.companion.disassociated).containsExactly(ble.address)
         e.survey.value = connected.copy(phase = SurveyPhase.IDLE)
-        assertThat(e.vm.state.value.identity).isNull()
+        assertThat(e.vm.ui().identity).isNull()
     }
 
     @Test fun `release and reconnect use the remembered detector`() = runTest(main) {
@@ -252,18 +256,57 @@ class DeviceViewModelTest {
         assertThat(e.commands.calls).contains("start:$ble")
     }
 
+    @Test fun `opening the screen holds while the remembered detector loads instead of flashing the pairing card`() = runTest(main) {
+        val gate = CompletableDeferred<Unit>()
+        val memory = FakeMemory(ble).apply { loadGate = gate }
+        val vm = DeviceViewModel(MutableStateFlow(SurveyState()), FakeSurveyCommands(), MutableStateFlow(AlarmConfig()), memory, FakeCompanion(), FakeText)
+        val seen = mutableListOf<DeviceUiState?>()
+        backgroundScope.launch { vm.state.collect { seen += it } }
+        // The first frame of the page animation shows nothing yet — never the unpaired screen of a paired detector.
+        assertThat(vm.state.value).isNull()
+        assertThat(seen.first()).isNull()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val ui = vm.ui()
+        assertThat(ui.identity?.model).isEqualTo("RC-110")
+        assertThat(ui.identity?.serial).isEqualTo("RC-110-001234")
+        assertThat(ui.link).isEqualTo(LinkState.DISCONNECTED)
+        // Once published, the paired-but-disconnected identity holds: no unpaired state ever reached the screen.
+        assertThat(seen.filterNotNull().all { it.identity != null }).isTrue()
+    }
+
+    @Test fun `a storage failure still releases the hold instead of freezing the screen`() = runTest(main) {
+        val gate = CompletableDeferred<Unit>()
+        val memory = object : app.fieldtick.ui.connect.DetectorMemory {
+            override suspend fun savedTarget(): Target? { gate.await(); throw IllegalStateException("prefs broken") }
+            override suspend fun forget() {}
+            override suspend fun clearSimulator() {}
+            override suspend fun display(serial: String) = app.fieldtick.ui.connect.DisplayMemory()
+            override suspend fun saveDisplay(serial: String, memory: app.fieldtick.ui.connect.DisplayMemory) {}
+        }
+        val vm = DeviceViewModel(MutableStateFlow(SurveyState()), FakeSurveyCommands(), MutableStateFlow(AlarmConfig()), memory, FakeCompanion(), FakeText)
+        val seen = mutableListOf<DeviceUiState?>()
+        backgroundScope.launch { vm.state.collect { seen += it } }
+        assertThat(vm.state.value).isNull()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        // The remembered detector is unknown, so the pairing card is the honest state — but only after the hold.
+        assertThat(vm.ui().identity).isNull()
+        assertThat(seen.first()).isNull()
+    }
+
     @Test fun `releasing a detector connected elsewhere keeps it on the screen`() = runTest(main) {
         val e = Env(this, connected, saved = null)
         advanceUntilIdle()
         e.vm.release()
         e.survey.value = connected.copy(phase = SurveyPhase.IDLE)
-        val ui = e.vm.state.value
+        val ui = e.vm.ui()
         assertThat(ui.identity?.serial).isEqualTo(device.serial)
         assertThat(ui.link).isEqualTo(LinkState.DISCONNECTED)
         e.memory.target = Target.Simulator
         e.vm.refreshSaved()
         advanceUntilIdle()
-        assertThat(e.vm.state.value.simulated).isTrue()
+        assertThat(e.vm.ui().simulated).isTrue()
     }
 
     @Test fun `scan results feed the list and picking one connects`() = runTest(main) {
@@ -271,16 +314,16 @@ class DeviceViewModelTest {
         advanceUntilIdle()
         e.vm.startScan()
         e.commands.scanFlow.emit(app.fieldtick.ble.FoundDevice(ble.address, ble.name, -70))
-        assertThat(e.vm.state.value.scan.devices.map { it.address }).containsExactly(ble.address)
-        assertThat(e.vm.state.value.scan.scanning).isTrue()
+        assertThat(e.vm.ui().scan.devices.map { it.address }).containsExactly(ble.address)
+        assertThat(e.vm.ui().scan.scanning).isTrue()
         val t = e.vm.prepareConnect(ble.address)
         assertThat(t).isEqualTo(ble)
-        assertThat(e.vm.state.value.scan.connectingAddress).isEqualTo(ble.address)
-        assertThat(e.vm.state.value.scan.scanning).isFalse()
+        assertThat(e.vm.ui().scan.connectingAddress).isEqualTo(ble.address)
+        assertThat(e.vm.ui().scan.scanning).isFalse()
         e.vm.connect(t)
         assertThat(e.commands.calls).contains("start:$ble")
-        assertThat(e.vm.state.value.identity?.address).isEqualTo(ble.address)
-        assertThat(e.vm.state.value.scan.connectingAddress).isNull()
+        assertThat(e.vm.ui().identity?.address).isEqualTo(ble.address)
+        assertThat(e.vm.ui().scan.connectingAddress).isNull()
     }
 
     // ---- detector-side settings: DeviceActions → driver commands ------------------------------------------
@@ -310,11 +353,11 @@ class DeviceViewModelTest {
         advanceUntilIdle()
         // Read once on connect; the screen shows what the detector reported.
         assertThat(e.commands.executed).contains(app.fieldtick.detector.DetectorCommand.ReadDeviceSettings)
-        val c = e.vm.state.value.controls
+        val c = e.vm.ui().controls
         assertThat(c.countAlarm2Cps).isEqualTo(60.0)
         assertThat(c.language).isEqualTo("en")
         assertThat(c.vendorValues).containsEntry("SOUND_VOL", "3")
-        val f = e.vm.state.value.features
+        val f = e.vm.ui().features
         assertThat(f.backup).isTrue()
         assertThat(f.powerOff).isTrue()
         assertThat(f.alarmLevels.keys).containsExactly(DeviceAlarmQuantity.DOSE_RATE, DeviceAlarmQuantity.DOSE, DeviceAlarmQuantity.COUNT_RATE)
@@ -348,14 +391,14 @@ class DeviceViewModelTest {
         // Every write is followed by a fresh read; alarm-related ones also refresh the engine's copy.
         assertThat(e.commands.executed.count { it == app.fieldtick.detector.DetectorCommand.ReadDeviceSettings }).isAtLeast(writes.size)
         assertThat(e.commands.calls.count { it == "refreshDeviceAlarms" }).isEqualTo(3)
-        assertThat(e.vm.state.value.lastRegisterWrite!!.verified).isTrue()
-        assertThat(e.vm.state.value.lastResult).isEqualTo(fakeText(R.string.ft_dev_register_written))
+        assertThat(e.vm.ui().lastRegisterWrite!!.verified).isTrue()
+        assertThat(e.vm.ui().lastResult).isEqualTo(fakeText(R.string.ft_dev_register_written))
     }
 
     @Test fun `dose-rate levels stay read-only while FieldTick writes them`() = runTest(main) {
         val e = Env(this, connected, writeAlarms = true) { answerSettingsCommands() }
         advanceUntilIdle()
-        assertThat(e.vm.state.value.features.doseRateManagedByApp).isTrue()
+        assertThat(e.vm.ui().features.doseRateManagedByApp).isTrue()
         e.vm.setAlarmLevel(DeviceAlarmQuantity.DOSE_RATE, 1, 0.5)
         advanceUntilIdle()
         assertThat(e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.WriteDeviceAlarms>()).isEmpty()
@@ -368,12 +411,12 @@ class DeviceViewModelTest {
         advanceUntilIdle()
         assertThat(e.commands.calls).contains("powerOff")
         assertThat(e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.PowerOff>()).isEmpty()
-        assertThat(e.vm.state.value.lastResult).isEqualTo(fakeText(R.string.ft_dev_powered_off))
+        assertThat(e.vm.ui().lastResult).isEqualTo(fakeText(R.string.ft_dev_powered_off))
         // After the survey ended on purpose, the screen keeps the detector and offers Connect.
         e.survey.value = SurveyState(detectorPoweredOff = true, target = ble, device = device)
         advanceUntilIdle()
-        assertThat(e.vm.state.value.poweredOff).isTrue()
-        assertThat(e.vm.state.value.identity).isNotNull()
+        assertThat(e.vm.ui().poweredOff).isTrue()
+        assertThat(e.vm.ui().identity).isNotNull()
     }
 
     @Test fun `kc761 mtu problem is explained in words`() {
@@ -423,7 +466,7 @@ class DeviceViewModelTest {
         val file = typed.copy(displayBrightness = 3, doseRateAlarmsMicroSvH = listOf(2.0, 10.0), energyCalibration = listOf(5.0, 2.5, 0.0004))
         e.vm.previewRestore(app.fieldtick.detector.DeviceSettingsSnapshot(mine, 1L, file.toValues()).toJson(), "backup.json")
         advanceUntilIdle()
-        val p = e.vm.state.value.restorePreview!!
+        val p = e.vm.ui().restorePreview!!
         assertThat(p.rows.single { it.key == "display.brightness" }.action).isEqualTo(app.fieldtick.settings.RestoreRowAction.WRITE)
         val dr = p.rows.single { it.key == "alarm.dose_rate.1" }
         assertThat(dr.action).isEqualTo(app.fieldtick.settings.RestoreRowAction.SKIP)
@@ -436,14 +479,14 @@ class DeviceViewModelTest {
         assertThat(cmd.includeCalibration).isTrue()
         assertThat(cmd.confirmCalibration).isTrue()
         assertThat(cmd.snapshot.values).doesNotContainKey("alarm.dose_rate.1")
-        assertThat(e.vm.state.value.restorePreview).isNull()
-        assertThat(e.vm.state.value.restoreResult!!.written).isEqualTo(1)
+        assertThat(e.vm.ui().restorePreview).isNull()
+        assertThat(e.vm.ui().restoreResult!!.written).isEqualTo(1)
 
         // Another unit's file: its calibration is never offered.
         val other = mine.copy(serial = "RC-110-009999", storageKey = "RC-110-009999")
         e.vm.previewRestore(app.fieldtick.detector.DeviceSettingsSnapshot(other, 1L, file.toValues()).toJson(), "other.json")
         advanceUntilIdle()
-        assertThat(e.vm.state.value.restorePreview!!.calibrationOffered).isFalse()
+        assertThat(e.vm.ui().restorePreview!!.calibrationOffered).isFalse()
         e.vm.confirmRestore(includeCalibration = true)
         advanceUntilIdle()
         assertThat(e.commands.executed.filterIsInstance<app.fieldtick.detector.DetectorCommand.RestoreSettings>().last().includeCalibration).isFalse()

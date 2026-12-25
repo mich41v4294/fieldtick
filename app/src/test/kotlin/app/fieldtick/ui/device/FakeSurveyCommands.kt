@@ -81,8 +81,11 @@ class FakeSurveyCommands : SurveyCommands {
 class FakeMemory(var target: Target? = null) : DetectorMemory {
     var forgotten = 0
     var simulatorCleared = 0
+
+    /** When set, [savedTarget] waits for it — reproduces the slow storage read of a real phone. */
+    var loadGate: CompletableDeferred<Unit>? = null
     val display = mutableMapOf<String, DisplayMemory>()
-    override suspend fun savedTarget(): Target? = target
+    override suspend fun savedTarget(): Target? { loadGate?.await(); return target }
     override suspend fun forget() { forgotten++; target = null }
     override suspend fun clearSimulator() { simulatorCleared++; if (target == Target.Simulator) target = null }
     override suspend fun display(serial: String): DisplayMemory = display[serial] ?: DisplayMemory()

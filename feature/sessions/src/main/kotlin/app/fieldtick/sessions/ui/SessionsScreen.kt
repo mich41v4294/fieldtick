@@ -120,8 +120,9 @@ interface SessionsActions {
     /** Called after the undo window has passed (or the screen left). Never called for the active session. */
     fun onDelete(id: Long, deleteFinds: Boolean) {}
     fun onExport(id: Long) {}
-    fun onOpenFinds() {}
-    fun onOpenRocks() {}
+
+    /** Tapped a peer tab of the Records destination (Sessions / Rocks / Finds). */
+    fun onTabSelected(tab: RecordsTab) {}
 }
 
 /** Display title of a session: its name or "Walk Wed 23 Dec". */
@@ -141,7 +142,6 @@ fun SessionsScreen(
     state: SessionsUiState,
     actions: SessionsActions,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null,
 ) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
@@ -191,30 +191,23 @@ fun SessionsScreen(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.st_sessions_title)) },
-                subtitle = {
-                    if (state.items.isNotEmpty()) Text(pluralStringResource(R.plurals.st_sessions_count, state.items.size, state.items.size))
-                },
-                navigationIcon = { BackButton(onBack) },
-                actions = {},
-                scrollBehavior = scroll,
-            )
+            Column {
+                LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.st_sessions_title)) },
+                    subtitle = {
+                        if (state.items.isNotEmpty()) Text(pluralStringResource(R.plurals.st_sessions_count, state.items.size, state.items.size))
+                    },
+                    actions = {},
+                    scrollBehavior = scroll,
+                )
+                RecordsTabRow(RecordsTab.SESSIONS, actions::onTabSelected)
+            }
         },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
-            item(key = "records-destinations") {
-                RecordsDestinationSelector(
-                    selected = RecordsDestination.SESSIONS,
-                    onFinds = actions::onOpenFinds,
-                    onSessions = {},
-                    onRocks = actions::onOpenRocks,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
             item(key = "search") {
                 SearchField(state.query, actions::onQueryChange, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }

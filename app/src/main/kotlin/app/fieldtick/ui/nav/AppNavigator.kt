@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import app.fieldtick.sessions.ui.RecordsTab
 
 /**
  * One back stack per top-level tab (each saved across configuration changes and process death) plus
@@ -18,14 +19,23 @@ import androidx.navigation3.runtime.rememberNavBackStack
  * The displayed stack is the Live root followed by the selected tab's stack, so system back walks the
  * tab's own pages, then returns to Live (the home screen), then leaves the app. Re-selecting the
  * current tab pops it to its root. Switching tabs keeps each tab's sub-pages.
+ *
+ * The Records tab additionally selects one of its peer tabs ([recordsTab], Sessions / Rocks / Finds);
+ * it survives detail pushes, tab switches and process death so detail back lands on the selected tab.
  */
 @Stable
 class AppNavigator internal constructor(
     private val stacks: Map<Tab, NavBackStack<NavKey>>,
     initialTab: Tab,
+    initialRecordsTab: RecordsTab,
     private val onTabChanged: (Tab) -> Unit,
+    private val onRecordsTabChanged: (RecordsTab) -> Unit,
 ) {
     var tab: Tab by mutableStateOf(initialTab)
+        private set
+
+    /** The peer tab selected inside the Records destination. */
+    var recordsTab: RecordsTab by mutableStateOf(initialRecordsTab)
         private set
 
     /** Kind of the last change (picks the transition: tab switches cross-fade, pages slide). */
@@ -82,17 +92,10 @@ class AppNavigator internal constructor(
         if (switching) lastAction = NavAction.TAB
     }
 
-    /**
-     * Selects one of the peer destinations in the records area. Unlike a normal push, choosing a
-     * destination replaces the records sub-stack instead of accumulating Finds → Sessions → Rocks pages.
-     */
-    fun navigateToRecords(route: Route) {
-        require(route == Route.Finds || route == Route.Sessions || route == Route.RockRanking)
-        val switching = tab != Tab.FINDS
-        popToRoot(Tab.FINDS)
-        if (switching) switchTo(Tab.FINDS)
-        if (route != Tab.FINDS.root) navigate(route)
-        if (switching) lastAction = NavAction.TAB
+    /** Selects one of the Records peer tabs (Sessions / Rocks / Finds); the Records stack is untouched. */
+    fun selectRecordsTab(target: RecordsTab) {
+        recordsTab = target
+        onRecordsTabChanged(target)
     }
 
     /** Back: pops the current tab's page; at a tab root returns to Live. @return false if nothing to pop (leave the app). */
@@ -138,14 +141,18 @@ enum class NavAction { TAB, PUSH, POP }
 fun rememberAppNavigator(): AppNavigator {
     val live = rememberNavBackStack(Route.Live)
     val map = rememberNavBackStack(Route.Map)
-    val finds = rememberNavBackStack(Route.Finds)
+    val records = rememberNavBackStack(Route.Records)
     val spectrum = rememberNavBackStack(Route.Spectrum)
     val settings = rememberNavBackStack(Route.Settings)
     var savedTab by rememberSaveable { mutableStateOf(Tab.LIVE) }
-    return remember(live, map, finds, spectrum, settings) {
+    var savedRecordsTab by rememberSaveable { mutableStateOf(RecordsTab.SESSIONS) }
+    return remember(live, map, records, spectrum, settings) {
         AppNavigator(
-            mapOf(Tab.LIVE to live, Tab.MAP to map, Tab.FINDS to finds, Tab.SPECTRUM to spectrum, Tab.SETTINGS to settings),
+            mapOf(Tab.LIVE to live, Tab.MAP to map, Tab.RECORDS to records, Tab.SPECTRUM to spectrum, Tab.SETTINGS to settings),
             savedTab,
-        ) { savedTab = it }
+            savedRecordsTab,
+            onTabChanged = { savedTab = it },
+            onRecordsTabChanged = { savedRecordsTab = it },
+        )
     }
 }

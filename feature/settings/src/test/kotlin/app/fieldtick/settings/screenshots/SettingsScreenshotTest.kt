@@ -70,20 +70,20 @@ class SettingsScreenshotTest {
 
     // --- Root -------------------------------------------------------------------------------
     @Config(qualifiers = ROOT)
-    @Test fun root_en() = rule.shoot("settings_root_en", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
+    @Test fun root_en() = rule.shoot("settings_root_en", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenRecords = {}) }
 
     @Config(qualifiers = "cs-$ROOT")
-    @Test fun root_cs() = rule.shoot("settings_root_cs", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
+    @Test fun root_cs() = rule.shoot("settings_root_cs", curated = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenRecords = {}) }
 
     @Config(qualifiers = "sk-$TALL")
-    @Test fun root_sk() = rule.shoot("settings_root_sk") { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
+    @Test fun root_sk() = rule.shoot("settings_root_sk") { SettingsScreen(Samples.settings, NoSettingsActions, onOpenRecords = {}) }
 
     @Config(qualifiers = "w360dp-h1500dp-xhdpi")
-    @Test fun root_dark_narrow() = rule.shoot("settings_root_dark_360", dark = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {}) }
+    @Test fun root_dark_narrow() = rule.shoot("settings_root_dark_360", dark = true) { SettingsScreen(Samples.settings, NoSettingsActions, onOpenRecords = {}) }
 
     @Config(qualifiers = "w400dp-h1600dp-xhdpi")
     @Test fun root_sunlight_glove_largefont() = rule.shoot("settings_root_sunlight_glove_font130", curated = true, sunlight = true, glove = true, fontScale = 1.3f) {
-        SettingsScreen(Samples.settings.copy(settings = AppSettings(display = DisplayConfig(gloveMode = true, sunlightMode = true))), NoSettingsActions, onOpenSessions = {})
+        SettingsScreen(Samples.settings.copy(settings = AppSettings(display = DisplayConfig(gloveMode = true, sunlightMode = true))), NoSettingsActions, onOpenRecords = {})
     }
 
     // --- Alarms -----------------------------------------------------------------------------
@@ -220,12 +220,12 @@ class SettingsScreenshotTest {
     /** A pending restore and an overdue backup at once: only the restore decision is shown on the root. */
     @Config(qualifiers = ROOT)
     @Test fun root_restore_pending_and_backup_due() = rule.shoot("settings_root_restore_pending") {
-        SettingsScreen(Samples.settings.copy(backup = Samples.backupDue, pendingRestore = PendingRestoreUi.PENDING), NoSettingsActions, onOpenSessions = {})
+        SettingsScreen(Samples.settings.copy(backup = Samples.backupDue, pendingRestore = PendingRestoreUi.PENDING), NoSettingsActions, onOpenRecords = {})
     }
 
     @Config(qualifiers = ROOT)
     @Test fun root_backup_reminder() = rule.shoot("settings_root_backup_reminder") {
-        SettingsScreen(Samples.settings.copy(backup = Samples.backupDue), NoSettingsActions, onOpenSessions = {})
+        SettingsScreen(Samples.settings.copy(backup = Samples.backupDue), NoSettingsActions, onOpenRecords = {})
     }
 
     // --- Device -----------------------------------------------------------------------------

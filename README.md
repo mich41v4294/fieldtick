@@ -31,6 +31,8 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/readme/watch-live.png" alt="Watch: live dose rate" width="190"> | <img src="docs/screenshots/readme/watch-actions.png" alt="Watch: actions" width="190"> | <img src="docs/screenshots/readme/watch-alarm.png" alt="Watch: warning alarm" width="190"> | <img src="docs/screenshots/readme/watch-tile.png" alt="Watch tile" width="190"> |
 | **Watch**: live value and gauge | **Actions**: mark find, mute, measure | **Alarm**: own vibration per level | **Tile** |
+| <img src="docs/screenshots/readme/watch-face.png" alt="Watch face: analog dial with a dose-rate gauge, a session-dose gauge and a status slot" width="190"> | <img src="docs/screenshots/readme/watch-face-alarm.png" alt="Watch face during a warning alarm" width="190"> | | |
+| **Watch face**: minimal dial, three live complications — rate gauge, dose gauge, status | **Watch face**: an alarm colors the gauge and says so | | |
 
 <sub>Rendered from the app's own UI code with demo data (`./gradlew readmeScreenshots`, refreshed on every release). The map background in these images is a stand-in drawing: the app shows real OpenFreeMap / ČÚZK map tiles.</sub>
 
@@ -61,7 +63,8 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
   - live value and gauge;
   - a distinct vibration pattern per alarm;
   - a guard that alarms when the phone goes silent;
-  - watch actions: announce, mute, mark find, set background, find my detector.
+  - watch actions: announce, mute, mark find, set background, find my detector;
+  - a custom watch face: a minimal analog dial whose three slots are live complications — a dose-rate gauge, a session-dose gauge and an alarm/status readout. The face ships with the app and uses the same complication providers that stock watch faces (including Samsung's) can be configured with, so a stock face and the custom face never disagree about a value.
 - **Map:**
   - GPS track and heat grid;
   - finds with photos;

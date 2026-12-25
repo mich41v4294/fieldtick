@@ -50,7 +50,8 @@ data class LicenseNotice(
 
 /**
  * Notices for code, knowledge and data FieldTick uses. Keep in sync with NOTICE and with the
- * map attributions in :feature:map (BaseMaps.kt).
+ * map attributions in :feature:map (BaseMaps.kt for the tile providers, LidarLayer.kt for the
+ * national LIDAR/terrain sources).
  */
 val OpenSourceNotices: List<LicenseNotice> = listOf(
     LicenseNotice("cdump/radiacode", "© cdump", "MIT", R.string.about_use_protocol, "https://github.com/cdump/radiacode"),
@@ -59,8 +60,14 @@ val OpenSourceNotices: List<LicenseNotice> = listOf(
     LicenseNotice("OpenFreeMap", "OpenFreeMap, © OpenMapTiles", null, R.string.about_use_tiles, "https://openfreemap.org", licenseRes = R.string.about_license_attribution_free),
     LicenseNotice("OpenStreetMap", "© OpenStreetMap contributors", "ODbL 1.0", R.string.about_use_map_data, "https://www.openstreetmap.org/copyright"),
     LicenseNotice("ČÚZK", "Ortofoto © ČÚZK – on-line", "CC BY 4.0", R.string.about_use_cz_imagery, "https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb.aspx"),
+    LicenseNotice("ČÚZK DMR 5G", "LIDAR terrain © ČÚZK", "CC BY 4.0", R.string.about_use_cz_lidar, "https://cuzk.gov.cz/Uvod/Produkty-a-sluzby/Otevrena-data/Otevrena-data-zakladni-informace.aspx"),
     LicenseNotice("GKÚ Bratislava / ÚGKK SR", "Ortofotomozaika © GKÚ Bratislava, ÚGKK SR", "CC BY 4.0", R.string.about_use_sk_imagery, "https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic"),
     LicenseNotice("Freemap Slovakia / ÚGKK SR DMR 5.0", "LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia", "CC BY 4.0", R.string.about_use_sk_lidar, "https://wiki.openstreetmap.org/wiki/WikiProject_Slovakia/Sources#ÚGKK_SR_DMR_5.0"),
+    LicenseNotice("GUGiK / Geoportal Poland", "LIDAR terrain © GUGiK / Geoportal.gov.pl", null, R.string.about_use_pl_lidar, "https://www.geoportal.gov.pl/en/data/digital-elevation-model-dem/", licenseRes = R.string.about_license_attribution_required),
+    LicenseNotice("GeoBasis-DE / BKG", "LIDAR terrain © GeoBasis-DE / BKG, 2021", "CC BY 4.0", R.string.about_use_de_lidar, "https://creativecommons.org/licenses/by/4.0/"),
+    LicenseNotice("basemap.at / Geoland", "Data source: basemap.at", "CC BY 4.0", R.string.about_use_at_lidar, "https://basemap.at/"),
+    LicenseNotice("Lechner Knowledge Center", "Terrain © Lechner Knowledge Center", "CC BY 4.0", R.string.about_use_hu_lidar, "https://creativecommons.org/licenses/by/4.0/"),
+    LicenseNotice("GURS / e-prostor Slovenia", "LIDAR terrain © Geodetska uprava Republike Slovenije, 2026-12-25", "CC BY 4.0", R.string.about_use_si_lidar, "https://www.e-prostor.gov.si/dostopi/javni-dostop/"),
     LicenseNotice("Terrain Tiles (AWS Open Data)", "Mapzen; EU-DEM © Copernicus, SRTM © USGS", null, R.string.about_use_relief, "https://github.com/tilezen/joerd/blob/master/docs/attribution.md", licenseRes = R.string.about_license_attribution_required),
     LicenseNotice("Android Jetpack & Compose", "© The Android Open Source Project", "Apache 2.0", R.string.about_use_jetpack, "https://developer.android.com/jetpack"),
     LicenseNotice("Kotlin & kotlinx", "© JetBrains s.r.o.", "Apache 2.0", R.string.about_use_kotlin, "https://kotlinlang.org"),

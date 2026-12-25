@@ -95,13 +95,13 @@ import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 /** Callbacks of [FindsScreen]. */
 @Stable
 interface FindsActions {
-    fun onBack() {}
     fun onOpen(id: Long) {}
     fun onOrderChange(order: FindOrder) {}
-    fun onOpenRocks() {}
     /** "How to measure a rock" (standard rock protocol). */
     fun onOpenRockHelp() {}
-    fun onOpenSessions() {}
+
+    /** Tapped a peer tab of the Records destination (Sessions / Rocks / Finds). */
+    fun onTabSelected(tab: RecordsTab) {}
 }
 
 /**
@@ -111,7 +111,7 @@ interface FindsActions {
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier = Modifier, showBack: Boolean = true) {
+fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier = Modifier) {
     var compareMode by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var showComparison by rememberSaveable { mutableStateOf(false) }
@@ -124,24 +124,26 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.st_finds_leaderboard)) },
-                subtitle = {
-                    if (state.finds.isNotEmpty()) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
-                },
-                navigationIcon = { BackButton(if (showBack) actions::onBack else null) },
-                actions = {
-                    IconToggleButton(
-                        checked = compareMode,
-                        onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
-                        enabled = state.finds.size >= 2,
-                    ) {
-                        Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
-                    }
-                    IconButton(onClick = actions::onOpenRockHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help)) }
-                },
-                scrollBehavior = scroll,
-            )
+            Column {
+                LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.st_finds_leaderboard)) },
+                    subtitle = {
+                        if (state.finds.isNotEmpty()) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
+                    },
+                    actions = {
+                        IconToggleButton(
+                            checked = compareMode,
+                            onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
+                            enabled = state.finds.size >= 2,
+                        ) {
+                            Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
+                        }
+                        IconButton(onClick = actions::onOpenRockHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help)) }
+                    },
+                    scrollBehavior = scroll,
+                )
+                RecordsTabRow(RecordsTab.FINDS, actions::onTabSelected)
+            }
         },
         bottomBar = {
             AnimatedVisibility(
@@ -175,14 +177,6 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "records-destinations") {
-                RecordsDestinationSelector(
-                    selected = RecordsDestination.FINDS,
-                    onFinds = {},
-                    onSessions = actions::onOpenSessions,
-                    onRocks = actions::onOpenRocks,
-                )
-            }
             item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, state.display.doseUnit, actions::onOrderChange) }
             when {
                 state.loading && state.finds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {

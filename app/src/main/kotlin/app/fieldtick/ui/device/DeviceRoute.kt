@@ -5,6 +5,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -17,6 +21,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +51,7 @@ import kotlinx.coroutines.launch
 
 /** Detector screen (identity, controls, scan & pair). CONTRACT with the navigation graph. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 fun DeviceRoute(
     onBack: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -97,9 +106,10 @@ fun DeviceRoute(
     }
     // Consume detector-settings snapshots handed off from the Share / Open-With Import Hub.
     val pendingSettings by context.app.graph.pendingDetectorSettings.collectAsStateWithLifecycle()
-    LaunchedEffect(pendingSettings, state.link, state.features.backup) {
+    LaunchedEffect(pendingSettings, state?.link, state?.features?.backup) {
         val pending = pendingSettings ?: return@LaunchedEffect
-        if (state.link == app.fieldtick.model.LinkState.CONNECTED && state.features.backup) {
+        val current = state ?: return@LaunchedEffect
+        if (current.link == app.fieldtick.model.LinkState.CONNECTED && current.features.backup) {
             context.app.graph.pendingDetectorSettings.value = null
             vm.previewRestore(pending.first, pending.second)
         }
@@ -124,7 +134,7 @@ fun DeviceRoute(
             override fun onDeviceVibrationChange(on: Boolean) = vm.setVibration(on)
             override fun onApplyAlarmsOnlyMasks() = vm.applyAlarmsOnly()
             override fun onRelease() = vm.release()
-            override fun onReconnect() = gate.run(requireAdapter = !state.simulated) { vm.reconnect(); BatteryExemption.requestOnce(context) }
+            override fun onReconnect() = gate.run(requireAdapter = state?.simulated != true) { vm.reconnect(); BatteryExemption.requestOnce(context) }
             override fun onForget() = vm.forget()
             override fun onStartScan() = gate.run { vm.startScan() }
             override fun onStopScan() = vm.stopScan()
@@ -165,7 +175,17 @@ fun DeviceRoute(
     }
 
     Box(Modifier.fillMaxSize()) {
-        DeviceScreen(state, actions)
+        val current = state
+        if (current != null) {
+            DeviceScreen(current, actions)
+        } else {
+            // The remembered detector is still being read: hold a neutral loading state. Rendering DeviceScreen
+            // with the empty state would flash the pairing card for a paired detector during the page animation.
+            val loadingLabel = stringResource(R.string.ft_dev_screen_loading)
+            Box(Modifier.fillMaxSize().semantics { contentDescription = loadingLabel }, contentAlignment = Alignment.Center) {
+                LoadingIndicator(Modifier.size(40.dp))
+            }
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }

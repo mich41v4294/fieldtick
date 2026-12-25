@@ -324,11 +324,15 @@ object ContentSniffer {
     private fun sniffXmlRoot(file: File): Pair<String?, String?> = try {
         file.inputStream().buffered().use { input ->
             val secured = XmlSecurity.cappedInputStream(input, ImportSizeCaps.HARD_INGEST_BYTES.toInt(), "XML")
+            // Strip comments before StAX: Xerces buffers a complete comment in scanComment, so a large
+            // prolog comment would otherwise need comment-sized heap here too — and a failed sniff would
+            // misclassify a perfectly valid GPX/spectrum file as unsupported.
+            val stripped = XmlSecurity.commentStrippingInputStream(secured)
             val factory = XMLInputFactory.newFactory()
             runCatching { factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true) }
             runCatching { factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) }
             runCatching { factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false) }
-            val reader = factory.createXMLStreamReader(secured)
+            val reader = factory.createXMLStreamReader(stripped)
             try {
                 while (reader.hasNext()) {
                     if (reader.next() == XMLStreamConstants.START_ELEMENT) {

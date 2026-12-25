@@ -112,7 +112,7 @@ object ReadmeShots {
 enum class PhoneTab(val en: String, val cs: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     LIVE("Live", "Živě", Icons.Outlined.Sensors, Icons.Rounded.Sensors),
     MAP("Map", "Mapa", Icons.Outlined.Map, Icons.Rounded.Map),
-    FINDS("Finds", "Nálezy", Icons.Outlined.Diamond, Icons.Rounded.Diamond),
+    RECORDS("Records", "Záznamy", Icons.Outlined.Diamond, Icons.Rounded.Diamond),
     SPECTRUM("Spectrum", "Spektrum", Icons.Outlined.Equalizer, Icons.Rounded.Equalizer),
     SETTINGS("Settings", "Nastavení", Icons.Outlined.Settings, Icons.Rounded.Settings),
 }

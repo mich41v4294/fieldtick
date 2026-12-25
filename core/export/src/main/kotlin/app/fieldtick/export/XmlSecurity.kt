@@ -65,9 +65,10 @@ object XmlSecurity {
      * Removes XML comments without retaining their contents. StAX implementations may buffer an
      * entire comment while scanning it; a generated 38 MiB prolog comment can therefore exhaust a
      * small heap even when the document itself is streamed. Comments have no semantic value to the
-     * GPX reader, while CDATA and processing instructions are passed through unchanged.
+     * GPX reader (or to a root-element sniff), while CDATA and processing instructions are passed
+     * through unchanged.
      */
-    internal fun commentStrippingInputStream(input: InputStream): InputStream =
+    fun commentStrippingInputStream(input: InputStream): InputStream =
         CommentStrippingInputStream(input)
 
     /**

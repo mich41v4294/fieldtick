@@ -180,6 +180,8 @@ interface SpectrumListActions {
     /** Confirmed by the user in a dialog before this is called. */
     fun onDelete(id: String) {}
     fun onExport(id: String, format: SpectrumExportFormat) {}
+    /** Opens the system file picker for importing spectrum files (RadiaCode XML / ANSI N42.42). */
+    fun onImport() {}
 
     object None : SpectrumListActions
 }

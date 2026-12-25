@@ -26,7 +26,7 @@
     <string name="nav_waiting_gps">Čakám na GPS…</string>
     <string name="nav_arrived">Ste na mieste</string>
     <string name="nav_within_accuracy">V rámci presnosti GPS</string>
-    <string name="nav_head">Smer %1$s (%2$d°) · šípka má sever hore</string>
+    <string name="nav_head">Smer %1$s (%2$d°) · kompas má sever hore</string>
     <string name="nav_stop">Ukončiť navigáciu</string>
     <string name="nav_straight">Rovno</string>
     <string name="nav_behind">Za vami</string>

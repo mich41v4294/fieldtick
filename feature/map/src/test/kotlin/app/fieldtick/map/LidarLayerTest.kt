@@ -76,6 +76,47 @@ class LidarLayerTest {
     }
 
     @Test
+    fun `Slovenian LIDAR uses the advertised layer and CRS 84 bbox order`() {
+        val z = 14
+        val x = GeoMath.lonToTileX(14.5, z).toInt()
+        val y = GeoMath.latToTileY(46.05, z).toInt()
+        val si = LidarProvider.SI.wmsUrl(z, x, y)
+        assertThat(si).startsWith(LidarProvider.SI.wmsEndpoint + "?")
+        assertThat(si).contains("LAYERS=SI.GURS.ZPDZ:LIDAR")
+        assertThat(si).contains("CRS=CRS:84")
+        val bbox = si.substringAfter("BBOX=").substringBefore('&').split(',').map { it.toDouble() }
+        val tile = GeoMath.tileBounds(z, x, y)
+        // CRS:84 bbox order is west,south,east,north in degrees.
+        assertThat(bbox[0]).isWithin(0.0001).of(tile.west)
+        assertThat(bbox[1]).isWithin(0.0001).of(tile.south)
+        assertThat(bbox[2]).isWithin(0.0001).of(tile.east)
+        assertThat(bbox[3]).isWithin(0.0001).of(tile.north)
+        assertThat(LidarProvider.SI.tileProvider).isEqualTo(TileProvider.GURS_SI)
+        assertThat(LidarProvider.SI.tileSourceSpec().offlineAllowed).isTrue()
+        // The proxy routes virtual Slovenian tiles and rejects ones north of the advertised box.
+        assertThat(MapProxy.route("/lidar/si/$z/$x/$y.png"))
+            .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.SI, z, x, y))
+        val northY = GeoMath.latToTileY(47.5, z).toInt()
+        assertThat(MapProxy.route("/lidar/si/$z/$x/$northY.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+    }
+
+    @Test
+    fun `Slovenian selection prunes to intersecting boxes and draws above its neighbours`() {
+        val ljubljana = GeoBounds(46.0, 14.5, 46.01, 14.52)
+        // DE's box spans most of Europe; SI's box is the only other one intersecting Ljubljana.
+        assertThat(LidarSources.forBounds(ljubljana)).containsExactly(LidarProvider.DE, LidarProvider.SI)
+        // Prekmurje sits inside the DE, AT, HU and SI boxes; SI is last in the stack, so where it
+        // has real data (the Hungarian service returns an empty tile there) it wins the overlap.
+        val prekmurje = GeoBounds(46.5, 16.2, 46.51, 16.22)
+        assertThat(LidarSources.forBounds(prekmurje))
+            .containsExactly(LidarProvider.DE, LidarProvider.AT, LidarProvider.HU, LidarProvider.SI)
+            .inOrder()
+        // North of Slovenia's box the neighbouring sources serve alone.
+        val upperAustria = GeoBounds(48.3, 14.0, 48.31, 14.02)
+        assertThat(LidarSources.forBounds(upperAustria)).doesNotContain(LidarProvider.SI)
+    }
+
+    @Test
     fun `proxy recognizes LIDAR tiles and rejects uncovered areas`() {
         val z = 14
         val x = GeoMath.lonToTileX(14.4, z).toInt()

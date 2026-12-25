@@ -1,6 +1,10 @@
 package app.fieldtick.map.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -83,6 +87,19 @@ data class MapControlMetrics(
     }
 }
 
+/**
+ * Motion for small state changes of the map chrome (colour swaps between picked buttons): the
+ * Material 3 Expressive *emphasized* easing curve over a short duration, so tapping between the
+ * locate / near-me / layers buttons never flashes an un-animated new colour.
+ */
+object MapMotion {
+    /** The M3 Expressive "emphasized" easing curve. */
+    val EmphasizedEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+    /** Short duration for a simple state change (colour, icon swap). */
+    const val StateChangeMs = 200
+}
+
 /** Whether the compass should show: the map is rotated away from north, or heading-up is on. */
 fun mapIsRotated(bearingDeg: Double, orientation: MapOrientation): Boolean =
     orientation == MapOrientation.HEADING_UP || abs(GeoMath.relativeDeg(bearingDeg, 0.0)) > 1.0
@@ -162,11 +179,15 @@ fun MapLocateButton(
     val m = MapControlMetrics.of(gloveMode)
     val headingUp = orientation == MapOrientation.HEADING_UP
     val cs = MaterialTheme.colorScheme
-    val (container, content) = when {
+    val (targetContainer, targetContent) = when {
         !followPosition -> cs.surfaceContainerHigh to cs.primary
         headingUp -> cs.primary to cs.onPrimary
         else -> cs.primaryContainer to cs.onPrimaryContainer
     }
+    // Fade between the picked states instead of flashing the new colour (M3E emphasized motion).
+    val motion = tween<Color>(MapMotion.StateChangeMs, easing = MapMotion.EmphasizedEasing)
+    val container by animateColorAsState(targetContainer, motion, label = "locateContainer")
+    val content by animateColorAsState(targetContent, motion, label = "locateContent")
     val state = stringResource(
         when {
             !followPosition -> R.string.mp_locate_off

@@ -1643,9 +1643,13 @@ class SurveyEngine(
             try {
                 val (findId, findCreated) = rockFind(final, targetFindId)
                 if (!alive()) return@post
+                // Provenance: with no recorder session running (e.g. the wizard opened from a find
+                // after recording stopped), the measurement inherits the find's session so the rock
+                // stays linked to the walk it belongs to.
+                val sessionId = recording?.sessionId ?: store.getFind(findId)?.sessionId
                 val m = RockMeasurement(
                     findId = findId,
-                    sessionId = recording?.sessionId,
+                    sessionId = sessionId,
                     wallMs = final.startedAtWallMs,
                     durationS = final.durationMs / 1000.0,
                     netCps = finite(final.netCps),

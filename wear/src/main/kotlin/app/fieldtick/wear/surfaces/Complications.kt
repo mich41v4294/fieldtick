@@ -20,6 +20,7 @@ import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
 import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.logic.Fmt
@@ -35,8 +36,8 @@ import kotlin.math.ceil
 import kotlin.math.log10
 import kotlin.math.pow
 
-/** Which of our two complications. */
-enum class ComplicationKind { DOSE_RATE, CUMULATIVE_DOSE }
+/** Which of our complications. */
+enum class ComplicationKind { DOSE_RATE, CUMULATIVE_DOSE, STATUS }
 
 /**
  * Builds the complication data for both data sources. Every non-live state says so ("–", "offline", an age
@@ -52,9 +53,11 @@ class ComplicationFactory(
         MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_stat_radiation)).build()
     }
 
-    /** Supported types, also declared in the manifest. */
-    fun supports(type: ComplicationType): Boolean =
-        type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT || type == ComplicationType.RANGED_VALUE
+    /** Supported types per kind, also declared in the manifest. */
+    fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when (kind) {
+        ComplicationKind.STATUS -> type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT
+        else -> type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT || type == ComplicationType.RANGED_VALUE
+    }
 
     /**
      * @param graceMs how long past the model's stale point the live variant may still show (the gap until the
@@ -72,6 +75,7 @@ class ComplicationFactory(
     fun data(kind: ComplicationKind, type: ComplicationType, m: SurfaceModel): ComplicationData? = when (kind) {
         ComplicationKind.DOSE_RATE -> rate(type, m)
         ComplicationKind.CUMULATIVE_DOSE -> dose(type, m)
+        ComplicationKind.STATUS -> status(type, m)
     }
 
     // ---- Dose rate -----------------------------------------------------------------------------------------
@@ -156,6 +160,76 @@ class ComplicationFactory(
 
             else -> null
         }
+    }
+
+    // ---- Status ------------------------------------------------------------------------------------------
+
+    /**
+     * The health of the whole setup at a glance: the alarm level wins, then "offline"/age, then the
+     * prospecting details (recording, detector battery, background ratio, link).
+     */
+    private fun status(type: ComplicationType, m: SurfaceModel): ComplicationData? {
+        val cd = text(R.string.cd_surf_status)
+        return when (type) {
+            ComplicationType.SHORT_TEXT -> {
+                val short: Pair<ComplicationText, ComplicationText?> = when {
+                    m.level != AlarmLevel.NONE -> text(levelName(m.level)) to null
+                    m.status == SurfaceStatus.DETECTOR_OFFLINE -> text(R.string.surf_short_offline) to text(R.string.status_title)
+                    m.status == SurfaceStatus.STALE || m.status == SurfaceStatus.ENDED ->
+                        age(R.string.surf_age_short, m) to text(R.string.status_title)
+                    m.showsRate && m.recording -> text(R.string.rec) to text(R.string.status_title)
+                    m.showsRate && m.batteryPct >= 0 ->
+                        text(context.getString(R.string.surf_short_battery, m.batteryPct)) to text(R.string.status_title)
+                    else -> text(DASH) to text(R.string.status_title)
+                }
+                ShortTextComplicationData.Builder(short.first, cd)
+                    .apply { short.second?.let { setTitle(it) } }
+                    .setMonochromaticImage(icon).setTapAction(tapAction).build()
+            }
+
+            ComplicationType.LONG_TEXT -> {
+                val title = when {
+                    m.level != AlarmLevel.NONE -> text(levelName(m.level))
+                    m.status == SurfaceStatus.STALE || m.status == SurfaceStatus.ENDED -> age(R.string.surf_ago, m)
+                    else -> text(R.string.status_title)
+                }
+                val body = statusDetails(m)
+                LongTextComplicationData.Builder(text(body), cd).setTitle(title)
+                    .setMonochromaticImage(icon).setTapAction(tapAction).build()
+            }
+
+            else -> null
+        }
+    }
+
+    /** "Detector offline · ×1.4 background · 1.2σ · Battery 82% · REC" — whatever applies, in that order. */
+    private fun statusDetails(m: SurfaceModel): String {
+        val parts = mutableListOf<String>()
+        when (m.status) {
+            // An ended or never-started session has no living details worth showing.
+            SurfaceStatus.ENDED -> return context.getString(R.string.surf_session_ended)
+            SurfaceStatus.NO_DATA -> return context.getString(R.string.surf_no_session)
+            SurfaceStatus.DETECTOR_OFFLINE -> parts += context.getString(R.string.surf_detector_offline)
+            else -> {}
+        }
+        if (m.showsRate && m.ratio.isFinite()) parts += context.getString(R.string.surf_ratio_background, Fmt.ratio(m.ratio, locale))
+        if (m.showsRate && m.sigma.isFinite()) parts += Fmt.sigma(m.sigma, locale)
+        if (m.batteryPct >= 0) parts += context.getString(R.string.status_battery, m.batteryPct)
+        if (m.recording) parts += context.getString(R.string.rec)
+        if (m.muted) parts += context.getString(R.string.surf_muted)
+        if (m.phoneReachable == false) parts += context.getString(R.string.status_phone_unreachable)
+        m.link?.takeIf { it != LinkState.CONNECTED }?.let { parts += context.getString(linkString(it)) }
+        if (parts.isEmpty()) parts += context.getString(R.string.tile_live)
+        return parts.joinToString(" · ")
+    }
+
+    private fun linkString(link: LinkState): Int = when (link) {
+        LinkState.SCANNING -> R.string.link_scanning
+        LinkState.CONNECTING -> R.string.link_connecting
+        LinkState.CONNECTED -> R.string.link_connected
+        LinkState.RECONNECTING -> R.string.link_reconnecting
+        LinkState.NO_DATA -> R.string.link_no_data
+        LinkState.DISCONNECTED -> R.string.link_disconnected
     }
 
     // ---- State texts ---------------------------------------------------------------------------------------

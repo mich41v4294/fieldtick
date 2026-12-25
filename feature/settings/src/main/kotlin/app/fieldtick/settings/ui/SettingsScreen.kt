@@ -49,7 +49,8 @@ import app.fieldtick.settings.logic.Fmt
  * Top-level settings list. Each row opens a section via [SettingsActions.onNavigate].
  * Pass [onBack] = null when settings is a top-level destination (no back arrow).
  *
- * @param onOpenSessions opens the recorded sessions list; the "Sessions" row is shown only when not null.
+ * @param onOpenRecords opens the Records destination (Sessions / Rocks / Finds tabs); the
+ * "Records" row is shown only when not null.
  */
 @Composable
 fun SettingsScreen(
@@ -57,7 +58,7 @@ fun SettingsScreen(
     actions: SettingsActions,
     modifier: Modifier = Modifier,
     showBack: Boolean = false,
-    onOpenSessions: (() -> Unit)? = null,
+    onOpenRecords: (() -> Unit)? = null,
 ) {
     val s = state.settings
     val locale = currentLocale()
@@ -132,13 +133,13 @@ fun SettingsScreen(
                 }
             }
             group("data", header = { stringResource(R.string.settings_group_data) }) {
-                if (onOpenSessions != null) row {
+                if (onOpenRecords != null) row {
                     val cs = MaterialTheme.colorScheme
                     NavRow(
                         shapes = it,
-                        title = stringResource(R.string.settings_sessions_title),
-                        summary = stringResource(R.string.settings_sessions_summary),
-                        onClick = onOpenSessions,
+                        title = stringResource(R.string.settings_records_title),
+                        summary = stringResource(R.string.settings_records_summary),
+                        onClick = onOpenRecords,
                         leading = { ShapeIcon(Icons.Outlined.History, MaterialShapes.Cookie7Sided.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
                     )
                 }
@@ -266,12 +267,12 @@ fun SettingsSection(
     state: SettingsUiState,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
-    /** ROOT only: opens the sessions list (see [SettingsScreen]). */
-    onOpenSessions: (() -> Unit)? = null,
+    /** ROOT only: opens the Records destination (see [SettingsScreen]). */
+    onOpenRecords: (() -> Unit)? = null,
 ) {
     ProvideGloveMode(state.settings.display.gloveMode) {
         when (destination) {
-            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenSessions = onOpenSessions)
+            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenRecords = onOpenRecords)
             SettingsDestination.ALARMS -> AlarmsSettingsScreen(state, actions, modifier)
             SettingsDestination.SOUND -> SoundSettingsScreen(state, actions, modifier)
             SettingsDestination.DISPLAY -> DisplaySettingsScreen(state, actions, modifier)

@@ -10,7 +10,7 @@
     <string name="ft_map_layer_custom">Vlastní vrstvy mapy</string>
     <string name="ft_map_import_gpx">Importovat GPX…</string>
     <string name="ft_map_lidar_layer">Terén a LIDAR</string>
-    <string name="ft_map_lidar_description">Stínovaný reliéf národních výškových modelů a leteckého laserového skenování z Česka, Slovenska, Polska, Německa, Rakouska a Maďarska. ČÚZK DMR 5G (WMS), ÚGKK SR DMR 5.0 (Freemap XYZ), GUGiK, GeoBasis-DE / BKG, basemap.at a Lechner. Dlaždice z mezipaměti se použijí offline, pokud to podmínky dovolují.</string>
+    <string name="ft_map_lidar_description">Stínovaný reliéf národních výškových modelů a leteckého laserového skenování z Česka, Slovenska, Polska, Německa, Rakouska, Maďarska a Slovinska. ČÚZK DMR 5G (WMS), ÚGKK SR DMR 5.0 (Freemap XYZ), GUGiK, GeoBasis-DE / BKG, basemap.at, Lechner a GURS (WMS). Dlaždice z mezipaměti se použijí offline, pokud to podmínky dovolují.</string>
     <string name="ft_map_lidar_loading">Načítání dlaždic LIDAR…</string>
     <string name="ft_map_lidar_ready">Vrstva LIDAR je připravena</string>
     <string name="ft_map_lidar_error">Dlaždice LIDAR se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</string>
@@ -25,6 +25,7 @@
     <string name="ft_map_lidar_attribution_de">Stínovaný reliéf LIDAR © GeoBasis-DE / BKG, 2021 (CC BY 4.0)</string>
     <string name="ft_map_lidar_attribution_at">Zdroj dat: basemap.at (CC BY 4.0)</string>
     <string name="ft_map_lidar_attribution_hu">Terén © Lechner Knowledge Center (CC BY 4.0)</string>
+    <string name="ft_map_lidar_attribution_si">Stínovaný reliéf LIDAR © Geodetska uprava Republike Slovenije, 2026-12-25 (CC BY 4.0)</string>
     <string name="ft_map_satellite_layer">Satelitní snímky</string>
     <string name="ft_map_satellite_description">Národní ortofoto pro Česko a Slovensko a celosvětové snímky Sentinel-2. Online dlaždice; stažené oblasti a dlaždice z mezipaměti se použijí offline.</string>
     <string name="ft_map_terrain_layer">Stínovaný reliéf</string>

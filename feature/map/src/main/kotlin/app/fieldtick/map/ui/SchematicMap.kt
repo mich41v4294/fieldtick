@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.drawTopoBackdrop
 import app.fieldtick.designsystem.topoColorsFrom
@@ -177,6 +178,15 @@ fun rememberHeatCells(track: List<MapTrackPoint>, cellMeters: Int, minIntervalMs
     return cells
 }
 
+/**
+ * Stroke widths (casing, colour line) of a plugin line in the schematic renderer. The selected
+ * route is clearly thicker than the unselected ones (which stay readable); the casing is always
+ * wider than the colour line so every route keeps its outline. Mirrors the MapLibre route widths
+ * (`CommunityMapPlugin.routeWidth`: selected 7→14 px vs normal 2.5→6.5 px at walking zoom).
+ */
+internal fun schematicLineStrokes(selected: Boolean): Pair<Dp, Dp> =
+    if (selected) 15.dp to 10.dp else 7.dp to 4.dp
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPluginSchematics(
     plugins: List<MapOverlayPlugin.Schematic>,
     p: (Double, Double) -> Offset,
@@ -186,8 +196,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPluginSchematic
     for (pl in plugins) {
         for (l in pl.lines) {
             val dash = if (l.dashed) PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()), 0f) else null
-            val casingWidth = if (l.selected) 9.dp else 7.dp
-            val lineWidth = if (l.selected) 10.dp else 4.dp
+            val (casingWidth, lineWidth) = schematicLineStrokes(l.selected)
             for (i in 1 until l.points.size) {
                 val a = p(l.points[i - 1].lat, l.points[i - 1].lon)
                 val b = p(l.points[i].lat, l.points[i].lon)

@@ -2,6 +2,10 @@
 <resources>
     <string name="complication_dose_rate">Dávkový příkon</string>
     <string name="complication_cumulative_dose">Nasbíraná dávka</string>
+    <string name="complication_status">Stav</string>
+    <string name="surf_short_battery">%1$d%%</string>
+    <string name="surf_muted">Ztlumeno</string>
+    <string name="cd_surf_status">Stav FieldTick</string>
     <string name="tile_label">Příkon a dávka</string>
     <string name="tile_description">Aktuální dávkový příkon, dávka za měření a celková dávka detektoru, s Označit nález a Ohlásit.</string>
 

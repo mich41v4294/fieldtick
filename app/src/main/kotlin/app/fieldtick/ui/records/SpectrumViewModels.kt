@@ -2,12 +2,16 @@ package app.fieldtick.ui.records
 
 import androidx.lifecycle.viewModelScope
 import app.fieldtick.R
+import app.fieldtick.spectrum.R as SpR
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.SpectrumSummary
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.detector.Capability
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.export.ExportSpectrum
+import app.fieldtick.importer.ImportErrorCode
+import app.fieldtick.importer.ImportException
+import app.fieldtick.importer.SpectrumImport
 import app.fieldtick.model.LinkState
 import app.fieldtick.engine.Spectrum
 import app.fieldtick.sessions.format.SessionFormat
@@ -41,10 +45,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.InputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Runs the CPU-heavy analysis; injectable so tests can count calls. */
 fun interface SpectrumAnalyzer {
@@ -480,6 +486,74 @@ class SpectrumListViewModel(
     }
 
     private fun idOf(id: String): Long? = id.toLongOrNull()
+
+    /**
+     * Imports spectra from a user-picked file (RadiaCode/BecqMoni XML or ANSI N42.42 — the same
+     * formats as the Import Hub, via the shared [SpectrumImport] parser). Duplicates of an already
+     * saved measurement (same background flag, end time, channel count and total counts) are skipped.
+     *
+     * @param openStream opens the picked document; null when the provider refuses it.
+     */
+    fun onSpectrumFilePicked(displayName: String, openStream: () -> InputStream?) {
+        if (!importBusy.compareAndSet(false, true)) return
+        launchApp(SpR.string.sp_import_failed) {
+            try {
+                val parsed = try {
+                    val input = openStream()
+                        ?: throw ImportException(ImportErrorCode.READ_FAILED, "Cannot open the selected file")
+                    input.use { withContext(dispatchers.io) { SpectrumImport.parse(it) } }
+                } catch (e: ImportException) {
+                    val fixed = when (e.code) {
+                        ImportErrorCode.TOO_LARGE -> SpR.string.sp_import_too_large
+                        ImportErrorCode.XML_ENTITY_FORBIDDEN -> SpR.string.sp_import_unsafe
+                        ImportErrorCode.UNSUPPORTED_FORMAT -> SpR.string.sp_import_unsupported
+                        else -> null
+                    }
+                    if (fixed != null) message(fixed) else message(SpR.string.sp_import_failed, e.message ?: e.javaClass.simpleName)
+                    return@launchApp
+                }
+                val existing = store.observeSpectra().first()
+                // Also catch two identical measurements inside the same file.
+                val seen = HashSet<String>()
+                fun signature(spectrum: ExportSpectrum, isBackground: Boolean) =
+                    "$isBackground|${spectrum.endWallMs}|${spectrum.counts.size}|${spectrum.totalCounts}"
+                fun duplicate(spectrum: ExportSpectrum, isBackground: Boolean): Boolean {
+                    val sig = signature(spectrum, isBackground)
+                    val dup = sig in seen || existing.any {
+                        it.isBackground == isBackground && it.endWallMs == spectrum.endWallMs &&
+                            it.channels == spectrum.counts.size && it.totalCounts == spectrum.totalCounts
+                    }
+                    if (!dup) seen += sig
+                    return dup
+                }
+                var saved = 0
+                var duplicates = 0
+                for (item in parsed.items) {
+                    val driver = SpectrumImport.inferDriver(parsed.formatLabel, item.spectrum)
+                    if (duplicate(item.spectrum, item.isBackground)) {
+                        duplicates++
+                    } else {
+                        store.saveSpectrum(SpectrumImport.toSnapshot(item.spectrum, item.isBackground, displayName, driver))
+                        saved++
+                    }
+                    // A RadiaCode XML file may carry its background as a nested layer.
+                    item.spectrum.background?.let { bg ->
+                        if (duplicate(bg, true)) duplicates++ else {
+                            store.saveSpectrum(SpectrumImport.toSnapshot(bg, true, displayName, driver))
+                            saved++
+                        }
+                    }
+                }
+                if (saved > 0) message(SpR.string.sp_import_done, saved.toString())
+                if (duplicates > 0) message(SpR.string.sp_import_duplicates, duplicates.toString())
+                if (saved == 0 && duplicates == 0) message(SpR.string.sp_import_failed, "the file contains no spectra")
+            } finally {
+                importBusy.set(false)
+            }
+        }
+    }
+
+    private val importBusy = AtomicBoolean(false)
 
     override fun onToggleCompare(id: String) {
         val n = idOf(id) ?: return

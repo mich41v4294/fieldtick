@@ -74,7 +74,7 @@ class ComplicationFactoryTest {
     private fun ComplicationText?.at(ms: Long): String = this!!.getTextAt(context.resources, Instant.ofEpochMilli(ms)).toString()
 
     @Test fun everyKindTypeAndStateProducesValidData() {
-        for (kind in ComplicationKind.entries) for (type in types) for ((name, m) in states) {
+        for (kind in ComplicationKind.entries) for (type in types.filter { factory.supports(kind, it) }) for ((name, m) in states) {
             val t = factory.timeline(kind, type, m, graceMs = 10_000)
             assertWithMessage("$kind $type $name").that(t).isNotNull()
             assertThat(t!!.defaultComplicationData.type).isEqualTo(type)
@@ -85,7 +85,58 @@ class ComplicationFactoryTest {
 
     @Test fun unsupportedTypesReturnNull() {
         assertThat(factory.data(ComplicationKind.DOSE_RATE, ComplicationType.SMALL_IMAGE, model())).isNull()
-        assertThat(factory.supports(ComplicationType.PHOTO_IMAGE)).isFalse()
+        assertThat(factory.supports(ComplicationKind.DOSE_RATE, ComplicationType.SMALL_IMAGE)).isFalse()
+        assertThat(factory.supports(ComplicationKind.DOSE_RATE, ComplicationType.PHOTO_IMAGE)).isFalse()
+        // The status complication has no gauge or icon, only texts.
+        assertThat(factory.supports(ComplicationKind.STATUS, ComplicationType.RANGED_VALUE)).isFalse()
+        assertThat(factory.data(ComplicationKind.STATUS, ComplicationType.RANGED_VALUE, model())).isNull()
+    }
+
+    @Test fun statusPrefersTheAlarmLevel() {
+        for ((level, name) in listOf(
+            AlarmLevel.NOTICE to "Notice",
+            AlarmLevel.WARNING to "Warning",
+            AlarmLevel.DANGER to "DANGER",
+            AlarmLevel.CONNECTION_LOST to "Connection lost",
+        )) {
+            val d = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, model(frame.copy(alarm = level))) as ShortTextComplicationData
+            assertWithMessage(level.name).that(d.text.at(wall0)).isEqualTo(name)
+            // With an alarm the level *is* the title; no extra label.
+            assertThat(d.title).isNull()
+            val l = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, model(frame.copy(alarm = level))) as LongTextComplicationData
+            assertWithMessage(level.name).that(l.title.at(wall0)).isEqualTo(name)
+        }
+    }
+
+    @Test fun statusLiveShowsTheProspectingDetails() {
+        val rec = model(frame.copy(recording = true))
+        val s = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, rec) as ShortTextComplicationData
+        // Recording wins over the battery in the short form.
+        assertThat(s.text.at(wall0)).isEqualTo("REC")
+        assertThat(s.title.at(wall0)).isEqualTo("Status")
+        val noRec = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, model()) as ShortTextComplicationData
+        assertThat(noRec.text.at(wall0)).isEqualTo("80%")
+        val l = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, rec) as LongTextComplicationData
+        assertThat(l.title.at(wall0)).isEqualTo("Status")
+        assertThat(l.text.at(wall0)).isEqualTo("×1.4 background · Battery 80% · REC")
+        val broken = SurfaceRules.model(
+            FrameSnapshot(frame.copy(muted = true, recording = true), wall0, el0), wall0, el0, false, phoneReachable = false,
+        )
+        val bl = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, broken) as LongTextComplicationData
+        assertThat(bl.text.at(wall0)).isEqualTo("×1.4 background · Battery 80% · REC · Muted · Not reachable")
+    }
+
+    @Test fun statusSaysOfflineAndAges() {
+        val o = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, model(frame.copy(link = LinkState.RECONNECTING))) as ShortTextComplicationData
+        assertThat(o.text.at(wall0)).isEqualTo("offline")
+        // Stale data carries the CONNECTION_LOST level, which the status slot shows as the alarm.
+        val stale = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, model(ageMs = 120_000)) as ShortTextComplicationData
+        assertThat(stale.text.at(wall0 + 120_000)).isEqualTo("Connection lost")
+        assertThat(stale.title).isNull()
+        val ended = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, model(frame.copy(link = LinkState.DISCONNECTED))) as LongTextComplicationData
+        assertThat(ended.text.at(wall0)).isEqualTo("Session ended")
+        val none = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, model(f = null)) as LongTextComplicationData
+        assertThat(none.text.at(wall0)).isEqualTo("No session")
     }
 
     @Test fun liveDoseRateShortText() {
@@ -179,7 +230,7 @@ class ComplicationFactoryTest {
     }
 
     @Test fun previewDataExistsForEveryType() {
-        for (kind in ComplicationKind.entries) for (type in types) {
+        for (kind in ComplicationKind.entries) for (type in types.filter { factory.supports(kind, it) }) {
             assertThat(factory.preview(kind, type)!!.check().type).isEqualTo(type)
         }
     }
@@ -204,6 +255,10 @@ class ComplicationFactoryTest {
         val dose = Robolectric.buildService(CumulativeDoseComplicationService::class.java).create().get()
         val d = dose.onComplicationRequest(ComplicationRequest(8, ComplicationType.LONG_TEXT, false))!!
         assertThat((d.defaultComplicationData as LongTextComplicationData).text.at(System.currentTimeMillis())).contains("118")
+        val status = Robolectric.buildService(StatusComplicationService::class.java).create().get()
+        val st = status.onComplicationRequest(ComplicationRequest(9, ComplicationType.SHORT_TEXT, false))!!
+        // The demo frame is not recording: the short status is the detector battery.
+        assertThat((st.defaultComplicationData as ShortTextComplicationData).text.at(System.currentTimeMillis())).isEqualTo("80%")
         assertThat(rate.onComplicationRequest(ComplicationRequest(7, ComplicationType.SMALL_IMAGE, false))).isNull()
     }
 

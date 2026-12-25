@@ -5,7 +5,7 @@ import app.fieldtick.settings.SettingsDestination
 import kotlinx.serialization.Serializable
 
 /** The five top-level destinations of the navigation suite (bottom bar / rail), in display order. */
-enum class Tab { LIVE, MAP, FINDS, SPECTRUM, SETTINGS }
+enum class Tab { LIVE, MAP, RECORDS, SPECTRUM, SETTINGS }
 
 /**
  * Every screen of the phone app. Serializable so the back stacks survive configuration changes and
@@ -15,15 +15,14 @@ sealed interface Route : NavKey {
     // ---- tab roots -----------------------------------------------------------------------------
     @Serializable data object Live : Route
     @Serializable data object Map : Route
-    @Serializable data object Finds : Route
+    /** The Records destination: Sessions / Rocks / Finds peer tabs on one stack (see `RecordsTab`). */
+    @Serializable data object Records : Route
     @Serializable data object Spectrum : Route
     @Serializable data object Settings : Route
 
-    // ---- records (sessions, finds, rocks, spectra) ---------------------------------------------
-    @Serializable data object Sessions : Route
+    // ---- records detail (pushed on the Records stack) ------------------------------------------
     @Serializable data class SessionDetail(val sessionId: Long) : Route
     @Serializable data class FindDetail(val findId: Long) : Route
-    @Serializable data object RockRanking : Route
     /** Guided standard rock measurement (FieldTick Rock Protocol). */
     @Serializable data object RockWizard : Route
     /** Guided standard rock measurement linked to an existing find. */
@@ -61,7 +60,7 @@ val Tab.root: Route
     get() = when (this) {
         Tab.LIVE -> Route.Live
         Tab.MAP -> Route.Map
-        Tab.FINDS -> Route.Finds
+        Tab.RECORDS -> Route.Records
         Tab.SPECTRUM -> Route.Spectrum
         Tab.SETTINGS -> Route.Settings
     }

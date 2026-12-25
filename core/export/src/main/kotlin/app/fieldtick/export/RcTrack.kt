@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import java.io.BufferedReader
 import java.io.OutputStream
 import java.io.Reader
 import java.io.Writer
@@ -122,32 +123,70 @@ object RcTrackReader {
 
     enum class Format { ANDROID_TSV, IOS_JSON }
 
-    fun read(reader: Reader): Result = read(reader.readText())
+    fun read(reader: Reader): Result {
+        // TSV is streamed line by line: a large export must not be materialised as one String plus a
+        // split-line list (two to three times the file size in heap). JSON still needs the whole text.
+        val buffered = if (reader is BufferedReader) reader else reader.buffered()
+        buffered.mark(1 shl 16)
+        var first = -1
+        while (first < 0) {
+            val c = buffered.read()
+            if (c < 0) break
+            val ch = c.toChar()
+            if (ch != '\uFEFF' && !ch.isWhitespace()) first = c
+        }
+        buffered.reset()
+        return when {
+            first == '{'.code -> read(buffered.readText())
+            else -> readTsv(buffered.lineSequence().iterator())
+        }
+    }
 
     fun read(text: String): Result {
         val t = text.removePrefix("\uFEFF")
         val firstNonBlank = t.firstOrNull { !it.isWhitespace() }
         return when {
             firstNonBlank == '{' -> readJson(t)
-            t.trimStart().startsWith("Track:") -> readTsv(t)
+            t.trimStart().startsWith("Track:") -> readTsv(t.lineSequence().iterator())
             else -> throw ExportFormatException("Not a RadiaCode track: expected 'Track:' header or JSON object")
         }
     }
 
-    private fun readTsv(text: String): Result {
-        val lines = text.split('\n').map { it.removeSuffix("\r") }
-        var idx = lines.indexOfFirst { it.isNotBlank() }
-        val head = lines[idx].trimStart().removePrefix("Track:")
-        val hf = head.split('\t')
+    private fun readTsv(lines: Iterator<String>): Result {
+        var pending: String? = null
+        var emitted = 0
+        fun next(): String? {
+            while (pending == null) {
+                if (!lines.hasNext()) return null
+                var line = lines.next().removeSuffix("\r")
+                // The streamed reader sees a leading UTF-8 BOM on the first line; the String API strips it up front.
+                if (emitted == 0) line = line.removePrefix("\uFEFF")
+                emitted++
+                pending = line
+            }
+            val value = pending
+            pending = null
+            return value
+        }
+        var head: String? = null
+        var columnsLine: String? = null
+        while (columnsLine == null) {
+            val l = next() ?: break
+            if (l.isBlank()) continue
+            if (head == null) head = l else columnsLine = l
+        }
+        val headLine = head ?: throw ExportFormatException("Track header row missing")
+        val columns = columnsLine ?: throw ExportFormatException("Track header row missing")
+        if (!headLine.trimStart().startsWith("Track:")) {
+            throw ExportFormatException("Not a RadiaCode track: expected 'Track:' header or JSON object")
+        }
+        val hf = headLine.trimStart().removePrefix("Track:").split('\t')
         val name = hf.getOrNull(0)?.trim().orEmpty()
         val serial = hf.getOrNull(1)?.trim()?.ifEmpty { null }?.takeUnless { it == RcTrackWriter.UNKNOWN_DEVICE }
         val comment = hf.getOrNull(2)?.trim().orEmpty()
         val flags = hf.getOrNull(3)?.trim()
-        idx++
-        while (idx < lines.size && lines[idx].isBlank()) idx++
-        if (idx >= lines.size) throw ExportFormatException("Track header row missing")
-        val columns = lines[idx].split('\t').map { it.trim() }
-        val col = columns.withIndex().associate { (i, n) -> n.lowercase() to i }
+        val colNames = columns.split('\t').map { it.trim() }
+        val col = colNames.withIndex().associate { (i, n) -> n.lowercase() to i }
         fun ix(vararg names: String) = names.firstNotNullOfOrNull { col[it.lowercase()] }
         val cTs = ix("Timestamp")
         val cTime = ix("Time")
@@ -163,10 +202,10 @@ object RcTrackReader {
 
         val points = ArrayList<ExportTrackPoint>()
         var skipped = 0
-        for (li in idx + 1 until lines.size) {
-            val line = lines[li]
-            if (line.isBlank()) continue
-            val f = line.split('\t')
+        while (true) {
+            val l = next() ?: break
+            if (l.isBlank()) continue
+            val f = l.split('\t')
             fun cell(c: Int?) = c?.let { f.getOrNull(it) }?.trim()
             fun dbl(c: Int?) = cell(c)?.takeIf { it.isNotEmpty() }?.replace(',', '.')?.toDoubleOrNull()
             val wall = cell(cTs)?.toLongOrNull()?.let { FileTime.toEpochMs(it) }
@@ -203,7 +242,7 @@ object RcTrackReader {
             format = Format.ANDROID_TSV,
             skippedRows = skipped,
             flags = flags,
-            columns = columns,
+            columns = colNames,
         )
     }
 

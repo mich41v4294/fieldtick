@@ -29,16 +29,19 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// Xerces can buffer a complete comment. Keep this regression in a small dedicated heap so the
-// normal test worker's larger default cannot hide a comment-sized allocation.
+// Xerces can buffer a complete comment, and non-streaming readers can materialise a whole export.
+// Keep these regressions in a small dedicated heap so the normal test worker's larger default
+// cannot hide comment-sized or document-sized allocations.
 tasks.register<Test>("gpxMemoryTest") {
     group = "verification"
-    description = "Runs the large GPX comment regression with a constrained heap."
+    description = "Runs the large GPX/track streaming regressions with a constrained heap."
     dependsOn(tasks.named("testClasses"))
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
     filter {
         includeTestsMatching("app.fieldtick.export.GpxReaderTest.largePrologCommentDoesNotNeedCommentSizedHeap")
+        includeTestsMatching("app.fieldtick.export.GpxReaderTest.largeGeneratedTrackStreamsInConstrainedHeap")
+        includeTestsMatching("app.fieldtick.export.RcTrackTest.largeTsvTrackStreamsInConstrainedHeap")
     }
     maxHeapSize = "128m"
 }

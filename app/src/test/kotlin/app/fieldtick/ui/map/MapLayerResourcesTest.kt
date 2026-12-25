@@ -25,4 +25,16 @@ class MapLayerResourcesTest {
         assertThat(description).contains("Freemap XYZ")
         assertThat(description).contains("WMS")
     }
+
+    @Test
+    fun slovenianLidarResourcesDescribeTheGursWmsSource() {
+        val app: Application = ApplicationProvider.getApplicationContext()
+        val attribution = app.getString(R.string.ft_map_lidar_attribution_si)
+        assertThat(attribution).isEqualTo(LidarProvider.SI.attribution.text)
+        assertThat(attribution).contains("Geodetska uprava Republike Slovenije")
+        assertThat(attribution).contains("CC BY 4.0")
+
+        val description = app.getString(R.string.ft_map_lidar_description)
+        assertThat(description).contains("GURS Slovenia")
+    }
 }

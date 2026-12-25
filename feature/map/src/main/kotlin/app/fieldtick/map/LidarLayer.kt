@@ -124,6 +124,28 @@ enum class LidarProvider(
             "https://creativecommons.org/licenses/by/4.0/",
         ),
     ),
+    SI(
+        id = "si",
+        // e-prostor WMS service-root EX_GeographicBoundingBox, checked 2026-12-25. The LIDAR layer's
+        // own bbox in the capabilities is a broken single-tile box (~250 × 290 m), so the service
+        // extent is used; live probes show partial coverage with stable gaps (docs/LIDAR_SOURCES.md).
+        coverage = GeoBounds(45.38489900207312, 13.156452347013044, 47.0122049982773, 16.70686132830782),
+        minZoom = 5,
+        // The service publishes no scale denominators; z18 over Ljubljana returns real PNGs (2026-12-25).
+        maxZoom = 18,
+        tileProvider = TileProvider.GURS_SI,
+        wmsEndpoint = "https://ipi.eprostor.gov.si/wms-si-gurs-dts/ows",
+        // "Podoba analitičnega senčenja" — the GURS LiDAR analytical hillshade (PAS) product.
+        wmsLayers = "SI.GURS.ZPDZ:LIDAR",
+        // The LIDAR layer advertises EPSG:3794 and CRS:84; CRS:84 is longitude/latitude order in WMS 1.3.0.
+        wmsCrs = "CRS:84",
+        // The GURS credit must name the source, the data type and a time reference; the date is the
+        // dataset status date (verified 2026-12-25), as GURS publishes no per-sheet acquisition date.
+        attribution = Attribution(
+            "LIDAR terrain © Geodetska uprava Republike Slovenije, 2026-12-25 (CC BY 4.0)",
+            "https://www.e-prostor.gov.si/dostopi/javni-dostop/",
+        ),
+    ),
     ;
 
     val sourceId: String get() = "fieldtick-lidar-$id"
@@ -175,10 +197,14 @@ enum class LidarProvider(
 /**
  * Source registry, bottom to top. Slovakia is added first so Czechia wins on the shared border,
  * as in Satellite; later regional providers win only where their advertised boxes overlap.
+ * Slovenia is last: its box reaches into the Austrian and Hungarian boxes, but its tiles outside
+ * Slovenia are transparent, so the neighbour below shows through, while real Slovenian tiles
+ * (e.g. Prekmurje, where the Hungarian service returns an empty tile) win over the neighbour.
  */
 object LidarSources {
     val ALL: List<LidarProvider> = listOf(
         LidarProvider.SK, LidarProvider.CZ, LidarProvider.PL, LidarProvider.DE, LidarProvider.AT, LidarProvider.HU,
+        LidarProvider.SI,
     )
     val attributions: List<Attribution> get() = ALL.map { it.attribution }
 

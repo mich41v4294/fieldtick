@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.data.db.Find
 import app.fieldtick.data.settings.DeviceBackground
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
@@ -552,6 +553,26 @@ class SurveyEngineTest {
         assertThat(rock.findId).isEqualTo(first)
         assertThat(h.store.finds).hasSize(2)
         assertThat(h.state.rock.savedFindCreated).isFalse()
+    }
+
+    @Test
+    fun rockMeasuredFromExistingFindWithoutRecordingInheritsTheFindSession() = runTest {
+        // Track recording off: no recorder session runs, so the measurement has no session of its own.
+        val h = Harness(this, AppSettings(map = MapConfig(recordTrack = false)))
+        h.startWithBackground()
+        assertThat(h.store.recorders).isEmpty()
+        // A find from an earlier (finished) recording session, measured through the wizard.
+        h.store.finds += Find(id = 77, sessionId = 42, wallMs = h.clock.wallMs(), note = "earlier walk")
+        h.engine.startStandardRockMeasurement(RockProtocolSetup(supportsSpectrum = false), 77)
+        h.field.cps = 200.0
+        h.advance(40_000)
+        h.engine.finishRockMeasurement()
+        h.advance(5_000)
+        val rock = h.store.rocks.single()
+        assertThat(rock.findId).isEqualTo(77)
+        assertThat(h.state.rock.savedFindCreated).isFalse()
+        // Provenance stays complete: the rock inherits the find's session.
+        assertThat(rock.sessionId).isEqualTo(42)
     }
 
     @Test

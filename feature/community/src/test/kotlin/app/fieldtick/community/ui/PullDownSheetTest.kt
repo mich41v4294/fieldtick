@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -56,6 +57,66 @@ class PullDownSheetTest {
                 durationMillis = 300,
             )
         }
+        rule.waitForIdle()
+        assertThat(closed).isTrue()
+    }
+
+    @Test fun shortDragSnapsBackWithoutClosing() {
+        var closed = false
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                PullDownSheet(maxHeight = 300.dp, onClose = { closed = true }) {
+                    Text("Point details")
+                }
+            }
+        }
+
+        // Below the dismiss distance (96 dp) and slow: the sheet must return to rest, not close.
+        rule.onNodeWithTag("community_pull_down_sheet_handle").performTouchInput {
+            swipe(
+                Offset(center.x, center.y),
+                Offset(center.x, center.y + 40),
+                durationMillis = 600,
+            )
+        }
+        rule.waitForIdle()
+        assertThat(closed).isFalse()
+        rule.onNodeWithTag("community_pull_down_sheet").assertExists()
+        rule.onNodeWithText("Point details").assertExists()
+    }
+
+    @Test fun quickFlingClosesEvenBelowTheDismissDistance() {
+        var closed = false
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                PullDownSheet(maxHeight = 300.dp, onClose = { closed = true }) {
+                    Text("Layers")
+                }
+            }
+        }
+
+        rule.onNodeWithTag("community_pull_down_sheet_handle").performTouchInput {
+            swipe(
+                Offset(center.x, center.y),
+                Offset(center.x, center.y + 60),
+                durationMillis = 60,
+            )
+        }
+        rule.waitForIdle()
+        assertThat(closed).isTrue()
+    }
+
+    @Test fun closeButtonDismisses() {
+        var closed = false
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                PullDownSheet(maxHeight = 300.dp, onClose = { closed = true }) {
+                    Text("Detector details")
+                }
+            }
+        }
+
+        rule.onNodeWithContentDescription("Close").performClick()
         rule.waitForIdle()
         assertThat(closed).isTrue()
     }

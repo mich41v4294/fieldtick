@@ -2,6 +2,7 @@ package app.fieldtick.ui.records
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,6 +33,7 @@ import app.fieldtick.sessions.ui.FindsActions
 import app.fieldtick.sessions.ui.FindsScreen
 import app.fieldtick.sessions.ui.RockRankingActions
 import app.fieldtick.sessions.ui.RockRankingScreen
+import app.fieldtick.sessions.ui.RecordsTab
 import app.fieldtick.sessions.ui.SessionDetailActions
 import app.fieldtick.sessions.ui.SessionDetailScreen
 import app.fieldtick.sessions.ui.SessionsActions
@@ -56,7 +58,7 @@ import java.util.Locale
  */
 
 // =================================================================================================
-// Sessions
+// Records destination (Sessions / Rocks / Finds peer tabs)
 // =================================================================================================
 
 /** The sessions list's title of an unnamed session ("Walk Wed 23 Dec", localized), for export file names. */
@@ -69,8 +71,29 @@ private fun untitledSessionTitle(): (Long) -> String {
     }
 }
 
+/**
+ * The Records bottom-bar destination: one Material 3 tab row (Sessions / Rocks / Finds) over one stack.
+ * [tab] and [onTabSelected] live in the navigator, so the selected peer tab survives detail pushes,
+ * bottom-tab switches and process death; detail back lands on it. Each tab keeps its own ViewModel
+ * (keyed below), so switching tabs preserves its state.
+ */
 @Composable
-fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpenRocks: () -> Unit, onBack: (() -> Unit)?) {
+fun RecordsRoute(
+    tab: RecordsTab,
+    onTabSelected: (RecordsTab) -> Unit,
+    onOpenSession: (Long) -> Unit,
+    onOpenFind: (Long) -> Unit,
+    onOpenRockHelp: () -> Unit = {},
+) {
+    when (tab) {
+        RecordsTab.SESSIONS -> SessionsRoute(onOpenSession = onOpenSession, onTabSelected = onTabSelected)
+        RecordsTab.ROCKS -> RockRankingRoute(onOpenFind = onOpenFind, onTabSelected = onTabSelected)
+        RecordsTab.FINDS -> FindsRoute(onOpenFind = onOpenFind, onOpenRockHelp = onOpenRockHelp, onTabSelected = onTabSelected)
+    }
+}
+
+@Composable
+internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (RecordsTab) -> Unit) {
     val deps = rememberRecordsDeps()
     val untitled = untitledSessionTitle()
     val vm = viewModel(key = "records-sessions") {
@@ -81,22 +104,20 @@ fun SessionsRoute(onOpenSession: (Long) -> Unit, onOpenFinds: () -> Unit, onOpen
     val exporting by vm.exporting.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenSession)
-    val finds by rememberUpdatedState(onOpenFinds)
-    val rocks by rememberUpdatedState(onOpenRocks)
+    val tabs by rememberUpdatedState(onTabSelected)
     val actions = remember(vm) {
         object : SessionsActions by vm {
             override fun onOpen(id: Long) = open(id)
-            override fun onOpenFinds() = finds()
-            override fun onOpenRocks() = rocks()
+            override fun onTabSelected(tab: RecordsTab) = tabs(tab)
         }
     }
     RecordsHost(deps, snackbar) {
-        SessionsScreen(state, actions, onBack = onBack)
+        SessionsScreen(state, actions)
     }
     if (exportFor != null) {
         ExportSheet(hasTrack = true, exporting = exporting, onExport = vm::export, onDismiss = vm::dismissExport)
     }
-    RecordsEffects(vm.effects, snackbar, deps.files, onBack = { onBack?.invoke() })
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
 
 @Composable
@@ -149,30 +170,27 @@ fun SessionDetailRoute(
 }
 
 // =================================================================================================
-// Finds
+// Records detail (pushed on the Records stack)
 // =================================================================================================
 
-/** The finds leaderboard is a top-level destination (no back arrow); its segmented row opens Sessions and Rocks. */
 @Composable
-fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRocks: () -> Unit, onOpenSessions: () -> Unit, onOpenRockHelp: () -> Unit = {}) {
+fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTabSelected: (RecordsTab) -> Unit = {}) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-finds") { FindsViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)
-    val rocks by rememberUpdatedState(onOpenRocks)
     val rockHelp by rememberUpdatedState(onOpenRockHelp)
-    val sessions by rememberUpdatedState(onOpenSessions)
+    val tabs by rememberUpdatedState(onTabSelected)
     val actions = remember(vm) {
         object : FindsActions by vm {
             override fun onOpen(id: Long) = open(id)
-            override fun onOpenRocks() = rocks()
             override fun onOpenRockHelp() = rockHelp()
-            override fun onOpenSessions() = sessions()
+            override fun onTabSelected(tab: RecordsTab) = tabs(tab)
         }
     }
     RecordsHost(deps, snackbar) {
-        FindsScreen(state, actions, showBack = false)
+        FindsScreen(state, actions)
     }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
@@ -281,30 +299,21 @@ fun FindDetailRoute(
 }
 
 @Composable
-fun RockRankingRoute(
-    onBack: () -> Unit,
-    onOpenFind: (Long) -> Unit,
-    onOpenFinds: () -> Unit = {},
-    onOpenSessions: () -> Unit = {},
-) {
+internal fun RockRankingRoute(onOpenFind: (Long) -> Unit, onTabSelected: (RecordsTab) -> Unit = {}) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-rocks") { RockRankingViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val back by rememberUpdatedState(onBack)
     val open by rememberUpdatedState(onOpenFind)
-    val finds by rememberUpdatedState(onOpenFinds)
-    val sessions by rememberUpdatedState(onOpenSessions)
+    val tabs by rememberUpdatedState(onTabSelected)
     val actions = remember(vm) {
         object : RockRankingActions by vm {
-            override fun onBack() = back()
             override fun onOpenFind(findId: Long) = open(findId)
-            override fun onOpenFinds() = finds()
-            override fun onOpenSessions() = sessions()
+            override fun onTabSelected(tab: RecordsTab) = tabs(tab)
         }
     }
     RecordsHost(deps, snackbar) { RockRankingScreen(state, actions) }
-    RecordsEffects(vm.effects, snackbar, deps.files, onBack = onBack)
+    RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
 
 // =================================================================================================
@@ -357,10 +366,30 @@ fun SpectrumListRoute(onBack: () -> Unit, onOpenSnapshot: (Long) -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
     val open by rememberUpdatedState(onOpenSnapshot)
-    val actions = remember(vm) {
+    val context = LocalContext.current
+    // Import spectra exported by this app or other tools (RadiaCode/BecqMoni XML, ANSI N42.42).
+    val spectrumPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val resolver = context.contentResolver
+            val displayName = runCatching {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "spectrum"
+            vm.onSpectrumFilePicked(displayName) { runCatching { resolver.openInputStream(uri) }.getOrNull() }
+        }
+    }
+    val actions = remember(vm, spectrumPicker) {
         object : SpectrumListActions by vm {
             override fun onBack() = back()
             override fun onOpen(id: String) { id.toLongOrNull()?.let(open) }
+            override fun onImport() {
+                // Providers report spectrum XML under several MIME types (or octet-stream); the file
+                // content decides the format, never the declared type.
+                spectrumPicker.launch(
+                    arrayOf("application/xml", "text/xml", "application/octet-stream", "*/*"),
+                )
+            }
         }
     }
     RecordsHost(deps, snackbar) { SpectrumListScreen(state, actions) }

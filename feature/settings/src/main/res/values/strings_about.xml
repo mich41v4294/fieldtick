@@ -16,6 +16,12 @@
     <string name="about_use_cz_imagery">Czech aerial imagery</string>
     <string name="about_use_sk_imagery">Slovak aerial imagery</string>
     <string name="about_use_sk_lidar">Slovak DMR 5.0 lidar terrain via Freemap Slovakia</string>
+    <string name="about_use_cz_lidar">Czech lidar terrain (DMR 5G)</string>
+    <string name="about_use_pl_lidar">Polish terrain shaded relief</string>
+    <string name="about_use_de_lidar">German terrain hillshade</string>
+    <string name="about_use_at_lidar">Austrian terrain hillshade</string>
+    <string name="about_use_hu_lidar">Hungarian terrain (DEM25)</string>
+    <string name="about_use_si_lidar">Slovenian LiDAR hillshade (GURS)</string>
     <string name="about_use_relief">Hill shading and relief</string>
     <string name="about_use_jetpack">User interface and platform libraries</string>
     <string name="about_use_kotlin">Language, coroutines, serialization</string>

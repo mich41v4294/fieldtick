@@ -145,4 +145,12 @@
     <string name="sp_list_empty_title">Žádná uložená spektra</string>
     <string name="sp_list_empty_body">Uložte snímek na obrazovce Spektrum: uchováte měření, můžete porovnávat nálezy vedle sebe nebo ho použít jako pozadí.</string>
     <string name="sp_device_fallback">Detektor</string>
+    <string name="sp_import">Importovat spektra…</string>
+    <string name="sp_import_cd">Importovat soubory spekter</string>
+    <string name="sp_import_done">Importováno %1$d spekter.</string>
+    <string name="sp_import_duplicates">Přeskočeno %1$d duplicitních spekter, která už jsou uložená.</string>
+    <string name="sp_import_unsupported">Neplatný soubor: vyberte spektrum XML (RadiaCode/BecqMoni) nebo export ANSI N42.42.</string>
+    <string name="sp_import_too_large">Soubor spektra je příliš velký (limit 16 MiB).</string>
+    <string name="sp_import_unsafe">Soubor obsahuje zakazanou XML deklaraci (DOCTYPE/ENTITY).</string>
+    <string name="sp_import_failed">Import spekter selhal: %1$s</string>
 </resources>

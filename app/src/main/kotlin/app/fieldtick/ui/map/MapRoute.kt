@@ -41,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -63,9 +65,11 @@ import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.MapCompassButton
 import app.fieldtick.map.ui.MapControlMetrics
 import app.fieldtick.map.ui.MapLocateButton
+import app.fieldtick.map.ui.MapMotion
 import app.fieldtick.map.ui.MapZoomGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -496,6 +500,7 @@ internal fun MapContent(
                     LidarProvider.DE -> R.string.ft_map_lidar_attribution_de
                     LidarProvider.AT -> R.string.ft_map_lidar_attribution_at
                     LidarProvider.HU -> R.string.ft_map_lidar_attribution_hu
+                    LidarProvider.SI -> R.string.ft_map_lidar_attribution_si
                 },
             ),
             url = provider.attribution.url,
@@ -729,11 +734,17 @@ private fun MapBarActions(
 ) {
     val size = if (LocalGloveMode.current) 56.dp else 48.dp
     var menu by remember { mutableStateOf(false) }
+    // Fade the highlight instead of flashing it when the sheet opens or closes (M3E motion).
+    val offColors = IconButtonDefaults.iconButtonColors()
+    val onColors = IconButtonDefaults.filledIconButtonColors()
+    val motion = tween<Color>(MapMotion.StateChangeMs, easing = MapMotion.EmphasizedEasing)
+    val container by animateColorAsState(if (layersOpen) onColors.containerColor else offColors.containerColor, motion, label = "layersContainer")
+    val content by animateColorAsState(if (layersOpen) onColors.contentColor else offColors.contentColor, motion, label = "layersContent")
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         IconButton(
             onClick = onLayers,
             modifier = Modifier.size(size),
-            colors = if (layersOpen) IconButtonDefaults.filledIconButtonColors() else IconButtonDefaults.iconButtonColors(),
+            colors = IconButtonDefaults.iconButtonColors(containerColor = container, contentColor = content),
         ) {
             Icon(Icons.Rounded.Layers, contentDescription = stringResource(R.string.ft_map_layers))
         }
@@ -787,10 +798,15 @@ private fun MapFloatingControls(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.groupGap)) {
             if (community.enabled) {
                 val on = community.panel == Panel.NEAR_ME
+                val cs = MaterialTheme.colorScheme
+                // Fade between the picked states instead of flashing the new colour (M3E motion).
+                val motion = tween<Color>(MapMotion.StateChangeMs, easing = MapMotion.EmphasizedEasing)
+                val container by animateColorAsState(if (on) cs.primary else cs.tertiaryContainer, motion, label = "nearMeContainer")
+                val content by animateColorAsState(if (on) cs.onPrimary else cs.onTertiaryContainer, motion, label = "nearMeContent")
                 ExtendedFloatingActionButton(
                     onClick = { actions.onPanel(Panel.NEAR_ME) },
-                    containerColor = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer,
+                    containerColor = container,
+                    contentColor = content,
                     modifier = Modifier.height(m.fab),
                 ) {
                     Icon(Icons.Rounded.NearMe, contentDescription = null)

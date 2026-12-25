@@ -133,6 +133,43 @@
         </service>
 
         <service
+            android:name=".surfaces.StatusComplicationService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_radiation"
+            android:label="@string/complication_status"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="SHORT_TEXT,LONG_TEXT" />
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="300" />
+        </service>
+
+        <!-- The custom watch face: an analog dial whose three slots are fixed to the complication
+             providers above (same data as stock watch faces get). Registered as a WallpaperService
+             with the WATCH_FACE category, per the AndroidX watchface library. -->
+        <service
+            android:name=".surfaces.FieldTickWatchFaceService"
+            android:exported="true"
+            android:label="@string/watch_face_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+                <category android:name="com.google.android.wearable.watchface.category.WATCH_FACE" />
+            </intent-filter>
+            <meta-data
+                android:name="com.google.android.wearable.watchface.preview_circular"
+                android:resource="@drawable/watch_face_preview" />
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/watch_face" />
+        </service>
+
+        <service
             android:name=".surfaces.DoseTileService"
             android:exported="true"
             android:description="@string/tile_description"

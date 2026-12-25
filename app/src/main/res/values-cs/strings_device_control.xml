@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ft_dev_screen_loading">Načítání detektoru</string>
     <string name="ft_dev_powered_off">Detektor je vypnutý — zapni ho a klepni na Připojit</string>
     <string name="ft_dev_mtu_too_small">Bluetooth tohoto telefonu neumí větší pakety, které %1$s potřebuje (MTU %2$d)</string>
     <string name="ft_dev_lan_permission_denied">Pro připojení přes LAN/Wi-Fi je potřeba oprávnění k místní síti</string>

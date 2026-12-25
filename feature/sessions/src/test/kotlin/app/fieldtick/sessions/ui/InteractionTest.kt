@@ -115,18 +115,17 @@ class InteractionTest {
         assertThat(a.queries).contains("vojna")
     }
 
-    @Test fun findsDestinationsOpenSessionsAndRocks() {
-        var sessions = 0
-        var rocks = 0
+    @Test fun recordsTabRowSelectsPeerTabsAndHasNoBackArrow() {
+        val selected = mutableListOf<RecordsTab>()
         val actions = object : FindsActions {
-            override fun onOpenSessions() { sessions++ }
-            override fun onOpenRocks() { rocks++ }
+            override fun onTabSelected(tab: RecordsTab) { selected += tab }
         }
-        rule.setContent { ShotFrame { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), actions, showBack = false) } }
+        rule.setContent { ShotFrame { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), actions) } }
+        // Peer tab roots have no back arrow (the Records destination is a bottom-bar tab).
+        rule.onNodeWithContentDescription("Back").assertDoesNotExist()
         rule.onNodeWithText("Sessions").assertExists().performClick()
         rule.onNodeWithText("Rocks").assertExists().performClick()
-        assertThat(sessions).isEqualTo(1)
-        assertThat(rocks).isEqualTo(1)
+        assertThat(selected).containsExactly(RecordsTab.SESSIONS, RecordsTab.ROCKS).inOrder()
     }
 
     @Test fun contactRankingShowsContactMetricInSelectedUnit() {

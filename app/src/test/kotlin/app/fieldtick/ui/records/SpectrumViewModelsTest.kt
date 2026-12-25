@@ -1,7 +1,11 @@
 package app.fieldtick.ui.records
 
 import app.fieldtick.R
+import app.fieldtick.export.ExportSpectrum
+import app.fieldtick.export.N42Writer
 import app.fieldtick.export.SpectrumXmlReader
+import app.fieldtick.export.SpectrumXmlWriter
+import app.fieldtick.spectrum.R as SpR
 import app.fieldtick.spectrum.SpectrumAnalysis
 import app.fieldtick.spectrum.SpectrumExportFormat
 import app.fieldtick.spectrum.SpectrumMode
@@ -299,5 +303,85 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         settle()
         assertThat(store.spectra.value).doesNotContainKey(b)
         assertThat(prefs.spectrum.value.compareId).isNull()
+    }
+
+    // ---- Saved-spectra import ---------------------------------------------------------------------
+
+    private fun TestScope.listVm(zone: java.time.ZoneId = java.time.ZoneOffset.UTC) =
+        SpectrumListViewModel(store, MemoryRecordsPrefs(), files, app, dispatchers, SpectrumLabels(), zone)
+            .also { track(it, it.state) }
+
+    private fun importedSample(name: String = "Imported sample") = ExportSpectrum(
+        counts = longArrayOf(10, 20, 30), a0 = 0.0, a1 = 2.5, a2 = 0.0,
+        realTimeS = 60.0, liveTimeS = 59.0, startWallMs = T0 - 60_000, endWallMs = T0,
+        serial = "RC-110-000123", model = "RadiaCode-110", name = name,
+    )
+
+    @Test fun listImportsRadiaCodeXmlAndSkipsDuplicates() = test {
+        val list = listVm()
+        settle()
+        val xml = SpectrumXmlWriter.toString(importedSample())
+        list.onSpectrumFilePicked("sample.xml") { xml.byteInputStream() }
+        settle()
+
+        val saved = store.spectra.value.values.single()
+        assertThat(saved.name).isEqualTo("Imported sample")
+        assertThat(saved.counts.toList()).containsExactly(10L, 20L, 30L).inOrder()
+        assertThat(saved.deviceSerial).isEqualTo("RC-110-000123")
+        assertThat(saved.deviceKey).isEqualTo("RC-110-000123")
+        assertThat(saved.deviceDriver).isEqualTo("radiacode")
+        assertThat(saved.note).contains("sample.xml")
+        assertThat(saved.isBackground).isFalse()
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(SpR.string.sp_import_done)
+        assertThat(list.state.value.items).hasSize(1)
+
+        // The same measurement again is a duplicate: nothing new is stored, the user is told.
+        list.onSpectrumFilePicked("sample-again.xml") { xml.byteInputStream() }
+        settle()
+        assertThat(store.spectra.value).hasSize(1)
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(SpR.string.sp_import_duplicates)
+    }
+
+    @Test fun listImportsRadiaCodeXmlWithNestedBackground() = test {
+        val list = listVm()
+        settle()
+        val bg = importedSample("Background").copy(counts = longArrayOf(1, 2))
+        val xml = SpectrumXmlWriter.toString(importedSample().copy(background = bg))
+        list.onSpectrumFilePicked("with-bg.xml") { xml.byteInputStream() }
+        settle()
+
+        val values = store.spectra.value.values
+        assertThat(values).hasSize(2)
+        assertThat(values.count { it.isBackground }).isEqualTo(1)
+        assertThat(values.first { it.isBackground }.counts.toList()).containsExactly(1L, 2L).inOrder()
+    }
+
+    @Test fun listImportsN42Measurements() = test {
+        val list = listVm()
+        settle()
+        val bg = importedSample("Background").copy(counts = longArrayOf(1, 2))
+        val n42 = N42Writer.toString(importedSample().copy(background = bg))
+        list.onSpectrumFilePicked("sample.n42") { n42.byteInputStream() }
+        settle()
+
+        val values = store.spectra.value.values
+        assertThat(values).hasSize(2)
+        assertThat(values.count { it.isBackground }).isEqualTo(1)
+        // An N42 export names its instrument by serial/metadata, not by a RadiaCode XML label.
+        assertThat(values.first { !it.isBackground }.deviceDriver).isEqualTo("radiacode")
+    }
+
+    @Test fun listImportRejectsUnsupportedAndUnreadableFiles() = test {
+        val list = listVm()
+        settle()
+        list.onSpectrumFilePicked("notes.html") { "<html><body>hi</body></html>".byteInputStream() }
+        settle()
+        assertThat(store.spectra.value).isEmpty()
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(SpR.string.sp_import_unsupported)
+
+        list.onSpectrumFilePicked("gone.xml") { null }
+        settle()
+        assertThat(store.spectra.value).isEmpty()
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(SpR.string.sp_import_failed)
     }
 }

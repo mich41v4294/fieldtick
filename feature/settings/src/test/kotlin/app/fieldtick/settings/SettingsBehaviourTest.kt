@@ -92,17 +92,17 @@ class SettingsBehaviourTest {
         assertThat(r.events).containsExactly("nav:ALARMS", "nav:DEVICE").inOrder()
     }
 
-    @Test fun sessionsRowOnlyWithCallbackAndOpensSessions() {
+    @Test fun recordsRowOnlyWithCallbackAndOpensRecords() {
         var opened = 0
-        rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, Recorder(), onOpenSessions = { opened++ }) } }
-        scrollTo("Sessions")
-        rule.onNodeWithText("Sessions").performClick()
+        rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, Recorder(), onOpenRecords = { opened++ }) } }
+        scrollTo("Records")
+        rule.onNodeWithText("Records").performClick()
         assertThat(opened).isEqualTo(1)
     }
 
-    @Test fun noSessionsRowWithoutCallback() {
+    @Test fun noRecordsRowWithoutCallback() {
         rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, Recorder()) } }
-        rule.onNodeWithText("Sessions").assertDoesNotExist()
+        rule.onNodeWithText("Records").assertDoesNotExist()
     }
 
     @Test fun displayChoiceAndSwitch() {

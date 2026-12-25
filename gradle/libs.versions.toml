@@ -32,6 +32,11 @@ navigation3 = "1.2.2"
 wearTiles = "1.6.2"
 wearProtolayout = "1.4.2"
 wearComplications = "1.3.0"
+# Custom watch face (AndroidX watchface library; the whole line is deprecated in favour of Watch Face
+# Format but remains the supported way to ship a complication-driven face). 1.3.0-alpha07 is the newest
+# of the 1.3 line the stable complications 1.3.0 above belongs to; Google has never cut a stable
+# 1.3.0 of the watchface artifacts themselves.
+wearWatchface = "1.3.0-alpha07"
 # Integrations (docs/integrations). HiveMQ MQTT client 1.4.2 (2026-11-03, Apache-2.0).
 hivemqClient = "1.4.2"
 # Test-only: embedded MQTT broker (HiveMQ CE 2026.5, 2026-05-27, Apache-2.0; 2026.6 is < 2 weeks old),
@@ -101,6 +106,8 @@ wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.r
 wear-protolayout-expression = { module = "androidx.wear.protolayout:protolayout-expression", version.ref = "wearProtolayout" }
 wear-protolayout-material3 = { module = "androidx.wear.protolayout:protolayout-material3", version.ref = "wearProtolayout" }
 wear-complications-data-source-ktx = { module = "androidx.wear.watchface:watchface-complications-data-source-ktx", version.ref = "wearComplications" }
+wear-watchface = { module = "androidx.wear.watchface:watchface", version.ref = "wearWatchface" }
+wear-watchface-complications-rendering = { module = "androidx.wear.watchface:watchface-complications-rendering", version.ref = "wearWatchface" }
 usb-serial-android = { module = "com.github.mik3y:usb-serial-for-android", version.ref = "usbSerial" }
 
 hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "hivemqClient" }

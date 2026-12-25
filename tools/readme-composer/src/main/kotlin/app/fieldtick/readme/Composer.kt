@@ -58,6 +58,8 @@ fun main(args: Array<String>) {
         "watch_actions" to "watch-actions",
         "watch_alarm" to "watch-alarm",
         "watch_tile" to "watch-tile",
+        "watch_face" to "watch-face",
+        "watch_face_alarm" to "watch-face-alarm",
     )
     val written = mutableListOf<File>()
     for ((src, dst) in phones) written += Png.write(Frames.phone(load(src), GRID_PHONE_WIDTH), File(out, "$dst.png"))

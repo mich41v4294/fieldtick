@@ -69,10 +69,10 @@ class StatusBarTest {
 
     /** Every top-level and sub screen except the Map tab, whose map deliberately runs under the status bar. */
     private val pages: List<Pair<Tab, Route>> =
-        listOf(Tab.LIVE to Route.Live, Tab.FINDS to Route.Finds, Tab.SPECTRUM to Route.Spectrum, Tab.SETTINGS to Route.Settings) +
+        listOf(Tab.LIVE to Route.Live, Tab.RECORDS to Route.Records, Tab.SPECTRUM to Route.Spectrum, Tab.SETTINGS to Route.Settings) +
             listOf(
-                Tab.FINDS to Route.FindDetail(1), Tab.FINDS to Route.Sessions, Tab.FINDS to Route.SessionDetail(1),
-                Tab.FINDS to Route.RockRanking, Tab.SPECTRUM to Route.SpectrumList, Tab.SPECTRUM to Route.SpectrumSnapshot(1),
+                Tab.RECORDS to Route.FindDetail(1), Tab.RECORDS to Route.SessionDetail(1),
+                Tab.SPECTRUM to Route.SpectrumList, Tab.SPECTRUM to Route.SpectrumSnapshot(1),
                 Tab.MAP to Route.OfflineMaps, Tab.LIVE to Route.RockWizard, Tab.LIVE to Route.RockHelp(),
             ) +
             SettingsDestination.entries.filter { it != SettingsDestination.ROOT }.map { Tab.SETTINGS to it.toRoute() } +

@@ -84,6 +84,9 @@ dependencies {
     implementation(libs.wear.protolayout.expression)
     implementation(libs.wear.protolayout.material3)
     implementation(libs.wear.complications.data.source.ktx)
+    // Custom watch face (surfaces/FieldTickWatchFace): slots + the stock complication drawing.
+    implementation(libs.wear.watchface)
+    implementation(libs.wear.watchface.complications.rendering)
     implementation(libs.wear.tiles.tooling.preview)
     debugImplementation(libs.wear.tiles.tooling)
 

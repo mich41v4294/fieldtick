@@ -29,7 +29,7 @@
     <string name="nav_waiting_gps">Waiting for GPS…</string>
     <string name="nav_arrived">You\'re there</string>
     <string name="nav_within_accuracy">Within GPS accuracy</string>
-    <string name="nav_head">Head %1$s (%2$d°) · arrow is north-up</string>
+    <string name="nav_head">Head %1$s (%2$d°) · compass is north-up</string>
     <string name="nav_stop">Stop navigating</string>
     <string name="nav_straight">Straight ahead</string>
     <string name="nav_behind">Behind you</string>

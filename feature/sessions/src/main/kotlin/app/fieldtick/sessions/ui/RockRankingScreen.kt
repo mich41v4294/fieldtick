@@ -71,15 +71,15 @@ import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 /** Callbacks of [RockRankingScreen]. */
 @Stable
 interface RockRankingActions {
-    fun onBack() {}
     fun onOrderChange(order: RockOrder) {}
     fun onOnlySettledChange(onlySettled: Boolean) {}
     fun onOnlyStandardChange(onlyStandard: Boolean) {}
 
     /** Tapped a measurement linked to a find. */
     fun onOpenFind(findId: Long) {}
-    fun onOpenFinds() {}
-    fun onOpenSessions() {}
+
+    /** Tapped a peer tab of the Records destination (Sessions / Rocks / Finds). */
+    fun onTabSelected(tab: RecordsTab) {}
 }
 
 /**
@@ -101,11 +101,13 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.st_rocks_title)) },
-                navigationIcon = { BackButton(actions::onBack) },
-                scrollBehavior = scroll,
-            )
+            Column {
+                LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.st_rocks_title)) },
+                    scrollBehavior = scroll,
+                )
+                RecordsTabRow(RecordsTab.ROCKS, actions::onTabSelected)
+            }
         },
     ) { padding ->
         LazyVerticalGrid(
@@ -115,14 +117,6 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "records-destinations") {
-                RecordsDestinationSelector(
-                    selected = RecordsDestination.ROCKS,
-                    onFinds = actions::onOpenFinds,
-                    onSessions = actions::onOpenSessions,
-                    onRocks = {},
-                )
-            }
             item(span = { GridItemSpan(maxLineSpan) }, key = "rock-sort") { RockChips(state, actions) }
             when {
                 state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {

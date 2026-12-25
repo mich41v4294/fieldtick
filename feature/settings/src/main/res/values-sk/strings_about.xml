@@ -16,6 +16,12 @@
     <string name="about_use_cz_imagery">Letecké snímky Česka</string>
     <string name="about_use_sk_imagery">Letecké snímky Slovenska</string>
     <string name="about_use_sk_lidar">Slovenské lidarové terény DMR 5.0 cez Freemap Slovakia</string>
+    <string name="about_use_cz_lidar">Lidarový terén Česka (DMR 5G)</string>
+    <string name="about_use_pl_lidar">Poľský tieňovaný reliéf terénu</string>
+    <string name="about_use_de_lidar">Nemecký tieňovaný reliéf terénu</string>
+    <string name="about_use_at_lidar">Rakúsky tieňovaný reliéf terénu</string>
+    <string name="about_use_hu_lidar">Maďarský terén (DEM25)</string>
+    <string name="about_use_si_lidar">Lidarový terén Slovinska (GURS)</string>
     <string name="about_use_relief">Tieňovanie a reliéf terénu</string>
     <string name="about_use_jetpack">Používateľské rozhranie a knižnice platformy</string>
     <string name="about_use_kotlin">Jazyk, korutiny, serializácia</string>

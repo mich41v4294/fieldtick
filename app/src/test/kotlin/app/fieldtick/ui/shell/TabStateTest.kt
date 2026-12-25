@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import app.fieldtick.sessions.ui.RecordsTab
 import app.fieldtick.ui.nav.AppNavigator
 import app.fieldtick.ui.nav.Route
 import app.fieldtick.ui.nav.Tab
@@ -64,21 +65,29 @@ class TabStateTest {
     }
 
     @Test
-    fun `records destinations replace the records sub-stack`() {
+    fun `records peer tab selection survives detail pushes and back`() {
         lateinit var nav: AppNavigator
         compose.setContent {
             nav = rememberAppNavigator()
             Text("test")
         }
         compose.runOnIdle {
-            nav.navigateIn(Tab.FINDS, Route.FindDetail(1))
-            nav.navigateToRecords(Route.Sessions)
-            assertThat(nav.current).isEqualTo(Route.Sessions)
-            nav.navigateToRecords(Route.RockRanking)
-            assertThat(nav.current).isEqualTo(Route.RockRanking)
-            nav.navigateToRecords(Route.Finds)
-            assertThat(nav.current).isEqualTo(Route.Finds)
-            assertThat(nav.stackOf(Tab.FINDS)).containsExactly(Route.Finds)
+            nav.navigateIn(Tab.RECORDS, Route.Records)
+            nav.selectRecordsTab(RecordsTab.FINDS)
+            nav.navigate(Route.FindDetail(1))
+            assertThat(nav.current).isEqualTo(Route.FindDetail(1))
+            assertThat(nav.stackOf(Tab.RECORDS)).containsExactly(Route.Records, Route.FindDetail(1)).inOrder()
         }
+        // Detail back lands on the Records root with the selected peer tab still selected.
+        compose.runOnIdle { nav.back() }
+        compose.waitForIdle()
+        assertThat(nav.current).isEqualTo(Route.Records)
+        assertThat(nav.recordsTab).isEqualTo(RecordsTab.FINDS)
+        // Switching the bottom tab away and back keeps the selected peer tab.
+        compose.runOnIdle { nav.selectTab(Tab.MAP) }
+        compose.runOnIdle { nav.selectTab(Tab.RECORDS) }
+        compose.waitForIdle()
+        assertThat(nav.current).isEqualTo(Route.Records)
+        assertThat(nav.recordsTab).isEqualTo(RecordsTab.FINDS)
     }
 }

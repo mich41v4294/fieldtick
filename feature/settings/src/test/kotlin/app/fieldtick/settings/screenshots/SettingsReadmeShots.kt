@@ -21,6 +21,6 @@ class SettingsReadmeShots {
     @get:Rule val compose = createComposeRule()
 
     @Test fun root() = compose.readmePhone("phone_settings", PhoneTab.SETTINGS) {
-        SettingsScreen(Samples.settings, NoSettingsActions, onOpenSessions = {})
+        SettingsScreen(Samples.settings, NoSettingsActions, onOpenRecords = {})
     }
 }

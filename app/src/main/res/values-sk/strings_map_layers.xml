@@ -10,7 +10,7 @@
     <string name="ft_map_layer_custom">Vlastné vrstvy mapy</string>
     <string name="ft_map_import_gpx">Importovať GPX…</string>
     <string name="ft_map_lidar_layer">Terén a LIDAR</string>
-    <string name="ft_map_lidar_description">Tieňovaný reliéf národných výškových modelov a leteckého laserového skenovania z Česka, Slovenska, Poľska, Nemecka, Rakúska a Maďarska. ČÚZK DMR 5G (WMS), ÚGKK SR DMR 5.0 (Freemap XYZ), GUGiK, GeoBasis-DE / BKG, basemap.at a Lechner. Dlaždice z vyrovnávacej pamäti sa použijú offline, ak to podmienky dovolujú.</string>
+    <string name="ft_map_lidar_description">Tieňovaný reliéf národných výškových modelov a leteckého laserového skenovania z Česka, Slovenska, Poľska, Nemecka, Rakúska, Maďarska a Slovinska. ČÚZK DMR 5G (WMS), ÚGKK SR DMR 5.0 (Freemap XYZ), GUGiK, GeoBasis-DE / BKG, basemap.at, Lechner a GURS (WMS). Dlaždice z vyrovnávacej pamäti sa použijú offline, ak to podmienky dovolujú.</string>
     <string name="ft_map_lidar_loading">Načítavajú sa dlaždice LIDAR…</string>
     <string name="ft_map_lidar_ready">Vrstva LIDAR je pripravená</string>
     <string name="ft_map_lidar_error">Dlaždice LIDAR sa nepodarilo načítať. Skontrolujte pripojenie a skúste to znova.</string>
@@ -25,6 +25,7 @@
     <string name="ft_map_lidar_attribution_de">Tieňovaný reliéf LIDAR © GeoBasis-DE / BKG, 2021 (CC BY 4.0)</string>
     <string name="ft_map_lidar_attribution_at">Zdroj dát: basemap.at (CC BY 4.0)</string>
     <string name="ft_map_lidar_attribution_hu">Terén © Lechner Knowledge Center (CC BY 4.0)</string>
+    <string name="ft_map_lidar_attribution_si">Tieňovaný reliéf LIDAR © Geodetska uprava Republike Slovenije, 2026-12-25 (CC BY 4.0)</string>
     <string name="ft_map_satellite_layer">Satelitné snímky</string>
     <string name="ft_map_satellite_description">Národné ortofoto pre Česko a Slovensko a celosvetové snímky Sentinel-2. Online dlaždice; stiahnuté oblasti a dlaždice z vyrovnávacej pamäti sa použijú offline.</string>
     <string name="ft_map_terrain_layer">Tieňovaný reliéf</string>

@@ -4,8 +4,8 @@
     <string name="settings_group_field">V teréne</string>
     <string name="settings_group_screen">Obrazovka a mapa</string>
     <string name="settings_group_data">Vaše dáta</string>
-    <string name="settings_sessions_title">Záznamy</string>
-    <string name="settings_sessions_summary">Nahrané trasy, nálezy a exporty</string>
+    <string name="settings_records_title">Záznamy</string>
+    <string name="settings_records_summary">Nahrané trasy, nálezy a exporty</string>
     <string name="settings_group_system">Detektor a systém</string>
     <string name="settings_sound_speech_every">hlásenie každých %1$s</string>
     <string name="settings_map_cells">bunky %1$s</string>

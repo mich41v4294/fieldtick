@@ -2,7 +2,7 @@
 <resources>
     <string name="ft_tab_live">Živě</string>
     <string name="ft_tab_map">Mapa</string>
-    <string name="ft_tab_finds">Nálezy</string>
+    <string name="ft_tab_records">Záznamy</string>
     <string name="ft_tab_spectrum">Spektrum</string>
     <string name="ft_tab_settings">Nastavení</string>
     <string name="ft_channel_live">Aktuální měření</string>

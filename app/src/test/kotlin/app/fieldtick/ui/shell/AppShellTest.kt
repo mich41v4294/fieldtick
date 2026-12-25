@@ -117,8 +117,8 @@ class AppShellTest {
         graph()
         setShell()
         val pages = listOf(
-            Tab.FINDS to Route.FindDetail(1), Tab.FINDS to Route.Sessions, Tab.FINDS to Route.SessionDetail(1),
-            Tab.FINDS to Route.RockRanking, Tab.SPECTRUM to Route.SpectrumList, Tab.SPECTRUM to Route.SpectrumSnapshot(1),
+            Tab.RECORDS to Route.FindDetail(1), Tab.RECORDS to Route.SessionDetail(1),
+            Tab.SPECTRUM to Route.SpectrumList, Tab.SPECTRUM to Route.SpectrumSnapshot(1),
             Tab.MAP to Route.OfflineMaps,
         ) + SettingsDestination.entries.filter { it != SettingsDestination.ROOT }.map { Tab.SETTINGS to it.toRoute() } +
             listOf(Tab.SETTINGS to Route.Safety, Tab.SETTINGS to Route.Debug)
@@ -281,7 +281,7 @@ class AppShellTest {
     private fun tabRoot(tab: Tab): Route = when (tab) {
         Tab.LIVE -> Route.Live
         Tab.MAP -> Route.Map
-        Tab.FINDS -> Route.Finds
+        Tab.RECORDS -> Route.Records
         Tab.SPECTRUM -> Route.Spectrum
         Tab.SETTINGS -> Route.Settings
     }

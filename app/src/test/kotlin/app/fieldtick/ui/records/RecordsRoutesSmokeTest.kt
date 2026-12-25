@@ -3,6 +3,9 @@ package app.fieldtick.ui.records
 import android.app.Application
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +27,7 @@ import app.fieldtick.model.MapStyle
 import app.fieldtick.sessions.photo.PhotoLoader
 import app.fieldtick.sessions.model.PhotoRef
 import app.fieldtick.sessions.ui.LocalSessionChartSelection
+import app.fieldtick.sessions.ui.RecordsTab
 import app.fieldtick.sessions.ui.SessionChartSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +86,7 @@ class RecordsRoutesSmokeTest {
     @Test fun sessionsListAndDetail() {
         val (sid, _) = seed()
         var opened: Long? = null
-        host { SessionsRoute(onOpenSession = { opened = it }, onOpenFinds = {}, onOpenRocks = {}, onBack = null) }
+        host { SessionsRoute(onOpenSession = { opened = it }, onTabSelected = {}) }
         waitForText("Svornost walk")
         check(opened == null)
     }
@@ -173,7 +178,22 @@ class RecordsRoutesSmokeTest {
 
     @Test fun findsLeaderboardDetailAndRocks() {
         val (_, fid) = seed()
-        host { FindsRoute(onOpenFind = {}, onOpenRocks = {}, onOpenSessions = {}) }
+        host { FindsRoute(onOpenFind = {}) }
+        waitForText("Torbernite crust")
+    }
+
+    @Test fun recordsHostsSessionsRocksFindsAsPeerTabs() {
+        seed()
+        var tab by mutableStateOf(RecordsTab.SESSIONS)
+        host { RecordsRoute(tab = tab, onTabSelected = { tab = it }, onOpenSession = {}, onOpenFind = {}) }
+        waitForText("Svornost walk")
+        // The peer tabs are always visible; switching one keeps the destination on the same stack.
+        compose.onNodeWithText("Rocks").performClick()
+        compose.waitForIdle()
+        assertThat(tab).isEqualTo(RecordsTab.ROCKS)
+        compose.onNodeWithText("Finds").performClick()
+        compose.waitForIdle()
+        assertThat(tab).isEqualTo(RecordsTab.FINDS)
         waitForText("Torbernite crust")
     }
 
@@ -185,7 +205,7 @@ class RecordsRoutesSmokeTest {
 
     @Test fun rockRanking() {
         seed()
-        host { RockRankingRoute(onBack = {}, onOpenFind = {}) }
+        host { RockRankingRoute(onOpenFind = {}) }
         compose.waitForIdle()
     }
 

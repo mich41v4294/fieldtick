@@ -179,9 +179,15 @@ class ImportSessionController(
 
         for ((idx, item) in targets.withIndex()) {
             _state.update { st ->
-                st.copy(
-                    items = st.items.map { if (it.id == item.id) it.copy(status = ImportItemStatus.Importing) else it },
-                )
+                st.items.map {
+                    if (it.id != item.id) it else it.copy(
+                        status = ImportItemStatus.Importing,
+                        // The preview keeps the whole parsed document (e.g. a large GPX layer) in state.
+                        // Drop it while importing so the handler's re-parse and the BLOB bytes it reads
+                        // do not peak on top of it; the Importing card does not render the preview.
+                        preview = null,
+                    )
+                }.let { st.copy(items = it) }
             }
             val resultStatus = withContext(io) {
                 val staged = item.staged

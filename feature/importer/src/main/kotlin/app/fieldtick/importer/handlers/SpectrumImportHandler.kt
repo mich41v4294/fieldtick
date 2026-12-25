@@ -1,11 +1,5 @@
 package app.fieldtick.importer.handlers
 
-import app.fieldtick.data.db.DEFAULT_DRIVER
-import app.fieldtick.data.db.SpectrumSnapshot
-import app.fieldtick.export.ExportSpectrum
-import app.fieldtick.export.N42Reader
-import app.fieldtick.export.SpectrumXmlReader
-import app.fieldtick.importer.ContentSniffer
 import app.fieldtick.importer.FileSniff
 import app.fieldtick.importer.ImportBackend
 import app.fieldtick.importer.ImportConfidence
@@ -18,12 +12,13 @@ import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportResult
 import app.fieldtick.importer.ImportSizeCaps
 import app.fieldtick.importer.OpenTarget
+import app.fieldtick.importer.SpectrumImport
 import app.fieldtick.importer.StagedImportFile
-import java.util.Locale
 
 /**
  * Handles gamma spectra in RadiaCode / BecqMoni XML (`ResultDataFile`) and ANSI N42.42
- * (`RadInstrumentData`) formats, including background layers.
+ * (`RadInstrumentData`) formats, including background layers. Parsing and snapshot mapping live in
+ * [SpectrumImport] so the Saved-spectra screen's import action accepts exactly the same files.
  */
 class SpectrumImportHandler(
     private val backend: ImportBackend,
@@ -38,9 +33,6 @@ class SpectrumImportHandler(
             else -> ImportConfidence.NONE
         }
     }
-
-    private data class ParsedItem(val spectrum: ExportSpectrum, val isBackground: Boolean)
-    private data class ParsedFile(val formatLabel: String, val items: List<ParsedItem>)
 
     override suspend fun preview(file: StagedImportFile): ImportPreview {
         val parsed = parse(file)
@@ -80,8 +72,8 @@ class SpectrumImportHandler(
         for (item in parsed.items) {
             if (item.isBackground && !options.importSpectrumBackground && !bgOnly) continue
             val markBg = item.isBackground || (singleItem && options.markSpectrumAsBackground)
-            val driver = importedDriver(parsed.formatLabel, item.spectrum)
-            val id = backend.saveSpectrum(item.spectrum.toSnapshot(markBg, file.displayName, driver))
+            val driver = SpectrumImport.inferDriver(parsed.formatLabel, item.spectrum)
+            val id = backend.saveSpectrum(SpectrumImport.toSnapshot(item.spectrum, markBg, file.displayName, driver))
             savedIds += id
             if (!markBg && firstPrimaryId == null) firstPrimaryId = id
             if (markBg && singleItem && options.markSpectrumAsBackground) {
@@ -89,7 +81,9 @@ class SpectrumImportHandler(
             }
             val nestedBg = item.spectrum.background
             if (options.importSpectrumBackground && nestedBg != null) {
-                savedIds += backend.saveSpectrum(nestedBg.toSnapshot(isBackground = true, sourceName = file.displayName, driverId = driver))
+                savedIds += backend.saveSpectrum(
+                    SpectrumImport.toSnapshot(nestedBg, isBackground = true, sourceName = file.displayName, driverId = driver),
+                )
             }
         }
         if (savedIds.isEmpty()) {
@@ -119,95 +113,10 @@ class SpectrumImportHandler(
         ImportResult.Failure(kind, msg, securityViolation = sec)
     }
 
-    private fun parse(file: StagedImportFile): ParsedFile {
+    private fun parse(file: StagedImportFile): SpectrumImport.ParsedFile {
         if (file.sizeBytes > ImportSizeCaps.XML_SPECTRUM_BYTES) {
             throw ImportException(ImportErrorCode.TOO_LARGE, "Spectrum file exceeds allowed limit")
         }
-        val sniff = ContentSniffer.inspect(file.file)
-        if (sniff.xmlThreatDetected) {
-            throw ImportException(ImportErrorCode.XML_ENTITY_FORBIDDEN, "XML DOCTYPE or ENTITY declarations are not allowed")
-        }
-        return try {
-            when (sniff.xmlRootName) {
-                "RadInstrumentData" -> {
-                    val list = file.file.inputStream().use { N42Reader.readMeasurements(it) }
-                    ParsedFile(
-                        formatLabel = "ANSI N42.42 XML",
-                        items = list.map { ParsedItem(it.spectrum, it.isBackground) },
-                    )
-                }
-                else -> {
-                    val list = file.file.inputStream().use { SpectrumXmlReader.readAll(it) }
-                    ParsedFile(
-                        formatLabel = "RadiaCode / BecqMoni XML",
-                        items = list.map { ParsedItem(it, isBackground = false) },
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            val msg = e.message ?: "Malformed spectrum XML"
-            val code = if (msg.contains("DOCTYPE", ignoreCase = true) || msg.contains("ENTITY", ignoreCase = true)) {
-                ImportErrorCode.XML_ENTITY_FORBIDDEN
-            } else {
-                ImportErrorCode.CORRUPT_FILE
-            }
-            throw ImportException(code, msg, e)
-        }
-    }
-
-    private fun ExportSpectrum.toSnapshot(isBackground: Boolean, sourceName: String, driverId: String): SpectrumSnapshot {
-        val ser = serial.orEmpty()
-        return SpectrumSnapshot(
-            startWallMs = startWallMs,
-            endWallMs = endWallMs,
-            realTimeS = realTimeS,
-            liveTimeS = liveTimeS,
-            a0 = a0,
-            a1 = a1,
-            a2 = a2,
-            counts = counts,
-            deviceSerial = ser,
-            deviceModel = model.orEmpty(),
-            name = name.ifBlank { if (isBackground) "Imported background" else sourceName },
-            note = note.ifBlank { "Imported from $sourceName" },
-            isBackground = isBackground,
-            deviceDriver = driverId,
-            deviceKey = storageKey(driverId, ser),
-        )
-    }
-
-    /**
-     * XML supplies model/serial metadata, while N42 is a container format rather than a detector driver.
-     * Infer the driver from that metadata; an unidentified N42 file gets its own format identity instead of
-     * being silently labelled as RadiaCode. RadiaCode and its simulator deliberately retain their legacy
-     * bare-serial keys, all other drivers use the same `driver:serial` keys as live detector identities.
-     */
-    private fun importedDriver(formatLabel: String, spectrum: ExportSpectrum): String {
-        val metadata = listOfNotNull(spectrum.model, spectrum.serial, spectrum.name, spectrum.note)
-            .joinToString(" ").lowercase(Locale.ROOT)
-        val known = when {
-            metadata.contains("simulator") -> "simulator"
-            metadata.contains("scinticore") -> "scinticore"
-            metadata.contains("bgeigie") || metadata.contains("safecast") -> "bgeigie"
-            metadata.contains("raysid") -> "raysid"
-            metadata.contains("radiacode") || metadata.contains("rc-") -> DEFAULT_DRIVER
-            metadata.contains("kc761") -> "kc761"
-            metadata.contains("multigeiger") -> "multigeiger"
-            metadata.contains("atom") -> "atom"
-            metadata.contains("radpro") -> "radpro"
-            metadata.contains("gqgmc") || metadata.contains("gmc-") -> "gqgmc"
-            metadata.contains("linegeiger") -> "linegeiger"
-            metadata.contains("opengamma") -> "opengamma"
-            metadata.contains("shproto") -> "shproto"
-            metadata.contains("uradmonitor") -> "uradmonitor"
-            else -> null
-        }
-        return known ?: if (formatLabel.contains("N42", ignoreCase = true)) "ansi-n42" else DEFAULT_DRIVER
-    }
-
-    private fun storageKey(driverId: String, serial: String): String = when {
-        serial.isBlank() -> driverId
-        driverId == DEFAULT_DRIVER || driverId == "simulator" -> serial
-        else -> "$driverId:$serial"
+        return file.file.inputStream().use { SpectrumImport.parse(it) }
     }
 }

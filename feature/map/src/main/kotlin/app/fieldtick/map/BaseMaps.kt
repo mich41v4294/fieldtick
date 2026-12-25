@@ -19,9 +19,9 @@ import app.fieldtick.model.MapStyle
  *   for commercial and non-commercial use "if the scope of use does not harm the provider"
  *   (Podmínky poskytování síťových služeb ČÚZK v1.0, 2016). Attribution "ČÚZK – on-line" / "© ČÚZK".
  * - GKÚ Bratislava / ÚGKK SR ortofotomozaika (SK): WMS AccessConstraints = CC BY 4.0, Fees = none.
- * - LIDAR/terrain: ČÚZK DMR 5G, ÚGKK SR DMR 5.0, GUGiK Poland, BKG Germany, basemap.at and
- *   Lechner Hungary. Licences, coverage, formats and the Slovak WMS outage are documented
- *   in docs/LIDAR_SOURCES.md.
+ * - LIDAR/terrain: ČÚZK DMR 5G, ÚGKK SR DMR 5.0, GUGiK Poland, BKG Germany, basemap.at,
+ *   Lechner Hungary and GURS Slovenia. Licences, coverage, formats and the Slovak WMS outage
+ *   are documented in docs/LIDAR_SOURCES.md.
  * - NOT used: tile.openstreetmap.org (OSMF tile policy forbids offline/prefetch: "Offline use is not
  *   permitted"), OpenTopoMap (bulk downloads only tolerated "if the server is not overloaded";
  *   no offline permission), Mapy.com (API key, own terms; could be an optional online layer later).
@@ -61,6 +61,9 @@ enum class TileProvider(
 
     /** Hungarian national DEM25; CC BY 4.0, with a courtesy offline cap. */
     LECHNER_HU("Lechner Knowledge Centre", 3_000, null, 25_000),
+
+    /** Slovenian GURS LiDAR analytical hillshade via the e-prostor WMS; CC BY 4.0, courtesy cap. */
+    GURS_SI("GURS / e-prostor Slovenia", 3_000, null, 45_000),
 
     /** CC BY 4.0 2016 mosaic; no numeric limit is published, so use a courtesy cap. */
     EOX_SENTINEL2("EOX Sentinel-2 cloudless", 3_000, null, 45_000),

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MoreVert
@@ -44,6 +45,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -102,6 +104,11 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                 navigationIcon = {
                     IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
                 },
+                actions = {
+                    IconButton(onClick = actions::onImport) {
+                        Icon(Icons.Outlined.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
+                    }
+                },
             )
         },
     ) { padding ->
@@ -109,7 +116,7 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
             state.loading && state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 LoadingIndicator(Modifier.size(64.dp))
             }
-            state.items.isEmpty() -> EmptyList(Modifier.fillMaxSize().padding(padding))
+            state.items.isEmpty() -> EmptyList(onImport = actions::onImport, modifier = Modifier.fillMaxSize().padding(padding))
             else -> LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
@@ -302,7 +309,7 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (Stri
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EmptyList(modifier: Modifier) {
+private fun EmptyList(onImport: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(32.dp),
@@ -321,5 +328,11 @@ private fun EmptyList(modifier: Modifier) {
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(20.dp))
+        OutlinedButton(onClick = onImport, shapes = ButtonDefaults.shapes()) {
+            Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.sp_import))
+        }
     }
 }

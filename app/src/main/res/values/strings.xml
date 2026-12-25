@@ -6,7 +6,7 @@
     <!-- Navigation -->
     <string name="ft_tab_live">Live</string>
     <string name="ft_tab_map">Map</string>
-    <string name="ft_tab_finds">Finds</string>
+    <string name="ft_tab_records">Records</string>
     <string name="ft_tab_spectrum">Spectrum</string>
     <string name="ft_tab_settings">Settings</string>
 

@@ -53,7 +53,7 @@ class SessionsReadmeShots {
         content = content,
     )
 
-    private fun finds(dark: Boolean) = compose.readmePhone(if (dark) "phone_finds_dark" else "phone_finds", PhoneTab.FINDS, dark = dark) {
+    private fun finds(dark: Boolean) = compose.readmePhone(if (dark) "phone_finds_dark" else "phone_finds", PhoneTab.RECORDS, dark = dark) {
         Locals { FindsScreen(FindsUiState(FakeData.finds, FindOrder.SCORE), object : FindsActions {}) }
     }
 
@@ -61,7 +61,7 @@ class SessionsReadmeShots {
 
     @Test fun findsDark() = finds(dark = true)
 
-    @Test fun sessionDetail() = compose.readmePhone("phone_session_detail", PhoneTab.FINDS, scrollDp = 560) {
+    @Test fun sessionDetail() = compose.readmePhone("phone_session_detail", PhoneTab.RECORDS, scrollDp = 560) {
         val state = SessionDetailUiState(
             header = FakeData.jachymovHeader,
             chart = FakeData.chart,

@@ -71,8 +71,8 @@ fun SettingsRoute(
     onBack: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     modifier: Modifier = Modifier,
-    /** ROOT: the "Sessions" row opens the recorded sessions list (hidden when null). */
-    onOpenSessions: (() -> Unit)? = null,
+    /** ROOT: the "Records" row opens the Records destination (hidden when null). */
+    onOpenRecords: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -302,7 +302,7 @@ fun SettingsRoute(
 
     Box(modifier.fillMaxSize()) {
         // Nothing until the stored settings are read: an edit made on defaults would overwrite them.
-        state?.let { s -> SettingsSection(destination, s, actions, onOpenSessions = onOpenSessions) }
+        state?.let { s -> SettingsSection(destination, s, actions, onOpenRecords = onOpenRecords) }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 

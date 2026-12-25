@@ -85,12 +85,10 @@ import app.fieldtick.ui.onboarding.OnboardingRoute
 import app.fieldtick.ui.onboarding.PermissionsRoute
 import app.fieldtick.ui.onboarding.SafetyRoute
 import app.fieldtick.ui.records.FindDetailRoute
-import app.fieldtick.ui.records.FindsRoute
-import app.fieldtick.ui.records.RockRankingRoute
+import app.fieldtick.ui.records.RecordsRoute
 import app.fieldtick.ui.rock.RockHelpRoute
 import app.fieldtick.ui.rock.RockWizardRoute
 import app.fieldtick.ui.records.SessionDetailRoute
-import app.fieldtick.ui.records.SessionsRoute
 import app.fieldtick.ui.records.SpectrumListRoute
 import app.fieldtick.ui.records.SpectrumRoute
 import app.fieldtick.ui.settings.AboutRoute
@@ -300,22 +298,23 @@ private fun appEntryProvider(
                     onConnect = connectFlow::open,
                     onOpenDevice = { nav.navigateIn(Tab.SETTINGS, Route.Device) },
                     onNavigateTo = { f -> onMapFocus(f); nav.navigateIn(Tab.MAP, Route.Map) },
-                    onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
+                    onOpenFind = { id -> nav.navigateIn(Tab.RECORDS, Route.FindDetail(id)) },
                     onOpenRockWizard = { nav.navigate(Route.RockWizard) },
                 )
             }
             entry<Route.Map> {
                 MapRoute(
-                    onOpenFind = { id -> nav.navigateIn(Tab.FINDS, Route.FindDetail(id)) },
+                    onOpenFind = { id -> nav.navigateIn(Tab.RECORDS, Route.FindDetail(id)) },
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
                     onOpenImport = { nav.navigate(Route.ImportHub) },
                 )
             }
-            entry<Route.Finds> {
-                FindsRoute(
+            entry<Route.Records> {
+                RecordsRoute(
+                    tab = nav.recordsTab,
+                    onTabSelected = nav::selectRecordsTab,
+                    onOpenSession = { nav.navigate(Route.SessionDetail(it)) },
                     onOpenFind = { nav.navigate(Route.FindDetail(it)) },
-                    onOpenRocks = { nav.navigateToRecords(Route.RockRanking) },
-                    onOpenSessions = { nav.navigateToRecords(Route.Sessions) },
                     onOpenRockHelp = { nav.navigate(Route.RockHelp()) },
                 )
             }
@@ -328,19 +327,11 @@ private fun appEntryProvider(
                     onNavigate = { nav.navigate(it.toRoute()) },
                     onBack = back,
                     onOpenOfflineMaps = { nav.navigate(Route.OfflineMaps) },
-                    onOpenSessions = { nav.navigateToRecords(Route.Sessions) },
+                    onOpenRecords = { nav.navigateIn(Tab.RECORDS, Route.Records) },
                 )
             }
 
-            // ---- records ---------------------------------------------------------------------------
-            entry<Route.Sessions> {
-                SessionsRoute(
-                    onOpenSession = { nav.navigate(Route.SessionDetail(it)) },
-                    onOpenFinds = { nav.navigateToRecords(Route.Finds) },
-                    onOpenRocks = { nav.navigateToRecords(Route.RockRanking) },
-                    onBack = back,
-                )
-            }
+            // ---- records detail ----------------------------------------------------------------------
             entry<Route.SessionDetail> { key ->
                 SessionDetailRoute(
                     key.sessionId, onBack = back, onOpenFind = { nav.navigate(Route.FindDetail(it)) },
@@ -361,26 +352,18 @@ private fun appEntryProvider(
                     onStartRockMeasurement = { nav.navigate(Route.FindRockMeasurement(key.findId)) },
                 )
             }
-            entry<Route.RockRanking> {
-                RockRankingRoute(
-                    onBack = back,
-                    onOpenFind = { nav.navigate(Route.FindDetail(it)) },
-                    onOpenFinds = { nav.navigateToRecords(Route.Finds) },
-                    onOpenSessions = { nav.navigateToRecords(Route.Sessions) },
-                )
-            }
             entry<Route.RockWizard> {
                 RockWizardRoute(
                     onClose = back,
                     onOpenHelp = { nav.navigate(Route.RockHelp(canStart = false)) },
-                    onOpenFind = { nav.navigateIn(Tab.FINDS, Route.FindDetail(it)) },
+                    onOpenFind = { nav.navigateIn(Tab.RECORDS, Route.FindDetail(it)) },
                 )
             }
             entry<Route.FindRockMeasurement> { key ->
                 RockWizardRoute(
                     onClose = back,
                     onOpenHelp = { nav.navigate(Route.RockHelp(canStart = false)) },
-                    onOpenFind = { nav.navigateIn(Tab.FINDS, Route.FindDetail(it)) },
+                    onOpenFind = { nav.navigateIn(Tab.RECORDS, Route.FindDetail(it)) },
                     findId = key.findId,
                 )
             }
@@ -456,7 +439,7 @@ private fun appEntryProvider(
                             is OpenTarget.DetectorPreview ->
                                 nav.navigateIn(Tab.SETTINGS, Route.Device)
                             is OpenTarget.Session ->
-                                nav.navigateIn(Tab.FINDS, Route.SessionDetail(target.sessionId))
+                                nav.navigateIn(Tab.RECORDS, Route.SessionDetail(target.sessionId))
                             OpenTarget.Map ->
                                 nav.navigateIn(Tab.MAP, Route.Map)
                             is OpenTarget.Spectrum ->
@@ -464,7 +447,7 @@ private fun appEntryProvider(
                             OpenTarget.SpectrumList ->
                                 nav.navigateIn(Tab.SPECTRUM, Route.SpectrumList)
                             is OpenTarget.Find ->
-                                nav.navigateIn(Tab.FINDS, Route.FindDetail(target.findId))
+                                nav.navigateIn(Tab.RECORDS, Route.FindDetail(target.findId))
                             OpenTarget.Settings ->
                                 nav.navigateIn(Tab.SETTINGS, Route.Settings)
                             OpenTarget.DetectorScreen ->
@@ -480,7 +463,7 @@ private val Tab.label: Int
     get() = when (this) {
         Tab.LIVE -> R.string.ft_tab_live
         Tab.MAP -> R.string.ft_tab_map
-        Tab.FINDS -> R.string.ft_tab_finds
+        Tab.RECORDS -> R.string.ft_tab_records
         Tab.SPECTRUM -> R.string.ft_tab_spectrum
         Tab.SETTINGS -> R.string.ft_tab_settings
     }
@@ -489,7 +472,7 @@ private val Tab.icon: ImageVector
     get() = when (this) {
         Tab.LIVE -> Icons.Outlined.Sensors
         Tab.MAP -> Icons.Outlined.Map
-        Tab.FINDS -> Icons.Outlined.Diamond
+        Tab.RECORDS -> Icons.Outlined.Diamond
         Tab.SPECTRUM -> Icons.Outlined.Equalizer
         Tab.SETTINGS -> Icons.Outlined.Settings
     }
@@ -498,7 +481,7 @@ private val Tab.selectedIcon: ImageVector
     get() = when (this) {
         Tab.LIVE -> Icons.Rounded.Sensors
         Tab.MAP -> Icons.Rounded.Map
-        Tab.FINDS -> Icons.Rounded.Diamond
+        Tab.RECORDS -> Icons.Rounded.Diamond
         Tab.SPECTRUM -> Icons.Rounded.Equalizer
         Tab.SETTINGS -> Icons.Rounded.Settings
     }

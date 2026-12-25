@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.material3.ColorScheme
@@ -20,9 +21,11 @@ import app.fieldtick.wear.WatchNotifications
 fun levelColor(level: AlarmLevel): Color = Color(WatchNotifications.levelArgb(level))
 
 /** Readable text colour on top of a level-coloured background. */
-fun onLevelColor(level: AlarmLevel): Color = when (level) {
-    AlarmLevel.DANGER -> Color.White
-    else -> Color.Black
+fun onLevelColor(level: AlarmLevel): Color {
+    val backgroundLuminance = levelColor(level).luminance()
+    val blackContrast = (backgroundLuminance + 0.05f) / 0.05f
+    val whiteContrast = 1.05f / (backgroundLuminance + 0.05f)
+    return if (blackContrast >= whiteContrast) Color.Black else Color.White
 }
 
 @Composable

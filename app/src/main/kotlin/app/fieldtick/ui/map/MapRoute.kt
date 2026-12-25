@@ -58,14 +58,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import app.fieldtick.importer.IncomingImportUri
-import app.fieldtick.map.ui.AttributionBar
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.MapCompassButton
 import app.fieldtick.map.ui.MapControlMetrics
 import app.fieldtick.map.ui.MapLocateButton
 import app.fieldtick.map.ui.MapZoomGroup
-import app.fieldtick.map.ui.attributionBand
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -531,24 +529,17 @@ internal fun MapContent(
             ),
             Modifier.fillMaxSize(),
         )
-        // Layers, bottom to top: attribution → floating controls → top bar + status → sheets.
+        // Layers, bottom to top: floating controls → top bar + status → sheets.
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             // Landscape phones (even under 700 dp beside a navigation rail) use the side-by-side
             // arrangement too: a full-width bar would leave no height for the control column.
             val wide = maxWidth >= 700.dp || maxWidth > maxHeight
-            val band = attributionBand(glove)
-            // Wide: the sheet stops under the top bar + status chips (≈ 136 dp) and above the credits.
-            val sheetMax = if (wide) (maxHeight - 150.dp - band).coerceAtLeast(160.dp) else maxHeight * 0.6f
+            val sheetBottomPadding = 8.dp
+            // Wide: the sheet stops under the top bar + status chips (≈ 136 dp) and above the bottom inset.
+            val sheetMax = if (wide) (maxHeight - 150.dp - sheetBottomPadding).coerceAtLeast(160.dp) else maxHeight * 0.6f
             val searching = community.enabled && community.search.active
             val sheetOpen = showLayers ||
                 (community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null))
-            // One line of credits, bottom-start; sheets and controls stay above it.
-            AttributionBar(
-                state.baseMap,
-                Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                extra = attributions,
-                gloveMode = glove,
-            )
             // Top: search bar (or a compact actions pill) and one row of status chips under it.
             Column(
                 Modifier
@@ -624,11 +615,11 @@ internal fun MapContent(
             }
             if (wide) {
                 // Sheets on the start side, controls on the end side: they never meet.
-                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = band + 8.dp))
+                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp))
                 Column(
                     Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 4.dp, end = 4.dp, bottom = band)
+                        .padding(start = 4.dp, end = 4.dp, bottom = sheetBottomPadding)
                         .widthIn(max = 448.dp)
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -637,7 +628,7 @@ internal fun MapContent(
                 // The controls ride above the navigate-to card; a sheet (detail, layers, near me…)
                 // takes 60 % of the height, so they step aside while one is open.
                 Column(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = band).fillMaxWidth(),
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = sheetBottomPadding).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

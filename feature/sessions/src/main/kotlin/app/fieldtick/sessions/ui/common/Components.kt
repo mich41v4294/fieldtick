@@ -80,23 +80,58 @@ fun levelIcon(level: AlarmLevel): ImageVector = when (level) {
     AlarmLevel.CONNECTION_LOST -> Icons.Rounded.LinkOff
 }
 
+/** WCAG 2.x contrast ratio between two colours. */
+internal fun contrastRatio(first: Color, second: Color): Float {
+    val firstLuminance = first.luminance()
+    val secondLuminance = second.luminance()
+    val lighter = maxOf(firstLuminance, secondLuminance)
+    val darker = minOf(firstLuminance, secondLuminance)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+/**
+ * Keeps the semantic hue while adjusting it towards black or white until the label meets WCAG AA.
+ * The target is selected from the actual background, so dynamic colour schemes are handled too.
+ */
+internal fun readableColor(base: Color, background: Color, minimumContrast: Float = 4.5f): Color {
+    if (contrastRatio(base, background) >= minimumContrast) return base
+    val target = if (contrastRatio(Color.Black, background) >= contrastRatio(Color.White, background)) {
+        Color.Black
+    } else {
+        Color.White
+    }
+    val steps = 20
+    for (step in 1..steps) {
+        val candidate = lerpColor(base, target, step / steps.toFloat())
+        if (contrastRatio(candidate, background) >= minimumContrast) return candidate
+    }
+    return target
+}
+
+internal fun levelContentOn(level: AlarmLevel, background: Color): Color =
+    readableColor(LevelColors.of(level), background)
+
+internal fun levelContainerOn(level: AlarmLevel, surface: Color, container: Color): Color {
+    val c = LevelColors.of(level)
+    return c.copy(alpha = if (surface.luminance() < 0.4f) 0.30f else 0.14f).compositeOver(container)
+}
+
 /** Level colour adjusted to stay legible as *text/foreground* on the current surface. */
 @Composable
 @ReadOnlyComposable
-fun levelContentColor(level: AlarmLevel): Color {
-    val c = LevelColors.of(level)
-    val darkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.4f
-    return if (darkSurface) lerpColor(c, Color.White, 0.38f) else c
-}
+fun levelContentColor(level: AlarmLevel): Color = levelContentOn(
+    level,
+    MaterialTheme.colorScheme.surface,
+)
 
 /** Soft container tint of the level colour for chips/badges on the current surface. */
 @Composable
 @ReadOnlyComposable
-fun levelContainerColor(level: AlarmLevel): Color {
-    val c = LevelColors.of(level)
-    return c.copy(alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.4f) 0.30f else 0.14f)
-        .compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
-}
+fun levelContainerColor(level: AlarmLevel): Color = levelContainerOn(
+    level,
+    MaterialTheme.colorScheme.surface,
+    MaterialTheme.colorScheme.surfaceContainerLow,
+)
 
 internal fun lerpColor(a: Color, b: Color, t: Float) = Color(
     red = a.red + (b.red - a.red) * t,
@@ -108,11 +143,13 @@ internal fun lerpColor(a: Color, b: Color, t: Float) = Color(
 /** Pill with a level icon and label; colour is never the only cue. */
 @Composable
 fun LevelBadge(level: AlarmLevel, modifier: Modifier = Modifier, text: String = levelLabel(level)) {
-    Surface(shape = CircleShape, color = levelContainerColor(level), modifier = modifier) {
+    val container = levelContainerColor(level)
+    val content = levelContentOn(level, container)
+    Surface(shape = CircleShape, color = container, modifier = modifier) {
         Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(levelIcon(level), null, Modifier.size(14.dp), tint = levelContentColor(level))
+            Icon(levelIcon(level), null, Modifier.size(14.dp), tint = content)
             Spacer(Modifier.size(4.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium, color = levelContentColor(level), maxLines = 1)
+            Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
         }
     }
 }

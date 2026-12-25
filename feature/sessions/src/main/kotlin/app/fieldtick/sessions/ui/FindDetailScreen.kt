@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
@@ -74,6 +75,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -102,6 +105,7 @@ import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.Stat
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
+import app.fieldtick.sessions.ui.common.readableColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlinx.coroutines.launch
@@ -315,6 +319,7 @@ private fun zhavaLabels() = ZhavaMista.Labels(
 @Composable
 private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef) -> Unit, height: Int) {
     val total = f.photos.size
+    val removeButtonSize = LocalMinimumInteractiveComponentSize.current
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(top = 8.dp),
@@ -329,7 +334,7 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
                 )
                 FilledTonalIconButton(
                     onClick = { onRemove(p) },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(removeButtonSize),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                 ) { Icon(Icons.Rounded.Close, stringResource(R.string.st_remove_photo), Modifier.size(18.dp)) }
             }
@@ -388,7 +393,13 @@ private val AddTileWidth = 132.dp
 private fun AddPhotoLabel(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, null, Modifier.size(24.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -539,14 +550,23 @@ private fun MeasureRockButton(onStartRockMeasurement: () -> Unit) {
 
 @Composable
 internal fun RockStateChip(rock: RockUi) {
-    val (text, color) = when {
+    val (text, accent) = when {
         rock.compliant -> "✓ " + stringResource(R.string.st_rock_standard) to app.fieldtick.designsystem.LevelColors.calm
         !rock.backgroundKnown -> stringResource(R.string.st_rock_no_bg) to MaterialTheme.colorScheme.error
         rock.settled -> stringResource(R.string.st_rock_settled) to MaterialTheme.colorScheme.primary
         else -> stringResource(R.string.st_rock_cut_short) to MaterialTheme.colorScheme.secondary
     }
-    Surface(shape = MaterialTheme.shapes.small, color = color.copy(alpha = 0.14f)) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+    val container = accent.copy(
+        alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.4f) 0.30f else 0.14f,
+    ).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
+    val content = readableColor(accent, container)
+    Surface(shape = MaterialTheme.shapes.small, color = container) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = content,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 

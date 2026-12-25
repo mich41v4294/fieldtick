@@ -492,6 +492,10 @@ internal fun MapContent(
                 when (provider) {
                     LidarProvider.CZ -> R.string.ft_map_lidar_attribution_cz
                     LidarProvider.SK -> R.string.ft_map_lidar_attribution_sk
+                    LidarProvider.PL -> R.string.ft_map_lidar_attribution_pl
+                    LidarProvider.DE -> R.string.ft_map_lidar_attribution_de
+                    LidarProvider.AT -> R.string.ft_map_lidar_attribution_at
+                    LidarProvider.HU -> R.string.ft_map_lidar_attribution_hu
                 },
             ),
             url = provider.attribution.url,

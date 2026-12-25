@@ -12,13 +12,17 @@ class LidarLayerTest {
 
     @Test
     fun `source selection is limited to intersecting national coverage`() {
-        val czech = GeoBounds(50.0, 14.0, 50.01, 14.02)
+        val czech = GeoBounds(50.0, 12.5, 50.01, 12.52)
         val slovak = GeoBounds(48.70, 21.20, 48.75, 21.30)
-        val vienna = GeoBounds(48.0, 16.0, 48.1, 16.5)
+        val austrian = GeoBounds(47.8, 14.0, 47.81, 14.02)
+        val outside = GeoBounds(40.0, 0.0, 40.1, 0.1)
 
-        assertThat(LidarSources.forBounds(czech)).containsExactly(LidarProvider.CZ)
+        // National DE/PL boxes intentionally overlap neighbouring countries; selection is by
+        // advertised bounds, not by a claim that only one source can serve a border tile.
+        assertThat(LidarSources.forBounds(czech)).containsExactly(LidarProvider.CZ, LidarProvider.DE)
         assertThat(LidarSources.forBounds(slovak)).containsExactly(LidarProvider.SK)
-        assertThat(LidarSources.forBounds(vienna)).isEmpty()
+        assertThat(LidarSources.forBounds(austrian)).containsExactly(LidarProvider.DE, LidarProvider.AT)
+        assertThat(LidarSources.forBounds(outside)).isEmpty()
         assertThat(LidarSources.forBounds(null)).containsExactlyElementsIn(LidarSources.ALL)
     }
 
@@ -53,6 +57,25 @@ class LidarLayerTest {
     }
 
     @Test
+    fun `surrounding providers use advertised CRS tile order and offline policy`() {
+        val z = 14
+        val plX = GeoMath.lonToTileX(21.0122, z).toInt()
+        val plY = GeoMath.latToTileY(52.2297, z).toInt()
+        val pl = LidarProvider.PL.wmsUrl(z, plX, plY)
+        assertThat(pl).contains("LAYERS=Raster")
+        assertThat(pl).contains("CRS=CRS:84")
+        assertThat(pl).contains("BBOX=21.005859,52.227799,21.027832,52.241256")
+        assertThat(LidarProvider.DE.wmsUrl(z, 8508, 5489)).contains("LAYERS=de_basemapde_web_raster_hillshade")
+        assertThat(LidarProvider.HU.wmsUrl(z, 9058, 5729)).contains("LAYERS=EL.DEM25")
+
+        // basemap.at's WMTS ResourceURL is z/TileRow/TileCol, unlike the virtual z/x/y route.
+        assertThat(LidarProvider.AT.tileUrl(10, 558, 355))
+            .isEqualTo("https://mapsneu.wien.gv.at/basemap/bmapgelaende/grau/google3857/10/355/558.jpeg")
+        assertThat(LidarProvider.PL.tileSourceSpec().offlineAllowed).isFalse()
+        assertThat(LidarProvider.AT.tileSourceSpec().offlineAllowed).isTrue()
+    }
+
+    @Test
     fun `proxy recognizes LIDAR tiles and rejects uncovered areas`() {
         val z = 14
         val x = GeoMath.lonToTileX(14.4, z).toInt()
@@ -82,7 +105,7 @@ class LidarLayerTest {
         controller.onTileResponse(LidarProvider.CZ, 200, "image/png")
         assertThat(controller.state.value.status).isEqualTo(LidarLayerStatus.READY)
 
-        controller.onViewport(viewport(GeoBounds(48.0, 16.0, 48.1, 16.5)))
+        controller.onViewport(viewport(GeoBounds(40.0, 0.0, 40.1, 0.1)))
         assertThat(controller.state.value.status).isEqualTo(LidarLayerStatus.UNAVAILABLE)
         assertThat(controller.state.value.reason).isEqualTo(LidarLayerReason.OUTSIDE_COVERAGE)
         controller.setEnabled(false)

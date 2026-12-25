@@ -2,6 +2,14 @@
 
 package app.fieldtick.settings.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +75,7 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.settings.components.SettingsGroup
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
 import app.fieldtick.settings.components.block
@@ -88,6 +97,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
     var confirm by rememberSaveable { mutableStateOf<DeviceConfirm?>(null) }
     var dialog by remember { mutableStateOf<DeviceDialog?>(null) }
     val id = state.identity
+    val motion = MaterialTheme.motionScheme
 
     SettingsScaffold(
         title = stringResource(R.string.device_title),
@@ -97,9 +107,18 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
     ) {
         if (id == null) {
             block("pair", topPadding = false) { PairCard(state, actions) }
-            if (state.scan.devices.isNotEmpty()) {
-                group("found", header = { stringResource(R.string.device_found_header) }) {
-                    state.scan.devices.forEach { d -> row { FoundRow(it, d, state.scan.connectingAddress, actions) } }
+            block("found", topPadding = false) {
+                AnimatedVisibility(
+                    visible = state.scan.devices.isNotEmpty(),
+                    enter = fadeIn(animationSpec = motion.fastSpatialSpec()) +
+                        expandVertically(animationSpec = motion.fastSpatialSpec()),
+                    exit = fadeOut(animationSpec = motion.fastSpatialSpec()) +
+                        shrinkVertically(animationSpec = motion.fastSpatialSpec()),
+                    label = "found-detectors",
+                ) {
+                    SettingsGroup(header = stringResource(R.string.device_found_header)) {
+                        state.scan.devices.forEach { d -> row { FoundRow(it, d, state.scan.connectingAddress, actions) } }
+                    }
                 }
             }
             if (state.companionSupported) {
@@ -428,6 +447,7 @@ private fun InfoPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 @Composable
 private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
     val cs = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
     val scan = state.scan
     Card(
         shape = MaterialTheme.shapes.extraLarge,
@@ -453,10 +473,19 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
             }
             Spacer(Modifier.size(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                if (scan.scanning) {
-                    FilledTonalButton(onClick = actions::onStopScan) { Text(stringResource(R.string.device_stop_scan)) }
-                } else {
-                    Button(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
+                AnimatedContent(
+                    targetState = scan.scanning,
+                    label = "scan-button",
+                    transitionSpec = {
+                        fadeIn(animationSpec = motion.fastSpatialSpec()) togetherWith
+                            fadeOut(animationSpec = motion.fastSpatialSpec())
+                    },
+                ) { scanning ->
+                    if (scanning) {
+                        FilledTonalButton(onClick = actions::onStopScan) { Text(stringResource(R.string.device_stop_scan)) }
+                    } else {
+                        Button(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
+                    }
                 }
                 TextButton(onClick = actions::onUseSimulator) { Text(stringResource(R.string.device_use_simulator)) }
             }
@@ -467,12 +496,25 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
 @Composable
 private fun FoundRow(shapes: androidx.compose.material3.ListItemShapes, d: FoundDetector, connectingAddress: String?, actions: DeviceActions) {
     val connecting = connectingAddress == d.address
+    val motion = MaterialTheme.motionScheme
     NavRow(
         shapes, d.name, onClick = { actions.onConnect(d.address) },
         summary = d.address + (d.rssiDbm?.let { " · " + stringResource(R.string.device_rssi_value, it) } ?: ""),
         leading = { RowIcon(signalIcon(d.rssiDbm)) },
         enabled = connectingAddress == null,
-        trailing = if (connecting) { { LoadingIndicator(Modifier.size(32.dp)) } } else { { Text(stringResource(R.string.device_connect), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) } },
+        trailing = {
+            Crossfade(
+                targetState = connecting,
+                animationSpec = motion.fastSpatialSpec(),
+                label = "detector-connect-state",
+            ) { connectingNow ->
+                if (connectingNow) {
+                    LoadingIndicator(Modifier.size(32.dp))
+                } else {
+                    Text(stringResource(R.string.device_connect), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        },
         showChevron = false,
     )
 }

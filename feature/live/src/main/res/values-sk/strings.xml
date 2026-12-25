@@ -90,6 +90,7 @@
     <string name="live_record_options">Možnosti nahrávania</string>
     <string name="live_start_session">Spustiť záznam</string>
     <string name="live_stop_session">Zastaviť záznam</string>
+    <string name="live_stop_survey">Zastaviť meranie</string>
     <string name="live_measure_rock">Zmerať kameň</string>
     <string name="live_not_recording">Nenahráva sa</string>
     <string name="live_session_hint">Ukladá sa trasa, dávka a nálezy</string>

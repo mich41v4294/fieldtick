@@ -209,6 +209,19 @@ class FindViewModelsTest : RecordsTestBase() {
         assertThat(vm.state.value.order).isEqualTo(FindOrder.PEAK_DOSE)
     }
 
+    @Test fun leaderboardResolvesSessionOutsideSummaryProjection() = test {
+        val sid = store.addSession(session())
+        val fid = store.addFind(find(sid))
+        val staleProjection = object : RecordsStore by store {
+            override fun observeSessions() = kotlinx.coroutines.flow.flowOf(emptyList<app.fieldtick.data.db.SessionSummary>())
+        }
+        val vm = track(FindsViewModel(staleProjection, files, MemoryRecordsPrefs(), app, dispatchers)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val mapped = vm.state.value.finds.single { it.id == fid }
+        assertThat(mapped.deviceModel).isEqualTo("RC-110")
+        assertThat(mapped.sessionName).isEqualTo("Svornost dump")
+    }
+
     @Test fun rockWithoutBackgroundShowsGrossNotZero() = test {
         val f = store.addFind(find(null))
         // What the engine stores when no background is known.

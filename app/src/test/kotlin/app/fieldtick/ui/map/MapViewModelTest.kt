@@ -104,6 +104,29 @@ class MapViewModelTest {
     }
 
     @Test
+    fun `compass heading is used instead of GPS course`() = runTest(dispatcher) {
+        val headings = MutableStateFlow(90f)
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, headings = headings, elapsedNow = { elapsed })
+        val job = launch { vm.state.collect {} }
+        runCurrent()
+        assertThat(vm.state.value.position!!.headingDeg).isEqualTo(90f)
+
+        headings.value = 270f
+        runCurrent()
+        assertThat(vm.state.value.position!!.headingDeg).isEqualTo(270f)
+        job.cancel()
+    }
+
+    @Test
+    fun `gps course is retained without a compass sensor`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, headings = emptyFlow(), elapsedNow = { elapsed })
+        val job = launch { vm.state.collect {} }
+        runCurrent()
+        assertThat(vm.state.value.position!!.headingDeg).isEqualTo(LiveFixtures.fix.bearingDeg)
+        job.cancel()
+    }
+
+    @Test
     fun `persisted custom layers are exposed without a recording`() = runTest(dispatcher) {
         val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
         val job = launch { vm.state.collect {} }

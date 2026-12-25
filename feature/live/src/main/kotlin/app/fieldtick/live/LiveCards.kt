@@ -356,6 +356,13 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                         leadingIcon = { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null) },
                         onClick = { menu = false; if (recording) actions.onStopRecording() else actions.onStartRecording() },
                     )
+                    if (state.surveying) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.live_stop_survey)) },
+                            leadingIcon = { Icon(Icons.Rounded.Stop, null) },
+                            onClick = { menu = false; actions.onStopSurvey() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.rw_title)) },
                         leadingIcon = { Icon(Icons.Rounded.Verified, null) },

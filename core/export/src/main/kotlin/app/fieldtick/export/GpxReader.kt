@@ -46,13 +46,16 @@ object GpxReader {
         // and a second full-document String just to perform the security check: large OSMAND exports
         // otherwise need several times their on-disk size in heap.
         val secured = XmlSecurity.cappedInputStream(input, maxBytes, "GPX")
+        // Xerces (used by the JVM) buffers a complete comment in scanComment. Filter comments
+        // before StAX sees them so a large prolog comment does not defeat streaming ingestion.
+        val xmlInput = XmlSecurity.commentStrippingInputStream(secured)
         val factory = XMLInputFactory.newFactory()
         runCatching { factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true) }
         runCatching { factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) }
         runCatching { factory.setProperty("http://java.sun.com/xml/stream/properties/support-dtd", false) }
         runCatching { factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false) }
         val reader = try {
-            factory.createXMLStreamReader(secured)
+            factory.createXMLStreamReader(xmlInput)
         } catch (e: XMLStreamException) {
             throw ExportFormatException("GPX is not well-formed: ${e.message}", e)
         }
@@ -64,6 +67,7 @@ object GpxReader {
             throw e
         } finally {
             runCatching { reader.close() }
+            runCatching { xmlInput.close() }
         }
     }
 

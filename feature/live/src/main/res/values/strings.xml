@@ -93,6 +93,7 @@
     <string name="live_record_options">Recording options</string>
     <string name="live_start_session">Start session</string>
     <string name="live_stop_session">Stop session</string>
+    <string name="live_stop_survey">Stop survey</string>
     <string name="live_measure_rock">Measure a rock</string>
     <string name="live_not_recording">Not recording</string>
     <string name="live_session_hint">Track, dose and finds are saved</string>

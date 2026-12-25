@@ -20,9 +20,9 @@ import java.util.Locale
  *    session after a rebuild would overwrite the cached TileJSON and every downloaded region would
  *    render blank offline. Virtual URLs never change; the build is resolved here at request time.
  * 2. **Policy in one place.** Unique User-Agent on every request, coverage checks (tiles outside
- *    CZ/SK orthophoto coverage are answered 404 locally, so offline downloads never hit national
- *    servers for empty tiles), and a strict allow-list of upstream paths.
- * 3. **WMS and XYZ as XYZ.** The Slovak orthophoto is a WMS; national LIDAR can use either WMS or
+ *    national orthophoto and terrain coverage are answered 404 locally, so offline downloads never
+ *    hit national servers for empty tiles), and a strict allow-list of upstream paths.
+ * 3. **WMS and XYZ as XYZ.** National orthophotos and terrain/LIDAR sources can use either WMS or
  *    a direct XYZ raster. The bbox is computed for WMS requests here.
  *
  * Network errors surface as IOException, which makes MapLibre fall back to its cache.

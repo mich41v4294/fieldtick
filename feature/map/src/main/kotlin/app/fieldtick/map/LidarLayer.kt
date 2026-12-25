@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * National airborne-laser-scanning products exposed as WMS or direct XYZ hillshade tiles.
+ * National terrain and airborne-laser-scanning products exposed as WMS or direct XYZ hillshade tiles.
  *
  * The bounding boxes are deliberately used only to prune requests. They are not country polygons:
  * a tile on a border can still be empty, and the proxy reports that as an unavailable tile.
@@ -17,11 +17,15 @@ enum class LidarProvider(
     val minZoom: Int,
     val maxZoom: Int,
     val tileProvider: TileProvider,
-    val wmsEndpoint: String,
-    val wmsLayers: String,
+    val wmsEndpoint: String? = null,
+    val wmsLayers: String = "",
+    /** CRS advertised by the service; CRS:84 uses longitude/latitude bbox order. */
+    val wmsCrs: String = "EPSG:3857",
     /** Direct XYZ template used when the national WMS is unavailable; null means WMS-only. */
     val upstreamTileTemplate: String? = null,
     val attribution: Attribution,
+    /** False when the provider's terms disallow automatic offline harvesting. */
+    val offlineAllowed: Boolean = true,
 ) {
     CZ(
         id = "cz",
@@ -57,6 +61,69 @@ enum class LidarProvider(
             "https://wiki.openstreetmap.org/wiki/WikiProject_Slovakia/Sources#ÚGKK_SR_DMR_5.0",
         ),
     ),
+    PL(
+        id = "pl",
+        // Geoportal's Raster layer EX_GeographicBoundingBox, checked 2026-12-25. This is a
+        // bounding box, not a claim that every border pixel contains a terrain tile.
+        coverage = GeoBounds(48.880529, 13.753705, 54.950005, 24.774761),
+        minZoom = 5,
+        maxZoom = 18,
+        tileProvider = TileProvider.GUGIK_PL,
+        wmsEndpoint = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief",
+        wmsLayers = "Raster",
+        // This service does not advertise EPSG:3857. CRS:84 is longitude/latitude order in WMS 1.3.0.
+        wmsCrs = "CRS:84",
+        attribution = Attribution(
+            "LIDAR terrain © GUGiK / Geoportal.gov.pl",
+            "https://www.geoportal.gov.pl/en/data/digital-elevation-model-dem/",
+        ),
+        // The service AccessConstraints exclude automatic image harvesting.
+        offlineAllowed = false,
+    ),
+    DE(
+        id = "de",
+        // BKG basemap.de capabilities EX_GeographicBoundingBox, checked 2026-12-25.
+        // The rectangle includes border spillover; it is not a populated-coverage claim.
+        coverage = GeoBounds(45.2375427360256, 0.10594674240568917, 56.84787345153813, 20.448891294525627),
+        minZoom = 5,
+        maxZoom = 18,
+        tileProvider = TileProvider.BKG_DE,
+        wmsEndpoint = "https://sgx.geodatenzentrum.de/wms_basemapde_schummerung",
+        wmsLayers = "de_basemapde_web_raster_hillshade",
+        attribution = Attribution(
+            "LIDAR terrain © GeoBasis-DE / BKG, 2021 (CC BY 4.0)",
+            "https://creativecommons.org/licenses/by/4.0/",
+        ),
+    ),
+    AT(
+        id = "at",
+        // basemap.at WMTS bmapgelaende WGS84BoundingBox, checked 2026-12-25.
+        coverage = GeoBounds(46.358770, 8.782379, 49.037872, 17.5),
+        minZoom = 5,
+        maxZoom = 17,
+        tileProvider = TileProvider.BASEMAP_AT,
+        // WMTS ResourceURL is {z}/{TileRow}/{TileCol}; MapLibre supplies x=TileCol, y=TileRow.
+        upstreamTileTemplate = "https://mapsneu.wien.gv.at/basemap/bmapgelaende/grau/google3857/{z}/{y}/{x}.jpeg",
+        attribution = Attribution(
+            "Data source: basemap.at (CC BY 4.0)",
+            "https://basemap.at/",
+        ),
+    ),
+    HU(
+        id = "hu",
+        // Lechner DDM25 INSPIRE capabilities EX_GeographicBoundingBox, checked 2026-12-25.
+        coverage = GeoBounds(45.67055052968132, 16.012113988914162, 48.60925345186255, 22.94866944371534),
+        minZoom = 5,
+        // The source is a 25 m grid; avoid pretending that higher zooms add detail.
+        maxZoom = 14,
+        tileProvider = TileProvider.LECHNER_HU,
+        wmsEndpoint = "https://inspire.lechnerkozpont.hu/geoservices/ddm25/service",
+        wmsLayers = "EL.DEM25",
+        attribution = Attribution(
+            "Terrain © Lechner Knowledge Center (CC BY 4.0)",
+            "https://creativecommons.org/licenses/by/4.0/",
+        ),
+    ),
     ;
 
     val sourceId: String get() = "fieldtick-lidar-$id"
@@ -73,6 +140,7 @@ enum class LidarProvider(
         minZoom = minZoom,
         maxZoom = maxZoom,
         coverage = coverage,
+        offlineAllowed = offlineAllowed,
     )
 
     fun covers(bounds: GeoBounds): Boolean = coverage.intersects(bounds)
@@ -84,20 +152,34 @@ enum class LidarProvider(
         ?.replace("{y}", y.toString())
         ?: wmsUrl(z, x, y)
 
-    /** WMS 1.3.0 GetMap for one XYZ tile, in the Web Mercator CRS supported by the services. */
+    /** WMS 1.3.0 GetMap for one XYZ tile, using the CRS and axis order advertised by the provider. */
     fun wmsUrl(z: Int, x: Int, y: Int): String {
+        val endpoint = requireNotNull(wmsEndpoint) { "LIDAR provider $id uses direct XYZ tiles" }
+        require(wmsLayers.isNotBlank()) { "LIDAR provider $id has no WMS layer" }
         val b = GeoMath.tileBounds(z, x, y)
-        val (minX, minY) = GeoMath.toWebMercator(b.south, b.west)
-        val (maxX, maxY) = GeoMath.toWebMercator(b.north, b.east)
-        fun f(v: Double) = String.format(Locale.ROOT, "%.3f", v)
-        return "$wmsEndpoint?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=$wmsLayers&STYLES=&CRS=EPSG:3857" +
-            "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true"
+        val bbox: List<Double> = if (wmsCrs == "CRS:84") {
+            // WMS 1.3.0 CRS:84 is longitude,latitude (unlike EPSG:4326's latitude,longitude).
+            listOf(b.west, b.south, b.east, b.north)
+        } else {
+            val (minX, minY) = GeoMath.toWebMercator(b.south, b.west)
+            val (maxX, maxY) = GeoMath.toWebMercator(b.north, b.east)
+            listOf(minX, minY, maxX, maxY)
+        }
+        fun f(v: Double) = String.format(Locale.ROOT, if (wmsCrs == "CRS:84") "%.6f" else "%.3f", v)
+        val bboxText = bbox.joinToString(",") { f(it) }
+        return "$endpoint?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=$wmsLayers&STYLES=&CRS=$wmsCrs" +
+            "&BBOX=$bboxText&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true"
     }
 }
 
-/** Source registry. Slovakia is added first so Czechia wins on the shared border, as in Satellite. */
+/**
+ * Source registry, bottom to top. Slovakia is added first so Czechia wins on the shared border,
+ * as in Satellite; later regional providers win only where their advertised boxes overlap.
+ */
 object LidarSources {
-    val ALL: List<LidarProvider> = listOf(LidarProvider.SK, LidarProvider.CZ)
+    val ALL: List<LidarProvider> = listOf(
+        LidarProvider.SK, LidarProvider.CZ, LidarProvider.PL, LidarProvider.DE, LidarProvider.AT, LidarProvider.HU,
+    )
     val attributions: List<Attribution> get() = ALL.map { it.attribution }
 
     /** Null means that the camera has not reported a viewport yet; all providers may then load. */

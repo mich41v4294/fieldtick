@@ -3,6 +3,8 @@ package app.fieldtick.export
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.io.InputStream
+import java.io.SequenceInputStream
+import java.util.Collections
 
 class GpxReaderTest {
     @Test
@@ -100,6 +102,48 @@ class GpxReaderTest {
         val error = runCatching { GpxReader.read(ByteArray(32).inputStream(), maxBytes = 8) }.exceptionOrNull()
         assertThat(error).isInstanceOf(ExportFormatException::class.java)
         assertThat(error?.message).contains("too large")
+    }
+
+    @Test
+    fun largePrologCommentDoesNotNeedCommentSizedHeap() {
+        // This is the constrained-heap probe that previously failed in Xerces scanComment. The
+        // comment is generated rather than allocated, so the test also guards the streaming path.
+        val result = GpxReader.read(largePrologComment(38 * 1024 * 1024))
+        assertThat(result.layer.totalPointCount).isEqualTo(1)
+    }
+
+    @Test
+    fun commentFilterPreservesCdataAndUtf16() {
+        val xml = "<?note <!-- processing instruction -->?><gpx version=\"1.1\" creator=\"test\" " +
+            "xmlns=\"http://www.topografix.com/GPX/1/1\"><metadata><name><![CDATA[<!-- keep this -->]]></name></metadata>" +
+            "<wpt lat=\"49\" lon=\"14\"/></gpx>"
+        val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + xml.toByteArray(Charsets.UTF_16LE)
+        val result = GpxReader.read(utf16.inputStream())
+        assertThat(result.layer.metadata.name).isEqualTo("<!-- keep this -->")
+        assertThat(result.layer.totalPointCount).isEqualTo(1)
+    }
+
+    private fun largePrologComment(commentBytes: Int): InputStream {
+        val comment = object : InputStream() {
+            private var remaining = commentBytes
+            override fun read(): Int {
+                if (remaining == 0) return -1
+                remaining--
+                return 'x'.code
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (remaining == 0) return -1
+                val count = minOf(length, remaining)
+                buffer.fill('x'.code.toByte(), offset, offset + count)
+                remaining -= count
+                return count
+            }
+        }
+        val prefix = "<!--".toByteArray(Charsets.US_ASCII)
+        val suffix = ("--><gpx version=\"1.1\" creator=\"probe\" " +
+            "xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>").toByteArray(Charsets.US_ASCII)
+        return SequenceInputStream(Collections.enumeration(listOf(prefix.inputStream(), comment, suffix.inputStream())))
     }
 
     private fun fixture(name: String): String =

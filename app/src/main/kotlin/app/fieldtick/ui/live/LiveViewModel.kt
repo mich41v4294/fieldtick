@@ -197,6 +197,7 @@ class LiveViewModel(
             commands.stopRecording()
             runCatching { records.onRecordingStopped() }
         },
+        onStopSurvey = commands::stop,
         onStartRockMeasurement = {
             local.update { it.copy(dismissedRock = null) }
             commands.startRockMeasurement()

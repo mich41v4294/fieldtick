@@ -23,6 +23,8 @@ data class LiveActions(
     val onAcknowledgeAlarms: () -> Unit = {},
     val onStartRecording: () -> Unit = {},
     val onStopRecording: () -> Unit = {},
+    /** End the whole survey and disconnect the detector, not just the current recording. */
+    val onStopSurvey: () -> Unit = {},
     val onStartRockMeasurement: () -> Unit = {},
     /** Open the guided standard rock measurement (FieldTick Rock Protocol). */
     val onStartStandardRockMeasurement: () -> Unit = {},

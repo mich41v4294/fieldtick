@@ -259,8 +259,9 @@ private fun ContextCards(state: LiveUiState, actions: LiveActions) {
 
 @Composable
 private fun SessionCardIfUseful(state: LiveUiState, actions: LiveActions) {
-    // Nothing to record without a detector, unless a session is already running.
-    if (state.link.state == LinkState.DISCONNECTED && !state.recording.active) return
+    // Keep the session card available during a survey so Stop survey remains reachable even while
+    // the detector is reconnecting. Without a survey or recording there is nothing to show.
+    if (!state.surveying && state.link.state == LinkState.DISCONNECTED && !state.recording.active) return
     SessionCard(state, actions)
 }
 

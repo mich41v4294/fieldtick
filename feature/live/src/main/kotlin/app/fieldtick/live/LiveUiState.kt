@@ -29,6 +29,8 @@ data class LiveUiState(
     val detector: DetectorUiState = DetectorUiState(),
     val sessionDoseMicroSv: Double? = null,
     val recording: RecordingUiState = RecordingUiState(),
+    /** True while the foreground survey is running, including reconnecting/disconnected periods. */
+    val surveying: Boolean = false,
     /** Non-null while a rock measurement runs or its result waits for Save/Discard (shows the sheet). */
     val rock: RockUiState? = null,
     val audio: AudioUiState = AudioUiState(),

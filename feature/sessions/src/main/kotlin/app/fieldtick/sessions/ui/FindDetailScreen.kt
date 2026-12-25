@@ -442,10 +442,13 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
             }
-            if (f.sessionId != null && !f.sessionName.isNullOrBlank()) {
-                TextButton(onClick = { actions.onOpenSession(f.sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+            f.sessionId?.let { sessionId ->
+                // Keep the link available for imported/legacy rows whose session was deleted or whose
+                // name is blank. The id is a stable fallback; the route still owns navigation.
+                val sessionLabel = f.sessionName?.takeIf { it.isNotBlank() } ?: "#$sessionId"
+                TextButton(onClick = { actions.onOpenSession(sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(
-                        stringResource(R.string.st_session_link) + ": " + f.sessionName,
+                        stringResource(R.string.st_session_link) + ": " + sessionLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

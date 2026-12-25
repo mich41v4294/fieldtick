@@ -105,6 +105,8 @@ class MapViewModel(
     private val pollMs: Long = 2_000,
     /** ≈ 1 Hz clock so staleness (live value, position) is re-judged even when nothing else emits. */
     ticks: Flow<Long> = app.fieldtick.ui.live.LiveViewModel.wallClockTicks(),
+    /** Device heading; empty on devices without a rotation-vector or compass sensor. */
+    headings: Flow<Float> = emptyFlow(),
     private val elapsedNow: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) : ViewModel() {
 
@@ -136,6 +138,10 @@ class MapViewModel(
             else sources.fixes().map<GeoFix, GeoFix?> { it }.onStart { emit(survey.value.gps.lastFix) }
         }
 
+    private val heading: Flow<Float?> = headings
+        .map { value -> value.takeIf { it.isFinite() } }
+        .onStart { emit(null) }
+
     val state: StateFlow<MapUiState> = combine(
         survey,
         sources.settings.distinctUntilChanged(),
@@ -143,9 +149,9 @@ class MapViewModel(
             sources.finds().onStart { emit(emptyList()) },
             sources.customLayers().onStart { emit(emptyList()) },
         ) { finds, custom -> finds to custom },
-        combine(track.onStart { emit(emptyList()) }, position, ticks) { t, p, _ -> t to p },
+        combine(track.onStart { emit(emptyList()) }, position, heading, ticks) { t, p, h, _ -> Triple(t, p, h) },
         focusStore,
-    ) { s, settings, (finds, customLayers), (trackPoints, fix), focus ->
+    ) { s, settings, (finds, customLayers), (trackPoints, fix, heading), focus ->
         val alarm = settings.alarm
         // Quantised so a slowly drifting background estimate doesn't re-colour the whole track every tick.
         val bg = s.background.doseRateMicroSvH?.takeIf { s.background.known }?.let { (it * 1000).roundToInt() / 1000.0 }
@@ -156,7 +162,7 @@ class MapViewModel(
             heatCellMeters = settings.map.heatCellMeters.coerceIn(1, 50),
             finds = finds.mapNotNull { it.find.toMapFind(alarm) },
             customLayers = customLayers,
-            position = fix?.toMapPosition(stale = elapsedNow() - fix.elapsedMs > STALE_FIX_MS),
+            position = fix?.toMapPosition(compassHeadingDeg = heading, stale = elapsedNow() - fix.elapsedMs > STALE_FIX_MS),
             detectorLastKnown = (focus as? MapFocus.Target)?.takeIf { it.isDetector }?.let { DetectorLastKnown(it.lat, it.lon, now) },
             focus = focus,
             colorScale = DoseColorScale(alarm = alarm, backgroundMicroSvH = bg),
@@ -292,6 +298,7 @@ class MapViewModel(
                         override suspend fun deleteFind(id: Long): Boolean = g.dataAsync().finds.delete(id)
                     },
                     focusStore = g.mapFocus,
+                    headings = CompassHeadingSource(app).headings(),
                 )
             }
         }

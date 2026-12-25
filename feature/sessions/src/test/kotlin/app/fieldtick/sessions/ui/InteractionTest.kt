@@ -158,6 +158,17 @@ class InteractionTest {
         assertThat(started).isEqualTo(1)
     }
 
+    @Test fun sessionLinkKeepsStableIdWhenSessionNameIsBlank() {
+        var opened: Long? = null
+        val actions = object : FindDetailActions {
+            override fun onOpenSession(sessionId: Long) { opened = sessionId }
+        }
+        val find = FakeData.findQuarry.copy(sessionId = 42, sessionName = "")
+        rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = find), actions) } }
+        rule.onNodeWithText("From session: #42").performScrollTo().performClick()
+        assertThat(opened).isEqualTo(42L)
+    }
+
     @Test fun quickRockRemainsValidAndOffersGuidedMeasurement() {
         rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = FakeData.findVojna), object : FindDetailActions {}) } }
         rule.onNodeWithText("Measure rock").performScrollTo().assertExists()

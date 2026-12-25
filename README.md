@@ -331,6 +331,7 @@ The RadiaCode protocol implementation builds on [cdump/radiacode](https://github
 Map data and tiles are credited in the app:
 - © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;
 - ČÚZK and GKÚ orthophotos (CC BY 4.0);
-- optional ČÚZK and Freemap Slovakia/ÚGKK SR LIDAR hillshade (CC BY 4.0; see `docs/LIDAR_SOURCES.md`);
+- optional national terrain/LIDAR hillshade from ČÚZK, ÚGKK SR/Freemap, GUGiK, GeoBasis-DE/BKG, basemap.at
+  and Lechner DEM25 (licences and coverage: `docs/LIDAR_SOURCES.md`);
 - optional ČÚZK/GKÚ and global EOX Sentinel-2 satellite imagery, AWS Terrain Tiles and OpenTopoMap
   (sources, licences and offline terms: `docs/MAP_LAYER_SOURCES.md`).

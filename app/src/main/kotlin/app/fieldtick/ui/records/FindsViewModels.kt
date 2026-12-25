@@ -74,13 +74,12 @@ class FindsViewModel(
 ) : RecordsViewModel(appScope, dispatchers), FindsActions {
 
     val state: StateFlow<FindsUiState> = combine(
-        prefs.findOrder.flatMapLatest { order -> store.observeFinds(order.toSort()).map { order to it } },
-        store.observeSessions().map { list -> list.associate { it.session.id to it.session } },
+        prefs.findOrder.flatMapLatest { order -> store.observeFindsWithSessions(order.toSort()).map { order to it } },
         store.settings,
-    ) { (order, finds), sessions, settings ->
+    ) { (order, finds), settings ->
         FindsUiState(
-            finds = finds.map { f ->
-                SessionsMapper.find(RecordsViewModel.withRockScore(f), { n -> photoPath(files, n) }, f.find.sessionId?.let(sessions::get), settings.alarm)
+            finds = finds.map { row ->
+                SessionsMapper.find(RecordsViewModel.withRockScore(row.find), { n -> photoPath(files, n) }, row.session, settings.alarm)
             },
             order = order,
             loading = false,

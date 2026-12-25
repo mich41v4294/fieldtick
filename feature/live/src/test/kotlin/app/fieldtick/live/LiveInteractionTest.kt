@@ -56,6 +56,7 @@ class LiveInteractionTest {
         onCancelBackground = { calls += "bgCancel" },
         onAcknowledgeAlarms = { calls += "ack" },
         onStopRecording = { calls += "stopRec" },
+        onStopSurvey = { calls += "stopSurvey" },
         onLocatorBeep = { calls += "locator" },
         onNavigateToDetector = { calls += "navigate" },
         onConnect = { calls += "connect" },
@@ -136,6 +137,21 @@ class LiveInteractionTest {
     @Test fun cpsHeroDescribesCounts() {
         show(LiveSamples.calm(app.fieldtick.model.DisplayConfig(hero = HeroValue.CPS)))
         compose.onNode(hasContentDescription("19 counts per second", substring = true)).assertExists()
+    }
+
+    @Test fun stopSurveyIsSeparateFromStoppingRecording() {
+        show(LiveSamples.calm().copy(surveying = true))
+        compose.onNodeWithContentDescription("Recording options").performClick()
+        compose.onNodeWithText("Stop survey").performClick()
+        assertThat(calls).containsExactly("stopSurvey")
+    }
+
+    @Test fun stopSurveyRemainsAvailableWhileDetectorIsReconnecting() {
+        show(LiveSamples.calm().copy(
+            surveying = true,
+            link = LinkUiState(state = app.fieldtick.model.LinkState.RECONNECTING),
+        ))
+        compose.onNodeWithContentDescription("Recording options").assertExists()
     }
 
     @Test fun toolbarActionsHaveLabelsAndFire() {

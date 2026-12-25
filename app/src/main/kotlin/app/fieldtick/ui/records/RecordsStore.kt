@@ -15,9 +15,20 @@ import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.SpectrumSummary
 import app.fieldtick.model.AppSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
+
+/** A find together with its current session, including when the session-list projection is stale. */
+data class FindWithSession(
+    val find: FindWithRock,
+    val session: Session?,
+)
 
 /**
  * Everything the records screens read and write, as one narrow port. Production: [FieldTickRecordsStore]
@@ -43,6 +54,25 @@ interface RecordsStore {
 
     // ---- finds ----------------------------------------------------------------------------------
     fun observeFinds(sort: FindSort): Flow<List<FindWithRock>>
+
+    /**
+     * Resolves sessions from their own rows rather than assuming the sessions-list projection contains
+     * every find's session. This keeps imported/legacy finds and detail/leaderboard metadata consistent.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeFindsWithSessions(sort: FindSort): Flow<List<FindWithSession>> =
+        observeFinds(sort).flatMapLatest { finds ->
+            if (finds.isEmpty()) return@flatMapLatest flowOf(emptyList())
+            val sessions: List<Flow<Pair<FindWithRock, Session?>>> = finds.map { item ->
+                val sessionId = item.find.sessionId
+                if (sessionId == null) flowOf(item to null)
+                else observeSession(sessionId).map { session -> item to session }
+            }
+            combine(sessions) { values ->
+                values.map { (find, session) -> FindWithSession(find, session) }
+            }
+        }
+
     fun observeFind(id: Long): Flow<FindWithRock?>
     suspend fun renameFind(id: Long, name: String, note: String)
     suspend fun setFindPrivate(id: Long, isPrivate: Boolean)

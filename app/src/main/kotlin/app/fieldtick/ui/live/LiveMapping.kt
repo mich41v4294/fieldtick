@@ -136,6 +136,7 @@ object LiveMapping {
                 DetectorUiState()
             },
             sessionDoseMicroSv = s.sessionDoseMicroSv.takeIf { running && it.isFinite() },
+            surveying = running,
             recording = RecordingUiState(
                 active = s.recording.active,
                 durationMs = s.recording.startedAtWallMs?.let { (x.nowWallMs - it).coerceAtLeast(0) } ?: 0,

@@ -139,11 +139,16 @@ class LiveInteractionTest {
         compose.onNode(hasContentDescription("19 counts per second", substring = true)).assertExists()
     }
 
+    /** The session card carries a visible Stop survey action while a survey runs, separate from Stop session. */
     @Test fun stopSurveyIsSeparateFromStoppingRecording() {
         show(LiveSamples.calm().copy(surveying = true))
-        compose.onNodeWithContentDescription("Recording options").performClick()
         compose.onNodeWithText("Stop survey").performClick()
         assertThat(calls).containsExactly("stopSurvey")
+    }
+
+    @Test fun stopSurveyButtonOnlyDuringASurvey() {
+        show(LiveSamples.calm())
+        compose.onNodeWithText("Stop survey").assertDoesNotExist()
     }
 
     @Test fun stopSurveyRemainsAvailableWhileDetectorIsReconnecting() {

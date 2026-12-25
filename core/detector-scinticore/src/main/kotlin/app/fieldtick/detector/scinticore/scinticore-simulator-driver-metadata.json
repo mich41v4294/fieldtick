@@ -1,13 +1,13 @@
 {
   "displayName": "ScintiCore simulator",
-  "transports": ["Loopback BLE GATT (simulated placeholder protocol)"],
+  "transports": ["Loopback BLE GATT (simulated WIM protocol)"],
   "status": "experimental",
   "capabilities": [
-    "Placeholder count-rate and status pipeline",
+    "Simulated 1 Hz telemetry, config characteristics, MTU-paced chunked spectra, click stream and graceful power-off",
     "Capability-gated app paths and developer tests"
   ],
-  "limitations": "Simulated placeholder protocol only; no physical ScintiCore hardware or validated vendor protocol.",
-  "attribution": "FieldTick simulator and placeholder protocol",
-  "documentation": "docs/drivers/SCINTICORE_SPEC_TEMPLATE.md",
+  "limitations": "Simulated WIM BLE protocol only (the DPU serial mode has no built-in simulator); not hardware validation.",
+  "attribution": "FieldTick simulator speaking the documented ScintiCore WIM GATT protocol",
+  "documentation": "docs/drivers/SCINTICORE.md",
   "simulator": true
 }

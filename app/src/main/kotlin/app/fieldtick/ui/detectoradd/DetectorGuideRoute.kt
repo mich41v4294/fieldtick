@@ -109,6 +109,7 @@ fun DetectorGuideRoute(
     val actions = remember(vm, gate, linker) {
         object : DetectorGuideActions {
             override fun onSelectDriver(key: String) = vm.selectDriver(key)
+            override fun onSelectManual() = vm.selectManual()
             override fun onManualChange(config: DetectorGuideManualConfig) = vm.updateManual(config)
             override fun onOpenConnectionSetup() = openSetup()
             override fun onConnectManual() {

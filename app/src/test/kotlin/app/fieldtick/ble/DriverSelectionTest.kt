@@ -51,7 +51,7 @@ class DriverSelectionTest {
             all.found(Advertisement("N1", "RC-103-000001", rssi = -40))!!, // name only
             all.found(Advertisement("S1", "RC-110-000002", listOf(RadiacodeGatt.SERVICE), rssi = -80))!!,
             all.found(Advertisement("S2", "RC-110-000003", listOf(RadiacodeGatt.SERVICE), rssi = -50))!!,
-            all.found(Advertisement("P1", "ScintiCore A", listOf(NordicUart.SERVICE), rssi = -30))!!,
+            all.found(Advertisement("P1", "ScintiCore A", listOf(app.fieldtick.detector.scinticore.ScintiCoreWim.SERVICE), rssi = -30))!!,
         )
         val c = ScanController({ flowOf(*found.toTypedArray()) }, backgroundScope)
         c.start()

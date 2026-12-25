@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="guide_title">Přidat detektor</string>
-    <string name="guide_intro">Připojte detektor, sledujte jeho výstupy a popište provedené akce. FieldTick uloží pro vývojáře bezpečnou zprávu s ohledem na soukromí.</string>
+    <string name="guide_title">Přidat podporu detektoru</string>
+    <string name="guide_intro">Nástroj pro vývojáře a podporu. Slouží k přidání podpory pro detektor, který FieldTick zatím nezná: připojte jej, sledujte jeho syrové signály a odešlete vývojáři bezpečnou zprávu s informacemi o zařízení, syrovými událostmi a pakety.</string>
     <string name="guide_step_driver">1. Ovladač</string>
     <string name="guide_step_connection">2. Připojení</string>
     <string name="guide_step_observations">3. Pozorování</string>
     <string name="guide_step_actions">4. Akce</string>
     <string name="guide_step_report">5. Zpráva</string>
-    <string name="guide_driver_help">Vyberte registrovaný protokol nebo ovladač, případně zadejte vlastní konfiguraci. Nastavení připojení nabízí vyhledávání a spárování pro všechny podporované přenosy.</string>
+    <string name="guide_step_current">Aktuální krok</string>
+    <string name="guide_driver_help">Vyberte registrovaný protokol nebo ovladač, nebo na konci seznamu vyberte Nový detektor a nepodporovaný detektor nakonfigurujte od začátku. Nastavení připojení nabízí vyhledávání a spárování pro všechny podporované přenosy.</string>
     <string name="guide_select_driver">Protokol nebo ovladač</string>
     <string name="guide_driver_experimental">Experimentální</string>
     <string name="guide_saved_custom">Uložená vlastní konfigurace</string>
+    <string name="guide_new_detector">Nový detektor — ruční nastavení</string>
+    <string name="guide_new_detector_help">FieldTick tento detektor zatím nepodporuje? Zahajte zcela novou ruční konfiguraci a odešlete vývojáři jeho údaje, syrové signály a syrové pakety.</string>
     <string name="guide_manual_configuration">Ruční / vlastní konfigurace</string>
     <string name="guide_driver_id">ID ovladače</string>
     <string name="guide_display_name">Zobrazovaný název (nepovinný)</string>

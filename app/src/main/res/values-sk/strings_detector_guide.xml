@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="guide_title">Pridať detektor</string>
-    <string name="guide_intro">Pripojte detektor, sledujte jeho výstupy a opíšte vykonané akcie. FieldTick uloží pre vývojára správu s ohľadom na súkromie.</string>
+    <string name="guide_title">Pridať podporu detektora</string>
+    <string name="guide_intro">Nástroj pre vývojára a podporu. Slúži na pridanie podpory pre detektor, ktorý FieldTick zatiaľ nepozná: pripojte ho, sledujte jeho surové signály a pošlite vývojárovi správu s ohľadom na súkromie s informáciami o zariadení, surovými udalosťami a packetmi.</string>
     <string name="guide_step_driver">1. Ovládač</string>
     <string name="guide_step_connection">2. Pripojenie</string>
     <string name="guide_step_observations">3. Pozorovanie</string>
     <string name="guide_step_actions">4. Akcie</string>
     <string name="guide_step_report">5. Správa</string>
-    <string name="guide_driver_help">Vyberte registrovaný protokol alebo ovládač, prípadne zadajte vlastnú konfiguráciu. Nastavenie pripojenia ponúka vyhľadávanie a párovanie pre všetky podporované prenosy.</string>
+    <string name="guide_step_current">Aktuálny krok</string>
+    <string name="guide_driver_help">Vyberte registrovaný protokol alebo ovládač, alebo na konci zoznamu vyberte Nový detektor a nepodporovaný detektor nakonfigurujte od začátku. Nastavenie pripojenia ponúka vyhľadávanie a párovanie pre všetky podporované prenosy.</string>
     <string name="guide_select_driver">Protokol alebo ovládač</string>
     <string name="guide_driver_experimental">Experimentálny</string>
     <string name="guide_saved_custom">Uložená vlastná konfigurácia</string>
+    <string name="guide_new_detector">Nový detektor — ručné nastavenie</string>
+    <string name="guide_new_detector_help">FieldTick tento detektor zatiaľ nepodporuje? Začnite úplne novú ručnú konfiguráciu a pošlite vývojárovi jeho údaje, surové signály a surové pakety.</string>
     <string name="guide_manual_configuration">Ručná / vlastná konfigurácia</string>
     <string name="guide_driver_id">ID ovládača</string>
     <string name="guide_display_name">Zobrazovaný názov (nepovinný)</string>

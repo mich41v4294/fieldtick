@@ -9,7 +9,6 @@ import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.radiacode.RadiacodeDriver
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
-import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
 import app.fieldtick.model.LinkState
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.session.DeviceSession
@@ -33,9 +32,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A count-only push detector (the ScintiCore placeholder simulator: no DOSE_RATE, no SPECTRUM, no device alarms)
- * through the real [DeviceSession] and [SurveyEngine]: dose rate derived and flagged, spectrum paths skipped and
- * refused without touching the link, controls hidden.
+ * A count-only push detector ([CountOnlyTestDriver]: no DOSE_RATE, no SPECTRUM, no device alarms)
+ * through the real [DeviceSession] and [SurveyEngine]: dose rate derived and flagged, spectrum paths
+ * skipped and refused without touching the link, controls hidden.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +48,7 @@ class CapabilityGatingTest {
         }
         val drivers = DriverRegistry(listOf(
             RadiacodeDriver(), ScintiCoreDriver(),
-            SimulatorDriver { SimulatedRadiacode(clockMs = { clock.wallMs() }) }, ScintiCoreSimulatorDriver(),
+            SimulatorDriver { SimulatedRadiacode(clockMs = { clock.wallMs() }) }, CountOnlyTestDriver(),
         ))
         val session = DeviceSession(ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock, drivers = drivers, captureDir = { null })
         val store = FakeStore()
@@ -63,7 +62,7 @@ class CapabilityGatingTest {
         val state get() = engine.state.value
 
         fun start() {
-            engine.startSurvey(Target.DriverSimulator(ScintiCoreSimulatorDriver.ID), userVisible = true)
+            engine.startSurvey(Target.DriverSimulator(CountOnlyTestDriver().id), userVisible = true)
             ts.runCurrent()
         }
 
@@ -80,22 +79,22 @@ class CapabilityGatingTest {
         h.advance(15_000)
         assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
         val d = h.state.device!!
-        assertThat(d.driverId).isEqualTo(ScintiCoreSimulatorDriver.ID)
-        assertThat(d.storageKey).isEqualTo("scinticore-sim:SC-000042")
+        assertThat(d.driverId).isEqualTo(CountOnlyTestDriver().id)
+        assertThat(d.storageKey).isEqualTo("count-only-test:TEST-0001")
         assertThat(d.simulated).isTrue()
         assertThat(d.doseRateDerived).isTrue()
         assertThat(d.has(Capability.DOSE_RATE)).isFalse()
         val r = h.state.reading!!
-        // FakeScintiCore counts ≈ 40 cps; the placeholder profile says 50 cps per µSv/h.
+        // CountOnlyTestDriver pushes 40..42 cps; the test profile says 50 cps per µSv/h.
         assertThat(r.cps).isWithin(15.0).of(40.0)
         assertThat(r.doseRateMicroSvH).isWithin(1e-9).of(r.cps / d.cpsPerMicroSvH)
         assertThat(r.cpsErrPct.isFinite()).isTrue()
         assertThat(h.watch.frames.last().doseRateMicroSvH.isNaN()).isFalse()
         assertThat(h.state.sessionDoseMicroSv).isGreaterThan(0.0)
-        // Backgrounds are keyed by the storage key, never the bare serial (no clash with a RadiaCode "SC-000042").
+        // Backgrounds are keyed by the storage key, never the bare serial (no clash with a RadiaCode "TEST-0001").
         h.engine.captureBackground()
         h.advance(65_000)
-        assertThat(h.store.backgrounds.keys).containsExactly("scinticore-sim:SC-000042")
+        assertThat(h.store.backgrounds.keys).containsExactly("count-only-test:TEST-0001")
     }
 
     @Test
@@ -126,8 +125,8 @@ class CapabilityGatingTest {
         h.advance(400_000)
         if (h.store.rocks.isEmpty()) { h.engine.finishRockMeasurement(); h.advance(5_000) }
         val rock = h.store.rocks.single()
-        assertThat(rock.deviceKey).isEqualTo("scinticore-sim:SC-000042")
-        assertThat(rock.deviceDriver).isEqualTo(ScintiCoreSimulatorDriver.ID)
+        assertThat(rock.deviceKey).isEqualTo("count-only-test:TEST-0001")
+        assertThat(rock.deviceDriver).isEqualTo(CountOnlyTestDriver().id)
         assertThat(h.store.spectra).isEmpty()
         assertThat(RockFlag.fromMask(rock.protocolFlags)).doesNotContain(RockFlag.SPECTRUM_MISSING)
         assertThat(h.state.rock.spectrumPending).isFalse()

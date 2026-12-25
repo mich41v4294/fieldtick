@@ -238,6 +238,15 @@ class LiveViewModelTest {
     }
 
     @Test
+    fun `stop survey ends the survey through the engine`() = runTest(dispatcher) {
+        val vm = vm()
+        val a = vm.actions({}, {}, {})
+        a.onStopSurvey()
+        advanceUntilIdle()
+        assertThat(commands.calls).contains("stop")
+    }
+
+    @Test
     fun `actions reach the engine and settings`() = runTest(dispatcher) {
         val vm = vm()
         val a = vm.actions(onConnect = { commands.calls += "connect" }, onOpenDevice = {}, onNavigateToDetector = {})

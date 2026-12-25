@@ -1,12 +1,14 @@
 {
   "displayName": "ScintiCore",
-  "transports": ["Bluetooth LE (placeholder Nordic UART GATT)"],
+  "transports": ["Bluetooth LE (BLE GATT, WIM)", "USB serial (DPU UART, without the WIM)"],
   "status": "experimental",
   "capabilities": [
-    "Placeholder live count rate and interval counts",
-    "Battery, temperature, locator beep, time sync, diagnostics and firmware information"
+    "Live count rate, device dose rate and exact one-second counts",
+    "Battery and temperature; 4096-channel spectra, chunked transfer and spectrum reset",
+    "Sound/vibration control (mode-dependent), settings backup, confirmed energy-calibration restore",
+    "BLE click stream, graceful power-off (WIM), diagnostics and firmware information"
   ],
-  "limitations": "Placeholder Nordic UART UUIDs and invented protocol; the real vendor specification, hardware validation, spectrum and device dose rate are still missing.",
-  "attribution": "FieldTick placeholder implementation; no vendor code or firmware",
-  "documentation": "docs/drivers/SCINTICORE_SPEC_TEMPLATE.md"
+  "limitations": "Experimental: implemented from the upstream ScintiCore_V1 spec but not yet validated on physical hardware. Firmware version/serial are not reported by either link and firmware updates are USB-only (not implemented in-app); the DPU's USB-C port serves an ASCII debug CLI, so the binary serial protocol needs a UART adapter; generic serial adapters are never auto-claimed; $SBR baud switching and $SED raw EEPROM writes are deliberately not exposed.",
+  "attribution": "FieldTick Kotlin code (Apache-2.0); protocol facts from OK1GAL/ScintiCore_V1 documentation and firmware (see repository LICENSE)",
+  "documentation": "docs/drivers/SCINTICORE.md"
 }

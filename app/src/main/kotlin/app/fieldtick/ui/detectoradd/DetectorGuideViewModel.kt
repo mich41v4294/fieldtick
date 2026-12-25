@@ -232,7 +232,20 @@ class DetectorGuideViewModel(
                     configId = choice.configId,
                     configJson = choice.configJson ?: "{}",
                 ),
+                manualSelected = false,
                 manualError = null,
+            )
+        }
+    }
+
+    /** Back to a full manual selection for a brand-new detector the app does not know yet. */
+    fun selectManual() {
+        _state.update {
+            it.copy(
+                manual = DetectorGuideManualConfig(),
+                manualSelected = true,
+                manualError = null,
+                error = null,
             )
         }
     }
@@ -458,6 +471,7 @@ class DetectorGuideViewModel(
         _state.update { current ->
             current.copy(
                 step = DetectorGuideStep.DRIVER,
+                manualSelected = false,
                 latestReading = null,
                 readings = emptyList(),
                 observations = emptyList(),

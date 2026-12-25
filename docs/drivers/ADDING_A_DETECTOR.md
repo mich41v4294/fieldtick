@@ -19,7 +19,7 @@ FieldTick talks to detectors through a vendor-neutral driver layer, `:core:detec
 :core:detector-lan        TcpTransport, HttpPollTransport, generic JSON and uRADMonitor drivers (LAN_TRANSPORTS.md)
 :core:detector-opengamma  OpenGammaDriver: USB CDC text protocol and spectra
 :core:detector-shproto    ShprotoDriver: Atom Spectra / Atom-Nano / GS-MAX binary USB protocol
-:core:detector-scinticore ScintiCoreDriver skeleton (push/notification style, Nordic UART placeholder)
+:core:detector-scinticore ScintiCoreDriver: WIM BLE GATT + DPU binary UART, 4096-channel spectra   (SCINTICORE.md)
 :core:audiopulse-android  AudioInputDriver (self-sourcing PCM through LinkProfile.AudioInput; see AUDIO_INPUT.md)
 ```
 
@@ -82,7 +82,7 @@ Fill in [`SCINTICORE_SPEC_TEMPLATE.md`](SCINTICORE_SPEC_TEMPLATE.md), or a copy 
    - Implement `ReadDiagnostics` with `DiagnosticSection`s, using the shared `DiagnosticKeys` where they fit so the UI can translate the labels. Add `ReadFirmwareInfo`, and `ReadRegisters` / `ReadConfigurationText` if the device has them.
    - Mark serials `sensitive = true`.
    - `ReadSettingsSnapshot` should capture anything a firmware update or reset could change.
-7. **Simulator.** Write a `SimulatedPeripheral` that speaks the real protocol (see `FakeScintiCore`).
+7. **Simulator.** Write a `SimulatedPeripheral` that speaks the real protocol (see `ScintiCoreWimSimulator`).
    - Put it behind `LoopbackGattTransport(profile, fake, mtu = 23)`. The loopback enforces write chunk sizes and notification sizes of at most MTU − 3, so a small MTU makes sure your framing copes with split frames.
    - Push devices: start a ticker in the `scope` you are given; it runs on virtual time in tests.
 

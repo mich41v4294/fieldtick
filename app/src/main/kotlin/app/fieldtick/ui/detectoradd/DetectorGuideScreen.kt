@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.detectoradd
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -46,6 +50,7 @@ import java.util.Locale
 /** Side effects requested by the guided screen. */
 interface DetectorGuideActions {
     fun onSelectDriver(key: String) {}
+    fun onSelectManual() {}
     fun onManualChange(config: DetectorGuideManualConfig) {}
     fun onOpenConnectionSetup() {}
     fun onConnectManual() {}
@@ -82,11 +87,15 @@ fun DetectorGuideScreen(
         )
         Text(stringResource(R.string.guide_intro), style = MaterialTheme.typography.bodyLarge)
         StepIndicator(state.step)
-        state.manualError?.let { error ->
-            Text("${stringResource(R.string.guide_manual_error)}: $error", color = MaterialTheme.colorScheme.error)
-        }
-        state.error?.let { error -> Text(error, color = MaterialTheme.colorScheme.error) }
         state.notice?.let { notice -> Text(notice, color = MaterialTheme.colorScheme.primary) }
+        if (state.step != DetectorGuideStep.DRIVER) {
+            // On the driver page the errors belong directly above the manual configuration tile,
+            // not at the top of the screen where they are easy to miss next to the Connect button.
+            state.manualError?.let { error ->
+                Text("${stringResource(R.string.guide_manual_error)}: $error", color = MaterialTheme.colorScheme.error)
+            }
+            state.error?.let { error -> Text(error, color = MaterialTheme.colorScheme.error) }
+        }
 
         when (state.step) {
             DetectorGuideStep.DRIVER -> DriverPage(state, actions)
@@ -107,14 +116,32 @@ private fun StepIndicator(current: DetectorGuideStep) {
         DetectorGuideStep.ACTIONS to R.string.guide_step_actions,
         DetectorGuideStep.REPORT to R.string.guide_step_report,
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val currentLabel = stringResource(R.string.guide_step_current)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         steps.forEach { (step, label) ->
-            Text(
-                stringResource(label),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (step == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { testTag = "guide_step_${step.name.lowercase()}" },
-            )
+            // A filled pill for the active stage and an outlined pill for the others: the difference
+            // is a shape/fill contrast, not just a text tint, and TalkBack hears which stage is current.
+            val active = step == current
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    testTag = "guide_step_${step.name.lowercase()}"
+                    if (active) stateDescription = currentLabel
+                },
+            ) {
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }
@@ -148,6 +175,34 @@ private fun DriverPage(state: DetectorGuideUiState, actions: DetectorGuideAction
                 }
             }
         }
+    }
+
+    // Last entry of the picking list: a way back to a full manual selection for a brand-new
+    // detector, even after one of the options above was clicked.
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { actions.onSelectManual() }
+            .semantics { testTag = "guide_driver_manual" },
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = state.manualSelected, onClick = { actions.onSelectManual() })
+            Column(Modifier.padding(start = 8.dp)) {
+                Text(stringResource(R.string.guide_new_detector), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.guide_new_detector_help), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
+    // Directly above the Manual / custom configuration tile the Connect button lives in.
+    val manualError = state.manualError?.let { "${stringResource(R.string.guide_manual_error)}: $it" }
+    val pageError = manualError ?: state.error
+    if (pageError != null) {
+        Text(
+            pageError,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { testTag = "guide_manual_error" },
+        )
     }
 
     GuideCard {

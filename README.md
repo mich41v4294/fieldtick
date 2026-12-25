@@ -205,21 +205,21 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Limitations:** Read-only BLE; dose rate is derived and labelled estimated, void counts are skipped, current bGeigieCast firmware disables BLE, and hardware testing is pending.
 - **Attribution:** OpenRadiation (Apache-2.0) and Safecast protocol facts (no licence file). See [NOTICE](NOTICE).
 
-### [ScintiCore](docs/drivers/SCINTICORE_SPEC_TEMPLATE.md)
+### [ScintiCore](docs/drivers/SCINTICORE.md)
 
-- **Transport:** Bluetooth LE (placeholder Nordic UART GATT)
+- **Transport:** Bluetooth LE (BLE GATT, WIM), USB serial (DPU UART, without the WIM)
 - **Status:** Experimental
-- **Implemented:** Placeholder live count rate and interval counts; Battery, temperature, locator beep, time sync, diagnostics and firmware information
-- **Limitations:** Placeholder Nordic UART UUIDs and invented protocol; the real vendor specification, hardware validation, spectrum and device dose rate are still missing.
-- **Attribution:** FieldTick placeholder implementation; no vendor code or firmware. See [NOTICE](NOTICE).
+- **Implemented:** Live count rate, device dose rate and exact one-second counts; Battery and temperature; 4096-channel spectra, chunked transfer and spectrum reset; Sound/vibration control (mode-dependent), settings backup, confirmed energy-calibration restore; BLE click stream, graceful power-off (WIM), diagnostics and firmware information
+- **Limitations:** Experimental: implemented from the upstream ScintiCore_V1 spec but not yet validated on physical hardware. Firmware version/serial are not reported by either link and firmware updates are USB-only (not implemented in-app); the DPU's USB-C port serves an ASCII debug CLI, so the binary serial protocol needs a UART adapter; generic serial adapters are never auto-claimed; $SBR baud switching and $SED raw EEPROM writes are deliberately not exposed.
+- **Attribution:** FieldTick Kotlin code (Apache-2.0); protocol facts from OK1GAL/ScintiCore_V1 documentation and firmware (see repository LICENSE). See [NOTICE](NOTICE).
 
-### [ScintiCore simulator](docs/drivers/SCINTICORE_SPEC_TEMPLATE.md)
+### [ScintiCore simulator](docs/drivers/SCINTICORE.md)
 
-- **Transport:** Loopback BLE GATT (simulated placeholder protocol)
+- **Transport:** Loopback BLE GATT (simulated WIM protocol)
 - **Status:** Experimental (simulator)
-- **Implemented:** Placeholder count-rate and status pipeline; Capability-gated app paths and developer tests
-- **Limitations:** Simulated placeholder protocol only; no physical ScintiCore hardware or validated vendor protocol.
-- **Attribution:** FieldTick simulator and placeholder protocol. See [NOTICE](NOTICE).
+- **Implemented:** Simulated 1 Hz telemetry, config characteristics, MTU-paced chunked spectra, click stream and graceful power-off; Capability-gated app paths and developer tests
+- **Limitations:** Simulated WIM BLE protocol only (the DPU serial mode has no built-in simulator); not hardware validation.
+- **Attribution:** FieldTick simulator speaking the documented ScintiCore WIM GATT protocol. See [NOTICE](NOTICE).
 
 ### [Text-line Geiger](docs/drivers/USB_TRANSPORTS.md)
 

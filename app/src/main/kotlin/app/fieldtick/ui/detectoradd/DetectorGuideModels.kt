@@ -112,6 +112,8 @@ data class DetectorGuideUiState(
     val step: DetectorGuideStep = DetectorGuideStep.DRIVER,
     val drivers: List<DetectorGuideDriverChoice> = emptyList(),
     val manual: DetectorGuideManualConfig = DetectorGuideManualConfig(),
+    /** True while the picker's "New detector" option drives a brand-new manual selection. */
+    val manualSelected: Boolean = false,
     val link: LinkState = LinkState.DISCONNECTED,
     val target: Target? = null,
     val identity: DetectorIdentity? = null,

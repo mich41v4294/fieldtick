@@ -310,6 +310,19 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
             }
             RecordSplitButton(state, actions)
         }
+        // Ending the whole survey (distinct from stopping the recording) stays one tap away while
+        // a survey runs — the same action as Settings › Sound & speech › Stop survey.
+        if (state.surveying) {
+            Row(
+                Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                OutlinedButton(onClick = actions.onStopSurvey, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.Stop, null, Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(R.string.live_stop_survey), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
     }
 }
 
@@ -356,13 +369,6 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                         leadingIcon = { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null) },
                         onClick = { menu = false; if (recording) actions.onStopRecording() else actions.onStartRecording() },
                     )
-                    if (state.surveying) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.live_stop_survey)) },
-                            leadingIcon = { Icon(Icons.Rounded.Stop, null) },
-                            onClick = { menu = false; actions.onStopSurvey() },
-                        )
-                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.rw_title)) },
                         leadingIcon = { Icon(Icons.Rounded.Verified, null) },

@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="guide_title">Add a detector</string>
-    <string name="guide_intro">Connect a detector, watch what it produces, and describe the actions you perform. FieldTick saves a privacy-safe report for the developer.</string>
+    <string name="guide_title">Add detector support</string>
+    <string name="guide_intro">Development and support tool. Use it to add support for a detector FieldTick does not know yet: connect it, watch its raw signals, and send the developer a privacy-safe report with device information, raw events and packets.</string>
     <string name="guide_step_driver">1. Driver</string>
     <string name="guide_step_connection">2. Connect</string>
     <string name="guide_step_observations">3. Observe</string>
     <string name="guide_step_actions">4. Actions</string>
     <string name="guide_step_report">5. Report</string>
-    <string name="guide_driver_help">Choose a registered protocol/driver, or enter a manual/custom configuration. The connection setup also offers discovery and pairing for every supported transport.</string>
+    <string name="guide_step_current">Current step</string>
+    <string name="guide_driver_help">Choose a registered protocol/driver, or pick New detector at the end of the list to configure an unsupported detector from scratch. The connection setup also offers discovery and pairing for every supported transport.</string>
     <string name="guide_select_driver">Protocol or driver</string>
     <string name="guide_driver_experimental">Experimental</string>
     <string name="guide_saved_custom">Saved custom configuration</string>
+    <string name="guide_new_detector">New detector — manual setup</string>
+    <string name="guide_new_detector_help">FieldTick does not support this detector yet? Start a brand-new manual configuration and send the developer its details, raw signals and raw packets.</string>
     <string name="guide_manual_configuration">Manual / custom configuration</string>
     <string name="guide_driver_id">Driver id</string>
     <string name="guide_display_name">Display name (optional)</string>

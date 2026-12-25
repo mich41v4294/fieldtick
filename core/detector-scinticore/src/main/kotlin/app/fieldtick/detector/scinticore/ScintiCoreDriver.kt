@@ -1,250 +1,154 @@
 package app.fieldtick.detector.scinticore
 
-import app.fieldtick.detector.AdvertisementMatcher
-import app.fieldtick.detector.BaseDetectorConnection
-import app.fieldtick.detector.Capabilities
-import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
-import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorDriver
-import app.fieldtick.detector.DetectorEvent
-import app.fieldtick.detector.DetectorIdentity
-import app.fieldtick.detector.DetectorLinkLostException
-import app.fieldtick.detector.DetectorProfile
-import app.fieldtick.detector.DetectorProtocolException
-import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.DeviceSettingsSnapshot
-import app.fieldtick.detector.DiagnosticEntry
-import app.fieldtick.detector.DiagnosticKeys
-import app.fieldtick.detector.DiagnosticSection
-import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DriverEnvironment
-import app.fieldtick.detector.FirmwareComponent
-import app.fieldtick.detector.FirmwareInfo
-import app.fieldtick.detector.FirmwareUpdatePath
-import app.fieldtick.detector.HandshakeResult
-import app.fieldtick.detector.LoopbackGattTransport
-import app.fieldtick.detector.SimulatedDetectorDriver
-import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.detector.AdvertisementMatcher
 import app.fieldtick.detector.LinkProfile
-import app.fieldtick.detector.NordicUart
-import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
-import app.fieldtick.detector.framing.FramerOutput
+import app.fieldtick.detector.LoopbackGattTransport
+import app.fieldtick.detector.Parity
+import app.fieldtick.detector.SimulatedDetectorDriver
+import app.fieldtick.detector.UsbId
+import app.fieldtick.detector.UsbMatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
-import java.time.ZoneOffset
 
-/*
- * ScintiCore driver SKELETON. Everything marked TODO(spec) is a placeholder until the
- * ScintiCore BLE spec arrives (docs/drivers/SCINTICORE_SPEC_TEMPLATE.md). The placeholder protocol
- * in ScintiCoreProtocol.kt is invented so the whole pipeline (GATT profile → framing → events →
- * commands → conformance kit) is exercised end to end; replace it, keep the structure.
+/**
+ * Shared driver-level facts of the ScintiCore V1 (OK1GAL) family.
+ *
+ * Neither link (WIM BLE nor DPU UART) reports a firmware version, a serial number or an in-app
+ * firmware update path, so identity falls back to the transport's own address and the update path
+ * stays [app.fieldtick.detector.FirmwareUpdatePath.Unknown] with an explanatory note. Updates are
+ * done over USB with vendor tooling (RP2040 BOOTSEL/UF2 for the DPU, Espressif tools for the WIM);
+ * FieldTick deliberately does not implement them (see docs/drivers/SCINTICORE.md).
  */
+object ScintiCoreCommon {
+    const val MODEL = "ScintiCore V1"
+    const val VENDOR = "ScintiCore"
 
-class ScintiCoreDriver : DetectorDriver {
-    override val id = ID
-    override val displayName = "ScintiCore"
-    override val vendor = "ScintiCore" // TODO(spec): vendor / maker name to show
+    /** No link reports a firmware version; identity shows this instead of inventing one. */
+    const val FIRMWARE_UNREPORTED = "unreported"
 
-    // TODO(spec): real service + characteristic UUIDs, write type, notify vs indicate, preferred MTU,
-    //  bonding requirement. Nordic UART is a placeholder (common for ESP32/nRF hobby devices).
-    private val bleProfile = NordicUart.profile(name = "ScintiCore (placeholder NUS)", preferredMtu = 185)
-    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(bleProfile))
+    /**
+     * Placeholder Cs-137 sensitivity (cps per µSv/h) used only for the app's derived-dose fallback
+     * and σ statistics. The device computes its own µSv/h from the coefficients in the SiPM carrier
+     * EEPROM (not readable over either link), so this number is never claimed as the unit's
+     * calibration. Same value the simulator uses, so simulations stay self-consistent.
+     */
+    const val CPS_PER_MICRO_SV_H = 30.0
 
-    // TODO(spec): advertised name pattern / service UUID / manufacturer id (+ payload predicate).
-    override val matcher = AdvertisementMatcher(
-        genericServiceUuids = setOf(NordicUart.SERVICE), // NUS alone must never claim a device
-        namePrefixes = listOf("ScintiCore"),
-    )
+    const val NOMINAL_INTERVAL_MS = 1_000L
+    const val REPLY_TIMEOUT_MS = 2_000L
+    const val READ_TIMEOUT_MS = 3_000L
 
-    /** Placeholder protocol: offered in scans only in developer mode until the spec is implemented. */
-    override val experimental = true
+    /** A full 4096-channel transfer: ≈0.5 s at MTU 512, ≈15 s at the 23-byte MTU floor. */
+    const val SPECTRUM_TIMEOUT_MS = 30_000L
 
-    override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
-        ScintiCoreConnection(transport, env, ::storageKey)
-
-    companion object { const val ID = "scinticore" }
+    /** Shown in firmware information / diagnostics instead of an update path. */
+    const val UPDATE_PATH_NOTE =
+        "No firmware update over BLE or the DPU UART: the DPU (RP2040) is flashed over its USB-C port " +
+            "(BOOTSEL/UF2) and the WIM (ESP32-C6) with Espressif flashing tools over USB — see the " +
+            "ScintiCore_V1 repository. FieldTick does not implement an in-app update for this device."
 }
 
 /**
- * Developer-mode simulator of the ScintiCore placeholder protocol ([FakeScintiCore] behind a loopback):
- * a push device without dose rate and without spectra, to exercise the capability-gated app paths
- * (derived dose rate, no spectrum tab, rock wizard without spectrum steps). Its data are flagged
- * simulated and keyed `scinticore-sim:<serial>`, never mixed with a real unit's.
+ * ScintiCore V1 dosimeter/gamma spectrometer (OK1GAL), in both supported modes:
+ *
+ * 1. **WIM BLE** — the Wireless Interface Module (ESP32-C6) over the real vendor GATT service
+ *    `555a0001-…`: 1 Hz telemetry pushes, hardware stats, detector/UI config, spectrum
+ *    request/chunked transfers, clear, click stream, graceful power-off.
+ * 2. **DPU serial** — the Digital Processing Unit (RP2040) directly, without the WIM, over its
+ *    3.3 V TTL UART0 (FPC2 or the RS-485 interface board) through any USB-serial adapter:
+ *    polling `$RCS`/`$RDS`/`$RDT`, 32 × 128-channel `$RHB` histogram blocks, `$SCH` clear,
+ *    buzzer/vibrator/click/peripheral and energy-calibration configuration.
+ *
+ * The DPU's own USB-C port is a *separate* ASCII debug/calibration CLI (not this protocol), so the
+ * USB serial profile lists generic adapter chips — all of them ambiguous shared IDs, hence
+ * [usbMatcher] is [UsbMatcher.NONE] and the user picks the device explicitly (never auto-claimed).
+ *
+ * Experimental until validated on physical hardware: the protocol is implemented from the upstream
+ * spec and firmware and is covered by simulator tests, but no ScintiCore unit has been tested yet.
+ */
+class ScintiCoreDriver : DetectorDriver {
+    override val id = ID
+    override val displayName = "ScintiCore"
+    override val vendor = ScintiCoreCommon.VENDOR
+
+    override val links: List<LinkProfile> = listOf(
+        LinkProfile.BleGatt(ScintiCoreWim.profile()),
+        DPU_SERIAL_PROFILE,
+    )
+
+    /** Name "ScintiCore" (+ service UUID when present); the advertisement carries no UUID itself. */
+    override val matcher = ScintiCoreWim.matcher
+
+    /** Generic USB-serial adapters are shared chips — never auto-claim; explicit user choice only. */
+    override val usbMatcher: UsbMatcher = UsbMatcher.NONE
+
+    override val experimental: Boolean = true
+
+    override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = when (transport.link) {
+        is LinkProfile.BleGatt -> ScintiCoreBleConnection(transport, env, ::storageKey)
+        is LinkProfile.UsbSerial -> ScintiCoreSerialConnection(transport, env, ::storageKey)
+        else -> throw IllegalArgumentException("ScintiCore supports BLE (WIM) and USB serial (DPU UART), got ${transport.link.name}")
+    }
+
+    companion object {
+        const val ID = "scinticore"
+
+        /**
+         * DPU UART0 via a USB-serial adapter, 115200 8N1 (the boot default; `$SBR` can change it,
+         * which FieldTick does not do — a baud switch would desynchronise the open transport).
+         * The listed IDs are deliberately the *ambiguous* generic chips; none is auto-claimed.
+         * The DPU's own USB-C (RP2040 CDC `2E8A:000A`) is intentionally absent: that port serves the
+         * ASCII debug CLI, not the binary protocol.
+         */
+        val DPU_SERIAL_PROFILE = LinkProfile.UsbSerial(
+            name = "ScintiCore DPU UART (USB serial adapter)",
+            ids = listOf(
+                UsbId(0x1A86, 0x7523, UsbId.CLASS_VENDOR), // QinHeng CH340
+                UsbId(0x1A86, 0x55D4, UsbId.CLASS_VENDOR), // QinHeng CH9102
+                UsbId(0x10C4, 0xEA60, UsbId.CLASS_VENDOR), // Silicon Labs CP210x
+                UsbId(0x0403, 0x6001, UsbId.CLASS_VENDOR), // FTDI FT232R
+                UsbId(0x0403, 0x6015, UsbId.CLASS_VENDOR), // FTDI FT230X
+                UsbId(0x067B, 0x2303, UsbId.CLASS_VENDOR), // Prolific PL2303
+            ),
+            baud = ScintiCoreProtocol.DEFAULT_BAUD,
+            dataBits = 8,
+            parity = Parity.NONE,
+            stopBits = 1,
+            openDelayMs = 150,
+            flushOnOpen = true,
+        )
+    }
+}
+
+/**
+ * Developer-mode simulator of the ScintiCore WIM BLE protocol ([ScintiCoreWimSimulator] behind a
+ * loopback at MTU 512): 1 Hz telemetry, readable/writable config characteristics, MTU-aware chunked
+ * spectrum transfers with the firmware's 15 ms pacing, click stream and graceful power-off. Its
+ * identity is keyed `scinticore-sim:SC-000042` and flagged simulated, never mixed with a real unit.
  */
 class ScintiCoreSimulatorDriver : SimulatedDetectorDriver {
     override val id = ID
     override val displayName = "ScintiCore simulator"
     override val vendor = "FieldTick"
-    override val links: List<LinkProfile> = ScintiCoreDriver().links
+    override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(ScintiCoreWim.profile()))
     override val matcher = AdvertisementMatcher.NONE
     override val experimental = true
 
     override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport =
-        LoopbackGattTransport((links.first() as LinkProfile.BleGatt).gatt, FakeScintiCore(scope), mtu = 185)
+        LoopbackGattTransport(
+            (links.first() as LinkProfile.BleGatt).gatt,
+            ScintiCoreWimSimulator(scope),
+            mtu = 512,
+            peerAddress = "SC-000042",
+        )
 
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
-        ScintiCoreConnection(transport, env, ::storageKey, driverId = ID, simulated = true)
+        ScintiCoreBleConnection(transport, env, ::storageKey, driverId = ID, simulated = true)
 
-    companion object { const val ID = "scinticore-sim" }
-}
-
-class ScintiCoreConnection(
-    private val transport: DetectorTransport,
-    env: DriverEnvironment,
-    private val storageKey: (String) -> String,
-    driverId: String = ScintiCoreDriver.ID,
-    private val simulated: Boolean = false,
-) : BaseDetectorConnection(driverId, env) {
-
-    private val framer = ScintiCoreProtocol.newFramer()
-    private val replies = Channel<ScintiCoreProtocol.Frame>(Channel.UNLIMITED)
-    private val data = Channel<Any>(Channel.UNLIMITED)
-    private val commandLock = Mutex()
-    private val stamper = ReadingStamper(ScintiCoreProtocol.NOMINAL_INTERVAL_MS)
-    private var info: ScintiCoreProtocol.Info? = null
-    @Volatile private var discarded = 0
-
-    init {
-        transport.setInboundHandler { p ->
-            // TODO(spec): if the device uses several inbound characteristics, route by p.characteristic.
-            for (out in framer.feed(p.bytes)) when (out) {
-                is FramerOutput.Frame -> {
-                    val f = ScintiCoreProtocol.decode(out.bytes)
-                    when {
-                        f == null -> data.trySend(Discard("undecodable frame"))
-                        f.type in ScintiCoreProtocol.REPLY_TYPES -> replies.trySend(f)
-                        else -> data.trySend(f)
-                    }
-                }
-                is FramerOutput.Discarded -> { discarded += out.bytes.size; data.trySend(Discard(out.reason)) }
-            }
-        }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
-    }
-
-    private class Discard(val reason: String)
-
-    override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        replies.close(e)
-        data.close(e)
-    }
-
-    override suspend fun onClose() {
-        replies.close()
-        data.close()
-    }
-
-    /** Sends one request and waits for its reply/ack. */
-    private suspend fun request(type: Int, payload: ByteArray = ByteArray(0), expect: Int = ScintiCoreProtocol.T_ACK): ScintiCoreProtocol.Frame =
-        commandLock.withLock {
-            while (replies.tryReceive().isSuccess) Unit // drop stale replies
-            transport.write(ScintiCoreProtocol.encode(type, payload))
-            withTimeoutOrNull(ScintiCoreProtocol.REPLY_TIMEOUT_MS) {
-                var f: ScintiCoreProtocol.Frame
-                do {
-                    f = try { replies.receive() } catch (e: ClosedReceiveChannelException) { throw DetectorLinkLostException("closed") }
-                } while (f.type != expect || (expect == ScintiCoreProtocol.T_ACK && f.payload.firstOrNull()?.toInt() != type))
-                f
-            } ?: throw DetectorTimeoutException("ScintiCore: no reply to 0x%02x".format(type))
-        }
-
-    override suspend fun doHandshake(): HandshakeResult {
-        val i = ScintiCoreProtocol.parseInfo(request(ScintiCoreProtocol.T_GET_INFO, expect = ScintiCoreProtocol.T_INFO).payload)
-            ?: throw DetectorProtocolException("ScintiCore: malformed INFO")
-        info = i
-        val identity = DetectorIdentity(
-            driverId = driverId, vendor = "ScintiCore", model = i.model, serial = i.serial,
-            firmware = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, i.firmware)),
-            hardwareRevision = i.hardware, storageKey = storageKey(i.serial), simulated = simulated,
-        )
-        // TODO(spec): real capabilities. Without DOSE_RATE the app derives µSv/h from cps / sensitivity.
-        val caps = Capabilities(
-            supported = setOf(
-                Capability.LIVE_COUNT_RATE, Capability.INTERVAL_COUNTS, Capability.BATTERY, Capability.TEMPERATURE,
-                Capability.LOCATOR_BEEP, Capability.TIME_SYNC, Capability.DIAGNOSTICS, Capability.FIRMWARE_INFO,
-            ),
-            nominalReadingIntervalMs = ScintiCoreProtocol.NOMINAL_INTERVAL_MS,
-        )
-        // TODO(spec): crystal, volume, Cs-137 sensitivity (cps per µSv/h), channels, energy range.
-        val profile = DetectorProfile(cpsPerMicroSvH = 50.0, sensor = "TODO(spec)", source = "placeholder until the spec arrives")
-        return HandshakeResult(identity, caps, profile)
-    }
-
-    override fun events(): Flow<DetectorEvent> = flow {
-        while (true) {
-            checkUsable()
-            val item = try { data.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
-            val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
-            when (item) {
-                is Discard -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, item.reason))
-                is ScintiCoreProtocol.Frame -> when (item.type) {
-                    ScintiCoreProtocol.T_MEASUREMENT -> ScintiCoreProtocol.parseMeasurement(item.payload)?.let { m ->
-                        val s = stamper.stamp(1, now, wall).single()
-                        emit(DetectorEvent.Reading(s.elapsedMs, s.wallMs, cps = m.counts * 1000.0 / m.intervalMs, counts = m.counts, intervalMs = m.intervalMs))
-                    } ?: emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "bad measurement"))
-                    ScintiCoreProtocol.T_STATUS -> ScintiCoreProtocol.parseStatus(item.payload)?.let { st ->
-                        emit(DetectorEvent.Status(now, wall, batteryPct = st.batteryPct, temperatureC = st.temperatureC))
-                    }
-                    else -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.INFO, "unhandled frame 0x%02x".format(item.type)))
-                }
-            }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.LocatorBeep -> { request(ScintiCoreProtocol.T_BEEP); Unit as R }
-        is DetectorCommand.SyncTime -> {
-            // TODO(spec): time format (epoch seconds UTC? local?).
-            val epoch = command.localTime.toEpochSecond(ZoneOffset.UTC)
-            request(ScintiCoreProtocol.T_SET_TIME, ScintiCoreProtocol.u32(epoch)); Unit as R
-        }
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), emptyMap()) as R
-        // Everything else is not advertised, so BaseDetectorConnection already refused it.
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
-
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
-        details = listOfNotNull(info?.hardware?.let { DiagnosticEntry("hw.revision", "Hardware revision", it) }),
-        // TODO(spec): if the spec documents an update protocol, FirmwareUpdatePath.InApp + FirmwareManager.
-        updatePath = FirmwareUpdatePath.Unknown,
-    )
-
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
-        val rssi = transport.readRssi()
-        return DetectorDiagnostics(
-            identity = id,
-            sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial number", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
-                DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.firmware.first().version))),
-                DiagnosticSection(DiagnosticSectionId.LINK, listOfNotNull(
-                    DiagnosticEntry(DiagnosticKeys.LINK_MTU, "MTU", "${transport.mtu}"),
-                    rssi?.let { DiagnosticEntry(DiagnosticKeys.LIVE_RSSI, "Signal (RSSI)", "$it", unit = "dBm") },
-                    DiagnosticEntry("link.discarded", "Discarded bytes", "$discarded"),
-                )),
-            ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
-        )
+    companion object {
+        const val ID = "scinticore-sim"
     }
 }

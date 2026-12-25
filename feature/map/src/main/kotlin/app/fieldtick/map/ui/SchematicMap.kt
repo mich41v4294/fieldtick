@@ -187,7 +187,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPluginSchematic
         for (l in pl.lines) {
             val dash = if (l.dashed) PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()), 0f) else null
             val casingWidth = if (l.selected) 9.dp else 7.dp
-            val lineWidth = if (l.selected) 6.dp else 4.dp
+            val lineWidth = if (l.selected) 10.dp else 4.dp
             for (i in 1 until l.points.size) {
                 val a = p(l.points[i - 1].lat, l.points[i - 1].lon)
                 val b = p(l.points[i].lat, l.points[i].lon)

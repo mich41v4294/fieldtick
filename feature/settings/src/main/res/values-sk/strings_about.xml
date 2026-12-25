@@ -2,10 +2,11 @@
 <resources>
     <string name="about_title">O aplikácii</string>
     <string name="about_version">Verzia %1$s (%2$d)</string>
-    <string name="about_body">Neoficiálna open-source aplikácia pre detektory RadiaCode. Nie je nijako spojená so spoločnosťou RadiaCode / Scan-Electronics ani ňou schválená.</string>
+    <string name="about_body">Open-source aplikácia pre prieskum radiačnej aktivity na Androide a Wear OS.</string>
+    <string name="about_affiliation">Aplikácia nie je spojená so spoločnosťou RadiaCode / Scan-Electronics ani ňou schválená.</string>
     <string name="about_safety_summary">Necertifikovaná dozimetria; práca s minerálmi U/Th; ohľaduplnosť k lokalitám</string>
     <string name="about_licenses_header">Open-source licencie &amp; zdroje dát</string>
-    <string name="about_licenses_footer">Mapové dáta a snímky sa používajú v súlade s ich licenciami; autorstvo je na mape vždy uvedené.</string>
+    <string name="about_licenses_footer">Mapové dáta a snímky sa používajú v súlade s ich licenciami; autorstvo je dostupné v akcii Map data na mape.</string>
     <string name="about_open_link">Otvoriť web</string>
     <string name="about_use_protocol">Protokol RadiaCode: príkazy, registre, rámce, štruktúra záznamov</string>
     <string name="about_use_fw415">Deklarácie záznamov firmvéru 4.15, spracovanie udalostí, testovacie dáta</string>
@@ -14,6 +15,7 @@
     <string name="about_use_map_data">Mapové dáta</string>
     <string name="about_use_cz_imagery">Letecké snímky Česka</string>
     <string name="about_use_sk_imagery">Letecké snímky Slovenska</string>
+    <string name="about_use_sk_lidar">Slovenské lidarové terény DMR 5.0 cez Freemap Slovakia</string>
     <string name="about_use_relief">Tieňovanie a reliéf terénu</string>
     <string name="about_use_jetpack">Používateľské rozhranie a knižnice platformy</string>
     <string name="about_use_kotlin">Jazyk, korutiny, serializácia</string>

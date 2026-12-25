@@ -222,6 +222,62 @@ class ImportHubTest {
     }
 
     @Test
+    fun gpx_longPrologIsDetectedBeyondSniffHeader() = runTest {
+        val gpx = File(tmp.root, "long-prolog.gpx").apply {
+            writeText("<!--${"x".repeat(ImportSizeCaps.SNIFF_HEAD_BYTES + 128)}--><gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>")
+        }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(gpx, gpx.name, "application/gpx+xml")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
+        assertThat(item.preview).isInstanceOf(ImportPreview.Gpx::class.java)
+        assertThat((item.preview as ImportPreview.Gpx).layer.totalPointCount).isEqualTo(1)
+    }
+
+    @Test
+    fun gpx_previewFailureRetainsMatchedFormat() = runTest {
+        val empty = File(tmp.root, "empty.gpx").apply {
+            writeText("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"/>")
+        }
+        val controller = ImportSessionController(ingestion, registry)
+        controller.inspectFiles(listOf(stage(empty, empty.name, "application/gpx+xml")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.kind).isEqualTo(ImportKind.GPX)
+        assertThat(item.handlerId).isEqualTo("gpx.map-layer")
+        val failed = item.status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.CORRUPT_FILE)
+        assertThat(failed.reason).contains("no importable geographic items")
+    }
+
+    @Test
+    fun outOfMemoryInPreviewIsIsolatedToItem() = runTest {
+        val gpx = File(tmp.root, "memory.gpx").apply {
+            writeText("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>")
+        }
+        val oomRegistry = ImportRegistry(listOf(object : ImportHandler {
+            override val id: String = "test.oom"
+            override val kind: ImportKind = ImportKind.GPX
+            override suspend fun detect(file: StagedImportFile, sniff: FileSniff): ImportConfidence =
+                if (sniff.looksLikeXml && sniff.xmlRootName == "gpx") ImportConfidence.EXACT else ImportConfidence.NONE
+            override suspend fun preview(file: StagedImportFile): ImportPreview {
+                throw OutOfMemoryError("simulated allocation failure")
+            }
+            override suspend fun import(file: StagedImportFile, options: ImportOptions): ImportResult =
+                ImportResult.Failure(kind, "not reached")
+        }))
+        val controller = ImportSessionController(ingestion, oomRegistry)
+        controller.inspectFiles(listOf(stage(gpx, gpx.name, "application/gpx+xml")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.kind).isEqualTo(ImportKind.GPX)
+        val failed = item.status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.OUT_OF_MEMORY)
+        assertThat(failed.reason).contains("Not enough memory")
+    }
+
+    @Test
     fun gpx_malformedInputIsIsolatedAndOpenWithExtractsIt() = runTest {
         val valid = File(tmp.root, "valid.gpx").apply {
             writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="49" lon="14"/></gpx>""")

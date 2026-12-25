@@ -2,8 +2,8 @@ package app.fieldtick.export
 
 import org.w3c.dom.Document
 import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
 import java.io.InputStream
-import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
@@ -48,21 +48,34 @@ object XmlSecurity {
     }
 
     /**
-     * True if [bytes] contains a `<!DOCTYPE` or `<!ENTITY` declaration (case-insensitive). Detects UTF-16BE/LE
-     * from a BOM or ASCII zero-byte interleaving; otherwise decodes as UTF-8.
+     * True if [bytes] contains a `<!DOCTYPE` or `<!ENTITY` declaration (case-insensitive).
+     * ASCII, UTF-16BE and UTF-16LE declarations are recognized without creating a document-sized string.
      */
-    fun containsDoctypeOrEntity(bytes: ByteArray): Boolean {
-        fun b(i: Int) = if (i < bytes.size) bytes[i].toInt() and 0xFF else -1
-        val charset = when {
-            b(0) == 0xFE && b(1) == 0xFF -> Charsets.UTF_16BE
-            b(0) == 0xFF && b(1) == 0xFE -> Charsets.UTF_16LE
-            // No BOM: ASCII ('<' or whitespace) interleaved with zero bytes.
-            b(0) == 0x00 && b(1) > 0x00 -> Charsets.UTF_16BE
-            b(0) > 0x00 && b(1) == 0x00 -> Charsets.UTF_16LE
-            else -> Charsets.UTF_8
+    fun containsDoctypeOrEntity(bytes: ByteArray): Boolean = containsDeclaration(bytes, 0, bytes.size)
+
+    /**
+     * Opens a bounded stream which rejects a document as soon as it exceeds [maxBytes] or contains a
+     * DOCTYPE/ENTITY declaration. The parser can consume the stream directly instead of buffering it.
+     */
+    fun cappedInputStream(input: InputStream, maxBytes: Int, label: String = "XML"): InputStream =
+        CappedXmlInputStream(input, maxBytes, label)
+
+    /**
+     * Streaming counterpart to [containsDoctypeOrEntity]. It reads at most [maxBytes] bytes and keeps
+     * only a small overlap for declarations split across input chunks.
+     */
+    fun containsDoctypeOrEntity(input: InputStream, maxBytes: Int, label: String = "XML"): Boolean {
+        val stream = CappedXmlInputStream(input, maxBytes, label)
+        val buffer = ByteArray(64 * 1024)
+        return try {
+            while (stream.read(buffer) >= 0) {
+                // The stream throws as soon as a declaration or the byte cap is found.
+            }
+            false
+        } catch (e: ExportFormatException) {
+            if (e.message?.contains("DOCTYPE") == true || e.message?.contains("ENTITY") == true) true
+            else throw e
         }
-        val text = String(bytes, charset).lowercase(Locale.ROOT)
-        return text.contains("<!doctype") || text.contains("<!entity")
     }
 
     /** A namespace-aware factory that refuses DTDs and external entities where the platform allows it. */
@@ -83,5 +96,72 @@ object XmlSecurity {
         runCatching { f.setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
         runCatching { f.setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
         return f
+    }
+
+    private fun containsDeclaration(bytes: ByteArray, offset: Int, length: Int): Boolean {
+        for (start in offset until offset + length) {
+            for (pattern in declarationPatterns) {
+                if (start + pattern.size <= offset + length && matches(bytes, start, pattern)) return true
+            }
+        }
+        return false
+    }
+
+    private fun matches(bytes: ByteArray, start: Int, pattern: ByteArray): Boolean {
+        for (i in pattern.indices) {
+            val actual = bytes[start + i].toInt() and 0xFF
+            val expected = pattern[i].toInt() and 0xFF
+            val asciiCaseDifference = actual in 'A'.code..'Z'.code && actual + 32 == expected
+            if (actual != expected && !asciiCaseDifference) return false
+        }
+        return true
+    }
+
+    private val declarationPatterns: List<ByteArray> = buildList {
+        for (name in listOf("doctype", "entity")) {
+            val ascii = "<!$name".toByteArray(Charsets.US_ASCII)
+            add(ascii)
+            add(ByteArray(ascii.size * 2) { i -> if (i % 2 == 0) ascii[i / 2] else 0.toByte() })
+            add(ByteArray(ascii.size * 2) { i -> if (i % 2 == 0) 0.toByte() else ascii[i / 2] })
+        }
+    }
+
+    /** A bounded stream with a rolling declaration scanner; no document-sized allocation is made. */
+    private class CappedXmlInputStream(
+        input: InputStream,
+        private val maxBytes: Int,
+        private val label: String,
+    ) : FilterInputStream(input) {
+        private var total = 0L
+        private val history = ByteArray(64)
+        private var historySize = 0
+
+        override fun read(): Int {
+            val value = `in`.read()
+            if (value >= 0) onBytes(byteArrayOf(value.toByte()), 0, 1)
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val count = `in`.read(buffer, offset, length)
+            if (count > 0) onBytes(buffer, offset, count)
+            return count
+        }
+
+        private fun onBytes(buffer: ByteArray, offset: Int, count: Int) {
+            total += count
+            if (total > maxBytes) throw ExportFormatException("$label is too large")
+
+            val combined = ByteArray(historySize + count)
+            if (historySize > 0) System.arraycopy(history, 0, combined, 0, historySize)
+            System.arraycopy(buffer, offset, combined, historySize, count)
+            if (containsDeclaration(combined, 0, combined.size)) {
+                throw ExportFormatException("$label must not contain a DOCTYPE or ENTITY declaration")
+            }
+
+            val keep = minOf(history.size, combined.size)
+            System.arraycopy(combined, combined.size - keep, history, 0, keep)
+            historySize = keep
+        }
     }
 }

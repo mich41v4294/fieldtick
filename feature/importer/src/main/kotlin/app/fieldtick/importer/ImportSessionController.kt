@@ -80,9 +80,13 @@ class ImportSessionController(
 
     private suspend fun inspectOne(id: String, acquire: () -> StagedImportFile): ImportQueueItem {
         var staged: StagedImportFile? = null
+        var handlerId: String? = null
+        var kind = ImportKind.UNKNOWN
         return try {
             staged = acquire()
             val match = registry.resolve(staged)
+            handlerId = match.handler.id
+            kind = match.handler.kind
             val preview = match.handler.preview(staged)
             val initialOptions = when (preview) {
                 is ImportPreview.Image -> ImportOptions(
@@ -102,7 +106,8 @@ class ImportSessionController(
                 id = id,
                 displayName = staged.displayName,
                 staged = staged,
-                handlerId = match.handler.id,
+                handlerId = handlerId,
+                kind = kind,
                 preview = preview,
                 options = initialOptions,
                 status = ImportItemStatus.Ready,
@@ -117,10 +122,24 @@ class ImportSessionController(
                 id = id,
                 displayName = staged?.displayName ?: "file",
                 staged = staged,
+                handlerId = handlerId,
+                kind = kind,
                 status = ImportItemStatus.Failed(
                     reason = e.message,
                     errorCode = e.code,
                     securityViolation = sec,
+                ),
+            )
+        } catch (e: OutOfMemoryError) {
+            ImportQueueItem(
+                id = id,
+                displayName = staged?.displayName ?: "file",
+                staged = staged,
+                handlerId = handlerId,
+                kind = kind,
+                status = ImportItemStatus.Failed(
+                    reason = "Not enough memory to inspect this file. Try a smaller file.",
+                    errorCode = ImportErrorCode.OUT_OF_MEMORY,
                 ),
             )
         } catch (e: Exception) {
@@ -128,6 +147,8 @@ class ImportSessionController(
                 id = id,
                 displayName = staged?.displayName ?: "file",
                 staged = staged,
+                handlerId = handlerId,
+                kind = kind,
                 status = ImportItemStatus.Failed(
                     reason = e.message ?: "Failed to inspect file",
                     errorCode = ImportErrorCode.CORRUPT_FILE,
@@ -178,8 +199,13 @@ class ImportSessionController(
                         }
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (e: OutOfMemoryError) {
+                        ImportItemStatus.Failed(
+                            reason = "Not enough memory to import this file. Try a smaller file.",
+                            errorCode = ImportErrorCode.OUT_OF_MEMORY,
+                        )
                     } catch (e: Exception) {
-                        ImportItemStatus.Failed(e.message ?: "Import failed")
+                        ImportItemStatus.Failed(e.message ?: "Import failed", ImportErrorCode.CORRUPT_FILE)
                     }
                 }
             }

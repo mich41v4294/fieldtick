@@ -17,6 +17,8 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipInputStream
+import javax.xml.stream.XMLInputFactory
+import javax.xml.stream.XMLStreamConstants
 
 /** Per-type byte caps enforced during stream ingestion and handler parsing. */
 object ImportSizeCaps {
@@ -97,7 +99,7 @@ object ContentSniffer {
             if (fullThreat) {
                 return FileSniff(looksLikeXml = true, xmlThreatDetected = true)
             }
-            val (root, ns) = sniffXmlRoot(trimmed)
+            val (root, ns) = sniffXmlRoot(file)
             return FileSniff(looksLikeXml = true, xmlRootName = root, xmlNamespace = ns)
         }
 
@@ -208,8 +210,9 @@ object ContentSniffer {
 
     private fun checkXmlThreatBounded(file: File): Boolean {
         if (file.length() > ImportSizeCaps.GPX_BYTES) return false
-        val bytes = file.readBytes()
-        return XmlSecurity.containsDoctypeOrEntity(bytes)
+        return file.inputStream().buffered().use {
+            XmlSecurity.containsDoctypeOrEntity(it, ImportSizeCaps.GPX_BYTES.toInt(), "XML")
+        }
     }
 
     private fun isZipMagic(head: ByteArray): Boolean =
@@ -313,37 +316,32 @@ object ContentSniffer {
 
     private fun decodeSample(bytes: ByteArray): String = String(bytes, charsetOf(bytes))
 
-    private fun sniffXmlRoot(trimmed: String): Pair<String?, String?> {
-        // Skip XML declaration, comments, and processing instructions
-        var idx = 0
-        while (idx < trimmed.length) {
-            val lt = trimmed.indexOf('<', idx)
-            if (lt < 0 || lt + 1 >= trimmed.length) return null to null
-            val next = trimmed[lt + 1]
-            when {
-                next == '?' -> {
-                    val end = trimmed.indexOf("?>", lt + 2)
-                    if (end < 0) return null to null
-                    idx = end + 2
+    /**
+     * Finds the first element with StAX instead of assuming that the XML prolog fits in the 16 KiB
+     * sniff header. Comments and processing instructions may be arbitrarily long; StAX still consumes
+     * only a bounded stream and never builds a DOM or a document-sized string.
+     */
+    private fun sniffXmlRoot(file: File): Pair<String?, String?> = try {
+        file.inputStream().buffered().use { input ->
+            val secured = XmlSecurity.cappedInputStream(input, ImportSizeCaps.HARD_INGEST_BYTES.toInt(), "XML")
+            val factory = XMLInputFactory.newFactory()
+            runCatching { factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true) }
+            runCatching { factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) }
+            runCatching { factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false) }
+            val reader = factory.createXMLStreamReader(secured)
+            try {
+                while (reader.hasNext()) {
+                    if (reader.next() == XMLStreamConstants.START_ELEMENT) {
+                        return reader.localName to reader.namespaceURI
+                    }
                 }
-                trimmed.startsWith("<!--", lt) -> {
-                    val end = trimmed.indexOf("-->", lt + 4)
-                    if (end < 0) return null to null
-                    idx = end + 3
-                }
-                next == '!' -> return null to null
-                else -> {
-                    val tagEnd = trimmed.indexOf('>', lt + 1).takeIf { it > 0 } ?: trimmed.length
-                    val openTag = trimmed.substring(lt + 1, tagEnd)
-                    val rawName = openTag.takeWhile { !it.isWhitespace() && it != '/' && it != '>' }
-                    val localName = rawName.substringAfter(':')
-                    val ns = Regex("""xmlns(?::[A-Za-z0-9_.-]+)?\s*=\s*["']([^"']+)["']""")
-                        .find(openTag)?.groupValues?.getOrNull(1)
-                    return localName.ifBlank { null } to ns
-                }
+                null to null
+            } finally {
+                runCatching { reader.close() }
             }
         }
-        return null to null
+    } catch (_: Exception) {
+        null to null
     }
 
     private val JSON_MARKER_KEY = Regex("\"markers\"\\s*:")
@@ -419,6 +417,9 @@ class SafeIngestion(
                     out.write(buf, 0, n)
                 }
             }
+        } catch (e: OutOfMemoryError) {
+            dir.deleteRecursively()
+            throw ImportException(ImportErrorCode.READ_FAILED, "Not enough memory while reading file", e)
         } catch (e: Exception) {
             dir.deleteRecursively()
             if (e is ImportException) throw e

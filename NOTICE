@@ -35,6 +35,12 @@ Community map data (read at run time, never bundled):
   taken from Safecast/safecastapi (cron/dump_measurements_ios.sql, MIT-licensed repository);
   reimplemented, no code copied. "Safecast" is a trademark of the Momoko Ito Foundation.
 
+National map imagery and terrain (read at run time, never bundled):
+- GKÚ Bratislava / ÚGKK SR orthophotomosaic: © GKÚ Bratislava, ÚGKK SR, CC BY 4.0.
+  Used for the Slovak aerial base map; the lidar overlay uses the separate Freemap service below.
+- Freemap Slovakia / ÚGKK SR DMR 5.0: LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia,
+  CC BY 4.0. XYZ hillshade: https://dmr5-shading.tiles.freemap.sk/{z}/{x}/{y}.jpg
+
 Raysid driver (core/detector-raysid):
 
 - EBELU/LuRaCs, RaysidClient — https://github.com/EBELU/LuRaCs/tree/main/luracs/clients/RaysidClient

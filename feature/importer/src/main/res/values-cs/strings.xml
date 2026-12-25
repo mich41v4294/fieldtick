@@ -90,4 +90,5 @@
     <string name="imp_error_xml_entity">Deklarace XML DOCTYPE/ENTITY jsou zakázány.</string>
     <string name="imp_error_zip_slip">Archiv obsahuje nebezpečnou cestu souboru.</string>
     <string name="imp_error_zip_bomb">Archiv překračuje bezpečné limity rozbalení.</string>
+    <string name="imp_error_out_of_memory">Nedostatek paměti. Zkuste importovat menší soubor.</string>
 </resources>

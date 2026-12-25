@@ -59,9 +59,14 @@ class GpxImportHandler(
         if (existing != null && !options.allowDuplicateMapLayer) {
             ImportResult.Failure(kind, "This GPX file was already imported as map layer #$existing.")
         } else {
-            val parsed = parse(file)
-            requireGeometry(parsed.layer.totalPointCount, parsed.layer)
-            val name = parsed.layer.name.ifBlank { file.displayName.substringBeforeLast('.') }
+            // Keep only the small summary after parsing. The parsed layer can then be collected before
+            // the original bytes are allocated for Room, avoiding a second large heap peak.
+            val (name, pointCount, skipped) = parse(file).let { parsed ->
+                requireGeometry(parsed.layer.totalPointCount, parsed.layer)
+                val layerName = parsed.layer.name.ifBlank { file.displayName.substringBeforeLast('.') }
+                val skippedItems = if (parsed.errors.isEmpty()) "" else " ${parsed.errors.size} invalid item(s) skipped."
+                Triple(layerName, parsed.layer.totalPointCount, skippedItems)
+            }
             val id = backend.importMapLayer(
                 CustomMapLayerRecord(
                     contentHash = file.sha256,
@@ -72,16 +77,17 @@ class GpxImportHandler(
                 ),
                 allowDuplicate = options.allowDuplicateMapLayer,
             )
-            val skipped = if (parsed.errors.isEmpty()) "" else " ${parsed.errors.size} invalid item(s) skipped."
             ImportResult.Success(
                 kind = kind,
                 title = "Map layer imported",
-                message = "Imported ${parsed.layer.totalPointCount} points into “$name”.$skipped",
+                message = "Imported $pointCount points into “$name”.$skipped",
                 openTarget = OpenTarget.Map,
             )
         }
     } catch (e: ImportException) {
         ImportResult.Failure(kind, e.message, securityViolation = e.code == ImportErrorCode.XML_ENTITY_FORBIDDEN)
+    } catch (e: OutOfMemoryError) {
+        ImportResult.Failure(kind, "Not enough memory to import GPX. Try a smaller file.")
     } catch (e: Exception) {
         ImportResult.Failure(kind, e.message ?: "Failed to import GPX")
     }

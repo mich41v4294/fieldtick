@@ -2,10 +2,11 @@
 <resources>
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s (%2$d)</string>
-    <string name="about_body">An open-source, unofficial companion for RadiaCode detectors. Not affiliated with or endorsed by RadiaCode / Scan-Electronics.</string>
+    <string name="about_body">An open-source radiation-prospecting app for Android and Wear OS.</string>
+    <string name="about_affiliation">Not affiliated with or endorsed by RadiaCode / Scan-Electronics.</string>
     <string name="about_safety_summary">Not certified dosimetry; handling U/Th minerals; respecting places</string>
     <string name="about_licenses_header">Open-source notices &amp; data sources</string>
-    <string name="about_licenses_footer">Map data and imagery are used under their licences; the attribution is always shown on the map.</string>
+    <string name="about_licenses_footer">Map data and imagery are used under their licences; attribution is available from the map\'s Map data action.</string>
     <string name="about_open_link">Open website</string>
     <string name="about_use_protocol">RadiaCode protocol: commands, registers, framing, record layouts</string>
     <string name="about_use_fw415">Firmware 4.15 record declarations, event handling, test fixtures</string>
@@ -14,6 +15,7 @@
     <string name="about_use_map_data">Map data</string>
     <string name="about_use_cz_imagery">Czech aerial imagery</string>
     <string name="about_use_sk_imagery">Slovak aerial imagery</string>
+    <string name="about_use_sk_lidar">Slovak DMR 5.0 lidar terrain via Freemap Slovakia</string>
     <string name="about_use_relief">Hill shading and relief</string>
     <string name="about_use_jetpack">User interface and platform libraries</string>
     <string name="about_use_kotlin">Language, coroutines, serialization</string>

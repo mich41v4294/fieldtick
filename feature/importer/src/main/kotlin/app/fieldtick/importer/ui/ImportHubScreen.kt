@@ -219,7 +219,7 @@ private fun ImportItemCard(
     onOpenTarget: (OpenTarget) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val kind = item.preview?.kind ?: ImportKind.UNKNOWN
+    val kind = item.kind.takeIf { it != ImportKind.UNKNOWN } ?: item.preview?.kind ?: ImportKind.UNKNOWN
     val failed = item.status as? ImportItemStatus.Failed
     val done = item.status as? ImportItemStatus.Done
     val container = when {
@@ -308,6 +308,7 @@ private fun ImportItemCard(
                         ImportErrorCode.XML_ENTITY_FORBIDDEN -> stringResource(R.string.imp_error_xml_entity)
                         ImportErrorCode.UNSAFE_ZIP_PATH -> stringResource(R.string.imp_error_zip_slip)
                         ImportErrorCode.ZIP_BOMB -> stringResource(R.string.imp_error_zip_bomb)
+                        ImportErrorCode.OUT_OF_MEMORY -> stringResource(R.string.imp_error_out_of_memory)
                         else -> status.reason
                     }
                     Text(detail, style = MaterialTheme.typography.bodyMedium)

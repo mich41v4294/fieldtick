@@ -19,6 +19,8 @@ data class ImportQueueItem(
     val displayName: String,
     val staged: StagedImportFile? = null,
     val handlerId: String? = null,
+    /** Matched format is retained even when previewing fails, so the card is not mislabeled. */
+    val kind: ImportKind = ImportKind.UNKNOWN,
     val preview: ImportPreview? = null,
     val options: ImportOptions = ImportOptions(),
     val status: ImportItemStatus = ImportItemStatus.Inspecting,

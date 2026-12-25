@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Map
@@ -65,6 +64,7 @@ import app.fieldtick.community.ui.CommunitySearchField
 import app.fieldtick.community.ui.CommunityUiState
 import app.fieldtick.community.ui.CommunityViewModel
 import app.fieldtick.community.ui.Panel
+import app.fieldtick.community.ui.PullDownSheet
 import app.fieldtick.community.ui.canSearchOnline
 import app.fieldtick.community.R as CR
 
@@ -136,17 +136,10 @@ internal fun MapLayersSheet(
     terrainState: MapLayerState = MapLayerState(),
     touristState: MapLayerState = MapLayerState(),
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = maxHeight),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
-    ) {
+    PullDownSheet(maxHeight = maxHeight, onClose = onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-            Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.ft_map_layers), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(CR.string.cm_close)) }
             }
             LayerSwitch(Icons.Rounded.Route, stringResource(R.string.ft_map_layer_track), null, layers.track) { onLayers(layers.copy(track = it)) }
             LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_layer_heat), null, layers.heat) { onLayers(layers.copy(heat = it)) }

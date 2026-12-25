@@ -90,4 +90,5 @@
     <string name="imp_error_xml_entity">Deklarácie XML DOCTYPE/ENTITY sú zakázané.</string>
     <string name="imp_error_zip_slip">Archív obsahuje nebezpečnú cestu súboru.</string>
     <string name="imp_error_zip_bomb">Archív prekračuje bezpečné limity rozbalenia.</string>
+    <string name="imp_error_out_of_memory">Nedostatok pamäte. Skúste importovať menší súbor.</string>
 </resources>

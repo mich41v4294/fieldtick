@@ -268,13 +268,13 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         }
         out += dashed(LineLayer(L_ROUTE_CASING, SRC_ROUTE).withProperties(
             PropertyFactory.lineColor(outline),
-            PropertyFactory.lineWidth(routeWidth(4f, 10f, 7f, 14f)),
+            PropertyFactory.lineWidth(routeWidth(4f, 10f, 10f, 20f)),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ))
         out += dashed(LineLayer(L_ROUTE, SRC_ROUTE).withProperties(
             PropertyFactory.lineColor(color),
-            PropertyFactory.lineWidth(routeWidth(2.5f, 6.5f, 4.5f, 9.5f)),
+            PropertyFactory.lineWidth(routeWidth(2.5f, 6.5f, 7f, 14f)),
             PropertyFactory.lineOpacity(Expression.switchCase(selectedRoute, literal(1f), literal(0.72f))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),

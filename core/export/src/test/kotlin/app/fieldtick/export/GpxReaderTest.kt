@@ -2,6 +2,7 @@ package app.fieldtick.export
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import java.io.InputStream
 
 class GpxReaderTest {
     @Test
@@ -76,6 +77,22 @@ class GpxReaderTest {
             GpxReader.read("<gpx version=\"1.1\" creator=\"x\"><wpt lat=\"1\" lon=\"2\">")
         }.exceptionOrNull()
         assertThat(malformed).isInstanceOf(ExportFormatException::class.java)
+    }
+
+    @Test
+    fun utf16DeclarationIsRejectedAcrossSingleByteReads() {
+        val xml = "<!DOCTYPE gpx [<!ENTITY x 'x'>]><gpx version=\"1.1\" creator=\"x\"/>"
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + xml.toByteArray(Charsets.UTF_16LE)
+        val oneByteAtATime = object : InputStream() {
+            private val delegate = bytes.inputStream()
+            override fun read(): Int = delegate.read()
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                delegate.read(buffer, offset, minOf(length, 1))
+        }
+
+        val error = runCatching { GpxReader.read(oneByteAtATime) }.exceptionOrNull()
+        assertThat(error).isInstanceOf(ExportFormatException::class.java)
+        assertThat(error?.message).contains("DOCTYPE")
     }
 
     @Test

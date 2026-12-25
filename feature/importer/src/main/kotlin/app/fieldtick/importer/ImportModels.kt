@@ -260,6 +260,7 @@ enum class ImportErrorCode {
     UNSUPPORTED_FORMAT,
     CORRUPT_FILE,
     READ_FAILED,
+    OUT_OF_MEMORY,
     NO_PLUGIN,
     DUPLICATE,
 }

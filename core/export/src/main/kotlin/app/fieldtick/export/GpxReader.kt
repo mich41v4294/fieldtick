@@ -42,17 +42,17 @@ object GpxReader {
     fun read(text: String): Result = read(text.byteInputStream(Charsets.UTF_8))
 
     fun read(input: InputStream, maxBytes: Int = DEFAULT_MAX_BYTES): Result {
-        val bytes = XmlSecurity.readCapped(input, maxBytes, "GPX")
-        if (XmlSecurity.containsDoctypeOrEntity(bytes)) {
-            throw ExportFormatException("GPX must not contain a DOCTYPE or ENTITY declaration")
-        }
+        // StAX consumes the bounded stream directly. In particular, do not make a full-file ByteArray
+        // and a second full-document String just to perform the security check: large OSMAND exports
+        // otherwise need several times their on-disk size in heap.
+        val secured = XmlSecurity.cappedInputStream(input, maxBytes, "GPX")
         val factory = XMLInputFactory.newFactory()
         runCatching { factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true) }
         runCatching { factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) }
         runCatching { factory.setProperty("http://java.sun.com/xml/stream/properties/support-dtd", false) }
         runCatching { factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false) }
         val reader = try {
-            factory.createXMLStreamReader(bytes.inputStream())
+            factory.createXMLStreamReader(secured)
         } catch (e: XMLStreamException) {
             throw ExportFormatException("GPX is not well-formed: ${e.message}", e)
         }
@@ -60,6 +60,8 @@ object GpxReader {
             Parser(reader).parse()
         } catch (e: XMLStreamException) {
             throw ExportFormatException("GPX is not well-formed: ${e.message}", e)
+        } catch (e: ExportFormatException) {
+            throw e
         } finally {
             runCatching { reader.close() }
         }

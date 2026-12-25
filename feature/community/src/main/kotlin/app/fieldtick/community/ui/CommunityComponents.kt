@@ -165,12 +165,12 @@ fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> 
 }
 
 /**
- * A non-modal pull-down sheet for a selected route. Unlike a modal bottom sheet it has no scrim,
- * so the map can still be panned and zoomed while the details are open. Dragging the handle down
- * dismisses it; the ordinary close button remains available to TalkBack and mouse users.
+ * A non-modal pull-down sheet for map details and panels. Unlike a modal bottom sheet it has no
+ * scrim, so the map can still be panned and zoomed while the details are open. Dragging the handle
+ * down dismisses it; the ordinary close button remains available to TalkBack and mouse users.
  */
 @Composable
-internal fun PullDownSheet(maxHeight: Dp, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun PullDownSheet(maxHeight: Dp, onClose: () -> Unit, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     var offsetPx by remember { mutableFloatStateOf(0f) }
     val dismissDistance = with(density) { 96.dp.toPx() }
@@ -389,14 +389,10 @@ fun CommunitySheet(
                 SheetCard(maxHeight, onClose = { actions.onDismissIntro(l.id) }) { IntroContent(l.info, actions) }
             } ?: Spacer(Modifier.size(0.dp))
             SheetContent.Detail -> state.selection?.let { sel ->
-                if (sel is Selection.Route) {
-                    key(sel.sourceId, sel.id) {
-                        PullDownSheet(maxHeight, onClose = actions.onCloseSelection) {
-                            DetailContent(sel, state, colors, nowMs, actions)
-                        }
+                key(sel.sourceId, sel.id) {
+                    PullDownSheet(maxHeight, onClose = actions.onCloseSelection) {
+                        DetailContent(sel, state, colors, nowMs, actions)
                     }
-                } else {
-                    SheetCard(maxHeight, onClose = actions.onCloseSelection) { DetailContent(sel, state, colors, nowMs, actions) }
                 }
             } ?: Spacer(Modifier.size(0.dp))
             SheetContent.Empty -> state.emptyLayer?.let { l ->

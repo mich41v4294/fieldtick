@@ -521,7 +521,14 @@ internal fun MapContent(
                 gloveMode = glove,
                 layers = layers,
                 plugins = plugins,
-                onMapClick = onMapClick,
+                onMapClick = { at ->
+                    // A tap on empty map space dismisses the open non-modal sheet, just like a
+                    // pull-down gesture. Marker and control taps are consumed before this callback.
+                    if (showLayers) showLayers = false
+                    if (community.selection != null) communityActions.onCloseSelection()
+                    if (community.panel != Panel.NONE) communityActions.onPanel(Panel.NONE)
+                    onMapClick(at)
+                },
                 // Only the sources that are switched on are credited.
                 extraAttributions = attributions,
                 lidarEnabled = layers.lidar,
@@ -534,7 +541,9 @@ internal fun MapContent(
             // Landscape phones (even under 700 dp beside a navigation rail) use the side-by-side
             // arrangement too: a full-width bar would leave no height for the control column.
             val wide = maxWidth >= 700.dp || maxWidth > maxHeight
-            val sheetBottomPadding = 8.dp
+            // M3 bottom sheets already include the system navigation-bar inset through safeDrawing.
+            // Do not add another attribution-era margin below the sheet; floating controls keep 16 dp.
+            val sheetBottomPadding = 0.dp
             // Wide: the sheet stops under the top bar + status chips (≈ 136 dp) and above the bottom inset.
             val sheetMax = if (wide) (maxHeight - 150.dp - sheetBottomPadding).coerceAtLeast(160.dp) else maxHeight * 0.6f
             val searching = community.enabled && community.search.active
@@ -637,7 +646,7 @@ internal fun MapContent(
                         enter = fadeIn() + slideInVertically { it / 4 },
                         exit = fadeOut() + slideOutVertically { it / 4 },
                         modifier = Modifier.align(Alignment.End),
-                    ) { controls(Modifier.padding(end = 16.dp, bottom = 8.dp)) }
+                    ) { controls(Modifier.padding(end = 16.dp, bottom = 16.dp)) }
                     Column(
                         Modifier.padding(horizontal = 4.dp).widthIn(max = 560.dp).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),

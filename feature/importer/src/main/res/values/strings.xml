@@ -100,4 +100,5 @@
     <string name="imp_error_xml_entity">XML DOCTYPE/entity declarations are forbidden.</string>
     <string name="imp_error_zip_slip">Archive contains an unsafe file path.</string>
     <string name="imp_error_zip_bomb">Archive exceeds safe extraction limits.</string>
+    <string name="imp_error_out_of_memory">Not enough memory. Try importing a smaller file.</string>
 </resources>

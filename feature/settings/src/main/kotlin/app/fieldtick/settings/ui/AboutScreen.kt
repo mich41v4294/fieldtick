@@ -60,10 +60,11 @@ val OpenSourceNotices: List<LicenseNotice> = listOf(
     LicenseNotice("OpenStreetMap", "© OpenStreetMap contributors", "ODbL 1.0", R.string.about_use_map_data, "https://www.openstreetmap.org/copyright"),
     LicenseNotice("ČÚZK", "Ortofoto © ČÚZK – on-line", "CC BY 4.0", R.string.about_use_cz_imagery, "https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb.aspx"),
     LicenseNotice("GKÚ Bratislava / ÚGKK SR", "Ortofotomozaika © GKÚ Bratislava, ÚGKK SR", "CC BY 4.0", R.string.about_use_sk_imagery, "https://www.skgeodesy.sk/geoportal-en/zbgis/orthophotomosaic"),
+    LicenseNotice("Freemap Slovakia / ÚGKK SR DMR 5.0", "LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia", "CC BY 4.0", R.string.about_use_sk_lidar, "https://wiki.openstreetmap.org/wiki/WikiProject_Slovakia/Sources#ÚGKK_SR_DMR_5.0"),
     LicenseNotice("Terrain Tiles (AWS Open Data)", "Mapzen; EU-DEM © Copernicus, SRTM © USGS", null, R.string.about_use_relief, "https://github.com/tilezen/joerd/blob/master/docs/attribution.md", licenseRes = R.string.about_license_attribution_required),
     LicenseNotice("Android Jetpack & Compose", "© The Android Open Source Project", "Apache 2.0", R.string.about_use_jetpack, "https://developer.android.com/jetpack"),
     LicenseNotice("Kotlin & kotlinx", "© JetBrains s.r.o.", "Apache 2.0", R.string.about_use_kotlin, "https://kotlinlang.org"),
-    LicenseNotice("OkHttp", "© Square, Inc.", "Apache 2.0", R.string.about_use_okhttp, "https://square.github.io/okhttp/"),
+    LicenseNotice("OkHttp", "© Square, Inc.", "Apache 2.0", R.string.about_use_okhttp, "https://github.com/square/okhttp"),
     LicenseNotice("Material Symbols", "© Google", "Apache 2.0", R.string.about_use_icons, "https://fonts.google.com/icons"),
 )
 
@@ -121,6 +122,14 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
                     )
                 }
             }
+        }
+        block("affiliation") {
+            Text(
+                stringResource(R.string.about_affiliation),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
     }
 }

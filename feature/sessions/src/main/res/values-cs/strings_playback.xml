@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Timeline playback (session detail) -->
+    <string name="st_pb_title">Přehrávání</string>
+    <string name="st_pb_play">Přehrát</string>
+    <string name="st_pb_pause">Pozastavit</string>
+    <string name="st_pb_controls_cd">Ovládání přehrávání</string>
+    <string name="st_pb_speed_group_cd">Rychlost přehrávání</string>
+    <string name="st_pb_speed_1">1×</string>
+    <string name="st_pb_speed_10">10×</string>
+    <string name="st_pb_speed_60">60×</string>
+    <string name="st_pb_speed_fit">Na 30 s</string>
+    <string name="st_pb_speed_cd">Rychlost %1$s</string>
+    <string name="st_pb_speed_fit_cd">Přehrát celou trasu za 30 sekund</string>
+    <string name="st_pb_slider_cd">Poloha na časové ose</string>
+    <string name="st_pb_prev_event">Předchozí událost</string>
+    <string name="st_pb_next_event">Další událost</string>
+    <string name="st_pb_hint">Přetáhněte graf nebo posuvník, případně spusťte přehrávání, a sledujte trasu na mapě.</string>
+    <string name="st_pb_time">Čas</string>
+    <string name="st_pb_dose">Dávkový příkon</string>
+    <string name="st_pb_cps">Četnost</string>
+    <string name="st_pb_speed">Rychlost</string>
+    <string name="st_pb_elevation">Nadmořská výška</string>
+    <string name="st_pb_distance">Od startu</string>
+    <string name="st_pb_not_recorded">nezaznamenáno</string>
+    <string name="st_pb_tick_alarm">Alarm v %1$s</string>
+    <string name="st_pb_tick_find">Nález v %1$s</string>
+</resources>

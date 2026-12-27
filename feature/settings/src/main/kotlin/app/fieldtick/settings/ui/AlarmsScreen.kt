@@ -311,6 +311,19 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     }
                 }) { Text(stringResource(R.string.alarms_test_title)) }
             }
+            row {
+                ContentRow(it, supporting = {
+                    Column {
+                        Text(stringResource(R.string.alarms_vibration_test_summary))
+                        Spacer(Modifier.size(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST).forEach { level ->
+                                OutlinedButton(onClick = { actions.onTestVibration(level) }) { Text(levelName(level)) }
+                            }
+                        }
+                    }
+                }) { Text(stringResource(R.string.alarms_vibration_test_title)) }
+            }
         }
     }
 

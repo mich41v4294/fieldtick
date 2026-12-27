@@ -164,6 +164,8 @@ private fun DetailList(
     var startDialog by rememberSaveable { mutableStateOf(false) }
     // After "Leave" / "Dissolve" is confirmed: the question about friends' data, then the action (the screen closes right after it).
     var askData by rememberSaveable { mutableStateOf<String?>(null) }
+    // The other running outing whose "Join" was tapped while I take part in [GroupDetailUi.outing]: "Switch to …?" first.
+    var switchTo by rememberSaveable { mutableStateOf<String?>(null) }
     val now = nowMs()
 
     LazyColumn(
@@ -194,6 +196,10 @@ private fun DetailList(
             )
         }
         item { OutingCard(d, busy, a, sessionRunning, observerActive, onStart = { startDialog = true }) }
+        // A split group runs two outings at once; a phone takes part in one at a time, so joining another is a switch (asked first).
+        items(d.otherOutings, key = { "o" + it.id }) { o ->
+            OtherOutingCard(o, busy, onJoin = { if (d.outing?.joined == true) switchTo = o.id else a.onJoinOuting(o.id, true) })
+        }
         item {
             FtRowGroup {
                 row { shapes ->
@@ -271,6 +277,18 @@ private fun DetailList(
             onDismiss = { askData = null },
         )
     }
+    switchTo?.let { id ->
+        val target = d.otherOutings.firstOrNull { it.id == id }
+        val current = d.outing
+        if (target == null || current == null) switchTo = null
+        else AlertDialog(
+            onDismissRequest = { switchTo = null },
+            title = { Text(stringResource(R.string.ft_grp_switch_title, target.name)) },
+            text = { Text(stringResource(R.string.ft_grp_switch_body, current.name)) },
+            confirmButton = { TextButton(onClick = { switchTo = null; a.onJoinOuting(target.id, true) }) { Text(stringResource(R.string.ft_grp_switch_confirm)) } },
+            dismissButton = { TextButton(onClick = { switchTo = null }) { Text(stringResource(R.string.ft_grp_cancel)) } },
+        )
+    }
     if (startDialog) StartOutingDialog(
         suggested = suggestedOutingName, sessionRunning = sessionRunning,
         onStart = { name, link -> startDialog = false; a.onStartOuting(name, link) },
@@ -296,7 +314,8 @@ private fun SyncCard(d: GroupDetailUi, a: GroupDetailActions) {
             icon = when { synced -> Icons.Outlined.CloudDone; catching -> Icons.Outlined.CloudSync; offline -> Icons.Outlined.CloudOff; else -> Icons.Outlined.Cloud },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        d.sync.lastSyncMs?.let { Text(stringResource(R.string.ft_grp_last_sync, ageText(it, now)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // "Last synced 1 min ago" next to "Synced with 2 of 2" read as if sync had stopped: shown only while not in sync now
+        if (!synced) d.sync.lastSyncMs?.let { Text(stringResource(R.string.ft_grp_last_sync, ageText(it, now)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (d.sync.otherMembers > 0 && d.sync.reachableMembers == 0) {
             Text(stringResource(R.string.ft_grp_sync_offline_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -364,6 +383,21 @@ private fun OutingCard(d: GroupDetailUi, busy: Boolean, a: GroupDetailActions, s
     }
 }
 
+/** Another outing of the group running at the same time (a split group), with "Join" (a switch when I am on another one). */
+@Composable
+private fun OtherOutingCard(o: app.fieldtick.groupui.model.OutingUi, busy: Boolean, onJoin: () -> Unit) {
+    InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+        val onC = MaterialTheme.colorScheme.onSecondaryContainer
+        Text(stringResource(R.string.ft_grp_other_outing_title, o.name), style = MaterialTheme.typography.titleMedium, color = onC)
+        Text(stringResource(R.string.ft_grp_outing_started_by, o.startedByName), style = MaterialTheme.typography.bodyMedium, color = onC)
+        Text(stringResource(R.string.ft_grp_other_outing_note), style = MaterialTheme.typography.bodySmall, color = onC)
+        FtOnContainerOutlinedButton(
+            onClick = onJoin, container = MaterialTheme.colorScheme.secondaryContainer, onContainer = onC,
+            enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) { Text(stringResource(R.string.ft_grp_join_this_outing)) }
+    }
+}
+
 /** Opt-in position sharing without a detector: runs a location foreground service until switched off. */
 @Composable
 private fun ObserverRow(active: Boolean, onChange: (Boolean) -> Unit) {
@@ -427,6 +461,7 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
                         distanceBearingText(m)?.let { add(it) }
                         m.batteryPct?.let { add(stringResource(R.string.ft_grp_battery, it)) }
                         if (m.ghost) add(stringResource(R.string.ft_grp_ghost))
+                        m.outingName?.let { add(stringResource(R.string.ft_grp_member_on_outing, it)) }
                     }
                     if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

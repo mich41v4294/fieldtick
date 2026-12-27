@@ -105,7 +105,8 @@ private fun Chip(m: MemberUi, now: Long, onClick: () -> Unit) {
     val fresh = GroupFormat.freshness(m.lastHeardMs, now)
     val dist = distanceBearingText(m)
     val seen = lastSeenText(m, now)
-    val desc = listOfNotNull(m.name, seen, dist).joinToString(", ")
+    val onOuting = m.outingName?.let { stringResource(R.string.ft_grp_member_on_outing, it) }
+    val desc = listOfNotNull(m.name, seen, dist, onOuting).joinToString(", ")
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.defaultMinSize(minHeight = 48.dp).clickable(onClick = onClick)
@@ -116,6 +117,8 @@ private fun Chip(m: MemberUi, now: Long, onClick: () -> Unit) {
             Column {
                 Text(m.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 Text(listOfNotNull(dist, shortAge(m, now)).joinToString(" · ").ifEmpty { seen }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                // a split group: this friend is on the group's other outing
+                onOuting?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
             }
         }
     }

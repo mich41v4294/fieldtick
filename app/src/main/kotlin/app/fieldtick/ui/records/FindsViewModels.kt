@@ -180,7 +180,10 @@ class RockRankingViewModel(
     /** Rank only standard-protocol measurements (fair comparison); default on, not persisted. */
     private val onlyStandard = kotlinx.coroutines.flow.MutableStateFlow(true)
 
-    val state: StateFlow<RockRankingUiState> = combine(
+    /** The photo catalogue (second view of the Rocks tab): its controls, entries and compare spectra. */
+    private val catalogue = CatalogueSource(store, files, dispatchers)
+
+    private val ranking = combine(
         prefs.rockOrder.flatMapLatest { (order, settled) -> store.observeRocks(order.toSort(), settled).map { Triple(order, settled, it) } },
         store.observeFinds(FindSort.NEWEST).map { list -> list.associate { it.find.id to it.find } },
         store.settings,
@@ -202,10 +205,19 @@ class RockRankingViewModel(
             display = display(settings),
         )
     }.flowOn(dispatchers.compute)
+
+    val state: StateFlow<RockRankingUiState> = combine(ranking, catalogue.state) { r, (view, cat) -> r.copy(view = view, catalogue = cat) }
         .stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5_000),
             RockRankingUiState(order = prefs.rockOrder.value.first, onlySettled = prefs.rockOrder.value.second, loading = true),
         )
+
+    override fun onViewChange(view: app.fieldtick.sessions.model.RocksView) { catalogue.view.value = view }
+    override fun onCatalogueControls(controls: app.fieldtick.sessions.model.CatalogueControls) { catalogue.controls.value = controls }
+    override suspend fun spectrumCurve(item: app.fieldtick.sessions.model.CatalogueItem) = catalogue.spectrumCurve(item)
+    override fun onMakeSheet(request: app.fieldtick.sessions.sheet.MineralSheetRequest) {
+        launchApp(R.string.rec_error_generic) { emit(MineralSheetJobs.run(request, files, dispatchers.io)) }
+    }
 
     override fun onOrderChange(order: RockOrder) = prefs.setRockOrder(order, prefs.rockOrder.value.second)
     override fun onOnlySettledChange(onlySettled: Boolean) = prefs.setRockOrder(prefs.rockOrder.value.first, onlySettled)

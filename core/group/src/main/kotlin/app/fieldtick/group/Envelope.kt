@@ -19,8 +19,10 @@ object EnvelopeCodec {
      * The version this build writes. 2: photo refs with full-size part, compact sweep plans, plan parts and acceptances
      * (unreleased v1 builds are not compatible). 3: `Find` and `FindEdit` carry the find's `publishable` flag (section 15).
      * The version byte is part of the signed header (and of the AEAD data), so nobody but the writer can change it.
+     * 4 (group-orgs, 16.6): several organizers (`Role`, the causal past `seen` on authority events), history sharing (`HistoryGrant`,
+     * `historyFrom` in `Endorse`), key generations `epoch << 16 | tag`.
      */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** Oldest version still read: v2 envelopes (older peers, and this phone's own log from before the update) decode with `publishable = false`. */
     const val MIN_VERSION = 2

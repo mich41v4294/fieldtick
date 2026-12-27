@@ -71,4 +71,24 @@ class GroupFormatTest {
         assertThat(GroupPalette.nextFree(setOf(GroupPalette.colours[0]))).isEqualTo(GroupPalette.colours[1])
         assertThat(GroupPalette.nextFree(GroupPalette.colours.toSet())).isEqualTo(GroupPalette.colours[0])
     }
+
+    /** e2e round 2 (E2E-11): two members who both kept the default colour were told apart only by their initial. */
+    @Test fun `member colours are distinct, keep free choices and are the same in any order`() {
+        val ids = (1..12).map { "m%02d".format(it) }
+        // everyone kept the default colour
+        val chosen = ids.associateWith { GroupPalette.default }
+        val a = GroupPalette.assign(ids, chosen, organizerId = "m07")
+        assertThat(a.values.toSet()).hasSize(12)
+        assertThat(a.values.all { it in GroupPalette.colours }).isTrue()
+        // the organizer keeps the colour they chose
+        assertThat(a["m07"]).isEqualTo(GroupPalette.default)
+        // every phone lists the roster in its own order: same answer
+        assertThat(GroupPalette.assign(ids.shuffled(java.util.Random(3)), chosen, "m07")).isEqualTo(a)
+        // a member whose chosen colour is free keeps it
+        val c = GroupPalette.assign(listOf("x", "y"), mapOf("x" to GroupPalette.colours[0], "y" to GroupPalette.colours[5]), "x")
+        assertThat(c).isEqualTo(mapOf("x" to GroupPalette.colours[0], "y" to GroupPalette.colours[5]))
+        // more members than colours: still a colour each
+        val many = (1..15).map { "z$it" }
+        assertThat(GroupPalette.assign(many, emptyMap()).keys).containsExactlyElementsIn(many)
+    }
 }

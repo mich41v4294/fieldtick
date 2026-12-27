@@ -6,7 +6,7 @@
     <string name="ft_group_notif_outing_title">%1$s started an outing</string>
     <string name="ft_group_notif_outing_text">%1$s in %2$s. Open FieldTick to join.</string>
     <string name="ft_group_notif_join">Open group</string>
-    <string name="ft_group_notif_left">%1$s is no longer in the group</string>
+    <string name="ft_group_notif_left">%1$s left the group</string>
     <string name="ft_group_notif_alarm">High alarm reported</string>
     <string name="ft_group_notif_alarm_near">High alarm near you (%1$s)</string>
     <!-- A member's alarms beyond the per-minute budget update one silent notification: the latest text and how many more came. -->
@@ -19,4 +19,8 @@
     <string name="ft_grp_pos_notif_title">Sharing your position with the group</string>
     <string name="ft_grp_pos_notif_text">Your group sees where you are. GPS stays on until you stop.</string>
     <string name="ft_grp_pos_notif_stop">Stop sharing</string>
+    <string name="ft_grpmap_on_outing">On the outing “%1$s”</string>
+    <string name="ft_grpmap_no_position">%1$s has not shared a position yet.</string>
+    <string name="ft_group_notif_outing_text_switch">%1$s in %2$s. Joining it leaves your outing “%3$s”: a phone takes part in one outing at a time.</string>
+    <string name="ft_group_notif_removed">%1$s was removed from the group</string>
 </resources>

@@ -44,4 +44,17 @@
     <string name="ft_voice_sheet_saved">Voice notes saved on this find: %1$d</string>
     <string name="ft_voice_sheet_done">Done</string>
     <string name="ft_detector_last_seen">Detector (last data)</string>
+
+    <!-- Quick-capture panel (Live, after Mark find) -->
+    <string name="ft_qc_announce">Find saved, quick capture open</string>
+    <string name="ft_qc_title">Find saved</string>
+    <string name="ft_qc_summary">At find %1$s · now %2$s, %3$s</string>
+    <string name="ft_qc_summary_nodata">At find %1$s · no data now</string>
+    <string name="ft_qc_photo">Photo</string>
+    <string name="ft_qc_voice">Voice</string>
+    <plurals name="ft_qc_photos">
+        <item quantity="one">%1$d photo added</item>
+        <item quantity="other">%1$d photos added</item>
+    </plurals>
+    <string name="ft_qc_open_details">Open details</string>
 </resources>

@@ -51,6 +51,7 @@ import app.fieldtick.live.LiveSnackbarBottomOffset
 import app.fieldtick.live.liveSnackbarInset
 import androidx.compose.ui.unit.isSpecified
 import app.fieldtick.live.LocalLiveSnackbarHeight
+import app.fieldtick.live.LocalLiveDockedHeight
 import androidx.compose.ui.layout.onSizeChanged
 import app.fieldtick.live.LocalLiveGroupStrip
 import app.fieldtick.live.LocalLiveRecommendation
@@ -58,8 +59,8 @@ import app.fieldtick.groupui.ui.GroupStrip
 import app.fieldtick.ui.map.MapFocus
 
 /**
- * The Live tab: the feature/live screen over [LiveViewModel], plus snackbars, including the
- * non-blocking find-saved snackbar with Open and Undo actions.
+ * The Live tab: the feature/live screen over [LiveViewModel], plus snackbars and the quick-capture panel that opens
+ * after Mark find (photo, voice note, name and visibility without leaving Live; Undo for 10 s).
  */
 @Composable
 fun LiveRoute(
@@ -110,7 +111,8 @@ fun LiveRoute(
         onPauseOrDispose { }
     }
     val snackbar = remember { SnackbarHostState() }
-    var voiceNoteFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    // The quick-capture panel (opened by Mark find below); survives rotation and process death for the same find.
+    val quick: QuickCaptureViewModel = viewModel(factory = QuickCaptureViewModel.factory(app))
     val res = androidx.compose.ui.platform.LocalResources.current
     val openFind by rememberUpdatedState(onOpenFind)
     LaunchedEffect(vm) {
@@ -133,12 +135,8 @@ fun LiveRoute(
         }
         vm.messages.collect { m ->
             when (m) {
-                is LiveMessage.FindSaved -> {
-                    val result = snackbar.showSnackbar(
-                        FindSavedVisuals(res.getString(R.string.ft_live_find_saved, m.number), m.findId),
-                    )
-                    if (result == SnackbarResult.ActionPerformed) openFind(m.findId)
-                }
+                // A find marked here opens the quick-capture panel (finds from the tile, watch or earbuds stay one-touch).
+                is LiveMessage.FindSaved -> quick.open(m.findId, m.number)
                 LiveMessage.FindUndone -> show(res.getString(R.string.ft_live_find_undone))
                 LiveMessage.FindNotSaved -> show(res.getString(R.string.ft_live_find_not_saved))
                 is LiveMessage.RockSaved -> show(res.getString(R.string.ft_live_rock_saved), m.findId)
@@ -147,8 +145,10 @@ fun LiveRoute(
             }
         }
     }
-    // Height of the snackbar on screen (0 when none): the Live content makes room for it so Record stays reachable.
+    // Height of the panel and snackbars on screen (0 when none): the Live content makes room for them so Record stays reachable.
     var snackbarPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The quick-capture panel alone: the hero shrinks to stay above it.
+    var panelPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Measured height of the floating toolbar stack: the snackbar sits right above it (larger with glove mode and big fonts).
     var toolbarHeight by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.Dp.Unspecified) }
     Box(Modifier.fillMaxSize()) {
@@ -166,21 +166,19 @@ fun LiveRoute(
             LocalLiveGroupStrip provides stripContent,
             LocalLiveRecommendation provides contextSlot,
             LocalLiveSnackbarHeight provides with(androidx.compose.ui.platform.LocalDensity.current) { snackbarPx.toDp() },
+            LocalLiveDockedHeight provides with(androidx.compose.ui.platform.LocalDensity.current) { panelPx.toDp() },
         ) {
             LiveScreen(state, actions, onToolbarHeightChange = { toolbarHeight = it })
         }
-        voiceNoteFor?.let { id -> VoiceNoteSheet(id) { voiceNoteFor = null } }
-        FtSnackbarHost(
-            snackbar,
-            snackbar = { data ->
-                FindSavedSnackbarContent(data, onUndo = { vm.undoFind(it) }, onVoiceNote = { voiceNoteFor = it })
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                // Above the floating field toolbar.
-                .padding(bottom = if (toolbarHeight.isSpecified) liveSnackbarInset(toolbarHeight) else LiveSnackbarBottomOffset)
-                .onSizeChanged { snackbarPx = it.height },
+        QuickCaptureLayer(
+            quick = quick,
+            state = state,
+            toolbarHeight = toolbarHeight,
+            snackbar = snackbar,
+            onOpenFind = onOpenFind,
+            onPanelHeight = { panelPx = it },
+            onStackHeight = { snackbarPx = it },
+            snackbars = { FtSnackbarHost(snackbar) },
         )
     }
 }

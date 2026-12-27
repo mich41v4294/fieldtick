@@ -76,6 +76,9 @@ class LeaderboardViewModel(
 
     private var current: List<OutingArchive> = emptyList()
 
+    /** Current public-sharing consent of the members (see [LeaderboardSource.publicConsent]); kept warm so an export reads it at once. */
+    private val consent: StateFlow<Map<String, Map<String, Boolean>>> = source.publicConsent().stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     val state: StateFlow<LeaderboardUiState> = combine(source.archives(), choice) { all, c ->
         current = all
         build(all, c)
@@ -151,9 +154,14 @@ class LeaderboardViewModel(
         val (from, to) = rangeBounds(c)
         // Exports may go anywhere (a public destination): a find shows its name and numbers only when its owner allows public
         // sharing AND marked it Public (ShareConsent, GROUP_MODE.md section 15.1); the others only count on the finds board.
+        // The owner's consent is the one that holds now (e2e round 2: the flag saved when the outing ended was used, so a friend
+        // who allowed public sharing afterwards stayed left out, and one who withdrew it would have stayed in).
+        // member keys already include the group (ArchiveKeys.member), so one flat map serves every archive of the export
+        val now = consent.value.values.fold(HashMap<String, Boolean>()) { acc, m -> acc.putAll(m); acc }
         val publicFind = { f: app.fieldtick.model.board.ArchivedFind, m: app.fieldtick.model.board.ArchivedMember ->
+            val allows = now[m.key] ?: m.allowsPublicSharing
             app.fieldtick.groupui.model.ShareConsent.findAllowed(
-                app.fieldtick.groupui.model.ShareMember(m.key, m.name, m.isMe, m.allowsPublicSharing), f.publishable, app.fieldtick.groupui.model.ShareDestination.PUBLIC,
+                app.fieldtick.groupui.model.ShareMember(m.key, m.name, m.isMe, allows), f.publishable, app.fieldtick.groupui.model.ShareDestination.PUBLIC,
             )
         }
         val set = if (s.scope == BoardScope.OUTING) Leaderboards.compute(listOf(outing ?: return null), publicFind = publicFind)

@@ -97,7 +97,11 @@ class GroupFindSync(
     private val outing: suspend () -> OutingWindow? = { null },
 ) {
     /** What the bulk-share check needs of the running outing. */
-    data class OutingWindow(val startMs: Long, val sharedUuids: Set<String>)
+    data class OutingWindow(
+        val startMs: Long, val sharedUuids: Set<String>,
+        /** How far the starter's clock runs ahead of this phone's (0 for my own outing or when unknown); see FindSharing.madeDuringOuting. */
+        val starterAheadMs: Long = 0L,
+    )
 
     /**
      * Of [ids], the finds a Group / Public choice would newly send to the running outing although they were made before it
@@ -110,7 +114,7 @@ class GroupFindSync(
             val row = runCatching { find(id) }.getOrNull() ?: return@filter false
             row.originTripUuid?.startsWith(GroupFindKeeper.ORIGIN_PREFIX) != true &&
                 row.uuid.take(64) !in o.sharedUuids &&
-                !app.fieldtick.group.FindSharing.madeDuringOuting(row.wallMs, o.startMs)
+                !app.fieldtick.group.FindSharing.madeDuringOuting(row.wallMs, o.startMs, o.starterAheadMs)
         }
     }
 

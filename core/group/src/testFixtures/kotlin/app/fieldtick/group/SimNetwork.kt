@@ -304,7 +304,9 @@ class SimTransport(private val net: SimNetwork, val name: String, override val i
 
     override suspend fun start(local: LocalAdvert, hints: Set<GroupHint>, mode: DutyMode) { this.local = local; accept = hints; applyMode(mode); started = mode != DutyMode.IDLE }
     override suspend fun setDutyMode(mode: DutyMode) { applyMode(mode) }
-    override suspend fun connect(peer: PeerRef) { net.connect(this, peer.id) }
+    /** Peers this transport was asked to dial (adversarial tests: whom does the engine send a sealed hello to). */
+    val dialled = CopyOnWriteArrayList<String>()
+    override suspend fun connect(peer: PeerRef) { dialled += peer.id; net.connect(this, peer.id) }
     override suspend fun send(link: LinkId, frame: ByteArray): Boolean {
         if (net.backPressure) {
             var waited = 0L

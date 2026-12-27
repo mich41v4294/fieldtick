@@ -6,7 +6,7 @@
     <string name="ft_group_notif_outing_title">Vychádzka od: %1$s</string>
     <string name="ft_group_notif_outing_text">%1$s v skupine %2$s. Otvorte FieldTick a pripojte sa.</string>
     <string name="ft_group_notif_join">Otvoriť skupinu</string>
-    <string name="ft_group_notif_left">%1$s už nie je v skupine</string>
+    <string name="ft_group_notif_left">Skupinu opúšťa %1$s</string>
     <string name="ft_group_notif_alarm">Ohlásený vysoký alarm</string>
     <string name="ft_group_notif_alarm_near">Vysoký alarm blízko vás (%1$s)</string>
     <plurals name="ft_group_notif_alarm_more">
@@ -20,4 +20,8 @@
     <string name="ft_grp_pos_notif_title">Zdieľate svoju polohu so skupinou</string>
     <string name="ft_grp_pos_notif_text">Skupina vidí, kde ste. GPS zostane zapnuté, kým zdieľanie nezastavíte.</string>
     <string name="ft_grp_pos_notif_stop">Zastaviť zdieľanie</string>
+    <string name="ft_grpmap_on_outing">Na vychádzke „%1$s“</string>
+    <string name="ft_grpmap_no_position">Poloha člena %1$s zatiaľ nie je známa.</string>
+    <string name="ft_group_notif_outing_text_switch">%1$s v skupine %2$s. Pripojením opustíte vychádzku „%3$s“: telefón sa zúčastňuje vždy len jednej vychádzky.</string>
+    <string name="ft_group_notif_removed">Organizátor odobral zo skupiny: %1$s</string>
 </resources>

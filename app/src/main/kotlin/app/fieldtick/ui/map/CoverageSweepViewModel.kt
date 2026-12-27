@@ -78,8 +78,10 @@ internal class PrefsProposalMemory(
     context: android.content.Context,
     private val detailsFile: java.io.File = java.io.File(context.applicationContext.noBackupFilesDir, DETAILS_FILE),
     private val writer: java.util.concurrent.Executor = WRITER,
+    /** The preferences file of the plan ids; tests use their own so the app's start-up purge of group preferences cannot race them. */
+    prefsName: String = PREFS,
 ) : app.fieldtick.data.coverage.ProposalMemory {
-    private val prefs = context.applicationContext.getSharedPreferences("sweep_proposals", android.content.Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(prefsName, android.content.Context.MODE_PRIVATE)
 
     override fun load(): Pair<List<String>, List<String>> = split(prefs.getString(DECLINED, null)) to split(prefs.getString(STOPPED, null))
 
@@ -108,6 +110,8 @@ internal class PrefsProposalMemory(
     private fun split(s: String?) = s?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
 
     companion object {
+        /** Purged with the other group preferences ([app.fieldtick.ui.group.GroupRuntime] GROUP_PREFS). */
+        const val PREFS = "sweep_proposals"
         private const val DECLINED = "declined"
         private const val STOPPED = "stopped"
         /** The same file the restore and identity wipe delete ([app.fieldtick.data.group.GroupDirs.declinedProposalsFile]). */

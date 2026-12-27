@@ -445,7 +445,8 @@ private fun appEntryProvider(
                     onOpenRockWizard = { nav.navigate(Route.RockWizard) },
                     onScanLabel = { nav.navigate(Route.ScanLabel) },
                     onOpenGroup = { id -> nav.navigateIn(Tab.SETTINGS, Route.GroupDetail(id)) },
-                    onShowMember = { nav.navigateIn(Tab.MAP, Route.Map) },
+                    // the map frames that member and opens their callout (it used to open wherever the camera was)
+                    onShowMember = { id -> onMapFocus(MapFocus.Member(id)); nav.navigateIn(Tab.MAP, Route.Map) },
                     onOpenSettings = { d -> nav.navigateIn(Tab.SETTINGS, Route.SettingsSection(d)) },
                 )
                 }
@@ -610,7 +611,8 @@ private fun appEntryProvider(
             entry<Route.GroupDetail> { key ->
                 app.fieldtick.ui.group.GroupDetailRoute(
                     groupId = key.groupId, onBack = back, onInvite = { nav.navigate(Route.GroupInvite(key.groupId)) },
-                    onShowOnMap = { nav.navigateIn(Tab.MAP, Route.Map) },
+                    // a member: framed with their callout; null (declined proposals): the coverage tool has set the camera already
+                    onShowOnMap = { memberId -> memberId?.let { onMapFocus(MapFocus.Member(it)) }; nav.navigateIn(Tab.MAP, Route.Map) },
                     onOpenSession = { nav.navigateIn(Tab.RECORDS, Route.SessionDetail(it)) },
                     onOpenLeaderboard = { outingHex ->
                         nav.navigate(Route.GroupLeaderboard(app.fieldtick.model.board.ArchiveKeys.group(key.groupId), outingHex?.let(app.fieldtick.model.board.ArchiveKeys::outing)))

@@ -167,6 +167,9 @@ private fun InviteRequest(s: InviteUiState.Request, groupName: String, onApprove
         )
         Text(stringResource(R.string.ft_grp_request_warning), style = MaterialTheme.typography.bodySmall, color = onC)
     }
+    if (s.sameNameRemoved) app.fieldtick.designsystem.FtBanner(
+        message = stringResource(R.string.ft_grp_request_removed_name, s.joinerName), tone = app.fieldtick.designsystem.FtTone.Warn,
+    )
     Button(onClick = onApprove, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_request_add, s.joinerName)) }
     OutlinedButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_request_decline)) }
 }

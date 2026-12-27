@@ -87,6 +87,8 @@ abstract class CopyLicenceTexts : DefaultTask() {
     @get:Input abstract val playBuild: Property<Boolean>
     /** Default builds: leave out the text that only Drive-sync builds (-Pfieldtick.driveSync=true) contain (AppAuth). */
     @get:Input abstract val driveSync: Property<Boolean>
+    /** Android Auto (-Pfieldtick.androidAuto): the "[Sideload builds only]" block lists the Car App Library, so a Play build that includes it keeps the block. */
+    @get:Input abstract val androidAuto: Property<Boolean>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
@@ -109,7 +111,7 @@ abstract class CopyLicenceTexts : DefaultTask() {
             when {
                 skipping && t == skipEnd -> { skipping = false; false }
                 skipping -> false
-                t == "[Sideload builds only]" && playBuild.get() -> { skipping = true; skipEnd = "[End of sideload-only text]"; false }
+                t == "[Sideload builds only]" && playBuild.get() && !androidAuto.get() -> { skipping = true; skipEnd = "[End of sideload-only text]"; false }
                 t == "[Drive sync builds only]" && !driveSync.get() -> { skipping = true; skipEnd = "[End of Drive-sync-only text]"; false }
                 t == "[Sideload builds only]" || t == "[Drive sync builds only]" -> false
                 t == "[End of sideload-only text]" || t == "[End of Drive-sync-only text]" -> false
@@ -155,6 +157,7 @@ val copyLicenceTexts = tasks.register<CopyLicenceTexts>("copyLicenceTexts") {
     privacyFiles.from(rootProject.layout.projectDirectory.files("PRIVACY.md", "PRIVACY.cs.md", "PRIVACY.sk.md"))
     playBuild.set(rootProject.extra["fieldtickPlayBuild"] as Boolean)
     driveSync.set(rootProject.extra["fieldtickDriveSync"] as Boolean)
+    androidAuto.set(rootProject.extra["fieldtickAndroidAuto"] as Boolean)
     outputDir.set(layout.buildDirectory.dir("generated/licenceAssets"))
 }
 
@@ -164,6 +167,17 @@ val copyLicenceTexts = tasks.register<CopyLicenceTexts>("copyLicenceTexts") {
 // src/sideload; Play builds add the inert twins in src/play.
 val playBuild = rootProject.extra["fieldtickPlayBuild"] as Boolean
 val driveSync = rootProject.extra["fieldtickDriveSync"] as Boolean
+// Android Auto car app (-Pfieldtick.androidAuto, default: on for sideload, off for Play builds, see the root build file):
+// src/auto holds the Car App Library service, its screens, car notifications, manifest entries and strings;
+// src/noauto the inert twin (no car code at all). The phone's own car mode (ui/car, :core:car) is in every build.
+val androidAuto = rootProject.extra["fieldtickAndroidAuto"] as Boolean
+if (androidAuto) {
+    // Manifest overlay of the two build types (there is no src/debug or src/release manifest): merged like a build-type manifest.
+    android.sourceSets.getByName("debug").manifest.srcFile("src/auto/AndroidManifest.xml")
+    android.sourceSets.getByName("release").manifest.srcFile("src/auto/AndroidManifest.xml")
+    // The car app's unit tests (they use androidx.car.app.testing) only exist in builds that contain the car app.
+    android.sourceSets.getByName("test").kotlin.directories.add("src/testAuto/kotlin")
+}
 androidComponents {
     onVariants { variant ->
         val flavour = if (playBuild) "play" else "sideload"
@@ -173,6 +187,12 @@ androidComponents {
         // the inert twin that default builds compile.
         variant.sources.kotlin?.addStaticSourceDirectory(if (driveSync) "src/drive/kotlin" else "src/nodrive/kotlin")
         if (driveSync) variant.sources.res?.addStaticSourceDirectory("src/drive/res")
+        if (androidAuto) {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/auto/kotlin")
+            variant.sources.res?.addStaticSourceDirectory("src/auto/res")
+        } else {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/noauto/kotlin")
+        }
         variant.sources.assets?.addGeneratedSourceDirectory(copyLicenceTexts, CopyLicenceTexts::outputDir)
         val variantName = variant.name.replaceFirstChar { it.uppercase() }
         val licensee = "licenseeAndroid$variantName"
@@ -292,8 +312,11 @@ dependencies {
     implementation(libs.androidx.glance.material3)
     implementation(libs.kotlinx.coroutines.play.services)
     // Android Auto (app.fieldtick.carapp): templated "IoT" car app, no projected/automotive artifacts needed.
-    implementation(libs.androidx.car.app)
-    testImplementation(libs.androidx.car.app.testing)
+    // Only with -Pfieldtick.androidAuto (default for sideload builds; Play builds leave it out).
+    if (androidAuto) {
+        implementation(libs.androidx.car.app)
+        testImplementation(libs.androidx.car.app.testing)
+    }
     implementation(libs.play.services.wearable)
     // RemoteActivityHelper: opens the watch app at session start so its guard starts from the foreground.
     implementation(libs.wear.remote.interactions)

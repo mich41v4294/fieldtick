@@ -74,6 +74,15 @@ extra["fieldtickPlayBuild"] = playBuild
 val driveSync: Boolean = providers.gradleProperty("fieldtick.driveSync").map { it.toBoolean() }.getOrElse(false)
 extra["fieldtickDriveSync"] = driveSync
 
+// ---- Android Auto switch -------------------------------------------------------------------------
+// `-Pfieldtick.androidAuto=true|false` includes or leaves out the Android Auto car app (Car App Library
+// service, its manifest entries, car notifications and the androidx.car.app dependency). DEFAULT: ON for
+// sideload builds, OFF whenever `fieldtick.playBuild=true` unless the property is given explicitly. The phone's
+// own "car mode" (CarModeActivity) is not Android Auto and is in every build. The app module picks
+// `src/auto` or `src/noauto`; see docs/ANDROID_AUTO.md and docs/RELEASING.md.
+val androidAuto: Boolean = providers.gradleProperty("fieldtick.androidAuto").map { it.toBoolean() }.getOrElse(!playBuild)
+extra["fieldtickAndroidAuto"] = androidAuto
+
 // ---- README screenshot suite -------------------------------------------------------------------
 // `*ReadmeShots` test classes render the curated README screens. They are skipped by every normal
 // test run (`./gradlew build` stays fast) and are the only tests run when `readmeScreenshots` is
@@ -195,11 +204,15 @@ tasks.register<Copy>("exportMergedManifests") {
 //   ./gradlew exportLicensee -Pfieldtick.playBuild=true                   (play)
 //   ./gradlew exportLicensee -Pfieldtick.driveSync=true                   (sideload-drive)
 //   ./gradlew exportLicensee -Pfieldtick.playBuild=true -Pfieldtick.driveSync=true   (play-drive)
-// then `./gradlew generateDocs -Pdocs.full`. (.github/scripts/export-licensee.sh runs all four.)
-val licenseeConfig = (if (playBuild) "play" else "sideload") + (if (driveSync) "-drive" else "")
+//   ./gradlew exportLicensee -Pfieldtick.playBuild=true -Pfieldtick.androidAuto=true  (play-auto)
+//   ./gradlew exportLicensee -Pfieldtick.androidAuto=false                            (sideload-noauto)
+// then `./gradlew generateDocs -Pdocs.full`. (.github/scripts/export-licensee.sh runs them all.)
+// Android Auto is part of the name only when it differs from the default (sideload on, play off).
+val licenseeConfig = (if (playBuild) "play" else "sideload") + (if (driveSync) "-drive" else "") +
+    (if (androidAuto && playBuild) "-auto" else if (!androidAuto && !playBuild) "-noauto" else "")
 tasks.register<Copy>("exportLicensee") {
     group = "documentation"
-    description = "Exports the licensee dependency reports for the licence docs (config follows -Pfieldtick.playBuild / driveSync)."
+    description = "Exports the licensee dependency reports for the licence docs (config follows -Pfieldtick.playBuild / driveSync / androidAuto)."
     dependsOn(":app:licenseeAndroidRelease", ":wear:licenseeAndroidRelease", ":wear-watchface:licenseeAndroidAnalogRelease")
     into(layout.buildDirectory.dir("docs-input/licensee/$licenseeConfig"))
     from(project(":app").layout.buildDirectory.file("reports/licensee/androidRelease/artifacts.json")) { rename { "app.json" } }

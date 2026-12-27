@@ -13,7 +13,8 @@ import org.junit.Test
 class ProtocolR2Test {
     private fun rtOf(n: SimNode, g: GroupId) = n.engine.rts.getValue(g)
     private fun stateOf(viewer: SimNode, g: GroupId, who: SimNode): MemberState? = viewer.members(g).firstOrNull { it.id == who.id }?.state
-    private fun controlGen(n: SimNode, g: GroupId): Int = n.exec { n.engine.lock.withLock { rtOf(n, g).currentGen(g.hex) ?: -1 } }
+    /** The control key's epoch (group-orgs: generations are `epoch << 16 | tag`, one rotation = one epoch, GROUP_MODE.md 16.3). */
+    private fun controlGen(n: SimNode, g: GroupId): Int = n.exec { n.engine.lock.withLock { rtOf(n, g).currentGen(g.hex)?.let { it ushr 16 } ?: -1 } }
 
     // ------------------------------------------------------------------------------------------------ roster cap
 
@@ -114,6 +115,9 @@ class ProtocolR2Test {
         r.net.healAll(); r.net.cut(r.a, r.x); r.net.cut(r.b, r.x); r.net.cut(r.j, r.x)
         assertThat(r.net.until(20 * 60_000L) { controlGen(r.j, r.g) == 1 }).isTrue()
         fun grants() = listOf(r.a, r.b).sumOf { n -> n.store.allLive().count { it.type == EventType.KEY_GRANT && it.writer == n.id } }
+        // both the endorser and the organizer may grant once each before they hear of the other's grant (group-orgs: the Welcome's
+        // acknowledgement moved the timing); restarts must add nothing
+        r.net.advance(120_000)
         val before = grants()
         assertThat(before).isAtLeast(1)
         repeat(3) {
@@ -303,6 +307,27 @@ class ProtocolR2Test {
         assertThat(after.active).isFalse()
         assertThat(Scenario.join(net, a, b, g.id)).isTrue()
         assertThat(net.until(120_000) { b.repo.groups.value.single().active && stateOf(a, g.id, b) == MemberState.ACTIVE }).isTrue()
+        assertThat(net.errors).isEmpty()
+    }
+
+    /**
+     * Two members already linked for one group: one invites the other into a second group. A transport keeps one connection per peer,
+     * so the joiner's dial never came up and the join searched until it timed out (found through the app's GroupFlowsR2Test).
+     */
+    @Test fun aJoinIntoASecondGroupRunsOverTheLinkTheTwoAlreadyHave() {
+        val net = SimNetwork(77)
+        val a = net.node("a"); val b = net.node("b")
+        Scenario.linkAll(net, listOf(a, b))
+        for (n in listOf(a, b)) n.repo.setControlSyncWanted(true)
+        val g1 = Scenario.formGroup(net, a, listOf(b), name = "First")
+        net.advance(60_000)
+        assertThat(b.repo.syncStatus.value.links.any { it.state == "LIVE" && it.peer == a.id }).isTrue()
+        val g2 = a.exec { a.repo.createGroup("Second") }
+        assertThat(Scenario.join(net, a, b, g2.id)).isTrue()
+        assertThat(net.until(300_000) { stateOf(a, g2.id, b) == MemberState.ACTIVE && stateOf(a, g1.id, b) == MemberState.ACTIVE }).isTrue()
+        // the shared connection is dropped once after the join and relinked, so the new group syncs over it too
+        a.exec { a.repo.setProfile("Alex 2", Scenario.COLOURS[3]) }
+        assertThat(net.until(300_000) { listOf(g1.id, g2.id).all { gid -> b.members(gid).first { it.id == a.id }.name == "Alex 2" } }).isTrue()
         assertThat(net.errors).isEmpty()
     }
 

@@ -114,6 +114,10 @@ interface GroupDao {
     @Query("SELECT COUNT(*) FROM group_equivocations WHERE scope = :scope AND memberId = :m AND seq = :seq")
     suspend fun hasEquivocation(scope: String, m: String, seq: Long): Int
 
+    /** Evidence rows kept for one stream (primary-key prefix scan). */
+    @Query("SELECT COUNT(*) FROM group_equivocations WHERE scope = :scope AND memberId = :m")
+    suspend fun equivocationCount(scope: String, m: String): Int
+
     @Query("SELECT * FROM group_equivocations WHERE groupId = :g ORDER BY scope, memberId, seq")
     suspend fun equivocations(g: String): List<GroupEquivocationRow>
 

@@ -66,6 +66,8 @@
     <string name="alarms_test_header">Try it</string>
     <string name="alarms_test_title">Test alarms</string>
     <string name="alarms_test_summary">Plays the sound, speech and watch vibration of each level.</string>
+    <string name="alarms_vibration_test_title">Test vibration</string>
+    <string name="alarms_vibration_test_summary">One short buzz for a notice, two for a warning, long-short-long for a high alarm and three quick taps for a lost connection. Plays on this phone only.</string>
 
     <string name="issue_dose_positive">The notice level must be above zero.</string>
     <string name="issue_warning_above_notice">Warning must be higher than notice.</string>

@@ -119,6 +119,21 @@ class AreaRepositoryTest {
         // The area keeps the plan's id, so the same plan can be started again from it.
         assertThat(repo.areas().single().groupPlanId).isEqualTo("plan-9")
     }
+
+    /** "Delete friends' data": an area adopted from a deleted group's plan keeps no friend's member id (data review r2 #14). */
+    @Test fun deletingAGroupsDataUnlinksAreasItsMembersProposed() = runBlocking<Unit> {
+        repo.adoptGroupPlan(GroupSweepPlan("plan-f", rect(100.0, 40.0), 4, 90, 10, "n=Halda", proposerHex = "b".repeat(32)), "Halda")!!
+        val keep = repo.saveArea("Other", rect(50.0, 50.0))!!
+        assertThat(repo.unlinkGroupProposers(listOf("c".repeat(32)))).isEqualTo(0)
+        assertThat(repo.unlinkGroupProposers(listOf("b".repeat(32), "c".repeat(32)))).isEqualTo(1)
+        val a = repo.areas().first { it.name == "Halda" }
+        assertThat(a.groupProposerHex).isNull()
+        assertThat(a.groupPlanId).isNull()
+        assertThat(a.sweepActive).isFalse()
+        assertThat(a.polygon).isNotEmpty() // the area itself stays
+        assertThat(repo.areas().map { it.id }).contains(keep)
+        assertThat(repo.unlinkGroupProposers(emptyList())).isEqualTo(0)
+    }
 }
 
 class SweepProposalTrackerTest {

@@ -113,6 +113,17 @@ fun liveSnackbarInset(toolbarHeight: Dp): Dp = if (toolbarHeight <= 0.dp) Snackb
 val LocalLiveSnackbarHeight = compositionLocalOf { 0.dp }
 
 /**
+ * Height of a docked card over the bottom of the screen that stays until the user closes it (the quick-capture panel; 0
+ * when none). Unlike a snackbar it is long-lived, so the one-column Live layout makes the hero smaller to stay above it
+ * ([liveHeroRoom]) instead of letting it slide under the card.
+ */
+val LocalLiveDockedHeight = compositionLocalOf { 0.dp }
+
+/** Height left for the hero above a docked card: the screen minus its bottom clearance, the top gap and the status row. */
+internal fun liveHeroRoom(maxHeight: Dp, bottomClearance: Dp, fontScale: Float = 1f): Dp =
+    maxHeight - bottomClearance - (64.dp + 34.dp * (fontScale.coerceAtLeast(1f) - 1f))
+
+/**
  * Bottom clearance of the scrolling content: the floating controls, or the snackbar above them when it shows.
  * [snackbarInset] is where the snackbar sits ([liveSnackbarInset]).
  */
@@ -213,7 +224,11 @@ private fun toolbarClearance(@Suppress("UNUSED_PARAMETER") state: LiveUiState): 
 @Composable
 private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxHeight: Dp) {
     val tokens = LocalLiveTokens.current
-    val heroSize = min(min(maxWidth - tokens.pad * 2, 340.dp), maxHeight * 0.44f).coerceAtLeast(200.dp)
+    val docked = LocalLiveDockedHeight.current
+    val heroSize = min(min(maxWidth - tokens.pad * 2, 340.dp), maxHeight * 0.44f).coerceAtLeast(200.dp).let { normal ->
+        // A docked card (quick capture) never covers the dose: the hero takes what is left above it, down to a floor.
+        if (docked > 0.dp) min(normal, liveHeroRoom(maxHeight, toolbarClearance(state), LocalDensity.current.fontScale)).coerceAtLeast(170.dp) else normal
+    }
     Column(
         Modifier
             .fillMaxSize()

@@ -228,13 +228,18 @@ class GroupRuntime(
         val d = data()
         val s = engine.groups.value.firstOrNull { it.group.id == group }
         val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
+        // Members of this group who are in no other group of this phone: their ids must not outlive the group's data.
+        val elsewhere = engine.groups.value.filter { it.group.id != group }.flatMap { o -> o.members.map { it.id.hex } }.toSet()
+        val onlyHere = s?.members?.map { it.id.hex }?.filter { it !in elsewhere }.orEmpty()
         GroupDataDeletion.run(
             group = group,
-            outings = s?.let { it.pastOutings + listOfNotNull(it.activeOuting) }.orEmpty(),
+            // every running outing (a split group runs two at once), not only the one this phone takes part in
+            outings = s?.let { it.pastOutings + (it.runningOutings + listOfNotNull(it.activeOuting)).distinctBy { o -> o.id } }.orEmpty(),
             hasArchive = { o -> d.outingArchives.get(app.fieldtick.model.board.ArchiveKeys.outing(o.id.hex)) != null },
             build = { o -> s?.let { builder.build(it, o, withViewer = false) } },
             archivesOfGroup = { key -> d.outingArchives.all().filter { it.groupKey == key } },
             save = { d.outingArchives.save(it) },
+            unlinkAreas = { d.coverage.unlinkGroupProposers(onlyHere) },
             deleteEngineData = { engine.deleteGroupData(group) },
             forgetPrefs = { forgetGroupPrefs(s) },
         )
@@ -243,7 +248,7 @@ class GroupRuntime(
     /** The deleted group's outings and finds in the app's group preferences ("already notified", "already offered"). */
     private fun forgetGroupPrefs(s: app.fieldtick.group.GroupSummary?) {
         s ?: return
-        val outings = (s.pastOutings + listOfNotNull(s.activeOuting)).map { it.id.hex }.toSet()
+        val outings = (s.pastOutings + s.runningOutings + listOfNotNull(s.activeOuting)).map { it.id.hex }.toSet()
         runCatching {
             val notified = context.getSharedPreferences("group_find_notified", Context.MODE_PRIVATE)
             notified.edit().apply { for (k in notified.all.keys) if (k in outings) remove(k) }.apply()
@@ -262,12 +267,20 @@ class GroupRuntime(
         emitAll(data().outingArchives.observeAll().map { list -> list.associate { it.groupKey to it.groupName } })
     }
 
-    private suspend fun syncSettings() {
+    private suspend fun syncSettings(): Unit = kotlinx.coroutines.coroutineScope {
+        // The name is written through on every keystroke in Group settings; each profile change is a signed event that every
+        // friend's phone keeps, so only the name the user settled on is published (cleaned like the create and join screens do).
+        launch {
+            prefs.prefs.map { app.fieldtick.groupui.model.GroupFormat.cleanName(it.groupDisplayName) to it.groupColour }
+                .distinctUntilChanged().debounce(PROFILE_SETTLE_MS)
+                .collect { (name, colour) ->
+                    if (name.isNotBlank() && engine.profile.value.let { it.name != name || it.colourArgb != colour }) {
+                        runCatching { engine.setProfile(name, colour) }
+                    }
+                }
+        }
         prefs.prefs.distinctUntilChanged().collect { p ->
             engine.updateSettings(GroupSettings(autoShareFinds = p.groupAutoShareFinds, shareAlarms = p.groupShareAlarms, fetchThumbnails = p.groupFetchThumbnails))
-            if (p.groupDisplayName.isNotBlank() && engine.profile.value.let { it.name != p.groupDisplayName || it.colourArgb != p.groupColour }) {
-                runCatching { engine.setProfile(p.groupDisplayName, p.groupColour) }
-            }
             runCatching { engine.setAllowsPublicSharing(p.groupAllowPublicSharing) }
         }
     }
@@ -315,6 +328,8 @@ class GroupRuntime(
         const val TAG = "GroupRuntime"
         const val UNWANTED_GRACE_MS = 3_000L
         const val RESTART_WAIT_MS = 5_000L
+        /** How long the display name must stay unchanged before it is published to the groups. */
+        const val PROFILE_SETTLE_MS = 1_500L
 
         /** App preferences that hold group data (outing, find and plan ids): purged with the group data. */
         val GROUP_PREFS = listOf("group_find_notified", "group_outing_offers", "sweep_proposals", PrefsPastGroupRecords.PREFS)
@@ -353,6 +368,8 @@ internal object GroupDataDeletion {
         save: suspend (app.fieldtick.model.board.OutingArchive) -> Unit,
         deleteEngineData: suspend () -> Unit,
         forgetPrefs: () -> Unit = {},
+        /** Saved areas adopted from plans of the group's members lose the proposer's id (needs the roster, so before the delete). */
+        unlinkAreas: suspend () -> Unit = {},
     ) {
         // 1. results of outings without a saved summary (running ones as they are now), already without friends' positions
         for (o in outings) {
@@ -362,7 +379,9 @@ internal object GroupDataDeletion {
         // 2. every saved summary of the group loses friends' positions
         val key = app.fieldtick.model.board.ArchiveKeys.group(group.hex)
         for (a in archivesOfGroup(key)) save(GroupDataGuard.dropFriendsPositions(a))
-        // 3. only now the group's data itself
+        // 3. saved areas no longer name a friend as the proposer of their plan
+        unlinkAreas()
+        // 4. only now the group's data itself
         deleteEngineData()
         forgetPrefs()
     }

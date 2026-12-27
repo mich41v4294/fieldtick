@@ -34,6 +34,11 @@ data class MemberUi(
     val ghost: Boolean = false,
     /** This member allows their finds and tracks in public destinations (Žhavá místa, public cards, blurred public exports). */
     val allowsPublicSharing: Boolean = false,
+    /**
+     * Set only while the group runs two or more outings at once (a split group): the name of the outing this member is on, so the
+     * screens can say who is where. Null in the usual case of one outing, or when it is not known.
+     */
+    val outingName: String? = null,
 ) {
     val initial: String get() = GroupFormat.initial(name)
     val active: Boolean get() = standing == MemberStanding.ACTIVE
@@ -105,6 +110,11 @@ data class GroupDetailUi(
     val suspects: List<MemberUi> = emptyList(),
     /** Sweep proposals of the running outing I answered "Not now" and can still accept (on the map); 0 hides the row. */
     val declinedProposals: Int = 0,
+    /**
+     * The group's other running outings besides [outing] (a split group can run two at once in different places), oldest first.
+     * A phone takes part in one outing at a time: joining one of these leaves [outing].
+     */
+    val otherOutings: List<OutingUi> = emptyList(),
 ) {
     val me: MemberUi? get() = members.firstOrNull { it.isMe }
     val full: Boolean get() = members.count { it.active } >= maxMembers
@@ -130,7 +140,11 @@ sealed interface InviteUiState {
     ) : InviteUiState
 
     /** A person asks to join: the same [confirmationCode] must show on their phone. */
-    data class Request(val joinerName: String, val joinerColourArgb: Int, val confirmationCode: String, val expiresAtMs: Long) : InviteUiState
+    data class Request(
+        val joinerName: String, val joinerColourArgb: Int, val confirmationCode: String, val expiresAtMs: Long,
+        /** A member with the same name was removed from this group earlier: the approver is asked to check it is really them. */
+        val sameNameRemoved: Boolean = false,
+    ) : InviteUiState
     data class Approved(val joinerName: String) : InviteUiState
     data object Declined : InviteUiState
     data object Expired : InviteUiState
@@ -186,6 +200,44 @@ object GroupPalette {
 
     /** The first palette colour not in [taken]; the first colour when all are taken. */
     fun nextFree(taken: Set<Int>): Int = colours.firstOrNull { it !in taken } ?: colours.first()
+
+    /**
+     * Order in which a member who cannot keep their chosen colour gets another: the colours that stay most distinguishable on the
+     * dark map and dark surfaces first, the dark ones (navy, wine, forest green, grey) last.
+     */
+    private val fallbackOrder: List<Int> = listOf(
+        0xFFE69F00.toInt(), 0xFF56B4E9.toInt(), 0xFF009E73.toInt(), 0xFFF0E442.toInt(), 0xFFCC79A7.toInt(), 0xFFD55E00.toInt(),
+        0xFF44AA99.toInt(), 0xFFAA4499.toInt(), 0xFF0072B2.toInt(), 0xFF999999.toInt(), 0xFF117733.toInt(), 0xFF882255.toInt(),
+    )
+
+    /**
+     * The colour each member of one group is shown in, the same on every phone (e2e round 2: two members who both kept the default
+     * colour were told apart only by their initial). Members are taken in a fixed order (the organizer first, then by id) and keep
+     * the colour they chose unless an earlier member has it; the others get the first free colour of [fallbackOrder], starting at
+     * a place derived from their id so that the same roster always gives the same answer. Members who left or were removed are
+     * included by the caller, so the colours of the others do not move when someone goes. With more than 12 members colours repeat.
+     */
+    fun assign(memberIds: List<String>, chosen: Map<String, Int>, organizerId: String? = null): Map<String, Int> {
+        val order = memberIds.distinct().sortedWith(compareBy<String>({ it != organizerId }, { it }))
+        val out = LinkedHashMap<String, Int>()
+        val taken = HashSet<Int>()
+        // first pass: chosen palette colours, first come first served
+        for (id in order) {
+            val c = chosen[id]
+            if (c != null && c in colours && taken.add(c)) out[id] = c
+        }
+        for (id in order) {
+            if (id in out) continue
+            val start = (stableHash(id) and 0x7fffffff) % fallbackOrder.size
+            val free = (fallbackOrder.indices).map { fallbackOrder[(start + it) % fallbackOrder.size] }.firstOrNull { it !in taken }
+            val c = free ?: fallbackOrder[start]
+            taken += c; out[id] = c
+        }
+        return out
+    }
+
+    /** A hash that is the same on every phone and every runtime (String.hashCode is specified, but spelled out to be explicit). */
+    private fun stableHash(s: String): Int = s.fold(17) { h, ch -> h * 31 + ch.code }
 }
 
 // ---- Past groups ----------------------------------------------------------------------------------

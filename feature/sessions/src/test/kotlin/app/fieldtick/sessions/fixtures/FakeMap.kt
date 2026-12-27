@@ -2,6 +2,8 @@ package app.fieldtick.sessions.fixtures
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import app.fieldtick.sessions.playback.LocalSessionPlayback
+import app.fieldtick.sessions.playback.PlaybackMath
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -13,6 +15,9 @@ import kotlin.math.sin
 /** Stand-in for the caller-provided map slot: a topo-ish background and a dose-coloured track. */
 @Composable
 fun FakeMap(modifier: Modifier) {
+    val playback = LocalSessionPlayback.current
+    val cursor = playback?.cursorMs
+    val fraction = if (cursor != null) PlaybackMath.fraction(cursor, playback.data.startMs, playback.data.endMs) else null
     Canvas(modifier) {
         drawRect(Color(0xFFE8EDDF))
         for (i in 0 until 9) {
@@ -31,6 +36,13 @@ fun FakeMap(modifier: Modifier) {
             val next = Offset(size.width * (0.1f + i * 0.027f), size.height * (0.75f - 0.45f * sin(i / 9f).toFloat()))
             drawLine(colors[(i / 5).coerceAtMost(colors.lastIndex)], prev, next, 10f, StrokeCap.Round)
             prev = next
+        }
+        // The playback marker rides the same polyline.
+        if (fraction != null) {
+            val i = fraction * 30
+            val p = Offset(size.width * (0.1f + i * 0.027f), size.height * (0.75f - 0.45f * sin(i / 9f).toFloat()))
+            drawCircle(Color.White, 16f, p)
+            drawCircle(Color(0xFF1A5FB4), 11f, p)
         }
     }
 }

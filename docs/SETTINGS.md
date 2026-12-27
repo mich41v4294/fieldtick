@@ -77,7 +77,7 @@ Generated from the settings registry (`core/model` `SettingsRegistry`) and the E
 | Settings › Group › You | Your colour | -11094807 | `group.colour` (int) | - |
 | Settings › Group › Sharing | Share my finds automatically | On | `group.autoShareFinds` (boolean) | During an outing, new finds are set to Group and sent to your group. Private finds are never sent. |
 | Settings › Group › Sharing | Share my alarms | On | `group.shareAlarms` (boolean) | Friends see a marker where your detector raised an alarm. |
-| Settings › Group › Notifications | Notify me of friends’ alarms | Off | `group.notifyMemberAlarms` (boolean) | A quiet notification when a friend’s detector reports a high alarm. Off by default. |
+| Settings › Group › Notifications | Notify me of friends’ alarms | Off | `group.notifyMemberAlarms` (boolean) | A notification with sound and vibration when a friend on your outing reports a high alarm. You can change the sound in the system settings (Friends’ alarms). Off by default. |
 | Settings › Group › Notifications | Show friends’ alarms on my watch | Off | `group.mirrorToWatch` (boolean) | Shown on the watch as a notice, never as your own alarm. Works with or without the phone notification above. |
 | Settings › Group › Connection | Bluetooth and Wi-Fi (Nearby) | On | `group.transportNearby` (boolean) | Works without any network. Needs Google Play services. |
 | Settings › Group › Sharing | Download friends’ photo thumbnails automatically | On | `group.fetchThumbnails` (boolean) | Small previews (up to 60 KB) arrive in the background when the link is idle. Full photos are only fetched when you ask. |

@@ -62,6 +62,8 @@ class WidgetScreenshotTest {
 
     @Test fun light_sizes() {
         render("widget_small_light", live(), small)
+        render("widget_small_danger_light", live(AlarmLevel.DANGER, "12.3", Trend.RISING), small)
+        render("widget_medium_danger_light", live(AlarmLevel.DANGER, "12.3", Trend.RISING), medium)
         render("widget_medium_light", live(trend = Trend.RISING), medium)
         render("widget_wide_light", live(trend = Trend.RISING), wide)
         render("widget_wide_danger_light", live(AlarmLevel.DANGER, "12.3", Trend.RISING), wide)
@@ -74,6 +76,8 @@ class WidgetScreenshotTest {
     @Config(qualifiers = "w400dp-h800dp-night-xxhdpi")
     @Test fun dark_sizes() {
         render("widget_small_dark", live(), small)
+        render("widget_small_danger_dark", live(AlarmLevel.DANGER, "12.3", Trend.RISING), small)
+        render("widget_medium_danger_dark", live(AlarmLevel.DANGER, "12.3", Trend.RISING), medium)
         render("widget_medium_dark", live(AlarmLevel.NOTICE, "0.85", Trend.RISING), medium)
         render("widget_wide_dark", live(), wide)
         render("widget_wide_danger_dark", live(AlarmLevel.DANGER, "12.3", Trend.RISING), wide)

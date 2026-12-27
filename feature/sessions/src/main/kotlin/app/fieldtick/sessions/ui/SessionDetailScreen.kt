@@ -122,6 +122,15 @@ import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.TimelineEvent
 import app.fieldtick.sessions.model.TimelineKind
 import app.fieldtick.sessions.photo.PhotoImage
+import app.fieldtick.sessions.playback.LocalSessionPlayback
+import app.fieldtick.sessions.playback.PlaybackControls
+import app.fieldtick.sessions.playback.PlaybackData
+import app.fieldtick.sessions.playback.PlaybackIndex
+import app.fieldtick.sessions.playback.PlaybackReadout
+import app.fieldtick.sessions.playback.PlaybackScrubber
+import app.fieldtick.sessions.playback.PlaybackTicks
+import app.fieldtick.sessions.playback.SessionPlayback
+import app.fieldtick.sessions.playback.rememberSessionPlayback
 import app.fieldtick.sessions.ui.chart.DoseRateChart
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
@@ -198,7 +207,12 @@ fun SessionDetailScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
-    var chartSelection by remember(state.header?.id) { mutableStateOf<SessionChartSelection?>(null) }
+    // One cursor for the dose chart, the scrubber, the readout, the elevation profile and the map; kept over rotation and process death.
+    val playbackData = remember(state.playbackTrack, state.chart, state.events, state.finds, h?.startWallMs, h?.endWallMs, h?.backgroundMicroSvH, state.display.alarms) {
+        if (h == null) PlaybackData.EMPTY else playbackDataOf(state, h)
+    }
+    val playback = rememberSessionPlayback(h?.id ?: 0L, playbackData)
+    val chartSink = remember(playback) { { sel: SessionChartSelection? -> playback.seek(sel?.timeMs) } }
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -255,21 +269,24 @@ fun SessionDetailScreen(
             return@Scaffold
         }
         CompositionLocalProvider(
-            LocalSessionChartSelection provides chartSelection,
-            LocalSessionChartSelectionSink provides { chartSelection = it },
+            // The cursor itself is read by the blocks that draw it (and by the map through LocalSessionPlayback), never
+            // provided here: a per-frame value in a composition local would recompose the whole screen while playing.
+            LocalSessionChartSelectionSink provides chartSink,
+            LocalSessionPlayback provides playback,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
                 val wide = maxWidth >= 600.dp
                 val content = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 24.dp)
                 if (wide) {
+                    // Side by side: the map and the profile on the left, the chart with its scrubber on the right.
                     Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                         Column(Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
                             HeaderBlock(h, state, true)
-                            ChartBlock(state, onSelectionChange = { chartSelection = it })
-                            ProfileBlock(state, chartSelection, onSelectionChange = { chartSelection = it })
-                            MapBlock(state, mapSlot, height = 220, actions = actions)
+                            MapBlock(state, mapSlot, height = 300, actions = actions)
+                            ProfileBlock(state, playback)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
+                            ChartBlock(state, playback)
                             FindsBlock(state.finds, state.display, actions::onOpenFind)
                             state.group?.let { g -> GroupRecordsBlock(g, state.display.doseUnit, actions::onKeepGroupFind, onLeaderboard = { actions.onOpenGroupLeaderboard(g.outingId) }) }
                             TimelineBlock(state.events, state.display, actions::onOpenFind)
@@ -279,9 +296,12 @@ fun SessionDetailScreen(
                 } else {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(content)) {
                         HeaderBlock(h, state, false)
-                        ChartBlock(state, onSelectionChange = { chartSelection = it })
-                        ProfileBlock(state, chartSelection, onSelectionChange = { chartSelection = it })
-                        MapBlock(state, mapSlot, height = 240, actions = actions)
+                        // Map on top, the chart with its scrubber below it (without a track the map is just a note, so it goes last).
+                        val hasMap = state.hasTrack && mapSlot != null
+                        if (hasMap) MapBlock(state, mapSlot, height = 240, actions = actions)
+                        ChartBlock(state, playback)
+                        ProfileBlock(state, playback)
+                        if (!hasMap) MapBlock(state, mapSlot, height = 240, actions = actions)
                         FindsBlock(state.finds, state.display, actions::onOpenFind)
                         state.group?.let { g -> GroupRecordsBlock(g, state.display.doseUnit, actions::onKeepGroupFind, onLeaderboard = { actions.onOpenGroupLeaderboard(g.outingId) }) }
                         TimelineBlock(state.events, state.display, actions::onOpenFind)
@@ -488,7 +508,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ChartBlock(state: SessionDetailUiState, onSelectionChange: (SessionChartSelection?) -> Unit) {
+private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
     var log by rememberSaveable { mutableStateOf(false) }
     val h = state.header ?: return
     SectionTitle(stringResource(R.string.st_chart_title), trailing = {
@@ -508,25 +528,54 @@ private fun ChartBlock(state: SessionDetailUiState, onSelectionChange: (SessionC
         }
     })
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
-        DoseRateChart(
-            points = state.chart,
-            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
-            log = log,
-            backgroundMicroSvH = h.backgroundMicroSvH,
-            alarms = state.display.alarms,
-            doseUnit = state.display.doseUnit,
-            findTimes = state.finds.map { it.wallMs },
-            fromMs = h.startWallMs,
-            toMs = h.endWallMs,
-            onScrubChange = onSelectionChange,
-        )
+        Column {
+            DoseRateChart(
+                points = state.chart,
+                modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = if (playback.data.isUsable) 0.dp else 10.dp),
+                log = log,
+                backgroundMicroSvH = h.backgroundMicroSvH,
+                alarms = state.display.alarms,
+                doseUnit = state.display.doseUnit,
+                findTimes = state.finds.map { it.wallMs },
+                fromMs = h.startWallMs,
+                toMs = h.endWallMs,
+                cursorMs = playback.cursorMs,
+                onCursorChange = { playback.seek(it) },
+                onScrubbingChange = { playback.scrubbing = it },
+            )
+            if (playback.data.isUsable) {
+                // The slider's track lines up with the chart's plot area (40 dp axis labels, 6 dp right margin), so the
+                // chart cursor, the thumb and the ticks share one time axis.
+                PlaybackScrubber(playback, Modifier.padding(start = 46.dp, end = 16.dp))
+                Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PlaybackControls(playback)
+                    PlaybackReadout(playback, state.display.doseUnit)
+                }
+            }
+        }
     }
+}
+
+private fun playbackDataOf(state: SessionDetailUiState, h: SessionHeader): PlaybackData {
+    val index = PlaybackIndex.of(state.playbackTrack, state.chart)
+    val start = h.startWallMs
+    val end = (h.endWallMs ?: index.lastMs ?: start).coerceAtLeast(start)
+    return PlaybackData(
+        index = index,
+        ticks = PlaybackTicks.build(state.events, state.finds, start, end),
+        startMs = start,
+        endMs = end,
+        alarms = state.display.alarms,
+        backgroundMicroSvH = h.backgroundMicroSvH,
+    )
 }
 
 /** Elevation + dose profile: axis toggle, chart, totals. Absent when the session has no usable altitude. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ProfileBlock(state: SessionDetailUiState, selection: SessionChartSelection?, onSelectionChange: (SessionChartSelection?) -> Unit) {
+private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback) {
+    val selection = playback.selection
+    val onSelectionChange = { sel: SessionChartSelection? -> playback.seek(sel?.timeMs) }
     val ui = state.profile
     if (ui == null) {
         if (state.hasTrack) ProfileEmptyBlock()

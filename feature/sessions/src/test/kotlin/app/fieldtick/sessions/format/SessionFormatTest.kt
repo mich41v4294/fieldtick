@@ -27,6 +27,15 @@ class SessionFormatTest {
         assertThat(SessionFormat.doseRateWithUnit(0.12, en, DoseRateUnit.MICRO_R_H)).isEqualTo("12.0${nb}\u03BCR/h")
     }
 
+    @Test fun speedIsKmPerHourWithLocaleSeparator() {
+        assertThat(SessionFormat.speed(1.5, en)).isEqualTo("5.4${nb}km/h")
+        assertThat(SessionFormat.speed(1.2, cs)).isEqualTo("4,3${nb}km/h")
+        assertThat(SessionFormat.speed(0.0, en)).isEqualTo("0.0${nb}km/h")
+        assertThat(SessionFormat.speed(8.0, en)).isEqualTo("29${nb}km/h")
+        assertThat(SessionFormat.speed(Double.NaN, en)).isEqualTo("—")
+        assertThat(SessionFormat.speed(-1.0, en)).isEqualTo("—")
+    }
+
     @Test fun ratioCpsAndSigma() {
         assertThat(SessionFormat.ratio(16.8, en)).isEqualTo("×17")
         assertThat(SessionFormat.ratio(3.44, cs)).isEqualTo("×3,4")

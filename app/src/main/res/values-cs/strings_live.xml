@@ -37,4 +37,19 @@
     <string name="ft_voice_sheet_saved">Hlasové poznámky uložené u tohoto nálezu: %1$d</string>
     <string name="ft_voice_sheet_done">Hotovo</string>
     <string name="ft_detector_last_seen">Detektor (poslední data)</string>
+
+    <!-- Quick-capture panel (Live, after Mark find) -->
+    <string name="ft_qc_announce">Nález uložen, rychlý záznam otevřen</string>
+    <string name="ft_qc_title">Nález uložen</string>
+    <string name="ft_qc_summary">U nálezu %1$s · nyní %2$s, %3$s</string>
+    <string name="ft_qc_summary_nodata">U nálezu %1$s · nyní bez dat</string>
+    <string name="ft_qc_photo">Fotka</string>
+    <string name="ft_qc_voice">Hlas</string>
+    <plurals name="ft_qc_photos">
+        <item quantity="one">%1$d fotka přidána</item>
+        <item quantity="few">%1$d fotky přidány</item>
+        <item quantity="many">%1$d fotky přidány</item>
+        <item quantity="other">%1$d fotek přidáno</item>
+    </plurals>
+    <string name="ft_qc_open_details">Otevřít detail</string>
 </resources>

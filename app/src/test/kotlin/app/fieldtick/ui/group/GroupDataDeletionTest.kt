@@ -61,7 +61,8 @@ class GroupDataDeletionTest {
             group, listOf(running),
             hasArchive = { false }, build = { archive(it) }, archivesOfGroup = { emptyList() },
             save = { order += "save" }, deleteEngineData = { order += "delete" }, forgetPrefs = { order += "prefs" },
+            unlinkAreas = { order += "areas" },
         )
-        assertThat(order).containsExactly("save", "delete", "prefs").inOrder()
+        assertThat(order).containsExactly("save", "areas", "delete", "prefs").inOrder()
     }
 }

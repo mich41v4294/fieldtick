@@ -269,6 +269,10 @@ class Kdf(private val crypto: GroupCrypto, private val joinHintIterations: Int =
     fun linkAuthSigned(group: GroupId, nonceA: ByteArray, nonceB: ByteArray, a: MemberId, b: MemberId): ByteArray =
         s("ft.link.v1") + group.bytes() + nonceA + nonceB + a.bytes() + b.bytes()
 
+    /** Key of a history bundle sealed to one member (16.5): ECDH with a fresh ephemeral key, bound to the group and the recipient. */
+    fun historyKey(shared: ByteArray, ephPub: ByteArray, recipientAgreePub: ByteArray, group: GroupId, recipient: MemberId): ByteArray =
+        crypto.hkdf(shared, ephPub + recipientAgreePub, s("ft.grp.hist.v1") + group.bytes() + recipient.bytes(), 32)
+
     /** Wraps [key] for [recipient] (section 2.4). */
     fun wrap(key: ByteArray, scope: String, gen: Int, recipient: Member): KeyWrap {
         val eph = crypto.ephemeral()

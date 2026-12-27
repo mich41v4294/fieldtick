@@ -47,6 +47,8 @@ interface SettingsActions : TtsGuidanceActions {
     // Alarms
     /** Play the earcon + phrase (+ watch haptic) of [level] so the user knows what it sounds like. */
     fun onTestAlarm(level: AlarmLevel) {}
+    /** Vibrate this phone with the pattern of [level] (no sound, no watch), so the user can learn the patterns. */
+    fun onTestVibration(level: AlarmLevel) {}
 
     // Sound & speech
     /** Play a few seconds of [mode] at the current volume. */

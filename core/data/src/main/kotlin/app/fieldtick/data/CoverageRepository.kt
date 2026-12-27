@@ -298,6 +298,15 @@ class CoverageRepository(
 
     suspend fun renameArea(id: Long, name: String) = withContext(io) { dao.renameArea(id, name.trim()) }
 
+    /**
+     * "Delete friends' data" of a group: saved areas adopted from a plan that one of [memberHexes] proposed lose the proposer's
+     * member id and the plan link (a running one stops, as after a restore); the area and its shape stay. Pass only members who are
+     * in no other group of this phone. Returns the number of areas unlinked.
+     */
+    suspend fun unlinkGroupProposers(memberHexes: Collection<String>): Int = withContext(io) {
+        if (memberHexes.isEmpty()) 0 else memberHexes.distinct().chunked(500).sumOf { dao.unlinkGroupProposers(it) }
+    }
+
     suspend fun deleteArea(id: Long) = withContext(io) { dao.deleteArea(id) }
 
     /**

@@ -49,7 +49,7 @@
     <string name="ft_grp_sync_alone">Zatiaľ len vy. Pozvite priateľa.</string>
     <string name="ft_grp_sync_nobody">Nikto teraz nie je v dosahu</string>
     <string name="ft_grp_sync_some">Synchronizované s %1$d z %2$d</string>
-    <string name="ft_grp_sync_offline_note">Vaše dáta sú v bezpečí v tomto telefóne. Keď budete zase pri niekom z priateľov, synchronizujú sa sama.</string>
+    <string name="ft_grp_sync_offline_note">Vaše dáta sú v\u00A0bezpečí v\u00A0tomto telefóne. Synchronizujú sa, keď budete zase pri niekom z\u00A0priateľov a\u00A0jeden z\u00A0vás bude na vychádzke alebo bude mať otvorenú obrazovku Skupina.</string>
     <string name="ft_grp_last_sync">Posledná synchronizácia %1$s</string>
     <string name="ft_grp_last_seen">Posledná správa %1$s</string>
     <string name="ft_grp_rekey_title">Treba obnoviť kľúče</string>
@@ -155,7 +155,7 @@
     <string name="ft_grp_set_share_alarms">Zdieľať moje alarmy</string>
     <string name="ft_grp_set_share_alarms_sub">Priatelia uvidia značku tam, kde váš detektor spustil alarm.</string>
     <string name="ft_grp_set_notify_alarms">Upozorňovať na alarmy priateľov</string>
-    <string name="ft_grp_set_notify_alarms_sub">Tiché upozornenie, keď detektor priateľa ohlási vysoký alarm. V predvolenom stave vypnuté.</string>
+    <string name="ft_grp_set_notify_alarms_sub">Upozornenie so zvukom a\u00A0vibráciami, keď priateľ na vašej vychádzke ohlási vysoký alarm. Zvuk môžete zmeniť v\u00A0nastaveniach systému (Alarmy priateľov). V predvolenom stave vypnuté.</string>
     <string name="ft_grp_set_mirror_watch">Zobrazovať alarmy priateľov na hodinkách</string>
     <string name="ft_grp_set_mirror_watch_sub">Na hodinkách sa zobrazí ako upozornenie, nikdy ako váš vlastný alarm. Funguje s upozornením v telefóne aj bez neho.</string>
     <string name="ft_grp_transports_intro">Telefóny sa nájdu priamo. Dosah je približne 30 až 100 m na voľnom priestranstve a v lese menej; vzdialenejší priatelia sa dorovnajú, keď sa stretnete.</string>
@@ -287,4 +287,18 @@
     <string name="ft_grp_past_delete_action">Vymazať dáta priateľov zo skupiny %1$s</string>
     <string name="ft_grp_invite_approved_unnamed">Váš priateľ je teraz v\u00A0skupine.</string>
     <string name="ft_grp_join_err_removed">Organizátor tejto skupiny tento telefón zo skupiny odobral, takže sa do nej nemôže znova pripojiť. Ak ide podľa vás o\u00A0omyl, opýtajte sa ho.</string>
+    <string name="ft_grp_join_slow_code">V\u00A0okolí nie je žiadny telefón s\u00A0týmto kódom. Overte kód u\u00A0priateľa.</string>
+    <string name="ft_grp_join_slow_code_note">Nesprávne zadaný kód sa k\u00A0telefónu priateľa nedostane, takže sa zlé pokusy do pozvánky nikdy nerátajú. Hľadanie medzitým pokračuje.</string>
+    <string name="ft_grp_join_slow_qr">Telefón priateľa sa zatiaľ nenašiel. Zostaňte blízko, nechajte na jeho telefóne otvorenú obrazovku Pozvať a\u00A0skontrolujte Wi-Fi a\u00A0Bluetooth.</string>
+    <string name="ft_grp_join_edit_code">Upraviť kód</string>
+    <string name="ft_grp_other_outing_title">Prebieha aj: %1$s</string>
+    <string name="ft_grp_other_outing_note">Skupina sa rozdelila a\u00A0má dve vychádzky naraz. Telefón sa zúčastňuje vždy len jednej vychádzky.</string>
+    <string name="ft_grp_join_this_outing">Pripojiť sa k\u00A0tejto vychádzke</string>
+    <string name="ft_grp_switch_title">Prejsť na vychádzku „%1$s“?</string>
+    <string name="ft_grp_switch_body">Opustíte vychádzku „%1$s“: telefón sa zúčastňuje vždy len jednej vychádzky. Vaša doterajšia trasa a\u00A0nálezy zostanú pri nej.</string>
+    <string name="ft_grp_switch_confirm">Prejsť</string>
+    <string name="ft_grp_member_on_outing">Na vychádzke „%1$s“</string>
+    <string name="ft_grp_past_delete_pending_dissolve">dáta priateľov sa vymažú, keď sa o\u00A0rozpustení skupiny dozvie niekto z\u00A0priateľov</string>
+    <string name="ft_grp_outing_default_name">Vychádzka · %1$s</string>
+    <string name="ft_grp_request_removed_name">Zo skupiny bol predtým odobratý člen s\u00A0menom %1$s. Pred pridaním si overte, kto to naozaj je.</string>
 </resources>

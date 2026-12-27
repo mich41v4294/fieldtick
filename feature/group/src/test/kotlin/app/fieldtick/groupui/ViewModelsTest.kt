@@ -207,6 +207,45 @@ class ViewModelsTest {
         assertThat(repo.calls.count { it.startsWith("joinCode") }).isEqualTo(1)
     }
 
+    /** e2e round 2 (E2E-6): a mistyped code searched for 10 minutes with no way out and no hint. */
+    @Test fun `a join that finds nobody says what to check after a while and keeps searching`() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val repo = FakeGroupUiRepository()
+        val vm = JoinViewModel(repo, FakeSettings(GroupSettingsUi(displayName = "Jana")), slowAfterMs = 60_000)
+        vm.setCode("ABCD2345"); vm.joinWithTypedCode()
+        assertThat(vm.state.value.join).isEqualTo(JoinUiState.Connecting)
+        assertThat(vm.state.value.viaCode).isTrue()
+        testScheduler.advanceTimeBy(59_000); testScheduler.runCurrent()
+        assertThat(vm.state.value.slow).isFalse()
+        testScheduler.advanceTimeBy(2_000); testScheduler.runCurrent()
+        assertThat(vm.state.value.slow).isTrue()
+        // the search is not stopped: a late inviter still moves the screen on
+        assertThat(repo.join.closed).isEqualTo(0)
+        // "Try again": a fresh search with the same code, the hint starts over
+        vm.searchAgain()
+        assertThat(repo.calls.count { it == "joinCode:ABCD2345:Jana" }).isEqualTo(2)
+        assertThat(vm.state.value.slow).isFalse()
+        repo.join.state.value = JoinUiState.WaitingForApproval("123456", null)
+        testScheduler.advanceTimeBy(120_000); testScheduler.runCurrent()
+        assertThat(vm.state.value.slow).isFalse()
+        // "Edit code" / Cancel: back to the form with the code kept
+        vm.reset()
+        assertThat(vm.state.value.join).isEqualTo(JoinUiState.Idle)
+        assertThat(vm.state.value.code).isEqualTo("ABCD2345")
+    }
+
+    @Test fun `try again after a scanned invitation found nobody scans the same invitation again`() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val repo = FakeGroupUiRepository()
+        val vm = JoinViewModel(repo, FakeSettings(GroupSettingsUi(displayName = "Jana")), slowAfterMs = 1_000)
+        assertThat(vm.onScanned(validQr)).isTrue()
+        testScheduler.advanceTimeBy(2_000); testScheduler.runCurrent()
+        assertThat(vm.state.value.slow).isTrue()
+        assertThat(vm.state.value.viaCode).isFalse()
+        vm.searchAgain()
+        assertThat(repo.calls.count { it == "joinQr:Jana" }).isEqualTo(2)
+    }
+
     @Test fun `settings view model persists changes and debug connect reports`() = runTest {
         val repo = FakeGroupUiRepository(); val settings = FakeSettings()
         val vm = GroupSettingsViewModel(settings, repo)

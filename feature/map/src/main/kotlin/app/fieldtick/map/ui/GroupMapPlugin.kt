@@ -66,7 +66,7 @@ class GroupMapPlugin : MapOverlayPlugin {
             val (m, mk) = GroupMapGeoJson.members(newState)
             val (a, ak) = GroupMapGeoJson.alarms(newState)
             val imgs = HashMap<String, Bitmap>()
-            for (k in mk) GroupMapGeoJson.parseMarkerKey(k)?.let { imgs[k] = drawMarker(it.argb, it.initial, it.freshness, d) }
+            for (k in mk) GroupMapGeoJson.parseMarkerKey(k)?.let { imgs[k] = drawMarker(it.argb, it.initial, it.freshness, d, it.otherOuting) }
             for (k in ak) GroupMapGeoJson.parseAlarmKey(k)?.let { imgs[k] = drawAlarm(it, d) }
             Built(m, GroupMapGeoJson.tracks(newState), GroupMapGeoJson.finds(newState), a, imgs)
         }
@@ -189,8 +189,12 @@ class GroupMapPlugin : MapOverlayPlugin {
             return 0.2126 * r + 0.7152 * g + 0.0722 * b
         }
 
-        /** 40 dp marker: colour disc, initial, ring (solid live / dashed stale / dotted and faded offline). */
-        fun drawMarker(argb: Int, initial: String, f: MemberFreshness, density: Float): Bitmap {
+        /**
+         * 40 dp marker: colour disc, initial, ring (solid live / dashed stale / dotted and faded offline). A member on another
+         * outing of the group ([otherOuting], a split group) gets a rounded square instead of a disc: a shape, not a colour, tells
+         * them apart.
+         */
+        fun drawMarker(argb: Int, initial: String, f: MemberFreshness, density: Float, otherOuting: Boolean = false): Bitmap {
             val size = (44 * density).toInt().coerceAtLeast(24)
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             bmp.density = (160 * density).toInt()
@@ -200,7 +204,9 @@ class GroupMapPlugin : MapOverlayPlugin {
             val rad = size / 2f - ring
             val alpha = if (f == MemberFreshness.OFFLINE) 115 else 255
             val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb; this.alpha = alpha }
-            c.drawCircle(cx, cx, rad, fill)
+            val corner = rad * 0.35f
+            val shape = android.graphics.RectF(cx - rad * 0.9f, cx - rad * 0.9f, cx + rad * 0.9f, cx + rad * 0.9f)
+            if (otherOuting) c.drawRoundRect(shape, corner, corner, fill) else c.drawCircle(cx, cx, rad, fill)
             val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = ring; color = 0xFF202020.toInt()
                 when (f) {
@@ -209,7 +215,12 @@ class GroupMapPlugin : MapOverlayPlugin {
                     MemberFreshness.OFFLINE -> { pathEffect = DashPathEffect(floatArrayOf(1 * density, 4 * density), 0f); strokeCap = Paint.Cap.ROUND }
                 }
             }
-            c.drawCircle(cx, cx, rad + ring / 2f, stroke)
+            if (otherOuting) {
+                val r = ring / 2f
+                c.drawRoundRect(android.graphics.RectF(shape.left - r, shape.top - r, shape.right + r, shape.bottom + r), corner + r, corner + r, stroke)
+            } else {
+                c.drawCircle(cx, cx, rad + ring / 2f, stroke)
+            }
             val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = if (luminance(argb) > 0.5) 0xFF1B1B1B.toInt() else 0xFFFFFFFF.toInt()
                 this.alpha = if (f == MemberFreshness.OFFLINE) 200 else 255

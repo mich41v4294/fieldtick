@@ -18,6 +18,8 @@ object Limits {
     const val MAX_PHOTOS = 4
     const val MAX_STR = 4_000
     const val MAX_ROSTER = 16
+    /** Members listed in an authority event's causal past (`seen`, 16.2): everybody this phone has a control log of, bounded. */
+    const val MAX_SEEN = 256
 
     /**
      * Rejected rows (no payload) a store keeps per stream. Past it a store forgets further rejections: a member who signs ever

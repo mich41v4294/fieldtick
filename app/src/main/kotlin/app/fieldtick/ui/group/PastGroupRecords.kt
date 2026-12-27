@@ -17,11 +17,15 @@ data class PastGroupRecord(val groupKey: String, val groupHex: String?, val name
 interface PastGroupRecords {
     val records: StateFlow<Map<String, PastGroupRecord>>
     fun put(r: PastGroupRecord)
+
+    /** Drops the answer for [groupKey]: I am a working member of that group again (invited back after a leave). */
+    fun forget(groupKey: String)
 }
 
 class InMemoryPastGroupRecords : PastGroupRecords {
     override val records = MutableStateFlow<Map<String, PastGroupRecord>>(emptyMap())
     override fun put(r: PastGroupRecord) = records.update { it + (r.groupKey to r) }
+    override fun forget(groupKey: String) = records.update { it - groupKey }
 }
 
 /**
@@ -47,6 +51,12 @@ class PrefsPastGroupRecords(context: Context) : PastGroupRecords {
         val stored = if (r.decision == PastDecision.DELETED) r.copy(groupHex = null) else r
         prefs.edit().putString(r.groupKey, JSONObject().put("g", stored.groupHex.orEmpty()).put("n", r.name).put("r", r.reason.name).put("d", r.decision.name).toString()).apply()
         records.update { it + (r.groupKey to stored) }
+    }
+
+    override fun forget(groupKey: String) {
+        if (!records.value.containsKey(groupKey)) return
+        prefs.edit().remove(groupKey).apply()
+        records.update { it - groupKey }
     }
 
     companion object {

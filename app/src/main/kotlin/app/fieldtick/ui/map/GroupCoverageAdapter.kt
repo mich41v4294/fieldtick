@@ -47,24 +47,29 @@ internal class GroupCoverageAdapter(
      * the outing, unlike the group roster, which also lists friends who never joined it). Names and colours come from the
      * roster; a heard member the roster does not know yet still counts, in grey. A member silent for more than 10 minutes
      * drops out, so their remaining lines fall to the others without any event (design 5.3).
+     * Presence belongs to the group (round 2), so in a split group the members on the group's other running outing are heard too:
+     * they are not sweepers of this outing and are left out ([app.fieldtick.ui.group.memberOutings]). Colours are the group's
+     * display colours ([app.fieldtick.ui.group.memberColours]), the same as on the markers.
      */
     override val members: StateFlow<List<CoverageMember>> = core.activeOuting
         .flatMapLatest { o ->
             if (o == null || !o.participating) {
                 flowOf(emptyList())
             } else {
-                combine(core.presence, core.groups, core.members(o.group).onStart { emit(emptyList()) }, minuteTicks()) { presence, groups, roster, now ->
+                val elsewhere: Flow<Set<MemberId>> = with(app.fieldtick.ui.group.MapStateAccess) { core.membersOnOtherOutings(o) }
+                combine(core.presence, core.groups, core.members(o.group).onStart { emit(emptyList()) }, minuteTicks(), elsewhere.onStart { emit(emptySet()) }) { presence, groups, roster, now, away ->
                     val me = groups.firstOrNull { it.group.id == o.group }?.group?.me ?: return@combine emptyList()
                     val byId = roster.associateBy { it.id }
+                    val colours = app.fieldtick.ui.group.memberColours(roster)
                     val ids = LinkedHashSet<MemberId>()
                     ids += me
                     for ((id, p) in presence) {
                         val state = byId[id]?.state
-                        if (id != me && now - p.lastHeardMs <= SILENT_MS && state != MemberState.REVOKED && state != MemberState.LEFT) ids += id
+                        if (id != me && id !in away && now - p.lastHeardMs <= SILENT_MS && state != MemberState.REVOKED && state != MemberState.LEFT) ids += id
                     }
                     ids.map { id ->
                         val m = byId[id]
-                        CoverageMember(id, m?.name.orEmpty(), m?.colourArgb ?: UNKNOWN_COLOUR, isMe = id == me)
+                        CoverageMember(id, m?.name.orEmpty(), colours[id] ?: m?.colourArgb ?: UNKNOWN_COLOUR, isMe = id == me)
                     }
                 }
             }

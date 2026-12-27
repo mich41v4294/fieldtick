@@ -90,7 +90,8 @@ private fun pastSummary(g: PastGroupUi): String {
     )
     val data = stringResource(
         when {
-            g.deletePending -> R.string.ft_grp_past_delete_pending
+            // the delete waits until a friend has the news: my leave, or the dissolve I made
+            g.deletePending -> if (g.reason == PastReason.DISSOLVED) R.string.ft_grp_past_delete_pending_dissolve else R.string.ft_grp_past_delete_pending
             g.friendsData -> R.string.ft_grp_past_data_kept
             else -> R.string.ft_grp_past_data_deleted
         },

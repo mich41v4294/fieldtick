@@ -18,6 +18,12 @@ data class GroupConfig(
     val hlcMaxSkewMs: Long = 5L * 60 * 1000,
     val inviteTtlMs: Long = 10L * 60 * 1000,
     val joinHandshakeTimeoutMs: Long = 60_000,
+    /** How long (engine time) an inviter waits for the joiner's acknowledgement of the Welcome before the endorsement is dropped. */
+    val welcomeAckTimeoutMs: Long = 30_000,
+    /** Organizers after the first (by member id) wait this long per rank before rotating keys (deduplication, 16.3). */
+    val rekeyStaggerMs: Long = 20_000,
+    /** Link HELLO version (16.6). Production 3; tests play an older build that the link refuses. */
+    val helloVersion: Int = 3,
     val fixMovingMs: Long = 10_000,
     val fixMovingM: Double = 15.0,
     val fixStationaryMs: Long = 60_000,
@@ -102,14 +108,23 @@ internal class FindHist {
 internal class SeqAlloc(var next: Long, var end: Long)
 
 internal object Types {
-    val ROSTER = setOf(EventType.ENDORSE, EventType.REVOKE, EventType.MEMBERSHIP, EventType.PROFILE)
-    val CONTROL_LOAD = setOf(EventType.ENDORSE, EventType.REVOKE, EventType.MEMBERSHIP, EventType.PROFILE, EventType.KEY_UPDATE, EventType.KEY_GRANT, EventType.OUTING_START, EventType.SEQ_SKIP, EventType.TRACK_SUMMARY)
+    val ROSTER = setOf(EventType.ENDORSE, EventType.REVOKE, EventType.MEMBERSHIP, EventType.PROFILE, EventType.ROLE)
+    val CONTROL_LOAD = setOf(EventType.ENDORSE, EventType.REVOKE, EventType.MEMBERSHIP, EventType.PROFILE, EventType.KEY_UPDATE, EventType.KEY_GRANT, EventType.OUTING_START, EventType.SEQ_SKIP, EventType.TRACK_SUMMARY,
+        EventType.ROLE, EventType.HISTORY_GRANT)
     val OUTING_LOAD = setOf(EventType.FIND, EventType.FIND_EDIT, EventType.FIND_DELETE, EventType.SWEEP_PLAN, EventType.SWEEP_PART, EventType.SWEEP_ACCEPT, EventType.SWEEP_CLAIM, EventType.ALARM, EventType.ALARM_CLEAR, EventType.OUTING_LEAVE, EventType.OUTING_JOIN, EventType.KEY_UPDATE, EventType.KEY_GRANT, EventType.SEQ_SKIP, EventType.TRACK_SUMMARY)
 }
 
 /** Everything the engine keeps in memory per group (rebuilt from the store on load). */
 internal class GroupRuntime(var group: Group) {
     var seed: List<Member> = emptyList()
+    /** group-orgs: the Welcome's past (the inviter's `seen` when it welcomed me): what [seed] already reflects (16.2). */
+    var seedSeen: Map<MemberId, Long> = emptyMap()
+    /** Every key update of every scope (authority events, judged by the roster fold, 16.2). */
+    val keyUpdateEvents = ArrayList<GroupEvent.KeyUpdated>()
+    /** Key updates whose causal past is not all here yet: adopted once it is and they are valid. */
+    val pendingKeyUpdates = ArrayList<GroupEvent.KeyUpdated>()
+    /** Engine time this phone first saw that a key rotation is needed (organizers after the first wait their turn, 16.3). */
+    var rekeySince: Long? = null
     var roster: RosterState = RosterState(emptyMap(), group.organizer, setOf(group.organizer), false, emptyMap(), emptyMap())
     val keys = HashMap<String, java.util.TreeMap<Int, ByteArray>>()
     val keyChecks = HashMap<String, ByteArray>()
@@ -134,11 +149,16 @@ internal class GroupRuntime(var group: Group) {
     /** Highest seq of each member's own `OutingJoin` / `OutingLeave` per outing: who takes part right now (discovery duty, 3.6). */
     val outingJoinSeq = HashMap<Pair<OutingId, MemberId>, Long>()
     val outingLeaveSeq = HashMap<Pair<OutingId, MemberId>, Long>()
+    /**
+     * Members who wrote something of their own into an outing (round 2): key material and seq skips do not count, so an organizer at home
+     * who rekeys the outing after a removal is not taken for a participant (who would never leave it and keep the others looking for it).
+     */
+    val outingWriters = HashSet<Pair<OutingId, MemberId>>()
 
     /** [m] takes part in [o]: it started it, announced joining it or wrote into it, and has not left it since. */
     fun participates(o: Outing, m: MemberId): Boolean {
         val joined = outingJoinSeq[o.id to m]
-        val left = outingLeaveSeq[o.id to m] ?: return o.startedBy == m || joined != null || vv.maxSeq(StreamId(o.id.hex, m)) > 0
+        val left = outingLeaveSeq[o.id to m] ?: return o.startedBy == m || joined != null || (o.id to m) in outingWriters
         return joined != null && joined > left
     }
     val lastEventMs = HashMap<OutingId, Long>()
@@ -150,6 +170,10 @@ internal class GroupRuntime(var group: Group) {
     val updateWraps = HashMap<String, Set<MemberId>>()
     /** Outing scope -> members its `OutingStarted` wrapped generation 0 to (first writer wins, as for the key check). */
     val outingStartWraps = HashMap<String, Set<MemberId>>()
+    /** Outings this phone knows of but holds no key for yet (no wrap in their start, e.g. it joined the group while they ran apart from its inviter): registered when a grant of generation 0 arrives. */
+    val pendingStarts = HashMap<OutingId, GroupEvent.OutingStarted>()
+    /** Latest `OutingLeave` hybrid time per outing: an outing every participant left ends at the same time on every phone. */
+    val outingLeaveHlc = HashMap<OutingId, Long>()
     var lastKeyUpdateHlc = 0L
     /** Outings with a plan that is ahead of this phone's clock: re-evaluated every tick. */
     val sweepWatch = HashSet<OutingId>()

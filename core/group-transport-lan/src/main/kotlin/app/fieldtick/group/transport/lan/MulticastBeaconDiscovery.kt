@@ -48,17 +48,17 @@ class MulticastBeaconDiscovery(
     override fun startAdvertising(ad: LanBeacon) {
         sender?.cancel()
         val payload = ad.encode()
+        // e2e E2E-3: one failed send (no route in airplane mode, a network change) used to end the beacon for good; each round now
+        // opens what it needs and a failure only skips that round
         sender = scope.launch {
-            runCatching {
-                DatagramSocket().use { socket ->
-                    val target = InetSocketAddress(InetAddress.getByName(LanBeacon.GROUP_ADDRESS), LanBeacon.PORT)
+            val target = runCatching { InetSocketAddress(InetAddress.getByName(LanBeacon.GROUP_ADDRESS), LanBeacon.PORT) }.getOrNull() ?: return@launch
+            while (isActive) {
+                runCatching {
                     val iface = multicastInterface()
-                    if (iface != null) runCatching { MulticastSocket().apply { networkInterface = iface }.use { it.send(DatagramPacket(payload, payload.size, target)) } }
-                    while (isActive) {
-                        socket.send(DatagramPacket(payload, payload.size, target))
-                        delay(intervalMs)
-                    }
+                    if (iface != null) MulticastSocket().apply { networkInterface = iface }.use { it.send(DatagramPacket(payload, payload.size, target)) }
+                    else DatagramSocket().use { it.send(DatagramPacket(payload, payload.size, target)) }
                 }
+                delay(intervalMs)
             }
         }
     }
@@ -71,29 +71,37 @@ class MulticastBeaconDiscovery(
         if (listener?.isActive == true) return
         multicastLock.acquire()
         listener = scope.launch {
-            var socket: MulticastSocket? = null
             try {
-                socket = MulticastSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(LanBeacon.PORT))
-                    soTimeout = 1_000
-                    val group = InetSocketAddress(InetAddress.getByName(LanBeacon.GROUP_ADDRESS), LanBeacon.PORT)
-                    val iface = multicastInterface()
-                    if (iface != null) joinGroup(group, iface) else @Suppress("DEPRECATION") joinGroup(group.address)
-                }
-                synchronized(this@MulticastBeaconDiscovery) { listenSocket = socket }
-                val buf = ByteArray(64)
+                // e2e E2E-3: a socket error (the network went away) used to end listening for good while the transport thought it was
+                // discovering; the socket is reopened (on the interface of the moment) until discovery stops
                 while (isActive) {
-                    val packet = DatagramPacket(buf, buf.size)
-                    try { socket.receive(packet) } catch (e: SocketTimeoutException) { continue }
-                    val beacon = LanBeacon.parse(buf, packet.length) ?: continue
-                    val host = packet.address?.hostAddress?.substringBefore('%') ?: continue
-                    _peers.tryEmit(LanPeerAd(host, beacon.port, beacon.hint, beacon.memberHint))
+                    var socket: MulticastSocket? = null
+                    try {
+                        socket = MulticastSocket(null).apply {
+                            reuseAddress = true
+                            bind(InetSocketAddress(LanBeacon.PORT))
+                            soTimeout = 1_000
+                            val group = InetSocketAddress(InetAddress.getByName(LanBeacon.GROUP_ADDRESS), LanBeacon.PORT)
+                            val iface = multicastInterface()
+                            if (iface != null) joinGroup(group, iface) else @Suppress("DEPRECATION") joinGroup(group.address)
+                        }
+                        synchronized(this@MulticastBeaconDiscovery) { listenSocket = socket }
+                        val buf = ByteArray(64)
+                        while (isActive) {
+                            val packet = DatagramPacket(buf, buf.size)
+                            try { socket.receive(packet) } catch (e: SocketTimeoutException) { continue }
+                            val beacon = LanBeacon.parse(buf, packet.length) ?: continue
+                            val host = packet.address?.hostAddress?.substringBefore('%') ?: continue
+                            _peers.tryEmit(LanPeerAd(host, beacon.port, beacon.hint, beacon.memberHint))
+                        }
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                    } finally {
+                        runCatching { socket?.close() }
+                    }
+                    delay(LISTEN_RETRY_MS)
                 }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
             } finally {
-                runCatching { socket?.close() }
                 multicastLock.release()
             }
         }
@@ -106,6 +114,8 @@ class MulticastBeaconDiscovery(
     }
 
     override fun close() { stopAdvertising(); stopDiscovery(); scope.cancel() }
+
+    private companion object { const val LISTEN_RETRY_MS = 3_000L }
 
     private fun multicastInterface(): NetworkInterface? = runCatching {
         NetworkInterface.getNetworkInterfaces().asSequence().firstOrNull { ni ->

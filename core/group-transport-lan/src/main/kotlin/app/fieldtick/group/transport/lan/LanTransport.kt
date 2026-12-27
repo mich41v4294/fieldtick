@@ -14,6 +14,7 @@ import app.fieldtick.group.TransportStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -90,6 +92,10 @@ class LanTransport(
     private val pendingHellos = java.util.concurrent.atomic.AtomicInteger()
     /** Peer ids with an outgoing link or dial in progress (connect() is idempotent per peer). */
     private val dialing = ConcurrentHashMap<String, Job>()
+    /** Last time each dial loop did something (an attempt, a frame): a loop silent for [STALE_DIAL_MS] is replaced by connect(). */
+    private val dialProgress = ConcurrentHashMap<String, Long>()
+    /** Bumped on every network change: dial loops waiting out a back-off retry at once. */
+    private val networkEpoch = MutableStateFlow(0L)
     private val discoveredAt = ConcurrentHashMap<String, Long>()
     /** The hint each discovered peer advertised: presented in our hello when dialling it (the [GroupTransport.connect] contract). */
     private val discoveredHint = ConcurrentHashMap<String, GroupHint>()
@@ -107,10 +113,26 @@ class LanTransport(
             scope = s
             if (!openServer(s)) return@withLock
             s.launch { discovery.peers.collect { onDiscovered(it) } }
+            s.launch { network.changes.collect { onNetworkChange() } }
             config.debugPeersFile?.let { file -> s.launch { debugPeersLoop(file) } }
         }
         if (_status.value is TransportStatus.Stopped || _status.value is TransportStatus.Unavailable) _status.value = baseStatus()
         applyMode()
+    }
+
+    /**
+     * e2e E2E-3: after airplane mode the advert, the discovery and a dial loop deep in its back-off stayed as they were (NSD and the
+     * beacon socket belong to the network that went away). Now everything is restarted and every dial loop retries at once.
+     */
+    private suspend fun onNetworkChange() {
+        networkEpoch.value = networkEpoch.value + 1
+        announcedAt.clear()
+        lock.withLock {
+            if (scope == null) return@withLock
+            if (_status.value is TransportStatus.Unavailable || _status.value == TransportStatus.Ready) _status.value = baseStatus()
+            runCatching { discovery.stopDiscovery(); discovery.stopAdvertising() }
+            applyMode()
+        }
     }
 
     private fun baseStatus(): TransportStatus =
@@ -204,34 +226,55 @@ class LanTransport(
         val (host, port) = parsePeerId(peer.id) ?: return
         val peerId = formatPeerId(host, port)
         if (!discoveredAt.containsKey(peerId)) manualPeers += peerId
-        if (links.values.any { it.peerId == peerId && it.outgoing } || dialing.containsKey(peerId)) return
-        dialing[peerId] = s.launch { dialLoop(host, port, peerId) }
+        if (links.values.any { it.peerId == peerId && it.outgoing }) return
+        // e2e E2E-3: a map entry left behind (a loop started on a scope stop() was cancelling, or a loop that ended before its entry
+        // was written) made every later connect() a no-op for that peer: no dial, no SYN, for good. A loop must be alive and have done
+        // something recently to count; the entry is written before the loop runs and removed only by that same loop.
+        val running = dialing[peerId]
+        if (running != null && running.isActive && nowMs() - (dialProgress[peerId] ?: Long.MIN_VALUE / 2) < STALE_DIAL_MS) return
+        running?.cancel()
+        val job = s.launch(start = CoroutineStart.LAZY) { dialLoop(host, port, peerId) }
+        dialing[peerId] = job; dialProgress[peerId] = nowMs()
+        job.start()
     }
 
+    /** Test hook: a dial entry whose loop never ran (the race of a connect() with stop(), see [connect]). */
+    internal fun injectStaleDialForTest(peerId: String) { dialing[peerId] = Job().also { it.cancel() } }
+
     private suspend fun dialLoop(host: String, port: Int, peerId: String) {
+        val self = currentCoroutineContext()[Job]
         val backoff = ReconnectBackoff(random = random)
         val firstFailureAt = nowMs()
         try {
             while (currentCoroutineContext().isActive) {
-                val socket = tryDial(host, port, peerId)
-                if (socket != null) {
-                    val ended = runLink(socket, peerId, outgoing = true)
+                dialProgress[peerId] = nowMs()
+                val ended = try {
+                    tryDial(host, port, peerId)?.let { runLink(it, peerId, outgoing = true) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null // anything unexpected counts as one failed attempt; the loop goes on
+                }
+                if (ended != null) {
                     if (ended.closedByUs) return
                     if (ended.wasHealthy) backoff.reset()
-                } else if (!manualPeers.contains(peerId) && nowMs() - firstFailureAt > config.redialWindowMs) {
-                    return
                 }
                 if (scope?.isActive != true) return
                 if (!manualPeers.contains(peerId) && nowMs() - firstFailureAt > config.redialWindowMs) return
-                delay(backoff.next())
+                // a network change (airplane mode off, Wi-Fi back) ends the wait at once
+                val epoch = networkEpoch.value
+                val woke = withTimeoutOrNull(backoff.next()) { networkEpoch.first { it != epoch } } != null
+                if (woke) backoff.reset()
             }
         } finally {
-            dialing.remove(peerId)
+            if (self != null) dialing.remove(peerId, self)
         }
     }
 
     private suspend fun tryDial(host: String, port: Int, peerId: String): Socket? = withContext(io) {
-        val socket = network.socketFactory().createSocket()
+        // e2e E2E-3: on Android the socket is bound to the Wi-Fi `Network` when it is created, and that throws once the network is
+        // gone; it used to be outside the try, so the exception ended the dial loop
+        val socket = try { network.socketFactory().createSocket() } catch (e: IOException) { return@withContext null } catch (e: RuntimeException) { return@withContext null }
         try {
             socket.connect(InetSocketAddress(host, port), config.connectTimeoutMs.toInt())
             isolationTimeouts.clear()
@@ -244,7 +287,19 @@ class LanTransport(
             // Refused / unreachable: the host answered or the route is missing; not isolation.
             runCatching { socket.close() }
             null
+        } catch (e: RuntimeException) {
+            runCatching { socket.close() }
+            null
         }
+    }
+
+    /**
+     * Hands an event to the core, or gives up after [LanConfig.readTimeoutMs]: a consumer that takes nothing for that long must not
+     * keep a link's reader (and its dial loop) suspended for good (e2e E2E-3: a dial loop stuck in `emit` never redialled).
+     */
+    private suspend fun emitBounded(ev: TransportEvent) {
+        if (_events.tryEmit(ev)) return
+        withTimeoutOrNull(config.readTimeoutMs) { _events.emit(ev) } ?: throw IOException("events not taken")
     }
 
     /** Heuristic: several distinct discovered peers whose SYN is silently dropped, and no link ever worked. */
@@ -323,16 +378,17 @@ class LanTransport(
             // it now, from its hello, before the link comes up (connect() is idempotent while this dial runs).
             if (outgoing && peerId in manualPeers) {
                 discoveredHint.putIfAbsent(peerId, hello.hint) // its redials present the peer's own hint from now on
-                _events.emit(TransportEvent.PeerFound(PeerRef(TransportId.LAN, peerId, parsePeerId(peerId)?.first), hello.hint, hello.memberHint))
+                emitBounded(TransportEvent.PeerFound(PeerRef(TransportId.LAN, peerId, parsePeerId(peerId)?.first), hello.hint, hello.memberHint))
             }
             val peer = PeerRef(TransportId.LAN, peerId, null)
-            _events.emit(TransportEvent.LinkUp(linkId, peer, incoming = !outgoing, authDigits = null))
+            emitBounded(TransportEvent.LinkUp(linkId, peer, incoming = !outgoing, authDigits = null))
             val writer = s.launch { link.writeLoop() }
             try {
                 withContext(io) {
                     while (true) {
                         val body = reader.read() ?: break
-                        _events.emit(TransportEvent.Frame(linkId, body))
+                        if (outgoing) dialProgress[peerId] = nowMs()
+                        emitBounded(TransportEvent.Frame(linkId, body))
                     }
                 }
                 reason = "peer closed"
@@ -385,7 +441,7 @@ class LanTransport(
         // racing that window would still queue a frame on a dead link and report success.
         links.values.toList().also { links.clear() }.forEach { it.closedByUs = true; it.closeSocket() }
         s?.cancel()
-        dialing.clear(); manualPeers.clear(); discoveredAt.clear(); discoveredHint.clear(); announcedAt.clear(); isolationTimeouts.clear()
+        dialing.clear(); dialProgress.clear(); manualPeers.clear(); discoveredAt.clear(); discoveredHint.clear(); announcedAt.clear(); isolationTimeouts.clear()
         everLinked = false
         _status.value = TransportStatus.Stopped
     }
@@ -398,8 +454,9 @@ class LanTransport(
         fun closeSocket() { runCatching { socket.close() } }
 
         suspend fun writeLoop() {
-            val out = socket.getOutputStream()
             try {
+                // inside the try: a link closed before its writer starts throws here, and that used to escape as an uncaught exception
+                val out = socket.getOutputStream()
                 while (true) {
                     val next = withTimeoutOrNull(config.keepaliveMs) { queue.receive() }
                     val bytes = if (next == null) LanFraming.KEEPALIVE else LanFraming.encode(next, config.maxFrameBytes)
@@ -424,5 +481,7 @@ class LanTransport(
         private const val DISCOVER_ON_MS = 8_000L
         private const val REANNOUNCE_MS = 20_000L
         private const val HEALTHY_MS = 10_000L
+        /** A dial loop that made no attempt and read no frame for this long is considered stuck (backoff 60 s + connect + read timeout). */
+        private const val STALE_DIAL_MS = 3 * 60_000L
     }
 }

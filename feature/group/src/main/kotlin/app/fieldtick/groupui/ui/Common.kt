@@ -83,6 +83,8 @@ internal fun GroupScaffold(
         barSize = FtBarSize.Large,
         actions = { actions() },
         snackbarHost = { snackbar?.let { FtSnackbarHost(it) } },
+        // group names are the user's own and can be long ("Pozvánka do skupiny …"): two lines, then "…"
+        titleMaxLines = 2,
         content = content,
     )
 }

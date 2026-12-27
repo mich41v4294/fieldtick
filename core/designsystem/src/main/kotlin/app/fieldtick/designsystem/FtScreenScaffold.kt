@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +56,8 @@ fun FtScreenScaffold(
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    /** Lines the title may take before it ends in "…" (screens titled with a user-chosen name use 2); TalkBack reads it whole. */
+    titleMaxLines: Int = 1,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // Landscape phones: a large collapsing bar would eat most of the height.
@@ -62,7 +65,7 @@ fun FtScreenScaffold(
     val scroll = if (compactHeight) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val barColors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor, scrolledContainerColor = containerColor)
     val titleContent: @Composable () -> Unit = {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        Text(title, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading(); if (titleMaxLines > 1) contentDescription = title })
     }
     val subtitleContent: (@Composable () -> Unit)? = subtitle?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
     val navigation: @Composable () -> Unit = {

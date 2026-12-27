@@ -169,10 +169,22 @@ fun GroupDetailRoute(
             onOpenProposals = { sweep.openDeclined(); onShowOnMap(null) },
         ),
         messages = vm.messages,
-        suggestedOutingName = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date()),
+        suggestedOutingName = defaultOutingName(context, System.currentTimeMillis()),
         sessionRunning = surveying.isRunning,
         observerActive = observing,
     )
+}
+
+/**
+ * The name a new outing is offered with: "Outing · 27 Dec, 14:05" (the phone's 12/24-hour setting), so two outings on one day are
+ * told apart (e2e round 2: both were "Dec 27, 2026"). No place name: that would need an online lookup, and nothing leaves the phone.
+ */
+internal fun defaultOutingName(context: android.content.Context, nowMs: Long): String {
+    val locale = context.resources.configuration.locales[0] ?: java.util.Locale.getDefault()
+    val skeleton = if (android.text.format.DateFormat.is24HourFormat(context)) "dMMMHHmm" else "dMMMhmma"
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+    val time = java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(nowMs))
+    return context.getString(app.fieldtick.groupui.R.string.ft_grp_outing_default_name, time)
 }
 
 /**
@@ -207,7 +219,7 @@ fun GroupJoinRoute(onBack: () -> Unit, onOpenGroup: (String) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     JoinScreen(
         state, onBack, vm::setDisplayName, vm::setColour, vm::setCode, { code -> app.fieldtick.groupui.model.InviteQr.looksLikeInvite(code).also { ok -> if (ok) askNearby { vm.onScanned(code) } } }, { askNearby { vm.joinWithTypedCode() } },
-        onRetry = vm::reset, onOpenGroup = onOpenGroup,
+        onRetry = vm::reset, onOpenGroup = onOpenGroup, onSearchAgain = vm::searchAgain,
     )
 }
 

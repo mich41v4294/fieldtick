@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,10 +52,59 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceNoteSheet(findId: Long, onDismiss: () -> Unit) {
+    val snackbar = remember { SnackbarHostState() }
+    val capture = rememberVoiceCapture(findId, snackbar)
+    val saved = capture.saved
+    val ui = capture.ui
+    val actions = capture.actions
+    // Closing the sheet mid-take keeps what was said (the find has its notes list for the rest).
+    val dismiss = { capture.stopIfRecording(); onDismiss() }
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(app.fieldtick.sessions.R.string.st_voice_title), style = MaterialTheme.typography.headlineSmall)
+            VoiceRecorderPanel(ui, actions)
+            if (saved > 0) {
+                Text(
+                    stringResource(R.string.ft_voice_sheet_saved, saved),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = dismiss) { Text(stringResource(R.string.ft_voice_sheet_done)) }
+            }
+            FtSnackbarHost(snackbar)
+        }
+    }
+}
+
+/** The voice recorder for one find, shared by [VoiceNoteSheet] and the quick-capture panel. */
+@Stable
+class VoiceCapture internal constructor(
+    val ui: VoiceUiState,
+    val actions: VoiceNoteActions,
+    /** Notes saved on this find since it was shown. */
+    val saved: Int,
+    private val recording: Boolean,
+    private val stop: () -> Unit,
+) {
+    /** Keeps what was said so far when the take is still running (the find has its notes list for the rest). */
+    fun stopIfRecording() { if (recording) stop() }
+}
+
+/**
+ * The recorder state and actions for [findId]: asks for the microphone just in time (the reason is shown in a
+ * snackbar on [snackbar]), reports start and save problems there, and stops a running take for this find when the
+ * composition for it goes away (another find, undo, closing).
+ */
+@Composable
+fun rememberVoiceCapture(findId: Long, snackbar: SnackbarHostState): VoiceCapture {
     val context = LocalContext.current
     val voice = context.app.graph.voiceNotes
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
     val recorder by voice.recorder.collectAsStateWithLifecycle()
     val busy by voice.microphoneBusy.collectAsStateWithLifecycle(false)
     var saved by rememberSaveable(findId) { mutableStateOf(0) }
@@ -112,26 +162,10 @@ fun VoiceNoteSheet(findId: Long, onDismiss: () -> Unit) {
             override fun onVoiceRecordStop() = voice.stopRecording()
         }
     }
-    // Closing the sheet mid-take keeps what was said (the find has its notes list for the rest).
-    val dismiss = { if (mine && recorder is RecorderState.Recording) voice.stopRecording(); onDismiss() }
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(app.fieldtick.sessions.R.string.st_voice_title), style = MaterialTheme.typography.headlineSmall)
-            VoiceRecorderPanel(ui, actions)
-            if (saved > 0) {
-                Text(
-                    stringResource(R.string.ft_voice_sheet_saved, saved),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.ft_voice_sheet_done)) }
-            }
-            FtSnackbarHost(snackbar)
-        }
+    val recording = mine && recorder is RecorderState.Recording
+    val currentRecording by androidx.compose.runtime.rememberUpdatedState(recording)
+    androidx.compose.runtime.DisposableEffect(findId) {
+        onDispose { if (currentRecording) voice.stopRecording() }
     }
+    return VoiceCapture(ui, actions, saved, recording) { voice.stopRecording() }
 }

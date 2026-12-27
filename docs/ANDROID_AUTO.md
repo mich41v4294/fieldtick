@@ -1,6 +1,25 @@
 # Android Auto
 
-FieldTick has a templated Android Auto app (Android for Cars App Library, category IoT) under `app/src/main/kotlin/app/fieldtick/carapp/`. It shows the dose rate and level of the connected detector, Start/Stop survey, Mark spot, the last alerts, and mirrors alarm notifications onto the car screen. Design and category decision: [design/CAR_MODE.md](design/CAR_MODE.md); release checklist: [RELEASING.md](RELEASING.md).
+FieldTick has a templated Android Auto app (Android for Cars App Library, category IoT) under `app/src/auto/kotlin/app/fieldtick/carapp/`. It shows the dose rate and level of the connected detector, Start/Stop survey, Mark spot, the last alerts, and mirrors alarm notifications onto the car screen. Design and category decision: [design/CAR_MODE.md](design/CAR_MODE.md); release checklist: [RELEASING.md](RELEASING.md).
+
+## Build flag
+
+Android Auto is compiled only when `-Pfieldtick.androidAuto=true`. The default follows the build type: **on for sideload builds, off whenever `-Pfieldtick.playBuild=true`** (Google Play builds leave it out for now); pass the property explicitly to override either way:
+
+```sh
+./gradlew :app:assembleRelease                                                      # sideload: Android Auto on
+./gradlew :app:assembleRelease -Pfieldtick.playBuild=true                           # Play: off
+./gradlew :app:assembleRelease -Pfieldtick.playBuild=true -Pfieldtick.androidAuto=true   # Play with Android Auto
+./gradlew :app:assembleRelease -Pfieldtick.androidAuto=false                        # sideload without it
+```
+
+| Without Android Auto | With Android Auto |
+|---|---|
+| No `FieldTickCarAppService`, no `CarNotificationReceiver`, no `automotive_app_desc` / `androidx.car.app.minCarApiLevel` meta-data, no `androidx.car.app.CarAppService` intent filter in the merged manifest | `src/auto/AndroidManifest.xml` is merged into the debug and release manifests |
+| `androidx.car.app:app` is not a dependency; no car notifications code (`:app` compiles the inert `src/noauto` hooks: alarm notifications are posted with plain `NotificationManagerCompat`) | `:app` compiles `src/auto/kotlin` (`carapp/`) and the car strings (`src/auto/res`) |
+| The car app unit tests (`src/testAuto`) are not compiled | `./gradlew :app:testDebugUnitTest --tests "app.fieldtick.carapp.*"` |
+
+The phone's own **car mode** (`ui/car/CarModeActivity`, `:core:car`, the "drive" Quick Settings tile and the car suggestion) is not Android Auto and is in every build. CI checks that the Play configuration has no car entries in its merged manifest or dependencies and that Play with Android Auto and sideload without it compile.
 
 ## Testing without a car: the Desktop Head Unit (DHU)
 
@@ -18,7 +37,7 @@ What to check, in order (the full list is in [RELEASING.md](RELEASING.md), "Manu
 - With the simulator: the value and the level word update (never faster than every 3 s), in `day` and `night`, also under `restrict all`.
 - Mark spot answers with a toast; there is no text input anywhere.
 - Notification: lower the warning threshold on the phone. One pop-up appears on the car screen, a second warning within a minute only goes to the notification centre, a "notice" never shows, and tapping the pop-up opens the FieldTick car home screen, not the phone UI.
-- Unit tests that need no head unit: `./gradlew :app:testDebugUnitTest --tests "app.fieldtick.carapp.*"`.
+- Unit tests that need no head unit (only in builds with Android Auto, the sideload default): `./gradlew :app:testDebugUnitTest --tests "app.fieldtick.carapp.*"`.
 
 ## PendingIntent policy
 

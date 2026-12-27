@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Timeline playback (session detail) -->
+    <string name="st_pb_title">Playback</string>
+    <string name="st_pb_play">Play</string>
+    <string name="st_pb_pause">Pause</string>
+    <string name="st_pb_controls_cd">Playback controls</string>
+    <string name="st_pb_speed_group_cd">Playback speed</string>
+    <string name="st_pb_speed_1">1×</string>
+    <string name="st_pb_speed_10">10×</string>
+    <string name="st_pb_speed_60">60×</string>
+    <string name="st_pb_speed_fit">Fit 30 s</string>
+    <string name="st_pb_speed_cd">Speed %1$s</string>
+    <string name="st_pb_speed_fit_cd">Play the whole walk in 30 seconds</string>
+    <string name="st_pb_slider_cd">Timeline position</string>
+    <string name="st_pb_prev_event">Previous event</string>
+    <string name="st_pb_next_event">Next event</string>
+    <string name="st_pb_hint">Drag the chart or the slider, or press play, to follow the walk on the map.</string>
+    <string name="st_pb_time">Time</string>
+    <string name="st_pb_dose">Dose rate</string>
+    <string name="st_pb_cps">Count rate</string>
+    <string name="st_pb_speed">Speed</string>
+    <string name="st_pb_elevation">Elevation</string>
+    <string name="st_pb_distance">From start</string>
+    <string name="st_pb_not_recorded">not recorded</string>
+    <string name="st_pb_tick_alarm">Alarm at %1$s</string>
+    <string name="st_pb_tick_find">Find at %1$s</string>
+</resources>

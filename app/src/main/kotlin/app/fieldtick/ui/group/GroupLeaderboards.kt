@@ -44,11 +44,15 @@ class GroupArchiveBuilder(
         return make(group, snap, withViewer, now())
     }
 
-    private suspend fun make(group: GroupSummary, snap: app.fieldtick.group.OutingSnapshot, withViewer: Boolean, savedAt: Long): OutingArchive =
-        OutingArchiver.fromSnapshot(
+    private suspend fun make(group: GroupSummary, raw: app.fieldtick.group.OutingSnapshot, withViewer: Boolean, savedAt: Long): OutingArchive {
+        // saved results show each member in the colour the group screens and the map use (never two in one colour)
+        val colours = memberColours(raw.members)
+        val snap = raw.copy(members = raw.members.map { m -> colours[m.id]?.let { m.copy(colourArgb = it) } ?: m })
+        return OutingArchiver.fromSnapshot(
             snap, group.group.id.hex, group.group.name, group.group.me, coverageOf(snap.outing.id), savedAt,
             ExportAttribution::label, if (withViewer) viewerFinds(snap.outing.id) else emptyList(),
         )
+    }
 
     /** Follows the outing while it runs (about once a second at most). */
     fun live(group: GroupSummary, outing: Outing): Flow<OutingArchive> =
@@ -64,7 +68,9 @@ class GroupArchiveBuilder(
 }
 
 /** Every outing of the groups this phone is in, with the outings that ended (and were not saved yet) shown from live data. */
-private fun GroupSummary.allOutings(): List<Outing> = pastOutings + listOfNotNull(activeOuting)
+internal fun GroupSummary.allOutings(): List<Outing> =
+    // every running outing: a split group runs two at once, and [GroupSummary.activeOuting] is only the one this phone is on
+    (pastOutings + runningOutings + listOfNotNull(activeOuting)).distinctBy { it.id }
 
 /**
  * Writes the archive of an outing once it ended (and for any ended outing that has none yet, e.g. one that ended while the app was
@@ -139,4 +145,15 @@ class CoreLeaderboardSource(
     }
 
     override suspend fun localFindId(findUuid: String): Long? = runCatching { data().finds.idForUuid(findUuid) }.getOrNull()
+
+    /** Each member's public-sharing flag from the roster as it is now (exports apply it, not the flag saved with the results). */
+    override fun publicConsent(): Flow<Map<String, Map<String, Boolean>>> {
+        val repo = core() ?: return flowOf(emptyMap())
+        return repo.groups.map { gs ->
+            gs.associate { g ->
+                val hex = g.group.id.hex
+                ArchiveKeys.group(hex) to g.members.associate { m -> ArchiveKeys.member(hex, m.id.hex) to m.allowsPublicSharing }
+            }
+        }.distinctUntilChanged()
+    }
 }

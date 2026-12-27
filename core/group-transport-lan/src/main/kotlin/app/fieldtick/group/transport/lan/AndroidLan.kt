@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.wifi.WifiManager
+import kotlinx.coroutines.channels.awaitClose
 import javax.net.SocketFactory
 
 /** Binds outgoing LAN links to the Wi-Fi (or Ethernet) network when one exists, so they never leak onto mobile data. */
@@ -22,6 +23,15 @@ class AndroidLanNetwork(context: Context) : LanNetwork {
     override fun socketFactory(): SocketFactory = lanNetwork()?.socketFactory ?: SocketFactory.getDefault()
 
     override fun hasLocalNetwork(): Boolean = lanNetwork() != null || SystemLanNetwork.hasLocalNetwork()
+
+    override val changes: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.callbackFlow {
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { trySend(Unit) }
+            override fun onLost(network: android.net.Network) { trySend(Unit) }
+        }
+        val ok = runCatching { cm?.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), cb) }.isSuccess
+        awaitClose { if (ok) runCatching { cm?.unregisterNetworkCallback(cb) } }
+    }
 }
 
 /** Production wiring of the LAN transport: NSD plus the multicast beacon fallback. */

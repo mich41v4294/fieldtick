@@ -46,8 +46,8 @@ class AlarmAlertGate(private val reminderMs: Long = REMINDER_MS) {
 
 /** Alarm notifications on the high-importance channel, with an "Acknowledge" action. */
 class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
-    /** The same notification also appears on a connected Android Auto screen (rate-limited, see carapp.CarAlertGate). */
-    private val carNotifications = app.fieldtick.carapp.CarNotifications(context.applicationContext)
+    /** In Android Auto builds the same notification also appears on a connected car screen (rate-limited, see carapp.CarAlertGate). */
+    private val androidAuto = app.fieldtick.carapp.AndroidAutoAlarm(context.applicationContext)
     private val gate = AlarmAlertGate()
 
     override fun show(level: AlarmLevel, title: String, text: String, alert: Boolean, localOnly: Boolean) {
@@ -55,7 +55,7 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
         if (app.fieldtick.car.CarModeForeground.active) {
             // The car screen shows the alert itself (with Acknowledge); a heads-up would cover its Close/Mute buttons.
             NotificationManagerCompat.from(context).cancel(ALARM_NOTIF_ID)
-            if (noisy) alertWithoutNotification()
+            if (noisy) alertWithoutNotification(level)
             return
         }
         val ack = PendingIntent.getService(
@@ -74,15 +74,15 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
             .setLocalOnly(localOnly)
             .setContentIntent(openApp(context))
             .addAction(0, context.getString(R.string.ft_notif_acknowledge), ack)
-            .let { carNotifications.extend(it, level, noisy) }
-        // Posted through CarNotificationManager, as the Car App Library requires for notifications extended with CarAppExtender.
-        notifySafely(context, ALARM_NOTIF_ID, FieldTickApp.CHANNEL_ALARM) { id ->
-            androidx.car.app.notification.CarNotificationManager.from(context).notify(id, n)
-        }
+            .let { androidAuto.extend(it, level, noisy) }
+        // With Android Auto this goes through CarNotificationManager, as the Car App Library requires for notifications extended with CarAppExtender.
+        notifySafely(context, ALARM_NOTIF_ID, FieldTickApp.CHANNEL_ALARM) { id -> androidAuto.post(id, n) }
+        // One vibration pattern per level (it outranks the channel's own, so they do not overlap).
+        if (noisy) app.fieldtick.notify.AlarmVibration.playAlarm(context, level)
     }
 
     /** Same sound and vibration the alarm channel would have made, without a heads-up card. */
-    private fun alertWithoutNotification() {
+    private fun alertWithoutNotification(level: AlarmLevel) {
         runCatching {
             val nm = context.getSystemService(android.app.NotificationManager::class.java)
             val ch = nm?.getNotificationChannel(FieldTickApp.CHANNEL_ALARM)
@@ -91,15 +91,13 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
             if (audio?.ringerMode == android.media.AudioManager.RINGER_MODE_NORMAL && ch?.sound != null) {
                 android.media.RingtoneManager.getRingtone(context, ch.sound)?.play()
             }
-            if (audio?.ringerMode != android.media.AudioManager.RINGER_MODE_SILENT) {
-                context.getSystemService(android.os.Vibrator::class.java)
-                    ?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250), -1))
-            }
         }
+        app.fieldtick.notify.AlarmVibration.playAlarm(context, level)
     }
 
     override fun cancel() {
         gate.reset()
+        app.fieldtick.notify.AlarmVibration.cancel(context)
         NotificationManagerCompat.from(context).cancel(ALARM_NOTIF_ID)
     }
 

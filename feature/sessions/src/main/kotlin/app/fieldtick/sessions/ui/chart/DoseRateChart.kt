@@ -73,6 +73,14 @@ fun DoseRateChart(
     toMs: Long? = null,
     height: Dp = 220.dp,
     onScrubChange: (SessionChartSelection?) -> Unit = {},
+    /**
+     * Cursor of a linked timeline (epoch-ms). When [onCursorChange] is set the chart is controlled: it draws the
+     * cursor at [cursorMs] and reports every touch through [onCursorChange]; otherwise it keeps its own cursor.
+     */
+    cursorMs: Long? = null,
+    onCursorChange: ((Long?) -> Unit)? = null,
+    /** True while a finger drags over the chart. */
+    onScrubbingChange: (Boolean) -> Unit = {},
 ) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
@@ -82,7 +90,15 @@ fun DoseRateChart(
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.tabular().copy(color = colors.onSurfaceVariant)
     val density = LocalDensity.current
-    var scrubX by remember { mutableStateOf<Float?>(null) }
+    var localCursor by remember { mutableStateOf<Long?>(null) }
+    val controlled = onCursorChange != null
+    val cursor = if (controlled) cursorMs else localCursor
+    val cursorCallback by rememberUpdatedState(onCursorChange)
+    val scrubbingCallback by rememberUpdatedState(onScrubbingChange)
+    fun setCursor(ms: Long?) {
+        val cb = cursorCallback
+        if (cb != null) cb(ms) else localCursor = ms
+    }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val scrubCallback by rememberUpdatedState(onScrubChange)
     val bgLabel = stringResource(R.string.st_background_short)
@@ -126,20 +142,21 @@ fun DoseRateChart(
         val fraction = ((x - leftPad) / plotW).coerceIn(0f, 1f)
         return t0 + (fraction.toDouble() * (t1 - t0)).toLong()
     }
+    // Per-width work done once, not on every cursor move (playback redraws the canvas each frame).
+    val segments = remember(env, plotW, t0, t1) { ChartEnvelope.segments(ChartEnvelope.downsample(env, plotW.toInt().coerceAtLeast(1) / 2, t0, t1)) }
+    fun xOfTime(t: Long): Float = leftPad + ((t - t0).toDouble() / (t1 - t0) * plotW).toFloat()
     // Use the same point for the drawn scrubber, its tooltip, accessibility and the map slot.
-    val scrubPoint = remember(scrubX, env, t0, t1, canvasSize) {
-        scrubX?.let { x -> ChartEnvelope.nearest(env, timeAt(x)) }
-    }
+    val scrubPoint = remember(cursor, env) { cursor?.let { ChartEnvelope.nearest(env, it) } }
     val scrubLabel = scrubPoint?.let { p ->
         stringResource(
             R.string.st_chart_scrub,
-            SessionFormat.time(p.tMs, locale, zone),
+            SessionFormat.time(cursor ?: p.tMs, locale, zone),
             SessionFormat.doseRateWithUnit(p.avg, locale, doseUnit),
             SessionFormat.doseRate(p.max, locale, doseUnit),
         )
     }
-    LaunchedEffect(scrubPoint) {
-        scrubCallback(scrubPoint?.let { SessionChartSelection(it.tMs, it.avg, it.max) })
+    LaunchedEffect(scrubPoint, controlled) {
+        if (!controlled) scrubCallback(scrubPoint?.let { SessionChartSelection(it.tMs, it.avg, it.max) })
     }
     val accessibleDescription = listOfNotNull(desc, scrubLabel).joinToString(". ")
 
@@ -154,16 +171,20 @@ fun DoseRateChart(
                 .fillMaxWidth()
                 .height(height)
                 .onSizeChanged { canvasSize = it }
-                .pointerInput(env, t0, t1, canvasSize) {
-                    detectTapGestures(onTap = { scrubX = if (scrubX == null) it.x else null })
+                .pointerInput(env, t0, t1, canvasSize, cursor) {
+                    // A tap moves the cursor there; a tap on the cursor itself clears it.
+                    detectTapGestures(onTap = {
+                        val c = cursor
+                        if (c != null && kotlin.math.abs(xOfTime(c) - it.x) < 12.dp.toPx()) setCursor(null) else setCursor(timeAt(it.x))
+                    })
                 }
                 .pointerInput(env, t0, t1, canvasSize) {
                     // Horizontal only, so vertical swipes still scroll the page.
                     detectHorizontalDragGestures(
-                        onDragStart = { scrubX = it.x },
-                        onDragEnd = { },
-                        onDragCancel = { scrubX = null },
-                    ) { change, _ -> scrubX = change.position.x }
+                        onDragStart = { scrubbingCallback(true); setCursor(timeAt(it.x)) },
+                        onDragEnd = { scrubbingCallback(false) },
+                        onDragCancel = { scrubbingCallback(false) },
+                    ) { change, _ -> setCursor(timeAt(change.position.x)) }
                 },
         ) {
             if (canvasSize.width <= 0 || canvasSize.height <= 0) return@Canvas
@@ -212,10 +233,9 @@ fun DoseRateChart(
             }
 
             // Envelope + average line per continuous segment.
-            val cols = ChartEnvelope.downsample(env, plotW.toInt().coerceAtLeast(1) / 2, t0, t1)
             val lineBrush = levelBrush(guides, ::y, topPad, plotH, colors.primary)
             val bandColor = colors.primary.copy(alpha = if (sunlight) 0.30f else 0.20f)
-            for (seg in ChartEnvelope.segments(cols)) {
+            for (seg in segments) {
                 if (seg.size == 1) {
                     val p = seg[0]
                     drawLine(bandColor, Offset(x(p.tMs), y(p.max)), Offset(x(p.tMs), y(p.min)), stroke * 2)
@@ -263,7 +283,7 @@ fun DoseRateChart(
             // Scrubber. The callback above publishes this exact point to the map.
             scrubPoint?.let { p ->
                 val label = scrubLabel ?: return@let
-                val xx = x(p.tMs)
+                val xx = x(cursor ?: p.tMs)
                 drawLine(colors.onSurface.copy(alpha = 0.7f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair * 1.5f)
                 drawCircle(colors.onSurface, 4.dp.toPx(), Offset(xx, y(p.avg)))
                 drawTooltip(

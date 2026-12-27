@@ -72,6 +72,8 @@
     <string name="alarms_test_header">Vyzkoušejte</string>
     <string name="alarms_test_title">Otestovat alarmy</string>
     <string name="alarms_test_summary">Přehraje zvuk, hlášení a vibrace hodinek pro každý stupeň.</string>
+    <string name="alarms_vibration_test_title">Otestovat vibrace</string>
+    <string name="alarms_vibration_test_summary">Jedno krátké zabzučení pro upozornění, dvě pro varování, dlouhé-krátké-dlouhé pro vysoký alarm a tři rychlá klepnutí pro ztracené spojení. Přehraje se jen v tomto telefonu.</string>
 
     <string name="issue_dose_positive">Stupeň upozornění musí být větší než nula.</string>
     <string name="issue_warning_above_notice">Varování musí být vyšší než upozornění.</string>

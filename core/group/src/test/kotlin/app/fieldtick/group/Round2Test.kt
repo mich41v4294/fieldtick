@@ -3,6 +3,7 @@ package app.fieldtick.group
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertThrows
+import kotlinx.coroutines.sync.withLock
 import org.junit.Test
 import java.util.Random
 
@@ -34,7 +35,13 @@ class Round2Test {
         val a = net.node("A"); val b = net.node("B"); val late = net.node("L")
         Scenario.linkAll(net, listOf(a, b, late))
         val g = Scenario.formGroup(net, a, listOf(b))
+        a.repo.setControlSyncWanted(true); b.repo.setControlSyncWanted(true)
         val o1 = a.exec { a.repo.startOuting(g.id, "Morning") }
+        // B stays on the first outing while A starts a second one (one phone takes part in one outing: A leaves the first, which
+        // would end it if nobody else were on it, round 2)
+        assertThat(net.until(120_000) { b.exec { b.store.outings(g.id) }.any { it.id == o1.id } }).isTrue()
+        b.exec { b.repo.joinOuting(o1.id, null) }
+        assertThat(net.until(120_000) { a.exec { a.engine.lock.withLock { a.engine.rts.getValue(g.id).let { rt -> rt.participates(rt.outings.getValue(o1.id), b.id) } } } }).isTrue()
         val o2 = a.exec { a.repo.startOuting(g.id, "Evening") }
         Scenario.profile(late, "Late")
         assertThat(Scenario.join(net, a, late, g.id)).isTrue()

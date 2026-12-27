@@ -30,8 +30,8 @@ class SyncRobustnessTest {
         val ok = net.until(120_000) { org.exec { org.repo.members(g.id).first() }.first { it.id == c.id }.state != MemberState.ACTIVE }
         assertThat(ok).isTrue()
         net.advance(10 * 60_000)
-        assertThat(controlGens(org, g)).containsExactly(0, 1)
-        assertThat(controlGens(b, g)).containsExactly(0, 1)
+        assertThat(controlGens(org, g).map { it ushr 16 }).containsExactly(0, 1)
+        assertThat(controlGens(b, g).map { it ushr 16 }).containsExactly(0, 1)
         noErrors(net)
     }
 
@@ -46,7 +46,7 @@ class SyncRobustnessTest {
         c.exec { c.repo.leaveGroup(g.id) }
         net.advance(2 * 3_600_000L)
         // one rotation for the one departure; before the fix every 2 s tick wrote another KeyUpdate
-        assertThat(controlGens(org, g).max()).isAtMost(2)
+        assertThat(controlGens(org, g).max() ushr 16).isAtMost(2)
         noErrors(net)
     }
 
@@ -234,8 +234,8 @@ class SyncRobustnessTest {
         org.exec { org.repo.setProfile("Alex1", 2) }          // control event under generation 1
         org.exec { org.repo.rekey(g.id) }                      // generation 2
         val all = org.store.allLive().filter { it.scope == g.id.hex && it.writer == org.id }
-        val ku2 = all.first { it.type == EventType.KEY_UPDATE && it.gen == 2 }
-        val gen1 = all.first { it.type == EventType.PROFILE && it.gen == 1 }
+        val ku2 = all.first { it.type == EventType.KEY_UPDATE && it.gen ushr 16 == 2 }
+        val gen1 = all.first { it.type == EventType.PROFILE && it.gen ushr 16 == 1 }
         val gen0 = all.filter { it.type == EventType.PROFILE && it.gen == 0 }.maxBy { it.seq }
         assertThat(b.exec { b.engine.ingestForTest(ku2.bytes) }).isEqualTo(GroupEngine.Ing.APPLIED)
         val keys = b.engine.rts.values.first().keys.getValue(g.id.hex)

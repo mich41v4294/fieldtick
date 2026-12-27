@@ -15,20 +15,24 @@ object GroupMapGeoJson {
     const val KIND_ALARM = "alarm"
     const val MAX_TRACK_POINTS = 500
 
-    /** Image key of a member marker: colour, initial and freshness (so a few dozen images cover everyone). */
-    fun markerKey(argb: Int, initial: String, freshness: MemberFreshness): String =
-        "ftgm:m:%08x:%s:%d".format(java.util.Locale.ROOT, argb, initial, freshness.ordinal)
+    /**
+     * Image key of a member marker: colour, initial, freshness and whether the member is on another outing of the group (so a few
+     * dozen images cover everyone).
+     */
+    fun markerKey(argb: Int, initial: String, freshness: MemberFreshness, otherOuting: Boolean = false): String =
+        "ftgm:m:%08x:%s:%d".format(java.util.Locale.ROOT, argb, initial, freshness.ordinal) + if (otherOuting) ":o" else ""
 
     fun alarmKey(argb: Int): String = "ftgm:a:%08x".format(java.util.Locale.ROOT, argb)
 
-    class MarkerSpec(val argb: Int, val initial: String, val freshness: MemberFreshness)
+    class MarkerSpec(val argb: Int, val initial: String, val freshness: MemberFreshness, val otherOuting: Boolean = false)
 
     fun parseMarkerKey(key: String): MarkerSpec? {
         val p = key.split(':')
-        if (p.size != 5 || p[0] != "ftgm" || p[1] != "m") return null
+        if (p.size !in 5..6 || p[0] != "ftgm" || p[1] != "m") return null
+        if (p.size == 6 && p[5] != "o") return null
         val argb = p[2].toLongOrNull(16)?.toInt() ?: return null
         val f = p[4].toIntOrNull()?.let { MemberFreshness.entries.getOrNull(it) } ?: return null
-        return MarkerSpec(argb, p[3], f)
+        return MarkerSpec(argb, p[3], f, otherOuting = p.size == 6)
     }
 
     fun parseAlarmKey(key: String): Int? {
@@ -44,7 +48,7 @@ object GroupMapGeoJson {
         val b = GeoJsonBuilder(1024)
         for (m in s.members.filter { s.shows(it) && LatLon(it.lat, it.lon).isValid }.sortedBy { it.lastHeardMs ?: 0L }) {
             val fresh = MemberFreshness.of(m.lastHeardMs, s.nowMs)
-            val key = markerKey(m.colourArgb, m.initial, fresh)
+            val key = markerKey(m.colourArgb, m.initial, fresh, m.onOtherOuting)
             keys += key
             b.point(m.lat, m.lon, mapOf(P_ID to m.id, P_KIND to KIND_MEMBER, P_IMG to key, P_HEADING to (m.headingDeg ?: -1f), P_NAME to m.name))
         }

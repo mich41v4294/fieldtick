@@ -23,6 +23,7 @@ import app.fieldtick.group.SharingState
 import app.fieldtick.group.SyncStatus
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupDetailUi
+import app.fieldtick.groupui.model.GroupFormat
 import app.fieldtick.groupui.model.GroupStripUi
 import app.fieldtick.groupui.model.GroupSummaryUi
 import app.fieldtick.groupui.model.InviteFailure
@@ -58,6 +59,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -113,7 +116,9 @@ class CoreGroupUiRepository(
      * a group came back as a working group with only the organizer in it (GroupFlowsR2Test).
      */
     private fun stillMember(s: app.fieldtick.group.GroupSummary): Boolean =
-        !s.left && !s.leaving && !s.group.dissolved && s.members.firstOrNull { it.id == s.group.me }?.state == MemberState.ACTIVE
+        // core's own "I am an active member of a working group" (round 2), and my record in the roster at hand (the detail screen
+        // passes the freshest roster) must agree
+        s.active && !s.group.dissolved && s.members.firstOrNull { it.id == s.group.me }?.state == MemberState.ACTIVE
 
     init {
         scope.launch { runPendingDeletes() }
@@ -131,8 +136,10 @@ class CoreGroupUiRepository(
     override val pastGroups: Flow<List<PastGroupUi>> = combine(core.groups, past.records, archivedGroups) { gs, recs, archived ->
         val present = gs.filter { !stillMember(it) }.map { s ->
             val key = ArchiveKeys.group(s.group.id.hex)
-            val rec = recs[key]
-            val reason = reasonOf(s).let { r -> if (r == PastReason.UNKNOWN) rec?.reason ?: r else r }
+            val reason = reasonOf(s).let { r -> if (r == PastReason.UNKNOWN) recs[key]?.reason ?: r else r }
+            // An answer given for an earlier end of this group (I left or was removed, then was invited back, also with a new
+            // identity after deleting the data) does not answer this one: ask again (e2e round 2, GroupFlowsR2Test).
+            val rec = recs[key]?.takeIf { it.reason == reason }
             PastGroupUi(
                 id = s.group.id.hex, groupKey = key, name = s.group.name, reason = reason, friendsData = true,
                 // Asked on the device that left or dissolved before the action; a group that ended without my doing asks here.
@@ -182,6 +189,9 @@ class CoreGroupUiRepository(
             val s = core.groups.value.firstOrNull { it.group.id == gid } ?: return // the engine has not loaded it yet
             // `leaving`: my leave (or dissolve) has not reached a friend yet; the engine keeps the event, keys and a link until then
             if (stillMember(s) || s.leaving) return
+            // a "Delete" given for an earlier end of the group (left, invited back, now removed or dissolved) is not an answer
+            // for this end: the banner asks again instead of deleting unasked
+            if (reasonOf(s).let { it != PastReason.UNKNOWN && it != r.reason }) return
             deleteGroupData(gid)
             // (no onGroupGone here: it already ran when the group stopped being a working group, and it clears the declined
             // proposals of every group, so running it again would also drop those of a group I am still in)
@@ -206,13 +216,21 @@ class CoreGroupUiRepository(
                 val now = stillMember(s)
                 val before = working.put(s.group.id, now)
                 if (!now && before == true) runCatching { onGroupGone() }
+                // Invited back after a leave: the answer to that leave ("Keep" / "Delete friends' data") must not stand for the next
+                // end of the group. Kept, a later removal or dissolve showed no banner and a "Delete" deleted the data unasked.
+                // On the change past -> working, and when a group is first seen as working (after a restart the group may be new
+                // to this phone: its data was deleted, or the identity was reset); never while it stays working: right after a
+                // leave the answer is recorded before the engine reports the group as left.
+                if (now && before != true) runCatching { past.forget(ArchiveKeys.group(s.group.id.hex)) }
             }
         }
     }
 
     override val groups: Flow<List<GroupSummaryUi>> = combine(core.groups, core.syncStatus) { gs, sync ->
         gs.filter(::stillMember).map { s ->
-            GroupSummaryUi(s.group.id.hex, s.group.name, s.memberCount, s.activeOuting?.name, reachable(sync, s.members, s.group.me, s.group.id))
+            // a split group runs two outings at once: the list names both (mine first)
+            val running = (listOfNotNull(s.activeOuting) + s.runningOutings).distinctBy { it.id }
+            GroupSummaryUi(s.group.id.hex, s.group.name, s.memberCount, running.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }, reachable(sync, s.members, s.group.me, s.group.id))
         }
     }
 
@@ -226,6 +244,35 @@ class CoreGroupUiRepository(
             .combine(core.suspectMembers(gid)) { d, sus -> d?.copy(suspects = d.members.filter { m -> sus.any { it.hex == m.id } }) }
             .combine(transports) { d, t -> d?.copy(sync = d.sync.copy(transports = t)) }
             .combine(outingSessions) { d, sessions -> d?.copy(outing = d.outing?.let { o -> o.copy(localSessionId = sessions[o.id]) }) }
+            .combine(memberOutingLabels(gid)) { d, labels -> if (d == null || labels.isEmpty()) d else d.copy(members = d.members.map { it.copy(outingName = labels[it.id]) }) }
+    }
+
+    /**
+     * While [gid] runs two or more outings at once (a split group): member id (hex) to the label of the outing that member is on
+     * ([memberOutings]; me: the outing I take part in). Empty in the usual case, so nothing extra is collected then.
+     */
+    private fun memberOutingLabels(gid: GroupId): Flow<Map<String, String>> =
+        core.groups.map { gs -> gs.firstOrNull { it.group.id == gid }?.runningOutings.orEmpty().takeIf { it.size > 1 }.orEmpty() }
+            .distinctUntilChanged { a, b -> a.map { it.id to it.participating } == b.map { it.id to it.participating } }
+            .flatMapLatest { running ->
+                if (running.isEmpty()) flowOf(emptyMap())
+                else combine(running.map { o -> core.outing(o.id).map<app.fieldtick.group.OutingSnapshot, app.fieldtick.group.OutingSnapshot?> { it }.onStart { emit(null) } }) { arr ->
+                    val snaps = arr.filterNotNull()
+                    val members = snaps.firstOrNull()?.members.orEmpty()
+                    val labels = outingLabels(running, members)
+                    val me = core.groups.value.firstOrNull { it.group.id == gid }?.group?.me
+                    val on = memberOutings(snaps).toMutableMap()
+                    if (me != null) running.firstOrNull { it.participating }?.let { on[me] = it.id } ?: on.remove(me)
+                    on.mapNotNull { (m, o) -> labels[o]?.let { m.hex to it } }.toMap()
+                }
+            }
+
+    /** Names of running outings as the screens show them; two outings with the same name get the starter's name added. */
+    private fun outingLabels(outings: List<Outing>, members: List<Member>): Map<OutingId, String> {
+        val dup = outings.groupBy { it.name }.filterValues { it.size > 1 }.keys
+        return outings.associate { o ->
+            o.id to if (o.name in dup) "${o.name} (${members.firstOrNull { it.id == o.startedBy }?.name.orEmpty()})" else o.name
+        }
     }
 
     private class Inputs(val summary: app.fieldtick.group.GroupSummary?, val members: List<Member>, val sync: SyncStatus, val presence: Map<MemberId, Presence>, val active: Outing?)
@@ -235,15 +282,21 @@ class CoreGroupUiRepository(
         val g = s.group
         if (!stillMember(s.copy(members = i.members))) return null
         val myPresence = i.presence[g.me]
-        val ui = i.members.map { memberUi(it, g, i.presence[it.id], myPresence, i.sync) }
+        val colours = memberColours(i.members)
+        val ui = i.members.map { memberUi(it, g, i.presence[it.id], myPresence, i.sync, colours[it.id]) }
         val (active, former) = ui.partition { it.standing == MemberStanding.ACTIVE }
-        val others = active.count { !it.isMe }
-        val outing = (i.active?.takeIf { it.group == g.id } ?: s.activeOuting)?.let { outingUi(it, i.members) }
+        val otherMembers = active.count { !it.isMe }
+        val primary = i.active?.takeIf { it.group == g.id } ?: s.activeOuting
+        val outing = primary?.let { outingUi(it, i.members) }
+        val labels = outingLabels((listOfNotNull(primary) + s.runningOutings).distinctBy { it.id }, i.members)
+        val others = s.runningOutings.filter { it.id != primary?.id && it.state == OutingState.ACTIVE }
+            .map { outingUi(it, i.members).copy(name = labels[it.id] ?: it.name) }
         return GroupDetailUi(
             id = g.id.hex, name = g.name, members = active.sortedBy { !it.isMe }, iAmOrganizer = g.organizer == g.me,
             outing = outing, sharing = sharing == SharingState.ON,
-            sync = SyncUi(reachable(i.sync, i.members, g.me, g.id), others, i.sync.queued, i.sync.lastSyncMs),
+            sync = SyncUi(reachable(i.sync, i.members, g.me, g.id), otherMembers, i.sync.queued, i.sync.lastSyncMs),
             rekeyNeeded = rekey, formerMembers = former, maxMembers = maxMembers,
+            otherOutings = others,
         )
     }
 
@@ -258,13 +311,14 @@ class CoreGroupUiRepository(
         return linked.size
     }
 
-    private fun memberUi(m: Member, g: Group, p: Presence?, mine: Presence?, sync: SyncStatus): MemberUi {
+    /** [colour]: the member's colour in this group ([memberColours]: never two members in one colour); the roster colour if absent. */
+    private fun memberUi(m: Member, g: Group, p: Presence?, mine: Presence?, sync: SyncStatus, colour: Int? = null): MemberUi {
         val isMe = m.id == g.me
         val ms = sync.members.firstOrNull { it.member == m.id }
         val dist = if (!isMe && p != null && mine != null) GeoMath.distanceMeters(mine.lat, mine.lon, p.lat, p.lon) else null
         val bearing = if (!isMe && p != null && mine != null) GeoMath.bearingDeg(mine.lat, mine.lon, p.lat, p.lon) else null
         return MemberUi(
-            id = m.id.hex, name = m.name, colourArgb = m.colourArgb, isMe = isMe, isOrganizer = m.role == Role.ORGANIZER,
+            id = m.id.hex, name = m.name, colourArgb = colour ?: m.colourArgb, isMe = isMe, isOrganizer = m.role == Role.ORGANIZER,
             standing = when (m.state) { MemberState.ACTIVE -> MemberStanding.ACTIVE; MemberState.LEFT -> MemberStanding.LEFT; MemberState.REVOKED -> MemberStanding.REMOVED },
             lastHeardMs = if (isMe) nowMs() else p?.lastHeardMs ?: m.lastHeardMs,
             batteryPct = p?.batteryPct, hasDetector = p?.linkedDetector == true,
@@ -283,10 +337,15 @@ class CoreGroupUiRepository(
 
     override val liveStrip: Flow<GroupStripUi?> = core.activeOuting.flatMapLatest { o ->
         if (o == null || !o.participating) flowOf(null)
-        else combine(core.groups, core.members(o.group), core.presence, core.syncStatus) { gs, members, presence, sync ->
+        else combine(core.groups, core.members(o.group), core.presence, core.syncStatus, memberOutingLabels(o.group)) { gs, members, presence, sync, labels ->
             val s = gs.firstOrNull { it.group.id == o.group } ?: return@combine null
             val mine = presence[s.group.me]
-            val ui = members.filter { it.state == MemberState.ACTIVE }.map { memberUi(it, s.group, presence[it.id], mine, sync) }
+            // a split group: presence is group-wide, so friends on the other outing show too, marked with that outing
+            val myLabel = labels[s.group.me.hex]
+            val colours = memberColours(members)
+            val ui = members.filter { it.state == MemberState.ACTIVE }.map { m ->
+                memberUi(m, s.group, presence[m.id], mine, sync, colours[m.id]).let { u -> u.copy(outingName = labels[m.id.hex]?.takeIf { it != myLabel }) }
+            }
             GroupStripUi(
                 groupId = s.group.id.hex, groupName = s.group.name, outingName = o.name,
                 members = ui.sortedWith(compareBy({ it.isMe }, { it.distanceM ?: Double.MAX_VALUE })),
@@ -364,7 +423,13 @@ class CoreGroupUiRepository(
             lanAvailable = t.isEmpty() || usable(t, app.fieldtick.groupui.model.TransportKind.LAN),
             typedCodeVoided = typedCodeVoided || s == InviteState.Voided,
         )
-        is InviteState.Request -> InviteUiState.Request(s.name, s.colourArgb, s.confirmationCode, session.expiresAtMs)
+        is InviteState.Request -> InviteUiState.Request(
+            s.name, s.colourArgb, s.confirmationCode, session.expiresAtMs,
+            // a removed install can never get back in, but the same person with a new identity can (design 2.4): say so (e2e round 2)
+            sameNameRemoved = GroupFormat.cleanName(s.name).let { asked ->
+                asked.isNotEmpty() && core.members(g).first().any { it.state == MemberState.REVOKED && GroupFormat.cleanName(it.name).equals(asked, ignoreCase = true) }
+            },
+        )
         is InviteState.Approved -> InviteUiState.Approved(
             (core.members(g).first().firstOrNull { it.id == s.member }?.name ?: core.groups.value.firstOrNull { it.group.id == g }?.members?.firstOrNull { it.id == s.member }?.name)
                 .orEmpty().ifBlank { requestName },
@@ -476,52 +541,87 @@ private const val INVITE_RETRY_MS = 500L
 /**
  * The map's view of the running outing: members' last positions with their tracks, the shared finds and the
  * alarms. [fillFor] turns a find's peak dose rate (µSv/h) into its fill colour (the app's dose colour scale).
+ * Presence belongs to the group, so a split group's members on its other running outing show too, marked with that outing's
+ * name ([GroupMapMember.outingName]); their tracks and finds stay with their own outing. Colours come from [memberColours], so
+ * two members never share one.
  */
 fun GroupRepository.mapState(nowMs: () -> Long, fillFor: (Double) -> Int, hideAfterMin: Int = 60): Flow<GroupMapState> =
     activeOuting.flatMapLatest { o ->
         if (o == null || !o.participating) flowOf(GroupMapState.EMPTY)
-        else outing(o.id).map { snap ->
-            val me = snap.outing.let { groups.value.firstOrNull { g -> g.group.id == it.group }?.group?.me }
-            val byId = snap.members.associateBy { it.id }
-            val members = snap.presence.values.filter { it.member != me && byId[it.member]?.state == MemberState.ACTIVE }.mapNotNull { p ->
-                val m = byId[p.member] ?: return@mapNotNull null
-                GroupMapMember(
-                    id = m.id.hex, name = m.name, colourArgb = m.colourArgb, lat = p.lat, lon = p.lon, accuracyM = p.accM,
-                    headingDeg = p.headingDeg, lastHeardMs = p.lastHeardMs, doseMicroSvH = p.doseMicroSvH, batteryPct = p.batteryPct,
-                    track = snap.tracks[p.member].orEmpty().map { LatLon(it.lat, it.lon) },
-                )
-            }
-            // Live positions are not stored, so after a process start (or before a friend's first live position arrives) a member
-            // with a stored track is shown at its last point, with the age of that point (dimmed and later hidden like any old news).
-            val live = members.map { it.id }.toSet()
-            val lastKnown = snap.members.filter { it.id != me && it.state == MemberState.ACTIVE && it.id.hex !in live }.mapNotNull { m ->
-                val pts = snap.tracks[m.id].orEmpty().sortedBy { it.tMs }
-                val last = pts.lastOrNull() ?: return@mapNotNull null
-                GroupMapMember(
-                    id = m.id.hex, name = m.name, colourArgb = m.colourArgb, lat = last.lat, lon = last.lon, accuracyM = last.accDm / 10f,
-                    // The age of the point itself on my clock, never "heard just now": a linked friend in Ghost, or one who left the
-                    // outing, must not look live at an old place.
-                    lastHeardMs = last.tMs - m.clockOffsetMs, doseMicroSvH = last.doseNSvH?.let { it / 1000.0 },
-                    track = pts.map { LatLon(it.lat, it.lon) },
-                )
-            }
-            val finds = snap.finds.filter { !it.deleted && it.member != me }.mapNotNull { f -> findUi(f, byId, fillFor) }
-            val alarms = snap.alarms.filter { !it.cleared && it.member != me }.mapNotNull { a -> alarmUi(a, byId) }
-            GroupMapState(members + lastKnown, finds, alarms, nowMs = nowMs(), hideAfterMin = hideAfterMin)
-        }
+        else combine(outing(o.id), otherRunningOutings(o)) { snap, others -> mapStateOf(snap, others, nowMs(), fillFor, hideAfterMin) }
     }
 
-private fun findUi(f: GroupFind, byId: Map<MemberId, Member>, fillFor: (Double) -> Int): GroupMapFind? {
+/** Snapshots of the other outings of [mine]'s group that are running now (a split group); empty in the usual case. */
+internal fun GroupRepository.otherRunningOutings(mine: app.fieldtick.group.Outing): Flow<List<app.fieldtick.group.OutingSnapshot>> =
+    groups.map { gs -> gs.firstOrNull { it.group.id == mine.group }?.runningOutings.orEmpty().map { it.id }.filter { it != mine.id } }
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+            if (ids.isEmpty()) flowOf(emptyList())
+            else combine(ids.map { id -> outing(id).map<app.fieldtick.group.OutingSnapshot, app.fieldtick.group.OutingSnapshot?> { it }.onStart { emit(null) } }) { arr -> arr.filterNotNull() }
+        }
+
+/** Group-map helpers other map code uses (the coverage adapter). */
+internal object MapStateAccess {
+    /** Members on another running outing of [mine]'s group right now (a split group); empty in the usual case. */
+    fun GroupRepository.membersOnOtherOutings(mine: app.fieldtick.group.Outing): Flow<Set<MemberId>> =
+        otherRunningOutings(mine).flatMapLatest { others ->
+            if (others.isEmpty()) flowOf(emptySet())
+            else outing(mine.id).map { snap -> memberOutings(listOf(snap) + others).filterValues { it != mine.id }.keys }
+        }
+}
+
+internal fun GroupRepository.mapStateOf(
+    snap: app.fieldtick.group.OutingSnapshot, others: List<app.fieldtick.group.OutingSnapshot>, now: Long, fillFor: (Double) -> Int, hideAfterMin: Int,
+): GroupMapState {
+    val me = snap.outing.let { groups.value.firstOrNull { g -> g.group.id == it.group }?.group?.me }
+    val byId = snap.members.associateBy { it.id }
+    val colours = memberColours(snap.members)
+    fun colourOf(m: Member) = colours[m.id] ?: m.colourArgb
+    // which outing each member is on: only the other outings' names are shown (null = on mine or not known to be elsewhere)
+    val on = if (others.isEmpty()) emptyMap() else memberOutings(listOf(snap) + others)
+    val otherNames = others.associate { it.outing.id to it.outing.name }
+    fun outingNameOf(id: MemberId): String? = on[id]?.takeIf { it != snap.outing.id }?.let { otherNames[it] }
+    val members = snap.presence.values.filter { it.member != me && byId[it.member]?.state == MemberState.ACTIVE }.mapNotNull { p ->
+        val m = byId[p.member] ?: return@mapNotNull null
+        GroupMapMember(
+            id = m.id.hex, name = m.name, colourArgb = colourOf(m), lat = p.lat, lon = p.lon, accuracyM = p.accM,
+            headingDeg = p.headingDeg, lastHeardMs = p.lastHeardMs, doseMicroSvH = p.doseMicroSvH, batteryPct = p.batteryPct,
+            track = snap.tracks[p.member].orEmpty().map { LatLon(it.lat, it.lon) },
+            outingName = outingNameOf(m.id),
+        )
+    }
+    // Live positions are not stored, so after a process start (or before a friend's first live position arrives) a member
+    // with a stored track is shown at its last point, with the age of that point (dimmed and later hidden like any old news).
+    val live = members.map { it.id }.toSet()
+    val lastKnown = snap.members.filter { it.id != me && it.state == MemberState.ACTIVE && it.id.hex !in live }.mapNotNull { m ->
+        val pts = snap.tracks[m.id].orEmpty().sortedBy { it.tMs }
+        val last = pts.lastOrNull() ?: return@mapNotNull null
+        // a member who moved on to the other outing is no longer at the end of the track they left here
+        if (outingNameOf(m.id) != null) return@mapNotNull null
+        GroupMapMember(
+            id = m.id.hex, name = m.name, colourArgb = colourOf(m), lat = last.lat, lon = last.lon, accuracyM = last.accDm / 10f,
+            // The age of the point itself on my clock, never "heard just now": a linked friend in Ghost, or one who left the
+            // outing, must not look live at an old place.
+            lastHeardMs = last.tMs - m.clockOffsetMs, doseMicroSvH = last.doseNSvH?.let { it / 1000.0 },
+            track = pts.map { LatLon(it.lat, it.lon) },
+        )
+    }
+    val finds = snap.finds.filter { !it.deleted && it.member != me }.mapNotNull { f -> findUi(f, byId, colours, fillFor) }
+    val alarms = snap.alarms.filter { !it.cleared && it.member != me }.mapNotNull { a -> alarmUi(a, byId, colours) }
+    return GroupMapState(members + lastKnown, finds, alarms, nowMs = now, hideAfterMin = hideAfterMin)
+}
+
+private fun findUi(f: GroupFind, byId: Map<MemberId, Member>, colours: Map<MemberId, Int>, fillFor: (Double) -> Int): GroupMapFind? {
     val lat = f.lat ?: return null
     val lon = f.lon ?: return null
     val m = byId[f.member] ?: return null
-    return GroupMapFind(f.findUuid, m.id.hex, m.name, m.colourArgb, lat, lon, f.name, fillFor(f.peakDoseNSvH / 1000.0), f.peakDoseNSvH / 1000.0, kept = f.savedFindId != null,
+    return GroupMapFind(f.findUuid, m.id.hex, m.name, colours[m.id] ?: m.colourArgb, lat, lon, f.name, fillFor(f.peakDoseNSvH / 1000.0), f.peakDoseNSvH / 1000.0, kept = f.savedFindId != null,
         photoThumbId = f.photoBlobs.firstOrNull()?.blobId, photoFullId = f.photoBlobs.firstOrNull()?.let { PhotoRefs.fullId(it) }, photoFullBytes = f.photoBlobs.firstOrNull()?.let { PhotoRefs.fullBytes(it) } ?: 0L)
 }
 
-private fun alarmUi(a: GroupAlarm, byId: Map<MemberId, Member>): GroupMapAlarm? {
+private fun alarmUi(a: GroupAlarm, byId: Map<MemberId, Member>, colours: Map<MemberId, Int>): GroupMapAlarm? {
     val m = byId[a.member] ?: return null
     val lat = a.latE7?.let { it / 1e7 } ?: return null
     val lon = a.lonE7?.let { it / 1e7 } ?: return null
-    return GroupMapAlarm("${a.outing.hex}:${a.member.hex}:${a.seq}", m.id.hex, m.name, m.colourArgb, lat, lon, a.tMs, "")
+    return GroupMapAlarm("${a.outing.hex}:${a.member.hex}:${a.seq}", m.id.hex, m.name, colours[m.id] ?: m.colourArgb, lat, lon, a.tMs, "")
 }

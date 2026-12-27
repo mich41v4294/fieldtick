@@ -431,7 +431,7 @@ class GroupFixR1Test {
         val o = Scenario.outing(net, a, g.id, listOf(b, x, y))
         a.exec { a.repo.removeMember(g.id, y.id) }
         net.advance(120_000)
-        assertThat(b.exec { b.store.keyGens(g.id, o.id.hex) }).contains(1)
+        assertThat(b.exec { b.store.keyGens(g.id, o.id.hex) }.map { it ushr 16 }).contains(1)
         net.partition(setOf(a), setOf(b, x), setOf(y), setOf(late)) // the organizer is away: no rekey after X leaves
         x.walk(Scenario.straight(net, 50.0, 14.0, 6), 10_000)
         net.advance(90_000)

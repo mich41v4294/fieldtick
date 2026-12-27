@@ -85,10 +85,10 @@ fun CreateGroupScreen(
 
 /** Display name and colour (used by create, join and settings). */
 @Composable
-internal fun IdentityFields(name: String, colourArgb: Int, onName: (String) -> Unit, onColour: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun IdentityFields(name: String, colourArgb: Int, onName: (String) -> Unit, onColour: (Int) -> Unit, modifier: Modifier = Modifier, nameEnabled: Boolean = true) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
-            value = name, onValueChange = onName, singleLine = true,
+            value = name, onValueChange = onName, singleLine = true, enabled = nameEnabled,
             label = { Text(stringResource(R.string.ft_grp_display_name)) },
             supportingText = { Text(stringResource(R.string.ft_grp_display_name_hint)) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),

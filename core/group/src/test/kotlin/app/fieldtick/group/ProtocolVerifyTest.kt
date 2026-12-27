@@ -99,7 +99,7 @@ class ProtocolVerifyTest {
         org.exec { org.repo.rekey(g.id) }
         org.exec { org.repo.setProfile("Alexander", 7) }                   // written under generation 1, which B does not hold yet
         val gen1 = org.store.allLive().filter { it.scope == g.id.hex && it.writer == org.id && it.type == EventType.PROFILE }.maxBy { it.seq }
-        assertThat(gen1.gen).isEqualTo(1)
+        assertThat(gen1.gen ushr 16).isEqualTo(1)
         assertThat(b.exec { b.engine.ingestForTest(gen1.bytes) }).isEqualTo(GroupEngine.Ing.PARKED)
         val v0 = b.engine.power.verifies.get()
         net.advance(10 * 60_000)

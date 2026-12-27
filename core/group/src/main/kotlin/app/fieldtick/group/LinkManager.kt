@@ -34,8 +34,16 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     private var lastLinkDropMs = -1_000_000_000L
     private var lastAnyLiveMs = 0L
     private var stopped = false
-    private companion object { const val HELLO_VERSION = 2; const val BATCH_SECTION = 32 }
+    private companion object { const val BATCH_SECTION = 32 }
+    /** Link HELLO version (group-orgs: 3; a build that speaks another one is refused at the hello, 16.6). Tests play older builds. */
+    private val HELLO_VERSION get() = cfg.helloVersion
     private val CLOCK_TOLERANCE_MS = 15L * 60 * 1000
+    /** While a member is missing, the advertised generation changes this often (16.3). */
+    private val ADVERT_TURN_MS = 30_000L
+    /** A joiner stops waiting this long after the inviter's invitation ran out by the inviter's own count (frames in flight). */
+    private val INVITE_EXPIRY_GRACE_MS = 5_000L
+    /** How far an inviter lifts its hybrid clock for a joiner's clock at most (a joiner must not push it hours ahead, protocol #20). */
+    private val MAX_JOINER_CLOCK_LIFT_MS = 60L * 60 * 1000
     private val LINGER_MS = 3_000L
     private val BLOB_TIMEOUT_MS = 30_000L
     /** Connections draining their last frames: the transports must not be stopped (IDLE) underneath them. */
@@ -196,9 +204,18 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         }
         if (wanting.isNotEmpty()) {
             val rt = wanting.first()
-            if (advertHint == null) { advertHint = ownHint(rt); memberHint = memberHintFor(rt, e.me, b) ?: memberHint }
+            val missing = wanting.map { missingMembers(it) }
+            if (advertHint == null) {
+                // group-orgs (16.3): two organizers rotating apart leave the two parts on two different newest generations, each
+                // advertising a hint the other cannot recognise, so they would never meet again. While somebody is missing the advert
+                // takes turns (every 30 s, engine time) with the older generations this phone holds; the other part holds those too.
+                val gens = rt.keys[rt.id.hex]?.keys?.sortedDescending().orEmpty().take(3)
+                val someoneMissing = missing.any { it.participants > 0 || it.maybeStranded > 0 }
+                val gen = if (someoneMissing && gens.size > 1) gens[((e.mono() / ADVERT_TURN_MS) % gens.size).toInt()] else gens.firstOrNull()
+                advertHint = gen?.let { g -> rt.key(rt.id.hex, g)?.let { kdf.hint(it, b) } } ?: ownHint(rt)
+                memberHint = (if (gen != null) memberHintFor(rt, e.me, b, gen) else memberHintFor(rt, e.me, b)) ?: memberHint
+            }
             if (mode == DutyMode.IDLE) {
-                val missing = wanting.map { missingMembers(it) }
                 val participants = missing.sumOf { it.participants }; val stranded = missing.sumOf { it.maybeStranded }
                 val m = e.mono()
                 mode = when {
@@ -247,6 +264,17 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     private class Waiting(val rt: GroupRuntime, val tr: GroupTransport, val ev: TransportEvent.PeerFound, val seenMs: Long)
     private val waiting = HashMap<MemberId, Waiting>()
     private val WAITING_MS = 30_000L
+    private var lastBlindRotateMs = -1_000_000_000L
+    private val BLIND_ROTATE_MS = 10 * 60_000L
+
+    /** An active member (of my outing, when I take part in one) neither linked nor heard of, directly or relayed, for [BLIND_ROTATE_MS]. */
+    private fun missingLong(rt: GroupRuntime, m: Long): Boolean {
+        val mine = rt.outings.values.filter { it.state == OutingState.ACTIVE && it.participating }
+        return rt.roster.activeMembers().any { x ->
+            x.id != e.me && !linkedTo(rt, x.id) && (mine.isEmpty() || mine.any { rt.participates(it, x.id) }) &&
+                m - (rt.lastHeardMono[x.id] ?: Long.MIN_VALUE / 2) > BLIND_ROTATE_MS
+        }
+    }
     /** A slot freed by [rotateOut] for [id]: this phone dials it from [tick] and refuses other members' hellos into that slot until [untilMs]. */
     private class Reserved(val id: MemberId, val w: Waiting, val untilMs: Long)
     private var reserved: Reserved? = null
@@ -288,9 +316,17 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         val t = e.now()
         val m = e.mono() // dial timers (blocked, redial, dialing) run on engine time; the hint bucket stays on the wall clock
         if ((blocked[pk] ?: Long.MIN_VALUE) > m) return
-        if (conns.values.any { it.tr === tr && it.peer.id == ev.peer.id }) return
-        // join attempts dial the inviter by its join hint
         val b = kdf.bucket(t)
+        val existing = conns.values.firstOrNull { it.tr === tr && it.peer.id == ev.peer.id && !it.closed }
+        if (existing != null) {
+            // Round 2: a join with somebody this phone is already linked to (it invites me into a second group) runs over that
+            // connection: a transport keeps one connection per peer, so a second dial never came up and the join searched for ever.
+            if (existing.join == null) joins.firstOrNull { !it.finished && !it.dialed && ev.hint in it.hints(b) }?.let { j ->
+                j.dialed = true; j.peerKey = pk; existing.join = j; existing.joinSinceMs = m; j.conn = existing; j.onLinkUp()
+            }
+            return
+        }
+        // join attempts dial the inviter by its join hint
         for (j in joins) if (!j.finished && !j.dialed && ev.hint in j.hints(b)) { j.dialed = true; j.peerKey = pk; try { tr.connect(ev.peer) } catch (_: Exception) {}; return }
         val ref = hintIndex[ev.hint] ?: return
         val gid = ref.group
@@ -302,6 +338,12 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         for (d in -1L..1L) if (memberHintFor(rt, e.me, b + d, ref.gen)?.contentEquals(ev.memberHint) == true) return
         val theirs = rt.roster.members.values.firstOrNull { m -> (-1L..1L).any { d -> memberHintFor(rt, m.id, b + d, ref.gen)?.contentEquals(ev.memberHint) == true } }
         if (theirs != null && (rotatedOut[theirs.id] ?: Long.MIN_VALUE) > m) return
+        // Security #9 (group-orgs): an advert under an older control generation is dialled only for an active member that may be stranded
+        // on it (not known to hold the current key). A removed member keeps the old key and advertises with it; dialling it sent a hello
+        // sealed under that key, so it learnt who of the group was in range. It can still copy a stranded member's member hint (it can
+        // compute it with the old key): then it learns that this phone is near, until the stranded member is back (2.7).
+        val curGen = rt.currentGen(rt.id.hex)
+        if (curGen != null && ref.gen < curGen && (theirs == null || theirs.state != MemberState.ACTIVE || (rt.memberGen[theirs.id] ?: -1) >= curGen)) return
         if (conns.size >= cfg.maxLinks) {
             // A member nobody has heard of for a while is in range but every slot is taken: free one (see [rotateOut]).
             if (theirs != null && theirs.state == MemberState.ACTIVE && !linkedTo(rt, theirs.id) &&
@@ -418,10 +460,12 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             // a joiner waiting for the inviter's tap keeps its link (and so its confirmation code) for the whole approval window: the
             // invite's own expiry and JoinImpl.tick bound it; only a handshake that stalls before the request times out here
             val j = c.join
-            if (j != null && j.state.value !is JoinState.WaitingForApproval && m - c.createdMs > cfg.joinHandshakeTimeoutMs * 2) closeConn(c, "join timeout")
+            if (j != null && j.state.value !is JoinState.WaitingForApproval && m - (c.joinSinceMs ?: c.createdMs) > cfg.joinHandshakeTimeoutMs * 2) closeConn(c, "join timeout")
         }
-        for (i in invites.toList()) i.tick(t)
-        for (j in joins.toList()) j.tick(t)
+        // pairing timers on engine time (group-orgs; round-2 protocol cross-area 5): a clock set back kept an invitation open, a clock
+        // set forward failed a join at once
+        for (i in invites.toList()) i.tick(m)
+        for (j in joins.toList()) j.tick(m)
         invites.removeAll { it.done && it.closed }
         joins.removeAll { it.finished && it.closed }
         redial.entries.removeAll { it.value < m - cfg.redialMaxMs }
@@ -441,6 +485,12 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         dialing.entries.removeAll { m - it.value > cfg.redialMaxMs }
         // an open invite (the joiner dials in) or a running join (it dials out) needs a free slot
         if (conns.size >= cfg.maxLinks && (invites.any { !it.done && !it.closed } || joins.any { !it.finished && it.conn == null })) rotateOut("room for a join")
+        // Round 2: a member missing for long while every slot is taken may be one this phone cannot even discover: after rekeys made
+        // while it was away from everyone it advertises a newer key's hint (unknown here), and only it can dial. It sees this phone (it
+        // accepts every older hint), so a slot is freed now and then; seen in the simulator as an organizer cut off for good from a
+        // full mesh of five that had missed its rekeys.
+        if (conns.size >= cfg.maxLinks && m - lastBlindRotateMs >= BLIND_ROTATE_MS && e.rts.values.any { wantLinks(it) && missingLong(it, m) } &&
+            rotateOut("room for a member missing for long")) lastBlindRotateMs = m
         refreshTransports()
     }
 
@@ -578,7 +628,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         e.lock.withLock {
             if (e.rts[p.groupId]?.let { !it.left } == true) { j.fail(JoinFailure.ALREADY_MEMBER); return j }
             val prof = e.profile.value
-            j.joiner = JoinJoiner(crypto, p, prof.name.ifBlank { "Me" }, prof.colourArgb)
+            j.joiner = JoinJoiner(crypto, p, prof.name.ifBlank { "Me" }, prof.colourArgb).also { it.hlcSource = { e.hlcHighWater() } }
             joins += j
             refreshTransports()
         }
@@ -591,7 +641,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         if (code == null) { j.fail(JoinFailure.INVALID_CODE); return j }
         e.lock.withLock {
             val prof = e.profile.value
-            j.joiner = JoinJoiner(crypto, code, prof.name.ifBlank { "Me" }, prof.colourArgb)
+            j.joiner = JoinJoiner(crypto, code, prof.name.ifBlank { "Me" }, prof.colourArgb).also { it.hlcSource = { e.hlcHighWater() } }
             joins += j
             refreshTransports()
         }
@@ -612,6 +662,8 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     inner class Conn(val tr: GroupTransport, val link: LinkId, val peer: PeerRef, val incoming: Boolean, val createdMs: Long) {
         val sessions = HashMap<GroupHint, Session>()
         val outbox = Channel<ByteArray>(Channel.UNLIMITED)
+        /** Engine time a join started on this connection (it may be an older connection that also carries group sessions). */
+        var joinSinceMs: Long? = null
         var sender: Job? = null
         var closed = false
         @Volatile var flushClose = false
@@ -665,6 +717,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         private var refusedUntil = 0L
         private var refusedBackoff = cfg.refusedBackoffMs
         private val inflight = LinkedHashMap<Long, Inflight>()
+        private var summaryRound = 0
         private var nextBatch = 1L
         private val queues = Array(6) { ArrayDeque<Envelope>() } // 0..2 control/finds/coverage, 3 live fixes, 4 backlog fixes, 5 rest
         private var lastBuildMs = 0L
@@ -769,7 +822,10 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             peer = id
             // a member endorsed a moment ago may not have gossiped yet: the endorsement it carries proves it
             // (only an endorsement: before authentication this slot must not feed arbitrary envelopes into the engine)
-            if (rt.roster.members[id] == null && end != null && EnvelopeCodec.parse(end)?.type == EventType.ENDORSE) { e.ingest(end); e.afterChange(rt) }
+            // Round 2: also for a member this phone has as gone: a member who left and was invited back proves the re-admission the same
+            // way (its inviter may be out of range, or may have lost the event); without it every phone that has only its leave
+            // refuses it for good. The endorsement counts only under the roster rules (a revoked member stays out).
+            if (rt.roster.members[id]?.state.let { it == null || it == MemberState.LEFT } && end != null && EnvelopeCodec.parse(end)?.type == EventType.ENDORSE) { e.ingest(end); e.afterChange(rt) }
             val m = rt.roster.members[id]
             if (m == null || m.state != MemberState.ACTIVE) { markBlocked(); fail("unknown or inactive peer"); return }
             if ((rotatedOut[id] ?: Long.MIN_VALUE) > e.mono()) { fail("rotated out"); return }
@@ -853,9 +909,16 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         fun sendSummary() {
             if (st != St.LIVE || pendingFail != null) return
             val scopes = ArrayList<ScopeSummary>()
-            // control + the running outing + the newest others: an old group has hundreds of outings and a summary must stay small
-            val outs = rt.outings.values.sortedWith(compareByDescending<Outing> { it.state == OutingState.ACTIVE }.thenByDescending { it.startMs })
-                .take(Limits.MAX_SUMMARY_SCOPES - 1).map { it.id.hex }
+            // control + the running outings + the newest others: an old group has hundreds of outings and a summary must stay small.
+            // group-orgs (16.5): half of the slots rotate over the older outings, so a member given more than 47 (history sharing) gets
+            // all of them over time; a scope once listed stays known to the peer for the whole link.
+            val sorted = rt.outings.values.sortedWith(compareByDescending<Outing> { it.state == OutingState.ACTIVE }.thenByDescending { it.startMs }.thenBy { it.id.hex })
+            val slots = Limits.MAX_SUMMARY_SCOPES - 1
+            val outs = if (sorted.size <= slots) sorted.map { it.id.hex } else {
+                val fixed = sorted.take(slots / 2); val rest = sorted.drop(slots / 2)
+                val start = ((summaryRound++ * (slots - fixed.size)) % rest.size)
+                (fixed + List(slots - fixed.size) { rest[(start + it) % rest.size] }).map { it.id.hex }.distinct()
+            }
             for (sc in listOf(rt.id.hex) + outs) {
                 val gen = rt.currentGen(sc) ?: continue
                 // members first: a reader takes at most [Bodies.MAX_SUMMARY_STREAMS] streams per scope (a long-lived group can have more writers)
@@ -1099,7 +1162,10 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
 
         private suspend fun onBlobRequest(body: ByteArray) {
             val r = Bodies.readBlobRequest(body) ?: return
-            sendEncrypted(FrameType.BLOB_CHUNK, e.blobs.serve(rt, r.blobId, r.offset))
+            // served only for outings the requester listed (it holds their key, 16.5); a request that overtook the requester's summary
+            // gets no answer and is asked again after the requester's timeout
+            if (!gotSummary) return
+            sendEncrypted(FrameType.BLOB_CHUNK, e.blobs.serve(rt, r.blobId, r.offset, peerGen.keys))
         }
 
         private suspend fun onBlobChunk(body: ByteArray) {
@@ -1122,22 +1188,31 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         override val state: StateFlow<InviteState> get() = _state.asStateFlow()
         override val payload: String get() = pl.encode()
         override val expiresAtMs: Long get() = pl.expiresAtMs
-        val inviter = JoinInviter(crypto, rt.id, pl.secret, code, { e.now() }, pl.expiresAtMs)
+        /** Expiry on engine time ([GroupEngine.mono]); the QR's wall-clock expiry is only for the joiner. */
+        val inviter = JoinInviter(crypto, rt.id, pl.secret, code, { e.mono() }, e.mono() + cfg.inviteTtlMs)
         var done = false; var closed = false
         private var conn: Conn? = null
         private var request: JoinRequestInfo? = null
         private var startedMs = 0L
+        /** The tag the joiner's frames carry (answers go out with it). */
+        private var joinTag: GroupHint? = null
+        /** The Welcome went out with this endorsement, not yet stored: it is published when the joiner acknowledges (group-orgs). */
+        private var pendingEndorse: Envelope? = null
+        private var pendingHistoryFrom = Long.MAX_VALUE
+        private var welcomeSentMs = 0L
 
         fun hints(bucket: Long): Set<GroupHint> = (-1L..1L).map { kdf.joinHint(InviteCode.password(code), bucket + it) }.toSet()
         fun currentHint(bucket: Long): GroupHint = kdf.joinHint(InviteCode.password(code), bucket)
 
         private fun isRemoved(id: MemberId) = rt.roster.members[id]?.state == MemberState.REVOKED || rt.roster.cutoffs.containsKey(id)
 
-        fun onFrame(c: Conn, f: Frame) {
+        suspend fun onFrame(c: Conn, f: Frame) {
             if (closed || done) return
             if (conn != null && conn !== c) return // one handshake at a time
             if (conn == null && f.type != FrameType.JOIN_HELLO) return
-            if (conn == null) { conn = c; startedMs = e.now() }
+            if (conn == null) { conn = c; startedMs = e.mono() }
+            joinTag = f.tag
+            if (f.type == FrameType.JOIN_ACK && e.dropJoinAcksForTest) return
             if (e.rts.values.firstOrNull { it === rt }?.roster?.activeMembers()?.size?.let { it >= Limits.MAX_GROUP_MEMBERS } == true) {
                 c.send(FrameType.JOIN_ERROR, f.tag, byteArrayOf(JoinInviter.ERR_FULL)); return
             }
@@ -1152,15 +1227,28 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                 return
             }
             if (step.request != null) { request = step.request; _state.value = InviteState.Request(step.request.name, step.request.colourArgb, step.request.confirmationCode) }
+            if (step.acked) { onAcked(); return }
             if (step.finished) { conn = null; if (!done) _state.value = InviteState.Waiting }
             // Round 2: a hello the inviter ignored (bad MAC, junk) started no handshake, so it must not hold the invite either: a stranger
             // who copied the advertised join hint could otherwise keep the real joiner out with one junk frame per handshake timeout (2.3 a).
             else if (!inviter.busy) conn = null
         }
 
-        fun tick(t: Long) {
+        /** [t] is engine time. */
+        suspend fun tick(t: Long) {
             if (done) return
-            if (inviter.expired) { _state.value = InviteState.Expired; finish(); return }
+            if (pendingEndorse != null) {
+                // the Welcome's acknowledgement did not come: nothing was stored, the seq the endorsement took is declared empty
+                if (t - welcomeSentMs > cfg.welcomeAckTimeoutMs || conn?.closed != false) abortWelcome("no acknowledgement")
+                return
+            }
+            if (inviter.expired) {
+                // e2e E2E-4: a joiner waiting for the tap is told at once (it used to wait for minutes and then say "not found")
+                val c = conn; val tag = joinTag
+                if (c != null && tag != null && !c.closed) { c.send(FrameType.JOIN_ERROR, tag, byteArrayOf(JoinInviter.ERR_EXPIRED)); closeConn(c, "invitation expired", flush = true) }
+                conn = null
+                _state.value = InviteState.Expired; finish(); return
+            }
             if (conn != null && t - startedMs > cfg.joinHandshakeTimeoutMs && request == null) {
                 if (inviter.reset() && inviter.voided) onTypedCodeVoided()
                 conn?.let { closeConn(it, "join timeout") }; conn = null
@@ -1169,12 +1257,15 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
 
         fun onLinkDown() {
             if (done) return
+            if (pendingEndorse != null) { scope.launch { e.lock.withLock { if (!stopped) abortWelcome("link lost before the acknowledgement") } }; return }
             conn = null
             if (request != null) { request = null; inviter.reset(); _state.value = InviteState.Waiting }
             else if (inviter.busy && inviter.reset() && inviter.voided) onTypedCodeVoided()
         }
 
-        override fun approve() {
+        override fun approve() = approve(HistoryShare.None)
+
+        override fun approve(history: HistoryShare) {
             val c = conn ?: return
             val req = request ?: return
             scope.launch {
@@ -1197,7 +1288,14 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                     if (rt.roster.members.containsKey(req.memberId)) e.raiseHlc(e.now() + cfg.hlcMaxSkewMs)
                     val ident = crypto.identity()
                     if (rt.roster.activeMembers().size >= Limits.MAX_GROUP_MEMBERS) { c.send(FrameType.JOIN_ERROR, tag, byteArrayOf(JoinInviter.ERR_FULL)); return@withLock }
-                    val endorse = e.write(rt, rt.id.hex) { s, h -> GroupEvent.Endorsed(e.me, s, h, req.memberId, req.signPub, req.agreePub, req.name, req.colourArgb, Role.MEMBER) } ?: return@withLock
+                    // Pairing (group-orgs): the joiner's clock, bounded, so that a re-admission comes after its leave in hlc order even when
+                    // the leaver's clock ran ahead and this phone has not heard of the leave (round-2 protocol finding 12)
+                    if (req.joinerHlc > 0) e.raiseHlc(minOf(req.joinerHlc + 1, e.now() + MAX_JOINER_CLOCK_LIFT_MS))
+                    // Built and signed, not stored: it is published only when the joiner acknowledges the Welcome (no ghost member when the
+                    // Welcome is lost on a half-open link). Its seq is never used for anything else.
+                    // the history window (16.5) as an absolute time in the signed endorsement: any organizer's later grants respect it
+                    val from = e.historyFrom(rt, history)
+                    val endorse = e.prepareOwn(rt, rt.id.hex) { s, h -> GroupEvent.Endorsed(e.me, s, h, req.memberId, req.signPub, req.agreePub, req.name, req.colourArgb, Role.MEMBER, from) } ?: return@withLock
                     // Active members, then members who already left or were removed (item 8): a joiner must be able to verify their
                     // events under the current key and must see them as gone, even when it cannot read their old control events.
                     val active = rt.roster.activeMembers().filter { it.id != req.memberId }
@@ -1208,12 +1306,10 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                     // every running outing, newest first: a late joiner can read all of them, not only the latest
                     val wos = rt.outings.values.filter { it.state == OutingState.ACTIVE }.sortedByDescending { it.startMs }.take(Limits.MAX_WELCOME_OUTINGS)
                         .mapNotNull { o -> rt.currentGen(o.id.hex)?.let { g -> rt.key(o.id.hex, g)?.let { k -> WelcomeOuting(o.id, o.name, o.startMs, g, k, o.startedBy) } } }
-                    val w = Welcome(rt.id, rt.group.name, rt.roster.organizer, e.me, ckGen, rt.key(rt.id.hex, ckGen)!!, endorse.bytes, roster, wos)
+                    val w = Welcome(rt.id, rt.group.name, rt.roster.organizer, e.me, ckGen, rt.key(rt.id.hex, ckGen)!!, endorse.bytes, roster, wos, e.authoritySeen(rt))
                     val out = inviter.approve(w)
-                    c.send(out.type, tag, out.body)
-                    _state.value = InviteState.Approved(req.memberId)
-                    finish()
-                    e.afterChange(rt)
+                    c.send(out.type, joinTag ?: tag, out.body)
+                    pendingEndorse = endorse; welcomeSentMs = e.mono(); pendingHistoryFrom = from
                 }
             }
         }
@@ -1234,6 +1330,31 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         }
 
         private fun finish() { done = true }
+
+        /** The joiner holds the Welcome: its endorsement is stored and published now. */
+        private suspend fun onAcked() {
+            val env = pendingEndorse ?: return
+            val req = request
+            pendingEndorse = null
+            e.commitPrepared(rt, env)
+            // the ended outings of the window the approver chose, sealed to the new member (16.5)
+            if (req != null) e.writeHistoryGrants(rt, Member(req.memberId, req.signPub, req.agreePub, req.name, req.colourArgb, Role.MEMBER, MemberState.ACTIVE), pendingHistoryFrom)
+            _state.value = req?.memberId?.let { InviteState.Approved(it) } ?: InviteState.Waiting
+            finish()
+            conn?.let { closeConn(it, "welcomed", flush = true) }; conn = null
+            e.afterChange(rt)
+        }
+
+        private suspend fun abortWelcome(reason: String) {
+            val env = pendingEndorse ?: return
+            pendingEndorse = null
+            e.linkLog.add("${e.now()} welcome not confirmed: $reason"); if (e.linkLog.size > 50) e.linkLog.removeAt(0)
+            e.abandonPrepared(rt, env)
+            inviter.abortWelcome(); request = null
+            conn?.let { if (!it.closed) closeConn(it, "welcome not confirmed") }; conn = null
+            if (!done) _state.value = InviteState.Waiting
+            e.afterChange(rt)
+        }
 
         private val _typedVoided = MutableStateFlow(false)
         override val typedCodeVoided: StateFlow<Boolean> get() = _typedVoided.asStateFlow()
@@ -1264,7 +1385,11 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         var dialed = false
         var closed = false
         val finished: Boolean get() = _state.value.let { it is JoinState.Joined || it is JoinState.Declined || it is JoinState.Failed }
-        private var startedMs = e.now()
+        /** Engine time ([GroupEngine.mono]) the join began; with the QR's wall-clock expiry turned into engine time once, at the start. */
+        private var startedMs = e.mono()
+        private val qrDeadline: Long? = payload?.let { startedMs + (it.expiresAtMs - e.now()) + CLOCK_TOLERANCE_MS }
+        /** When the inviter's invitation runs out, from the remaining time in its challenge (engine time, with a little grace). */
+        private var inviterDeadline: Long? = null
         private val joinCode: String? get() = code ?: secret?.let { InviteCode.fromSecret(kdf, crypto, it) }
 
         fun hints(bucket: Long): Set<GroupHint> { val c = joinCode ?: return emptySet(); return (-1L..1L).map { kdf.joinHint(InviteCode.password(c), bucket + it) }.toSet() }
@@ -1286,26 +1411,34 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             val c = conn ?: return
             when (val step = j.onFrame(f.type, f.body)) {
                 is JoinerStep.Send -> for (o in step.out) c.send(o.type, f.tag, o.body)
-                is JoinerStep.Waiting -> { _state.value = JoinState.WaitingForApproval(step.confirmationCode); for (o in step.out) c.send(o.type, f.tag, o.body) }
-                is JoinerStep.Welcomed -> scope.launch { e.lock.withLock { acceptWelcome(step.welcome) } }
+                is JoinerStep.Waiting -> {
+                    step.inviterRemainingMs?.let { inviterDeadline = e.mono() + it + INVITE_EXPIRY_GRACE_MS }
+                    _state.value = JoinState.WaitingForApproval(step.confirmationCode); for (o in step.out) c.send(o.type, f.tag, o.body)
+                }
+                is JoinerStep.Welcomed -> scope.launch { e.lock.withLock { acceptWelcome(step.welcome, f.tag) } }
                 JoinerStep.Declined -> { _state.value = JoinState.Declined; closeConn(c, "declined") }
                 is JoinerStep.Failed -> { _state.value = JoinState.Failed(step.reason); closeConn(c, "join failed") }
                 JoinerStep.Ignore -> {}
             }
         }
 
-        private suspend fun acceptWelcome(w: Welcome) {
+        private suspend fun acceptWelcome(w: Welcome, tag: GroupHint) {
             if (finished) return
             val ok = e.acceptWelcome(w)
             _state.value = if (ok) JoinState.Joined(w.groupId) else JoinState.Failed(JoinFailure.ALREADY_MEMBER)
-            conn?.let { closeConn(it, "joined") }
+            // the inviter publishes my endorsement once it has this; flushed, so it goes out before the link closes
+            if (ok) joiner?.ack()?.let { a -> conn?.send(a.type, tag, a.body) }
+            conn?.let { closeConn(it, "joined", flush = true) }
             refreshTransports()
         }
 
+        /** [t] is engine time. */
         fun tick(t: Long) {
             if (finished) return
-            if (payload != null && payload.expiresAtMs + CLOCK_TOLERANCE_MS <= e.now() && conn == null) { _state.value = JoinState.Failed(JoinFailure.EXPIRED); return }
-            if (t - startedMs > cfg.inviteTtlMs) _state.value = JoinState.Failed(JoinFailure.NOT_FOUND)
+            // the inviter said how long its invitation runs: past that (its "expired" may have been lost on a half-open link) waiting ends
+            if (inviterDeadline?.let { t > it } == true) { _state.value = JoinState.Failed(JoinFailure.EXPIRED); conn?.let { closeConn(it, "invitation expired") }; return }
+            if (qrDeadline != null && qrDeadline <= t && conn == null) { _state.value = JoinState.Failed(JoinFailure.EXPIRED); return }
+            if (t - startedMs > cfg.inviteTtlMs && _state.value !is JoinState.WaitingForApproval) _state.value = JoinState.Failed(JoinFailure.NOT_FOUND)
         }
 
         override fun close() { scope.launch { e.lock.withLock { closeInternal(); if (!stopped) refreshTransports() } } }

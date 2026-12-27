@@ -264,6 +264,34 @@ interface GroupRepository {
 
     /** Frees stored fixes that a track summary covers (user "Free space"). */
     suspend fun compact(outing: OutingId) {}
+
+    // ---- group-orgs: several organizers (GROUP_MODE.md 16) ----
+    /** Any organizer: make an active member an organizer too. */
+    suspend fun promote(group: GroupId, member: MemberId) {}
+
+    /** Any organizer: an organizer goes back to member (itself included, "step down"). @throws LastOrganizerException for the last one. */
+    suspend fun demote(group: GroupId, member: MemberId) {}
+
+    /** "Make [member] organizer and step down", one action: promote, then step down (the group is never without an organizer). */
+    suspend fun handOver(group: GroupId, member: MemberId) {}
+}
+
+/** The last organizer of a group with other members cannot leave (or step down): it can dissolve or hand over first (16.1). */
+class LastOrganizerException : IllegalStateException("the last organizer cannot leave or step down; hand over or dissolve first")
+
+/**
+ * What a new member may read of the group's past (history sharing, GROUP_MODE.md 16.5). Outings running when it joins are always
+ * shared; the choice decides the outings that already ended.
+ */
+sealed interface HistoryShare {
+    /** Only outings from now on. */
+    data object None : HistoryShare
+    /** Outings that ran during the last [days] days. */
+    data class Days(val days: Int) : HistoryShare
+    /** The [count] most recent outings. */
+    data class Outings(val count: Int) : HistoryShare
+    /** Every outing this phone holds. */
+    data object All : HistoryShare
 }
 
 data class Profile(val name: String, val colourArgb: Int)
@@ -282,6 +310,11 @@ data class GroupSummary(
      * its own roster as ACTIVE. The one flag to decide whether the group is a working group or a past one.
      */
     val active: Boolean = false,
+    /**
+     * Every outing of the group running here, oldest first (round 2): a group can split and run two outings at once in different
+     * places. [activeOuting] is the one this phone takes part in, else the newest.
+     */
+    val runningOutings: List<Outing> = emptyList(),
 ) {
     val memberCount: Int get() = members.count { it.state == MemberState.ACTIVE }
 }
@@ -329,6 +362,8 @@ interface InviteSession {
     val state: StateFlow<InviteState>
     /** True once three failed typed-code attempts voided the typed code; the QR of the same invite still works. */
     val typedCodeVoided: StateFlow<Boolean> get() = MutableStateFlow(false)
+    /** Approve the shown request, sharing [history] of the group's past with the new member (16.5); [approve] shares none. */
+    fun approve(history: HistoryShare) { approve() }
     fun approve()
     fun decline()
     fun close()

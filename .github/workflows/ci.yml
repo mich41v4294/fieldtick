@@ -69,6 +69,27 @@ jobs:
             echo "::error::The Google Play configuration still depends on the ADB client"
             exit 1
           fi
+          # Android Auto is off in Play builds unless -Pfieldtick.androidAuto=true: no car app service, manifest entries or library.
+          if grep -rqiE "CarAppService|automotive_app_desc|minCarApiLevel|androidx.car.app" app/build/intermediates/merged_manifests/release; then
+            echo "::error::The Google Play configuration still declares the Android Auto car app"
+            exit 1
+          fi
+          if grep -qiE "androidx.car.app" play-deps.txt; then
+            echo "::error::The Google Play configuration still depends on the Car App Library"
+            exit 1
+          fi
+
+      # Android Auto is a build flag (-Pfieldtick.androidAuto): default on for sideload, off for Play builds. The default
+      # (sideload) configuration is tested by the main test run; here the other combinations must still compile.
+      - name: Android Auto flag (Play with Auto, sideload without Auto)
+        run: |
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin -Pfieldtick.playBuild=true -Pfieldtick.androidAuto=true --stacktrace
+          ./gradlew :app:testDebugUnitTest --tests "app.fieldtick.carapp.*" -Pfieldtick.playBuild=true -Pfieldtick.androidAuto=true --stacktrace
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:processReleaseManifest -Pfieldtick.androidAuto=false --stacktrace
+          if grep -rqiE "CarAppService|automotive_app_desc|minCarApiLevel" app/build/intermediates/merged_manifests/release; then
+            echo "::error::-Pfieldtick.androidAuto=false still declares the Android Auto car app"
+            exit 1
+          fi
 
       # Google Drive sync is opt-in (-Pfieldtick.driveSync=true, default off). The default configuration must contain
       # no Drive/OAuth code (no :core:drive, AppAuth, redirect activity); the opt-in configuration must still build.

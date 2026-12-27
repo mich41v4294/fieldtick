@@ -68,6 +68,44 @@ class LeaderboardViewModelTest {
         assertThat(e.set.board(BoardKind.FINDS)!!.entries.first { it.memberKey == "b" }.value).isEqualTo(2.0)
     }
 
+    /**
+     * e2e round 2: the export used the public-sharing flag saved when the outing ended. A friend who allowed public sharing afterwards
+     * stayed left out (until "Save results now"), and one who withdrew it would have stayed in. The consent that holds now decides.
+     */
+    @Test fun `the export applies the friend's public sharing consent as it is now, both ways`() = runTest {
+        for ((saved, nowAllows) in listOf(false to true, true to false)) {
+            val members = listOf(
+                ArchivedMember("a", "Ana", 0xFF112233.toInt(), true, true),
+                ArchivedMember("b", "Bob", 0xFF445566.toInt(), true, false, allowsPublicSharing = saved),
+            )
+            val o = OutingArchive(
+                "o1", "grp", "Friends", "Walk", 10 * day, 10 * day + 1000, 0, members,
+                listOf(f("bob-public", "b", 2000).copy(publishable = true)), emptyList(), emptyList(),
+            )
+            val src = object : LeaderboardSource {
+                override fun archives(): Flow<List<OutingArchive>> = MutableStateFlow(listOf(o))
+                override fun publicConsent(): Flow<Map<String, Map<String, Boolean>>> = MutableStateFlow(mapOf("grp" to mapOf("b" to nowAllows)))
+            }
+            val vm = LeaderboardViewModel(src, "grp", "o1", { now })
+            vm.state.launchIn(unconfined())
+            val named = vm.exportable()!!.set.boards.flatMap { it.entries }.mapNotNull { it.findUuid }.toSet()
+            if (nowAllows) assertThat(named).contains("bob-public") else assertThat(named).doesNotContain("bob-public")
+            assertThat(vm.exportable()!!.set.findsLeftOut).isEqualTo(if (nowAllows) 0 else 1)
+        }
+    }
+
+    @Test fun `a member the roster no longer lists keeps the consent saved with the results`() = runTest {
+        val members = listOf(ArchivedMember("a", "Ana", 0xFF112233.toInt(), true, true), ArchivedMember("b", "Bob", 0xFF445566.toInt(), true, false, allowsPublicSharing = true))
+        val o = OutingArchive("o1", "grp", "Friends", "Walk", 10 * day, 10 * day + 1000, 0, members, listOf(f("bob-public", "b", 2000).copy(publishable = true)), emptyList(), emptyList())
+        val src = object : LeaderboardSource {
+            override fun archives(): Flow<List<OutingArchive>> = MutableStateFlow(listOf(o))
+            override fun publicConsent(): Flow<Map<String, Map<String, Boolean>>> = MutableStateFlow(mapOf("other" to mapOf("x" to false)))
+        }
+        val vm = LeaderboardViewModel(src, "grp", "o1", { now })
+        vm.state.launchIn(unconfined())
+        assertThat(vm.exportable()!!.set.boards.flatMap { it.entries }.mapNotNull { it.findUuid }).contains("bob-public")
+    }
+
     @Test fun `outing scope shows one outing and can switch to the whole group with a date range`() = runTest {
         val vm = LeaderboardViewModel(source(archive("o1", 10 * day, f("1", "a", 2000)), archive("o2", 90 * day, f("2", "b", 3000))), "grp", "o2", { now })
         vm.state.launchIn(unconfined())

@@ -213,16 +213,31 @@ data class JoinScreenState(
     val colourArgb: Int = GroupPalette.default,
     val code: String = "",
     val join: JoinUiState = JoinUiState.Idle,
+    /**
+     * The search has gone on for [JoinViewModel.slowAfterMs] without finding the inviter: the screen says what to check and offers
+     * "Try again" and "Edit code" (or Cancel) while the search goes on (a join over Nearby can take most of a minute).
+     */
+    val slow: Boolean = false,
+    /** The running join came from the typed code (a typo can never reach the inviter), not from the QR code. */
+    val viaCode: Boolean = false,
 ) {
     val nameOk: Boolean get() = GroupFormat.cleanName(displayName).isNotEmpty()
     val codeOk: Boolean get() = JoinCode.normalize(code) != null
 }
 
-class JoinViewModel(private val repo: GroupUiRepository, private val settings: GroupSettingsPort) : ViewModel() {
+class JoinViewModel(
+    private val repo: GroupUiRepository,
+    private val settings: GroupSettingsPort,
+    /** How long "Looking for your friend's phone…" runs before the screen says what to check (e2e: a typo searched for 10 min). */
+    private val slowAfterMs: Long = SLOW_AFTER_MS,
+) : ViewModel() {
     private val _state = MutableStateFlow(JoinScreenState())
     val state: StateFlow<JoinScreenState> = _state.asStateFlow()
     private var handle: JoinHandle? = null
     private var collector: kotlinx.coroutines.Job? = null
+    private var timer: kotlinx.coroutines.Job? = null
+    /** The scanned invitation of the running join, for "Try again" (null for the typed code). */
+    private var lastQr: String? = null
 
     init {
         viewModelScope.launch {
@@ -240,7 +255,8 @@ class JoinViewModel(private val repo: GroupUiRepository, private val settings: G
         if (!InviteQr.looksLikeInvite(text)) return false
         val s = _state.value
         if (!s.nameOk || s.join !is JoinUiState.Idle && s.join !is JoinUiState.Failed) return true
-        attach(repo.joinWithQr(text.trim(), GroupFormat.cleanName(s.displayName), s.colourArgb), s)
+        lastQr = text.trim()
+        attach(repo.joinWithQr(text.trim(), GroupFormat.cleanName(s.displayName), s.colourArgb), s, viaCode = false)
         return true
     }
 
@@ -248,26 +264,45 @@ class JoinViewModel(private val repo: GroupUiRepository, private val settings: G
         val s = _state.value
         val code = JoinCode.normalize(s.code)
         if (code == null || !s.nameOk) return
-        attach(repo.joinWithCode(code, GroupFormat.cleanName(s.displayName), s.colourArgb), s)
+        lastQr = null
+        attach(repo.joinWithCode(code, GroupFormat.cleanName(s.displayName), s.colourArgb), s, viaCode = true)
     }
 
-    private fun attach(h: JoinHandle, s: JoinScreenState) {
+    /** "Try again" while the search finds nobody: a fresh search with the same code or the same scanned invitation. */
+    fun searchAgain() {
+        val s = _state.value
+        val qr = lastQr
+        if (qr != null) attach(repo.joinWithQr(qr, GroupFormat.cleanName(s.displayName), s.colourArgb), s, viaCode = false)
+        else if (s.viaCode) joinWithTypedCode()
+    }
+
+    private fun attach(h: JoinHandle, s: JoinScreenState, viaCode: Boolean) {
         handle?.close()
         collector?.cancel()
+        timer?.cancel()
         handle = h
+        _state.update { it.copy(slow = false, viaCode = viaCode) }
         viewModelScope.launch {
             val name = GroupFormat.cleanName(s.displayName)
             settings.update { it.copy(displayName = name, colourArgb = s.colourArgb) }
         }
         collector = viewModelScope.launch { h.state.collect { j -> _state.update { it.copy(join = j) } } }
+        // The search itself goes on (the inviter may still turn up); only the screen changes, to say what to check.
+        timer = viewModelScope.launch {
+            kotlinx.coroutines.delay(slowAfterMs)
+            _state.update { if (it.join == JoinUiState.Connecting) it.copy(slow = true) else it }
+        }
     }
 
+    /** Cancel, "Edit code" and the failure screens' "Try again": back to the form, the typed code kept. */
     fun reset() {
-        handle?.close(); handle = null; collector?.cancel()
-        _state.update { it.copy(join = JoinUiState.Idle) }
+        handle?.close(); handle = null; collector?.cancel(); timer?.cancel()
+        _state.update { it.copy(join = JoinUiState.Idle, slow = false) }
     }
 
     override fun onCleared() { handle?.close() }
+
+    companion object { const val SLOW_AFTER_MS = 60_000L }
 }
 
 // ---- Settings -----------------------------------------------------------------------------------
@@ -276,11 +311,13 @@ data class GroupSettingsScreenState(
     val settings: GroupSettingsUi = GroupSettingsUi(),
     val transports: List<TransportStatusUi> = emptyList(),
     val photoCacheBytes: Long = 0,
+    /** False only until the stored settings arrived: the name field waits for them, so a first keystroke cannot replace the saved name. */
+    val loaded: Boolean = true,
 )
 
 class GroupSettingsViewModel(private val port: GroupSettingsPort, private val repo: GroupUiRepository) : ViewModel() {
     val state: StateFlow<GroupSettingsScreenState> = combine(port.settings, repo.transports, repo.photoCacheBytes) { s, t, b -> GroupSettingsScreenState(s, t, b) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupSettingsScreenState())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupSettingsScreenState(loaded = false))
 
     private val _manual = MutableStateFlow<Boolean?>(null)
     /** Result of the last debug manual connect (true = connected). */

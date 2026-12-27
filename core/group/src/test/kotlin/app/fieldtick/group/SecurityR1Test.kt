@@ -56,9 +56,9 @@ class SecurityR1Test {
     }
 
     @Test fun approvingAfterTheJoinLinkDroppedWritesNoEndorsementAndSendsNoKeys() {
-        // the LinkDown is already queued when the user taps: a half-open link (see SimNetwork.halfOpen) is a different case, in which
-        // nothing tells the inviter that the joiner is gone (group-r2-protocol, cross-area: the Welcome is not acknowledged)
-        val net = SimNetwork(502).apply { halfOpen = false }
+        // the link drops when the user taps; with half-open links (SimNetwork.halfOpen) nothing may tell the inviter that the joiner is
+        // gone: since group-orgs the Welcome is acknowledged and the endorsement is stored only then, so no ghost member either way
+        val net = SimNetwork(502)
         val a = net.node("A"); val j = net.node("J")
         Scenario.linkAll(net, listOf(a, j))
         Scenario.profile(a, "Alex"); Scenario.profile(j, "Jana")

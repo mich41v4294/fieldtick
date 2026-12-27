@@ -11,7 +11,7 @@ Not a certified dosimeter, not a navigation or driving aid. Wording stays factua
 | Pure core: tracker, segmentation, hotspots, alert policy, safety lock, state machine, summary, exports, event payloads | new JVM module **`:core:car`**, package `app.fieldtick.car` (depends on `:core:model`, `:core:audiologic` for `SpeechLanguage`, `:core:export`, `kotlinx-coroutines-core`); contract in `CarContract.kt` |
 | The engine adapter (`AppCarEnginePort` over `SurveyEngine`/`SurveyState`/the database), settings mapping, drive export, suggestion monitor | `app`, package `app.fieldtick.car` |
 | Phone car screen (`CarModeActivity`, `CarScreen`, `CarViewModel`), Live entry and suggestion banner | `app`, `ui/car/` |
-| Android Auto screens | `app`, package `app.fieldtick.carapp` (android-auto agent); reads the hub only |
+| Android Auto screens | `app`, package `app.fieldtick.carapp`, source set `app/src/auto` (compiled only with `-Pfieldtick.androidAuto`, default on for sideload and off for Play, see `docs/ANDROID_AUTO.md`); reads the hub only |
 
 Front-ends get the single live instance through the **`CarSessionHub`** interface that `:core:car` declares and `AppGraph` provides as **`AppGraph.carSession`** (a `CarSurveyController` over `AppCarEnginePort`). The Auto service runs in the same process as the phone app (a Car App Library `CarAppService` is a normal service of the app's process), so it reads `FieldTickApp.graph.carSession`. `carSession` is created lazily on first use; the controller starts in `IDLE` with `startBlock = NO_DETECTOR` and never starts anything on its own.
 
@@ -175,7 +175,7 @@ Task depth: Home (1) → Alerts or Use-the-phone (2): never more than two of the
 
 ### Testing
 
-Unit tests (Robolectric + `androidx.car.app.testing`, no head unit needed): `./gradlew :app:testDebugUnitTest --tests "app.fieldtick.carapp.*"`.
+Unit tests (Robolectric + `androidx.car.app.testing`, no head unit needed; only in builds with Android Auto, the sideload default): `./gradlew :app:testDebugUnitTest --tests "app.fieldtick.carapp.*"`.
 
 Desktop Head Unit (manual, needs the Android SDK "Android Auto Desktop Head Unit Emulator" package and a phone with Android Auto):
 

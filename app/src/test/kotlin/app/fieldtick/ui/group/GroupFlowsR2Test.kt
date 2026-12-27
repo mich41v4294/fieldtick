@@ -14,6 +14,7 @@ import app.fieldtick.groupui.vm.GroupDetailViewModel
 import app.fieldtick.groupui.vm.InviteViewModel
 import app.fieldtick.groupui.vm.JoinViewModel
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -192,15 +193,16 @@ class GroupFlowsR2Test {
     }
 
     /**
-     * C1 in the app: after a restart a member who left cannot rejoin (core), so the join screen must not say "already a member" nor
-     * "try again" but how to get back in; and the way it names works: after deleting the group's data the same invitation works.
+     * A member who left, and whose leave reached the group, rejoins after an app restart with a new invitation, by QR and by typed
+     * code, without deleting anything first (core keeps a group without a control key as left, design 2.4). The join screen used to
+     * say "delete friends' data first" here (PAST_GROUP, round-2 app C1); core fixed C1.
      */
-    @Test fun aMemberWhoLeftIsToldHowToRejoinAfterARestartAndThatWorks() {
+    @Test fun aMemberWhoLeftRejoinsAfterARestartByQrAndByTypedCode() {
         for (typed in listOf(false, true)) {
             val n = net.node("j$typed")
             Scenario.linkAll(net, listOf(a, b, n))
             n.repo.setControlSyncWanted(true)
-            val g = if (typed) a.repo.groups.value.first().group else Scenario.formGroup(net, a, listOf(b))
+            val g = Scenario.formGroup(net, a, listOf(b))
             Scenario.profile(n, "Eva")
             check(Scenario.join(net, a, n, g.id))
             net.settle(g.id)
@@ -210,13 +212,53 @@ class GroupFlowsR2Test {
             for (m in listOf(a, b)) net.link(m, n)
             net.advance(5_000)
             val uiA = ui(a); val uiN = ui(n)
-            assertThat(joinThroughScreens(uiA, uiN, g.id.hex, typed)).isEqualTo(JoinUiState.Failed(JoinFailure.PAST_GROUP))
-            if (!typed) {
+            assertWithMessage("typed=$typed").that(joinThroughScreens(uiA, uiN, g.id.hex, typed)).isInstanceOf(JoinUiState.Joined::class.java)
+            assertThat(net.until(60_000) { n.exec { uiN.groups.first() }.any { it.id == g.id.hex } }).isTrue()
+        }
+    }
+
+    /**
+     * The same in a group whose keys were renewed before (another member left and came back): CROSS-AREA, core. My leave is handed on
+     * and the keys are dropped (`left`), but after a restart the group loads with a control key again (likely a stored KeyGrant re-read
+     * by `registerGrant` at load) and my own record unreadable: neither left nor leaving nor active. Core then refuses the invitation
+     * as ALREADY_MEMBER. Until that is fixed the app must still say how to get back in (PAST_GROUP: delete friends' data under Past
+     * groups), and that way must work. Once core is fixed the first join simply succeeds, which this test also accepts.
+     */
+    @Test fun aMemberWhoLeftARekeyedGroupCanAlwaysGetBackInAfterARestart() {
+        for (typed in listOf(false, true)) {
+            val n = net.node("k$typed")
+            Scenario.linkAll(net, listOf(a, b, n))
+            n.repo.setControlSyncWanted(true)
+            val g = Scenario.formGroup(net, a, listOf(b))
+            // history: another member leaves and is admitted again (the organizer renews the keys in between)
+            val x = net.node("x$typed")
+            Scenario.linkAll(net, listOf(a, b, n, x))
+            x.repo.setControlSyncWanted(true)
+            Scenario.profile(x, "Ota")
+            check(Scenario.join(net, a, x, g.id))
+            net.settle(g.id)
+            x.exec { x.repo.leaveGroup(g.id) }
+            net.advance(120_000)
+            a.exec { a.repo.rekey(g.id) }
+            net.settle(g.id)
+            Scenario.profile(n, "Eva")
+            check(Scenario.join(net, a, n, g.id))
+            net.settle(g.id)
+            n.exec { n.repo.leaveGroup(g.id) }
+            net.advance(120_000)
+            n.crash(); n.restart(); n.repo.setControlSyncWanted(true)
+            for (m in listOf(a, b, x)) net.link(m, n)
+            net.advance(5_000)
+            val uiA = ui(a); val uiN = ui(n)
+            val first = joinThroughScreens(uiA, uiN, g.id.hex, typed)
+            if (first !is JoinUiState.Joined) {
+                assertWithMessage("typed=$typed").that(first).isEqualTo(JoinUiState.Failed(JoinFailure.PAST_GROUP))
                 // "Delete friends' data" under Past groups ends in GroupEngine.deleteGroupData (GroupRuntime.deleteGroupData)
                 n.exec { n.engine.deleteGroupData(g.id) }
                 net.advance(2_000)
-                assertThat(joinThroughScreens(uiA, uiN, g.id.hex)).isInstanceOf(JoinUiState.Joined::class.java)
+                assertWithMessage("typed=$typed after delete").that(joinThroughScreens(uiA, uiN, g.id.hex, typed)).isInstanceOf(JoinUiState.Joined::class.java)
             }
+            assertThat(net.until(60_000) { n.exec { uiN.groups.first() }.any { it.id == g.id.hex } }).isTrue()
         }
     }
 
@@ -262,6 +304,75 @@ class GroupFlowsR2Test {
         assertThat(b.exec { uiB.groups.first() }).isEmpty()
         assertThat(b.exec { uiB.pastGroups.first() }.single().decisionPending).isFalse()
         assertThat(b.exec { uiB.pastGroups.first() }.single().reason).isEqualTo(app.fieldtick.groupui.model.PastReason.LEFT)
+    }
+
+    /**
+     * e2e round 2: B left (answered "Keep"), was invited again, and was then removed. The answer to the old leave must not
+     * stand for the removal: B is asked about friends' data again (the removal banner) and the group is listed as removed.
+     * It used to stay "left, kept" with no banner, and a "Delete" answer to the old leave would have deleted the group's data
+     * after the removal without asking.
+     */
+    @Test fun aRemovalAfterRejoiningIsAskedAboutAgain() {
+        val g = Scenario.formGroup(net, a, listOf(b))
+        net.settle(g.id)
+        for (oldAnswer in listOf(false, true)) {
+            val n = net.node("r$oldAnswer")
+            Scenario.linkAll(net, listOf(a, b, n))
+            n.repo.setControlSyncWanted(true)
+            Scenario.profile(n, "Eva")
+            check(Scenario.join(net, a, n, g.id))
+            net.settle(g.id)
+            val past = InMemoryPastGroupRecords()
+            val uiN = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+            val vmN = GroupDetailViewModel(uiN, g.id.hex); keep(vmN.state)
+            net.advance(1_000)
+            vmN.leaveGroup(deleteFriendsData = oldAnswer)
+            assertThat(net.until(60_000) { vmN.gone.value }).isTrue()
+            net.advance(120_000)
+            assertThat(joinThroughScreens(ui(a), uiN, g.id.hex)).isInstanceOf(JoinUiState.Joined::class.java)
+            assertThat(net.until(60_000) { n.exec { uiN.groups.first() }.any { it.id == g.id.hex } }).isTrue()
+            net.advance(30_000) // a pending "Delete" from the old leave would run now (pendingPollMs)
+            a.exec { a.repo.removeMember(g.id, n.id) }
+            assertThat(net.until(600_000) { n.exec { uiN.pastGroups.first() }.any { it.id == g.id.hex } }).isTrue()
+            net.advance(30_000)
+            val p = n.exec { uiN.pastGroups.first() }.single { it.id == g.id.hex }
+            assertThat(p.reason).isEqualTo(app.fieldtick.groupui.model.PastReason.REMOVED)
+            assertThat(p.decisionPending).isTrue()
+            assertThat(p.friendsData).isTrue()
+        }
+    }
+
+    /**
+     * The same after a restart: left with "Delete" (the data is gone), the app restarted, invited back. The group is first seen
+     * as a working group after the restart, so the old answer must be dropped then too (otherwise a second removal of a new
+     * identity, which has the same reason, would stand on it and never ask).
+     */
+    @Test fun anOldAnswerIsDroppedWhenRejoiningAfterARestart() {
+        val g = Scenario.formGroup(net, a, listOf(b))
+        net.settle(g.id)
+        val n = net.node("rr")
+        Scenario.linkAll(net, listOf(a, b, n))
+        n.repo.setControlSyncWanted(true)
+        Scenario.profile(n, "Eva")
+        check(Scenario.join(net, a, n, g.id))
+        net.settle(g.id)
+        val past = InMemoryPastGroupRecords()
+        val key = app.fieldtick.model.board.ArchiveKeys.group(g.id.hex)
+        val uiN = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        val vmN = GroupDetailViewModel(uiN, g.id.hex); keep(vmN.state)
+        net.advance(1_000)
+        vmN.leaveGroup(deleteFriendsData = true)
+        assertThat(net.until(60_000) { vmN.gone.value }).isTrue()
+        assertThat(net.until(600_000) { past.records.value[key]?.decision == PastDecision.DELETED }).isTrue()
+        n.crash(); n.restart(); n.repo.setControlSyncWanted(true)
+        Scenario.linkAll(net, listOf(a, b, n))
+        net.advance(5_000)
+        val uiN2 = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        keep(uiN2.pastGroups)
+        net.advance(1_000)
+        assertThat(joinThroughScreens(ui(a), uiN2, g.id.hex)).isInstanceOf(JoinUiState.Joined::class.java)
+        assertThat(net.until(60_000) { n.exec { uiN2.groups.first() }.any { it.id == g.id.hex } }).isTrue()
+        assertThat(net.until(30_000) { past.records.value[key] == null }).isTrue()
     }
 
     private fun detail(n: SimNode, ui: CoreGroupUiRepository, gid: String) = n.exec { ui.group(gid).first() }

@@ -100,9 +100,8 @@ class SmokeTest {
     fun t04_markFind() {
         ensureTab("ft_tab_live")
         d.tapRequired(By.desc(d.str("live_mark_find")), "Mark find")
-        val (pre, post) = d.str("ft_live_find_saved").split("%1\$d")
-        val saved = Pattern.compile(Pattern.quote(pre) + "\\d+" + Pattern.quote(post))
-        assertNotNull("'find saved' confirmation", d.find(By.text(saved), 8_000))
+        // Mark find opens the quick-capture panel, titled "Find saved".
+        assertNotNull("quick-capture panel", d.find(By.text(d.str("ft_qc_title")), 8_000))
         A11y.check("live-find-saved")
     }
 

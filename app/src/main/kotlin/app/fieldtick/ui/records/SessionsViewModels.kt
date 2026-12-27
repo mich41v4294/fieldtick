@@ -228,6 +228,8 @@ internal data class TrackSummary(
     val track: List<MapTrackPoint>,
     /** Elevation + dose profile of the whole track; null without usable altitude. */
     val profile: TrackProfile? = null,
+    /** Full-resolution time index of the track for the timeline playback; null without a GPS fix. */
+    val playback: app.fieldtick.sessions.playback.PlaybackTrack? = null,
 )
 
 class SessionDetailViewModel(
@@ -324,6 +326,7 @@ class SessionDetailViewModel(
             loading = s == null || track == null,
             display = display,
             group = group,
+            playbackTrack = track?.playback,
             profile = track?.profile?.let { p ->
                 val scale = DoseColorScale(alarm = d.settings.alarm, backgroundMicroSvH = s?.backgroundMicroSvH)
                 ElevationProfileUi(p, p.points.map { scale.colorArgb(scale.band(it.doseRateMicroSvH)) })
@@ -447,6 +450,20 @@ class SessionDetailViewModel(
             return ElevationProfiles.build(inputs)
         }
 
+        /**
+         * Cumulative distance at every sample of [geo] (samples with a valid position), through the same gated
+         * [TrackBuilder] as the header's distance and [profileOf]; rejected samples repeat the last distance.
+         */
+        internal fun distancesOf(geo: List<app.fieldtick.data.db.SamplePoint>): DoubleArray {
+            val builder = TrackBuilder(TrackConfig())
+            val out = DoubleArray(geo.size)
+            for ((i, s) in geo.withIndex()) {
+                builder.add(GeoFix(s.wallMs, s.elapsedMs, s.lat ?: 0.0, s.lon ?: 0.0, s.accuracyM ?: 10f, s.altitudeM))
+                out[i] = builder.distanceM
+            }
+            return out
+        }
+
         /** Track preview (≤ [MAX_MAP_POINTS], hottest point always kept), hottest valid position, "has GPS". */
         fun summarize(samples: List<app.fieldtick.data.db.SamplePoint>): TrackSummary {
             val geo = samples.filter { s ->
@@ -463,6 +480,7 @@ class SessionDetailViewModel(
                 hottestLat = hottest.lat,
                 hottestLon = hottest.lon,
                 profile = profile,
+                playback = app.fieldtick.sessions.playback.PlaybackTrack.build(geo, distancesOf(geo), profile, rawAltitude = profile != null),
                 track = kept.mapNotNull {
                     val lat = it.lat ?: return@mapNotNull null
                     val lon = it.lon ?: return@mapNotNull null

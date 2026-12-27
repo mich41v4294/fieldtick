@@ -55,10 +55,12 @@ class CodecTest {
             GroupEvent.DetectorInfo(w, 17, 111, "RC-110"),
             GroupEvent.ProfileChanged(w, 18, 112, "Alex", 0xFF123456.toInt(), "1.2.3", 3),
             GroupEvent.Endorsed(w, 19, 113, MemberId("ffffffffffffffffffffffffffffffff"), ByteArray(65) { 1 }, ByteArray(65) { 2 }, "Jana", -1, Role.MEMBER),
-            GroupEvent.Revoked(w, 20, 114, MemberId("ffffffffffffffffffffffffffffffff"), 1, mapOf("00000000000000000000000000000001" to 55L)),
+            GroupEvent.Revoked(w, 20, 114, MemberId("ffffffffffffffffffffffffffffffff"), 1, mapOf("00000000000000000000000000000001" to 55L),
+                mapOf(MemberId("ffffffffffffffffffffffffffffffff") to 7L)),
+            GroupEvent.RoleChanged(w, 21, 115, MemberId("ffffffffffffffffffffffffffffffff"), true, mapOf(w to 20L)),
             GroupEvent.OutingLeft(w, 24, 118, EventCodec.REASON_PAUSED),
             GroupEvent.OrganizerTransferred(w, 25, 119, MemberId("ffffffffffffffffffffffffffffffff")),
-            GroupEvent.Dissolved(w, 26, 120), GroupEvent.MemberLeft(w, 27, 121),
+            GroupEvent.Dissolved(w, 26, 120, emptyMap()), GroupEvent.MemberLeft(w, 27, 121),
             GroupEvent.SeqSkipped(w, 28, 122, 30, 64), GroupEvent.Noop(w, 29, 123), GroupEvent.OutingJoined(w, 30, 124),
         )
     }

@@ -49,7 +49,7 @@
     <string name="ft_grp_sync_alone">Zatím jen vy. Pozvěte přítele.</string>
     <string name="ft_grp_sync_nobody">Nikdo teď není v dosahu</string>
     <string name="ft_grp_sync_some">Synchronizováno s %1$d z %2$d</string>
-    <string name="ft_grp_sync_offline_note">Vaše data jsou v bezpečí v tomto telefonu. Až budete zase u někoho z přátel, synchronizují se sama.</string>
+    <string name="ft_grp_sync_offline_note">Vaše data jsou v\u00A0bezpečí v\u00A0tomto telefonu. Synchronizují se, až budete zase u\u00A0někoho z\u00A0přátel a\u00A0jeden z\u00A0vás bude na vycházce nebo bude mít otevřenou obrazovku Skupina.</string>
     <string name="ft_grp_last_sync">Poslední synchronizace %1$s</string>
     <string name="ft_grp_last_seen">Poslední zpráva %1$s</string>
     <string name="ft_grp_rekey_title">Je třeba obnovit klíče</string>
@@ -155,7 +155,7 @@
     <string name="ft_grp_set_share_alarms">Sdílet mé alarmy</string>
     <string name="ft_grp_set_share_alarms_sub">Přátelé uvidí značku tam, kde váš detektor spustil alarm.</string>
     <string name="ft_grp_set_notify_alarms">Upozorňovat na alarmy přátel</string>
-    <string name="ft_grp_set_notify_alarms_sub">Tiché oznámení, když detektor přítele ohlásí vysoký alarm. Ve výchozím stavu vypnuto.</string>
+    <string name="ft_grp_set_notify_alarms_sub">Oznámení se zvukem a\u00A0vibracemi, když přítel na vaší vycházce ohlásí vysoký alarm. Zvuk můžete změnit v\u00A0nastavení systému (Alarmy přátel). Ve výchozím stavu vypnuto.</string>
     <string name="ft_grp_set_mirror_watch">Zobrazovat alarmy přátel na hodinkách</string>
     <string name="ft_grp_set_mirror_watch_sub">Na hodinkách se zobrazí jako upozornění, nikdy jako váš vlastní alarm. Funguje s upozorněním v telefonu i bez něj.</string>
     <string name="ft_grp_transports_intro">Telefony se najdou přímo. Dosah je zhruba 30 až 100 m na volném prostranství a v lese méně; vzdálenější přátelé se dorovnají, až se potkáte.</string>
@@ -287,4 +287,18 @@
     <string name="ft_grp_past_delete_action">Smazat data přátel ze skupiny %1$s</string>
     <string name="ft_grp_invite_approved_unnamed">Váš přítel je nyní ve skupině.</string>
     <string name="ft_grp_join_err_removed">Organizátor této skupiny tento telefon ze skupiny odebral, takže se do ní nemůže znovu připojit. Pokud jde podle vás o\u00A0omyl, zeptejte se ho.</string>
+    <string name="ft_grp_join_slow_code">V\u00A0okolí není žádný telefon s\u00A0tímto kódem. Ověřte kód u\u00A0přítele.</string>
+    <string name="ft_grp_join_slow_code_note">Chybně zadaný kód se k\u00A0telefonu přítele nedostane, takže se špatné pokusy do pozvánky nikdy nepočítají. Hledání mezitím pokračuje.</string>
+    <string name="ft_grp_join_slow_qr">Telefon přítele se zatím nenašel. Zůstaňte blízko, nechte na jeho telefonu otevřenou obrazovku Pozvat a\u00A0zkontrolujte Wi-Fi a\u00A0Bluetooth.</string>
+    <string name="ft_grp_join_edit_code">Upravit kód</string>
+    <string name="ft_grp_other_outing_title">Probíhá také: %1$s</string>
+    <string name="ft_grp_other_outing_note">Skupina se rozdělila a\u00A0má dvě vycházky najednou. Telefon se účastní vždy jen jedné vycházky.</string>
+    <string name="ft_grp_join_this_outing">Připojit se k\u00A0této vycházce</string>
+    <string name="ft_grp_switch_title">Přejít na vycházku „%1$s“?</string>
+    <string name="ft_grp_switch_body">Opustíte vycházku „%1$s“: telefon se účastní vždy jen jedné vycházky. Vaše dosavadní trasa a\u00A0nálezy zůstanou u\u00A0ní.</string>
+    <string name="ft_grp_switch_confirm">Přejít</string>
+    <string name="ft_grp_member_on_outing">Na vycházce „%1$s“</string>
+    <string name="ft_grp_past_delete_pending_dissolve">data přátel se smažou, jakmile se o\u00A0rozpuštění skupiny dozví někdo z\u00A0přátel</string>
+    <string name="ft_grp_outing_default_name">Vycházka · %1$s</string>
+    <string name="ft_grp_request_removed_name">Ze skupiny byl dříve odebrán člen se jménem %1$s. Před přidáním si ověřte, kdo to opravdu je.</string>
 </resources>

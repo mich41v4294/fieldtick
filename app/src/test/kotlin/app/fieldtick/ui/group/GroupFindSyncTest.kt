@@ -54,12 +54,16 @@ class GroupFindSyncTest {
             Find(id = 1, uuid = "old", wallMs = start - 2 * 3_600_000L),
             Find(id = 2, uuid = "old-shared", wallMs = start - 2 * 3_600_000L),
             Find(id = 3, uuid = "new", wallMs = start + 60_000),
-            Find(id = 4, uuid = "skewed", wallMs = start - 10 * 60_000L), // within the clock-skew allowance
+            Find(id = 4, uuid = "skewed", wallMs = start - 60_000L), // within the clock-skew allowance (core FindSharing: 2 min since E2E-13)
             Find(id = 5, uuid = "kept", wallMs = 1, originTripUuid = "group:abc"),
         )
         val sync = GroupFindSync({ null }, { id -> rows.firstOrNull { it.id == id } }, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined,
             outing = { GroupFindSync.OutingWindow(start, setOf("old-shared")) })
         assertThat(sync.findsFromBeforeOuting(listOf(1L, 2L, 3L, 4L, 5L, 99L))).containsExactly(1L)
+        // the starter's clock runs 10 min ahead of mine: a find 9 min before the start (on their clock) was made during the outing
+        val ahead = GroupFindSync({ null }, { id -> rows.firstOrNull { it.id == id } }, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined,
+            outing = { GroupFindSync.OutingWindow(start + 10 * 60_000L, emptySet(), starterAheadMs = 10 * 60_000L) })
+        assertThat(ahead.findsFromBeforeOuting(listOf(1L, 3L, 4L))).containsExactly(1L)
         // not in an outing: nothing to ask
         val idle = GroupFindSync({ null }, { id -> rows.firstOrNull { it.id == id } }, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
         assertThat(idle.findsFromBeforeOuting(listOf(1L))).isEmpty()

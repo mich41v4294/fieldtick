@@ -121,6 +121,14 @@ object SessionFormat {
         }
     }
 
+    /** Speed in km/h: `0.8 km/h`, `4.2 km/h` (`4,2 km/h` in cs), `12 km/h`; unknown → `—`. */
+    fun speed(mps: Double, locale: Locale): String {
+        if (!mps.isFinite() || mps < 0) return DASH
+        val kmh = mps * 3.6
+        val digits = if (kmh < 9.95) localize(ExportFormat.fixed(kmh, 1), locale) else kmh.roundToLong().toString()
+        return digits + "${NBSP}km/h"
+    }
+
     /** Elevation in whole metres: `312 m`, `−12 m` (a true minus below sea level). */
     fun elevation(m: Double, locale: Locale, withUnit: Boolean = true): String {
         if (!m.isFinite()) return DASH

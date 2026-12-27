@@ -117,9 +117,12 @@ internal class BlobManager(private val e: GroupEngine) {
     // ------------------------------------------------------------------------------------------------ serving
 
     /** Answers a peer's request with the chunk at [offset], or "none". Returns the frame body. */
-    suspend fun serve(rt: GroupRuntime, blobId: String, offset: Long): ByteArray {
+    /** [requesterScopes]: the scopes the requester listed in its summary (it holds their keys); null = no restriction (tests). */
+    suspend fun serve(rt: GroupRuntime, blobId: String, offset: Long, requesterScopes: Set<String>? = null): ByteArray {
         val none = Bodies.blobChunk(blobId, offset, 2, 0, ByteArray(0))
         val ref = rt.blobRefs[blobId] ?: return none
+        // group-orgs (16.5): only for an outing the requester holds the key of (a member outside the history window gets nothing)
+        if (requesterScopes != null && ref.outing.hex !in requesterScopes) return none
         val info = e.store.blobInfo(blobId)
         if (info == null || !info.complete || info.size != ref.size.toLong() || offset % Limits.BLOB_CHUNK != 0L || offset >= info.size) return none
         val scope = ref.outing.hex

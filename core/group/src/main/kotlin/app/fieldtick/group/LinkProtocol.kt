@@ -24,6 +24,8 @@ object FrameType {
     const val JOIN_WELCOME = 26
     const val JOIN_DECLINE = 27
     const val JOIN_ERROR = 28
+    /** group-orgs: the joiner stored the Welcome (sealed under the handshake key); the inviter publishes the endorsement only now. */
+    const val JOIN_ACK = 29
 
     fun isJoin(type: Int) = type in 20..29
 }

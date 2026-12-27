@@ -48,7 +48,14 @@ object Haptics {
         val pattern = HapticPatterns.forLevel(level)
         if (pattern.isEmpty()) return
         alarmPlayingUntil = SystemClock.elapsedRealtime() + AlarmPolicy.patternDurationMs(pattern) + 300
-        vibrate(context, VibrationEffect.createWaveform(pattern, -1))
+        val vib = vibrator(context)
+        // Amplitude control (most watches): the serious levels also feel stronger; otherwise the timings alone still tell the levels apart.
+        val effect = if (vib?.hasAmplitudeControl() == true) {
+            VibrationEffect.createWaveform(pattern, HapticPatterns.amplitudes(level), -1)
+        } else {
+            VibrationEffect.createWaveform(pattern, -1)
+        }
+        vibrate(context, effect)
     }
 
     /**

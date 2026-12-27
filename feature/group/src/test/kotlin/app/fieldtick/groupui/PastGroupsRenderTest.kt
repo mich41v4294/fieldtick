@@ -94,19 +94,19 @@ class PastGroupsRenderTest {
         compose.onNodeWithText("Keep").performClick()
         assertThat(kept).containsExactly("g2")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Past groups"))
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Delete friends' data from Old walkers"))
-        compose.onNodeWithText("You left · friends' data kept, read-only").assertExists()
-        compose.onNodeWithText("You left · friends' data is deleted once a friend has your leave").assertExists()
-        compose.onNodeWithText("Dissolved · friends' data deleted").assertExists()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Delete friends’ data from Old walkers"))
+        compose.onNodeWithText("You left · friends’ data kept, read-only").assertExists()
+        compose.onNodeWithText("You left · friends’ data is deleted once a friend has your leave").assertExists()
+        compose.onNodeWithText("Dissolved · friends’ data deleted").assertExists()
         // a group whose deletion already waits, or whose data is gone, offers no delete button
-        compose.onNodeWithText("Delete friends' data from Spring trip").assertDoesNotExist()
-        compose.onNodeWithText("Delete friends' data from Autumn crew").assertDoesNotExist()
+        compose.onNodeWithText("Delete friends’ data from Spring trip").assertDoesNotExist()
+        compose.onNodeWithText("Delete friends’ data from Autumn crew").assertDoesNotExist()
         save(compose.onRoot(), "home_past_groups_light")
         compose.onNodeWithText("Autumn crew").performClick()
         assertThat(opened).containsExactly("k4")
         // deleting from the list asks first
-        compose.onNodeWithText("Delete friends' data from Old walkers").performClick()
-        compose.onNodeWithText("Delete friends' data from this group?").assertExists()
+        compose.onNodeWithText("Delete friends’ data from Old walkers").performClick()
+        compose.onNodeWithText("Delete friends’ data from this group?").assertExists()
         save(compose.onNode(isDialog()), "friends_data_dialog_light")
         compose.onAllNodesWithTextInDialog("Delete").performClick()
         assertThat(deletes).containsExactly("g3")
@@ -134,7 +134,7 @@ class PastGroupsRenderTest {
         compose.onNodeWithText("Leave group").performClick()
         // the confirmation dialog's own button
         compose.onAllNodesWithTextInDialog("Leave group").performClick()
-        compose.onNodeWithText("Delete friends' data from this group?").assertExists()
+        compose.onNodeWithText("Delete friends’ data from this group?").assertExists()
         assertThat(answers).isEmpty()
         compose.onNodeWithText("Keep").performClick()
         assertThat(answers).containsExactly(false)
@@ -144,7 +144,7 @@ class PastGroupsRenderTest {
         // The dialog's text field keeps Compose from ever being idle under Robolectric (also with a manual clock), so the dialog's
         // text block is rendered on its own, inside a surface like the dialog's.
         content { startInfo(running = true) }
-        compose.onNodeWithText("Your running survey becomes part of this outing: Records shows it with the group's tracks and finds.").assertExists()
+        compose.onNodeWithText("Your running survey becomes part of this outing: Records shows it with the group’s tracks and finds.").assertExists()
         compose.onNodeWithText("Friends get a notification and can join. Your own survey is never slowed down by the group.").assertExists()
         save(compose.onRoot(), "start_dialog_text_running_light")
     }
@@ -192,7 +192,7 @@ class PastGroupsRenderTest {
                 {}, {}, {}, {}, { false }, {}, onRetry = {}, onOpenGroup = {},
             )
         }
-        compose.onNodeWithText("This group's organizer removed this phone from the group, so it cannot join again. Ask them if you think it is a mistake.").assertExists()
+        compose.onNodeWithText("This group’s organizer removed this phone from the group, so it cannot join again. Ask them if you think it is a mistake.").assertExists()
         compose.onNodeWithText("Try again").assertDoesNotExist() // trying again cannot help
         save(compose.onRoot(), "join_removed_light")
     }
@@ -211,7 +211,7 @@ class PastGroupsRenderTest {
 
     @Test fun approveScreenSaysWhosePhone() {
         content { InviteScreen(InviteUiState.Request("Ben", 0xFF56B4E9.toInt(), "3281", Samples.NOW + 600_000), "Sunday walkers", {}, {}, {}) }
-        compose.onNodeWithText("Check that Ben's phone shows the same code:").assertExists()
+        compose.onNodeWithText("Check that Ben’s phone shows the same code:").assertExists()
         save(compose.onRoot(), "invite_request_light")
     }
 }

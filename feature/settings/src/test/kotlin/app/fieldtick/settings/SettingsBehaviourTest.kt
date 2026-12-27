@@ -60,6 +60,7 @@ class SettingsBehaviourTest {
         override fun onPauseAudition() { events += "pauseAudition" }
         override fun onResumeAudition() { events += "resumeAudition" }
         override fun onTestAlarm(level: AlarmLevel) { events += "test:$level" }
+        override fun onTestVibration(level: AlarmLevel) { events += "vibrate:$level" }
         override fun onTestVoice() { events += "voice" }
         override fun onStopSurvey() { events += "stopSurvey" }
         override fun onResetDose() { events += "resetDose" }
@@ -196,8 +197,18 @@ class SettingsBehaviourTest {
         val r = Recorder()
         rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }
         scrollTo("Connection lost")
-        rule.onNodeWithText("Connection lost").performClick()
+        // Two rows have the four level buttons: "Test alarms" first, "Test vibration" second.
+        rule.onAllNodesWithText("Connection lost")[0].performClick()
         assertThat(r.events).containsExactly("test:CONNECTION_LOST")
+    }
+
+    @Test fun testVibrationButtons() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }
+        scrollTo("Test vibration")
+        val warnings = rule.onAllNodesWithText("Warning")
+        warnings[warnings.fetchSemanticsNodes().size - 1].performClick()
+        assertThat(r.events).containsExactly("vibrate:WARNING")
     }
 
     @Test fun deviceResetNeedsConfirmation() {

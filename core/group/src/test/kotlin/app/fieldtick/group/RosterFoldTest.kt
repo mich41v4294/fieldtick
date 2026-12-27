@@ -54,14 +54,18 @@ class RosterFoldTest {
     }
 
     @Test fun organizerTransferChainAndLeaveAndProfile() {
+        // group-orgs: the legacy `OrganizerTransfer` (never written by any build) is ignored; roles change by `Role` events (16.2)
         val r = fold(listOf(endorse(0, 1, 1), endorse(0, 2, 2),
             GroupEvent.OrganizerTransferred(ids[0].memberId, 3, 3, ids[1].memberId),
-            GroupEvent.OrganizerTransferred(ids[0].memberId, 4, 4, ids[2].memberId), // 0 is no longer organizer: ignored
-            GroupEvent.MemberLeft(ids[2].memberId, 1, 5),
-            GroupEvent.ProfileChanged(ids[1].memberId, 1, 6, "Renamed", 7, "v", 0),
-            GroupEvent.ProfileChanged(ids[2].memberId, 2, 7, "Old", 7, "v", 0),
-            GroupEvent.ProfileChanged(ids[2].memberId, 1, 8, "Older", 7, "v", 0)))
+            GroupEvent.RoleChanged(ids[0].memberId, 4, 4, ids[1].memberId, true, mapOf(ids[0].memberId to 3L)),
+            GroupEvent.RoleChanged(ids[0].memberId, 5, 5, ids[0].memberId, false, mapOf(ids[0].memberId to 4L)), // hand over
+            GroupEvent.RoleChanged(ids[0].memberId, 6, 6, ids[2].memberId, true, mapOf(ids[0].memberId to 5L)), // 0 is no longer organizer: invalid
+            GroupEvent.MemberLeft(ids[2].memberId, 1, 7),
+            GroupEvent.ProfileChanged(ids[1].memberId, 1, 8, "Renamed", 7, "v", 0),
+            GroupEvent.ProfileChanged(ids[2].memberId, 2, 9, "Old", 7, "v", 0),
+            GroupEvent.ProfileChanged(ids[2].memberId, 1, 10, "Older", 7, "v", 0)))
         assertThat(r.organizer).isEqualTo(ids[1].memberId)
+        assertThat(r.organizers).containsExactly(ids[1].memberId)
         assertThat(r.members.getValue(ids[1].memberId).role).isEqualTo(Role.ORGANIZER)
         assertThat(r.members.getValue(ids[0].memberId).role).isEqualTo(Role.MEMBER)
         assertThat(r.members.getValue(ids[2].memberId).state).isEqualTo(MemberState.LEFT)

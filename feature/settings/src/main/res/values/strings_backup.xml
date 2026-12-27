@@ -70,7 +70,7 @@
     <string name="backup_import">Restore from file…</string>
     <string name="backup_import_summary">Pick a FieldTick backup ZIP from Google Drive, Downloads or anywhere else</string>
     <string name="backup_import_title">Restore from a backup file?</string>
-    <string name="backup_import_text">The data in the file you choose replaces the settings, sessions and finds on this phone. If this phone is in a group, it leaves every group: it gets a new group identity, friends have to invite it again, and friends’ data is removed from this phone.</string>
+    <string name="backup_import_text">The data in the file you choose replaces the settings, sessions and finds on this phone. If this phone is in a group, group mode starts over on it: it gets a new group identity and friends’ data is removed from it. Friends’ phones still list the old member until the organizer removes it, and friends have to invite this phone again.</string>
     <string name="backup_import_choose">Choose file</string>
     <string name="backup_app_settings_export">Export app settings (JSON)…</string>
     <string name="backup_app_settings_export_summary">Saves alarm, audio, display, watch, map and sharing preferences without secrets</string>

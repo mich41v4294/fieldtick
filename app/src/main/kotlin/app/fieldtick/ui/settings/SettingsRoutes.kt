@@ -71,6 +71,7 @@ import app.fieldtick.settings.ui.AboutScreen
 import app.fieldtick.settings.ui.SettingsSection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.fieldtick.notify.AlarmVibration
 
 /**
  * Settings root and sections (ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP).
@@ -223,6 +224,7 @@ fun SettingsRoute(
             override fun onBack() = back()
 
             override fun onTestAlarm(level: AlarmLevel) = vm.testAlarm(level, (current?.settings ?: AppSettings()).alarm)
+            override fun onTestVibration(level: AlarmLevel) = AlarmVibration.playTest(context, level)
             override fun onAuditionSound(mode: SoundMode) = vm.auditionSound(mode)
             override fun onPauseAudition() = vm.pauseAudition()
             override fun onResumeAudition() = vm.resumeAudition()

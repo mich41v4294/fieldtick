@@ -65,7 +65,7 @@ needs the merged manifests, which CI exports; to regenerate it locally run
 `./gradlew exportMergedManifests` and `./gradlew exportMergedManifests -Pfieldtick.playBuild=true -Pdocs.manifestVariant=play`
 and add `-Pdocs.full` to `generateDocs`/`checkDocs`. The licence sections need the licensee reports of all four build
 configurations: `.github/scripts/export-licensee.sh` exports them (`./gradlew exportLicensee` once per combination of
-`-Pfieldtick.playBuild` / `-Pfieldtick.driveSync`), then run `./gradlew generateDocs -Pdocs.full`. The easiest way to refresh everything, including the screenshots, is
+`-Pfieldtick.playBuild` / `-Pfieldtick.driveSync` / `-Pfieldtick.androidAuto`), then run `./gradlew generateDocs -Pdocs.full`. The easiest way to refresh everything, including the screenshots, is
 the label below. `generateSupportedDetectors` and `checkSupportedDetectors` remain as aliases.
 
 **Adding a dependency:** declare it as usual; `licenseeAndroidRelease` fails when its licence is not allowed (root

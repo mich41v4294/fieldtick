@@ -212,6 +212,10 @@ interface CoverageDao {
     @Query("UPDATE survey_areas SET sweepActive = 0, sweepSpacingM = NULL, sweepBearingDeg = NULL, sweepStartLat = NULL, sweepStartLon = NULL, sweepStartedWallMs = NULL, groupProposerHex = NULL, sweepPlan = NULL WHERE sweepActive = 1")
     suspend fun stopAllSweeps()
 
+    /** Unlinks areas adopted from plans of these proposers (a deleted group's members): the area stays, the group link goes. */
+    @Query("UPDATE survey_areas SET sweepActive = 0, sweepSpacingM = NULL, sweepBearingDeg = NULL, sweepStartLat = NULL, sweepStartLon = NULL, sweepStartedWallMs = NULL, groupPlanId = NULL, groupProposerHex = NULL, sweepPlan = NULL WHERE groupProposerHex IN (:proposers)")
+    suspend fun unlinkGroupProposers(proposers: List<String>): Int
+
     @Query("UPDATE survey_areas SET sweepActive = 1, sweepSpacingM = :spacingM, sweepBearingDeg = :bearingDeg, sweepStartLat = :startLat, sweepStartLon = :startLon, sweepStartedWallMs = :startedMs, groupPlanId = :groupPlanId, groupProposerHex = :proposerHex, lastSweptWallMs = :lastSweptMs WHERE id = :id")
     suspend fun startSweep(id: Long, spacingM: Double, bearingDeg: Double, startLat: Double?, startLon: Double?, startedMs: Long, groupPlanId: String?, proposerHex: String?, lastSweptMs: Long)
 

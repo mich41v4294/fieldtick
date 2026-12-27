@@ -70,7 +70,7 @@
     <string name="backup_import">Obnoviť zo súboru…</string>
     <string name="backup_import_summary">Vyberte ZIP so zálohou FieldTicku z Disku Google, zo Stiahnutých súborov alebo odkiaľkoľvek inde</string>
     <string name="backup_import_title">Obnoviť zo súboru so zálohou?</string>
-    <string name="backup_import_text">Dáta z vybraného súboru nahradia nastavenia, záznamy a nálezy v tomto telefóne. Ak je tento telefón v\u00A0skupine, opustí všetky skupiny: dostane novú skupinovú identitu, priatelia ho musia pozvať znova a\u00A0dáta priateľov sa z\u00A0telefónu odstránia.</string>
+    <string name="backup_import_text">Dáta z\u00A0vybraného súboru nahradia nastavenia, záznamy a\u00A0nálezy v\u00A0tomto telefóne. Ak je tento telefón v\u00A0skupine, skupinový režim v\u00A0ňom začne odznova: telefón dostane novú skupinovú identitu a\u00A0dáta priateľov sa z\u00A0neho odstránia. Telefóny priateľov budú pôvodného člena naďalej uvádzať, kým ho organizátor neodoberie, a\u00A0priatelia musia tento telefón pozvať znova.</string>
     <string name="backup_import_choose">Vybrať súbor</string>
     <string name="backup_app_settings_export">Exportovať nastavenia aplikácie (JSON)…</string>
     <string name="backup_app_settings_export_summary">Uloží predvoľby alarmov, zvuku, displeja, hodiniek, mapy a zdieľania bez citlivých údajov</string>

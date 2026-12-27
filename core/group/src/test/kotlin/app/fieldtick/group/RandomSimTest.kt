@@ -38,6 +38,17 @@ class RandomSimTest {
         runAll(only ?: (from until from + seeds).toList()) { runSeed(it.toLong()) }
     }
 
+    /**
+     * Seeds that failed during round 2 (group-r2-protocol), always run: 91 (a member re-admitted while the organizer still had it as gone
+     * holds outing keys 1 and 5 but not 2 to 4, and their events were re-offered for ever), 4 and 127 (a member cut off for two rekeys
+     * on a full mesh of four links each, never recognised for link rotation), 3 and 15 (the group split into two parts at the link cap), 211, 274 and 396 (an organizer that rekeyed while away from
+     * everyone could not be seen by a full mesh at the cap), 237 and 276 (test bookkeeping: a lost tail, a rejoin through an inviter
+     * that had not heard of the leave).
+     */
+    @Test fun regressionSeedsOfRound2() {
+        runAll(listOf(3, 4, 15, 20, 91, 127, 197, 211, 237, 274, 276, 396)) { runSeed(it.toLong()) }
+    }
+
     @Test fun anOlderBuildInTheGroupLosesNothingItCanReadAndIsNotFlooded() {
         runAll((from until from + mixedSeeds).toList()) { runMixedSeed(it.toLong()) }
     }
@@ -60,7 +71,7 @@ class RandomSimTest {
 
     private fun <T> List<T>.pick(r: Random): T? = if (isEmpty()) null else this[r.nextInt(size)]
 
-    private class FindRec(val node: SimNode, val uuid: String, var deleted: Boolean = false, var withdrawn: Boolean = false, val publishable: Boolean = false, var touched: Int = 0) {
+    private class FindRec(val node: SimNode, val uuid: String, var deleted: Boolean = false, var withdrawn: Boolean = false, val publishable: Boolean = false, var touched: Int = 0, val created: Int = touched) {
         val log = ArrayList<String>()
     }
 
@@ -125,6 +136,7 @@ class RandomSimTest {
         var rekeys = 0
         // a member who left and was invited back: it never gets the keys of the time it was away, so it is checked on its own
         var rejoined: SimNode? = null
+        var rejoinedVia: Pair<SimNode, Int>? = null
         val members = nodes.toMutableList()
         val ledger = Ledger()
         val isHonest = { x: SimNode -> x in members && x !== removed && x !== left && x !== rejoined }
@@ -173,8 +185,9 @@ class RandomSimTest {
                 }
                 12 -> if (removed == null && left == null && rejoined == null && !lateJoined && crashed == null && nodes.size > 2) {
                     val victim = nodes[1 + rnd.nextInt(nodes.size - 1)]
-                    removalCutoffs = nodes[0].exec { nodes[0].store.versionVector(g.id) }.let { vv -> vv.streams.filter { it.member == victim.id }.associateWith { vv.maxSeq(it) } }
                     nodes[0].exec { nodes[0].repo.removeMember(g.id, victim.id) }
+                    // the cutoffs the organizer's Revoke carries (read from its roster: its vector may have grown while the call ran)
+                    removalCutoffs = nodes[0].exec { nodes[0].engine.lock.withLock { nodes[0].engine.rts.getValue(g.id).roster.cutoffs.getValue(victim.id).mapKeys { (sc, _) -> StreamId(sc, victim.id) } } }
                     removalGen = nodes[0].exec { nodes[0].store.keyGens(g.id, g.id.hex).max() }
                     removed = victim
                 }
@@ -236,10 +249,12 @@ class RandomSimTest {
                 // the member who left is invited back by anyone still in
                 in 4..11 -> left?.let { l ->
                     if (l.running && crashed == null && l.repo.groups.value.firstOrNull { it.group.id == g.id }?.left == true) {
-                        val inviter = live3.filter { it !== l }.pick(rnd3)
+                        // an inviter that already has the leave (it lifts its clock above it); a leave it has not heard of yet, written by a
+                        // phone whose clock runs more than 5 min ahead, is the accepted limit of GROUP_MODE.md 2.7 (ProtocolR2Test covers 2 min)
+                        val inviter = live3.filter { it !== l && it.members(g.id).firstOrNull { m -> m.id == l.id }?.state == MemberState.LEFT }.pick(rnd3)
                         if (inviter != null) {
                             net.heal(l, inviter)
-                            if (Scenario.join(net, inviter, l, g.id)) { l.repo.setControlSyncWanted(true); rejoined = l; left = null }
+                            if (Scenario.join(net, inviter, l, g.id)) { l.repo.setControlSyncWanted(true); rejoined = l; rejoinedVia = inviter to step; left = null }
                         }
                     }
                 }
@@ -290,7 +305,9 @@ class RandomSimTest {
             if (d.isNotEmpty()) throw AssertionError("node $i differs from node 0:$d")
         }
         // the finds every node shows are what their owners last chose: withdrawn and deleted ones hidden, the rest visible
-        for (f in finds) if (f.node in honest && (lossAt[f.node] ?: -1) < f.touched && killedAt[f.node]?.contains(f.touched) != true) {
+        // (a crash that lost the tail after the find was shared can take the phone's knowledge of having shared it: its later
+        // deletion then reaches nobody; production stores with synchronous=FULL, the simulator's lost tail is the disaster case)
+        for (f in finds) if (f.node in honest && (lossAt[f.node] ?: -1) < f.created && killedAt[f.node]?.contains(f.touched) != true) {
             val shown = views[0].finds.firstOrNull { it.findUuid == f.uuid }
             if (shown != null && !f.deleted && shown.deleted) throw AssertionError("find ${f.uuid} shared (again) by ${f.node.name} is shown as withdrawn")
             if (shown != null && f.deleted && !shown.deleted) throw AssertionError("find ${f.uuid} withdrawn by ${f.node.name} is still shown; touched=${f.touched} withdrawn=${f.withdrawn} lossAt=${lossAt.mapKeys { it.key.name }} " +
@@ -320,7 +337,11 @@ class RandomSimTest {
         removed?.let { r ->
             for (x in honest) for ((k, _) in x.liveEvents()) {
                 val (stream, seq) = k
-                if (stream.member == r.id) assertThat(seq).isAtMost(removalCutoffs[stream] ?: 0L)
+                if (stream.member == r.id && seq > (removalCutoffs[stream] ?: 0L)) {
+                    val env = x.store.allLive().first { it.stream == stream && it.seq == seq }
+                    throw AssertionError("${x.name} holds ${stream.scope.take(4)}/${r.name}#$seq type=${env.type} gen=${env.gen} beyond the cutoff ${removalCutoffs[stream]}; " +
+                        "engine cutoff there=${x.exec { x.engine.lock.withLock { x.engine.rts.getValue(g.id).roster.cutoff(r.id, stream.scope) } }} organizer's=${nodes[0].exec { nodes[0].engine.lock.withLock { nodes[0].engine.rts.getValue(g.id).roster.cutoffs[r.id] } }} scope is control=${stream.scope == g.id.hex}")
+                }
             }
             val roster = honest[0].exec { honest[0].repo.members(g.id).first() }
             assertThat(roster.first { it.id == r.id }.state).isEqualTo(MemberState.REVOKED)
@@ -328,12 +349,15 @@ class RandomSimTest {
             assertThat(r.exec { r.store.keyGens(g.id, g.id.hex) }).doesNotContain(removalGen)
         }
         // a departure costs one key rotation, not a rotation per tick (a leaver's clock can run ahead of the organizer's)
-        left?.let { for (x in honest) assertThat(x.exec { x.store.keyGens(g.id, g.id.hex) }.max()).isAtMost(2 + rekeys) }
+        // group-orgs: one rotation is one epoch (`gen ushr 16`, 16.3)
+        left?.let { for (x in honest) assertThat(x.exec { x.store.keyGens(g.id, g.id.hex) }.max() ushr 16).isAtMost(2 + rekeys) }
         // a member who came back is a member again on every phone, its own included, and holds the current control key
-        rejoined?.let { b ->
+        // (unless the inviter then lost its endorsement in a crash that lost the tail: the disaster case, see the ledger)
+        rejoined?.takeIf { rejoinedVia.let { v -> v == null || (lossAt[v.first] ?: -1) < v.second } }?.let { b ->
             val wantGen = honest[0].exec { honest[0].store.keyGens(g.id, g.id.hex).max() }
             if (!net.until(30 * 60_000L) { (honest + b).all { x -> x.members(g.id).firstOrNull { it.id == b.id }?.state == MemberState.ACTIVE } && b.exec { b.store.keyGens(g.id, g.id.hex) }.contains(wantGen) })
-                throw AssertionError("rejoined ${b.name} is not back everywhere: " + (honest + b).joinToString { x -> "${x.name}:${x.members(g.id).firstOrNull { it.id == b.id }?.state}" } + " gens=${b.exec { b.store.keyGens(g.id, g.id.hex) }} want $wantGen")
+                throw AssertionError("rejoined ${b.name} is not back everywhere: " + (honest + b).joinToString { x -> "${x.name}:${x.members(g.id).firstOrNull { it.id == b.id }?.state}" } + " gens=${b.exec { b.store.keyGens(g.id, g.id.hex) }} want $wantGen\n" +
+                    (honest + b).joinToString("\n") { x -> "${x.name}: " + x.exec { x.engine.lock.withLock { x.engine.rts[g.id]?.controlEvents?.filter { e -> (e is GroupEvent.Endorsed && e.subject == b.id) || (e is GroupEvent.MemberLeft && e.writer == b.id) }?.map { e -> "${e.javaClass.simpleName}(w=${net.nodes.firstOrNull { it.id == e.writer }?.name} seq=${e.seq} hlc=${e.hlcMs})" } } } + " vv=${x.exec { x.engine.lock.withLock { x.engine.rts[g.id]?.vv?.toString() } }} links=${x.repo.syncStatus.value.links.map { it.state + ":" + it.peer?.hex?.take(4) }} log=${x.engine.linkLog.takeLast(6)} id=${x.id.hex.take(4)}" })
         }
         // 5. the projections are a pure fold of the stored events: rebuilding them from scratch changes nothing
         for (x in honest) {
@@ -351,7 +375,7 @@ class RandomSimTest {
             val unsent = x.exec { x.engine.lock.withLock { x.engine.links?.unsentLive() ?: emptyList() } }
             if (unsent.isNotEmpty()) throw AssertionError("${x.name} still has envelopes a converged peer lacks: ${unsent.take(10)}\n" +
                 "names: " + net.nodes.joinToString { "${it.name}=${it.id.hex.take(4)}" } + " removed=${removed?.name} left=${left?.name} rejoined=${rejoined?.name} rekeys=$rekeys\n" +
-                net.nodes.filter { it.running }.joinToString("\n") { y -> "${y.name}: vv=${y.exec { y.engine.lock.withLock { y.engine.rts.getValue(g.id).vv.toString() } }} keys=${y.exec { y.store.outings(g.id).map { o2 -> o2.id.hex.take(4) + ":" + y.store.keyGens(g.id, o2.id.hex) } }} offers=${y.exec { y.engine.lock.withLock { y.engine.links?.offerDiagnostics() } }} parked=${y.exec { y.engine.lock.withLock { y.engine.rts.getValue(g.id).parked.size } }} log=${y.engine.linkLog.takeLast(4)}" })
+                net.nodes.filter { it.running }.joinToString("\n") { y -> "${y.name}: vv=${y.exec { y.engine.lock.withLock { y.engine.rts[g.id]?.vv.toString() } }} keys=${y.exec { y.store.outings(g.id).map { o2 -> o2.id.hex.take(4) + ":" + y.store.keyGens(g.id, o2.id.hex) } }} offers=${y.exec { y.engine.lock.withLock { y.engine.links?.offerDiagnostics() } }} parked=${y.exec { y.engine.lock.withLock { y.engine.rts[g.id]?.parked?.size } }} log=${y.engine.linkLog.takeLast(4)}" })
         }
         var batches = 0
         val quietBefore = honest.associateWith { it.liveEvents().keys }

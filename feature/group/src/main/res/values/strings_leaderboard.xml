@@ -16,7 +16,7 @@
     <string name="ft_grp_lb_board_hottest">Hottest find</string>
     <string name="ft_grp_lb_board_ground">Ground covered</string>
     <string name="ft_grp_lb_board_walk">Longest walk</string>
-    <string name="ft_grp_lb_note_fair">Ranked by how far each person\'s best find stands above the background their own detector measured. Counts per second differ between detectors and cannot be compared, so they are not used here. Not a certified measurement.</string>
+    <string name="ft_grp_lb_note_fair">Ranked by how far each person’s best find stands above the background their own detector measured. Counts per second differ between detectors and cannot be compared, so they are not used here. Not a certified measurement.</string>
     <string name="ft_grp_lb_note_finds">Finds shared with the group.</string>
     <string name="ft_grp_lb_note_hottest">The highest dose rate among shared finds. Detectors differ, so this is a reading, not a fair comparison.</string>
     <string name="ft_grp_lb_note_ground">Ground each person was the first to cover on the coverage grid.</string>
@@ -41,8 +41,8 @@
     <string name="ft_grp_lb_unranked_no_track">No track</string>
     <string name="ft_grp_lb_unranked_not_public">Finds not shareable</string>
     <plurals name="ft_grp_lb_left_out">
-        <item quantity="one">%1$d find is left out of the find boards (not marked as shareable); it still counts as a find.</item>
-        <item quantity="other">%1$d finds are left out of the find boards (not marked as shareable); they still count as finds.</item>
+        <item quantity="one">%1$d find is left out of the find boards (not marked as shareable, or the friend doesn’t allow public sharing); it still counts as a find.</item>
+        <item quantity="other">%1$d finds are left out of the find boards (not marked as shareable, or the friend doesn’t allow public sharing); they still count as finds.</item>
     </plurals>
     <string name="ft_grp_lb_rank_desc">%1$s, rank %2$d, %3$s</string>
     <string name="ft_grp_lb_unranked_desc">%1$s, not ranked, %2$s</string>
@@ -68,7 +68,7 @@
     <string name="ft_grp_lb_export">Export</string>
     <string name="ft_grp_lb_export_csv">Share as CSV</string>
     <string name="ft_grp_lb_export_image">Share as image</string>
-    <string name="ft_grp_lb_export_note">Exports contain only finds shared with the group, never private finds.</string>
+    <string name="ft_grp_lb_export_note">Exports name a friend’s find only when it is marked as shareable and the friend allows public sharing now; other finds only count. Your private finds are never included.</string>
     <string name="ft_grp_lb_export_failed">Could not export the leaderboard</string>
     <string name="ft_grp_lb_open_find">Open find</string>
     <string name="ft_grp_lb_card_footer">FieldTick · not a certified dosimeter</string>

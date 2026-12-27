@@ -51,7 +51,7 @@ sealed interface RecordsEffect {
     data class ShareFiles(val files: List<File>, val mime: String) : RecordsEffect
 
     /** Android print dialog for a finished label PDF; [format] sets the media size the dialog offers. */
-    data class PrintFile(val file: File, val format: app.fieldtick.qr.label.LabelFormat, val pages: Int) : RecordsEffect
+    data class PrintFile(val file: File, val format: app.fieldtick.qr.label.LabelFormat, val pages: Int, val jobName: String? = null) : RecordsEffect
 
     /** Storage Access Framework "save as": the route asks for a destination and copies [file] there. */
     data class SaveFile(val file: File, val mime: String, val suggestedName: String = file.name) : RecordsEffect

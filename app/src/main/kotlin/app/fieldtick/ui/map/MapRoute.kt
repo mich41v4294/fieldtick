@@ -190,6 +190,9 @@ import app.fieldtick.community.ui.attributions
 import app.fieldtick.community.ui.rememberCommunityMapPlugins
 import app.fieldtick.ui.map.search.MapSearchSources
 import app.fieldtick.ui.map.search.UnifiedMapSearch
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.fieldtick.ui.connect.SurveyPermissions
@@ -219,6 +222,12 @@ sealed interface MapFocus {
 
     /** Community data near a place (from a find or a session): switches a community layer on there. */
     data class Community(val lat: Double, val lon: Double) : MapFocus
+
+    /**
+     * A group member (Group screen "Show on map", the Live strip): the camera frames the member (and me when near) and their
+     * callout opens, once the map knows their position; no navigate card.
+     */
+    data class Member(val memberId: String) : MapFocus
 }
 
 /** Inputs of the map surface (the MapLibre map in the app; a placeholder in Robolectric tests). */
@@ -385,11 +394,18 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     }
     val images = remember { CommunityGraph.imageLoader(context.applicationContext, CommunitySources.all(context.applicationContext)) }
     LaunchedEffect(vm) {
+        // The find bar of the previous find must never stay (or queue) behind a new one: its Undo / visibility buttons
+        // are bound to that find's id. A new find cancels the old bar's job (which dismisses it) before showing its own.
+        var findBar: kotlinx.coroutines.Job? = null
         vm.messages.collect { m ->
             when (m) {
                 is MapMessage.FindSaved -> {
-                    val result = snackbar.showSnackbar(FindSavedVisuals(res.getString(R.string.ft_map_find_saved), m.findId))
-                    if (result == SnackbarResult.ActionPerformed) openFind(m.findId)
+                    findBar?.cancel()
+                    snackbar.currentSnackbarData?.dismiss()
+                    findBar = launch {
+                        val result = snackbar.showSnackbar(FindSavedVisuals(res.getString(R.string.ft_map_find_saved), m.findId))
+                        if (result == SnackbarResult.ActionPerformed) openFind(m.findId)
+                    }
                 }
                 MapMessage.FindUndone -> snackbar.showSnackbar(res.getString(R.string.ft_map_find_undone))
                 MapMessage.FindNotSaved -> snackbar.showSnackbar(res.getString(R.string.ft_map_find_not_saved), withDismissAction = true)
@@ -706,6 +722,8 @@ internal fun MapContent(
                 follow = false
                 if (controller.fitBounds(focus.bounds)) onCloseFocus()
             }
+            // framed further down, where the group state and the member callout are known
+            is MapFocus.Member -> follow = false
             is MapFocus.Community -> {
                 follow = false
                 // Like Area: retried until the map is ready, then the layer opens "near" that place.
@@ -856,6 +874,29 @@ internal fun MapContent(
     }
     var groupSelection by remember { mutableStateOf<GroupSelection?>(null) }
     val groupPlugin = rememberGroupPlugin(group, groupVisible) { groupSelection = it }
+    // The map opened for one member (Group screen, the Live strip, a chip of the strip here): frame them (and me when near) and
+    // open their callout (e2e round 2: the camera stayed where it was, once hundreds of km away). False until the map is ready.
+    val latestGroup by rememberUpdatedState(group)
+    fun showMember(id: String): Boolean {
+        val m = latestGroup.members.firstOrNull { it.id == id } ?: return false
+        follow = false
+        groupSelection = GroupSelection.OfMember(id)
+        return controller.fitBounds(GroupMapFraming.memberBounds(LatLon(m.lat, m.lon), state.position?.let { LatLon(it.lat, it.lon) }), 160)
+    }
+    val memberFocus = focus as? MapFocus.Member
+    val memberKnown = memberFocus != null && group.members.any { it.id == memberFocus.memberId }
+    val memberFocusName = memberFocus?.let { f -> groupStrip?.members?.firstOrNull { it.id == f.memberId }?.name }
+    LaunchedEffect(memberFocus, memberKnown, controller.isReady) {
+        val f = memberFocus ?: return@LaunchedEffect
+        if (memberKnown) {
+            if (showMember(f.memberId)) onCloseFocus()
+        } else {
+            // no position of theirs on this phone yet (just joined, Ghost, out of range): wait a moment, then say so
+            delay(GroupMapFraming.WAIT_MS)
+            onCloseFocus()
+            memberFocusName?.let { name -> locateScope.launch { snackbar.showSnackbar(locateResources.getString(R.string.ft_grpmap_no_position, name)) } }
+        }
+    }
     // "Show on map" from a friend's-find notification: open that find's callout once it is in the group state.
     val pendingFindFlow = LocalContext.current.app.graph.pendingGroupFind
     val pendingGroupFind by pendingFindFlow.collectAsStateWithLifecycle()
@@ -1025,6 +1066,10 @@ internal fun MapContent(
                 (community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null))
             // Layer controls: what is on / has content right now, shared by the sheet rows, the quick chips, the badge and the legend.
             val shortScreen = maxHeight < 420.dp
+            // Lower edge of the top stack and height of the bottom cards (px): the control column gets the height in between.
+            var topStackBottomPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            var bottomCardsPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            val boxHeight = maxHeight
             val inOuting = groupStrip != null
             val groupShownNow by GroupMapVisibility.shown(locateContext).collectAsStateWithLifecycle()
             // Layers still being indexed count too: the imported layer must not vanish from the badge while it reloads.
@@ -1091,6 +1136,7 @@ internal fun MapContent(
                     .align(if (wide) Alignment.TopStart else Alignment.TopCenter)
                     .widthIn(max = if (wide) 456.dp else 640.dp)
                     .fillMaxWidth()
+                    .onGloballyPositioned { topStackBottomPx = it.positionInParent().y + it.size.height }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1105,7 +1151,7 @@ internal fun MapContent(
                                 is MapFocus.Target -> onNavigateTo(picked)
                                 // A saved sweep area: fit the map to its whole outline.
                                 is MapFocus.Area -> { follow = false; controller.fitBounds(picked.bounds) }
-                                is MapFocus.Community -> Unit
+                                is MapFocus.Community, is MapFocus.Member -> Unit
                             }
                         },
                         onClose = { searchOpen = false; communityActions.onSearchClose() },
@@ -1133,21 +1179,15 @@ internal fun MapContent(
                 if (groupStrip != null && !searching) {
                     app.fieldtick.groupui.ui.GroupStrip(
                         strip = groupStrip,
-                        onOpenMember = { id -> groupSelection = GroupSelection.OfMember(id) },
+                        onOpenMember = { id -> if (!showMember(id)) groupSelection = GroupSelection.OfMember(id) },
                         onOpenGroup = onOpenGroup,
+                        modifier = Modifier.semantics { testTag = "map_group_strip" },
                     )
                 }
             }
-            groupSelection?.let { sel ->
-                GroupCallout(
-                    selection = sel, state = group,
-                    me = state.position?.let { LatLon(it.lat, it.lon) },
-                    actions = groupActions, onClose = { groupSelection = null },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
-                )
-            }
-            val controls = @Composable { m: Modifier ->
+            val controls = @Composable { m: Modifier, compact: Boolean ->
                 MapFloatingControls(
+                    compact = compact,
                     controller = controller,
                     follow = follow,
                     hasPosition = state.position != null,
@@ -1279,6 +1319,14 @@ internal fun MapContent(
                         onClose = { selectedFindId = null },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
+                    // A friend's callout sits in the bottom stack like a find's, so the control column rides above it (it used to
+                    // float on its own and run under the zoom and track buttons, e2e round 2).
+                    groupSelection != null -> GroupCallout(
+                        selection = groupSelection!!, state = group,
+                        me = state.position?.let { LatLon(it.lat, it.lon) },
+                        actions = groupActions, onClose = { groupSelection = null },
+                        modifier = Modifier.fillMaxWidth().semantics { testTag = "map_group_callout" },
+                    )
                     target != null -> NavigateToFindCard(
                         targetName = target.name,
                         target = LatLon(target.lat, target.lon),
@@ -1308,7 +1356,7 @@ internal fun MapContent(
             }
             if (wide) {
                 // Sheets on the start side, controls on the end side: they never meet.
-                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp + belowHinge))
+                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp + belowHinge).semantics { testTag = "map_controls" }, false)
                 Column(
                     Modifier
                         .align(Alignment.BottomStart)
@@ -1330,9 +1378,19 @@ internal fun MapContent(
                         enter = fadeIn() + slideInVertically { it / 4 },
                         exit = fadeOut() + slideOutVertically { it / 4 },
                         modifier = Modifier.align(Alignment.End),
-                    ) { controls(Modifier.padding(end = 16.dp, bottom = 16.dp)) }
+                    ) {
+                        // Only the height between the top stack and the bottom cards is free: a column that does not fit there
+                        // turns compact instead of running over the group strip or the chips.
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val free = with(density) {
+                            if (topStackBottomPx <= 0f) null
+                            else MapControlsSpace.free(boxHeight.toPx(), topStackBottomPx, bottomCardsPx, (8 + 16 + 8).dp.toPx() + sheetBottomPadding.toPx()).toDp()
+                        }
+                        FitControls(free, Modifier.padding(end = 16.dp, bottom = 16.dp).semantics { testTag = "map_controls" }) { compact -> controls(Modifier, compact) }
+                    }
                     Column(
-                        Modifier.padding(horizontal = 4.dp).widthIn(max = 560.dp).fillMaxWidth(),
+                        Modifier.padding(horizontal = 4.dp).widthIn(max = 560.dp).fillMaxWidth()
+                            .onSizeChanged { bottomCardsPx = it.height.toFloat() },
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) { bottomContent() }
                 }
@@ -1341,6 +1399,7 @@ internal fun MapContent(
             val legendKinds = LegendRules.kinds(snapshot)
             val coverageUi = coverage?.ui
             val bottomBusy = sheetOpen || selectedFind != null || customPoint != null || groupSelection != null || target != null ||
+                (coverageUi != null && DeclinedProposalsEntry.showOnMap(coverageUi)) ||
                 state.indexingCustomLayers.isNotEmpty() ||
                 (coverageUi != null && (coverageUi.mode != CoverageMode.Idle || coverageUi.sweep != null || coverageUi.plan != null || coverageUi.areasOpen || coverageUi.proposal != null || coverageUi.undoPlanId != null || coverageUi.line != null))
             if (LegendRules.pillVisible(legendKinds, bottomBusy) && !searching) {
@@ -1456,6 +1515,8 @@ private fun MapBarActions(
  */
 @Composable
 private fun MapFloatingControls(
+    /** Only compass, Near me and locate: the full column does not fit between the top stack and the bottom cards. */
+    compact: Boolean = false,
     controller: SurveyMapController,
     follow: Boolean,
     hasPosition: Boolean,
@@ -1477,11 +1538,13 @@ private fun MapFloatingControls(
     val m = MapControlMetrics.of(glove)
     Column(modifier, horizontalAlignment = Alignment.End) {
         MapCompassButton(controller, orientation, onOrientationChange, glove, Modifier.padding(bottom = m.groupGap))
-        if (terrain3d != null) Terrain3dButtons(terrain3d, glove, Modifier.padding(bottom = m.groupGap))
-        if (baseMapButton != null) baseMapButton(Modifier.padding(bottom = m.groupGap))
-        MapZoomGroup(controller, glove)
-        Spacer(Modifier.size(m.groupGap))
-        if (hasTrack) {
+        if (terrain3d != null && !compact) Terrain3dButtons(terrain3d, glove, Modifier.padding(bottom = m.groupGap))
+        if (baseMapButton != null && !compact) baseMapButton(Modifier.padding(bottom = m.groupGap))
+        if (!compact) {
+            MapZoomGroup(controller, glove)
+            Spacer(Modifier.size(m.groupGap))
+        }
+        if (hasTrack && !compact) {
             app.fieldtick.map.ui.MapTrackButton(onShowTrack, glove)
             Spacer(Modifier.size(m.groupGap))
         }

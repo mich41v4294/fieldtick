@@ -176,12 +176,20 @@ data class GroupFind(
 /** Rules of sharing own finds with an outing, shared by the engine and the app's confirmation (section 15.2). */
 object FindSharing {
     /**
-     * A find counts as "made during the outing" when its time is at most this much before the outing's start (clock skew
-     * between phones). Automatic sharing only sends such finds; an explicit bulk choice that would send older ones asks first.
+     * A find counts as "made during the outing" when its time is at most this much before the outing's start. Automatic sharing only
+     * sends such finds; an explicit bulk choice that would send older ones asks first. group-orgs (e2e E2E-13): it used to be a whole
+     * hour, so finds of an outing that had ended 25 minutes earlier went to the next one without the "share older finds?" question.
+     * The start is the starter's wall clock: [madeDuringOuting] takes the starter's measured clock offset, so 2 minutes only has to
+     * cover what the offset estimate misses.
      */
-    const val OUTING_SLACK_MS = 3_600_000L
+    const val OUTING_SLACK_MS = 120_000L
 
-    fun madeDuringOuting(findMs: Long, outingStartMs: Long): Boolean = findMs >= outingStartMs - OUTING_SLACK_MS
+    /**
+     * [starterAheadMs]: how far the starter's clock runs ahead of this phone's (the median heartbeat offset, 4.8; 0 for my own outing
+     * or when unknown). The outing's start on this phone's clock is `outingStartMs - starterAheadMs`.
+     */
+    fun madeDuringOuting(findMs: Long, outingStartMs: Long, starterAheadMs: Long = 0L): Boolean =
+        findMs >= outingStartMs - starterAheadMs - OUTING_SLACK_MS
 }
 
 /** What the app passes to [GroupFeed] for a find (plain data, so `:core:group` stays free of Room types). */

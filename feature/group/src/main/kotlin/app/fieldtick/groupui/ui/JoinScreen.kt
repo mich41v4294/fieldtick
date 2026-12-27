@@ -66,6 +66,8 @@ fun JoinScreen(
     onOpenGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
     startScanning: Boolean = false,
+    /** "Try again" after the search found nobody for a while: a fresh search with the same code or invitation. */
+    onSearchAgain: () -> Unit = {},
 ) {
     var scanning by rememberSaveable { mutableStateOf(startScanning) }
     val notInvite = stringResource(R.string.ft_grp_scan_not_invite)
@@ -89,7 +91,7 @@ fun JoinScreen(
         ) {
             when (join) {
                 JoinUiState.Idle -> JoinForm(state, onDisplayName, onColour, onCode, onJoinWithCode, onScan = { scanning = true })
-                JoinUiState.Connecting -> Progress(R.string.ft_grp_join_connecting)
+                JoinUiState.Connecting -> Searching(state, onCancel = onRetry, onSearchAgain = onSearchAgain)
                 is JoinUiState.WaitingForApproval -> {
                     InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
                         val onC = MaterialTheme.colorScheme.onPrimaryContainer
@@ -149,6 +151,33 @@ internal fun joinFailureText(r: JoinFailure): Int = when (r) {
     JoinFailure.GROUP_FULL -> R.string.ft_grp_join_err_full
     JoinFailure.TRANSPORT_UNAVAILABLE -> R.string.ft_grp_join_err_transport
     JoinFailure.UNKNOWN -> R.string.ft_grp_join_err_unknown
+}
+
+/**
+ * "Looking for your friend's phone…" with Cancel. After a while without the inviter (JoinViewModel.slowAfterMs) it says what to
+ * check while the search goes on: for a typed code that the code is probably mistyped (a typo is never heard by the inviter, so it
+ * never counts as a wrong try), for a scanned invitation that the friend's phone is not near; with "Try again" and "Edit code".
+ */
+@Composable
+private fun Searching(s: JoinScreenState, onCancel: () -> Unit, onSearchAgain: () -> Unit) {
+    Progress(R.string.ft_grp_join_connecting)
+    if (s.slow) {
+        InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+            val onC = MaterialTheme.colorScheme.onSecondaryContainer
+            Text(
+                stringResource(if (s.viaCode) R.string.ft_grp_join_slow_code else R.string.ft_grp_join_slow_qr),
+                style = MaterialTheme.typography.titleMedium, color = onC,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (s.viaCode) Text(stringResource(R.string.ft_grp_join_slow_code_note), style = MaterialTheme.typography.bodyMedium, color = onC)
+        }
+        FilledTonalButton(onClick = onSearchAgain, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (s.viaCode) R.string.ft_grp_join_edit_code else R.string.ft_grp_cancel))
+        }
+    } else {
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_cancel)) }
+    }
 }
 
 @Composable

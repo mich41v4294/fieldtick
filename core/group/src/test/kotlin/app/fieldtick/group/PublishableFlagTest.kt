@@ -38,9 +38,9 @@ class PublishableFlagTest {
             assertThat(n.found(o.id, 2)!!.publishable).isFalse()
             assertThat(n.found(o.id, 2)!!.name).isEqualTo("renamed")
         }
-        // the envelopes on the wire are v3
+        // the envelopes on the wire are of this build's version (v3 introduced the flag; v4 since group-orgs)
         val env = c.exec { c.store.envelopes(StreamId(o.id.hex, a.id), 1, 10_000, 10_000) }.first { it.type == EventType.FIND }
-        assertThat(EnvelopeCodec.peekVersion(env.bytes)).isEqualTo(3)
+        assertThat(EnvelopeCodec.peekVersion(env.bytes)).isEqualTo(EnvelopeCodec.VERSION)
         assertThat(net.errors).isEmpty()
     }
 

@@ -10,13 +10,15 @@ class InvitePayload(
     val expiresAtMs: Long, val transportHints: Int, val groupName: String, val lanPort: Int,
 ) {
     fun encode(): String {
-        val b = ByteWriter().u8(1).raw(groupId.bytes()).raw(inviter.bytes()).raw(inviterAgreePub).raw(secret).u64(expiresAtMs)
+        val b = ByteWriter().u8(VERSION).raw(groupId.bytes()).raw(inviter.bytes()).raw(inviterAgreePub).raw(secret).u64(expiresAtMs)
             .u8(transportHints).str(groupName).u32(lanPort).toByteArray()
         return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(b)
     }
 
     companion object {
         const val PREFIX = "ft-grp1:"
+        /** group-orgs: 2 (an older build's QR, version 1, reads as "not an invitation": both phones must run this build, 16.6). */
+        const val VERSION = 2
         const val HINT_NEARBY = 1
         const val HINT_LAN = 2
 
@@ -26,7 +28,7 @@ class InvitePayload(
             return try {
                 val raw = Base64.getUrlDecoder().decode(t.removePrefix(PREFIX))
                 val r = ByteReader(raw)
-                if (r.u8() != 1) return null
+                if (r.u8() != VERSION) return null
                 val g = GroupId.of(r.raw(16)); val inv = MemberId.of(r.raw(16)); val pub = r.raw(65); val secret = r.raw(16)
                 val exp = r.u64(); val hints = r.u8(); val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Group"); val port = r.u32().toInt()
                 if (!r.atEnd) null else InvitePayload(g, inv, pub, secret, exp, hints, name, port)
@@ -65,6 +67,8 @@ class Welcome(
     val roster: List<Member>,
     /** The keys of every running outing (newest first, at most [Limits.MAX_WELCOME_OUTINGS]): a late joiner can read all of them. */
     val outings: List<WelcomeOuting>,
+    /** group-orgs: the inviter's causal past at the Welcome (16.2): what the roster above already reflects. */
+    val seen: Map<MemberId, Long> = emptyMap(),
 ) {
     constructor(
         groupId: GroupId, groupName: String, organizer: MemberId, inviter: MemberId, controlGen: Int, controlKey: ByteArray,
@@ -83,10 +87,14 @@ class Welcome(
         for (o in outings) w.raw(o.outingId.bytes()).str(o.name).svarint(o.startMs).u32(o.gen).raw(o.key)
         // round-1 fix: who started each outing (the joiner used to record the inviter); trailing, so the layout above is unchanged
         for (o in outings) w.raw((o.startedBy ?: inviter).bytes())
+        // group-orgs: version, then the inviter's past (an older inviter's Welcome has neither and is refused, 16.6)
+        w.u8(WELCOME_VERSION).varint(seen.size); for ((id, q) in seen) w.raw(id.bytes()).varint(q)
         return w.toByteArray()
     }
 
     companion object {
+        const val WELCOME_VERSION = 2
+
         fun decode(b: ByteArray): Welcome? = try {
             val r = ByteReader(b)
             val g = GroupId.of(r.raw(16)); val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Group"); val org = MemberId.of(r.raw(16)); val inv = MemberId.of(r.raw(16))
@@ -98,7 +106,9 @@ class Welcome(
             val no = r.varintInt(Limits.MAX_WELCOME_OUTINGS)
             val os0 = List(no) { WelcomeOuting(OutingId.of(r.raw(16)), NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"), r.svarint(), r.u32().toInt(), r.raw(32)) }
             val os = os0.map { o -> WelcomeOuting(o.outingId, o.name, o.startMs, o.gen, o.key, MemberId.of(r.raw(16))) }
-            if (!r.atEnd) null else Welcome(g, name, org, inv, gen, ck, end, roster, os)
+            if (r.u8() != WELCOME_VERSION) return null
+            val seen = LinkedHashMap<MemberId, Long>(); repeat(r.varintInt(Limits.MAX_SEEN)) { seen[MemberId.of(r.raw(16))] = r.varint() }
+            if (!r.atEnd) null else Welcome(g, name, org, inv, gen, ck, end, roster, os, seen)
         } catch (e: Exception) { null }
     }
 }
@@ -136,7 +146,11 @@ internal class JoinKeys(private val crypto: GroupCrypto) {
     fun pakeNames(code: String) = s("ft-join-joiner:$code") to s("ft-join-inviter:$code")
 }
 
-class JoinRequestInfo(val name: String, val colourArgb: Int, val signPub: ByteArray, val agreePub: ByteArray, val confirmationCode: String) {
+/**
+ * [joinerHlc]: the joiner's hybrid-clock high-water (group-orgs, pairing): an inviter re-admitting a member who left lifts its own clock
+ * above it (bounded), so the endorsement comes after the leave in hlc order on every phone even when the leaver's clock ran ahead.
+ */
+class JoinRequestInfo(val name: String, val colourArgb: Int, val signPub: ByteArray, val agreePub: ByteArray, val confirmationCode: String, val joinerHlc: Long = 0L) {
     val memberId: MemberId get() = RosterFold.memberIdOf(signPub, agreePub)
 }
 
@@ -147,6 +161,8 @@ class InviterStep(
     val finished: Boolean = false,
     /** A failed typed-code attempt was counted. */
     val pakeFailure: Boolean = false,
+    /** The joiner acknowledged the Welcome (group-orgs): only now is its endorsement stored and published. */
+    val acked: Boolean = false,
 )
 
 /**
@@ -166,7 +182,7 @@ class JoinInviter(
     private val keys = JoinKeys(crypto)
     private val ident = crypto.identity()
 
-    private enum class S { IDLE, PAKE_WAIT_CONFIRM, WAIT_REQUEST, REQUESTED, DONE }
+    private enum class S { IDLE, PAKE_WAIT_CONFIRM, WAIT_REQUEST, REQUESTED, WELCOME_SENT, DONE }
     private var s = S.IDLE
     var pakeFailures = 0; private set
     var consumed = false; private set
@@ -175,6 +191,9 @@ class JoinInviter(
 
     /** A verified request waits for the human; [approve] is only valid now (and only for the request last reported). */
     val awaitingApproval: Boolean get() = s == S.REQUESTED && !consumed && !expired
+
+    /** The Welcome went out and its acknowledgement has not arrived yet. */
+    val awaitingAck: Boolean get() = s == S.WELCOME_SENT
 
     private var helloBody = ByteArray(0)
     private var spake: Spake2? = null
@@ -195,7 +214,8 @@ class JoinInviter(
     }
 
     fun onFrame(type: Int, body: ByteArray): InviterStep {
-        if (consumed || expired) return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_EXPIRED))), finished = true)
+        // the acknowledgement of a Welcome sent just before the expiry still counts (the joiner holds the keys by then)
+        if (consumed || (expired && !(type == FrameType.JOIN_ACK && s == S.WELCOME_SENT))) return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_EXPIRED))), finished = true)
         return try { handle(type, body) } catch (e: Exception) { reset(); InviterStep(finished = true) }
     }
 
@@ -244,9 +264,20 @@ class JoinInviter(
                 if (P256.decode(sp) == null || P256.decode(ap) == null || name.isBlank()) { reset(); return InviterStep(finished = true) }
                 t2 = keys.sha(t1, ByteArray(0))
                 if (!crypto.verify(sp, keys.requestSigned(t2), sig)) { reset(); return InviterStep(finished = true) }
-                val info = JoinRequestInfo(NameSanitizer.clean(name, 24, "?"), colour, sp, ap, keys.confirmDigits(kj))
+                // group-orgs: the request ends with the joiner's clock and its join-protocol version; a build without them (older) is told
+                // to update instead of being welcomed into a group whose roster it would fold differently
+                if (r.remaining < 9) { reset(); return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_VERSION))), finished = true) }
+                val joinerHlc = r.u64(); val version = r.u8()
+                if (version < PROTOCOL_VERSION) { reset(); return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_VERSION))), finished = true) }
+                val info = JoinRequestInfo(NameSanitizer.clean(name, 24, "?"), colour, sp, ap, keys.confirmDigits(kj), joinerHlc)
                 request = info; s = S.REQUESTED
                 return InviterStep(request = info)
+            }
+            FrameType.JOIN_ACK -> {
+                if (s != S.WELCOME_SENT) return InviterStep()
+                keys.open(kj, FrameType.JOIN_ACK, t1, body) ?: return InviterStep()
+                consumed = true; s = S.DONE
+                return InviterStep(acked = true, finished = true)
             }
         }
         return InviterStep()
@@ -258,17 +289,26 @@ class JoinInviter(
         kj = keys.session(ei.agree(ej), kdfSecret, nonceJ, nonceI)
         t1 = keys.sha(helloBody, ei.pub, nonceI)
         val sig = crypto.sign(keys.challengeSigned(t1))
-        val sealed = keys.seal(kj, FrameType.JOIN_CHALLENGE, t1, ident.signPub + ident.agreePub + sig)
+        // group-orgs (e2e E2E-4): how long this invitation still runs, so a joiner whose link goes half-open while it waits for the tap
+        // still stops waiting when the invitation ends (it used to show "Waiting for approval" for minutes, then "not found")
+        val remaining = (expiresAtMs - nowMs()).coerceIn(0L, 0xFFFF_FFFFL)
+        val sealed = keys.seal(kj, FrameType.JOIN_CHALLENGE, t1, ident.signPub + ident.agreePub + sig + ByteWriter(4).u32(remaining).toByteArray())
         s = S.WAIT_REQUEST
         return InviterStep(listOf(JoinOut(FrameType.JOIN_CHALLENGE, ei.pub + nonceI + sealed)))
     }
 
-    /** The human approved: seals the welcome. The invite is consumed. */
+    /**
+     * The human approved: seals the welcome. group-orgs: the invite is consumed only when the joiner acknowledges it (JOIN_ACK); a
+     * Welcome lost on a half-open link used to leave an endorsed member who never got its keys (a ghost on everybody's roster).
+     */
     fun approve(welcome: Welcome): JoinOut {
         check(s == S.REQUESTED) { "no request to approve" }
-        consumed = true; s = S.DONE
+        s = S.WELCOME_SENT
         return JoinOut(FrameType.JOIN_WELCOME, keys.seal(kj, FrameType.JOIN_WELCOME, t1, welcome.encode()))
     }
+
+    /** No acknowledgement came (timeout, link lost): the invitation is open again for the next attempt. */
+    fun abortWelcome() { if (s == S.WELCOME_SENT) { s = S.IDLE; request = null } }
 
     fun decline(): JoinOut { s = S.IDLE; request = null; return JoinOut(FrameType.JOIN_DECLINE, byteArrayOf(0)) }
 
@@ -280,12 +320,17 @@ class JoinInviter(
         const val ERR_FULL: Byte = 4
         /** The joining identity was removed from the group: removal is final for that install (section 2.4). */
         const val ERR_REMOVED: Byte = 5
+        /** The other phone runs an older (or newer) group protocol: both must run this build (group-orgs, section 14.1). */
+        const val ERR_VERSION: Byte = 6
+        /** Join protocol of this build, sent at the end of the JoinRequest (group-orgs). */
+        const val PROTOCOL_VERSION = 2
     }
 }
 
 sealed interface JoinerStep {
     class Send(val out: List<JoinOut>) : JoinerStep
-    class Waiting(val confirmationCode: String, val out: List<JoinOut>) : JoinerStep
+    /** [inviterRemainingMs]: how long the inviter's invitation still ran when it sent its challenge (null from an older inviter). */
+    class Waiting(val confirmationCode: String, val out: List<JoinOut>, val inviterRemainingMs: Long? = null) : JoinerStep
     class Welcomed(val welcome: Welcome, val inviterSignPub: ByteArray, val inviterAgreePub: ByteArray) : JoinerStep
     data object Declined : JoinerStep
     class Failed(val reason: JoinFailure) : JoinerStep
@@ -307,6 +352,8 @@ class JoinJoiner private constructor(
     private val keys = JoinKeys(crypto)
     private val ident = crypto.identity()
     private val eph = crypto.ephemeral()
+    /** This phone's hybrid clock, sent in the request (see [JoinRequestInfo.joinerHlc]). */
+    var hlcSource: () -> Long = { 0L }
     private val nonceJ = crypto.random(16)
     private var helloBody = ByteArray(0)
     private var spake: Spake2? = null
@@ -361,6 +408,7 @@ class JoinJoiner private constructor(
                 val plain = keys.open(key, FrameType.JOIN_CHALLENGE, tr1, sealed) ?: return fail(if (payload == null) JoinFailure.INVALID_CODE else JoinFailure.PROTOCOL)
                 val pr = ByteReader(plain)
                 val sp = pr.raw(65); val ap = pr.raw(65); val sig = pr.raw(64)
+                val remaining = if (pr.remaining >= 4) pr.u32() else null
                 if (!crypto.verify(sp, keys.challengeSigned(tr1), sig)) return fail(JoinFailure.PROTOCOL)
                 val inviterId = RosterFold.memberIdOf(sp, ap)
                 if (payload != null && (inviterId != payload.inviter || !ap.contentEquals(payload.inviterAgreePub))) return fail(JoinFailure.PROTOCOL) // pin
@@ -368,8 +416,9 @@ class JoinJoiner private constructor(
                 val t2 = keys.sha(tr1, ByteArray(0))
                 val rsig = crypto.sign(keys.requestSigned(t2))
                 val req = keys.seal(key, FrameType.JOIN_REQUEST, tr1,
-                    ByteWriter().raw(ident.signPub).raw(ident.agreePub).str(name).i32(colourArgb).raw(rsig).toByteArray())
-                return JoinerStep.Waiting(keys.confirmDigits(key), listOf(JoinOut(FrameType.JOIN_REQUEST, req)))
+                    ByteWriter().raw(ident.signPub).raw(ident.agreePub).str(name).i32(colourArgb).raw(rsig)
+                        .u64(hlcSource()).u8(JoinInviter.PROTOCOL_VERSION).toByteArray())
+                return JoinerStep.Waiting(keys.confirmDigits(key), listOf(JoinOut(FrameType.JOIN_REQUEST, req)), remaining)
             }
             FrameType.JOIN_WELCOME -> {
                 val key = kj ?: return JoinerStep.Ignore
@@ -384,12 +433,16 @@ class JoinJoiner private constructor(
                 done = true
                 return JoinerStep.Failed(when (body.firstOrNull()) {
                     JoinInviter.ERR_EXPIRED -> JoinFailure.EXPIRED; JoinInviter.ERR_CODE, JoinInviter.ERR_VOID -> JoinFailure.INVALID_CODE
-                    JoinInviter.ERR_FULL -> JoinFailure.GROUP_FULL; JoinInviter.ERR_REMOVED -> JoinFailure.REJECTED; else -> JoinFailure.PROTOCOL
+                    JoinInviter.ERR_FULL -> JoinFailure.GROUP_FULL; JoinInviter.ERR_REMOVED -> JoinFailure.REJECTED
+                    JoinInviter.ERR_VERSION -> JoinFailure.PROTOCOL; else -> JoinFailure.PROTOCOL
                 })
             }
         }
         return JoinerStep.Ignore
     }
+
+    /** The acknowledgement of an accepted Welcome (group-orgs): the inviter stores my endorsement only once it has this. */
+    fun ack(): JoinOut? { val k = kj ?: return null; return JoinOut(FrameType.JOIN_ACK, keys.seal(k, FrameType.JOIN_ACK, t1, byteArrayOf(1))) }
 
     private var pakeB = ByteArray(0); private var pakeOk = false
     private var inviterSign = ByteArray(0); private var inviterAgree = ByteArray(0)

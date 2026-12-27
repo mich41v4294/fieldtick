@@ -26,11 +26,15 @@ object EventType {
     const val SWEEP_PART = 24
     /** Round-1 fix: "I take part in this outing" (empty payload). Lets the others count me for discovery duty (3.6) before I write anything. */
     const val OUTING_JOIN = 25
+    /** group-orgs (v4): promote a member to organizer or demote an organizer (16.1); an authority event with a causal past (16.2). */
+    const val ROLE = 26
+    /** group-orgs (v4): keys and metadata of earlier outings for a new member, sealed to it (history sharing, 16.5). Key material. */
+    const val HISTORY_GRANT = 27
     const val NOOP = 99
 
     /** Priority class: 0 control / alarms, 1 finds, 2 coverage and plans, 3 positions, 4 the rest (section 4.4). */
     fun priority(type: Int): Int = when (type) {
-        ENDORSE, REVOKE, KEY_UPDATE, OUTING_START, MEMBERSHIP, SEQ_SKIP, KEY_GRANT, ALARM -> 0
+        ENDORSE, REVOKE, KEY_UPDATE, OUTING_START, MEMBERSHIP, SEQ_SKIP, KEY_GRANT, ALARM, ROLE, HISTORY_GRANT -> 0
         PROFILE, OUTING_LEAVE, OUTING_JOIN, FIND, FIND_EDIT, FIND_DELETE -> 1
         ALARM_CLEAR, COVERAGE, SWEEP_PLAN, SWEEP_CLAIM, SWEEP_ACCEPT, SWEEP_PART -> 2
         TRACK_SUMMARY, FIX, DETECTOR_INFO -> 3
@@ -39,13 +43,13 @@ object EventType {
 
     /** Types of priority 0..2 (control, alarms, finds, coverage, plans): what a peer always gets before any position. */
     val HIGH_PRIORITY_TYPES: Set<Int> = setOf(PROFILE, ENDORSE, REVOKE, KEY_UPDATE, OUTING_START, OUTING_LEAVE, OUTING_JOIN, MEMBERSHIP, FIND, FIND_EDIT, FIND_DELETE,
-        ALARM, ALARM_CLEAR, COVERAGE, SWEEP_PLAN, SWEEP_CLAIM, SWEEP_ACCEPT, SWEEP_PART, SEQ_SKIP, KEY_GRANT)
+        ALARM, ALARM_CLEAR, COVERAGE, SWEEP_PLAN, SWEEP_CLAIM, SWEEP_ACCEPT, SWEEP_PART, SEQ_SKIP, KEY_GRANT, ROLE, HISTORY_GRANT)
 
     /** Events whose body is not encrypted under the group key (the old key is compromised by definition). */
-    fun isKeyMaterial(type: Int): Boolean = type == KEY_UPDATE || type == KEY_GRANT
+    fun isKeyMaterial(type: Int): Boolean = type == KEY_UPDATE || type == KEY_GRANT || type == HISTORY_GRANT
 
-    /** Types the receiver accepts only from the current organizer. */
-    fun organizerOnly(type: Int): Boolean = type == REVOKE || type == KEY_UPDATE
+    /** Types only an organizer may write (judged against the event's own past, 16.2); a writer that never was one is parked. */
+    fun organizerOnly(type: Int): Boolean = type == REVOKE || type == KEY_UPDATE || type == ROLE
 }
 
 /** One key wrapped to one member: ECDH with a fresh ephemeral key, HKDF, AES-GCM (section 2.4). */
@@ -142,22 +146,40 @@ sealed interface GroupEvent {
         val name: String, val colourArgb: Int, val appVersion: String, val capabilities: Int,
     ) : GroupEvent
 
+    /** [historyFrom] (v4): the subject may read outings that ran at or after this wall time of the writer (16.5); null before v4. */
     data class Endorsed(
         override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
         val subject: MemberId, val signPub: ByteArray, val agreePub: ByteArray, val name: String, val colourArgb: Int, val role: Role,
+        val historyFrom: Long? = null,
     ) : GroupEvent {
         override fun equals(other: Any?) = other is Endorsed && writer == other.writer && seq == other.seq && subject == other.subject
         override fun hashCode() = writer.hashCode() * 31 + seq.toInt()
     }
 
+    /**
+     * [seen] (v4, every authority event, 16.2): per member, the highest seq up to which the writer held that member's control log without
+     * a gap when it wrote the event: the event's causal past. null for events written before v4 (judged by the old single-organizer rule).
+     */
     data class Revoked(
         override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
-        val subject: MemberId, val reason: Int, val cutoffs: Map<String, Long>,
+        val subject: MemberId, val reason: Int, val cutoffs: Map<String, Long>, val seen: Map<MemberId, Long>? = null,
+    ) : GroupEvent
+
+    /** Promote ([organizer] true) or demote [subject] (group-orgs, 16.1). [seen] as for [Revoked]. */
+    data class RoleChanged(
+        override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
+        val subject: MemberId, val organizer: Boolean, val seen: Map<MemberId, Long>,
+    ) : GroupEvent
+
+    /** Earlier outings' keys and metadata for [subject] (16.5): [sealed] opens only with the subject's agree key. */
+    class HistoryGranted(
+        override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
+        val subject: MemberId, val ephPub: ByteArray, val nonce: ByteArray, val sealed: ByteArray,
     ) : GroupEvent
 
     class KeyUpdated(
         override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
-        val scope: String, val newGen: Int, val keyCheck: ByteArray, val wraps: List<KeyWrap>,
+        val scope: String, val newGen: Int, val keyCheck: ByteArray, val wraps: List<KeyWrap>, val seen: Map<MemberId, Long>? = null,
     ) : GroupEvent
 
     class KeyGranted(
@@ -180,7 +202,7 @@ sealed interface GroupEvent {
         override val writer: MemberId, override val seq: Long, override val hlcMs: Long, val newOrganizer: MemberId,
     ) : GroupEvent
 
-    data class Dissolved(override val writer: MemberId, override val seq: Long, override val hlcMs: Long) : GroupEvent
+    data class Dissolved(override val writer: MemberId, override val seq: Long, override val hlcMs: Long, val seen: Map<MemberId, Long>? = null) : GroupEvent
     data class MemberLeft(override val writer: MemberId, override val seq: Long, override val hlcMs: Long) : GroupEvent
 
     data class SeqSkipped(
@@ -262,15 +284,22 @@ object EventCodec {
             is GroupEvent.DetectorInfo -> { w.str(e.model); EventType.DETECTOR_INFO }
             is GroupEvent.ProfileChanged -> { w.str(e.name).i32(e.colourArgb).str(e.appVersion).varint(e.capabilities); EventType.PROFILE }
             is GroupEvent.Endorsed -> {
-                w.raw(e.subject.bytes()).raw(e.signPub).raw(e.agreePub).str(e.name).i32(e.colourArgb).u8(e.role.ordinal); EventType.ENDORSE
+                w.raw(e.subject.bytes()).raw(e.signPub).raw(e.agreePub).str(e.name).i32(e.colourArgb).u8(e.role.ordinal)
+                if (version >= 4) w.svarint(e.historyFrom ?: -1L)
+                EventType.ENDORSE
             }
             is GroupEvent.Revoked -> {
                 w.raw(e.subject.bytes()).varint(e.reason).varint(e.cutoffs.size)
                 for ((s, c) in e.cutoffs.toSortedMap()) w.raw(Hex.decode(s)).varint(c)
+                if (version >= 4) seen(w, e.seen.orEmpty())
                 EventType.REVOKE
             }
+            is GroupEvent.RoleChanged -> { w.raw(e.subject.bytes()).bool(e.organizer); seen(w, e.seen); EventType.ROLE }
+            is GroupEvent.HistoryGranted -> { w.raw(e.subject.bytes()).raw(e.ephPub).raw(e.nonce).bytes(e.sealed); EventType.HISTORY_GRANT }
             is GroupEvent.KeyUpdated -> {
-                w.raw(Hex.decode(e.scope)).varint(e.newGen).raw(e.keyCheck); wraps(w, e.wraps); EventType.KEY_UPDATE
+                w.raw(Hex.decode(e.scope)).varint(e.newGen).raw(e.keyCheck); wraps(w, e.wraps)
+                if (version >= 4) seen(w, e.seen.orEmpty())
+                EventType.KEY_UPDATE
             }
             is GroupEvent.KeyGranted -> {
                 w.raw(Hex.decode(e.scope)).varint(e.gen).raw(e.subject.bytes()); wrap(w, e.wrap); EventType.KEY_GRANT
@@ -281,7 +310,7 @@ object EventCodec {
             is GroupEvent.OutingLeft -> { w.u8(e.reason); EventType.OUTING_LEAVE }
             is GroupEvent.OutingJoined -> EventType.OUTING_JOIN
             is GroupEvent.OrganizerTransferred -> { w.u8(0).raw(e.newOrganizer.bytes()); EventType.MEMBERSHIP }
-            is GroupEvent.Dissolved -> { w.u8(1); EventType.MEMBERSHIP }
+            is GroupEvent.Dissolved -> { w.u8(1); if (version >= 4) seen(w, e.seen.orEmpty()); EventType.MEMBERSHIP }
             is GroupEvent.MemberLeft -> { w.u8(2); EventType.MEMBERSHIP }
             is GroupEvent.SeqSkipped -> { w.varint(e.from).varint(e.to); EventType.SEQ_SKIP }
             is GroupEvent.Noop -> { EventType.NOOP }
@@ -346,21 +375,26 @@ object EventCodec {
                 EventType.PROFILE -> GroupEvent.ProfileChanged(writer, seq, hlc, NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"), r.i32(), NameSanitizer.clean(r.str(32), 16), r.varintInt())
                 EventType.ENDORSE -> {
                     val subj = MemberId.of(r.raw(16)); val sp = r.raw(65); val ap = r.raw(65)
-                    GroupEvent.Endorsed(writer, seq, hlc, subj, sp, ap, NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"), r.i32(), Role.entries.getOrNull(r.u8()) ?: return null)
+                    val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"); val colour = r.i32(); val role = Role.entries.getOrNull(r.u8()) ?: return null
+                    val from = if (version >= 4) r.svarint().takeIf { it >= 0 } else null
+                    GroupEvent.Endorsed(writer, seq, hlc, subj, sp, ap, name, colour, role, from)
                 }
                 EventType.REVOKE -> {
                     val subj = MemberId.of(r.raw(16)); val reason = r.varintInt(255); val n = r.varintInt(Limits.MAX_ROSTER * 64)
                     val cut = LinkedHashMap<String, Long>(); repeat(n) { cut[Hex.encode(r.raw(16))] = r.varint() }
-                    GroupEvent.Revoked(writer, seq, hlc, subj, reason, cut)
+                    GroupEvent.Revoked(writer, seq, hlc, subj, reason, cut, if (version >= 4) readSeen(r) else null)
                 }
-                EventType.KEY_UPDATE -> GroupEvent.KeyUpdated(writer, seq, hlc, Hex.encode(r.raw(16)), r.varintInt(1 shl 20), r.raw(8), readWraps(r))
-                EventType.KEY_GRANT -> GroupEvent.KeyGranted(writer, seq, hlc, Hex.encode(r.raw(16)), r.varintInt(1 shl 20), MemberId.of(r.raw(16)), readWrap(r))
+                EventType.ROLE -> GroupEvent.RoleChanged(writer, seq, hlc, MemberId.of(r.raw(16)), r.bool(), readSeen(r))
+                EventType.HISTORY_GRANT -> GroupEvent.HistoryGranted(writer, seq, hlc, MemberId.of(r.raw(16)), r.raw(65), r.raw(12), r.bytes(Limits.MAX_PAYLOAD_BYTES))
+                // v4: key generations are `epoch << 16 | writer tag` (16.3), far above the old 2^20 bound
+                EventType.KEY_UPDATE -> GroupEvent.KeyUpdated(writer, seq, hlc, Hex.encode(r.raw(16)), r.varintInt(MAX_GEN), r.raw(8), readWraps(r), if (version >= 4) readSeen(r) else null)
+                EventType.KEY_GRANT -> GroupEvent.KeyGranted(writer, seq, hlc, Hex.encode(r.raw(16)), r.varintInt(MAX_GEN), MemberId.of(r.raw(16)), readWrap(r))
                 EventType.OUTING_START -> GroupEvent.OutingStarted(writer, seq, hlc, OutingId.of(r.raw(16)), NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"), r.svarint(), r.raw(8), readWraps(r))
                 EventType.OUTING_LEAVE -> GroupEvent.OutingLeft(writer, seq, hlc, r.u8())
                 EventType.OUTING_JOIN -> GroupEvent.OutingJoined(writer, seq, hlc)
                 EventType.MEMBERSHIP -> when (r.u8()) {
                     0 -> GroupEvent.OrganizerTransferred(writer, seq, hlc, MemberId.of(r.raw(16)))
-                    1 -> GroupEvent.Dissolved(writer, seq, hlc)
+                    1 -> GroupEvent.Dissolved(writer, seq, hlc, if (version >= 4) readSeen(r) else null)
                     2 -> GroupEvent.MemberLeft(writer, seq, hlc)
                     else -> return null
                 }
@@ -400,6 +434,19 @@ object EventCodec {
             }
         }
     }
+    /** Highest key generation on the wire (generations are `epoch << 16 | tag`, kept positive). */
+    const val MAX_GEN = Int.MAX_VALUE
+
+    private fun seen(w: ByteWriter, m: Map<MemberId, Long>) {
+        require(m.size <= Limits.MAX_SEEN)
+        w.varint(m.size); for ((id, s) in m.toSortedMap(compareBy { it.hex })) w.raw(id.bytes()).varint(s)
+    }
+    private fun readSeen(r: ByteReader): Map<MemberId, Long> {
+        val n = r.varintInt(Limits.MAX_SEEN); val out = LinkedHashMap<MemberId, Long>()
+        repeat(n) { out[MemberId.of(r.raw(16))] = r.varint() }
+        return out
+    }
+
     fun wrap(w: ByteWriter, k: KeyWrap) { w.raw(k.member.bytes()).raw(k.ephPub).raw(k.nonce).raw(k.sealed) }
     private fun wraps(w: ByteWriter, l: List<KeyWrap>) { require(l.size <= Limits.MAX_WRAPS); w.varint(l.size); for (k in l) wrap(w, k) }
     fun readWrap(r: ByteReader) = KeyWrap(MemberId.of(r.raw(16)), r.raw(65), r.raw(12), r.raw(48))

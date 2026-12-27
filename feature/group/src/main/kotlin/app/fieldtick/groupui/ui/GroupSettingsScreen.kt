@@ -61,7 +61,16 @@ fun GroupSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionLabel(stringResource(R.string.ft_grp_settings_you))
-            IdentityFields(s.displayName, s.colourArgb, { v -> onChange { it.copy(displayName = v.take(GroupFormat.NAME_MAX)) } }, { c -> onChange { it.copy(colourArgb = c) } })
+            // The field edits a local draft (synchronous, as a text field needs) and writes each change through. Bound to the stored
+            // value instead, every keystroke waited for the preferences round trip, so letters were lost and the cursor jumped
+            // ("Alpha" became "lA", e2e round 2). The draft starts once the stored name is there and then stays the truth.
+            var nameDraft by rememberSaveable { mutableStateOf<String?>(null) }
+            IdentityFields(
+                nameDraft ?: s.displayName, s.colourArgb,
+                { v -> if (state.loaded) { val t = v.take(GroupFormat.NAME_MAX); nameDraft = t; onChange { it.copy(displayName = t) } } },
+                { c -> onChange { it.copy(colourArgb = c) } },
+                nameEnabled = state.loaded,
+            )
 
             SectionLabel(stringResource(R.string.ft_grp_settings_sharing))
             SwitchRow(R.string.ft_grp_set_auto_finds, R.string.ft_grp_set_auto_finds_sub, s.autoShareFinds) { v -> onChange { it.copy(autoShareFinds = v) } }

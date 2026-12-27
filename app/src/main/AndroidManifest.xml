@@ -275,28 +275,6 @@
                 android:resource="@xml/fieldtick_widget_info" />
         </receiver>
 
-        <!-- Android Auto (Android for Cars App Library, category IoT: dose rate, survey on/off, mark spot, alerts). Declared as
-             supported by the meta-data below; the car app quality rules are checked by Google Play when this build ships
-             (docs/design/CAR_MODE.md, "Android Auto"). Hosts other than Google's are refused (FieldTickCarAppService). -->
-        <service
-            android:name=".carapp.FieldTickCarAppService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
-            </intent-filter>
-        </service>
-        <!-- Target of the content intent of alarm notifications tapped in the car (opens the car app, not the phone UI). -->
-        <receiver
-            android:name=".carapp.CarNotificationReceiver"
-            android:exported="false" />
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="7" />
-
         <!-- Quick Settings tiles. Not "active" tiles: they listen to the stored survey picture while the shade is open. -->
         <service
             android:name=".qstile.SurveyTileService"

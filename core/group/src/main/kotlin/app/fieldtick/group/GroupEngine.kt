@@ -177,6 +177,7 @@ class GroupEngine(
     private suspend fun loadGroup(g: Group): GroupRuntime {
         val rt = GroupRuntime(g)
         rt.seed = store.seed(g.id)
+        rt.seedSeen = store.loadKv(g.id, "seedseen")?.let { readSeenMap(it) } ?: emptyMap()
         rt.vv = store.versionVector(g.id)
         for (o in store.outings(g.id)) rt.outings[o.id] = o
         // compacted rows deleted by retention are still had: their seqs come from the durable note (see dropCompactedL)
@@ -197,6 +198,9 @@ class GroupEngine(
             for (env in store.envelopesByType(o.id.hex, Types.OUTING_LOAD)) decodeStored(rt, env)?.let { loadEvent(rt, it, o.id); if (it is GroupEvent.KeyGranted) grants += it }
             rt.lastEventMs[o.id] = mono()
         }
+        // positions and covered cells are not re-read at load: their writers take part too
+        for (o in rt.outings.keys) for (st in rt.vv.streams) if (st.scope == o.hex && (o to st.member) !in rt.outingWriters &&
+            (store.countLive(st.scope, st.member, EventType.FIX) > 0 || store.countLive(st.scope, st.member, EventType.COVERAGE) > 0)) rt.outingWriters += o to st.member
         // Round 2: grants are re-read like every other key event. They used to live only in memory: each restart wrote the same grant
         // again, and a grant applied before its `KeyUpdate` (whose key check it needs) was lost with the process, leaving its subject on
         // the old key for good.
@@ -220,6 +224,13 @@ class GroupEngine(
             if (mine != null) { rt.leaving = true; rt.leaveSince = mono(); rt.leaveSeq = mine } else { for (sc in rt.scopes()) { store.deleteKeys(rt.id, sc); rt.keys.remove(sc) }; rt.left = true }
         }
         for (o in rt.outings.values) recomputeSweep(rt, o.id, persist = false)
+        // key updates of every scope are loaded now: judge them (16.2) and adopt those still owed to me, keep the ones waiting for their past
+        recomputeRosterQuiet(rt)
+        for (k in rt.keyUpdateEvents.toList()) {
+            if (rt.key(k.scope, k.newGen) != null || k.wraps.none { it.member == me }) continue
+            val id = Authority.idOf(k)
+            if (id in rt.roster.pendingAuthority) rt.pendingKeyUpdates += k else if (id in rt.roster.authorized && !rt.left) onKeyUpdate(rt, k)
+        }
         return rt
     }
 
@@ -265,10 +276,13 @@ class GroupEngine(
 
     /** In-memory indexes that every applied/loaded event updates. */
     private fun indexEvent(rt: GroupRuntime, ev: GroupEvent, outing: OutingId?) {
+        if (outing != null && ev !is GroupEvent.KeyUpdated && ev !is GroupEvent.KeyGranted && ev !is GroupEvent.SeqSkipped && ev !is GroupEvent.Noop && ev !is GroupEvent.Unknown)
+            rt.outingWriters += outing to ev.writer
         when (ev) {
             is GroupEvent.Endorsed, is GroupEvent.Revoked, is GroupEvent.OrganizerTransferred, is GroupEvent.Dissolved,
-            is GroupEvent.MemberLeft, is GroupEvent.ProfileChanged -> if (outing == null) rt.controlEvents += ev
+            is GroupEvent.MemberLeft, is GroupEvent.ProfileChanged, is GroupEvent.RoleChanged -> if (outing == null) rt.controlEvents += ev
             is GroupEvent.KeyUpdated -> {
+                if (rt.keyUpdateEvents.none { it.writer == ev.writer && it.seq == ev.seq && it.scope == ev.scope }) rt.keyUpdateEvents += ev
                 rt.keyChecks["${ev.scope}:${ev.newGen}"] = ev.keyCheck
                 rt.updateWraps["${ev.scope}:${ev.newGen}"] = ev.wraps.map { it.member }.toSet()
                 if (ev.scope == rt.id.hex) rt.lastKeyUpdateHlc = maxOf(rt.lastKeyUpdateHlc, ev.hlcMs)
@@ -279,6 +293,7 @@ class GroupEngine(
             is GroupEvent.OutingStarted -> if (rt.outings[ev.outingId]?.let { it.startedBy == ev.writer } ?: boundOuting(rt, ev)) {
                 rt.keyChecks.putIfAbsent("${ev.outingId.hex}:0", ev.keyCheck)
                 rt.outingStartWraps.putIfAbsent(ev.outingId.hex, ev.wraps.map { it.member }.toSet())
+                if (rt.outings[ev.outingId] == null) rt.pendingStarts.putIfAbsent(ev.outingId, ev)
             }
             is GroupEvent.SeqSkipped -> { val s = StreamId(scopeOfEvent(rt, ev, outing), ev.writer); rt.skips[s] = (rt.skips[s] ?: RangeSet.EMPTY).add(ev.from, ev.to) }
             is GroupEvent.TrackSummary -> if (outing != null) rt.summaries.getOrPut(StreamId(outing.hex, ev.writer)) { ArrayList() }.add(ev)
@@ -291,6 +306,7 @@ class GroupEngine(
             is GroupEvent.OutingLeft -> if (outing != null) {
                 rt.outingLeft.getOrPut(outing) { HashSet() } += ev.writer
                 rt.outingLeaveSeq.merge(outing to ev.writer, ev.seq) { a, b -> maxOf(a, b) }
+                rt.outingLeaveHlc.merge(outing, ev.hlcMs) { a, b -> maxOf(a, b) }
             }
             is GroupEvent.OutingJoined -> if (outing != null) rt.outingJoinSeq.merge(outing to ev.writer, ev.seq) { a, b -> maxOf(a, b) }
             else -> {}
@@ -385,7 +401,9 @@ class GroupEngine(
         val cutoff = rt.roster.cutoff(h.writer, h.scope)
         if (cutoff != null && h.seq > cutoff) return reject(rt, env)
         if (EventType.organizerOnly(h.type)) {
-            if (h.writer != rt.roster.organizer) { if (preInserted) return reject(rt, env); park(rt, bytes, h); return IngResult(Ing.PARKED, env) }
+            // group-orgs: stored once the writer is or was an organizer here; whether the event counts is the fold's decision (16.2).
+            // A writer that never was one may still be promoted by an event not here yet: parked, as before.
+            if (h.writer !in rt.roster.organizerChain) { if (preInserted) return reject(rt, env); park(rt, bytes, h); return IngResult(Ing.PARKED, env) }
         }
         if (h.kind == EnvelopeCodec.KIND_KEY != EventType.isKeyMaterial(h.type)) return reject(rt, env)
         val key: ByteArray? = if (h.kind == EnvelopeCodec.KIND_KEY) null else {
@@ -395,7 +413,15 @@ class GroupEngine(
                 if (cur != null && h.gen > cur) { if (preInserted) return reject(rt, env); park(rt, bytes, h); return IngResult(Ing.PARKED, env) }
                 // below the oldest generation held: a late joiner never gets old keys. A hole between held generations may still be filled.
                 val lowest = rt.keys[h.scope]?.firstKey()
-                if (lowest == null || h.gen >= lowest) return refused(Ing.DROPPED)
+                if (lowest == null) return refused(Ing.DROPPED)
+                if (h.gen >= lowest) {
+                    // A hole between held generations is filled by its KeyUpdate's wrap or a grant, unless that KeyUpdate is here and wraps
+                    // nothing for me: then no key of it ever comes (grants are only written for the current generation). Round 2: a
+                    // member re-admitted while the organizer still had it as gone holds generations 1 and 5 but not 2 to 4; their
+                    // events were refused, re-offered by every peer for as long as the group lives, and kept the sync "incomplete".
+                    val wrapped = rt.updateWraps["${h.scope}:${h.gen}"]
+                    if (wrapped == null || me in wrapped || rt.pendingGrants.any { it.scope == h.scope && it.gen == h.gen }) return refused(Ing.DROPPED)
+                }
                 // Signed by its writer and unreadable for good (no older key is ever handed out): recorded like a rejection, so no
                 // peer sends it again on every new link and the sync status does not stay "incomplete" forever.
                 store.putRejected(env); rt.vv.add(stream, h.seq)
@@ -523,8 +549,10 @@ class GroupEngine(
             }
             is GroupEvent.SweepPlanned, is GroupEvent.SweepClaimed, is GroupEvent.SweepPlanPart, is GroupEvent.SweepAccepted -> if (outing != null) recomputeSweep(rt, outing, persist = true)
             is GroupEvent.Endorsed, is GroupEvent.Revoked, is GroupEvent.OrganizerTransferred, is GroupEvent.MemberLeft,
-            is GroupEvent.ProfileChanged, is GroupEvent.Dissolved -> if (outing == null) recomputeRoster(rt)
-            is GroupEvent.KeyUpdated -> onKeyUpdate(rt, ev)
+            is GroupEvent.ProfileChanged, is GroupEvent.Dissolved, is GroupEvent.RoleChanged -> if (outing == null) recomputeRoster(rt)
+            // a key update is an authority event (16.2): the fold judges it, then it is adopted (or waits for its past)
+            is GroupEvent.KeyUpdated -> { recomputeRoster(rt); onKeyUpdate(rt, ev) }
+            is GroupEvent.HistoryGranted -> if (outing == null) onHistoryGrant(rt, ev)
             is GroupEvent.KeyGranted -> onKeyGrant(rt, ev)
             is GroupEvent.OutingStarted -> onOutingStarted(rt, ev, own)
             is GroupEvent.OutingLeft -> if (outing != null) onOutingLeft(rt, outing)
@@ -674,11 +702,19 @@ class GroupEngine(
         if (rt.outings.containsKey(ev.outingId) || !wroteWhileMember(rt, ev) || !boundOuting(rt, ev)) return
         val scope = ev.outingId.hex
         val key = if (ev.writer == me) rt.key(scope, 0) else ev.wraps.firstOrNull { it.member == me }?.let { kdf.unwrap(it, scope, 0) }
-        if (key == null || !MessageDigest.isEqual(kdf.keyCheck(key), ev.keyCheck)) return
+        // no wrap for me: a grant of its first key may already be here, waiting for this start's key check (group-orgs: the grant used
+        // to stay pending for good when it arrived first, so a member who joined during a split never read the other part's outing)
+        if (key == null) { retryGrants(rt); return }
+        if (!MessageDigest.isEqual(kdf.keyCheck(key), ev.keyCheck)) return
+        registerOuting(rt, ev, key)
+    }
+
+    private suspend fun registerOuting(rt: GroupRuntime, ev: GroupEvent.OutingStarted, key: ByteArray) {
+        val scope = ev.outingId.hex
         rt.keys.getOrPut(scope) { java.util.TreeMap() }[0] = key
         store.saveKey(rt.id, scope, 0, key)
         val o = Outing(ev.outingId, rt.id, ev.name, ev.startMs, null, ev.writer, 0, OutingState.ACTIVE, null, ev.writer == me)
-        rt.outings[o.id] = o; rt.lastEventMs[o.id] = mono()
+        rt.outings[o.id] = o; rt.lastEventMs[o.id] = mono(); rt.pendingStarts.remove(o.id)
         store.saveOuting(o)
         keysChanged(rt)
     }
@@ -695,17 +731,25 @@ class GroupEngine(
 
     private suspend fun onOutingLeft(rt: GroupRuntime, outing: OutingId) {
         val o = rt.outings[outing] ?: return
-        if (o.state != OutingState.ACTIVE) return
-        val active = rt.roster.activeMembers().map { it.id }
-        val left = rt.outingLeft[outing] ?: return
-        if (active.isNotEmpty() && active.all { it in left }) endOuting(rt, o)
+        if (o.state != OutingState.ACTIVE) {
+            // a leave that arrives after this phone ended the outing (it had not yet heard that the leaver took part) moves the end
+            // time to where the other phones have it
+            val last = rt.outingLeaveHlc[outing]
+            if (last != null && o.endMs != null && last > o.endMs) { val n = o.copy(endMs = last); rt.outings[outing] = n; store.saveOuting(n) }
+            return
+        }
+        rt.outingLeft[outing] ?: return
+        // Round 2 (concurrent outings): ended when nobody active takes part any more (every participant left), no longer when every
+        // member of the group left: a group that split into two outings never left the other one, so both ran on for 12 h. The end
+        // time is the last leave's own time, the same on every phone that has the leaves.
+        if (rt.roster.activeMembers().none { rt.participates(o, it.id) }) endOuting(rt, o, rt.outingLeaveHlc[outing])
     }
 
-    internal suspend fun endOuting(rt: GroupRuntime, o: Outing) {
+    internal suspend fun endOuting(rt: GroupRuntime, o: Outing, endAt: Long? = null) {
         // An outing that ends here without my leave (idle auto-close) still gets my own track summary: only a stream's writer can
         // summarise it, and compaction needs the summary (4.6). After a dissolve the keys are already gone and nothing is written.
         if (o.participating && !rt.left && !rt.roster.dissolved && rt.currentGen(o.id.hex) != null && !wroteLeave(rt, o.id)) writeTrackSummaryAndLeave(rt, o, EventCodec.REASON_DONE)
-        val ended = (rt.outings[o.id] ?: o).copy(state = OutingState.ENDED, endMs = o.endMs ?: now(), participating = false)
+        val ended = (rt.outings[o.id] ?: o).copy(state = OutingState.ENDED, endMs = o.endMs ?: endAt ?: now(), participating = false)
         rt.outings[o.id] = ended; store.saveOuting(ended)
     }
 
@@ -715,6 +759,10 @@ class GroupEngine(
         if (rt.key(scope, gen) != null) return
         rt.keys.getOrPut(scope) { java.util.TreeMap() }[gen] = key
         store.saveKey(rt.id, scope, gen, key)
+        // an outing known only from its start (no wrap for me there) becomes readable through a grant of its first key
+        rt.pendingStarts.entries.firstOrNull { it.key.hex == scope }?.let { (_, ev) ->
+            if (gen == 0 && rt.outings[ev.outingId] == null && wroteWhileMember(rt, ev) && MessageDigest.isEqual(kdf.keyCheck(key), ev.keyCheck)) { registerOuting(rt, ev, key); return }
+        }
         if (scope == rt.id.hex) { if (gen > rt.group.controlGen) { rt.group = rt.group.copy(controlGen = gen); store.saveGroup(rt.group) } }
         else rt.outings.entries.firstOrNull { it.key.hex == scope }?.let { (id, o) -> if (gen > o.gen) { val n = o.copy(gen = gen); rt.outings[id] = n; store.saveOuting(n) } }
         keysChanged(rt)
@@ -723,11 +771,15 @@ class GroupEngine(
     private fun keysChanged(rt: GroupRuntime) { rt.parkEpoch++; links?.onKeysChanged(rt) }
 
     private suspend fun onKeyUpdate(rt: GroupRuntime, ev: GroupEvent.KeyUpdated) {
-        val w = rt.roster.members[ev.writer]
-        if (w == null || ev.writer != rt.roster.organizer) return
+        val w = rt.roster.members[ev.writer] ?: return
+        // group-orgs (16.2): any organizer may rotate; the update must be valid in its own past, and waits while that past is missing
+        val id = Authority.idOf(ev)
+        if (id in rt.roster.pendingAuthority) { if (rt.pendingKeyUpdates.none { Authority.idOf(it) == id }) rt.pendingKeyUpdates += ev; return }
+        if (id !in rt.roster.authorized) return
         // an organizer that left keeps no power to hand out keys it chose (it would read everything the members then write)
         if (!wroteWhileMember(rt, ev)) return
         if (!isKnownScope(rt, ev.scope)) return
+        if (w.id == me && rt.key(ev.scope, ev.newGen) != null) { retryGrants(rt); return }
         val wrap = ev.wraps.firstOrNull { it.member == me }
         if (wrap != null) {
             val key = kdf.unwrap(wrap, ev.scope, ev.newGen)
@@ -744,10 +796,10 @@ class GroupEngine(
     private fun registerGrant(rt: GroupRuntime, ev: GroupEvent.KeyGranted): Boolean {
         if (rt.roster.members[ev.writer]?.state != MemberState.ACTIVE) return false
         // only a writer who may grant (the organizer, or the one who endorsed the subject) and a well-formed wrap count: otherwise any member could suppress an honest grant
-        if (ev.wrap.member != ev.subject || !(ev.writer == rt.roster.organizer || rt.roster.endorsedBy[ev.subject] == ev.writer)) return false
+        if (ev.wrap.member != ev.subject || !(ev.writer in rt.roster.organizerChain || rt.roster.endorsedBy[ev.subject] == ev.writer)) return false
         // Only the organizer's grant (or my own) stops this phone from granting too: an endorser's wrap cannot be checked by anyone but
         // the subject, and a garbage one used to stop the organizer's real grant, leaving the subject on the old key for good.
-        if (ev.writer == rt.roster.organizer || ev.writer == me) rt.grantedKeys += "${ev.scope}:${ev.gen}:${ev.subject}"
+        if (rt.roster.isOrganizer(ev.writer) || ev.writer == me) rt.grantedKeys += "${ev.scope}:${ev.gen}:${ev.subject}"
         if (ev.subject != me || rt.key(ev.scope, ev.gen) != null) return false
         if (rt.pendingGrants.none { it.writer == ev.writer && it.seq == ev.seq }) rt.pendingGrants += ev
         return true
@@ -773,7 +825,65 @@ class GroupEngine(
     private fun foldRoster(rt: GroupRuntime): RosterState {
         // members my Welcome listed as already gone come back only through an endorsement written after mine
         val mine = rt.controlEvents.filterIsInstance<GroupEvent.Endorsed>().filter { it.subject == me && it.writer != me }.maxOfOrNull { it.hlcMs }
-        return RosterFold.fold(rt.seed, seedOrganizer(rt), rt.id.hex, rt.controlEvents, seedLeftHlc = mine ?: Long.MAX_VALUE)
+        val known = HashSet<MemberId>().apply { rt.seed.forEach { add(it.id) }; rt.controlEvents.forEach { add(it.writer); if (it is GroupEvent.Endorsed) add(it.subject) } }
+        val prefixes = HashMap<MemberId, Long>()
+        val held = { m: MemberId, seq: Long -> seq <= 0 || m !in known || prefixes.getOrPut(m) { heldPrefix(rt, m) } >= seq }
+        return RosterFold.fold(rt.seed, seedOrganizer(rt), rt.id.hex, rt.controlEvents, seedLeftHlc = mine ?: Long.MAX_VALUE,
+            held = held, seedSeen = rt.seedSeen, keyUpdates = rt.keyUpdateEvents)
+    }
+
+    /** How far [m]'s control log is held here without a gap (rejected, unreadable and `SeqSkip`-declared seqs count). */
+    internal fun heldPrefix(rt: GroupRuntime, m: MemberId): Long {
+        val st = StreamId(rt.id.hex, m)
+        var r = rt.vv.ranges(st)
+        rt.skips[st]?.let { sk -> for (x in sk.ranges) r = r.add(x.first, x.last) }
+        val first = r.ranges.firstOrNull() ?: return 0L
+        return if (first.first <= 1) first.last else 0L
+    }
+
+    /**
+     * The causal past of an authority event I write now (16.2): per member, how far I hold its control log without a gap in **live** rows
+     * (and `SeqSkip`-declared holes). Rows I rejected (over a cap, beyond a removal's cutoff, unreadable) are never sent on, so a phone
+     * that did not get them from their writer could never hold that past: they end the prefix (a lower bound of what I saw).
+     */
+    internal suspend fun authoritySeen(rt: GroupRuntime): Map<MemberId, Long> {
+        val ids = LinkedHashSet<MemberId>(); rt.seed.forEach { ids += it.id }; ids += rt.roster.members.keys; ids += me
+        for (e in rt.controlEvents) ids += e.writer
+        val out = HashMap<MemberId, Long>()
+        for (m in ids) { val p = livePrefix(rt, m); if (p > 0) out[m] = p }
+        return out.entries.sortedByDescending { it.value }.take(Limits.MAX_SEEN).associate { it.key to it.value }
+    }
+
+    private suspend fun livePrefix(rt: GroupRuntime, m: MemberId): Long {
+        val st = StreamId(rt.id.hex, m)
+        val skips = rt.skips[st] ?: RangeSet.EMPTY
+        var next = 1L
+        while (true) {
+            while (skips.contains(next)) next++
+            val page = store.envelopes(st, next, Long.MAX_VALUE, 500)
+            if (page.isEmpty()) return next - 1
+            for (env in page) {
+                while (skips.contains(next) && next < env.seq) next++
+                if (env.seq != next) return next - 1
+                next++
+            }
+        }
+    }
+
+    /** Before an authority event: my hybrid clock above every authority event I hold, so my event sorts after its past (16.2). */
+    internal suspend fun liftForAuthority(rt: GroupRuntime) {
+        val top = maxOf(rt.controlEvents.filter { it is GroupEvent.RoleChanged || it is GroupEvent.Revoked || it is GroupEvent.Dissolved }.maxOfOrNull { it.hlcMs } ?: 0L,
+            rt.keyUpdateEvents.maxOfOrNull { it.hlcMs } ?: 0L)
+        if (top > 0) raiseHlc(top + 1)
+    }
+
+    private fun readSeenMap(b: ByteArray): Map<MemberId, Long>? = try {
+        val r = ByteReader(b); val out = LinkedHashMap<MemberId, Long>()
+        repeat(r.varintInt(Limits.MAX_SEEN)) { out[MemberId.of(r.raw(16))] = r.varint() }; out
+    } catch (_: WireException) { null }
+
+    internal fun encodeSeenMap(m: Map<MemberId, Long>): ByteArray {
+        val w = ByteWriter().varint(m.size); for ((id, s) in m) w.raw(id.bytes()).varint(s); return w.toByteArray()
     }
 
     /** Lifts the hybrid clock to at least [v] (an inviter re-admitting a member who left endorses it above the leave, see RosterFold). */
@@ -795,13 +905,21 @@ class GroupEngine(
         for (m in st.members.values) {
             if (!before.members.containsKey(m.id) && st.viaRevoked(m.id) && rt.lateAdmits.add(m.id)) saveLate(rt)
             val was = before.members[m.id]?.state
-            if (m.state == MemberState.REVOKED && was != MemberState.REVOKED) onRevoked(rt, m.id)
+            // a second removal by another organizer can only lower a cutoff (16.3): purge again down to it
+            if (m.state == MemberState.REVOKED && (was != MemberState.REVOKED || before.cutoffs[m.id] != st.cutoffs[m.id])) onRevoked(rt, m.id)
             if (m.id == me && m.state != MemberState.ACTIVE && was == MemberState.ACTIVE) onRemovedMe(rt)
         }
         // Round 2: my endorsement no longer counts (two members admitted somebody at the same time when the group was nearly full, and
         // the fold keeps the earlier one; or my inviter's endorsement came after its own removal): I am not a member, whatever my Welcome said.
         if (before.members[me]?.state == MemberState.ACTIVE && st.members[me] == null) onRemovedMe(rt)
         if (st.dissolved && !before.dissolved) onDissolved(rt)
+        // key updates that were waiting for their past
+        if (rt.pendingKeyUpdates.isNotEmpty()) {
+            val ready = rt.pendingKeyUpdates.filter { Authority.idOf(it) !in st.pendingAuthority }
+            rt.pendingKeyUpdates.removeAll(ready.toSet())
+            for (k in ready) onKeyUpdate(rt, k)
+        }
+        if (st.organizers != before.organizers) rt.rekeySince = null
         links?.onRosterChanged(rt)
     }
 
@@ -887,6 +1005,8 @@ class GroupEngine(
 
     private val allocs = HashMap<StreamId, SeqAlloc>()
     private val MAX_SEQ = 1L shl 40
+    /** Plaintext bytes of one history bundle (a `HistoryGrant` stays well below the 32 kB envelope cap). */
+    private val HISTORY_BUNDLE_BYTES = 20_000
     /** Largest jump above this phone's own reservation that a peer's report of my stream may cause (R7). */
     private val MAX_SEQ_BUMP = 1_000_000L
     private val SYNTH_SPAN = 4096L
@@ -958,6 +1078,42 @@ class GroupEngine(
         return emit(rt, scope, allocSeq(rt, scope), gen, build)
     }
 
+    /** The hybrid clock's current value (sent by a joiner in its request, see [JoinRequestInfo.joinerHlc]). */
+    internal fun hlcHighWater(): Long = maxOf(hlc, now())
+
+    /** Test hook: the inviter ignores Welcome acknowledgements (a lost ack). */
+    @Volatile internal var dropJoinAcksForTest = false
+
+    /**
+     * Builds and signs an own event of [scope] at a fresh seq without storing or sending it (the endorsement of a Welcome, published
+     * only once the joiner acknowledges it: [commitPrepared]). The seq is consumed either way and never used for another event.
+     */
+    internal suspend fun prepareOwn(rt: GroupRuntime, scope: String, build: (Long, Long) -> GroupEvent): Envelope? {
+        if (rt.left) return null
+        val gen = rt.currentGen(scope) ?: return null
+        val key = rt.key(scope, gen) ?: return null
+        val seq = allocSeq(rt, scope)
+        val hlcNow = nextHlc()
+        val (type, payload) = EventCodec.encode(build(seq, hlcNow), config.writeVersion)
+        return EnvelopeCodec.build(crypto, kdf, rt.id, scope, gen, seq, type, hlcNow, payload, key, config.writeVersion)
+    }
+
+    /** Stores, applies and sends an envelope built by [prepareOwn] (it may already be here: the joiner presented it to a peer). */
+    internal suspend fun commitPrepared(rt: GroupRuntime, env: Envelope) {
+        val r = ingest(env.bytes)
+        if (r.kind == Ing.APPLIED) links?.relayApplied(rt, listOf(env), null)
+    }
+
+    /**
+     * The envelope of [prepareOwn] is not published (no acknowledgement): its seq is declared empty with a `SeqSkip`, so contiguity
+     * checks of my stream are not stuck on it. If the joiner did get the Welcome, its endorsement still arrives through the joiner's
+     * link hello and is stored at that very seq (no other event ever uses it).
+     */
+    internal suspend fun abandonPrepared(rt: GroupRuntime, env: Envelope) {
+        if (rt.vv.has(env.stream, env.seq)) return
+        write(rt, env.scope) { s, h -> GroupEvent.SeqSkipped(me, s, h, env.seq, env.seq) }
+    }
+
     // =====================================================================================================
     // Key distribution: grants, rekey on removal
     // =====================================================================================================
@@ -968,18 +1124,32 @@ class GroupEngine(
     private fun wrapsFor(rt: GroupRuntime, key: ByteArray, scope: String, gen: Int, members: List<Member>): List<KeyWrap> =
         members.filter { it.id != me && !isSuspect(rt, it.id) }.map { kdf.wrap(key, scope, gen, it) }
 
-    /** Organizer: new control key and new keys of every active outing, wrapped to every active member (section 2.4). */
+    /**
+     * The next key generation this phone writes (group-orgs, 16.3): `epoch << 16 | tag`, the tag from my member id, so two organizers
+     * rotating at the same time apart write two different generations of the next epoch (both are kept, the higher is written under).
+     */
+    private fun nextGen(cur: Int): Int {
+        val epoch = (cur ushr 16) + 1
+        check(epoch < 0x7FFF) { "key generations exhausted" }
+        val b = me.bytes()
+        return (epoch shl 16) or (((b[0].toInt() and 0xFF) shl 8) or (b[1].toInt() and 0xFF))
+    }
+
+    /** Any organizer: new control key and new keys of every active outing, wrapped to every active member (sections 2.4, 16.4). */
     internal suspend fun rekeyL(rt: GroupRuntime) {
-        if (rt.roster.organizer != me || rt.left) return
+        if (!rt.roster.isOrganizer(me) || rt.left) return
         val active = rt.roster.activeMembers()
+        liftForAuthority(rt)
+        val seen = authoritySeen(rt)
         for (scope in rt.scopes()) {
             val oScope = rt.outings.entries.firstOrNull { it.key.hex == scope }?.value
             if (oScope != null && oScope.state != OutingState.ACTIVE) continue
-            val gen = (rt.currentGen(scope) ?: continue) + 1
+            val gen = nextGen(rt.currentGen(scope) ?: continue)
             val key = crypto.random(32)
-            val env = write(rt, scope, gen, keyMaterial = true) { s, h -> GroupEvent.KeyUpdated(me, s, h, scope, gen, kdf.keyCheck(key), wrapsFor(rt, key, scope, gen, active)) } ?: continue
+            val env = write(rt, scope, gen, keyMaterial = true) { s, h -> GroupEvent.KeyUpdated(me, s, h, scope, gen, kdf.keyCheck(key), wrapsFor(rt, key, scope, gen, active), seen) } ?: continue
             adoptKey(rt, scope, gen, key)
         }
+        rt.rekeySince = null
         val before = rt.rekeyedDepartures.size
         for (ev in rt.controlEvents) if (isDeparture(ev)) rt.rekeyedDepartures += ev.writer to ev.seq
         if (rt.rekeyedDepartures.size != before) saveRekeyed(rt)
@@ -991,22 +1161,45 @@ class GroupEngine(
         if (rt.left || rt.roster.dissolved || rt.roster.members[me]?.state != MemberState.ACTIVE) return
         for (scope in rt.scopes()) {
             val oScope = rt.outings.entries.firstOrNull { it.key.hex == scope }?.value
-            if (oScope != null && oScope.state != OutingState.ACTIVE) continue
-            val gen = rt.currentGen(scope) ?: continue
-            if (gen == 0 && scope != rt.id.hex) { /* gen 0 of an outing is wrapped by OutingStart; late joiners get it in the welcome */ }
+            // an ended outing's first key still goes to a member who was in the group while it ran (below)
+            if (oScope != null && oScope.state != OutingState.ACTIVE && rt.currentGen(scope) != 0) continue
+            val cur = rt.currentGen(scope) ?: continue
+            // group-orgs (16.3): every generation of the current epoch (two organizers rotating apart write two), not only the newest
+            val gens = if ((cur ushr 16) == 0) listOf(cur) else rt.keys[scope]?.keys?.filter { (it ushr 16) == (cur ushr 16) }.orEmpty()
+            for (gen in gens) {
+            // The control key of generation 0 comes with the Welcome. Generation 0 of an outing is wrapped by its start to the members
+            // active then, and comes with the Welcome to a joiner whose inviter holds it; round 2: a member who joined while the group ran
+            // two outings apart got only its inviter's, and never the other one's key, so those are granted too.
+            if (gen == 0 && scope == rt.id.hex) continue
             val key = rt.key(scope, gen) ?: continue
             for (m in rt.roster.activeMembers()) {
                 if (m.id == me || isSuspect(rt, m.id)) continue
-                val eligible = rt.roster.organizer == me || rt.roster.endorsedBy[m.id] == me
+                val eligible = rt.roster.isOrganizer(me) || rt.roster.endorsedBy[m.id] == me
                 if (!eligible) continue
-                if (gen == 0) continue
-                if (!keyUpdateHasWrapFor(rt, scope, gen, m.id) && "$scope:$gen:${m.id}" !in rt.grantedKeys) {
+                val wrapped = if (gen == 0) rt.outingStartWraps[scope]?.contains(m.id) == true else keyUpdateHasWrapFor(rt, scope, gen, m.id)
+                // An ended outing: only within the member's history window (16.5; the admission time when none was chosen). It used to be
+                // "admitted before it ended" for everybody, so no grant could ever respect a narrower window chosen by the approver.
+                if (oScope != null && oScope.state != OutingState.ACTIVE && historyFromOf(rt, m.id) > (oScope.endMs ?: Long.MAX_VALUE)) continue
+                if (!wrapped && "$scope:$gen:${m.id}" !in rt.grantedKeys) {
                     rt.grantedKeys += "$scope:$gen:${m.id}"
                     val wrap = kdf.wrap(key, scope, gen, m)
-                    write(rt, scope, gen, keyMaterial = true) { s, h -> GroupEvent.KeyGranted(me, s, h, scope, gen, m.id, wrap) }
+                    // a grant of an outing's first key goes into the control log: a member without that key does not sync the outing yet
+                    val logScope = if (gen == 0) rt.id.hex else scope
+                    write(rt, logScope, if (gen == 0) null else gen, keyMaterial = true) { s, h -> GroupEvent.KeyGranted(me, s, h, scope, gen, m.id, wrap) }
                 }
             }
+            }
         }
+    }
+
+    /** Hybrid time of the latest endorsement of [m] by another member (its admission, or its re-admission after a leave). */
+    private fun admittedAt(rt: GroupRuntime, m: MemberId): Long =
+        rt.controlEvents.filter { it is GroupEvent.Endorsed && it.subject == m && it.writer != m }.maxOfOrNull { it.hlcMs } ?: Long.MAX_VALUE
+
+    /** The start of [m]'s history window (16.5): from its latest admitting endorsement; its admission time when it names none. */
+    internal fun historyFromOf(rt: GroupRuntime, m: MemberId): Long {
+        val e = rt.controlEvents.filterIsInstance<GroupEvent.Endorsed>().filter { it.subject == m && it.writer != m }.maxByOrNull { it.hlcMs } ?: return Long.MAX_VALUE
+        return e.historyFrom ?: e.hlcMs
     }
 
     private fun keyUpdateHasWrapFor(rt: GroupRuntime, scope: String, gen: Int, m: MemberId): Boolean = rt.updateWraps["$scope:$gen"]?.contains(m) == true
@@ -1019,7 +1212,7 @@ class GroupEngine(
         for (r in (rt?.let { listOf(it) } ?: rts.values.toList())) {
             drainParked(r)
             maybeGrantKeys(r)
-            if (rekeyNeeded(r)) rekeyL(r)
+            if (rekeyNeeded(r)) { if (myRekeyTurn(r)) rekeyL(r) } else r.rekeySince = null
             drainParked(r)
         }
         flushProjections()
@@ -1033,7 +1226,18 @@ class GroupEngine(
         rt.controlEvents.any { isDeparture(it) && it.hlcMs > rt.lastKeyUpdateHlc && (it.writer to it.seq) !in rt.rekeyedDepartures }
 
     private fun rekeyNeeded(rt: GroupRuntime): Boolean =
-        rt.roster.organizer == me && !rt.left && !rt.roster.dissolved && (departurePending(rt) || departedHoldsOutingKey(rt) || departedHoldsControlKey(rt))
+        rt.roster.isOrganizer(me) && !rt.left && !rt.roster.dissolved && (departurePending(rt) || departedHoldsOutingKey(rt) || departedHoldsControlKey(rt))
+
+    /**
+     * Deduplicated rotation (16.3): the organizer with the smallest id rotates at once, the n-th waits n x [GroupConfig.rekeyStaggerMs]
+     * (engine time) and rotates only if it is still needed then (another organizer's rotation usually got here first).
+     */
+    private fun myRekeyTurn(rt: GroupRuntime): Boolean {
+        val rank = rt.roster.organizers.sortedBy { it.hex }.indexOf(me)
+        if (rank <= 0) return true
+        val since = rt.rekeySince ?: mono().also { rt.rekeySince = it }
+        return mono() - since >= rank * config.rekeyStaggerMs
+    }
 
     /**
      * Round-2 security: the current control key is held by someone who is no longer active. [departurePending] compares the departure's
@@ -1102,9 +1306,12 @@ class GroupEngine(
     internal suspend fun refreshState() {
         val summaries = rts.values.map { rt ->
             val members = rt.roster.members.values.map { it.copy(lastHeardMs = rt.lastHeard[it.id], clockOffsetMs = offsetOf(rt, it.id)) }.sortedWith(compareBy({ it.role != Role.ORGANIZER }, { it.name }))
-            val outs = rt.outings.values.sortedBy { it.startMs }
-            GroupSummary(rt.group, members, outs.lastOrNull { it.state == OutingState.ACTIVE }, outs.filter { it.state == OutingState.ENDED }, leaving = rt.leaving, left = rt.left,
-                active = !rt.left && !rt.leaving && !rt.roster.dissolved && rt.roster.members[me]?.state == MemberState.ACTIVE)
+            // the same order on every phone, also for two outings started in the same millisecond (round 2)
+            val outs = rt.outings.values.sortedWith(compareBy({ it.startMs }, { it.id.hex }))
+            val running = outs.filter { it.state == OutingState.ACTIVE }
+            GroupSummary(rt.group, members, running.lastOrNull { it.participating } ?: running.lastOrNull(), outs.filter { it.state == OutingState.ENDED }, leaving = rt.leaving, left = rt.left,
+                active = !rt.left && !rt.leaving && !rt.roster.dissolved && rt.roster.members[me]?.state == MemberState.ACTIVE,
+                runningOutings = running)
         }
         _groups.value = summaries
         _members.value = rts.mapValues { (_, rt) -> rt.roster.members.values.map { it.copy(lastHeardMs = rt.lastHeard[it.id], clockOffsetMs = offsetOf(rt, it.id)) } }
@@ -1141,7 +1348,7 @@ class GroupEngine(
         ensureLoaded()
         lock.withLock {
             val rt = rts[group] ?: return
-            check(rt.roster.organizer == me) { "only the organizer can confirm members" }
+            check(rt.roster.isOrganizer(me)) { "only an organizer can confirm members" }
             val m = rt.roster.members[member] ?: return
             if (!isSuspect(rt, member)) return
             write(rt, group.hex) { s, h -> GroupEvent.Endorsed(me, s, h, member, m.signPub, m.agreePub, m.name, m.colourArgb, Role.MEMBER) }
@@ -1222,12 +1429,14 @@ class GroupEngine(
         val ident = crypto.identity()
         // Departed members come too (as LEFT or REVOKED): their events under the current key generation must verify on this phone even
         // when it can never read their endorsement (written under an older key) and no rekey followed their departure.
+        // group-orgs: every organizer of the inviter's roster is a seed organizer (16.2), not only the one the Welcome names first
         val seed = w.roster.filter { it.id != ident.memberId }.map {
-            if (it.state == MemberState.ACTIVE) it.copy(role = if (it.id == w.organizer) Role.ORGANIZER else Role.MEMBER) else it.copy(role = Role.MEMBER)
+            if (it.state == MemberState.ACTIVE) it.copy(role = if (it.id == w.organizer || it.role == Role.ORGANIZER) Role.ORGANIZER else Role.MEMBER) else it.copy(role = Role.MEMBER)
         }
         if (seed.none { it.id == w.organizer && it.state == MemberState.ACTIVE }) return false
         val group = Group(w.groupId, w.groupName, ident.memberId, w.organizer, w.controlGen, now())
         store.saveGroup(group); store.saveSeed(w.groupId, seed)
+        store.saveKv(w.groupId, "seedseen", encodeSeenMap(w.seen))
         store.saveKey(w.groupId, w.groupId.hex, w.controlGen, w.controlKey)
         rts.remove(w.groupId)
         val rt = loadGroup(group)
@@ -1264,6 +1473,7 @@ class GroupEngine(
             rt.outings[id] = o; rt.lastEventMs[id] = mono(); store.saveOuting(o)
             val wraps = wrapsFor(rt, ok, scope, 0, rt.roster.activeMembers())
             write(rt, group.hex) { s, h -> GroupEvent.OutingStarted(me, s, h, id, o.name, o.startMs, kdf.keyCheck(ok), wraps) }
+            leaveOtherOutingsL(id) // starting an outing here ends my part in one elsewhere (one phone, one place)
             links?.onKeysChanged(rt)
             afterChange(rt)
             o
@@ -1276,7 +1486,10 @@ class GroupEngine(
             val rt = rts.values.firstOrNull { it.outings.containsKey(id) } ?: return
             val o = rt.outings.getValue(id)
             if (o.state != OutingState.ACTIVE) return
-            val n = o.copy(participating = true, mySessionUuid = mySessionUuid ?: o.mySessionUuid)
+            // One phone is at one place: joining an outing leaves the one it took part in (a member walking from one part of a split
+            // group to the other), so its positions and finds go to the outing it is on now (round 2, concurrent outings).
+            leaveOtherOutingsL(id)
+            val n = rt.outings.getValue(id).copy(participating = true, mySessionUuid = mySessionUuid ?: o.mySessionUuid)
             rt.outings[id] = n; store.saveOuting(n)
             // announced once per joining (again after a leave): the others count me for their discovery duty before I write anything
             if (!rt.left && o.startedBy != me && !rt.participates(n, me)) write(rt, id.hex) { s, h -> GroupEvent.OutingJoined(me, s, h) }
@@ -1295,6 +1508,15 @@ class GroupEngine(
             rt.outings[id] = n; store.saveOuting(n)
             links?.onGroupsChanged()
             afterChange(rt)
+        }
+    }
+
+    private suspend fun leaveOtherOutingsL(keep: OutingId) {
+        for (r in rts.values) for (x in r.outings.values.toList()) {
+            if (x.id == keep || x.state != OutingState.ACTIVE || !x.participating) continue
+            if (!r.left) writeTrackSummaryAndLeave(r, x, EventCodec.REASON_DONE)
+            val n = r.outings.getValue(x.id).copy(participating = false); r.outings[x.id] = n; store.saveOuting(n)
+            afterChange(r)
         }
     }
 
@@ -1318,10 +1540,17 @@ class GroupEngine(
         ensureLoaded()
         lock.withLock {
             val rt = rts[group] ?: return
-            check(rt.roster.organizer == me) { "only the organizer can remove members" }
-            check(member != me) { "the organizer cannot remove themselves" }
+            check(rt.roster.isOrganizer(me)) { "only an organizer can remove members" }
+            check(member != me) { "an organizer cannot remove themselves" }
+            liftForAuthority(rt)
+            // an organizer is demoted first: a revocation of somebody who is an organizer in its own past is invalid (16.1)
+            if (rt.roster.isOrganizer(member)) {
+                check(rt.roster.organizers.size > 1) { "the last organizer cannot be removed" }
+                writeRole(rt, member, organizer = false)
+            }
             val cutoffs = rt.scopes().associateWith { rt.vv.maxSeq(StreamId(it, member)) }.filterValues { it > 0 }
-            write(rt, group.hex) { s, h -> GroupEvent.Revoked(me, s, h, member, 0, cutoffs) }
+            val seen = authoritySeen(rt)
+            write(rt, group.hex) { s, h -> GroupEvent.Revoked(me, s, h, member, 0, cutoffs, seen) }
             rekeyL(rt)
             afterChange(rt)
         }
@@ -1332,10 +1561,57 @@ class GroupEngine(
         lock.withLock { rts[group]?.let { rekeyL(it); afterChange(it) } }
     }
 
+    /** One `Role` event with its causal past (16.2); the caller checked the rules. */
+    private suspend fun writeRole(rt: GroupRuntime, subject: MemberId, organizer: Boolean) {
+        liftForAuthority(rt)
+        val seen = authoritySeen(rt)
+        write(rt, rt.id.hex) { s, h -> GroupEvent.RoleChanged(me, s, h, subject, organizer, seen) }
+    }
+
+    override suspend fun promote(group: GroupId, member: MemberId) {
+        ensureLoaded()
+        lock.withLock {
+            val rt = rts[group] ?: return
+            check(!rt.left && rt.roster.isOrganizer(me)) { "only an organizer can promote" }
+            check(rt.roster.isActive(member)) { "only an active member can become organizer" }
+            if (rt.roster.isOrganizer(member)) return
+            writeRole(rt, member, organizer = true)
+            afterChange(rt)
+        }
+    }
+
+    override suspend fun demote(group: GroupId, member: MemberId) {
+        ensureLoaded()
+        lock.withLock {
+            val rt = rts[group] ?: return
+            check(!rt.left && rt.roster.isOrganizer(me)) { "only an organizer can demote" }
+            if (!rt.roster.isOrganizer(member)) return
+            if (rt.roster.organizers.size <= 1) throw LastOrganizerException()
+            writeRole(rt, member, organizer = false)
+            afterChange(rt)
+        }
+    }
+
+    override suspend fun handOver(group: GroupId, member: MemberId) {
+        ensureLoaded()
+        lock.withLock {
+            val rt = rts[group] ?: return
+            check(!rt.left && rt.roster.isOrganizer(me)) { "only an organizer can hand over" }
+            check(member != me && rt.roster.isActive(member)) { "hand over to another active member" }
+            // promote, then step down: the step-down's own past holds the promotion, so the group is never without an organizer (16.1)
+            if (!rt.roster.isOrganizer(member)) writeRole(rt, member, organizer = true)
+            afterChange(rt)
+            if (rt.roster.isOrganizer(member) && rt.roster.isOrganizer(me)) writeRole(rt, me, organizer = false)
+            afterChange(rt)
+        }
+    }
+
     override suspend fun leaveGroup(group: GroupId) {
         ensureLoaded()
         lock.withLock {
             val rt = rts[group] ?: return
+            // the last organizer can only dissolve or hand over first (16.1); with another organizer it may leave, and that one rotates
+            if (!rt.left && !rt.leaving && rt.roster.isOrganizer(me) && rt.roster.organizers.size <= 1 && rt.roster.activeMembers().size > 1) throw LastOrganizerException()
             if (!rt.left && !rt.leaving) {
                 for (o in rt.outings.values.toList()) if (o.state == OutingState.ACTIVE && o.participating) writeTrackSummaryAndLeave(rt, o, EventCodec.REASON_DONE)
                 rt.leaving = true
@@ -1365,8 +1641,10 @@ class GroupEngine(
         ensureLoaded()
         lock.withLock {
             val rt = rts[group] ?: return
-            check(rt.roster.organizer == me) { "only the organizer can dissolve the group" }
-            write(rt, group.hex) { s, h -> GroupEvent.Dissolved(me, s, h) }
+            check(rt.roster.isOrganizer(me)) { "only an organizer can dissolve the group" }
+            liftForAuthority(rt)
+            val seen = authoritySeen(rt)
+            write(rt, group.hex) { s, h -> GroupEvent.Dissolved(me, s, h, seen) }
             links?.onGroupsChanged()
             afterChange(rt)
         }
@@ -1416,6 +1694,78 @@ class GroupEngine(
             }
             error("find not found")
         }
+    }
+
+    // ---- history sharing (16.5) ----
+    /** [history] on this phone's clock: an outing is shared when it ran at or after the returned time. */
+    internal fun historyFrom(rt: GroupRuntime, history: HistoryShare): Long {
+        val t = now()
+        return when (history) {
+            HistoryShare.None -> t
+            is HistoryShare.Days -> t - history.days.coerceIn(0, 36_500) * 86_400_000L
+            HistoryShare.All -> 0L
+            is HistoryShare.Outings -> {
+                val ended = rt.outings.values.filter { it.state == OutingState.ENDED }.sortedWith(compareByDescending<Outing> { it.endMs ?: it.startMs }.thenBy { it.id.hex })
+                if (history.count <= 0) t else ended.getOrNull(history.count - 1)?.let { it.endMs ?: it.startMs } ?: 0L
+            }
+        }
+    }
+
+    /**
+     * After the joiner acknowledged its Welcome: the keys (every generation) and metadata of the ended outings within its window, sealed
+     * to it in as few `HistoryGrant` events as fit (16.5). Running outings came with the Welcome.
+     */
+    internal suspend fun writeHistoryGrants(rt: GroupRuntime, subject: Member, from: Long) {
+        val outs = rt.outings.values.filter { it.state == OutingState.ENDED && (it.endMs ?: Long.MAX_VALUE) >= from && rt.key(it.id.hex, 0) != null }
+            .sortedWith(compareBy({ it.startMs }, { it.id.hex }))
+        var w = ByteWriter(); var n = 0
+        suspend fun flush() {
+            if (n == 0) return
+            val plain = ByteWriter().varint(n).raw(w.toByteArray()).toByteArray()
+            val eph = crypto.ephemeral()
+            val k = kdf.historyKey(eph.agree(subject.agreePub), eph.pub, subject.agreePub, rt.id, subject.id)
+            val nonce = crypto.random(12)
+            val sealed = crypto.seal(k, nonce, rt.id.bytes() + subject.id.bytes(), plain)
+            write(rt, rt.id.hex, keyMaterial = true) { s, h -> GroupEvent.HistoryGranted(me, s, h, subject.id, eph.pub, nonce, sealed) }
+            w = ByteWriter(); n = 0
+        }
+        for (o in outs) {
+            val gens = rt.keys[o.id.hex] ?: continue
+            val e = ByteWriter().raw(o.id.bytes()).str(o.name).svarint(o.startMs).svarint(o.endMs ?: -1L).raw(o.startedBy.bytes()).varint(gens.size)
+            for ((g, key) in gens) e.u32(g).raw(key)
+            val bytes = e.toByteArray()
+            if (n > 0 && w.toByteArray().size + bytes.size > HISTORY_BUNDLE_BYTES) flush()
+            w.raw(bytes); n++
+        }
+        flush()
+    }
+
+    /** A history bundle for me from my endorser (or an organizer): register the outings it hands me, as ended, with all their keys. */
+    private suspend fun onHistoryGrant(rt: GroupRuntime, ev: GroupEvent.HistoryGranted) {
+        if (ev.subject != me || rt.left) return
+        if (rt.roster.endorsedBy[me] != ev.writer && !rt.roster.isOrganizer(ev.writer)) return
+        val mine = crypto.identity()
+        val plain = try {
+            val k = kdf.historyKey(crypto.agree(ev.ephPub), ev.ephPub, mine.agreePub, rt.id, me)
+            crypto.open(k, ev.nonce, rt.id.bytes() + me.bytes(), ev.sealed)
+        } catch (_: Exception) { null } ?: return
+        try {
+            val r = ByteReader(plain)
+            repeat(r.varintInt(10_000)) {
+                val id = OutingId.of(r.raw(16)); val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"); val start = r.svarint()
+                val end = r.svarint().takeIf { it >= 0 }; val starter = MemberId.of(r.raw(16))
+                val gens = java.util.TreeMap<Int, ByteArray>(); repeat(r.varintInt(4_096)) { gens[r.u32().toInt()] = r.raw(32) }
+                val k0 = gens[0]
+                // the outing id is bound to its starter and its first key (4.3): a bundle cannot hand me a key for somebody else's outing
+                if (k0 == null || kdf.outingId(rt.id, starter, kdf.keyCheck(k0), start) != id || rt.outings.containsKey(id)) return@repeat
+                for ((g, key) in gens) { store.saveKey(rt.id, id.hex, g, key) }
+                rt.keys[id.hex] = gens
+                rt.keyChecks.putIfAbsent("${id.hex}:0", kdf.keyCheck(k0))
+                val o = Outing(id, rt.id, name, start, end ?: now(), starter, gens.lastKey(), OutingState.ENDED, null, false)
+                rt.outings[id] = o; rt.pendingStarts.remove(id); store.saveOuting(o)
+            }
+        } catch (_: WireException) {}
+        keysChanged(rt)
     }
 
     // ---- photo blobs ----
@@ -1702,7 +2052,7 @@ class GroupEngine(
             // an outing must not send it).
             participatingL()?.let { (rt, o) ->
                 if (find.isPrivate || targets.any { it.first === rt && it.second == o.id }) return@let
-                val auto = settings.value.autoShareFinds && FindSharing.madeDuringOuting(find.tMs, o.startMs)
+                val auto = settings.value.autoShareFinds && FindSharing.madeDuringOuting(find.tMs, o.startMs, if (o.startedBy == me) 0L else offsetOf(rt, o.startedBy))
                 if (find.shareExplicitly || auto) { write(rt, o.id.hex) { s, h -> toFindEvent(find, s, h) }; touched += rt }
             }
             for (rt in touched) afterChange(rt)

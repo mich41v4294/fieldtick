@@ -192,19 +192,23 @@ class SecurityR2Test {
      * Documents an open limitation (2.7, owner decision): only the organizer rotates keys, so when the organizer itself leaves nobody
      * does. The ex-organizer keeps the current control key (hints, member hints, hellos and presence of the group stay readable to it).
      */
-    @Test fun whenTheOrganizerLeavesNobodyRotatesTheControlKey() {
+    /**
+     * Round 2 documented that nobody rotated the control key when the organizer left (#14). group-orgs (16.4): the last organizer cannot
+     * leave; once it has made somebody else organizer it may, and that organizer rotates the key away from it.
+     */
+    @Test fun whenTheOrganizerLeavesTheOtherOrganizerRotatesTheControlKey() {
         val net = SimNetwork(610)
         val a = net.node("A"); val b = net.node("B"); val c = net.node("C")
         val g = group(net, a, listOf(b, c))
         val gen = ctrlGen(a, g.id)
-        val ck = a.exec { a.store.loadKey(g.id, g.id.hex, gen) }!!
+        assertThat(runCatching { a.exec { a.repo.leaveGroup(g.id) } }.exceptionOrNull()).isInstanceOf(LastOrganizerException::class.java)
+        a.exec { a.repo.promote(g.id, b.id) }
+        net.advance(120_000)
         a.exec { a.repo.leaveGroup(g.id) }
         assertThat(net.until(300_000) { listOf(b, c).all { n -> n.engine.rts.getValue(g.id).roster.members[a.id]?.state == MemberState.LEFT } }).isTrue()
         net.advance(600_000)
-        for (n in listOf(b, c)) {
-            assertThat(ctrlGen(n, g.id)).isEqualTo(gen)
-            assertThat(n.exec { n.store.loadKey(g.id, g.id.hex, gen) }).isEqualTo(ck)
-        }
+        for (n in listOf(b, c)) assertThat(ctrlGen(n, g.id)).isGreaterThan(gen)
+        assertThat(a.exec { a.store.keyGens(g.id, g.id.hex) }).doesNotContain(ctrlGen(b, g.id))
         assertThat(net.errors).isEmpty()
     }
 

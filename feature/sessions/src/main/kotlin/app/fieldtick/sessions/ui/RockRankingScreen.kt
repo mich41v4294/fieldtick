@@ -22,10 +22,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -40,7 +45,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,10 +69,16 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.sessions.model.Catalogue
+import app.fieldtick.sessions.model.CatalogueControls
+import app.fieldtick.sessions.model.CatalogueItem
 import app.fieldtick.sessions.model.Lists
 import app.fieldtick.sessions.model.RockOrder
 import app.fieldtick.sessions.model.RockRankingUiState
 import app.fieldtick.sessions.model.RockUi
+import app.fieldtick.sessions.model.RocksView
+import app.fieldtick.sessions.model.SpectrumCurve
+import app.fieldtick.sessions.sheet.MineralSheetRequest
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.currentLocale
@@ -86,15 +103,62 @@ interface RockRankingActions {
 
     /** "How to measure a rock" in the empty state. */
     fun onOpenRockHelp() {}
+
+    /** Ranking / Catalogue switch of the Rocks tab. */
+    fun onViewChange(view: RocksView) {}
+
+    /** Sort, group or filter of the catalogue changed. */
+    fun onCatalogueControls(controls: CatalogueControls) {}
+
+    /** The normalised spectrum of [item] for the compare overlay; null when it has none (or no energy scale). */
+    suspend fun spectrumCurve(item: CatalogueItem): SpectrumCurve? = null
+
+    /** Print / share / save the finished mineral sheet. */
+    fun onMakeSheet(request: MineralSheetRequest) {}
 }
 
 /**
  * Rock measurements ranked by device-independent net µSv/h (score), contact dose, × background or
  * date, with score bars (and ±σ whiskers), detector, settled state and significance.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, modifier: Modifier = Modifier) {
+    // Compare is a full-screen mode of the Rocks tab: it replaces the tab until closed (system Back closes it).
+    var compareKeys by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var sheetFor by remember { mutableStateOf<List<CatalogueItem>?>(null) }
+    val byKey = remember(state.catalogue.items) { state.catalogue.items.associateBy { it.key } }
+    val compareItems = remember(compareKeys, byKey) { compareKeys.mapNotNull { byKey[it] } }
+    val comparing = compareItems.size in Catalogue.MIN_COMPARE..Catalogue.MAX_COMPARE
+    LaunchedEffect(comparing, compareKeys, state.catalogue.loading) {
+        if (!comparing && compareKeys.isNotEmpty() && !state.catalogue.loading) compareKeys = emptyList()
+    }
+    if (comparing) {
+        RockCompareScreen(compareItems, state.display, actions, onClose = { compareKeys = emptyList() }, onSheet = { sheetFor = it }, modifier = modifier)
+    } else {
+        RockRankingScaffold(state, actions, modifier, onCompare = { compareKeys = it }, onSheet = { sheetFor = it })
+    }
+    sheetFor?.let { items ->
+        MineralSheetSheet(
+            items, state.display,
+            onRequest = { actions.onMakeSheet(it); sheetFor = null },
+            onDismiss = { sheetFor = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RockRankingScaffold(
+    state: RockRankingUiState,
+    actions: RockRankingActions,
+    modifier: Modifier,
+    onCompare: (List<String>) -> Unit,
+    onSheet: (List<CatalogueItem>) -> Unit,
+) {
+    var selection by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val catalogueView = state.view == RocksView.CATALOGUE
+    // Selection only exists in the catalogue; leaving the view or losing the items drops it.
+    val picked = remember(selection, state.catalogue.items) { selection.orEmpty().mapNotNull { k -> state.catalogue.items.firstOrNull { it.key == k } } }
     val sections = remember(state.rocks, state.order, state.onlySettled, state.onlyStandard) {
         Lists.rockSections(state.rocks, state.order, state.onlySettled, state.onlyStandard)
     }
@@ -108,15 +172,51 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             Column {
-                AdaptiveTopAppBar(
-                    large = true,
-                    title = { Text(stringResource(R.string.st_rocks_title)) },
-                    scrollBehavior = scroll,
-                )
+                if (catalogueView && selection != null) {
+                    AdaptiveTopAppBar(
+                        title = { Text(stringResource(R.string.st_cat_selected, picked.size)) },
+                        navigationIcon = {
+                            IconButton(onClick = { selection = null }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_cat_selection_clear)) }
+                        },
+                        actions = {
+                            androidx.compose.material3.FilledTonalButton(onClick = { onSheet(picked) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                            Spacer(Modifier.size(8.dp))
+                            Button(
+                                onClick = { onCompare(picked.map { it.key }); selection = null },
+                                enabled = picked.size in Catalogue.MIN_COMPARE..Catalogue.MAX_COMPARE,
+                            ) { Text(stringResource(R.string.st_cat_compare), maxLines = 1) }
+                            Spacer(Modifier.size(8.dp))
+                        },
+                        scrollBehavior = scroll,
+                    )
+                } else {
+                    AdaptiveTopAppBar(
+                        large = true,
+                        title = { Text(stringResource(if (catalogueView) R.string.st_cat_title else R.string.st_rocks_title)) },
+                        scrollBehavior = scroll,
+                    )
+                }
                 RecordsTabRow(RecordsTab.ROCKS, actions::onTabSelected)
             }
         },
     ) { padding ->
+        val toggle: @Composable () -> Unit = { RocksViewToggle(state.view, actions::onViewChange) }
+        if (catalogueView) {
+            androidx.activity.compose.BackHandler(enabled = selection != null) { selection = null }
+            RockCatalogueGrid(
+                state = state.catalogue,
+                display = state.display,
+                selection = selection,
+                onSelectionChange = { selection = it },
+                padding = padding,
+                toggle = toggle,
+                onControls = actions::onCatalogueControls,
+                onOpenFind = actions::onOpenFind,
+                onStartRockMeasurement = actions::onStartRockMeasurement,
+                onPrintAll = onSheet,
+            )
+            return@Scaffold
+        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(340.dp),
             modifier = Modifier.fillMaxSize(),
@@ -124,6 +224,7 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "rock-view") { toggle() }
             item(span = { GridItemSpan(maxLineSpan) }, key = "rock-sort") { RockChips(state, actions) }
             when {
                 state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -184,6 +285,21 @@ private fun barValue(r: RockUi, order: RockOrder): Double = when (order) {
     RockOrder.SCORE, RockOrder.NEWEST -> r.netMicroSvH
     RockOrder.CONTACT_DOSE -> r.contactMicroSvH
     RockOrder.RATIO -> r.ratio ?: 0.0
+}
+
+/** Ranking (leaderboard) or Catalogue (photo grid): two views of the same rock measurements. */
+@Composable
+internal fun RocksViewToggle(view: RocksView, onChange: (RocksView) -> Unit, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.st_cat_view_cd)
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().semantics { contentDescription = description }) {
+        RocksView.entries.forEachIndexed { i, v ->
+            SegmentedButton(
+                selected = view == v,
+                onClick = { onChange(v) },
+                shape = SegmentedButtonDefaults.itemShape(i, RocksView.entries.size),
+            ) { Text(stringResource(if (v == RocksView.RANKING) R.string.st_cat_view_ranking else R.string.st_cat_view_catalogue), maxLines = 1) }
+        }
+    }
 }
 
 @Composable

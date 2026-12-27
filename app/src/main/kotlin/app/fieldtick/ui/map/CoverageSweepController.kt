@@ -277,6 +277,16 @@ internal data class CoverageUi(
  * saved-areas list, so a member with no area of their own never found it: now it shows on the idle map whenever a declined
  * proposal can still be accepted (or the list is open), and the Group screen links to it.
  */
+/** The camera for the declined-proposals list: every listed area in view, padded so the cards do not hide them. */
+internal object DeclinedFraming {
+    fun bounds(boxes: List<GeoBounds>): GeoBounds? {
+        val all = boxes.filter { it.isValid }.reduceOrNull { a, b -> a.union(b) } ?: return null
+        val dLat = (all.north - all.south) * 0.15 + 1e-5
+        val dLon = (all.east - all.west) * 0.15 + 1e-5
+        return GeoBounds((all.south - dLat).coerceAtLeast(-90.0), (all.west - dLon).coerceAtLeast(-180.0), (all.north + dLat).coerceAtMost(90.0), (all.east + dLon).coerceAtMost(180.0))
+    }
+}
+
 internal object DeclinedProposalsEntry {
     /** Declined proposals that can still be accepted (not replaced by a newer plan of the outing). */
     fun acceptable(ui: CoverageUi): Int = ui.declined.count { !it.replaced }
@@ -1097,8 +1107,16 @@ internal class CoverageSweepController(
 
     fun toggleDeclined() { ui = ui.copy(declinedOpen = !ui.declinedOpen) }
 
-    /** "Declined sweep proposals" on the Group screen: the map opens with the list expanded. */
-    fun openDeclined() { if (ui.declined.isNotEmpty()) ui = ui.copy(declinedOpen = true) }
+    /**
+     * "Declined sweep proposals" on the Group screen: the map opens with the list expanded and the camera on the proposed areas
+     * (e2e round 2: it stayed wherever it was, once hundreds of km away).
+     */
+    fun openDeclined() {
+        if (ui.declined.isEmpty()) return
+        ui = ui.copy(declinedOpen = true)
+        val open = proposals.declinedList().filter { !it.replaced }.ifEmpty { proposals.declinedList() }
+        DeclinedFraming.bounds(open.map { CoverageRepository.boxOf(it.plan.polygon).let { b -> GeoBounds(b.south, b.west, b.north, b.east) } })?.let { b -> runCatching { flyTo(b) } }
+    }
 
     /** "Accept" in the declined list: the normal accept flow (a running sweep asks before it is replaced). */
     fun acceptDeclined(planId: String) {
@@ -1135,6 +1153,8 @@ internal class CoverageSweepController(
     private fun startAdopt(plan: GroupSweepPlan) {
         scope.launch { runCatching { group.value?.acceptPlan(plan.planId, true) } }
         endProposalPreview()
+        // the accepted sweep's area in view, wherever the map was (also after accepting from the declined list)
+        showBounds(plan.polygon)
         scope.launch { adoptGroupPlan(plan) }
         ui = ui.copy(proposal = null)
     }

@@ -77,18 +77,22 @@ class GroupNotifier(
                 // Right after a process start the engine reports no groups until it has loaded them: nothing is withdrawn then.
                 if (gs.isEmpty()) return@collect
                 val open = HashSet<String>()
-                for (s in gs) {
-                    val o = s.activeOuting ?: continue
+                // the outing this phone takes part in now, in any group: joining another one leaves it (one outing at a time)
+                val current = gs.flatMap { it.runningOutings + listOfNotNull(it.activeOuting) }.firstOrNull { it.participating }
+                // a split group runs two outings at once: each running outing is offered, not only the newest
+                for (s in gs) for (o in (s.runningOutings + listOfNotNull(s.activeOuting)).distinctBy { it.id }) {
                     val me = s.members.firstOrNull { it.id == s.group.me }?.state
                     // my record missing = the roster of a group I left or was removed from could not be read back after a restart
-                    if (o.participating || o.startedBy == s.group.me || s.group.dissolved || s.left || s.leaving || me != MemberState.ACTIVE) continue
+                    if (o.participating || o.startedBy == s.group.me || s.group.dissolved || !s.active || s.left || s.leaving || me != MemberState.ACTIVE) continue
                     open += o.id.hex
                     val offered = offers.getStringSet(KEY_OFFERED, emptySet()).orEmpty()
                     if (o.id.hex in offered) continue
                     offers.edit().putStringSet(KEY_OFFERED, (offered.toList() + o.id.hex).takeLast(MAX_OFFERS).toSet()).apply()
                     val by = s.members.firstOrNull { it.id == o.startedBy }?.name.orEmpty()
+                    val text = if (current != null && current.id != o.id) context.getString(R.string.ft_group_notif_outing_text_switch, o.name, s.group.name, current.name)
+                        else context.getString(R.string.ft_group_notif_outing_text, o.name, s.group.name)
                     post(
-                        offerId(o.id.hex), context.getString(R.string.ft_group_notif_outing_title, by), context.getString(R.string.ft_group_notif_outing_text, o.name, s.group.name),
+                        offerId(o.id.hex), context.getString(R.string.ft_group_notif_outing_title, by), text,
                         join = true, open = GroupIntents.openGroup(context, s.group.id.hex),
                     )
                 }
@@ -104,8 +108,10 @@ class GroupNotifier(
                     val now = s.members.filter { it.state == MemberState.ACTIVE }.map { it.id }.toSet()
                     val before = active.put(s.group.id.hex, now)
                     if (before != null) for (gone in before - now - s.group.me) {
-                        val name = s.members.firstOrNull { it.id == gone }?.name ?: continue
-                        post(LEFT_BASE + (gone.hex.hashCode() and 0xFFFF), context.getString(R.string.ft_group_notif_left, name), s.group.name, join = false)
+                        val m = s.members.firstOrNull { it.id == gone } ?: continue
+                        // a leave is the member's own choice; a removal was the organizer's (e2e round 2: both read "no longer in the group")
+                        val title = if (m.state == MemberState.REVOKED) R.string.ft_group_notif_removed else R.string.ft_group_notif_left
+                        post(LEFT_BASE + (gone.hex.hashCode() and 0xFFFF), context.getString(title, m.name), s.group.name, join = false)
                     }
                 }
             }

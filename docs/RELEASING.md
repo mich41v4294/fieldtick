@@ -148,6 +148,17 @@ The flag composes with `-Pfieldtick.playBuild=true`; all four combinations compi
 and runtime classpath contain nothing Drive-related and that the flag build compiles and passes the Drive tests.
 The release workflow builds the default configuration unless the repository variable `FIELDTICK_DRIVE_SYNC` is `true`.
 
+## Android Auto build flag
+
+The Android Auto car app (Car App Library service, its manifest entries, car notifications, strings and the `androidx.car.app`
+dependency) is controlled by `-Pfieldtick.androidAuto=true|false`. **Default: on for sideload builds, off for Google Play
+builds** (`-Pfieldtick.playBuild=true`) until the app is ready for Play's car app review. `-Pfieldtick.playBuild=true
+-Pfieldtick.androidAuto=true` builds a Play bundle with Android Auto, `-Pfieldtick.androidAuto=false` a sideload build
+without it. The phone's own car mode (`CarModeActivity`) is in every build. Details, the source-set layout and the
+Desktop Head Unit checklist: [ANDROID_AUTO.md](ANDROID_AUTO.md). Before enabling it for Play, do the car app checklist
+below. The licence inventory follows the flag (`exportLicensee` names its configuration `play-auto` / `sideload-noauto`
+when the flag differs from the default).
+
 ## Watch face (Watch Face Format)
 
 The watch faces are Watch Face Format (WFF) packages in the `:wear-watchface` module: resource-only APKs
@@ -225,12 +236,13 @@ grant can be revoked; the watch then degrades to a heads-up and Status offers th
 
 ## Android Auto (car app)
 
-FieldTick ships a templated Android Auto app (`app/.../carapp`, Android for Cars App Library 1.8.0, Apache-2.0), declared in the **IoT** car app category: the connected detector's dose rate and level, Start/Stop survey, Mark spot, last alerts and alarm notifications on the car screen. Design, category decision, risks and the DHU test recipe: [docs/design/CAR_MODE.md](design/CAR_MODE.md), section "Android Auto".
+FieldTick ships a templated Android Auto app (`app/src/auto/.../carapp`, Android for Cars App Library 1.8.0, Apache-2.0), declared in the **IoT** car app category: the connected detector's dose rate and level, Start/Stop survey, Mark spot, last alerts and alarm notifications on the car screen. Design, category decision, risks and the DHU test recipe: [docs/design/CAR_MODE.md](design/CAR_MODE.md), section "Android Auto".
 
 - **Opt-in on Google Play is separate from the app listing.** Play Console > Advanced settings > Form factors > Add form factor > Android Auto; release a build that contains the car app to a testing track first. Every artifact with the car app is reviewed against the car app quality guidelines: not at all on internal testing, non-blocking on closed testing (you get an email, the release still goes out), **blocking on open testing and production**. Use a closed track first and read the review email before promoting. The review can take longer than a phone-only review.
-- **Category risk:** Google has no category for measuring devices; IoT ("view device state, one-touch on/off, notifications") is the honest fit, but every official IoT example is a home device and a reviewer may decline it. If the car form factor is refused, either explain the "connected detector" use in the review notes or ship without Android Auto: remove the `com.google.android.gms.car.application` `<meta-data>` (and, if you like, the `FieldTickCarAppService` entry) from `app/src/main/AndroidManifest.xml`; nothing else depends on it. Never switch the category to Navigation, POI or Weather to get approved.
+- **Category risk:** Google has no category for measuring devices; IoT ("view device state, one-touch on/off, notifications") is the honest fit, but every official IoT example is a home device and a reviewer may decline it. If the car form factor is refused, either explain the "connected detector" use in the review notes or ship without Android Auto: build with `-Pfieldtick.androidAuto=false` (the default of Play builds), which leaves out the service, the manifest entries and the library. Never switch the category to Navigation, POI or Weather to get approved.
 - **Quality rules to re-check before each release** (DHU, with `restrict all`): at most five templates per task (we use two), no animation or scrolling text, buttons answer within 2 s, the car app opens within 10 s, readable in day and night, notifications only for things the driver needs (the notification rate limit is `CarAlertGate`), and nothing on the car screen that needs the phone screen except the "use the phone" message that tells the driver to look at the phone only when it is safe.
 - **Release vs. debug host check:** `FieldTickCarAppService` accepts only Google's Android Auto hosts in release builds; debug builds accept any host so the Desktop Head Unit works. Test the release build on a real head unit or Android Auto on a phone before publishing.
+- **Play builds** do not contain Android Auto by default (`-Pfieldtick.androidAuto` defaults to off with `-Pfieldtick.playBuild=true`); pass `-Pfieldtick.androidAuto=true` for the car app review track.
 - **Sideload builds:** the same APK works with Android Auto when the user enables "Unknown sources" in Android Auto's developer settings. The library is plain AndroidX (no Play services), so the sideload configuration is unaffected.
 - **Notifications:** alarm notifications are extended with `CarAppExtender` and posted through `CarNotificationManager` (`AndroidAlarmNotifier`). Pop-ups only for warning and worse, at most 10 an hour (`CarAlertGate`); a tap in the car opens the car app home screen (content intent -> `CarNotificationReceiver` -> `CarContext.startCarApp`), never the phone UI.
 

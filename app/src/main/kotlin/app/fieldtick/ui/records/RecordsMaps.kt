@@ -55,12 +55,15 @@ import app.fieldtick.ui.map.rememberGroupPlugin
 import app.fieldtick.map.HeatCell
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapFind
+import app.fieldtick.map.MapPosition
 import app.fieldtick.map.MapTrackPoint
 import app.fieldtick.map.ui.SurveyMap
 import app.fieldtick.map.ui.rememberSurveyMapController
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.MapStyle
 import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.sessions.playback.LocalSessionPlayback
+import app.fieldtick.sessions.playback.PlaybackMapBar
 import app.fieldtick.sessions.ui.LocalSessionChartSelection
 import app.fieldtick.sessions.ui.LocalSessionChartSelectionSink
 import app.fieldtick.sessions.ui.SessionChartSelection
@@ -97,7 +100,10 @@ internal fun RecordsMapPreview(
     /** Other members' tracks of the group outing, drawn in their colours with their initial at the end. */
     friendTracks: List<GroupMapMember> = emptyList(),
 ) {
-    val selection = if (interactive) LocalSessionChartSelection.current else null
+    // The timeline playback feeds the map ~5 times a second while playing; without one the chart's selection is used.
+    val playback = LocalSessionPlayback.current?.takeIf { it.data.isUsable }
+    val chartSelection = LocalSessionChartSelection.current
+    val selection = if (interactive) (if (playback != null) playback.mapSelection else chartSelection) else null
     val selectedPoint = selection?.let { nearestTrackPoint(track, it.timeMs) }
     RecordsMapPreviewContent(
         style = style,
@@ -146,6 +152,9 @@ private fun RecordsMapPreviewContent(
     var fullscreenOpen by remember { mutableStateOf(false) }
     var trackPoint by remember { mutableStateOf<MapTrackPoint?>(null) }
     val chartSelectionSink = LocalSessionChartSelectionSink.current
+    val playback = LocalSessionPlayback.current?.takeIf { it.data.isUsable }
+    // Full-screen map of a session with a timeline: the camera follows the marker until the user pans; the locate button follows again.
+    val followMarker = playback != null && !allowFullscreen && selectedPoint != null
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     val mapDescription = if (selection != null && selectedPoint != null) {
@@ -192,10 +201,11 @@ private fun RecordsMapPreviewContent(
                 heatCells = heat,
                 finds = renderedFinds,
                 selectedFindId = selectedFind?.id,
-                position = null,
+                position = if (followMarker) selectedPoint?.let { MapPosition(it.lat, it.lon, accuracyM = 0f) } else null,
                 modifier = Modifier.matchParentSize(),
                 colorScale = colorScale,
-                followPosition = false,
+                followPosition = followMarker && playback?.followMap == true,
+                onFollowPositionChange = { playback?.followMap = it },
                 showControls = interactive && !allowFullscreen,
                 gesturesEnabled = !inlinePreview,
                 onTrackClick = if (interactive && !allowFullscreen) onTrackPointClick else null,
@@ -226,7 +236,7 @@ private fun RecordsMapPreviewContent(
         // keep the track ends and find markers clear of them (a marker's pin extends above its point).
         val side = with(density) { 48.dp.roundToPx() }
         val top = with(density) { (if (allowFullscreen) 56.dp else 88.dp).roundToPx() }
-        val bottom = with(density) { (if (allowFullscreen) 72.dp else 128.dp).roundToPx() }
+        val bottom = with(density) { (if (allowFullscreen) 72.dp else if (playback != null) 200.dp else 128.dp).roundToPx() }
         LaunchedEffect(bounds, side, top, bottom) {
             // The MapLibre map attaches asynchronously; retry until the camera can be moved.
             repeat(40) {
@@ -236,6 +246,8 @@ private fun RecordsMapPreviewContent(
         }
         // A chart scrub brings the corresponding sample into view, including in the fullscreen map.
         LaunchedEffect(selectedPoint, controller.isReady) {
+            // Full screen with a timeline: the follow mode above moves the camera (and respects a pan).
+            if (!allowFullscreen && playback != null) return@LaunchedEffect
             val p = selectedPoint ?: return@LaunchedEffect
             repeat(40) {
                 if (controller.flyTo(LatLon(p.lat, p.lon), maxOf(controller.zoom, 16.0))) return@LaunchedEffect
@@ -283,8 +295,18 @@ private fun RecordsMapPreviewContent(
                         contentDescription = stringResource(R.string.rec_map_close_fullscreen),
                     )
                 }
-                // A tapped track sample: time, dose rate and position in a bottom sheet.
-                trackPoint?.let { p -> TrackPointSheet(point = p, doseUnit = doseUnit, onDismiss = { trackPoint = null }) }
+                // With a timeline the transport bar shows the tapped sample's reading and keeps the map free;
+                // otherwise a tapped track sample's time, dose rate and position come in a bottom sheet.
+                val bar = LocalSessionPlayback.current?.takeIf { it.data.isUsable }
+                if (bar != null) {
+                    PlaybackMapBar(
+                        bar, doseUnit,
+                        // Above the attribution band (40 dp) and left of the map's zoom / locate controls.
+                        Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, end = 84.dp, bottom = 48.dp),
+                    )
+                } else {
+                    trackPoint?.let { p -> TrackPointSheet(point = p, doseUnit = doseUnit, onDismiss = { trackPoint = null }) }
+                }
             }
         }
     }
@@ -333,11 +355,19 @@ private fun TrackPointRow(label: String, value: String) {
 }
 
 /** Nearest GPS sample to a chart timestamp; samples without a wall time are not eligible. */
-internal fun nearestTrackPoint(track: List<MapTrackPoint>, timeMs: Long): MapTrackPoint? =
-    track.filter { it.wallMs != null }.minByOrNull { p ->
-        val delta = p.wallMs!! - timeMs
-        if (delta == Long.MIN_VALUE) Long.MAX_VALUE else abs(delta)
+internal fun nearestTrackPoint(track: List<MapTrackPoint>, timeMs: Long): MapTrackPoint? {
+    // A plain loop: this runs on every cursor move of the timeline, so it must not allocate.
+    var best: MapTrackPoint? = null
+    var bestDelta = Long.MAX_VALUE
+    for (i in track.indices) {
+        val p = track[i]
+        val w = p.wallMs ?: continue
+        val delta = w - timeMs
+        val d = if (delta == Long.MIN_VALUE) Long.MAX_VALUE else abs(delta)
+        if (d < bestDelta) { bestDelta = d; best = p }
     }
+    return best
+}
 
 internal fun boundsOf(track: List<MapTrackPoint>, finds: List<MapFind>, friendTracks: List<GroupMapMember> = emptyList()): GeoBounds? {
     val pts = track.asSequence().map { LatLon(it.lat, it.lon) } + finds.asSequence().map { LatLon(it.lat, it.lon) } +

@@ -70,6 +70,10 @@ class JoinProtocolTest {
         val w = inv.approve(welcome)
         val got = j.onFrame(w.type, w.body) as JoinerStep.Welcomed
         assertThat(got.welcome.groupName).isEqualTo("G"); assertThat(got.welcome.controlKey).isEqualTo(ByteArray(32) { 5 })
+        // group-orgs: the invitation is consumed only by the joiner's acknowledgement of the Welcome
+        assertThat(inv.consumed).isFalse()
+        val ack = j.ack()!!
+        assertThat(inv.onFrame(ack.type, ack.body).acked).isTrue()
         assertThat(inv.consumed).isTrue()
         // consumed: a second joiner is refused
         val j2 = JoinJoiner(mitmCrypto, payload(), "Eve", 1)

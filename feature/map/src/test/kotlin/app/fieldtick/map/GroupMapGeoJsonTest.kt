@@ -70,6 +70,17 @@ class GroupMapGeoJsonTest {
         assertThat(GroupMapGeoJson.parseAlarmKey(GroupMapGeoJson.alarmKey(0xFF009E73.toInt()))).isEqualTo(0xFF009E73.toInt())
     }
 
+    @Test fun `a member on another outing of a split group gets its own marker image`() {
+        val k = GroupMapGeoJson.markerKey(0xFF56B4E9.toInt(), "J", MemberFreshness.LIVE, otherOuting = true)
+        val spec = GroupMapGeoJson.parseMarkerKey(k)!!
+        assertThat(spec.otherOuting).isTrue()
+        assertThat(GroupMapGeoJson.parseMarkerKey(GroupMapGeoJson.markerKey(0xFF56B4E9.toInt(), "J", MemberFreshness.LIVE))!!.otherOuting).isFalse()
+        assertThat(GroupMapGeoJson.parseMarkerKey(k.dropLast(1) + "x")).isNull()
+        val s = GroupMapState(listOf(member("a", "Petr", 1_000), member("b", "Jana", 1_000).copy(outingName = "South")), nowMs = now)
+        val keys = GroupMapGeoJson.members(s).second
+        assertThat(keys.count { GroupMapGeoJson.parseMarkerKey(it)!!.otherOuting }).isEqualTo(1)
+    }
+
     @Test fun `invalid coordinates and missing heading are handled`() {
         val s = GroupMapState(listOf(member("a", "Petr", 1_000, lat = 999.0), member("b", "Jana", 1_000, head = null), member("c", "Alex", 1_000, head = 90f)), nowMs = now)
         val json = GroupMapGeoJson.members(s).first

@@ -229,7 +229,7 @@ internal fun RecordsEffects(
                 is RecordsEffect.PrintFile -> {
                     val ok = runCatching {
                         val pm = context.getSystemService(android.print.PrintManager::class.java) ?: error("no print service")
-                        val job = resources.getString(R.string.lbl_print_job)
+                        val job = e.jobName ?: resources.getString(R.string.lbl_print_job)
                         pm.print(job, app.fieldtick.qr.label.LabelOutput.printAdapter(e.file, job, e.pages), app.fieldtick.qr.label.LabelOutput.printAttributes(e.format))
                     }.onFailure { if (it is CancellationException) throw it; Log.w("Records", "print failed", it) }.isSuccess
                     if (!ok) toast(R.string.rec_error_no_app)

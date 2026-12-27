@@ -26,6 +26,10 @@ class PrefsProposalMemoryTest {
     private val file = File(ctx.noBackupFilesDir, "declined-test-${System.nanoTime()}.bin")
     private val now = System.currentTimeMillis()
     private val direct = Executor { it.run() }
+    // Own preferences file: the app's start-up check (GroupRuntime, started by every FieldTickApp in this JVM, also by earlier
+    // test classes) deletes "sweep_proposals" when no group exists, which raced this test when it ran after the map render tests.
+    private val prefsName = "sweep_proposals_test_${System.nanoTime()}"
+    private fun memory() = PrefsProposalMemory(ctx, file, direct, prefsName)
 
     private fun plan(id: String) = GroupSweepPlan(
         id, GeoPolygon(listOf(GeoPoint(50.0, 14.0), GeoPoint(50.001, 14.0), GeoPoint(50.001, 14.001))), 5, 45, 8, "n=Halda", "b".repeat(32),
@@ -33,16 +37,16 @@ class PrefsProposalMemoryTest {
 
     @After fun tearDown() {
         file.delete()
-        ctx.getSharedPreferences("sweep_proposals", Context.MODE_PRIVATE).edit().clear().commit()
+        ctx.deleteSharedPreferences(prefsName)
     }
 
     @Test fun declinedDetailsSurviveANewInstanceAndCanBeAccepted() {
-        val first = SweepProposalTracker(PrefsProposalMemory(ctx, file, direct)) { now }
+        val first = SweepProposalTracker(memory()) { now }
         first.onPlan(plan("p1"), "a".repeat(32), null)
         first.decline()
         assertThat(file.isFile).isTrue()
 
-        val after = SweepProposalTracker(PrefsProposalMemory(ctx, file, direct)) { now + 60_000 }
+        val after = SweepProposalTracker(memory()) { now + 60_000 }
         assertThat(after.declinedList().single().plan).isEqualTo(plan("p1"))
         assertThat(after.declinedList().single().declinedAtMs).isEqualTo(now)
         after.onPlan(plan("p1"), "a".repeat(32), null)
@@ -51,7 +55,7 @@ class PrefsProposalMemoryTest {
     }
 
     @Test fun wipingAfterAGroupIsGoneDeletesTheFileAndTellsRunningTrackers() = kotlinx.coroutines.runBlocking {
-        val memory = PrefsProposalMemory(ctx, file, direct)
+        val memory = memory()
         memory.saveDeclinedDetails(listOf(DeclinedRecord(plan("p3"), now)))
         assertThat(file.isFile).isTrue()
         val heard = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { memory.wiped.first() }
@@ -60,13 +64,13 @@ class PrefsProposalMemoryTest {
         val deadline = System.currentTimeMillis() + 5_000
         while (file.exists() && System.currentTimeMillis() < deadline) Thread.sleep(10)
         assertThat(file.exists()).isFalse()
-        assertThat(PrefsProposalMemory(ctx, file, direct).loadDeclinedDetails()).isEmpty()
+        assertThat(memory().loadDeclinedDetails()).isEmpty()
     }
 
     @Test fun aDamagedFileIsIgnored() {
         file.writeBytes(byteArrayOf(1, 2, 3))
-        assertThat(PrefsProposalMemory(ctx, file, direct).loadDeclinedDetails()).isEmpty()
-        PrefsProposalMemory(ctx, file, direct).saveDeclinedDetails(listOf(DeclinedRecord(plan("p2"), now)))
-        assertThat(PrefsProposalMemory(ctx, file, direct).loadDeclinedDetails().single().plan.planId).isEqualTo("p2")
+        assertThat(memory().loadDeclinedDetails()).isEmpty()
+        memory().saveDeclinedDetails(listOf(DeclinedRecord(plan("p2"), now)))
+        assertThat(memory().loadDeclinedDetails().single().plan.planId).isEqualTo("p2")
     }
 }

@@ -254,11 +254,13 @@ class RoomGroupStore(
 
     /**
      * Keeps the first conflicting envelope per (stream, seq) as evidence (section 7): a member who signs ever new variants of one
-     * seq must not grow this table (each up to 32 kB) without limit.
+     * seq must not grow this table (each up to 32 kB) without limit. Nor one who equivocates on every seq: at most
+     * [MAX_EVIDENCE_PER_STREAM] rows per stream are kept, the earliest ones (one is proof enough; the engine marks the member an
+     * equivocator in memory whatever is stored, and never reads the rows back).
      */
     override suspend fun recordEquivocation(e: Envelope) {
         db.withTransaction {
-            if (dao.hasEquivocation(e.scope, e.writer.hex, e.seq) == 0) {
+            if (dao.hasEquivocation(e.scope, e.writer.hex, e.seq) == 0 && dao.equivocationCount(e.scope, e.writer.hex) < MAX_EVIDENCE_PER_STREAM) {
                 dao.putEquivocation(GroupEquivocationRow(e.group.hex, e.scope, e.writer.hex, e.seq, e.hash, e.gen, e.type, e.hlcMs, e.kind, e.bytes))
             }
         }
@@ -491,6 +493,8 @@ class RoomGroupStore(
     private companion object {
         /** 32 kB envelopes: 32 per page is about 1 MiB, well below the 2 MiB cursor window. */
         const val PAGE = 32
+        /** Equivocation evidence rows kept per stream (each up to 32 kB). */
+        const val MAX_EVIDENCE_PER_STREAM = 8
         const val BLOB_PARTIAL = 0
         const val BLOB_COMPLETE = 1
         const val BLOB_EVICTED = 2

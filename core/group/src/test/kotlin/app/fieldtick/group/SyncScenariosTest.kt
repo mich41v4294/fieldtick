@@ -120,8 +120,9 @@ class SyncScenariosTest {
         assertThat(b.exec { b.store.finds(o.id) }.map { it.name }).containsExactly("secret")
         assertThat(b.members(g.id).first { it.id == d.id }.state).isEqualTo(MemberState.REVOKED)
         val gens = org.exec { org.store.keyGens(g.id, g.id.hex) }
-        assertThat(gens).containsExactly(0, 1)
-        assertThat(b.exec { b.store.keyGens(g.id, g.id.hex) }).containsExactly(0, 1)
+        // group-orgs: generations are `epoch << 16 | tag` (16.3): one rotation = epoch 1
+        assertThat(gens.map { it ushr 16 }).containsExactly(0, 1)
+        assertThat(b.exec { b.store.keyGens(g.id, g.id.hex) }.map { it ushr 16 }).containsExactly(0, 1)
         assertThat(d.exec { d.store.keyGens(g.id, g.id.hex) }).containsExactly(0)
         // writing after being removed is rejected everywhere
         d.walk(Scenario.straight(net, 50.5, 14.0, 5), 10_000)

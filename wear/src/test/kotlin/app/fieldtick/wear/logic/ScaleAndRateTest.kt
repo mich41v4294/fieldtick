@@ -100,7 +100,7 @@ class AlarmPolicyTest {
     }
 
     @Test fun patternDuration() {
-        assertThat(AlarmPolicy.patternDurationMs(HapticPatterns.forLevel(AlarmLevel.WARNING))).isEqualTo(1_600L)
+        assertThat(AlarmPolicy.patternDurationMs(HapticPatterns.forLevel(AlarmLevel.WARNING))).isEqualTo(950L)
         assertThat(AlarmPolicy.patternDurationMs(longArrayOf())).isEqualTo(0L)
     }
 

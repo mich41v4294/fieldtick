@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import app.fieldtick.notify.AlarmVibration
 
 /**
  * Foreground service that owns a survey: keeps the process (and the CPU, via a partial wake lock) alive
@@ -68,7 +69,10 @@ class RadiacodeService : LifecycleService() {
                 stopSurvey()
                 return START_NOT_STICKY
             }
-            ACTION_ACK -> engine.acknowledgeAlarms()
+            ACTION_ACK -> {
+                AlarmVibration.cancel(this) // the high-alarm pattern plays a few times: stop it on Acknowledge
+                engine.acknowledgeAlarms()
+            }
             ACTION_TOGGLE_MUTE -> engine.toggleMute()
             ACTION_MARK_FIND -> lifecycleScope.launch {
                 runCatching { app.graph.commands.markFind() }

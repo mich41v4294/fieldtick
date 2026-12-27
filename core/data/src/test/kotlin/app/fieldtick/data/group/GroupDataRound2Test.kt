@@ -344,4 +344,20 @@ class GroupDataRound2Test {
         println("r2 timing: 4 000 find upserts over 40 000 stored finds $ms ms")
         assertWithMessage("4 000 find upserts over 40 000 stored finds took $ms ms").that(ms).isLessThan(5_000L)
     }
+
+    /** A member who equivocates on every seq keeps at most a few evidence rows per stream, the earliest ones (data report #13). */
+    @Test fun equivocationEvidenceIsCappedPerStream() = runBlocking<Unit> {
+        val s = store(graph())
+        val other = MemberId("cccccccccccccccccccccccccccccccc")
+        for (seq in 1L..200L) for (fill in 1..3) s.recordEquivocation(Envelope(g, o.hex, 0, friend, seq, EventType.FIX, seq, ByteArray(32_000) { fill.toByte() }))
+        s.recordEquivocation(Envelope(g, o.hex, 0, other, 5, EventType.FIX, 5, ByteArray(40) { 9 }))
+        s.recordEquivocation(Envelope(g, g.hex, 0, friend, 1, EventType.FIX, 1, ByteArray(40) { 9 }))
+        val kept = s.equivocations(g)
+        val friendsOuting = kept.filter { it.writer == friend && it.scope == o.hex }
+        assertThat(friendsOuting.map { it.seq }).containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).inOrder()
+        assertThat(friendsOuting.all { it.bytes[0] == 1.toByte() }).isTrue()
+        // other streams have their own allowance
+        assertThat(kept.count { it.writer == other }).isEqualTo(1)
+        assertThat(kept.count { it.writer == friend && it.scope == g.hex }).isEqualTo(1)
+    }
 }

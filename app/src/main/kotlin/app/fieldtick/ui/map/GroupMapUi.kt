@@ -82,7 +82,8 @@ internal fun GroupCallout(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp) {
+    // In the map's bottom stack, aligned with the find callout and the navigate card (8 dp in from the stack's edge).
+    Surface(modifier.fillMaxWidth().padding(horizontal = 8.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp) {
         Column(Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // The selected member, find or alarm can disappear (left, deleted, made Private): close the callout then, as an effect
             // (never by changing state while composing).
@@ -123,6 +124,10 @@ private fun MemberBody(m: GroupMapMember, s: GroupMapState, me: LatLon?, a: Grou
         m.batteryPct?.let { stringResource(G.string.ft_grp_battery, it) },
     )
     Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+    // A split group: this friend is on the group's other running outing (their marker is square).
+    m.outingName?.let {
+        Text(stringResource(app.fieldtick.R.string.ft_grpmap_on_outing, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { a.onNavigate(GroupNavTarget.Member(m.id)) }, modifier = Modifier.weight(1f)) { Text(stringResource(G.string.ft_grp_callout_navigate)) }
         ShareLocationButton(m.lat, m.lon, m.name, Modifier.weight(1f))
@@ -164,4 +169,20 @@ private fun AlarmBody(al: GroupMapAlarm, me: LatLon?, a: GroupMapActions) {
     Text(stringResource(G.string.ft_grp_callout_alarm_title, al.memberName), style = MaterialTheme.typography.titleMedium)
     Text(listOfNotNull(al.label, distanceText(me, al.lat, al.lon)).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
     Button(onClick = { a.onNavigate(GroupNavTarget.Member(al.memberId)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(G.string.ft_grp_callout_navigate)) }
+}
+
+/** Where the camera goes when the map is opened for one member (Group screen, the strip, a chip): pure, so it is unit-tested. */
+internal object GroupMapFraming {
+    /** Me and the member both in view when we are within this distance of each other; else the member alone. */
+    const val TOGETHER_MAX_M = 5_000.0
+    /** Room around a member shown alone (about a street block each way). */
+    const val ALONE_MARGIN_M = 150.0
+    /** How long the map waits for the position of a member it was opened for before it says it has none. */
+    const val WAIT_MS = 5_000L
+
+    fun memberBounds(member: LatLon, me: LatLon?): app.fieldtick.map.GeoBounds {
+        val both = me?.takeIf { it.isValid }?.let { app.fieldtick.map.GeoBounds.of(listOf(it, member)) }
+        return if (both != null && both.widthMeters < TOGETHER_MAX_M && both.heightMeters < TOGETHER_MAX_M) both.expandedBy(40.0)
+        else app.fieldtick.map.GeoBounds(member.lat, member.lon, member.lat, member.lon).expandedBy(ALONE_MARGIN_M)
+    }
 }

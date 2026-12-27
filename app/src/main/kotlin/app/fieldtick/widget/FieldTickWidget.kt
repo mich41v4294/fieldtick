@@ -146,9 +146,14 @@ private fun CompactBody(p: WidgetPresentation, t: WidgetTexts) {
             Spacer(GlanceModifier.width(6.dp))
         }
         if (p.value != null) {
-            // Two cells (about 94 dp inside) have no room for the unit beside the value: it is in the spoken summary.
-            ValueText(p, if (narrow) 22.sp else 26.sp)
-            if (!narrow) {
+            if (narrow) {
+                // Two cells (about 94 dp inside) have no room for the unit beside the value: it sits under it, smaller. The unit is always shown.
+                Column {
+                    ValueText(p, 18.sp)
+                    Text(p.unit.orEmpty(), style = secondary(9.sp), maxLines = 1)
+                }
+            } else {
+                ValueText(p, 26.sp)
                 Spacer(GlanceModifier.width(4.dp))
                 Text(p.unit.orEmpty(), style = secondary(12.sp), maxLines = 1)
             }

@@ -95,7 +95,7 @@ class CoreGroupUiRepositoryTest {
             me to Presence(me, 1, 0, 50.0, 14.0, 5f, null, null, 0.1, 80, 10_000),
             petr to Presence(petr, 1, 0, 50.0, 14.001, 5f, null, 90f, 0.3, 61, 9_000, linkedDetector = true),
         )
-        return Fake(listOf(GroupSummary(group, members, outing)), members, sync, presence, outing)
+        return Fake(listOf(GroupSummary(group, members, outing, active = true)), members, sync, presence, outing)
     }
 
     private fun repo(f: Fake, scope: TestScope) = CoreGroupUiRepository(f, scope.backgroundScope, flowOf(emptyList()), nowMs = { 20_000 })
@@ -222,12 +222,12 @@ class CoreGroupUiRepositoryTest {
     @Test fun `friends linked outside an outing count as reachable`() = runTest {
         // e2e #10: the Group screen's control sync links phones without an outing; per-member status exists only in an outing
         val sync = SyncStatus(links = listOf(LinkInfo(app.fieldtick.group.LinkId("l1"), app.fieldtick.group.TransportId.LAN, petr, gid, "LIVE")))
-        val f = Fake(listOf(GroupSummary(group, members, null)), members, sync, emptyMap(), null)
+        val f = Fake(listOf(GroupSummary(group, members, null, active = true)), members, sync, emptyMap(), null)
         val r = repo(f, this)
         assertThat(r.group(gid.hex).first()!!.sync.reachableMembers).isEqualTo(1)
         assertThat(r.groups.first().single().reachableMembers).isEqualTo(1)
         val handshake = SyncStatus(links = listOf(LinkInfo(app.fieldtick.group.LinkId("l1"), app.fieldtick.group.TransportId.LAN, petr, gid, "AUTH")))
-        assertThat(repo(Fake(listOf(GroupSummary(group, members, null)), members, handshake, emptyMap(), null), this).group(gid.hex).first()!!.sync.reachableMembers).isEqualTo(0)
+        assertThat(repo(Fake(listOf(GroupSummary(group, members, null, active = true)), members, handshake, emptyMap(), null), this).group(gid.hex).first()!!.sync.reachableMembers).isEqualTo(0)
     }
 
     @Test fun `an approved joiner keeps the name of the request when the roster has not caught up`() = runTest {

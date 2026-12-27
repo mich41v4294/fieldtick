@@ -45,10 +45,10 @@
     <string name="ft_grp_lb_unranked_no_track">Bez trasy</string>
     <string name="ft_grp_lb_unranked_not_public">Nálezy nejsou sdílitelné</string>
     <plurals name="ft_grp_lb_left_out">
-        <item quantity="one">%1$d nález je vynechán z žebříčků nálezů (není označen jako sdílitelný); počítá se ale mezi nálezy.</item>
-        <item quantity="few">%1$d nálezy jsou vynechány z žebříčků nálezů (nejsou označeny jako sdílitelné); počítají se ale mezi nálezy.</item>
-        <item quantity="many">%1$d nálezu je vynecháno z žebříčků nálezů (nejsou označeny jako sdílitelné); počítají se ale mezi nálezy.</item>
-        <item quantity="other">%1$d nálezů je vynecháno z žebříčků nálezů (nejsou označeny jako sdílitelné); počítají se ale mezi nálezy.</item>
+        <item quantity="one">%1$d nález je vynechán z žebříčků nálezů (není označen jako sdílitelný nebo přítel nepovoluje veřejné sdílení); počítá se ale mezi nálezy.</item>
+        <item quantity="few">%1$d nálezy jsou vynechány z žebříčků nálezů (nejsou označeny jako sdílitelné nebo přítel nepovoluje veřejné sdílení); počítají se ale mezi nálezy.</item>
+        <item quantity="many">%1$d nálezu je vynecháno z žebříčků nálezů (nejsou označeny jako sdílitelné nebo přítel nepovoluje veřejné sdílení); počítají se ale mezi nálezy.</item>
+        <item quantity="other">%1$d nálezů je vynecháno z žebříčků nálezů (nejsou označeny jako sdílitelné nebo přítel nepovoluje veřejné sdílení); počítají se ale mezi nálezy.</item>
     </plurals>
     <string name="ft_grp_lb_rank_desc">%1$s, %2$d. místo, %3$s</string>
     <string name="ft_grp_lb_unranked_desc">%1$s, bez pořadí, %2$s</string>
@@ -74,7 +74,7 @@
     <string name="ft_grp_lb_export">Exportovat</string>
     <string name="ft_grp_lb_export_csv">Sdílet jako CSV</string>
     <string name="ft_grp_lb_export_image">Sdílet jako obrázek</string>
-    <string name="ft_grp_lb_export_note">Export obsahuje jen nálezy sdílené se skupinou, nikdy soukromé nálezy.</string>
+    <string name="ft_grp_lb_export_note">Export uvádí nález přítele jen tehdy, když je označen jako sdílitelný a\u00A0přítel nyní povoluje veřejné sdílení; ostatní nálezy se jen započítají. Vaše soukromé nálezy export nikdy neobsahuje.</string>
     <string name="ft_grp_lb_export_failed">Žebříček se nepodařilo exportovat</string>
     <string name="ft_grp_lb_open_find">Otevřít nález</string>
     <string name="ft_grp_lb_card_footer">FieldTick · není certifikovaný dozimetr</string>

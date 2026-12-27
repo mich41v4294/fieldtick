@@ -54,7 +54,8 @@ import app.fieldtick.printing.BrotherPrintController
 import app.fieldtick.printing.BrotherPrinterStore
 import app.fieldtick.prefs.UiPrefsStore
 import app.fieldtick.car.AppCarEnginePort
-import app.fieldtick.carapp.CarAlertSink
+import app.fieldtick.carapp.androidAutoAlertSink
+import app.fieldtick.carapp.androidAutoConnection
 import app.fieldtick.car.CarSessionHub
 import app.fieldtick.car.CarSuggestionMonitor
 import app.fieldtick.car.CarSurveyController
@@ -246,10 +247,13 @@ open class AppGraph(private val app: FieldTickApp) {
     private suspend fun groupOutingWindow(): GroupFindSync.OutingWindow? {
         val core = groupCore ?: return null
         val o = core.activeOuting.value?.takeIf { it.participating } ?: return null
-        val me = core.groups.value.firstOrNull { it.group.id == o.group }?.group?.me
+        val g = core.groups.value.firstOrNull { it.group.id == o.group }
+        val me = g?.group?.me
         val snap = kotlinx.coroutines.withTimeoutOrNull(3_000) { core.outing(o.id).first() }
         val mine = snap?.finds.orEmpty().filter { it.member == me && !it.deleted }.map { it.findUuid }.toSet()
-        return GroupFindSync.OutingWindow(o.startMs, mine)
+        // the start is on the starter's clock: the core's 2-minute slack expects the starter's measured offset to be taken off
+        val ahead = if (o.startedBy == me) 0L else g?.members?.firstOrNull { it.id == o.startedBy }?.clockOffsetMs ?: 0L
+        return GroupFindSync.OutingWindow(o.startMs, mine, ahead)
     }
 
     open val groupShare: GroupShareSource by lazy { CoreGroupShareSource(core = { groupCore }) }
@@ -436,7 +440,7 @@ open class AppGraph(private val app: FieldTickApp) {
             parentScope = appScope,
             texts = engineTexts,
             spectrumCalibration = calibrationStore,
-            integrations = CompositeIntegrationSink(listOf(integrations, CarAlertSink(), GroupFeedSink({ groupCore as? app.fieldtick.group.GroupFeed }, { data }, appScope, groupPhotoSender))),
+            integrations = CompositeIntegrationSink(listOfNotNull(integrations, androidAutoAlertSink(), GroupFeedSink({ groupCore as? app.fieldtick.group.GroupFeed }, { data }, appScope, groupPhotoSender))),
         )
     }
 
@@ -485,7 +489,7 @@ open class AppGraph(private val app: FieldTickApp) {
     val carSuggestion: CarSuggestionMonitor by lazy {
         CarSuggestionMonitor(
             state = engine.state, uiPrefs = uiPrefs, scope = appScope,
-            carConnection = CarSuggestionMonitor.carConnection(app),
+            carConnection = androidAutoConnection(app),
             uiModeCar = { CarSuggestionMonitor.inCarUiMode(app) },
         )
     }

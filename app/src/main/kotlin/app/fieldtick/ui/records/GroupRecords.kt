@@ -77,7 +77,8 @@ object GroupRecordsMapper {
     fun chips(groups: List<GroupSummary>): Map<String, GroupChipUi> = buildMap {
         for (g in groups) {
             val people = g.members.count { it.state != MemberState.REVOKED }.coerceAtLeast(1)
-            for (o in g.pastOutings + listOfNotNull(g.activeOuting)) put(o.id.hex, GroupChipUi(o.name, people))
+            // every running outing too: a split group runs two at once, and activeOuting is only the one this phone is on now
+            for (o in g.pastOutings + g.runningOutings + listOfNotNull(g.activeOuting)) put(o.id.hex, GroupChipUi(o.name, people))
         }
     }
 
@@ -97,6 +98,8 @@ object GroupRecordsMapper {
         val groupName = groups.firstOrNull { it.group.id == snap.outing.group }?.group?.name.orEmpty()
         val withData = (snap.tracks.keys + snap.finds.filter { !it.deleted }.map { it.member }).toSet()
         val byId = snap.members.associateBy { it.id }
+        // the same colour per member as on the group screens and the map (never two members in one colour)
+        val colours = app.fieldtick.ui.group.memberColours(snap.members)
         // The sync status is about the outing this phone takes part in now (or the group the Group screen syncs), never about an
         // ended one; and a friend is known to be incomplete only while linked (a peer that is out of range reports nothing).
         val live = snap.outing.state == app.fieldtick.group.OutingState.ACTIVE && snap.outing.participating
@@ -106,7 +109,7 @@ object GroupRecordsMapper {
                 val pts = snap.tracks[m.id].orEmpty()
                 val sync = snap.sync.members.firstOrNull { it.member == m.id }?.takeIf { live && it.linked }
                 GroupMemberRecordUi(
-                    key = m.id.hex, name = ExportAttribution.label(m.name), colourArgb = m.colourArgb, isMe = m.id == me,
+                    key = m.id.hex, name = ExportAttribution.label(m.name), colourArgb = colours[m.id] ?: m.colourArgb, isMe = m.id == me,
                     distanceM = distance(pts),
                     maxDoseRateMicroSvH = pts.mapNotNull { it.doseNSvH }.maxOrNull()?.let { it / 1000.0 },
                     durationMs = if (pts.size < 2) 0 else (pts.maxOf { it.tMs } - pts.minOf { it.tMs }).coerceAtLeast(0),
@@ -119,7 +122,7 @@ object GroupRecordsMapper {
         val finds = snap.finds.filter { !it.deleted }.sortedBy { it.tMs }.mapNotNull { f ->
             val m = byId[f.member] ?: return@mapNotNull null
             GroupFindRecordUi(
-                uuid = f.findUuid, memberName = ExportAttribution.label(m.name), colourArgb = m.colourArgb, isMe = f.member == me,
+                uuid = f.findUuid, memberName = ExportAttribution.label(m.name), colourArgb = colours[m.id] ?: m.colourArgb, isMe = f.member == me,
                 name = f.name, doseRateMicroSvH = f.peakDoseNSvH / 1000.0, timeMs = f.tMs, lat = f.lat, lon = f.lon, kept = f.savedFindId != null,
             )
         }

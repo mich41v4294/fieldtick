@@ -428,13 +428,57 @@ data class AlarmMessage(val level: AlarmLevel, val text: String, val surveyEpoch
     }
 }
 
-/** Distinct, blind-recognisable vibration patterns (off/on milliseconds, starting with a delay). */
+/**
+ * One distinct vibration signature per alarm level, recognisable without looking (phone and watch share it):
+ *
+ * - NOTICE: one short buzz.
+ * - WARNING: two medium buzzes.
+ * - DANGER (high alarm): long, short, long; the phone plays it [DANGER_REPEATS] times, the watch repeats it
+ *   every 30 s until the alarm is acknowledged.
+ * - CONNECTION_LOST: three quick taps.
+ *
+ * Timings are off/on milliseconds starting with a delay (the [android.os.VibrationEffect.createWaveform] format);
+ * [amplitudes] has the same length (0 = off, 1..255 = strength) for devices with amplitude control, which
+ * makes the more serious levels also feel stronger.
+ */
 object HapticPatterns {
+    /** How many times the phone plays the high-alarm pattern back to back (the watch repeats on its own schedule). */
+    const val DANGER_REPEATS = 3
+
+    /** Pause between two plays of a repeated pattern (ms). */
+    const val REPEAT_GAP_MS = 700L
+
     fun forLevel(level: AlarmLevel): LongArray = when (level) {
         AlarmLevel.NONE -> longArrayOf()
-        AlarmLevel.NOTICE -> longArrayOf(0, 120, 120, 120)
-        AlarmLevel.WARNING -> longArrayOf(0, 400, 200, 400, 200, 400)
-        AlarmLevel.DANGER -> longArrayOf(0, 800, 150, 800, 150, 800, 150, 800)
-        AlarmLevel.CONNECTION_LOST -> longArrayOf(0, 700, 200, 150, 200, 700)
+        AlarmLevel.NOTICE -> longArrayOf(0, 150)
+        AlarmLevel.WARNING -> longArrayOf(0, 350, 250, 350)
+        AlarmLevel.DANGER -> longArrayOf(0, 900, 200, 250, 200, 900)
+        AlarmLevel.CONNECTION_LOST -> longArrayOf(0, 100, 120, 100, 120, 100)
+    }
+
+    /** Strength of each entry of [forLevel] (same length; 0 for the pauses). */
+    fun amplitudes(level: AlarmLevel): IntArray = when (level) {
+        AlarmLevel.NONE -> intArrayOf()
+        AlarmLevel.NOTICE -> intArrayOf(0, 110)
+        AlarmLevel.WARNING -> intArrayOf(0, 180, 0, 180)
+        AlarmLevel.DANGER -> intArrayOf(0, 255, 0, 255, 0, 255)
+        AlarmLevel.CONNECTION_LOST -> intArrayOf(0, 200, 0, 200, 0, 200)
+    }
+
+    /** How often the phone plays [level]'s pattern for one alert. */
+    fun repeats(level: AlarmLevel): Int = if (level == AlarmLevel.DANGER) DANGER_REPEATS else 1
+
+    /** [timings] and [amplitudes] played [times] times with [REPEAT_GAP_MS] between the plays (the first delay of the next play is replaced by the gap). */
+    fun repeated(timings: LongArray, amplitudes: IntArray, times: Int): Pair<LongArray, IntArray> {
+        if (times <= 1 || timings.isEmpty()) return timings to amplitudes
+        val t = ArrayList<Long>(timings.size * times)
+        val a = ArrayList<Int>(timings.size * times)
+        repeat(times) { i ->
+            for (k in timings.indices) {
+                t += if (i > 0 && k == 0) REPEAT_GAP_MS else timings[k]
+                a += amplitudes[k]
+            }
+        }
+        return t.toLongArray() to a.toIntArray()
     }
 }

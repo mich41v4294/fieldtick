@@ -336,6 +336,8 @@ data class SessionDetailUiState(
     val groupShare: GroupShareUi? = null,
     /** The people, tracks and finds of the group outing this walk belongs to; null for solo walks. */
     val group: GroupOutingRecordUi? = null,
+    /** Time index of the user's own GPS track for the timeline playback (the scrubber never follows a friend); null without GPS. */
+    val playbackTrack: app.fieldtick.sessions.playback.PlaybackTrack? = null,
 )
 
 /**
@@ -391,6 +393,10 @@ data class RockRankingUiState(
     val onlyStandard: Boolean = true,
     val loading: Boolean = false,
     val display: SessionsDisplay = SessionsDisplay(),
+    /** Which view of the Rocks tab is showing. */
+    val view: RocksView = RocksView.RANKING,
+    /** The photo catalogue (all rocks, unfiltered, plus its controls). */
+    val catalogue: CatalogueUiState = CatalogueUiState(),
 )
 
 /** Blur choices offered in the UI, metres (the same list as Settings; `0` = exact, confirmed per share). */

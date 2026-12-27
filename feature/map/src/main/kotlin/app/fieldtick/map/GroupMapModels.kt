@@ -18,7 +18,13 @@ data class GroupMapMember(
     val batteryPct: Int? = null,
     /** The member's recent track, oldest first (the plugin draws the last [GroupMapGeoJson.MAX_TRACK_POINTS]). */
     val track: List<LatLon> = emptyList(),
+    /**
+     * Name of the other outing of the group this member is on (a split group runs two at once); null = on my outing, or not known
+     * to be elsewhere. Such a member is drawn with a square marker and the callout says which outing.
+     */
+    val outingName: String? = null,
 ) {
+    val onOtherOuting: Boolean get() = outingName != null
     val initial: String get() = name.trim().codePoints().filter { Character.isLetterOrDigit(it) }.findFirst()
         .let { if (it.isPresent) String(Character.toChars(it.asInt)).uppercase() else "?" }
 }

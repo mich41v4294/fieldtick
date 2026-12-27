@@ -367,15 +367,19 @@ private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Col
                     maxLines = 1,
                     softWrap = false,
                 )
-                TrendIcon(r.trend, content.copy(alpha = 0.85f), Modifier.padding(start = 8.dp).size(18.dp))
-                Text(
-                    LiveFormat.relErr(err),
-                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                    color = content.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
+                // A small hero (something docked over the screen's bottom) keeps value, unit and label and drops the
+                // trend and ± error, which would otherwise be cut off.
+                if (size >= 200.dp) {
+                    TrendIcon(r.trend, content.copy(alpha = 0.85f), Modifier.padding(start = 8.dp).size(18.dp))
+                    Text(
+                        LiveFormat.relErr(err),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = content.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(start = 2.dp),
+                    )
+                }
             }
             if (badgeText != null) HotspotBadge(badgeText, content, fill, size, Modifier.layoutId(HeroSlot.BADGE))
         },

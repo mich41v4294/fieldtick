@@ -76,6 +76,9 @@ import app.fieldtick.community.ui.Panel
 import app.fieldtick.community.ui.PullDownSheet
 import app.fieldtick.community.ui.canSearchOnline
 import app.fieldtick.community.R as CR
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Which overlays the Map tab draws (community layer switches live in their own persisted prefs). */
 @Immutable
@@ -388,13 +391,13 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
             title = { Text(stringResource(R.string.ft_map_custom_layer_remove_title, name)) },
             text = { Text(stringResource(R.string.ft_map_custom_layer_remove_body)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                FtDialogConfirmButton(onClick = {
                     removing = null
                     scope.launch { graph.dataAsync().mapLayers.delete(item.id) }
-                }) { Text(stringResource(R.string.ft_map_custom_layer_remove_confirm)) }
+                }, destructive = true) { Text(stringResource(R.string.ft_map_custom_layer_remove_confirm)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { removing = null }) { Text(stringResource(android.R.string.cancel)) }
+                FtDialogDismissButton(onClick = { removing = null }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
@@ -442,7 +445,7 @@ private fun AreasRowContent(row: AreasRow, onShow: (Boolean) -> Unit, onImport: 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            androidx.compose.material3.TextButton(onClick = onImport) { Text(stringResource(R.string.ft_map_layer_areas_import)) }
+            FtTonalButton(onClick = onImport) { Text(stringResource(R.string.ft_map_layer_areas_import)) }
         }
         is AreasRow.Importing -> Column(rowModifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val progress = row.progress
@@ -462,7 +465,7 @@ private fun AreasRowContent(row: AreasRow, onShow: (Boolean) -> Unit, onImport: 
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.weight(1f),
             )
-            androidx.compose.material3.TextButton(onClick = onImport) { Text(stringResource(R.string.ft_map_layer_areas_retry)) }
+            FtTonalButton(onClick = onImport) { Text(stringResource(R.string.ft_map_layer_areas_retry)) }
         }
         AreasRow.NoAreas -> Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
             Text(

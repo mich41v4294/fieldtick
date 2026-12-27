@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.HourglassTop
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -203,14 +203,14 @@ internal fun ClassificationCard(
 
             // ---- Advice ---------------------------------------------------------------------
             val advice = HintAdvice.advice(hint, liveTimeS, totalCounts)
-            if (advice != null) Advice(Icons.Outlined.HourglassTop, adviceText(advice))
+            if (advice != null) Advice(Icons.Rounded.HourglassTop, adviceText(advice))
             if (!hasBackground && hint != null && hint.hint != SourceHint.CESIUM_137) {
-                Advice(Icons.Outlined.Lightbulb, stringResource(R.string.sp_advice_background))
+                Advice(Icons.Rounded.Lightbulb, stringResource(R.string.sp_advice_background))
             }
 
             // ---- Disclaimer (always) ----------------------------------------------------------
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Info, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp).padding(top = 1.dp))
                 Text(stringResource(R.string.sp_disclaimer), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
@@ -221,10 +221,10 @@ internal fun ClassificationCard(
 private fun ConfidencePill(c: HintConfidence, subtracted: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val (icon, container, content) = when (c) {
-        HintConfidence.HIGH -> Triple(Icons.Outlined.CheckCircle, scheme.primaryContainer, scheme.onPrimaryContainer)
-        HintConfidence.MEDIUM -> Triple(Icons.Outlined.TrendingUp, scheme.secondaryContainer, scheme.onSecondaryContainer)
-        HintConfidence.LOW -> Triple(Icons.Outlined.HelpOutline, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
-        HintConfidence.INSUFFICIENT -> Triple(Icons.Outlined.HourglassTop, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+        HintConfidence.HIGH -> Triple(Icons.Rounded.CheckCircle, scheme.primaryContainer, scheme.onPrimaryContainer)
+        HintConfidence.MEDIUM -> Triple(Icons.Rounded.TrendingUp, scheme.secondaryContainer, scheme.onSecondaryContainer)
+        HintConfidence.LOW -> Triple(Icons.Rounded.HelpOutline, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+        HintConfidence.INSUFFICIENT -> Triple(Icons.Rounded.HourglassTop, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(shape = CircleShape, color = container, contentColor = content) {
@@ -235,7 +235,7 @@ private fun ConfidencePill(c: HintConfidence, subtracted: Boolean) {
         }
         Surface(shape = CircleShape, color = Color.Transparent, contentColor = scheme.onSurfaceVariant, border = androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant)) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.Science, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Science, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(stringResource(if (subtracted) R.string.sp_bkg_subtracted else R.string.sp_gross_spectrum), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -256,7 +256,7 @@ private fun ShareRow(series: Series, share: Double, sigma: Double, colors: Spect
         Series.CS137 -> "Cs-137"
         else -> series.label
     }
-    val pct = "${Fmt.percent(share)} ± ${Fmt.percent(sigma)} %"
+    val pct = "${Fmt.percent(share)}\u00A0± ${Fmt.percent(sigma)}\u00A0%"
     val cd = stringResource(R.string.sp_share_cd, label, pct)
     Row(
         verticalAlignment = Alignment.CenterVertically,

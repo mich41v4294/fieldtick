@@ -16,13 +16,13 @@ class NotificationReadingTest {
 
     @Test fun doseRateHeroInMicroSievertsEnglish() {
         val (title, chip) = notificationReading(0.214, 16.04, 0.52, DisplayConfig(), Locale.ROOT)
-        assertThat(title).isEqualTo("0.21\u00A0\u03BCSv/h · 16.0 cps · ×0.5")
+        assertThat(title).isEqualTo("0.21\u00A0\u03BCSv/h · 16.0\u00A0cps · ×0.5")
         assertThat(chip).isEqualTo("0.21")
     }
 
     @Test fun czechUsesDecimalComma() {
         val (title, chip) = notificationReading(0.214, 16.04, null, DisplayConfig(), cs)
-        assertThat(title).isEqualTo("0,21\u00A0\u03BCSv/h · 16,0 cps")
+        assertThat(title).isEqualTo("0,21\u00A0\u03BCSv/h · 16,0\u00A0cps")
         assertThat(chip).isEqualTo("0,21")
     }
 
@@ -31,7 +31,7 @@ class NotificationReadingTest {
         assertThat(nano.first).startsWith("214\u00A0nSv/h")
         assertThat(nano.second).isEqualTo("214")
         val cps = notificationReading(0.214, 160.4, 2.04, DisplayConfig(hero = HeroValue.CPS), Locale.ROOT)
-        assertThat(cps.first).isEqualTo("160 cps · 0.21\u00A0\u03BCSv/h · ×2.0")
+        assertThat(cps.first).isEqualTo("160\u00A0cps · 0.21\u00A0\u03BCSv/h · ×2.0")
         assertThat(cps.second).isEqualTo("160")
     }
 

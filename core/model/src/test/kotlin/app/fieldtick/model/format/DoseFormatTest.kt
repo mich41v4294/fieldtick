@@ -83,4 +83,23 @@ class DoseFormatTest {
         assertThat(rate(-0.12).value).isEqualTo("-0.12")
         assertThat(rate(-1500.0)).isEqualTo(Measure("-1.50", "mSv/h"))
     }
+
+    @Test fun negativeValuesThatRoundToZeroNeverShowMinusZero() {
+        // A background-subtracted rate can dip just below zero; "-0.000" is noise on screen.
+        for (v in listOf(-1e-9, -0.0004, -0.0, -0.00049999)) {
+            assertThat(DoseFormat.significant(v, en)).isEqualTo("0.000")
+        }
+        assertThat(DoseFormat.fixed(-0.04, 1, en)).isEqualTo("0.0")
+        assertThat(DoseFormat.cps(-0.04, en).value).isEqualTo("0.0")
+        assertThat(DoseFormat.fixed(-0.05, 1, en)).isEqualTo("-0.1")
+        assertThat(DoseFormat.significant(-0.0005, en)).isEqualTo("-0.001")
+        assertThat(DoseFormat.significant(-1.234, en)).isEqualTo("-1.23")
+    }
+
+    @Test fun displayDigitsFollowTheLocaleButExportLabelsStayMicroSign() {
+        assertThat(DoseFormat.significant(1.234, cs)).isEqualTo("1,23")
+        for (u in DoseRateUnit.values()) assertThat(u.exportLabel).doesNotContain("\u03BC")
+        assertThat(DoseRateUnit.MICRO_SV_H.exportLabel).isEqualTo("\u00B5Sv/h")
+        assertThat(DoseRateUnit.MICRO_R_H.fromMicroSvH(1.0)).isEqualTo(100.0)
+    }
 }

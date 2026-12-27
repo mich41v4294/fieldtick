@@ -48,6 +48,15 @@ object EventType {
     /** Events whose body is not encrypted under the group key (the old key is compromised by definition). */
     fun isKeyMaterial(type: Int): Boolean = type == KEY_UPDATE || type == KEY_GRANT || type == HISTORY_GRANT
 
+    /**
+     * Written in the clear (envelope kind 1, signed only) in envelope [version]: key material, and from v4 the authority events
+     * `Role`, `Revoke`, membership (leave, dissolve) and `SeqSkip` (group-orgs, 16.2: a declared hole must be readable by every member,
+     * or a member that lacks that key generation could never complete the writer's log prefix). Every member can read them under any key generation, so
+     * no phone ever waits for a key to judge who may act (an authority event's past must be readable to be complete). They hold only
+     * roster facts every member sees anyway (who, which role, cutoffs).
+     */
+    fun isPlain(type: Int, version: Int): Boolean = isKeyMaterial(type) || (version >= 4 && (type == ROLE || type == REVOKE || type == MEMBERSHIP || type == SEQ_SKIP))
+
     /** Types only an organizer may write (judged against the event's own past, 16.2); a writer that never was one is parked. */
     fun organizerOnly(type: Int): Boolean = type == REVOKE || type == KEY_UPDATE || type == ROLE
 }
@@ -146,11 +155,15 @@ sealed interface GroupEvent {
         val name: String, val colourArgb: Int, val appVersion: String, val capabilities: Int,
     ) : GroupEvent
 
-    /** [historyFrom] (v4): the subject may read outings that ran at or after this wall time of the writer (16.5); null before v4. */
+    /**
+     * [historyFrom] (v4): the subject may read outings that ran at or after this wall time of the writer (16.5); null before v4.
+     * [seen] (v5, group-decisions): the writer's causal past, as on authority events (16.2). Only an organizer may share history from
+     * before the admission: a window that reaches back counts only when the writer was an organizer in that past (16.5).
+     */
     data class Endorsed(
         override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
         val subject: MemberId, val signPub: ByteArray, val agreePub: ByteArray, val name: String, val colourArgb: Int, val role: Role,
-        val historyFrom: Long? = null,
+        val historyFrom: Long? = null, val seen: Map<MemberId, Long>? = null,
     ) : GroupEvent {
         override fun equals(other: Any?) = other is Endorsed && writer == other.writer && seq == other.seq && subject == other.subject
         override fun hashCode() = writer.hashCode() * 31 + seq.toInt()
@@ -187,9 +200,15 @@ sealed interface GroupEvent {
         val scope: String, val gen: Int, val subject: MemberId, val wrap: KeyWrap,
     ) : GroupEvent
 
+    /**
+     * [sealedMeta] (v5, group-decisions): `nonce12 || AES-GCM(outingMetaKey(gen-0 key), name, start)`. The control key no longer reads
+     * an outing's name or start; only holders of that outing's key do. While it is not opened ([GroupEngine] needs the outing key),
+     * [name] is empty and [startMs] 0 and must not be used. null for events written before v5 (name and start in the clear).
+     */
     class OutingStarted(
         override val writer: MemberId, override val seq: Long, override val hlcMs: Long,
         val outingId: OutingId, val name: String, val startMs: Long, val keyCheck: ByteArray, val wraps: List<KeyWrap>,
+        val sealedMeta: ByteArray? = null,
     ) : GroupEvent
 
     data class OutingLeft(
@@ -220,6 +239,8 @@ data class SummaryPoint(val tMs: Long, val latE7: Int, val lonE7: Int)
 object EventCodec {
     const val REASON_DONE = 0
     const val REASON_PAUSED = 1
+    /** group-orgs (16.1): an organizer ended the outing for everyone. */
+    const val REASON_ENDED = 2
 
     /** `FindEdit` flag bits (which fields follow). */
     private const val EDIT_NAME = 1
@@ -286,6 +307,7 @@ object EventCodec {
             is GroupEvent.Endorsed -> {
                 w.raw(e.subject.bytes()).raw(e.signPub).raw(e.agreePub).str(e.name).i32(e.colourArgb).u8(e.role.ordinal)
                 if (version >= 4) w.svarint(e.historyFrom ?: -1L)
+                if (version >= 5) seen(w, e.seen.orEmpty())
                 EventType.ENDORSE
             }
             is GroupEvent.Revoked -> {
@@ -305,7 +327,14 @@ object EventCodec {
                 w.raw(Hex.decode(e.scope)).varint(e.gen).raw(e.subject.bytes()); wrap(w, e.wrap); EventType.KEY_GRANT
             }
             is GroupEvent.OutingStarted -> {
-                w.raw(e.outingId.bytes()).str(e.name).svarint(e.startMs).raw(e.keyCheck); wraps(w, e.wraps); EventType.OUTING_START
+                if (version >= 5) {
+                    // group-decisions: name and start only inside the meta sealed under the outing's own key
+                    val meta = requireNotNull(e.sealedMeta) { "v5 outing start without sealed metadata" }
+                    w.raw(e.outingId.bytes()).raw(e.keyCheck); wraps(w, e.wraps); w.bytes(meta)
+                } else {
+                    w.raw(e.outingId.bytes()).str(e.name).svarint(e.startMs).raw(e.keyCheck); wraps(w, e.wraps)
+                }
+                EventType.OUTING_START
             }
             is GroupEvent.OutingLeft -> { w.u8(e.reason); EventType.OUTING_LEAVE }
             is GroupEvent.OutingJoined -> EventType.OUTING_JOIN
@@ -377,7 +406,7 @@ object EventCodec {
                     val subj = MemberId.of(r.raw(16)); val sp = r.raw(65); val ap = r.raw(65)
                     val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"); val colour = r.i32(); val role = Role.entries.getOrNull(r.u8()) ?: return null
                     val from = if (version >= 4) r.svarint().takeIf { it >= 0 } else null
-                    GroupEvent.Endorsed(writer, seq, hlc, subj, sp, ap, name, colour, role, from)
+                    GroupEvent.Endorsed(writer, seq, hlc, subj, sp, ap, name, colour, role, from, if (version >= 5) readSeen(r) else null)
                 }
                 EventType.REVOKE -> {
                     val subj = MemberId.of(r.raw(16)); val reason = r.varintInt(255); val n = r.varintInt(Limits.MAX_ROSTER * 64)
@@ -389,7 +418,11 @@ object EventCodec {
                 // v4: key generations are `epoch << 16 | writer tag` (16.3), far above the old 2^20 bound
                 EventType.KEY_UPDATE -> GroupEvent.KeyUpdated(writer, seq, hlc, Hex.encode(r.raw(16)), r.varintInt(MAX_GEN), r.raw(8), readWraps(r), if (version >= 4) readSeen(r) else null)
                 EventType.KEY_GRANT -> GroupEvent.KeyGranted(writer, seq, hlc, Hex.encode(r.raw(16)), r.varintInt(MAX_GEN), MemberId.of(r.raw(16)), readWrap(r))
-                EventType.OUTING_START -> GroupEvent.OutingStarted(writer, seq, hlc, OutingId.of(r.raw(16)), NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"), r.svarint(), r.raw(8), readWraps(r))
+                EventType.OUTING_START -> if (version >= 5) {
+                    val id = OutingId.of(r.raw(16)); val kc = r.raw(8); val ws = readWraps(r); val meta = r.bytes(MAX_SEALED_META)
+                    if (meta.size < 12 + 16) return null
+                    GroupEvent.OutingStarted(writer, seq, hlc, id, "", 0L, kc, ws, meta)
+                } else GroupEvent.OutingStarted(writer, seq, hlc, OutingId.of(r.raw(16)), NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"), r.svarint(), r.raw(8), readWraps(r))
                 EventType.OUTING_LEAVE -> GroupEvent.OutingLeft(writer, seq, hlc, r.u8())
                 EventType.OUTING_JOIN -> GroupEvent.OutingJoined(writer, seq, hlc)
                 EventType.MEMBERSHIP -> when (r.u8()) {
@@ -434,6 +467,19 @@ object EventCodec {
             }
         }
     }
+    /** Upper bound of an outing's sealed metadata (nonce, a name of [Limits.MAX_NAME] bytes, the start, the tag). */
+    const val MAX_SEALED_META = 12 + Limits.MAX_NAME + 16 + 16
+
+    /** Plaintext of an outing's sealed metadata (v5): name, start. */
+    fun encodeOutingMeta(name: String, startMs: Long): ByteArray = ByteWriter().str(name).svarint(startMs).toByteArray()
+
+    /** (name, start) of opened outing metadata; null when it does not parse. */
+    fun decodeOutingMeta(plain: ByteArray): Pair<String, Long>? = try {
+        val r = ByteReader(plain)
+        val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"); val start = r.svarint()
+        if (r.atEnd) name to start else null
+    } catch (_: WireException) { null } catch (_: IllegalArgumentException) { null }
+
     /** Highest key generation on the wire (generations are `epoch << 16 | tag`, kept positive). */
     const val MAX_GEN = Int.MAX_VALUE
 

@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -52,6 +51,7 @@ import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtProgressBar
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtInfoButton
 import app.fieldtick.designsystem.FtSection
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtStatusChip
@@ -63,10 +63,17 @@ import app.fieldtick.signal.calibration.FitWarning
 import app.fieldtick.signal.calibration.PeakNote
 import app.fieldtick.signal.calibration.ReferenceSource
 import app.fieldtick.signal.spectrum.EnergyCalibration
+import app.fieldtick.designsystem.FtLegend
+import app.fieldtick.designsystem.FtLegendItem
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import app.fieldtick.spectrum.R
+import app.fieldtick.spectrum.countsText
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 private fun num(v: Double, digits: Int): String {
     // A residual that rounds to zero must not read "-0.00" (the fit passes exactly through two peaks).
@@ -169,8 +176,8 @@ fun CalibrationWizardScreen(
             onDismissRequest = actions::onDismissPoorApply,
             title = { Text(stringResource(R.string.ec_poor_title)) },
             text = { Text(stringResource(R.string.ec_poor_body)) },
-            confirmButton = { TextButton({ actions.onApply(true) }) { Text(stringResource(R.string.ec_apply_anyway)) } },
-            dismissButton = { TextButton(actions::onDismissPoorApply) { Text(stringResource(R.string.sp_cancel)) } },
+            confirmButton = { FtDialogConfirmButton({ actions.onApply(true) }) { Text(stringResource(R.string.ec_apply_anyway)) } },
+            dismissButton = { FtDialogDismissButton(actions::onDismissPoorApply) { Text(stringResource(R.string.sp_cancel)) } },
         )
     }
     WriteDialogs(state, actions)
@@ -292,8 +299,8 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
         FtProgressBar(progress = { c.fraction })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Stat(stringResource(R.string.ec_measure_time), formatDuration(c.elapsedS))
-            Stat(stringResource(R.string.ec_measure_counts), c.totalCounts.toString())
-            Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), c.windowCounts.toString())
+            Stat(stringResource(R.string.ec_measure_counts), countsText(c.totalCounts.toDouble()))
+            Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), countsText(c.windowCounts.toDouble()))
         }
         if (c.restarted) FtBanner(stringResource(R.string.ec_measure_restarted), tone = FtTone.Warn)
         if (c.ready) FtBanner(stringResource(R.string.ec_measure_ready, num(c.source.anchorKeV, 1)), tone = FtTone.Ok)
@@ -336,6 +343,17 @@ private fun SourceChips(state: CalibrationUiState, actions: CalibrationActions, 
     }
 }
 
+/** Colour key of the chart: the dashed old-calibration lines and the solid new ones. */
+@Composable
+private fun CalibrationLegend() {
+    FtLegend(
+        listOf(
+            FtLegendItem(stringResource(R.string.ec_legend_old), MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)),
+            FtLegendItem(stringResource(R.string.ec_legend_new), MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+        ),
+    )
+}
+
 @Composable
 private fun PeaksPage(state: CalibrationUiState, actions: CalibrationActions) {
     Text(stringResource(R.string.ec_peaks_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -353,10 +371,7 @@ private fun PeaksPage(state: CalibrationUiState, actions: CalibrationActions) {
             counts, markers, stringResource(R.string.ec_chart_desc), onTapChannel = if (state.selectedPeak != null) actions::onPlacePeak else null,
             calibration = EnergyCalibration.fromStored(state.oldCoefficients),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l)) {
-            Text("┆ " + stringResource(R.string.ec_legend_old), style = MaterialTheme.typography.labelSmall)
-            Text("│ " + stringResource(R.string.ec_legend_new), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
+        CalibrationLegend()
     }
     FtRowGroup {
         for (p in state.peaks) row { shapes ->
@@ -432,8 +447,14 @@ private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
     }
     FtBannerStack {
         for (w in fit.warnings) FtBanner(warningText(w), tone = if (w == FitWarning.NOT_MONOTONIC) FtTone.Error else FtTone.Warn)
+        val sigmaA0 = fit.sigma.firstOrNull() ?: 0.0
+        if (fit.largeOffsetShift) {
+            val shift = (fit.coefficients.firstOrNull() ?: 0.0) - (state.oldCoefficients.firstOrNull() ?: 0.0)
+            FtBanner(stringResource(R.string.ec_warn_offset_shift, num(shift, 1), num(sigmaA0, 1)), tone = FtTone.Warn)
+        }
+        if (fit.uncertainOffset) FtBanner(stringResource(R.string.ec_warn_offset_uncertain, num(sigmaA0, 1)), tone = FtTone.Warn)
     }
-    if (fit.warnings.isEmpty()) FtStatusChip(stringResource(R.string.ec_fit_good), FtTone.Ok)
+    if (fit.warnings.isEmpty() && !fit.largeOffsetShift && !fit.uncertainOffset) FtStatusChip(stringResource(R.string.ec_fit_good), FtTone.Ok)
     // Which part of the current calibration the peaks did not touch (and why).
     when (fit.kept) {
         FitKept.GAIN_ONLY -> FtBanner(stringResource(R.string.ec_fit_kept_gain), tone = FtTone.Neutral)
@@ -464,12 +485,25 @@ private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
                 }
             }
         }
-        Text(
-            stringResource(R.string.ec_fit_quality, if (fit.reducedChi2.isFinite()) num(fit.reducedChi2, 2) else "–", num(fit.rmsKeV, 2), fit.ndf),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.ec_fit_quality, if (fit.reducedChi2.isFinite()) num(fit.reducedChi2, 2) else "–", num(fit.rmsKeV, 2), fit.ndf),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            // χ² and the residual are jargon: one short explanation each.
+            FtInfoButton(stringResource(R.string.ec_info_chi2_title), stringResource(R.string.ec_info_chi2_body))
+        }
     }
     FtSection(header = stringResource(R.string.ec_residuals)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.ec_residuals_caption),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            FtInfoButton(stringResource(R.string.ec_info_residual_title), stringResource(R.string.ec_info_residual_body))
+        }
         for (r in fit.residuals) {
             Column {
                 Text(num(r.energyKeV, 1) + "\u00A0keV · " + r.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
@@ -494,10 +528,7 @@ private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
             }
         }
         CalibrationChart(counts, markers, stringResource(R.string.ec_chart_desc), calibration = newCal)
-        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l)) {
-            Text("┆ " + stringResource(R.string.ec_legend_old), style = MaterialTheme.typography.labelSmall)
-            Text("│ " + stringResource(R.string.ec_legend_new), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
+        CalibrationLegend()
     }
     FtSection(header = stringResource(R.string.ec_apply_title)) {
         Text(stringResource(R.string.ec_apply_app_body), style = MaterialTheme.typography.bodyMedium)
@@ -578,16 +609,16 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
                         }
                     }
                 },
-                confirmButton = { TextButton(actions::onConfirmWrite, enabled = understood) { Text(stringResource(R.string.ec_write_confirm)) } },
-                dismissButton = { TextButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
+                confirmButton = { FtDialogConfirmButton(actions::onConfirmWrite, enabled = understood) { Text(stringResource(R.string.ec_write_confirm)) } },
+                dismissButton = { FtDialogDismissButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
             )
         }
         WriteDialog.RESTORE -> AlertDialog(
             onDismissRequest = actions::onDismissWriteDialog,
             title = { Text(stringResource(R.string.ec_restore_title)) },
             text = { Text(stringResource(R.string.ec_restore_body, coefText(d.original.orEmpty()))) },
-            confirmButton = { TextButton(actions::onConfirmRestore) { Text(stringResource(R.string.ec_restore_confirm)) } },
-            dismissButton = { TextButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(actions::onConfirmRestore) { Text(stringResource(R.string.ec_restore_confirm)) } },
+            dismissButton = { FtDialogDismissButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
         )
         null -> Unit
     }

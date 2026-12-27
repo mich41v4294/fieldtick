@@ -23,10 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +72,8 @@ import app.fieldtick.settings.ui.SettingsSection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.fieldtick.notify.AlarmVibration
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /**
  * Settings root and sections (ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP).
@@ -114,9 +116,12 @@ fun SettingsRoute(
             val result = snackbar.showSnackbar(
                 message = text,
                 actionLabel = m.actionRes?.let { resources.getString(it) },
+                // An Undo gets the long duration (10 s), not the short 4 s of a plain message.
+                duration = if (m.onAction != null) SnackbarDuration.Long else SnackbarDuration.Short,
             )
-            if (result == SnackbarResult.ActionPerformed && m.actionRes == R.string.ft_settings_action_stop_survey) {
-                vm.stopSurvey()
+            if (result == SnackbarResult.ActionPerformed) {
+                if (m.actionRes == R.string.ft_settings_action_stop_survey) vm.stopSurvey()
+                m.onAction?.invoke()
             }
         }
     }
@@ -222,6 +227,7 @@ fun SettingsRoute(
             }
             override fun onNavigate(destination: SettingsDestination) = navigate(destination)
             override fun onBack() = back()
+            override fun onRestoreDefaults(page: SettingsDestination) = vm.restoreDefaults(page)
 
             override fun onTestAlarm(level: AlarmLevel) = vm.testAlarm(level, (current?.settings ?: AppSettings()).alarm)
             override fun onTestVibration(level: AlarmLevel) = AlarmVibration.playTest(context, level)
@@ -351,7 +357,11 @@ fun SettingsRoute(
 
     Box(modifier.fillMaxSize()) {
         // Nothing until the stored settings are read: an edit made on defaults would overwrite them.
-        state?.let { s -> SettingsSection(destination, s.copy(showFeedbackTip = showTip), actions, onOpenRecords = onOpenRecords, onOpenDoseLog = onOpenDoseLog) }
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current
+        val searchEntries = remember(locale, destination) {
+            if (destination == SettingsDestination.ROOT) settingsSearchEntries(resources, context.packageName) else emptyList()
+        }
+        state?.let { s -> SettingsSection(destination, s.copy(showFeedbackTip = showTip), actions, onOpenRecords = onOpenRecords, onOpenDoseLog = onOpenDoseLog, searchEntries = searchEntries) }
         FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         if (bugReportOpen) BugReportSheet({ bugReportOpen = false }, onNoBrowser = { vm.showMessage(SettingsMessage(R.string.ft_gh_no_browser)) })
     }
@@ -361,10 +371,10 @@ fun SettingsRoute(
             onDismissRequest = vm::dismissRestart,
             title = { Text(stringResource(R.string.ft_settings_restart_title)) },
             text = { Text(stringResource(R.string.ft_settings_restart_body)) },
-            confirmButton = { TextButton(onClick = restartForRestore) { Text(stringResource(R.string.ft_settings_restart_now)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = restartForRestore) { Text(stringResource(R.string.ft_settings_restart_now)) } },
             // No "Later": a restore left staged could apply at any cold start (even mid-survey). Dismissing keeps
             // it staged with a banner in Settings; it is applied only by "Restart now" / the banner.
-            dismissButton = { TextButton(onClick = vm::discardPendingRestore) { Text(stringResource(R.string.ft_settings_restart_discard)) } },
+            dismissButton = { FtDialogDismissButton(onClick = vm::discardPendingRestore) { Text(stringResource(R.string.ft_settings_restart_discard)) } },
         )
     }
 

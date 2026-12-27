@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings search -->
+    <string name="search_hint">Search settings</string>
+    <string name="search_clear">Clear search</string>
+    <plurals name="search_results">
+        <item quantity="one">%d setting found</item>
+        <item quantity="other">%d settings found</item>
+    </plurals>
+    <string name="search_no_match">No settings match “%1$s”</string>
+    <string name="search_no_match_hint">Try a shorter word or another name, for example “sound” or “backup”.</string>
+    <string name="search_page_summary">Settings page</string>
+
+    <!-- Restore defaults -->
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="restore_defaults_title">Restore defaults for %1$s?</string>
+    <string name="restore_defaults_body">The settings on this page go back to how they were when you installed the app. Your other settings stay as they are.</string>
+    <string name="restore_defaults_confirm">Restore</string>
+    <string name="restore_defaults_done">Defaults restored for %1$s</string>
+    <string name="restore_defaults_undo">Undo</string>
+    <string name="restore_defaults_undone">Your previous settings are back</string>
+
+    <!-- Search keywords: extra words that find a setting or page (comma-separated; translate the idea, not word for word) -->
+    <string name="search_kw_display_keepScreenOn">keep screen on, screen awake, stay awake, sleep, screen timeout</string>
+    <string name="search_kw_display_gloveMode">gloves, big buttons, large buttons, touch targets</string>
+    <string name="search_kw_display_doseRateUnit">units, dose unit, nSv/h, mrem, rem, measurement unit</string>
+    <string name="search_kw_display_sunlightMode">sunlight, bright light, outdoors, high contrast</string>
+    <string name="search_kw_display_appearance">dark mode, light mode, theme, night</string>
+    <string name="search_kw_display_dynamicColor">colours, wallpaper colours, Material You</string>
+    <string name="search_kw_display_hero">big number, main value, counts per second</string>
+    <string name="search_kw_alarm_doseRateNotice">threshold, limit, level, alert</string>
+    <string name="search_kw_alarm_doseRateWarning">threshold, limit, level, alert</string>
+    <string name="search_kw_alarm_doseRateDanger">threshold, limit, level, alert</string>
+    <string name="search_kw_alarm_hotspotSigma">sigma, statistics, sensitivity</string>
+    <string name="search_kw_alarm_noDataWarnMs">watchdog, connection lost, silence, timeout</string>
+    <string name="search_kw_alarm_noDataAlarmMs">watchdog, connection lost, silence, timeout</string>
+    <string name="search_kw_alarm_sessionDoseMicroSv">dose limit, total dose, accumulated dose</string>
+    <string name="search_kw_audio_volume">loudness, volume</string>
+    <string name="search_kw_audio_soundMode">clicks, beeps, tones, Geiger</string>
+    <string name="search_kw_audio_announceEnabled">voice, speak, read aloud, text to speech</string>
+    <string name="search_kw_audio_speechRate">talking speed, voice speed</string>
+    <string name="search_kw_audio_alarmsOnPhoneSpeaker">loudspeaker, speaker, earbuds, headphones</string>
+    <string name="search_kw_audio_headsetButtonAnnounces">headset button, earbuds, AirPods, headphones</string>
+    <string name="search_kw_watch_hapticGeiger">vibration, haptic, wrist, clicks</string>
+    <string name="search_kw_map_style">satellite, topo, base map, layers</string>
+    <string name="search_kw_map_recordTrack">GPS, track, path, location</string>
+    <string name="search_kw_sharing_privateByDefault">private, public, share, finds privacy</string>
+    <string name="search_kw_sharing_blurMeters">location blur, fuzzy, coordinates, precision</string>
+    <string name="search_kw_sharing_observerName">author, who found it</string>
+    <string name="search_kw_doseLog_startDate">personal dose, exposure, yearly dose</string>
+    <string name="search_kw_mapOnlineSearch">offline, internet, geocoder, network</string>
+    <string name="search_kw_crashPrompt">crash, error report, bug</string>
+    <string name="search_kw_developerMode">debug, test, advanced</string>
+    <string name="search_kw_simulatorEnabled">fake detector, demo, test detector</string>
+    <string name="search_kw_rawCapture">debug, frames, file</string>
+    <string name="search_kw_page_backup_title">restore, export, save, copy, drive, zip</string>
+    <string name="search_kw_page_device_title">radiacode, connect, bluetooth, pairing, firmware, check source</string>
+    <string name="search_kw_page_integrations_title">mqtt, home assistant, broadcast, automation, tasker</string>
+    <string name="search_kw_page_about_title">licences, version, open source, safety, privacy policy</string>
+    <string name="search_kw_page_setup_title">permissions, location, bluetooth, notifications, battery</string>
+    <string name="search_kw_page_diag_title">log, debug, bug report, crash</string>
+    <string name="search_kw_page_settings_notifications_title">notification, channels, alerts</string>
+    <string name="search_kw_page_settings_printers_title">labels, Brother, print, QR</string>
+    <string name="search_kw_page_ft_grp_title">friends, outing, team, share position</string>
+    <string name="search_kw_page_ft_dl_title">dose log, exposure, history</string>
+    <string name="search_kw_page_privacy_title">internet, tracking, data, offline</string>
+    <string name="search_kw_page_watch_title">watch, wear os, galaxy watch, wrist</string>
+    <string name="search_kw_page_map_title">maps, offline maps, tiles</string>
+</resources>

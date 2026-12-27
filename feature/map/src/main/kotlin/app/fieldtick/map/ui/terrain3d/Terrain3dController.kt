@@ -17,6 +17,7 @@ import app.fieldtick.map.terrain3d.hillshadeAnchor
 import app.fieldtick.map.ui.MapOverlayPlugin
 import app.fieldtick.map.ui.animateCameraOrJump
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.constants.MapLibreConstants
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.HillshadeLayer
@@ -131,7 +132,8 @@ internal class Terrain3dPlugin(private val controller: Terrain3dController) : Ma
         val style = style?.takeIf { it.isFullyLoaded } ?: return
         val on = controller.active
         map.uiSettings.isTiltGesturesEnabled = on
-        map.setMaxPitchPreference(if (on) Terrain3d.MAX_PITCH else DEFAULT_MAX_PITCH)
+        // MapLibre rejects (logs and ignores) any max pitch above its own limit, so never ask for more.
+        map.setMaxPitchPreference(if (on) minOf(Terrain3d.MAX_PITCH, MapLibreConstants.MAXIMUM_PITCH.toDouble()) else DEFAULT_MAX_PITCH)
         if (!on) {
             monitor.reset()
             if (Terrain3d.isTilted(map.cameraPosition.tilt)) map.animateCameraOrJump(CameraUpdateFactory.tiltTo(0.0), 300)

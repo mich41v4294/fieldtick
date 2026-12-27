@@ -20,6 +20,7 @@
     <string name="ft_alarm_detail_dose_rate">%1$s (limit %2$s)</string>
     <string name="ft_alarm_detail_ratio">teraz %1$s</string>
     <string name="ft_alarm_detail_sigma">teraz %1$s voči pozadiu</string>
+    <string name="ft_alarm_detail_cleared">Kleslo späť, teraz %1$s</string>
     <string name="ft_alarm_detail_session_dose">%1$s za meranie</string>
     <string name="ft_alarm_detail_battery">zostáva %1$d\u00A0%%</string>
     <string name="ft_alarm_detail_temperature">%1$.0f\u00A0°C</string>

@@ -274,6 +274,9 @@ interface GroupRepository {
 
     /** "Make [member] organizer and step down", one action: promote, then step down (the group is never without an organizer). */
     suspend fun handOver(group: GroupId, member: MemberId) {}
+
+    /** Any organizer: end a running outing for everyone (it does not have to take part in it). */
+    suspend fun endOutingForEveryone(id: OutingId) {}
 }
 
 /** The last organizer of a group with other members cannot leave (or step down): it can dissolve or hand over first (16.1). */
@@ -337,6 +340,10 @@ data class OutingSnapshot(
     val outing: Outing, val members: List<Member>, val presence: Map<MemberId, Presence>,
     val tracks: Map<MemberId, List<TrackPoint>>, val finds: List<GroupFind>, val sync: SyncStatus,
     val alarms: List<GroupAlarm> = emptyList(), val equivocators: Set<MemberId> = emptySet(),
+    /** Who is on this outing right now (started or joined it and has not left it): the same rule as discovery duty (3.6). */
+    val participants: Set<MemberId> = emptySet(),
+    /** Who took part at any time (started it, joined it or wrote into it), for Records chips and per-outing counts. */
+    val everParticipants: Set<MemberId> = emptySet(),
 )
 
 sealed interface InviteState {
@@ -362,7 +369,11 @@ interface InviteSession {
     val state: StateFlow<InviteState>
     /** True once three failed typed-code attempts voided the typed code; the QR of the same invite still works. */
     val typedCodeVoided: StateFlow<Boolean> get() = MutableStateFlow(false)
-    /** Approve the shown request, sharing [history] of the group's past with the new member (16.5); [approve] shares none. */
+    /**
+     * Approve the shown request, sharing [history] of the group's past with the new member (16.5); [approve] shares none. Only an
+     * organizer shares history from before now (group-decisions): for anybody else [history] counts as [HistoryShare.None], and every
+     * phone judges the endorsement the same way. Running outings are always shared.
+     */
     fun approve(history: HistoryShare) { approve() }
     fun approve()
     fun decline()
@@ -378,7 +389,8 @@ sealed interface JoinState {
     data class Failed(val reason: JoinFailure) : JoinState
 }
 
-enum class JoinFailure { INVALID_CODE, EXPIRED, NOT_FOUND, TIMEOUT, REJECTED, GROUP_FULL, ALREADY_MEMBER, PROTOCOL }
+/** [VERSION] (group-decisions): the two phones run group protocols that do not work together (both need the same app version). */
+enum class JoinFailure { INVALID_CODE, EXPIRED, NOT_FOUND, TIMEOUT, REJECTED, GROUP_FULL, ALREADY_MEMBER, PROTOCOL, VERSION }
 
 interface JoinSession {
     val state: StateFlow<JoinState>

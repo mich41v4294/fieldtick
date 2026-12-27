@@ -288,6 +288,8 @@
     <string name="ec_residuals">Residuals</string>
     <string name="ec_resid_row">Channel %1$s, residual %2$s&#160;keV (%3$s σ)</string>
     <string name="ec_fit_good">No problems found in the fit</string>
+    <string name="ec_warn_offset_shift">Large offset shift: %1$s keV (σ %2$s keV). Check the peak picks before using it.</string>
+    <string name="ec_warn_offset_uncertain">The offset (a0) is uncertain by ± %1$s keV. Two peaks cannot pin it down: add another source or check the peak picks.</string>
     <string name="ec_warn_offset">The offset at channel 0 (a0) is outside what a detector can have, so counts would appear at negative energies. A peak is probably wrong, or too few peaks were asked to fit a curve. Check the peaks before using it.</string>
     <string name="ec_warn_few_points">The fit passes exactly through the peaks, so it cannot be checked. Add a source or another peak.</string>
     <string name="ec_warn_narrow_range">Outside the energy range of the peaks the calibration is extrapolated and may be off by more than 1&#160;%. Add a source with lower or higher lines.</string>

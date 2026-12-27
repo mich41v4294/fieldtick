@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,7 +36,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +94,9 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 // ---- formatting helpers --------------------------------------------------------------------------------------------
 
@@ -201,7 +203,7 @@ fun CheckSourceRoute(sourceId: Long?, onBack: () -> Unit, onOpenSource: (Long) -
 }
 
 @Composable
-private fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceViewModel, onBack: () -> Unit, onOpenSource: (Long) -> Unit) {
+internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceViewModel, onBack: () -> Unit, onOpenSource: (Long) -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SettingEdit?>(null) }
     val l = locale()
@@ -212,7 +214,7 @@ private fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceView
             NoticeCard(
                 NoticeKind.INFO, title = stringResource(R.string.ft_cs_intro_title),
                 body = stringResource(R.string.ft_cs_intro_body) + "\n\n" + stringResource(R.string.ft_cs_geometry_hint),
-                icon = Icons.Outlined.FactCheck,
+                icon = Icons.Rounded.FactCheck,
             )
         }
         if (state.loaded && state.sources.isEmpty()) {
@@ -230,14 +232,14 @@ private fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceView
                     NavRow(
                         it, c.source.name, onClick = { onOpenSource(c.source.id) },
                         summary = if (c.flagged) summary + "\n" + stringResource(R.string.ft_cs_card_flagged) else summary,
-                        leading = { RowIcon(if (c.flagged) Icons.Outlined.WarningAmber else Icons.Outlined.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leading = { RowIcon(if (c.flagged) Icons.Rounded.WarningAmber else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                 }
             }
         }
         block("add") {
             Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.ft_cs_add))
             }
@@ -279,7 +281,7 @@ private fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceView
         if (state.sources.any { it.runCount > 0 }) {
             group("export") {
                 row {
-                    NavRow(it, stringResource(R.string.ft_cs_export_all), onClick = { vm.exportCsv(null) }, leading = { RowIcon(Icons.Outlined.FileDownload) }, showChevron = false)
+                    NavRow(it, stringResource(R.string.ft_cs_export_all), onClick = { vm.exportCsv(null) }, leading = { RowIcon(Icons.Rounded.FileDownload) }, showChevron = false)
                 }
             }
         }
@@ -358,12 +360,12 @@ private fun SourceDialog(initial: CheckSourceRecord?, onDismiss: () -> Unit, onC
             }
         },
         confirmButton = {
-            TextButton(
+            FtDialogConfirmButton(
                 onClick = { onConfirm(name.trim(), note.trim(), years?.takeIf { !halfInvalid }?.let { it * DAYS_PER_YEAR }); onDismiss() },
                 enabled = name.isNotBlank() && !halfInvalid,
             ) { Text(stringResource(R.string.ft_cs_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_cs_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_cs_cancel)) } },
     )
 }
 
@@ -372,7 +374,7 @@ private const val DAYS_PER_YEAR = 365.25
 private fun trimYears(v: Double, l: Locale): String = String.format(l, "%.2f", v).trimEnd('0').trimEnd('.', ',')
 
 @Composable
-private fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState, vm: CheckSourceViewModel, onBack: () -> Unit, onRun: (Long) -> Unit) {
+internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState, vm: CheckSourceViewModel, onBack: () -> Unit, onRun: (Long) -> Unit) {
     val source = detail.source
     val history = detail.history
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -384,16 +386,16 @@ private fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState,
         title = source.name, onBack = onBack,
         actions = {
             IconButton(onClick = { vm.exportCsv(source.id) }, enabled = history.rows.isNotEmpty()) {
-                Icon(Icons.Outlined.FileDownload, contentDescription = stringResource(R.string.ft_cs_export_csv))
+                Icon(Icons.Rounded.FileDownload, contentDescription = stringResource(R.string.ft_cs_export_csv))
             }
-            IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.ft_cs_edit)) }
-            IconButton(onClick = { deleting = true }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.ft_cs_delete)) }
+            IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.ft_cs_edit)) }
+            IconButton(onClick = { deleting = true }) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.ft_cs_delete)) }
         },
     ) {
         block("run", topPadding = false) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onRun(source.id) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text(stringResource(R.string.ft_cs_run))
                 }
@@ -458,7 +460,7 @@ private fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState,
                         },
                         trailing = {
                             IconButton(onClick = { deletingRun = row.run.id }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.ft_cs_delete_run_title))
+                                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.ft_cs_delete_run_title))
                             }
                         },
                     )
@@ -472,16 +474,16 @@ private fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState,
         onDismissRequest = { deleting = false },
         title = { Text(stringResource(R.string.ft_cs_delete_source_title, source.name)) },
         text = { Text(stringResource(R.string.ft_cs_delete_source_text)) },
-        confirmButton = { TextButton(onClick = { deleting = false; vm.deleteSource(source.id) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.ft_cs_delete)) } },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.ft_cs_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { deleting = false; vm.deleteSource(source.id) }, destructive = true) { Text(stringResource(R.string.ft_cs_delete)) } },
+        dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.ft_cs_cancel)) } },
     )
     deletingRun?.let { id ->
         AlertDialog(
             onDismissRequest = { deletingRun = null },
             title = { Text(stringResource(R.string.ft_cs_delete_run_title)) },
             text = { Text(stringResource(R.string.ft_cs_delete_run_text)) },
-            confirmButton = { TextButton(onClick = { deletingRun = null; vm.deleteRun(id) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.ft_cs_delete)) } },
-            dismissButton = { TextButton(onClick = { deletingRun = null }) { Text(stringResource(R.string.ft_cs_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { deletingRun = null; vm.deleteRun(id) }, destructive = true) { Text(stringResource(R.string.ft_cs_delete)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { deletingRun = null }) { Text(stringResource(R.string.ft_cs_cancel)) } },
         )
     }
 }
@@ -589,14 +591,14 @@ fun CheckRunRoute(sourceId: Long, onBack: () -> Unit, onOpenHistory: (Long) -> U
         onDismissRequest = { confirmCancel = false },
         title = { Text(stringResource(R.string.ft_cs_run_cancel_title)) },
         text = { Text(stringResource(R.string.ft_cs_run_cancel_text)) },
-        confirmButton = { TextButton(onClick = { confirmCancel = false; vm.cancel(); onBack() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.ft_cs_run_cancel)) } },
-        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.ft_cs_run_keep)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { confirmCancel = false; vm.cancel(); onBack() }, destructive = true) { Text(stringResource(R.string.ft_cs_run_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.ft_cs_run_keep)) } },
     )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CheckRunScreen(state: CheckRunUiState, vm: CheckRunViewModel, onBack: () -> Unit, onOpenHistory: () -> Unit) {
+internal fun CheckRunScreen(state: CheckRunUiState, vm: CheckRunViewModel, onBack: () -> Unit, onOpenHistory: () -> Unit) {
     val l = locale()
     val title = stringResource(R.string.ft_cs_run_title, state.source?.name.orEmpty())
     SettingsScaffold(title = title, onBack = onBack, subtitle = state.detector?.let { detectorLabel(it) }) {
@@ -612,7 +614,7 @@ private fun CheckRunScreen(state: CheckRunUiState, vm: CheckRunViewModel, onBack
                     NoticeCard(
                         NoticeKind.INFO, title = stringResource(R.string.ft_cs_geometry_hint),
                         body = stringResource(R.string.ft_cs_run_ready_body, fmtPlain(state.targetPercent, 1, l), state.maxMinutes),
-                        icon = Icons.Outlined.FactCheck,
+                        icon = Icons.Rounded.FactCheck,
                     )
                 }
                 block("start") {
@@ -633,7 +635,7 @@ private fun CheckRunScreen(state: CheckRunUiState, vm: CheckRunViewModel, onBack
             RunStep.BACKGROUND, RunStep.SOURCE -> counting(state, vm)
             RunStep.PLACE_SOURCE -> {
                 block("place", topPadding = false) {
-                    NoticeCard(NoticeKind.INFO, title = stringResource(R.string.ft_cs_run_place_title), body = stringResource(R.string.ft_cs_run_place_body), icon = Icons.Outlined.FactCheck)
+                    NoticeCard(NoticeKind.INFO, title = stringResource(R.string.ft_cs_run_place_title), body = stringResource(R.string.ft_cs_run_place_body), icon = Icons.Rounded.FactCheck)
                 }
                 state.progress?.background?.let { bg ->
                     block("placebg") { Text(stringResource(R.string.ft_cs_run_live_background) + ": " + rateText(bg.cps, bg.sigma), style = MaterialTheme.typography.bodyMedium) }
@@ -659,7 +661,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.counting(state: Check
                 NoticeKind.INFO,
                 title = stringResource(if (bgPhase) R.string.ft_cs_run_bg_title else R.string.ft_cs_run_src_title),
                 body = stringResource(if (bgPhase) R.string.ft_cs_run_bg_body else R.string.ft_cs_run_src_body),
-                icon = Icons.Outlined.FactCheck,
+                icon = Icons.Rounded.FactCheck,
             )
             LinearProgressIndicator(progress = { state.progress?.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
             if (state.waitingForDetector) {
@@ -770,7 +772,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.saved(state: CheckRun
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_open_history)) }
             OutlinedButton(onClick = vm::again, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_again)) }
-            TextButton(onClick = vm::close, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_done)) }
+            FtTonalButton(onClick = vm::close, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_done)) }
         }
     }
 }

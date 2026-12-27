@@ -21,4 +21,9 @@
     <string name="ft_map_locate_waiting">Waiting for a GPS fix. Go outside or give it a minute.</string>
     <string name="ft_map_custom_indexing">Preparing “%1$s” for the map (%2$d%%)</string>
     <string name="ft_map_custom_point_unnamed">Unnamed point</string>
+    <string name="ft_map_load_problem">Map can’t load (offline?)</string>
+    <string name="ft_map_load_problem_offline">Map can’t load from the offline packs here</string>
+    <string name="ft_map_load_use_pack">Use offline pack</string>
+    <string name="ft_map_load_retry">Retry</string>
+    <string name="ft_map_load_report">Report</string>
 </resources>

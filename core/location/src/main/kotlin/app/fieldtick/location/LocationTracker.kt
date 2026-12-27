@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
@@ -135,7 +137,7 @@ class LocationTracker(
         val m = lm
         if (m == null) {
             _availability.value = LocationAvailability.LocationDisabled
-            awaitClose { _availability.value = LocationAvailability.Idle }
+            awaitClose()
             return@channelFlow
         }
         while (!hasPermission()) {
@@ -195,9 +197,16 @@ class LocationTracker(
             ticker.cancel()
             unregister(m, listener, gnssCallback)
             ownExecutor?.shutdown()
-            _availability.value = LocationAvailability.Idle
         }
     }
+        // The survey, the map and group position sharing collect at the same time: only the last collector to leave
+        // reports Idle (GPS "off"); otherwise the others would show it until their next tick. Also runs when a
+        // collector is cancelled while still waiting for the permission.
+        .onStart { collectors.incrementAndGet() }
+        .onCompletion { if (collectors.decrementAndGet() == 0) _availability.value = LocationAvailability.Idle }
+
+    /** Active collectors of [fixes]. */
+    private val collectors = AtomicInteger(0)
 
     @SuppressLint("MissingPermission") // removing updates is always allowed; lint can't tell
     private fun unregister(m: LocationManager, listener: LocationListenerCompat, gnssCallback: GnssStatusCompat.Callback) {

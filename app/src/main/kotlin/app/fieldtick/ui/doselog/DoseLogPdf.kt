@@ -43,7 +43,8 @@ object DoseLogPdf {
             y = MARGIN
         }
 
-        fun text(s: String, paint: TextPaint, gapAfter: Float = 6f, indent: Float = 0f) {
+        fun text(raw: String, paint: TextPaint, gapAfter: Float = 6f, indent: Float = 0f) {
+            val s = raw.replace("\u2060", "") // exported PDF: no invisible word joiners
             val width = (W - 2 * MARGIN - indent).toInt()
             val layout = StaticLayout.Builder.obtain(s, 0, s.length, paint, width).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
             if (y + layout.height > H - MARGIN) newPage()

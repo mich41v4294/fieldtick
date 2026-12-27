@@ -115,4 +115,21 @@ class SessionFormatTest {
         assertThat(SessionFormat.shortModel("RC-103G", null)).isEqualTo("RC-103G")
         assertThat(SessionFormat.shortModel(null, null)).isNull()
     }
+
+    @Test fun datesFollowTheAppLocaleNeverEnglishMonths() {
+        assertThat(SessionFormat.date(t, cs, prague)).isEqualTo("23. 12. 2026")
+        assertThat(SessionFormat.date(t, sk, prague)).isEqualTo("23. 12. 2026")
+        assertThat(SessionFormat.date(t, cs, prague)).doesNotContain("Dec")
+        assertThat(SessionFormat.shortDay(t, cs, prague)).doesNotContain("Wed")
+        assertThat(SessionFormat.monthHeader(t, cs, prague)).isEqualTo("Prosinec 2026")
+    }
+
+    @Test fun anOutingNameSavedAsAnEnglishDateIsShownInTheCurrentLocale() {
+        assertThat(SessionFormat.localizeLegacyDateName("Dec 27, 2026", cs)).isEqualTo("27. 12. 2026")
+        assertThat(SessionFormat.localizeLegacyDateName("Dec 27, 2026", sk)).isEqualTo("27. 12. 2026")
+        assertThat(SessionFormat.localizeLegacyDateName("Dec 27, 2026", en)).isEqualTo("Dec 27, 2026")
+        // Typed or generated names are left alone.
+        assertThat(SessionFormat.localizeLegacyDateName("Hřebeny", cs)).isEqualTo("Hřebeny")
+        assertThat(SessionFormat.localizeLegacyDateName("Výlet · 27. 12.", cs)).isEqualTo("Výlet · 27. 12.")
+    }
 }

@@ -34,7 +34,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +62,7 @@ import app.fieldtick.community.data.CommunityFilters
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.MarkerShape
+import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
 private fun PanelTitle(text: String) {
@@ -182,7 +182,7 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
 
             Row {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { actions.onResetFilters(id) }, enabled = f.activeCount > 0) { Text(stringResource(R.string.cm_filter_reset)) }
+                FtTonalButton(onClick = { actions.onResetFilters(id) }, enabled = f.activeCount > 0) { Text(stringResource(R.string.cm_filter_reset)) }
             }
         }
     }

@@ -199,7 +199,8 @@ object SpectrumXmlReader {
 
     private fun parseUtcNoZone(s: String): Long? = try {
         val t = s.trim()
-        if (t.endsWith("Z") || t.contains('+')) java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli()
+        // An explicit offset is `Z`, `+hh:mm` or `-hh:mm`; a negative offset used to fall through to the zone-less parse and fail.
+        if (t.endsWith("Z", ignoreCase = true) || Regex("[+-]\\d{2}:?\\d{2}$").containsMatchIn(t)) java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli()
         else LocalDateTime.parse(t).toInstant(ZoneOffset.UTC).toEpochMilli()
     } catch (_: DateTimeParseException) {
         null

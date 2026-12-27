@@ -3,6 +3,7 @@ package app.fieldtick.detector.radpro
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -18,7 +19,16 @@ class FakeRadPro(
     val trueCps: Double = 2.0,
     val batteryVoltage: Double = 1.421,
     val tubeType: String = "SBM-20",
+    /** Needed only for delayed replies ([replyDelayMs], [lateCommand]). */
+    private val scope: kotlinx.coroutines.CoroutineScope? = null,
 ) : SimulatedStreamPeer {
+
+    /** Latency of every reply (a real device over USB serial is not instantaneous). */
+    @Volatile var replyDelayMs: Long = 0L
+
+    /** The next reply to this command arrives [lateByMs] after the command (e.g. after the driver gave up waiting). */
+    @Volatile var lateCommand: String? = null
+    @Volatile var lateByMs: Long = 0L
 
     private var link: StreamPeerLink? = null
     private val framer = RadProProtocol.newFramer()
@@ -51,15 +61,31 @@ class FakeRadPro(
     }
 
     private fun handle(cmd: String) {
+        val late = lateCommand
+        if (late != null && cmd == late) {
+            lateCommand = null
+            val reply = replyFor(cmd)
+            scope?.launch { kotlinx.coroutines.delay(lateByMs); sendLine(reply) }
+            return
+        }
         val fail = failNextCommand
         if (fail != null && cmd == fail) {
             failNextCommand = null
             sendLine("ERROR")
             return
         }
+        val reply = replyFor(cmd)
+        if (replyDelayMs > 0 && scope != null) {
+            scope.launch { kotlinx.coroutines.delay(replyDelayMs); sendLine(reply) }
+        } else {
+            sendLine(reply)
+        }
+    }
+
+    private fun replyFor(cmd: String): String {
         val elapsedS = ((clock.elapsedMs() - startElapsedMs).coerceAtLeast(0L)) / 1000.0
         val currentPulses = (pulseBase + (elapsedS * trueCps).toLong()) and 0xFFFF_FFFFL
-        val reply = when (cmd) {
+        return when (cmd) {
             RadProProtocol.CMD_DEVICE_ID -> "OK $hardwareId;$softwareId;$deviceId"
             RadProProtocol.CMD_TUBE_SENSITIVITY -> "OK %.3f".format(Locale.ROOT, sensitivityCpmPerMicroSvH)
             RadProProtocol.CMD_TUBE_RATE -> "OK %.3f".format(Locale.ROOT, trueCps * 60.0)
@@ -68,7 +94,6 @@ class FakeRadPro(
             RadProProtocol.CMD_TUBE_TYPE -> "OK $tubeType"
             else -> "ERROR"
         }
-        sendLine(reply)
     }
 
     private fun sendLine(line: String) {

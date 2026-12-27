@@ -332,6 +332,10 @@ class GroupFlowsR2Test {
             assertThat(joinThroughScreens(ui(a), uiN, g.id.hex)).isInstanceOf(JoinUiState.Joined::class.java)
             assertThat(net.until(60_000) { n.exec { uiN.groups.first() }.any { it.id == g.id.hex } }).isTrue()
             net.advance(30_000) // a pending "Delete" from the old leave would run now (pendingPollMs)
+            // Deterministic (group-decisions): the removed phone learns of its removal from the remover, which hands it the news and
+            // then cuts the link. A phone that is not linked to the remover at that moment hears it only from a peer that still links
+            // it, and B may already hold the removal and refuse it: then it never hears it in this test. Remove once A links N.
+            assertThat(net.until(300_000) { a.repo.syncStatus.value.links.any { it.state == "LIVE" && it.peer == n.id } }).isTrue()
             a.exec { a.repo.removeMember(g.id, n.id) }
             assertThat(net.until(600_000) { n.exec { uiN.pastGroups.first() }.any { it.id == g.id.hex } }).isTrue()
             net.advance(30_000)

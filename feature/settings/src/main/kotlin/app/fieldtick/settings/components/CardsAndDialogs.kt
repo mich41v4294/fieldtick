@@ -17,12 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -31,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +51,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.settings.R
 
@@ -69,10 +69,10 @@ fun NoticeCard(
     modifier: Modifier = Modifier,
     body: String? = null,
     icon: ImageVector = when (kind) {
-        NoticeKind.INFO -> Icons.Outlined.Info
-        NoticeKind.SUCCESS -> Icons.Outlined.CheckCircle
-        NoticeKind.WARNING -> Icons.Outlined.WarningAmber
-        NoticeKind.ERROR -> Icons.Outlined.ErrorOutline
+        NoticeKind.INFO -> Icons.Rounded.Info
+        NoticeKind.SUCCESS -> Icons.Rounded.CheckCircle
+        NoticeKind.WARNING -> Icons.Rounded.WarningAmber
+        NoticeKind.ERROR -> Icons.Rounded.ErrorOutline
     },
     actions: (@Composable () -> Unit)? = null,
 ) {
@@ -119,11 +119,12 @@ fun NoticeButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bo
     FtOnContainerButton(onClick, container, onContainer, modifier, enabled, content)
 }
 
-/** Secondary action of a [NoticeCard]: text pill in the card's content colour, 48 dp high. */
+/** Secondary action of a [NoticeCard]: outlined pill in the card's own on-container colours, 48 dp high. */
 @Composable
 fun NoticeTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val onContainer = LocalNoticeColors.current?.second ?: MaterialTheme.colorScheme.onSurface
-    TextButton(onClick, modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = onContainer), content = content)
+    val (container, onContainer) = LocalNoticeColors.current
+        ?: (MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurface)
+    app.fieldtick.designsystem.FtOnContainerOutlinedButton(onClick, container, onContainer, modifier, content = content)
 }
 
 /** Confirmation for destructive or irreversible actions. */
@@ -135,7 +136,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
-    icon: ImageVector? = Icons.Outlined.WarningAmber,
+    icon: ImageVector? = Icons.Rounded.WarningAmber,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -143,13 +144,9 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(
-                onClick = { onConfirm(); onDismiss() },
-                colors = if (destructive) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                else ButtonDefaults.textButtonColors(),
-            ) { Text(confirmLabel) }
+            FtDialogConfirmButton(onClick = { onConfirm(); onDismiss() }, destructive = destructive) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -172,7 +169,7 @@ fun NumberInputDialog(
     // The current value starts selected, so typing replaces it (the cursor used to sit before it).
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(selectedAll(initial)) }
     val text = field.text
-    val parsed = parse(text)
+    val parsed = parsedNumber(text, parse)
     val error = when {
         text.isBlank() -> null
         parsed == null -> stringResource(R.string.error_not_a_number)
@@ -191,14 +188,20 @@ fun NumberInputDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            FtDialogConfirmButton(
                 onClick = { parsed?.let { onConfirm(it); onDismiss() } },
                 enabled = parsed != null && error == null,
             ) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
+
+/**
+ * [parse] of [text], but only a finite result: "NaN" and "1e999" parse as doubles yet pass every `v < lo || v > hi`
+ * range check (comparisons with NaN are false), so they must count as not a number.
+ */
+internal fun parsedNumber(text: String, parse: (String) -> Double?): Double? = parse(text)?.takeIf { it.isFinite() }
 
 /** [text] with all of it selected. */
 internal fun selectedAll(text: String) = TextFieldValue(text, selection = TextRange(0, text.length))
@@ -255,9 +258,9 @@ fun TextInputDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(text.trim()); onDismiss() }, enabled = error == null) { Text(stringResource(R.string.action_save)) }
+            FtDialogConfirmButton(onClick = { onConfirm(text.trim()); onDismiss() }, enabled = error == null) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -310,6 +313,6 @@ fun <T> ChoiceDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

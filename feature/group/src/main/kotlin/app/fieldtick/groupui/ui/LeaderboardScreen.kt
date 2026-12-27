@@ -14,10 +14,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -27,13 +27,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +58,7 @@ import app.fieldtick.designsystem.FtAvatar
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtContentRow
 import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtInfoButton
 import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtStatusChip
@@ -74,6 +79,9 @@ import kotlinx.coroutines.flow.Flow
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 data class LeaderboardActions(
     val onBack: () -> Unit = {},
@@ -107,7 +115,11 @@ fun LeaderboardScreen(
         messages.collect { snackbar.showSnackbar(if (it == LeaderboardMessage.SAVED) saved else failed) }
     }
     val title = state.outingName.takeIf { state.scope == BoardScope.OUTING } ?: state.groupName.ifBlank { stringResource(R.string.ft_grp_lb_title) }
-    GroupScaffold(title, actions.onBack, modifier, snackbar) { pad ->
+    GroupScaffold(
+        title, actions.onBack, modifier, snackbar,
+        // Sharing is the point of a leaderboard: it sits in the top bar (as well as at the bottom), always in sight.
+        actions = { if (state.loaded && !state.notFound) ShareAction(state.set?.isEmpty == false, actions) },
+    ) { pad ->
         when {
             !state.loaded -> Unit
             state.notFound -> FtEmptyState(stringResource(R.string.ft_grp_lb_not_found), Modifier.padding(pad))
@@ -128,7 +140,12 @@ private fun Body(s: LeaderboardUiState, a: LeaderboardActions, pad: PaddingValue
         if (s.canSwitchScope) item {
             val scopes = listOf(BoardScope.OUTING to R.string.ft_grp_lb_scope_outing, BoardScope.GROUP to R.string.ft_grp_lb_scope_group)
             val label = stringResource(R.string.ft_grp_lb_scope_label)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+                // Equal-width segments overlap their labels at large font sizes: plain chips wrap instead.
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    scopes.forEach { (sc, res) -> FilterChip(selected = s.scope == sc, onClick = { a.onScope(sc) }, label = { Text(stringResource(res)) }) }
+                }
+            } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
                 scopes.forEachIndexed { i, (sc, res) ->
                     SegmentedButton(
                         selected = s.scope == sc, onClick = { a.onScope(sc) },
@@ -146,7 +163,13 @@ private fun Body(s: LeaderboardUiState, a: LeaderboardActions, pad: PaddingValue
             }
         }
         if (s.scope == BoardScope.GROUP) item { RangeChips(s, a) }
-        item { FtSupportingText(stringResource(kindNote(s.kind))) }
+        item {
+            // "Fair comparison" is jargon: the info icon explains it.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FtSupportingText(stringResource(kindNote(s.kind)), Modifier.weight(1f))
+                if (s.kind == BoardKind.FAIR) FtInfoButton(stringResource(R.string.ft_grp_lb_board_fair), stringResource(R.string.ft_grp_lb_info_fair))
+            }
+        }
         if (s.hasPrivate) item {
             FtSwitchRow(
                 title = stringResource(R.string.ft_grp_lb_include_private), checked = s.includePrivate, onCheckedChange = a.onIncludePrivate,
@@ -196,10 +219,10 @@ private fun RangeChips(s: LeaderboardUiState, a: LeaderboardActions) {
         DatePickerDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
-                TextButton(
+                FtDialogConfirmButton(
                     enabled = st.selectedStartDateMillis != null,
                     onClick = {
-                        val from = st.selectedStartDateMillis ?: return@TextButton
+                        val from = st.selectedStartDateMillis ?: return@FtDialogConfirmButton
                         // The picker returns UTC midnights: the end day is included to its last millisecond.
                         val to = (st.selectedEndDateMillis ?: from) + 24L * 3_600_000 - 1
                         picking = false
@@ -207,7 +230,7 @@ private fun RangeChips(s: LeaderboardUiState, a: LeaderboardActions) {
                     },
                 ) { Text(stringResource(R.string.ft_grp_lb_range_apply)) }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.ft_grp_cancel)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { picking = false }) { Text(stringResource(R.string.ft_grp_cancel)) } },
         ) { DateRangePicker(state = st, modifier = Modifier.heightIn(max = 520.dp)) }
     }
 }
@@ -216,15 +239,18 @@ private fun RangeChips(s: LeaderboardUiState, a: LeaderboardActions) {
 private fun EntryRow(e: BoardEntry, kind: BoardKind, running: Boolean, a: LeaderboardActions, shapes: androidx.compose.material3.ListItemShapes) {
     val value = e.value?.let { valueText(kind, it) }
     val unranked = e.unranked.takeIf { it != Unranked.NONE }?.let { stringResource(unrankedText(it)) }
-    val name = if (e.isMe) "${e.name} (${stringResource(R.string.ft_grp_you)})" else e.name
+    val name = if (e.isMe) stringResource(R.string.ft_grp_name_you, e.name) else e.name
     val desc = if (e.rank != null) stringResource(R.string.ft_grp_lb_rank_desc, name, e.rank!!, value.orEmpty())
     else stringResource(R.string.ft_grp_lb_unranked_desc, name, unranked.orEmpty())
+    // At very large font sizes the value would squeeze the name out of the row: it moves into the second line instead.
+    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f
     val detail = buildList {
+        if (big && value != null) add(value)
         e.findName?.takeIf { it.isNotBlank() }?.let { add(it) }
         if (kind == BoardKind.FAIR && e.doseMicroSvH != null) add(stringResource(R.string.ft_grp_lb_dose, doseString(e.doseMicroSvH!!)))
         if (e.privateToMe) add(stringResource(R.string.ft_grp_lb_private_mark))
         if (unranked != null) add(unranked)
-    }.joinToString(" · ").ifEmpty { null }
+    }.joinToString("\u00A0· ").ifEmpty { null }
     val leading: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -235,7 +261,7 @@ private fun EntryRow(e: BoardEntry, kind: BoardKind, running: Boolean, a: Leader
             FtAvatar(GroupFormat.initial(e.name), Color(e.colourArgb), size = 40.dp)
         }
     }
-    val trailing: @Composable (() -> Unit)? = value?.let { v -> { Text(v, style = MaterialTheme.typography.titleSmall) } }
+    val trailing: @Composable (() -> Unit)? = if (big) null else value?.let { v -> { Text(v, style = MaterialTheme.typography.titleSmall) } }
     val supporting: @Composable (() -> Unit)? = detail?.let { d -> { Text(d) } }
     val mod = Modifier.semantics(mergeDescendants = true) { contentDescription = desc }
     if (e.findUuid != null) {
@@ -271,26 +297,49 @@ private fun ActionsBlock(s: LeaderboardUiState, a: LeaderboardActions) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             androidx.compose.foundation.layout.Box {
                 Button(onClick = { menu = true }, enabled = s.set?.isEmpty == false, modifier = Modifier.heightIn(min = 56.dp)) {
-                    Icon(Icons.Outlined.Share, contentDescription = null)
+                    Icon(Icons.Rounded.Share, contentDescription = null)
                     Text(stringResource(R.string.ft_grp_lb_export), modifier = Modifier.padding(start = 8.dp))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.ft_grp_lb_export_csv)) }, leadingIcon = { Icon(Icons.Outlined.TableChart, null) },
-                        onClick = { menu = false; a.onShareCsv() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.ft_grp_lb_export_image)) }, leadingIcon = { Icon(Icons.Outlined.Image, null) },
-                        onClick = { menu = false; a.onShareImage() },
-                    )
-                }
+                ExportMenu(menu, { menu = false }, a)
             }
-            if (s.scope == BoardScope.OUTING) TextButton(onClick = a.onSave, modifier = Modifier.heightIn(min = 56.dp)) {
-                Icon(Icons.Outlined.Save, contentDescription = null)
+            if (s.scope == BoardScope.OUTING) FtTonalButton(onClick = a.onSave, modifier = Modifier.heightIn(min = 56.dp)) {
+                Icon(Icons.Rounded.Save, contentDescription = null)
                 Text(stringResource(R.string.ft_grp_lb_save), modifier = Modifier.padding(start = 8.dp))
             }
         }
         FtSupportingText(stringResource(R.string.ft_grp_lb_export_note))
+    }
+}
+
+/** The two ways to export the board on screen; the route owns the consent rules and the share sheet. */
+@Composable
+private fun ExportMenu(expanded: Boolean, onDismiss: () -> Unit, a: LeaderboardActions) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.ft_grp_lb_export_csv)) }, leadingIcon = { Icon(Icons.Rounded.TableChart, null) },
+            onClick = { onDismiss(); a.onShareCsv() },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.ft_grp_lb_export_image)) }, leadingIcon = { Icon(Icons.Rounded.Image, null) },
+            onClick = { onDismiss(); a.onShareImage() },
+        )
+    }
+}
+
+/** The share icon of the top bar (with a tooltip and a spoken label); disabled while there is nothing to export. */
+@Composable
+private fun ShareAction(enabled: Boolean, a: LeaderboardActions) {
+    var menu by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.ft_grp_lb_share_action)
+    androidx.compose.foundation.layout.Box {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState(),
+        ) {
+            IconButton(onClick = { menu = true }, enabled = enabled) { Icon(Icons.Rounded.Share, contentDescription = label) }
+        }
+        ExportMenu(menu, { menu = false }, a)
     }
 }
 

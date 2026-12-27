@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,9 +70,9 @@ class UsbDeviceMonitor(
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         // System-protected USB broadcasts.
-        context.registerReceiver(attachReceiver, attachFilter, Context.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context, attachReceiver, attachFilter, ContextCompat.RECEIVER_EXPORTED)
         // App-private permission callback sent with explicit package.
-        context.registerReceiver(permissionReceiver, IntentFilter(ACTION_USB_PERMISSION), Context.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, permissionReceiver, IntentFilter(ACTION_USB_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     fun stop() {
@@ -106,6 +107,15 @@ class UsbDeviceMonitor(
             log("USB attached: ${device?.deviceName ?: "unknown"}")
             onUsbStateChanged(true, false, device)
         }
+    }
+
+    /**
+     * The activity was opened with `USB_DEVICE_ATTACHED`. The activity is exported, so any app can send that intent with a
+     * made-up `UsbDevice` extra: the extra is ignored, and every device [UsbManager] really lists now is reported instead.
+     */
+    fun onAttachIntent() {
+        refresh()
+        for (device in _attachedDevices.value) onDeviceAttached(device)
     }
 
     /** Handles an `ACTION_USB_DEVICE_DETACHED` broadcast. */

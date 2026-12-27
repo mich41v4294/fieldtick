@@ -10,14 +10,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +25,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.crash.shareZip
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Explains and drives [GitHubReportFlow]: while the ZIP is being saved, a short progress dialog; once saved, a
@@ -60,7 +62,7 @@ fun GitHubReportDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.ft_gh_report)) },
             text = { Text(stringResource(if (detectorRequest) R.string.dreq_gh_failed else R.string.ft_gh_failed)) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_gh_close)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = onDismiss) { Text(stringResource(R.string.ft_gh_close)) } },
         )
         is GitHubReportState.Saved -> {
             val title = stringResource(R.string.ft_crash_share_title)
@@ -82,13 +84,13 @@ fun GitHubReportDialog(
                 },
                 dismissButton = {
                     Row {
-                        TextButton(onClick = { context.shareZip(state.zip, title) }) { Text(stringResource(R.string.ft_gh_share)) }
-                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_gh_close)) }
+                        FtDialogDismissButton(onClick = { context.shareZip(state.zip, title) }) { Text(stringResource(R.string.ft_gh_share)) }
+                        FtTonalButton(onClick = onDismiss) { Text(stringResource(R.string.ft_gh_close)) }
                     }
                 },
                 confirmButton = {
                     FilledTonalButton(onClick = { if (context.openInBrowser(state.url)) onOpened() else onNoBrowser() }) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.ft_gh_open))
                     }
@@ -115,6 +117,6 @@ fun GitHubHelpLink(label: String, title: String, summary: String, modifier: Modi
     if (tonal) {
         androidx.compose.material3.FilledTonalButton(onClick = open, modifier = modifier) { Text(label) }
     } else {
-        TextButton(onClick = open, modifier = modifier) { Text(label) }
+        FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
     }
 }

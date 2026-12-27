@@ -24,7 +24,8 @@ object Coordinates {
     }
 
     private fun num(t: String) = t.replace(',', '.').toDouble()
-    private fun valid(lat: Double, lon: Double): GeoPoint? = GeoPoint(lat, lon).takeIf { it.isValid }
+    // `+ 0.0` turns a negative zero ("0°S") into 0.0 so it never prints or serialises as "-0".
+    private fun valid(lat: Double, lon: Double): GeoPoint? = GeoPoint(lat + 0.0, lon + 0.0).takeIf { it.isValid }
 
     private fun parseGeoUri(s: String): GeoPoint? {
         if (!s.startsWith("geo:", ignoreCase = true)) return null

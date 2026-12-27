@@ -91,6 +91,8 @@
     <string name="live_start_session">Spustit záznam</string>
     <string name="live_stop_session">Zastavit záznam</string>
     <string name="live_stop_survey">Odpojit a zastavit měření</string>
+    <string name="live_stop_session_confirm_title">Zastavit záznam?</string>
+    <string name="live_stop_session_confirm_body">Záznam se uloží a skončí. Detektor zůstane připojen.</string>
     <string name="live_stop_survey_confirm_title">Zastavit měření?</string>
     <string name="live_stop_survey_confirm_body">Detektor se odpojí a měření skončí. Dosud zaznamenané zůstane uloženo.</string>
     <string name="live_stop_survey_confirm">Zastavit měření</string>
@@ -99,7 +101,7 @@
     <string name="live_scan_label">Skenovat štítek vzorku</string>
     <string name="live_open_car_mode">Režim auta</string>
     <string name="live_not_recording">Nenahrává se</string>
-    <string name="live_session_hint">Ukládá se trasa, dávka a nálezy</string>
+    <string name="live_session_hint">Spusťte nahrávání a uložíte trasu, dávku i nálezy</string>
     <string name="live_recording">Nahrávání</string>
     <plurals name="live_finds">
         <item quantity="one">%d nález</item>

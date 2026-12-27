@@ -18,8 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -117,7 +117,7 @@ internal fun ColourPicker(selected: Int, onSelect: (Int) -> Unit, modifier: Modi
                         .border(BorderStroke(if (isSel) 3.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isSel) Icon(Icons.Outlined.Check, contentDescription = null, tint = if (c.luminance() > 0.5f) Color.Black else Color.White)
+                    if (isSel) Icon(Icons.Rounded.Check, contentDescription = null, tint = if (c.luminance() > 0.5f) Color.Black else Color.White)
                 }
             }
         }
@@ -130,7 +130,7 @@ internal fun ConsentCard(modifier: Modifier = Modifier) {
     InfoCard(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(stringResource(R.string.ft_grp_consent_title), style = MaterialTheme.typography.titleSmall)
             }
             Text(stringResource(R.string.ft_grp_consent_what), style = MaterialTheme.typography.bodyMedium)

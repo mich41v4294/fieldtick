@@ -25,8 +25,11 @@ class ImportSessionController(
     val state: StateFlow<ImportHubUiState> = _state.asStateFlow()
 
     /** Ingests and inspects incoming URIs from an Android Intent. Never fails the whole batch on one bad item. */
-    suspend fun inspectUris(resolver: ContentResolver, uris: List<IncomingImportUri>) {
-        if (uris.isEmpty()) return
+    suspend fun inspectUris(resolver: ContentResolver, incoming: List<IncomingImportUri>) {
+        if (incoming.isEmpty()) return
+        // Another app decides how many URIs it sends: take a bounded batch and tell the user about the rest.
+        val uris = incoming.take(ImportSizeCaps.MAX_FILES_PER_SHARE)
+        val skipped = incoming.size - uris.size
         val placeholders = uris.mapIndexed { idx, inc ->
             ImportQueueItem(
                 id = "uri-${idx}-${UUID.randomUUID().toString().take(8)}",
@@ -34,7 +37,7 @@ class ImportSessionController(
                 status = ImportItemStatus.Inspecting,
             )
         }
-        _state.update { it.copy(items = placeholders, isInspecting = true, finished = false, progressFraction = null) }
+        _state.update { it.copy(items = placeholders, isInspecting = true, finished = false, progressFraction = null, skippedOverLimit = skipped) }
 
         val updated = ArrayList<ImportQueueItem>(placeholders.size)
         for ((idx, inc) in uris.withIndex()) {

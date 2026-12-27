@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -66,7 +67,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -117,6 +117,8 @@ import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Callbacks of [SessionsScreen]; every method has a no-op default. */
 @Stable
@@ -236,7 +238,8 @@ fun SessionsScreen(
                         large = true,
                         title = { Text(stringResource(R.string.st_sessions_title), modifier = Modifier.semantics { heading() }) },
                         subtitle = {
-                            if (remainingCount > 0) Text(pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount))
+                            // Always present once loaded, so the bar keeps the same height for an empty list.
+                            if (remainingCount > 0 || !state.loading) Text(pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount))
                         },
                         actions = {
                             IconButton(onClick = actions::onOpenDoseLog) { Icon(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log)) }
@@ -331,9 +334,9 @@ fun SessionsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { requestDelete(s, alsoFinds); deleting = null }) { Text(stringResource(R.string.st_delete)) }
+                FtDialogConfirmButton(onClick = { requestDelete(s, alsoFinds); deleting = null }, destructive = true) { Text(stringResource(R.string.st_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.st_cancel)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { deleting = null }) { Text(stringResource(R.string.st_cancel)) } },
         )
     }
 }
@@ -423,6 +426,7 @@ private fun FilterRow(selected: SessionFilter, onChange: (SessionFilter) -> Unit
     LaunchedEffect(selected) { listState.animateScrollToItem(SessionFilter.entries.indexOf(selected)) }
     LazyRow(
         state = listState,
+        modifier = Modifier.ftHorizontalEdgeFade(listState),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -557,13 +561,15 @@ fun SessionRow(
                     Spacer(Modifier.size(6.dp))
                     PrivacyIcon(item.isPrivate, Modifier.size(16.dp))
                 }
-                val when_ = buildString {
-                    append(SessionFormat.shortDay(item.startWallMs, locale, zone))
-                    append(" · ")
-                    append(SessionFormat.timeRange(item.startWallMs, item.endWallMs, locale, zone))
-                    item.durationMs?.let { append(" · ").append(SessionFormat.duration(it)) }
+                // Unbreakable segments in a flow row: wrapping happens between segments, so a separator never dangles at a line end.
+                val whenParts = listOfNotNull(
+                    SessionFormat.shortDay(item.startWallMs, locale, zone),
+                    SessionFormat.timeRange(item.startWallMs, item.endWallMs, locale, zone),
+                    item.durationMs?.let { SessionFormat.duration(it) },
+                ).map { it.replace(' ', '\u00A0') }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (part in whenParts) Text(part, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(when_, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 Spacer(Modifier.size(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (item.isActive) RecordingPill()
@@ -643,7 +649,7 @@ internal fun RenameDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(name.trim(), note.trim()) }) { Text(stringResource(R.string.st_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.st_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onSave(name.trim(), note.trim()) }) { Text(stringResource(R.string.st_save)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.st_cancel)) } },
     )
 }

@@ -21,8 +21,10 @@ object EnvelopeCodec {
      * The version byte is part of the signed header (and of the AEAD data), so nobody but the writer can change it.
      * 4 (group-orgs, 16.6): several organizers (`Role`, the causal past `seen` on authority events), history sharing (`HistoryGrant`,
      * `historyFrom` in `Endorse`), key generations `epoch << 16 | tag`.
+     * 5 (group-decisions, 16.6): an `OutingStart`'s name and start are sealed under the outing's own key (its id no longer includes the
+     * start), and `Endorse` carries its writer's causal past (only an organizer may share history from before the admission, 16.5).
      */
-    const val VERSION = 4
+    const val VERSION = 5
 
     /** Oldest version still read: v2 envelopes (older peers, and this phone's own log from before the update) decode with `publishable = false`. */
     const val MIN_VERSION = 2
@@ -61,7 +63,7 @@ object EnvelopeCodec {
     ): Envelope {
         require(version in MIN_VERSION..VERSION) { "unsupported envelope version" }
         val me = crypto.identity().memberId
-        val kind = if (EventType.isKeyMaterial(type)) KIND_KEY else KIND_EVENT
+        val kind = if (EventType.isPlain(type, version)) KIND_KEY else KIND_EVENT
         val ct = if (kind == KIND_KEY) payload else {
             requireNotNull(key) { "no key for scope" }
             val ctLen = payload.size + 16

@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fieldtick.signal.spectrum.Chain
 import app.fieldtick.signal.spectrum.ChainEvidence
@@ -35,6 +35,9 @@ import app.fieldtick.signal.spectrum.KuthResult
 import app.fieldtick.signal.spectrum.LineEvidence
 import java.util.Locale
 import kotlin.math.abs
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
 internal fun chainName(c: Chain): String = stringResource(
@@ -119,8 +122,8 @@ internal fun AnalysisCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { showCalibrate = true }, enabled = hasBackground) { Text(stringResource(R.string.sp_an_calibrate)) }
-                if (referenceCount > 0) TextButton(onClick = actions::onClearKuthReferences) { Text(stringResource(R.string.sp_an_calibrate_clear)) }
+                FtTonalButton(onClick = { showCalibrate = true }, enabled = hasBackground) { Text(stringResource(R.string.sp_an_calibrate)) }
+                if (referenceCount > 0) FtTonalButton(onClick = actions::onClearKuthReferences) { Text(stringResource(R.string.sp_an_calibrate_clear)) }
             }
             Text(stringResource(R.string.sp_disclaimer), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
@@ -141,8 +144,8 @@ private fun LineRow(l: LineEvidence) {
     else stringResource(R.string.sp_an_line_below, num(l.detectionLimit, 0))
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
-            Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = if (l.detected) scheme.onSurface else scheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = if (l.detected) scheme.onSurface else scheme.onSurfaceVariant, textAlign = TextAlign.End)
         }
         if (l.overlapsWith.isNotEmpty()) {
             val shared = l.overlapsWith.map { c -> chainName(c) }.joinToString(", ")
@@ -156,8 +159,8 @@ private fun KuthRows(r: KuthResult) {
     val scheme = MaterialTheme.colorScheme
     @Composable
     fun row(name: String, text: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
-        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = scheme.onSurface)
+        Text(name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = scheme.onSurface, textAlign = TextAlign.End)
     }
     @Composable
     fun txt(value: Double, sigma: Double, ok: Int, below: Int): String {
@@ -228,7 +231,7 @@ internal fun KuthReferenceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(pk ?: 0.0, pu ?: 0.0, pt ?: 0.0) }, enabled = valid) { Text(stringResource(R.string.sp_an_calibrate_add)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onAdd(pk ?: 0.0, pu ?: 0.0, pt ?: 0.0) }, enabled = valid) { Text(stringResource(R.string.sp_an_calibrate_add)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
     )
 }

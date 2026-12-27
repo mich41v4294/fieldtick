@@ -44,7 +44,7 @@ Third-party actions are pinned to commit SHAs, with the version in a comment; Re
    - `fieldtick-phone-<tag>-arm64-v8a.apk`, `fieldtick-phone-<tag>-universal.apk` and `fieldtick-watch-<tag>.apk` (see [Which APK do I download?](#which-apk-do-i-download)). These are signed with the release key when the signing secrets are set; see below.
    - Without signing secrets, you get `…-unsigned.apk` release builds (`fieldtick-phone-<tag>-arm64-v8a-unsigned.apk` and so on) and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
    - The watch-face APKs `fieldtick-watchface-analog-<tag>.apk` and `fieldtick-watchface-digital-<tag>.apk` (sideload).
-   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab` and `fieldtick-watchface-digital-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). If R8 minification is ever enabled for the phone or watch app, the `mapping.txt` of each is attached as `fieldtick-<phone|watch>-play-<tag>-mapping.txt`; today it is off for both, so there is none.
+   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab` and `fieldtick-watchface-digital-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). The R8 mappings are attached as one archive, `fieldtick-mappings-<tag>.zip`, containing `fieldtick-<phone|watch>-play-<tag>-mapping.txt` for the bundles (Play already gets them inside the bundle, see [Uploading to Google Play](#uploading-to-google-play)) and `fieldtick-<phone|watch>-<tag>-mapping.txt` for the sideload APKs (both phone APKs share it).
    - `fieldtick-screenshots-<tag>.zip`, the README images.
    - `fieldtick-licenses-<tag>.zip`, the project `LICENSE`, `NOTICE`, and full third-party licence texts.
    - `SHA256SUMS.txt`, including checksums for the APKs, bundles, screenshots, and licence archive.
@@ -123,9 +123,39 @@ FIELDTICK_KEYSTORE_PASSWORD=… FIELDTICK_KEY_ALIAS=fieldtick FIELDTICK_KEY_PASS
 ```
 The signed APKs are `app/build/outputs/apk/release/app-release.apk` and `wear/build/outputs/apk/release/wear-release.apk`. Add `-Pfieldtick.abiSplits=true` to get the per-processor phone APKs the release publishes (`app-arm64-v8a-release.apk` and `app-universal-release.apk`).
 
+### Testing the shrunk release build
+
+Release builds of the phone and watch apps are shrunk by R8: unused library code and resources are removed, nothing is renamed
+(`-dontobfuscate`), and every class and member of FieldTick itself (`app.fieldtick.**`) is kept whole. The rules, each with its reason,
+are in `app/proguard-rules.pro` and `wear/proguard-rules.pro`. Debug builds are not shrunk, so after adding or upgrading a dependency
+(especially one that uses reflection, JNI or `ServiceLoader`), test a release build before releasing:
+
+```sh
+# Release build signed with your local debug key (installs over a debug build, pairs with a debug-signed watch).
+./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest :wear:assembleRelease -Pfieldtick.releaseTest=true
+adb -s <phone> install -r app/build/outputs/apk/release/app-release.apk
+adb -s <watch> install -r wear/build/outputs/apk/release/wear-release.apk
+tools/smoke/run.sh <phone> app/build/outputs/apk/release/app-release.apk \
+    app/build/outputs/apk/androidTest/release/app-release-androidTest.apk out
+```
+
+`-Pfieldtick.releaseTest=true` is for local testing only, never for a published build: besides the debug signature it points the
+instrumented tests at the release variant and adds `app/proguard-release-test.pro`, which keeps the library classes the test APK
+borrows from the app (androidx.test needs `androidx.tracing`, the accessibility checks need androidx.core and Guava). So the hand-run check of
+exactly what ships is a walk through the app on a release build without the property (signed with the release key, see
+[Signed builds locally](#signed-builds-locally)). Watch `adb logcat` for `ClassNotFoundException`, `NoSuchMethodError`, `NoSuchFieldError` and
+`Serializer for class … not found`.
+
+R8 writes `mapping.txt`, `seeds.txt` (what the rules kept), `usage.txt` (what was removed) and `configuration.txt` (all merged rules,
+including the ones libraries ship) to `<module>/build/outputs/mapping/release/`. A dependency that refers to classes missing from
+the classpath fails the build with "Missing classes detected"; read the classes in `missing_rules.txt`, find out why they are absent
+(usually an optional dependency) and add a `-dontwarn` with that reason. Never paste the whole generated file. Resources are shrunk too: one that no code references but something reads by name (like `@array/android_wear_capabilities`,
+which Play services reads to pair phone and watch) must be listed in `res/raw/fieldtick_keep.xml` of that module; `tools:keep` in a
+`values/` file is ignored. `resources.txt` in the same folder says which resources were removed ("is not reachable").
+
 ## Which APK do I download?
 
-The sideload phone app carries native libraries (maps and others) for four processor types, which makes one universal APK about 150 MB. The release therefore publishes two phone APKs, built with `-Pfieldtick.abiSplits=true` (AGP ABI splits, release build only):
+The sideload phone app carries native libraries (maps and others) for four processor types, which makes one universal APK about 80 MB (the arm64-v8a one is about 43 MB). The release therefore publishes two phone APKs, built with `-Pfieldtick.abiSplits=true` (AGP ABI splits, release build only):
 
 | File | For |
 |---|---|
@@ -249,8 +279,9 @@ different apps, so they may share a code. Upload the phone and watch bundles to 
   needed (you may add one later). **A lost key can't be recovered from Google** (Play stores it, but only to sign; it will not give it back), so the
   two-copies backup of the keystore and its password is essential. The keystore is PKCS12 (the `keytool` default), so the key password is the same as the keystore password:
   `FIELDTICK_KEY_PASSWORD` gets the same value as `FIELDTICK_KEYSTORE_PASSWORD`. Do the same for each watch face app.
-- **Mapping files.** R8 is off for the phone and watch apps, so no `mapping.txt` exists for them today. (R8 is on for the code-free watch faces only, to strip the generated `R` classes: bundletool refuses a minSdk 33+ watch face bundle with dex files; their mapping is empty and not needed.) Upload it with the bundle (Play Console > the release > the bundle's
-  App bundle explorer > Downloads > Upload deobfuscation file) when minification is enabled; the workflow then attaches it as `…-mapping.txt`. The phone bundle contains prebuilt native libraries from dependencies; Play may note that no native debug symbols were uploaded, which can be ignored.
+- **Mapping files.** Release builds of the phone and watch apps are shrunk by R8 (see [Testing the shrunk release build](#testing-the-shrunk-release-build)). Class and method names are not obfuscated, so crash reports are readable without it, but R8 inlines and moves code and writes `r8-map-id-…` in place of the source file name, so files and line numbers are only exact with the mapping. For a stack trace from a sideload APK (a GitHub issue, a crash report shared from the app), unzip `fieldtick-mappings-<tag>.zip` and run `retrace fieldtick-phone-<tag>-mapping.txt trace.txt` (`retrace` is in the Android SDK command-line tools) with the mapping of that release. The Gradle plugin puts the mapping inside each bundle (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), so Play
+  picks it up with the upload and there is nothing extra to do; it is never delivered to devices. Check it once in Play Console > the release > the bundle's
+  App bundle explorer > Downloads ("Deobfuscation file" is listed). If it is missing, upload `fieldtick-phone-play-<tag>-mapping.txt` (from `fieldtick-mappings-<tag>.zip`) / `fieldtick-watch-play-<tag>-mapping.txt` there (Upload deobfuscation file); use the `-play-` files, the sideload ones belong to the GitHub APKs. (The code-free watch faces have no mapping: R8 is on for them only to strip the generated `R` classes, because bundletool refuses a minSdk 33+ watch face bundle with dex files.) The phone bundle contains prebuilt native libraries from dependencies; Play may note that no native debug symbols were uploaded, which can be ignored.
 - **Testing first.** Upload to **internal testing** first (available within minutes, no review), install through the opt-in link on a phone and a paired
   watch, then promote to closed testing and later production. Never upload `…-unsigned.aab`: it is a build without signing secrets, for checking only.
 - **Android Auto closed track.** The default Play bundle has no car app. For the Android Auto review, rerun the release workflow with `FIELDTICK_ANDROID_AUTO=true`

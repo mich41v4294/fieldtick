@@ -47,7 +47,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
@@ -163,6 +162,8 @@ internal fun RockCatalogueGrid(
     onStartRockMeasurement: () -> Unit,
     onPrintAll: (List<CatalogueItem>) -> Unit,
     modifier: Modifier = Modifier,
+    /** Room kept free at the end of the grid for a floating action button. */
+    bottomExtra: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val controls = state.controls
     val sections = remember(state.items, controls) { Catalogue.arrange(state.items, controls) }
@@ -178,7 +179,7 @@ internal fun RockCatalogueGrid(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(),
-            bottom = padding.calculateBottomPadding() + if (selecting) 96.dp else 24.dp,
+            bottom = padding.calculateBottomPadding() + (if (selecting) 96.dp else 24.dp) + bottomExtra,
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -192,7 +193,7 @@ internal fun RockCatalogueGrid(
                 CatalogueChips(controls, chains, sites, onControls)
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "cat-count", contentType = "header") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (controls.filter.active) stringResource(R.string.st_cat_count_filtered, visibleCount, state.items.size)
                         else pluralStringResource(R.plurals.st_cat_count, state.items.size, state.items.size),
@@ -438,6 +439,7 @@ internal fun CatalogueCard(
         SessionFormat.date(item.wallMs, locale, zone),
     ).joinToString(" · ")
     val description = stringResource(R.string.st_cat_card_cd, name, value, chainLabel(chain))
+    val tileValue = remember(value) { unitOnOwnLine(value) }
     Surface(
         shape = MaterialTheme.shapes.large,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -459,7 +461,7 @@ internal fun CatalogueCard(
                 if (hasPhoto) {
                     PhotoImage(item.photo, null, Modifier.fillMaxSize(), maxSidePx = thumbPx)
                 } else {
-                    ChainPlaceholder(item, value, Modifier.fillMaxSize())
+                    ChainPlaceholder(item, tileValue, Modifier.fillMaxSize())
                 }
                 ChainBadge(chain, Catalogue.glyph(item.mainChain), Modifier.align(Alignment.TopStart).padding(8.dp))
                 Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
@@ -481,8 +483,8 @@ internal fun CatalogueCard(
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (hasPhoto) {
                     Text(
-                        value,
-                        style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
+                        tileValue,
+                        style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 2,
                     )
@@ -494,6 +496,18 @@ internal fun CatalogueCard(
             }
         }
     }
+}
+
+/**
+ * A tile value as "number" + line break + "unit", with a word joiner after the slash so the unit ("μSv/h") can never
+ * break inside, whatever the font scale. The unit is whatever follows the last non-breaking space.
+ */
+internal fun unitOnOwnLine(value: String): String {
+    val i = value.lastIndexOf('\u00A0')
+    val joined = value.replace("/", "/\u2060")
+    if (i < 0) return joined
+    val unit = value.substring(i + 1)
+    return value.substring(0, i) + "\n" + unit.replace("/", "/\u2060")
 }
 
 /** A small pill with the chain glyph ("U", "Th", "K", "U+Th", "?"). */
@@ -529,7 +543,7 @@ private fun ChainPlaceholder(item: CatalogueItem, value: String, modifier: Modif
             style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.tertiary,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 3,
         )
     }
 }

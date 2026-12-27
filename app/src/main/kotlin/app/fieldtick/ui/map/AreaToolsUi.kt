@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +94,7 @@ internal fun EditorCard(c: CoverageSweepController, m: CoverageMode.Editing, mod
             ) { Text(stringResource(if (m.areaId == null) R.string.ft_cov_save else R.string.ft_cov_save_changes)) }
         }
     }
-    if (naming) NameDialog(defaultName = stringResource(R.string.ft_cov_default_name, c.ui.areas.size + 1), onDismiss = { naming = false }) { c.saveEditing(it); naming = false }
+    if (naming) NameDialog(defaultName = defaultAreaName(c), existingNames = c.ui.areas.map { it.name }, onDismiss = { naming = false }) { c.saveEditing(it); naming = false }
 }
 
 @Composable
@@ -176,7 +175,7 @@ internal fun CircleCard(c: CoverageSweepController, m: CoverageMode.CircleTool, 
             ) { Text(stringResource(if (m.areaId == null) R.string.ft_cov_save else R.string.ft_cov_save_changes)) }
         }
     }
-    if (naming) NameDialog(defaultName = stringResource(R.string.ft_cov_default_name, c.ui.areas.size + 1), onDismiss = { naming = false }) { c.saveCircle(it); naming = false }
+    if (naming) NameDialog(defaultName = defaultAreaName(c), existingNames = c.ui.areas.map { it.name }, onDismiss = { naming = false }) { c.saveCircle(it); naming = false }
 }
 
 /** Pick an imported area: tap a polygon, confirm. */
@@ -202,4 +201,11 @@ internal fun PickingCard(c: CoverageSweepController, m: CoverageMode.Picking, mo
         }
     }
     if (naming) NameDialog(defaultName = m.candidate?.label.orEmpty(), onDismiss = { naming = false }) { c.savePicked(it); naming = false }
+}
+
+/** The name offered for a new area: "Area 1", or the next number no saved area already uses. */
+@androidx.compose.runtime.Composable
+private fun defaultAreaName(c: CoverageSweepController): String {
+    val res = androidx.compose.ui.platform.LocalContext.current.resources
+    return androidx.compose.runtime.remember(c.ui.areas) { AreaNames.nextDefault(c.ui.areas.map { it.name }) { res.getString(R.string.ft_cov_default_name, it) } }
 }

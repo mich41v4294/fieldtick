@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resources that release-build resource shrinking (isShrinkResources) must keep although no code references them.
+  The resource shrinker reads tools:keep only from res/raw files like this one, not from values/ files; this file is
+  not packaged into the APK.
+  android_wear_capabilities (values/wear.xml) is read by name by Google Play services to advertise this app's Wear Data
+  Layer capability to the paired phone or watch; without it the two apps cannot find each other.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities" />

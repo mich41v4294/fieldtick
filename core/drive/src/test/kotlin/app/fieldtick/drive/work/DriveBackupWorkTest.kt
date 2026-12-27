@@ -21,6 +21,7 @@ import app.fieldtick.drive.api.DriveApi
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -49,12 +50,15 @@ class DriveBackupWorkTest {
         drive.stop()
     }
 
-    private fun installManager(api: DriveApi = DriveApi(OkHttpClient(), auth, baseUrl = drive.baseUrl, chunkSize = DriveApi.CHUNK_GRANULARITY, maxAttempts = 2, sleeper = {})) =
+    private fun installManager(
+        api: DriveApi = DriveApi(OkHttpClient(), auth, baseUrl = drive.baseUrl, chunkSize = DriveApi.CHUNK_GRANULARITY, maxAttempts = 2, sleeper = {}),
+        archives: FakeArchives = FakeArchives(),
+    ) =
         DriveBackupManager(
             configResult = DriveClientConfig.parse("123-abc.apps.googleusercontent.com"),
             auth = auth,
             api = api,
-            archives = FakeArchives(),
+            archives = archives,
             prefs = DrivePrefs(ctx.getSharedPreferences("drive-work-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }),
             scheduler = FakeScheduler(),
             workDir = tmp.newFolder(),
@@ -82,6 +86,20 @@ class DriveBackupWorkTest {
         installManager()
         // TestListenableWorkerBuilder has no foreground updater; setForeground failing must not fail the work.
         assertThat(worker(DriveBackupWorker.TRIGGER_NOW).doWork()).isEqualTo(ListenableWorker.Result.success())
+    }
+
+    @Test fun worker_oneOffRequestWhileAnotherBackupRunsIsRetriedNotReportedAsDone() = runBlocking<Unit> {
+        val archives = FakeArchives().apply { gate = kotlinx.coroutines.CompletableDeferred() }
+        val m = installManager(archives = archives)
+        // A periodic backup holds the lock (still building its archive).
+        val periodic = launch(Dispatchers.IO) { m.runBackup(skipIfBusy = false) }
+        archives.entered.await()
+        assertThat(worker(DriveBackupWorker.TRIGGER_AFTER_SESSION).doWork()).isEqualTo(ListenableWorker.Result.retry())
+        assertThat(worker(DriveBackupWorker.TRIGGER_NOW).doWork()).isEqualTo(ListenableWorker.Result.retry())
+        // A periodic run simply waits for its next period.
+        assertThat(worker(DriveBackupWorker.TRIGGER_PERIODIC).doWork()).isEqualTo(ListenableWorker.Result.success())
+        archives.gate!!.complete(Unit)
+        periodic.join()
     }
 
     @Test fun worker_signedOutFails() = runBlocking<Unit> {

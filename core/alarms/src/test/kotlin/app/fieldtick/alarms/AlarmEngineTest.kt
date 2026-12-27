@@ -474,7 +474,7 @@ class AlarmEngineTest {
         assertThat(u.state.active.map { it.kind }).containsAtLeast(AlarmKind.RELATIVE, AlarmKind.HOTSPOT, AlarmKind.PHONE_BATTERY)
         assertThat(u.events.map { it.kind }).containsExactly(AlarmKind.DOSE_RATE, AlarmKind.RELATIVE, AlarmKind.HOTSPOT, AlarmKind.PHONE_BATTERY)
         assertThat(EnglishAlarmFormatter.spoken(u.events.first())).isEqualTo("High alarm. Dose rate 150 micro-sieverts per hour.")
-        assertThat(EnglishAlarmFormatter.display(u.state.active.first())).isEqualTo("Dose rate 150\u00A0µSv/h\u00A0≥\u00A0100")
+        assertThat(EnglishAlarmFormatter.display(u.state.active.first())).isEqualTo("Dose rate 150\u00A0μSv/h\u00A0≥\u00A0100")
     }
 
     @Test

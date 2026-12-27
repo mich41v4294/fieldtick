@@ -39,6 +39,8 @@ data class UiPrefs(
     val experimentalDetectors: Boolean = SettingsRegistry.UiDefaults.EXPERIMENTAL_DETECTORS,
     /** Offers the built-in simulated RC-110 as a target. */
     val simulatorEnabled: Boolean = SettingsRegistry.UiDefaults.SIMULATOR_ENABLED,
+    /** The built-in simulator produces demo hotspots on its own (developer option; off = steady background). */
+    val simulatorHotspots: Boolean = SettingsRegistry.UiDefaults.SIMULATOR_HOTSPOTS,
     /** Writes raw DATA_BUF frames to the captures folder (decoder fixtures). */
     val rawCapture: Boolean = SettingsRegistry.UiDefaults.RAW_CAPTURE,
     /** Live chart range name ([app.fieldtick.live.ChartRange]) and scale. */
@@ -137,6 +139,7 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
             p[DEVELOPER] = next.developerMode
             p[EXPERIMENTAL_DETECTORS] = next.experimentalDetectors
             p[SIMULATOR] = next.simulatorEnabled
+            p[SIMULATOR_HOTSPOTS] = next.simulatorHotspots
             p[RAW_CAPTURE] = next.rawCapture
             if (next.chartRange != null) p[CHART_RANGE] = next.chartRange else p.remove(CHART_RANGE)
             p[CHART_LOG] = next.chartLog
@@ -208,6 +211,7 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         developerMode = p[DEVELOPER] ?: UiPrefs().developerMode,
         experimentalDetectors = p[EXPERIMENTAL_DETECTORS] ?: UiPrefs().experimentalDetectors,
         simulatorEnabled = p[SIMULATOR] ?: UiPrefs().simulatorEnabled,
+        simulatorHotspots = p[SIMULATOR_HOTSPOTS] ?: UiPrefs().simulatorHotspots,
         rawCapture = p[RAW_CAPTURE] ?: UiPrefs().rawCapture,
         chartRange = p[CHART_RANGE],
         chartLog = p[CHART_LOG] ?: UiPrefs().chartLog,
@@ -279,6 +283,7 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val DEVELOPER = booleanPreferencesKey("developerMode")
         private val EXPERIMENTAL_DETECTORS = booleanPreferencesKey("experimentalDetectors")
         private val SIMULATOR = booleanPreferencesKey("simulatorEnabled")
+        private val SIMULATOR_HOTSPOTS = booleanPreferencesKey("simulatorHotspots")
         private val RAW_CAPTURE = booleanPreferencesKey("rawCapture")
         private val CHART_RANGE = stringPreferencesKey("chartRange")
         private val CHART_LOG = booleanPreferencesKey("chartLog")

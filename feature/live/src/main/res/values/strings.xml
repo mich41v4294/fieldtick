@@ -94,6 +94,8 @@
     <string name="live_start_session">Start session</string>
     <string name="live_stop_session">Stop session</string>
     <string name="live_stop_survey">Disconnect and stop survey</string>
+    <string name="live_stop_session_confirm_title">Stop recording?</string>
+    <string name="live_stop_session_confirm_body">The session is saved and ends here. The detector stays connected.</string>
     <string name="live_stop_survey_confirm_title">Stop survey?</string>
     <string name="live_stop_survey_confirm_body">This disconnects the detector and ends the survey. What was recorded so far is kept.</string>
     <string name="live_stop_survey_confirm">Stop survey</string>
@@ -102,7 +104,7 @@
     <string name="live_scan_label">Scan sample label</string>
     <string name="live_open_car_mode">Car mode</string>
     <string name="live_not_recording">Not recording</string>
-    <string name="live_session_hint">Track, dose and finds are saved</string>
+    <string name="live_session_hint">Start recording to save the track, dose and finds</string>
     <string name="live_recording">Recording</string>
     <plurals name="live_finds">
         <item quantity="one">%d find</item>

@@ -218,6 +218,52 @@ class OpenGammaConnectionTest {
     }
 
     @Test
+    fun linesStreamedBeforeTheHandshakeAreNotTakenForLiveData() = runTest {
+        // A reconnect while the device kept streaming: lines from before SET_OUT_OFF are still queued. Processed after
+        // the handshake's baseline they read as a "spectrum counter decreased" notice (and short-interval spikes).
+        val sim = OpenGammaSimulatedDetector(backgroundScope, cps = 30.0, channels = 4_096)
+        val conn = OpenGammaDriver().create(sim.transport, DriverEnvironment(clock()))
+        val stale = LongArray(4_096) { if (it == 662) 900_000L else 0L }
+        sim.transport.deliverBurst((stale.joinToString(";") + ";\n").toByteArray(Charsets.US_ASCII))
+        conn.handshake()
+        val events = ArrayList<DetectorEvent>()
+        val job = backgroundScope.launch { conn.events().collect { events += it } }
+        advanceTimeBy(5_000); runCurrent()
+        assertThat(events.filterIsInstance<DetectorEvent.DeviceNotice>()).isEmpty()
+        val readings = events.filterIsInstance<DetectorEvent.Reading>()
+        assertThat(readings).isNotEmpty()
+        assertThat(readings.maxOf { it.cps ?: 0.0 }).isLessThan(10_000.0)
+        job.cancel()
+        conn.close()
+    }
+
+    @Test
+    fun aSpectrumLineSentBeforeAResetIsNotCountedAsOneSecondOfCounts() = runTest {
+        // The device pushes its cumulative spectrum every second; a line already on the wire (or queued) when the reset
+        // goes out still carries the old total. Counted against a zero baseline, the whole accumulated spectrum became
+        // one second of counts: a huge count-rate (and derived dose-rate) spike that can raise a false alarm.
+        val sim = OpenGammaSimulatedDetector(backgroundScope, cps = 30.0, channels = 4_096)
+        val conn = OpenGammaDriver().create(sim.transport, DriverEnvironment(clock()))
+        conn.handshake()
+        val events = ArrayList<DetectorEvent>()
+        val job = backgroundScope.launch { conn.events().collect { events += it } }
+        advanceTimeBy(3_000); runCurrent()
+
+        conn.execute(DetectorCommand.ResetSpectrum)
+        val stale = LongArray(4_096) { if (it == 662) 500_000L else 0L }
+        sim.transport.deliverBurst((stale.joinToString(";") + ";\n").toByteArray(Charsets.US_ASCII))
+        advanceTimeBy(5_000); runCurrent()
+
+        val readings = events.filterIsInstance<DetectorEvent.Reading>()
+        assertThat(readings).isNotEmpty()
+        assertThat(readings.maxOf { it.counts ?: 0L }).isLessThan(500_000L)
+        assertThat(readings.maxOf { it.cps ?: 0.0 }).isLessThan(10_000.0)
+
+        job.cancel()
+        conn.close()
+    }
+
+    @Test
     fun burstCoalescing64KiBAndMalformedLinesRecoverCleanly() = runTest {
         val sim = OpenGammaSimulatedDetector(backgroundScope, cps = 20.0, channels = 4_096)
         val conn = OpenGammaDriver().create(sim.transport, DriverEnvironment(clock()))

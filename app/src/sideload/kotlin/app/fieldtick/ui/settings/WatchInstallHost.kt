@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +44,9 @@ import app.fieldtick.wear.WatchAdbIssue
 import app.fieldtick.wear.WatchAdbStep
 import app.fieldtick.wear.WatchInstallers
 import app.fieldtick.wear.WatchApkInstallResult
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** What the file picker result is for. */
 private enum class PickFor { ASK, ADB }
@@ -99,12 +101,12 @@ fun rememberWatchInstall(onMessage: (Int) -> Unit): WatchInstallController {
                         title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
                         text = { Text(stringResource(R.string.ft_adbinstall_method_body), Modifier.verticalScroll(rememberScrollState())) },
                         confirmButton = {
-                            TextButton(onClick = { pendingUri = null; datalayer.start(uri) }) {
+                            FtDialogConfirmButton(onClick = { pendingUri = null; datalayer.start(uri) }) {
                                 Text(stringResource(R.string.ft_adbinstall_method_watch))
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { pendingUri = null; adb.start(uri) }) {
+                            FtDialogDismissButton(onClick = { pendingUri = null; adb.start(uri) }) {
                                 Text(stringResource(R.string.ft_adbinstall_method_adb))
                             }
                         },
@@ -153,9 +155,9 @@ private fun DataLayerDialog(ui: app.fieldtick.wear.WatchApkInstallUi, installer:
         },
         confirmButton = {
             if (ui.result != null) {
-                TextButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.ft_settings_ok)) }
+                FtDialogConfirmButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.ft_settings_ok)) }
             } else {
-                TextButton(onClick = { installer.cancel() }) { Text(stringResource(R.string.ft_settings_watch_install_cancel)) }
+                FtTonalButton(onClick = { installer.cancel() }) { Text(stringResource(R.string.ft_settings_watch_install_cancel)) }
             }
         },
     )
@@ -242,7 +244,7 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                             Text(stringResource(R.string.ft_adbinstall_preparing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
-                        TextButton(onClick = { installer.goTo(WatchAdbStep.CONNECT) }, enabled = ui.apkReady) {
+                        FtTonalButton(onClick = { installer.goTo(WatchAdbStep.CONNECT) }, enabled = ui.apkReady) {
                             Text(stringResource(R.string.ft_adbinstall_already_paired))
                         }
                     }
@@ -307,32 +309,32 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
         confirmButton = {
             when (ui.step) {
                 WatchAdbStep.PREPARE ->
-                    TextButton(onClick = { installer.goTo(WatchAdbStep.PAIR) }, enabled = ui.apkReady) {
+                    FtDialogConfirmButton(onClick = { installer.goTo(WatchAdbStep.PAIR) }, enabled = ui.apkReady) {
                         Text(stringResource(R.string.ft_adbinstall_next))
                     }
                 WatchAdbStep.PAIR ->
-                    TextButton(onClick = { installer.pair(address, code) }, enabled = !ui.busy && address.isNotBlank() && code.length == 6) {
+                    FtTonalButton(onClick = { installer.pair(address, code) }, enabled = !ui.busy && address.isNotBlank() && code.length == 6) {
                         Text(stringResource(R.string.ft_adbinstall_pair))
                     }
                 WatchAdbStep.CONNECT ->
-                    TextButton(onClick = { installer.install(address) }, enabled = !ui.busy && address.isNotBlank()) {
+                    FtTonalButton(onClick = { installer.install(address) }, enabled = !ui.busy && address.isNotBlank()) {
                         Text(stringResource(R.string.ft_adbinstall_install))
                     }
                 WatchAdbStep.INSTALLING ->
-                    TextButton(onClick = { installer.cancelInstall() }) { Text(stringResource(R.string.ft_settings_watch_install_cancel)) }
+                    FtTonalButton(onClick = { installer.cancelInstall() }) { Text(stringResource(R.string.ft_settings_watch_install_cancel)) }
                 WatchAdbStep.RESULT ->
-                    TextButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.ft_settings_ok)) }
+                    FtTonalButton(onClick = { installer.dismiss() }) { Text(stringResource(R.string.ft_settings_ok)) }
             }
         },
         dismissButton = {
             when (ui.step) {
                 WatchAdbStep.PREPARE, WatchAdbStep.PAIR, WatchAdbStep.CONNECT ->
-                    TextButton(onClick = { installer.dismiss() }, enabled = !ui.busy) {
+                    FtDialogDismissButton(onClick = { installer.dismiss() }, enabled = !ui.busy) {
                         Text(stringResource(R.string.ft_settings_watch_install_cancel))
                     }
                 WatchAdbStep.RESULT ->
                     if (ui.issue?.retryable() == true && ui.apkReady) {
-                        TextButton(onClick = { installer.goTo(WatchAdbStep.CONNECT) }) { Text(stringResource(R.string.ft_adbinstall_try_again)) }
+                        FtTonalButton(onClick = { installer.goTo(WatchAdbStep.CONNECT) }) { Text(stringResource(R.string.ft_adbinstall_try_again)) }
                     }
                 WatchAdbStep.INSTALLING -> Unit
             }

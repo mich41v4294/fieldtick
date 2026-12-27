@@ -209,7 +209,7 @@ internal fun RecordsEffects(
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         send.clipData = ClipData.newRawUri(e.file.name, uri)
                         e.subject?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
-                        e.text?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
+                        e.text?.let { send.putExtra(Intent.EXTRA_TEXT, it.replace("\u2060", "")) }
                         context.startActivity(app.fieldtick.ui.share.ShareChooser.create(context, send))
                     }.onFailure { if (it is CancellationException) throw it; Log.w("Records", "share failed", it) }.isSuccess
                     if (!ok) toast(R.string.rec_error_no_app)
@@ -251,7 +251,7 @@ internal fun RecordsEffects(
                     }
                 }
                 is RecordsEffect.CopyText -> {
-                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(e.label, e.text))
+                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(e.label, e.text.replace("\u2060", "")))
                     toast(R.string.rec_copied)
                 }
                 RecordsEffect.Back -> currentOnBack()

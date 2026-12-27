@@ -46,6 +46,9 @@ interface RockWizardRecords {
 
     /** Deletes a discarded measurement, its spectrum and the find the engine created for it (if untouched). */
     suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long)
+
+    /** Gives the find saved with a measurement the name the user typed on the result step. */
+    suspend fun nameFind(findId: Long, name: String) {}
 }
 
 /** One-shot navigation effects of the wizard. */
@@ -99,6 +102,8 @@ class RockWizardViewModel(
         val sawRunning: Boolean = false,
         val repeatOf: Pair<Long, ComparableScore>? = null,
         val rank: Pair<Long, Pair<Int, Int>>? = null,
+        /** The name typed for the measurement on the result step (applied to its find when leaving it). */
+        val name: String = "",
     )
 
     private val local = MutableStateFlow(Local())
@@ -255,6 +260,7 @@ class RockWizardViewModel(
             targetRelErrPct = limits.targetRelativeUncertainty * 100,
             isRepeat = l.repeatOf != null,
             result = if (l.step == WizardStep.RESULT) result(s, l) else null,
+            name = l.name,
             error = rock.error,
         ).let { if (counting) it.copy(ratio = r?.ratio) else it }
     }
@@ -356,6 +362,7 @@ class RockWizardViewModel(
         val rock = surveyState.value.rock
         val id = rock.savedRockId
         val r = rock.result
+        commitName { }
         // Repeats compare with the first placement, so a chain of repeats keeps the original reference.
         if (local.value.repeatOf == null && id != null && r != null) local.update { it.copy(repeatOf = id to r.score) }
         commands.speakRockPrompt(RockPrompt.REPEAT)
@@ -363,13 +370,29 @@ class RockWizardViewModel(
         rearm()
     }
 
-    override fun onOpenFind() {
-        surveyState.value.rock.savedFindId?.let { _effects.trySend(RockWizardEffect.OpenFind(it)) }
+    override fun onNameChange(name: String) { local.update { it.copy(name = name.take(MAX_NAME)) } }
+
+    /** Saves the typed name on the measurement's find (if any), then runs [then]; without a name [then] runs at once. */
+    private fun commitName(then: () -> Unit) {
+        val name = local.value.name.trim()
+        val findId = surveyState.value.rock.savedFindId
+        local.update { it.copy(name = "") }
+        if (name.isEmpty() || findId == null) { then(); return }
+        viewModelScope.launch {
+            runCatching { records.nameFind(findId, name) }
+            then()
+        }
     }
 
-    override fun onDone() { _effects.trySend(RockWizardEffect.Close) }
+    override fun onOpenFind() {
+        val id = surveyState.value.rock.savedFindId ?: return
+        commitName { _effects.trySend(RockWizardEffect.OpenFind(id)) }
+    }
+
+    override fun onDone() { commitName { _effects.trySend(RockWizardEffect.Close) } }
 
     override fun onDiscard() {
+        local.update { it.copy(name = "") }
         val rock = surveyState.value.rock
         val result = rock.result
         if (result != null) {
@@ -380,4 +403,6 @@ class RockWizardViewModel(
         }
         _effects.trySend(RockWizardEffect.Close)
     }
+
+    private companion object { const val MAX_NAME = 80 }
 }

@@ -57,7 +57,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -106,6 +105,7 @@ import app.fieldtick.map.Attribution
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of the community layers' UI (sheets, status row, search results) hosted by the Map tab. */
 class CommunityActions(
@@ -452,7 +452,7 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
                     item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
                     when (val r = s.remote) {
                         null -> item {
-                            TextButton(onClick = actions.onSearchSubmit, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            FtTonalButton(onClick = actions.onSearchSubmit, modifier = Modifier.padding(horizontal = 12.dp)) {
                                 Icon(Icons.Rounded.Search, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.cm_search_online_for, s.query.trim(), state.searchDomains))

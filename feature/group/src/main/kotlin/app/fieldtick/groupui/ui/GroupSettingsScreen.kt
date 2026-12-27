@@ -19,7 +19,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +40,9 @@ import app.fieldtick.groupui.model.TransportKind
 import app.fieldtick.groupui.model.TransportProblem
 import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupSettingsScreenState
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Group settings: who you are, what is shared, notifications, transports (with the no-Play-services guidance). */
 @Composable
@@ -108,7 +110,7 @@ private fun PhotoStorage(bytes: Long, onClear: () -> Unit) {
         Text(stringResource(R.string.ft_grp_set_photos_title), style = MaterialTheme.typography.bodyLarge)
         if (bytes > 0) {
             Text(stringResource(R.string.ft_grp_set_photos_sub, size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.ft_grp_set_photos_clear)) }
+            FtTonalButton(onClick = { confirm = true }) { Text(stringResource(R.string.ft_grp_set_photos_clear)) }
         } else {
             Text(stringResource(R.string.ft_grp_set_photos_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -117,8 +119,8 @@ private fun PhotoStorage(bytes: Long, onClear: () -> Unit) {
         onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.ft_grp_set_photos_clear_title)) },
         text = { Text(stringResource(R.string.ft_grp_set_photos_clear_body)) },
-        confirmButton = { TextButton(onClick = { confirm = false; onClear() }) { Text(stringResource(R.string.ft_grp_set_photos_clear)) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.ft_grp_photo_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { confirm = false; onClear() }, destructive = true) { Text(stringResource(R.string.ft_grp_set_photos_clear)) } },
+        dismissButton = { FtDialogDismissButton(onClick = { confirm = false }) { Text(stringResource(R.string.ft_grp_photo_cancel)) } },
     )
 }
 
@@ -154,6 +156,6 @@ private fun ManualConnect(onConnect: (String, Int) -> Unit, result: Boolean?) {
         FilledTonalButton(onClick = { port.toIntOrNull()?.takeIf { it in 1..65535 }?.let { onConnect(host, it) } }, enabled = host.isNotBlank()) {
             Text(stringResource(R.string.ft_grp_debug_connect))
         }
-        result?.let { TextButton(onClick = {}, enabled = false) { Text(stringResource(if (it) R.string.ft_grp_debug_ok else R.string.ft_grp_debug_fail)) } }
+        result?.let { FtTonalButton(onClick = {}, enabled = false) { Text(stringResource(if (it) R.string.ft_grp_debug_ok else R.string.ft_grp_debug_fail)) } }
     }
 }

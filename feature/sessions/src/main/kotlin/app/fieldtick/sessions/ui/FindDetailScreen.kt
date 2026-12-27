@@ -66,7 +66,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -117,6 +116,9 @@ import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [FindDetailScreen]; all default to no-ops. */
 @Stable
@@ -324,16 +326,16 @@ fun FindDetailScreen(
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_find_title)) },
                 text = { Text(stringResource(R.string.st_delete_find_body)) },
-                confirmButton = { TextButton(onClick = { deleting = false; actions.onDelete() }) { Text(stringResource(R.string.st_delete)) } },
-                dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
+                confirmButton = { FtDialogConfirmButton(onClick = { deleting = false; actions.onDelete() }, destructive = true) { Text(stringResource(R.string.st_delete)) } },
+                dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
             )
         }
         removing?.let { p ->
             AlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.st_remove_photo_title)) },
-                confirmButton = { TextButton(onClick = { actions.onRemovePhoto(p); removing = null }) { Text(stringResource(R.string.st_delete)) } },
-                dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.st_cancel)) } },
+                confirmButton = { FtDialogConfirmButton(onClick = { actions.onRemovePhoto(p); removing = null }, destructive = true) { Text(stringResource(R.string.st_delete)) } },
+                dismissButton = { FtDialogDismissButton(onClick = { removing = null }) { Text(stringResource(R.string.st_cancel)) } },
             )
         }
     }
@@ -483,7 +485,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                 // Keep the link available for imported/legacy rows whose session was deleted or whose
                 // name is blank. The id is a stable fallback; the route still owns navigation.
                 val sessionLabel = f.sessionName?.takeIf { it.isNotBlank() } ?: "#$sessionId"
-                TextButton(onClick = { actions.onOpenSession(sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                FtTonalButton(onClick = { actions.onOpenSession(sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(
                         stringResource(R.string.st_session_link, sessionLabel),
                         maxLines = 1,

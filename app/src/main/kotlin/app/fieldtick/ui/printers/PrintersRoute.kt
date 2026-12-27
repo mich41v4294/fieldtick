@@ -20,11 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -44,7 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -83,6 +82,9 @@ import app.fieldtick.sessions.ui.LabelFieldsPicker
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.SettingsScaffold
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Settings › Printers: set up Brother printers (Wi-Fi or Bluetooth), check what is loaded, test print. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -121,7 +123,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     SettingsScaffold(title = stringResource(R.string.pr_title), onBack = onBack, modifier = modifier) {
         item(key = "intro") {
-            NoticeCard(kind = NoticeKind.INFO, title = stringResource(R.string.pr_intro), icon = Icons.Outlined.Print, modifier = Modifier.padding(top = 8.dp))
+            NoticeCard(kind = NoticeKind.INFO, title = stringResource(R.string.pr_intro), icon = Icons.Rounded.Print, modifier = Modifier.padding(top = 8.dp))
         }
         if (printers.isEmpty()) {
             item(key = "empty") {
@@ -148,13 +150,13 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
         item(key = "add") {
             FlowRow(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { sheet = Sheet.WIFI; vm.startDiscovery() }, modifier = Modifier.heightIn(min = 52.dp)) {
-                    Icon(Icons.Outlined.Wifi, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_wifi))
+                    Icon(Icons.Rounded.Wifi, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_wifi))
                 }
                 OutlinedButton(onClick = { sheet = Sheet.MANUAL }, modifier = Modifier.heightIn(min = 52.dp)) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_manual))
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_manual))
                 }
                 OutlinedButton(onClick = { sheet = Sheet.BLUETOOTH; vm.refreshBonded() }, modifier = Modifier.heightIn(min = 52.dp)) {
-                    Icon(Icons.Outlined.Bluetooth, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_bt))
+                    Icon(Icons.Rounded.Bluetooth, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_bt))
                 }
             }
         }
@@ -181,8 +183,8 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onDismissRequest = { removeId = null },
             title = { Text(stringResource(R.string.pr_remove_title, name)) },
             text = { Text(stringResource(R.string.pr_remove_body)) },
-            confirmButton = { TextButton(onClick = { vm.remove(id); removeId = null }) { Text(stringResource(R.string.pr_remove)) } },
-            dismissButton = { TextButton(onClick = { removeId = null }) { Text(stringResource(R.string.pr_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { vm.remove(id); removeId = null }, destructive = true) { Text(stringResource(R.string.pr_remove)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { removeId = null }) { Text(stringResource(R.string.pr_cancel)) } },
         )
     }
 
@@ -281,7 +283,7 @@ private fun PrinterCard(
     Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (p.link == LinkKind.WIFI_TCP) Icons.Outlined.Wifi else Icons.Outlined.Bluetooth, null, Modifier.padding(end = 12.dp))
+                Icon(if (p.link == LinkKind.WIFI_TCP) Icons.Rounded.Wifi else Icons.Rounded.Bluetooth, null, Modifier.padding(end = 12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -295,7 +297,7 @@ private fun PrinterCard(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                IconButton(onClick = onRefresh, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Refresh, stringResource(R.string.pr_check_again)) }
+                IconButton(onClick = onRefresh, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Refresh, stringResource(R.string.pr_check_again)) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onTest, enabled = job !is BrotherJobUi.Running, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_test_print)) }
@@ -330,7 +332,7 @@ private fun PrinterCard(
                 }
                 Switch(checked = p.rotate180, onCheckedChange = null)
             }
-            TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pr_remove)) }
+            FtTonalButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pr_remove)) }
         }
     }
 }
@@ -355,7 +357,7 @@ private fun JobLine(job: BrotherJobUi, p: BrotherPrinterUi, onRetry: () -> Unit,
                     else res.getQuantityString(app.fieldtick.sessions.R.plurals.st_br_job_done, job.total, job.total),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_close)) }
+                FtTonalButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_close)) }
             }
         }
     }
@@ -423,7 +425,7 @@ private fun ManualDialog(onDismiss: () -> Unit, onAdd: (String, BrotherModel, St
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.pr_name)) }, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(onClick = { model?.let { onAdd(address, it, name.trim()) } }, enabled = valid && model != null) { Text(stringResource(R.string.pr_add)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pr_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { model?.let { onAdd(address, it, name.trim()) } }, enabled = valid && model != null) { Text(stringResource(R.string.pr_add)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.pr_cancel)) } },
     )
 }

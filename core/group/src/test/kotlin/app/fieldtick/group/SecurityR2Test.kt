@@ -101,7 +101,10 @@ class SecurityR2Test {
         val wraps = listOf(o1, o2, v).map { kdf.wrap(km, o.id.hex, 0, roster.members.getValue(it.id)) }
         val seq = nextSeq(o1, g.id, g.id.hex, m.id)
         val hlc = net.wallNow()
-        val fake = forge(m, g.id, g.id.hex, gen, seq, GroupEvent.OutingStarted(m.id, seq, hlc, o.id, "Walk", o.startMs, kdf.keyCheck(km), wraps), hlc)
+        // v5: the copier seals its own metadata under its own key (it cannot bind the copied id to itself either way)
+        val nonce = ByteArray(12) { 3 }
+        val meta = nonce + m.crypto.seal(kdf.outingMetaKey(km), nonce, kdf.outingMetaAad(g.id, o.id, m.id), EventCodec.encodeOutingMeta("Walk", o.startMs))
+        val fake = forge(m, g.id, g.id.hex, gen, seq, GroupEvent.OutingStarted(m.id, seq, hlc, o.id, "Walk", o.startMs, kdf.keyCheck(km), wraps, meta), hlc)
 
         o1.exec { o1.engine.ingestForTest(fake) }; o1.exec { o1.engine.ingestForTest(real) }
         o2.exec { o2.engine.ingestForTest(real) }; o2.exec { o2.engine.ingestForTest(fake) }

@@ -39,6 +39,11 @@ interface SettingsActions : TtsGuidanceActions {
     fun onOpenUrl(url: String) {}
     fun onNavigate(destination: SettingsDestination) {}
     fun onBack() {}
+    /**
+     * "Restore defaults" of [page] was confirmed: the host puts that page's stored settings back to their defaults and offers
+     * Undo for a while (see `RestoreDefaults`).
+     */
+    fun onRestoreDefaults(page: SettingsDestination) {}
     /** Open a GitHub page (bug form, feature form, detector form, issues list) in the browser. */
     fun onOpenFeedback(link: app.fieldtick.model.feedback.FeedbackLink) {}
     /** The user dismissed the one-time feedback tip (or used it). */
@@ -189,6 +194,8 @@ interface DiagnosticsActions {
     fun onReportOnGitHub() {}
     fun onSimulatorChange(enabled: Boolean) {}
     fun onDeveloperModeChange(enabled: Boolean) {}
+    /** Developer option: the simulator spikes on its own (demo hotspots); off by default. */
+    fun onSimulatorHotspotsChange(enabled: Boolean) {}
     /** Developer tool: the simulator goes silent for a while to exercise the no-data watchdog. */
     fun onSimulateLinkLoss() {}
     /** Developer tool (debug builds): the simulator reports a short, strong dose spike to reach the alarm levels. */

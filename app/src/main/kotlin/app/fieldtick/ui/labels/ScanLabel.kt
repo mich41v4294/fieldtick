@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,6 +37,9 @@ import app.fieldtick.qr.QrScannerScreen
 import app.fieldtick.qr.ScanVerdict
 import app.fieldtick.ui.records.RecordsStore
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * "Scan label": the camera scanner for FieldTick sample labels. A valid label opens its find, a label whose find is
@@ -101,7 +103,7 @@ fun ScanLabelScreen(
         AlertDialog(
             onDismissRequest = { ambiguous = false; session++ },
             text = { Text(stringResource(R.string.lbl_ambiguous)) },
-            confirmButton = { TextButton(onClick = { ambiguous = false; session++ }) { Text(stringResource(R.string.lbl_ok)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { ambiguous = false; session++ }) { Text(stringResource(R.string.lbl_ok)) } },
         )
     }
     if (typing) {
@@ -132,12 +134,12 @@ fun LabelNotHereDialog(labelId: String, onScanAgain: (() -> Unit)?, onClose: () 
         text = { Text(stringResource(R.string.lbl_not_here_body, labelId)) },
         confirmButton = {
             if (onScanAgain != null) {
-                TextButton(onClick = onScanAgain) { Text(stringResource(R.string.lbl_scan_again)) }
+                FtDialogConfirmButton(onClick = onScanAgain) { Text(stringResource(R.string.lbl_scan_again)) }
             } else {
-                TextButton(onClick = onClose) { Text(stringResource(R.string.lbl_ok)) }
+                FtTonalButton(onClick = onClose) { Text(stringResource(R.string.lbl_ok)) }
             }
         },
-        dismissButton = if (onScanAgain != null) ({ TextButton(onClick = onClose) { Text(stringResource(R.string.lbl_close)) } }) else null,
+        dismissButton = if (onScanAgain != null) ({ FtDialogDismissButton(onClick = onClose) { Text(stringResource(R.string.lbl_close)) } }) else null,
     )
 }
 
@@ -170,8 +172,8 @@ private fun TypeLabelDialog(onDismiss: () -> Unit, onSubmit: (text: String, onIn
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSubmit(text) { invalid = true } }, enabled = text.isNotBlank()) { Text(stringResource(R.string.lbl_type_open)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.lbl_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onSubmit(text) { invalid = true } }, enabled = text.isNotBlank()) { Text(stringResource(R.string.lbl_type_open)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.lbl_cancel)) } },
     )
 }
 

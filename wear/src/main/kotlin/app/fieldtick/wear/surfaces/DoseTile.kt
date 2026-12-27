@@ -10,6 +10,7 @@ import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
 import androidx.wear.protolayout.DimensionBuilders.degrees
 import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
+import androidx.wear.protolayout.expression.ProtoLayoutExperimental
 import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.DimensionBuilders.wrap
 import androidx.wear.protolayout.LayoutElementBuilders
@@ -392,6 +393,7 @@ object DoseTile {
     }
 
     /** The big value: Black weight, level colour (dimmed while lagging), "–" when there is no current value. */
+    @androidx.annotation.OptIn(ProtoLayoutExperimental::class)
     private fun MaterialScope.hero(m: SurfaceModel, d: Dims, levelArgb: Int): LayoutElement {
         val hero = SurfaceFormat.hero(m)
         val value = if (m.showsRate) hero.value else ComplicationFactory.DASH

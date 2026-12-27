@@ -251,6 +251,21 @@ class Kdf(private val crypto: GroupCrypto, private val joinHintIterations: Int =
         OutingId.of(java.security.MessageDigest.getInstance("SHA-256").digest(
             s("ft.grp.outing.v1") + group.bytes() + starter.bytes() + keyCheck + ByteWriter().u64(startMs).toByteArray()).copyOf(16))
 
+    /**
+     * The id of an outing whose name and start are sealed under its own key (envelope v5, group-decisions): bound to its starter and the
+     * key check only, so every member can check the binding before it holds the outing's key (the start time is not readable then).
+     */
+    fun sealedOutingId(group: GroupId, starter: MemberId, keyCheck: ByteArray): OutingId =
+        OutingId.of(java.security.MessageDigest.getInstance("SHA-256").digest(
+            s("ft.grp.outing.v2") + group.bytes() + starter.bytes() + keyCheck).copyOf(16))
+
+    /** Subkey that seals an outing's metadata (name, start) under its generation-0 key; its own nonce space (random nonces), see 2.2. */
+    fun outingMetaKey(outingKey: ByteArray): ByteArray = crypto.hkdf(outingKey, ByteArray(0), s("ft.grp.outmeta.v1"), 32)
+
+    /** Additional data of the sealed metadata: the group, the outing and its starter. */
+    fun outingMetaAad(group: GroupId, outing: OutingId, starter: MemberId): ByteArray =
+        s("ft.grp.outmeta.v1") + group.bytes() + outing.bytes() + starter.bytes()
+
     fun wrapKey(shared: ByteArray, ephPub: ByteArray, recipientAgreePub: ByteArray, scope: String, gen: Int): ByteArray =
         crypto.hkdf(shared, ephPub + recipientAgreePub, s("ft.grp.wrap.v1") + Hex.decode(scope) + ByteWriter().u32(gen).toByteArray(), 32)
 

@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.LinkState
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /**
  * Expressive floating toolbar with the field actions: Mute, Announce, Set background, and
@@ -148,12 +149,12 @@ internal fun LiveToolbar(
             title = { Text(stringResource(R.string.live_stop_survey_confirm_title)) },
             text = { Text(stringResource(R.string.live_stop_survey_confirm_body)) },
             confirmButton = {
-                TextButton(onClick = { confirmStop = false; actions.onStopSurvey() }) {
+                FtDialogConfirmButton(onClick = { confirmStop = false; actions.onStopSurvey() }) {
                     Text(stringResource(R.string.live_stop_survey_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.live_cancel)) }
+                FtDialogDismissButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.live_cancel)) }
             },
         )
     }

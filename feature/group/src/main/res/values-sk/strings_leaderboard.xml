@@ -80,4 +80,6 @@
     <string name="ft_grp_lb_card_footer">FieldTick · nie je certifikovaný dozimeter</string>
     <string name="ft_grp_lb_card_title">%1$s · %2$s</string>
     <string name="ft_grp_lb_share_subject">Rebríček FieldTick: %1$s</string>
+    <string name="ft_grp_lb_share_action">Zdieľať alebo exportovať</string>
+    <string name="ft_grp_lb_info_fair">Každý je zoradený podľa toho, koľkokrát jeho najlepší nález prevyšuje pozadie namerané jeho vlastným detektorom. Tento pomer možno medzi detektormi porovnávať, surové počty nie.</string>
 </resources>

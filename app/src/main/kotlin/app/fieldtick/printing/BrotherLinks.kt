@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import app.fieldtick.ble.AndroidRfcommDeviceAdapter
 import app.fieldtick.ble.RfcommDeviceAdapter
+import app.fieldtick.ble.RfcommSocketAdapter
 import app.fieldtick.brother.BrotherException
 import app.fieldtick.brother.BrotherFailure
 import app.fieldtick.brother.LinkKind
@@ -84,9 +85,9 @@ class BrotherLinks(
             try {
                 // Secure first (the printer is paired), then the insecure record as a fallback, like BtSppTransport.
                 val socket = try {
-                    device.createSecureSocket(SPP_UUID).also { it.connect() }
+                    connected(device.createSecureSocket(SPP_UUID))
                 } catch (e: IOException) {
-                    device.createInsecureSocket(SPP_UUID).also { it.connect() }
+                    connected(device.createInsecureSocket(SPP_UUID))
                 }
                 return StreamPrinterLink(socket.inputStream, socket.outputStream, onClose = { socket.close() })
             } catch (e: SecurityException) {
@@ -97,6 +98,17 @@ class BrotherLinks(
             }
         }
         throw BrotherException(BrotherFailure.Unreachable(last?.message), last)
+    }
+
+    /** Connects [socket]; a socket whose connect fails is closed, so a retry or fallback never leaks the RFCOMM channel. */
+    private fun connected(socket: RfcommSocketAdapter): RfcommSocketAdapter {
+        try {
+            socket.connect()
+        } catch (e: Throwable) {
+            runCatching { socket.close() }
+            throw e
+        }
+        return socket
     }
 
     companion object {

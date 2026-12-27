@@ -8,14 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -41,6 +40,7 @@ import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
+import app.fieldtick.designsystem.FtTonalButton
 
 /*
  * Builds made with -Pfieldtick.driveSync=true: the Backup screen's "Advanced: direct Google Drive sync (OAuth)"
@@ -68,8 +68,8 @@ internal fun LazyListScope.driveBackupSections(
             NavRow(
                 it, stringResource(R.string.backup_advanced_title), onClick = onToggleAdvanced,
                 summary = stringResource(R.string.backup_advanced_summary),
-                leading = { RowIcon(Icons.Outlined.CloudSync) },
-                trailing = { Icon(if (advancedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null) },
+                leading = { RowIcon(Icons.Rounded.CloudSync) },
+                trailing = { Icon(if (advancedOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null) },
                 showChevron = false,
             )
         }
@@ -128,7 +128,7 @@ private fun LazyListScope.driveSection(
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Outlined.AccountCircle) },
+                    leading = { RowIcon(Icons.Rounded.AccountCircle) },
                     supporting = {
                         Column {
                             Text(stringResource(R.string.backup_connect_summary))
@@ -142,15 +142,15 @@ private fun LazyListScope.driveSection(
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Outlined.AccountCircle) },
-                    trailing = { TextButton(onClick = onDisconnect) { Text(stringResource(R.string.backup_disconnect)) } },
+                    leading = { RowIcon(Icons.Rounded.AccountCircle) },
+                    trailing = { FtTonalButton(onClick = onDisconnect) { Text(stringResource(R.string.backup_disconnect)) } },
                     supporting = { Text(account, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 ) { Text(stringResource(R.string.backup_connected_as)) }
             }
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Outlined.CloudSync) },
+                    leading = { RowIcon(Icons.Rounded.CloudSync) },
                     supporting = {
                         Column(Modifier.fillMaxWidth()) {
                             when (b.status) {
@@ -170,7 +170,7 @@ private fun LazyListScope.driveSection(
                             }
                             Spacer(Modifier.size(8.dp))
                             Button(onClick = actions::onBackupNow, enabled = !running) {
-                                Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(stringResource(R.string.backup_now))
                             }
@@ -182,7 +182,7 @@ private fun LazyListScope.driveSection(
                 SwitchRow(
                     it, stringResource(R.string.backup_auto), b.autoBackup, actions::onAutoBackupChange,
                     summary = stringResource(R.string.backup_auto_summary),
-                    leading = { RowIcon(Icons.Outlined.Schedule) },
+                    leading = { RowIcon(Icons.Rounded.Schedule) },
                 )
             }
         }
@@ -195,7 +195,7 @@ private fun LazyListScope.driveSection(
                     it,
                     trailing = {
                         IconButton(onClick = actions::onRefreshBackups, enabled = !b.loadingList) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.backup_refresh))
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.backup_refresh))
                         }
                     },
                     supporting = {
@@ -213,9 +213,9 @@ private fun LazyListScope.driveSection(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Outlined.Inventory2) },
+                        leading = { RowIcon(Icons.Rounded.Inventory2) },
                         trailing = {
-                            TextButton(onClick = { onRestore(entry.id) }, enabled = !running) {
+                            FtTonalButton(onClick = { onRestore(entry.id) }, enabled = !running) {
                                 Text(stringResource(R.string.action_restore))
                             }
                         },

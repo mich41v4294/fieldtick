@@ -1,6 +1,7 @@
 package app.fieldtick.export
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -152,6 +153,20 @@ class SpectrumXmlTest {
         assertThat(s.liveTimeS).isEqualTo(2774.7268)
         assertThat(s.startWallMs).isEqualTo(Instant.parse("2025-12-23T08:31:14Z").toEpochMilli())
         assertThat(s.background).isNull()
+    }
+
+    @Test
+    fun import_startTimeWithAnyOffsetIsConvertedToUtc() {
+        val xml = TestSupport.fixture("synthetic_spectrum_android.xml")
+        val zoneless = "<StartTime>2025-12-23T08:31:14</StartTime>"
+        assertThat(xml).contains(zoneless)
+        val base = Instant.parse("2025-12-23T08:31:14Z").toEpochMilli()
+        // All of these are the same instant, 08:31:14 UTC.
+        for (text in listOf("2025-12-23T08:31:14", "2025-12-23T08:31:14Z", "2025-12-23T08:31:14+00:00", "2025-12-23T03:31:14-05:00",
+            "2025-12-23T13:31:14+05:00", "2025-12-23T04:01:14-04:30")) {
+            val read = SpectrumXmlReader.read(xml.replace(zoneless, "<StartTime>$text</StartTime>"))
+            assertWithMessage(text).that(read.startWallMs).isEqualTo(base)
+        }
     }
 
     @Test

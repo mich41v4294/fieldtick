@@ -15,17 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +72,9 @@ import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import java.text.NumberFormat
 import java.util.Locale
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Material 3 Expressive configuration screen for generic text-line Geiger counters over Classic BT
@@ -103,7 +105,7 @@ fun LineGeigerConfigScreen(
                 kind = NoticeKind.INFO,
                 title = stringResource(R.string.lg_no_autoclaim_title),
                 body = stringResource(R.string.lg_no_autoclaim_body),
-                icon = Icons.Outlined.Info,
+                icon = Icons.Rounded.Info,
             )
         }
 
@@ -300,17 +302,17 @@ fun LineGeigerConfigScreen(
         // ---- supported transports summary
         group("transports", header = { stringResource(R.string.lg_transports_header) }) {
             row { s ->
-                ContentRow(s, leading = { RowIcon(Icons.Filled.Bluetooth) }) {
+                ContentRow(s, leading = { RowIcon(Icons.Rounded.Bluetooth) }) {
                     Text(stringResource(R.string.lg_transport_spp))
                 }
             }
             row { s ->
-                ContentRow(s, leading = { RowIcon(Icons.Filled.Usb) }) {
+                ContentRow(s, leading = { RowIcon(Icons.Rounded.Usb) }) {
                     Text(stringResource(R.string.lg_transport_usb))
                 }
             }
             row { s ->
-                ContentRow(s, leading = { RowIcon(Icons.Filled.Bluetooth) }) {
+                ContentRow(s, leading = { RowIcon(Icons.Rounded.Bluetooth) }) {
                     Text(stringResource(R.string.lg_transport_ble))
                 }
             }
@@ -335,7 +337,7 @@ fun LineGeigerConfigScreen(
                     enabled = state.canSave,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonMinHeight),
                 ) {
-                    Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.lg_save))
                 }
@@ -348,7 +350,7 @@ fun LineGeigerConfigScreen(
                         enabled = state.canSave,
                         modifier = Modifier.weight(1f).heightIn(min = buttonMinHeight),
                     ) {
-                        Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.lg_export_json))
                     }
@@ -356,7 +358,7 @@ fun LineGeigerConfigScreen(
                         onClick = actions::importJson,
                         modifier = Modifier.weight(1f).heightIn(min = buttonMinHeight),
                     ) {
-                        Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.lg_import_json))
                     }
@@ -382,7 +384,7 @@ fun LineGeigerConfigScreen(
                             onClick = { actions.loadSaved(entry) },
                             leading = {
                                 Icon(
-                                    if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                    if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = null,
                                     tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -392,7 +394,7 @@ fun LineGeigerConfigScreen(
                                     onClick = { pendingDeleteId = entry.id },
                                     modifier = Modifier.semantics { contentDescription = deleteDesc },
                                 ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 }
                             },
                             showChevron = false,
@@ -475,12 +477,12 @@ fun LineGeigerConfigScreen(
                 title = { Text(stringResource(R.string.lg_delete_title)) },
                 text = { Text(stringResource(R.string.lg_delete_body, name)) },
                 confirmButton = {
-                    TextButton(onClick = { pendingDeleteId = null; actions.deleteSaved(id) }) {
+                    FtDialogConfirmButton(onClick = { pendingDeleteId = null; actions.deleteSaved(id) }, destructive = true) {
                         Text(stringResource(R.string.lg_delete_confirm))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.lg_delete_cancel)) }
+                    FtDialogDismissButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.lg_delete_cancel)) }
                 },
             )
         }
@@ -500,14 +502,14 @@ private fun LiveTesterCard(
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(R.string.lg_tester_title),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                FtTonalButton(
                     onClick = actions::usePresetSample,
                     modifier = Modifier.heightIn(min = if (glove) 48.dp else 36.dp),
                 ) {
@@ -558,7 +560,7 @@ private fun LiveTesterCard(
                 }
                 is ParsedLine.Ignored -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             stringResource(R.string.lg_tester_ignored, result.reason),
@@ -569,7 +571,7 @@ private fun LiveTesterCard(
                 }
                 is ParsedLine.Invalid -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             stringResource(R.string.lg_tester_error, result.reason),

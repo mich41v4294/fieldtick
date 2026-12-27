@@ -237,9 +237,12 @@ class SyncRobustnessTest {
         val ku2 = all.first { it.type == EventType.KEY_UPDATE && it.gen ushr 16 == 2 }
         val gen1 = all.first { it.type == EventType.PROFILE && it.gen ushr 16 == 1 }
         val gen0 = all.filter { it.type == EventType.PROFILE && it.gen == 0 }.maxBy { it.seq }
-        assertThat(b.exec { b.engine.ingestForTest(ku2.bytes) }).isEqualTo(GroupEngine.Ing.APPLIED)
+        // group-orgs: a key update counts only once its causal past (here generation 1's update) is held (16.2), so the key it hands
+        // out is put in place directly: what is tested is ingestion with generations 0 and 2 held and 1 missing
+        val k2 = org.exec { org.store.loadKey(g.id, g.id.hex, ku2.gen) }!!
+        b.exec { b.engine.lock.withLock { b.engine.rts.values.first().keys.getValue(g.id.hex)[ku2.gen] = k2 } }
         val keys = b.engine.rts.values.first().keys.getValue(g.id.hex)
-        assertThat(keys.keys.toList()).containsExactly(0, 2)
+        assertThat(keys.keys.toList()).containsExactly(0, ku2.gen)
         // a member that missed generation 1 may still receive that key: its events are not "unreadable for good"
         assertThat(b.exec { b.engine.ingestForTest(gen1.bytes) }).isEqualTo(GroupEngine.Ing.DROPPED)
         // a joiner that never held generation 0 can never read it

@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.protocol.sim.SimulatorOptions
 import app.fieldtick.widget.FieldTickWidgetReceiver
 import app.fieldtick.prefs.KnownDetector
 import android.app.Application
@@ -93,6 +94,7 @@ class FieldTickApp : Application() {
                 graph.session.experimentalFeatures = p.experimentalDetectors
                 graph.experimentalDetectors = p.experimentalDetectors
                 graph.developerMode = p.developerMode
+                SimulatorOptions.randomHotspots = p.simulatorHotspots
             }.onFailure { Log.w(TAG, "initial ui prefs", it) }
             // Close sessions left open by a crash, clean transient files — before any survey records.
             runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
@@ -153,6 +155,7 @@ class FieldTickApp : Application() {
                     graph.session.experimentalFeatures = p.experimentalDetectors
                     graph.experimentalDetectors = p.experimentalDetectors
                     graph.developerMode = p.developerMode
+                    SimulatorOptions.randomHotspots = p.simulatorHotspots
                     graph.audio.setTtsEngine(p.ttsEngine)
                 }
             }.onFailure { Log.w(TAG, "ui prefs", it) }

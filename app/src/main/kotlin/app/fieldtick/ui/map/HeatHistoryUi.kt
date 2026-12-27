@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +81,8 @@ import app.fieldtick.model.DoseRateUnit
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 private const val NBSP = "\u00A0"
 private const val DAY_MS = 86_400_000L
@@ -184,7 +185,7 @@ internal fun HeatHistoryOptions(
             onValueChange = { dragging = it; onLiveOpacity(it) },
             onValueChangeFinished = { dragging?.let { onPrefs(prefs.copy(opacity = it)) }; dragging = null },
             valueRange = HeatHistoryPrefs.MIN_OPACITY..1f,
-            modifier = Modifier.semantics { contentDescription = sliderLabel; stateDescription = "$percent %" },
+            modifier = Modifier.semantics { contentDescription = sliderLabel; stateDescription = "$percent\u00A0%" },
         )
     }
     if (picking) SessionPicker(prefs.sessionIds, sessions, onDone = { onPrefs(prefs.copy(sessionIds = it)); picking = false }, onDismiss = { picking = false })
@@ -240,8 +241,8 @@ private fun SessionPicker(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(chosen) }) { Text(stringResource(R.string.ft_map_history_sessions_done)) } },
-        dismissButton = { TextButton(onClick = { onDone(emptySet()) }) { Text(stringResource(R.string.ft_map_history_sessions_clear)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onDone(chosen) }) { Text(stringResource(R.string.ft_map_history_sessions_done)) } },
+        dismissButton = { FtDialogDismissButton(onClick = { onDone(emptySet()) }) { Text(stringResource(R.string.ft_map_history_sessions_clear)) } },
     )
 }
 

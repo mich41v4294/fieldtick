@@ -83,7 +83,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -142,6 +141,9 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [SessionDetailScreen]; all default to no-ops. */
 @Stable
@@ -385,8 +387,8 @@ fun SessionDetailScreen(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { deleting = false; actions.onDelete(alsoFinds) }) { Text(stringResource(R.string.st_delete)) } },
-                dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
+                confirmButton = { FtDialogConfirmButton(onClick = { deleting = false; actions.onDelete(alsoFinds) }, destructive = true) { Text(stringResource(R.string.st_delete)) } },
+                dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
             )
         }
     }
@@ -482,7 +484,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
                 Icons.Rounded.WbTwilight, stringResource(R.string.st_background),
                 h.backgroundMicroSvH?.let { SessionFormat.doseRate(it, locale, unit) } ?: stringResource(R.string.st_not_captured), m,
                 unit = h.backgroundMicroSvH?.let { unit.label },
-                supporting = h.backgroundCps?.let { SessionFormat.cps(it, locale) + " cps" },
+                supporting = h.backgroundCps?.let { SessionFormat.cps(it, locale) + "\u00A0cps" },
             )
         },
         { m -> StatTile(Icons.Rounded.Bolt, stringResource(R.string.st_max_cps), SessionFormat.cps(h.maxCps, locale), m, unit = "cps") },
@@ -494,7 +496,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         },
     )
     BoxWithConstraints {
-    val perRow = if (maxWidth >= 520.dp) 3 else 2
+    val perRow = if (maxWidth >= 520.dp) 3 else if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) 1 else 2
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -700,13 +702,13 @@ private fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifie
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val sLat = state.startLat; val sLon = state.startLon
             if (sLat != null && sLon != null) {
-                TextButton(onClick = { actions.onShareLocation(sLat, sLon, startName) }, modifier = Modifier.weight(1f)) {
+                FtTonalButton(onClick = { actions.onShareLocation(sLat, sLon, startName) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(startName, maxLines = 1)
                 }
             }
             val eLat = state.endLat; val eLon = state.endLon
             if (eLat != null && eLon != null) {
-                TextButton(onClick = { actions.onShareLocation(eLat, eLon, endName) }, modifier = Modifier.weight(1f)) {
+                FtTonalButton(onClick = { actions.onShareLocation(eLat, eLon, endName) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(endName, maxLines = 1)
                 }
             }
@@ -862,7 +864,7 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
                 }
             }
             if (events.size > COLLAPSED_EVENTS) {
-                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.padding(start = 82.dp)) {
+                FtTonalButton(onClick = { expanded = !expanded }, modifier = Modifier.padding(start = 82.dp)) {
                     Text(if (expanded) stringResource(R.string.st_show_fewer_events) else stringResource(R.string.st_show_all_events, events.size))
                 }
             }

@@ -508,7 +508,9 @@ open class AppGraph(private val app: FieldTickApp) {
                 RadProDriver(), GqGmcDriver(), LineGeigerDriver(),
                 URadMonitorDriver(), GenericJsonHttpDriver(), AudioInputDriver(),
                 OpenGammaDriver(), ShprotoDriver(),
-                ScintiCoreDriver(), SimulatorDriver(), ScintiCoreSimulatorDriver(),
+                ScintiCoreDriver(),
+                SimulatorDriver { app.fieldtick.protocol.sim.SimulatedRadiacode(app.fieldtick.protocol.sim.Scenarios.appSimulator()) },
+                ScintiCoreSimulatorDriver(),
             )
         }
     }

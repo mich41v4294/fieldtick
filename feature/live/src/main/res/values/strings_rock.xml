@@ -78,6 +78,8 @@
     <string name="rw_result_repeat_bad">Repeat differs by %1$s — placement not reproducible</string>
     <string name="rw_repeat">Repeat placement</string>
     <string name="rw_open_find">Photo &amp; note</string>
+    <string name="rw_name_label">Name this rock</string>
+    <string name="rw_name_hint">Optional. Shown in the ranking and the catalogue.</string>
     <string name="rw_done">Done</string>
     <string name="rw_discard">Discard</string>
     <string name="rw_notes">Notes</string>

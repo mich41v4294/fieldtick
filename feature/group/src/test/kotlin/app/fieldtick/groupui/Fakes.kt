@@ -69,6 +69,9 @@ class FakeGroupUiRepository : GroupUiRepository {
     override suspend fun leaveGroup(groupId: String): GroupActionResult { calls += "leave:$groupId"; return nextResult }
     override suspend fun dissolveGroup(groupId: String): GroupActionResult { calls += "dissolve:$groupId"; return nextResult }
     override suspend fun manualConnect(host: String, port: Int): GroupActionResult { calls += "manual:$host:$port"; return nextResult }
+    override suspend fun promote(groupId: String, memberId: String): GroupActionResult { calls += "promote:$memberId"; return nextResult }
+    override suspend fun demote(groupId: String, memberId: String): GroupActionResult { calls += "demote:$memberId"; return nextResult }
+    override suspend fun handOver(groupId: String, memberId: String): GroupActionResult { calls += "handOver:$memberId"; return nextResult }
     val pastState = MutableStateFlow<List<app.fieldtick.groupui.model.PastGroupUi>>(emptyList())
     override val pastGroups: Flow<List<app.fieldtick.groupui.model.PastGroupUi>> get() = pastState
     override suspend fun deleteFriendsData(groupId: String): GroupActionResult { calls += "deleteData:$groupId"; return GroupActionResult.Done() }
@@ -78,7 +81,9 @@ class FakeGroupUiRepository : GroupUiRepository {
 class FakeInvite(initial: InviteUiState = InviteUiState.Waiting("ft-grp1:" + "A".repeat(60), "ABCD2345", Samples.NOW + 600_000, nearbyAvailable = true, lanAvailable = true)) : InviteHandle {
     override val state = MutableStateFlow(initial)
     var approved = 0; var declined = 0; var closed = 0
+    var history: app.fieldtick.groupui.model.HistoryChoice? = null
     override fun approve() { approved++ }
+    override fun approve(history: app.fieldtick.groupui.model.HistoryChoice) { this.history = history; approved++ }
     override fun decline() { declined++ }
     override fun close() { closed++ }
 }

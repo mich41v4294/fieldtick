@@ -102,6 +102,37 @@ class JoinProtocolTest {
         assertThat((last as JoinerStep.Failed).reason).isEqualTo(JoinFailure.PROTOCOL)
     }
 
+    /**
+     * group-decisions: a typed-code (and QR) join between two app versions used to end in "unknown error". Both sides now say the
+     * versions differ ([JoinFailure.VERSION]), and the joiner stops at the challenge, before the inviter is asked to approve.
+     */
+    @Test fun aJoinBetweenTwoVersionsSaysSoInsteadOfUnknownError() {
+        // typed code, inviter on an older join protocol: stopped at the challenge, no request reaches the inviter
+        val oldInv = inviter().apply { protocolVersion = JoinInviter.PROTOCOL_VERSION - 1 }
+        val (req, _, last) = handshake(oldInv, JoinJoiner(joinerCrypto, code, "Jana", 7))
+        assertThat(req).isNull()
+        assertThat((last as JoinerStep.Failed).reason).isEqualTo(JoinFailure.VERSION)
+        // QR, joiner on a newer join protocol: the same
+        val (req2, _, last2) = handshake(inviter(), JoinJoiner(joinerCrypto, payload(), "Jana", 7).apply { protocolVersion = JoinInviter.PROTOCOL_VERSION + 1 })
+        assertThat(req2).isNull()
+        assertThat((last2 as JoinerStep.Failed).reason).isEqualTo(JoinFailure.VERSION)
+        // an inviter that refuses the request's version (an older joiner that reads no version in the challenge) answers ERR_VERSION,
+        // which this build shows as a version mismatch too
+        val j = JoinJoiner(joinerCrypto, payload(), "Jana", 7)
+        j.start()
+        assertThat((j.onFrame(FrameType.JOIN_ERROR, byteArrayOf(JoinInviter.ERR_VERSION)) as JoinerStep.Failed).reason).isEqualTo(JoinFailure.VERSION)
+        // an inviter refuses a request of another join-protocol version (it used to accept any version at or above its own): played
+        // here by an inviter whose version differs from the request's, after a challenge the joiner accepted
+        val inv2 = inviter()
+        val nj2 = JoinJoiner(joinerCrypto, payload(), "Jana", 7)
+        val ch = inv2.onFrame(FrameType.JOIN_HELLO, nj2.start().single().body).out.single()
+        val w = nj2.onFrame(ch.type, ch.body) as JoinerStep.Waiting
+        inv2.protocolVersion = JoinInviter.PROTOCOL_VERSION + 1
+        val refused = inv2.onFrame(w.out.single().type, w.out.single().body)
+        assertThat(refused.request).isNull()
+        assertThat(refused.out.single().body.single()).isEqualTo(JoinInviter.ERR_VERSION)
+    }
+
     @Test fun expiredInviteIsRefused() {
         val inv = inviter()
         now += 11 * 60_000L

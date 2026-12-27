@@ -57,7 +57,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -81,6 +80,7 @@ import app.fieldtick.live.LocalLiveTokens
 import app.fieldtick.live.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Guided standard rock measurement: prepare → background → hottest spot → count → result. Each step has one
@@ -135,7 +135,7 @@ fun RockWizardScreen(state: RockWizardUiState, actions: RockWizardActions, modif
                             WizardStep.BACKGROUND -> BackgroundStep(state)
                             WizardStep.SEARCH -> SearchStep(state, actions)
                             WizardStep.MEASURE -> MeasureStep(state)
-                            WizardStep.RESULT -> ResultStep(state)
+                            WizardStep.RESULT -> ResultStep(state, actions)
                         }
                     }
                 }
@@ -207,7 +207,7 @@ private fun BottomActions(state: RockWizardUiState, actions: RockWizardActions) 
                     }
                     else -> {
                         Primary(stringResource(R.string.rw_bg_measure, state.backgroundCaptureSeconds), Icons.Rounded.PlayArrow, touch, enabled = state.connected, onClick = actions::onCaptureBackground)
-                        TextButton(onClick = actions::onSkipBackground, modifier = Modifier.fillMaxWidth().heightIn(min = LocalLiveTokens.current.touch)) {
+                        FtTonalButton(onClick = actions::onSkipBackground, modifier = Modifier.fillMaxWidth().heightIn(min = LocalLiveTokens.current.touch)) {
                             Text(stringResource(R.string.rw_bg_skip))
                         }
                     }
@@ -242,7 +242,7 @@ private fun BottomActions(state: RockWizardUiState, actions: RockWizardActions) 
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = actions::onDiscard, modifier = Modifier.heightIn(min = touch)) { Text(stringResource(R.string.rw_discard)) }
+                        FtTonalButton(onClick = actions::onDiscard, modifier = Modifier.heightIn(min = touch)) { Text(stringResource(R.string.rw_discard)) }
                         Button(onClick = actions::onDone, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch)) {
                             Icon(Icons.Rounded.CheckCircle, null, Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.rw_done), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
@@ -366,7 +366,7 @@ private fun ColumnScope.BackgroundStep(state: RockWizardUiState) {
             val cps = state.backgroundCps
             if (cps != null) {
                 Text(
-                    LiveFormat.cps(cps) + " cps" + (state.backgroundMicroSvH?.let { " · " + LiveFormat.doseRateText(it, state.unit) } ?: ""),
+                    LiveFormat.cps(cps) + "\u00A0cps" + (state.backgroundMicroSvH?.let { " · " + LiveFormat.doseRateText(it, state.unit) } ?: ""),
                     style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                 )
@@ -404,7 +404,7 @@ private fun ColumnScope.SearchStep(state: RockWizardUiState, actions: RockWizard
             }
             Text(
                 listOfNotNull(
-                    state.cps?.let { LiveFormat.cps(it) + " cps" },
+                    state.cps?.let { LiveFormat.cps(it) + "\u00A0cps" },
                     state.doseRateMicroSvH?.let { LiveFormat.doseRateText(it, state.unit) },
                     state.sigma?.let { LiveFormat.sigma(it) },
                 ).joinToString("  ·  "),
@@ -419,7 +419,7 @@ private fun ColumnScope.SearchStep(state: RockWizardUiState, actions: RockWizard
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = actions::onResetPeak, modifier = Modifier.heightIn(min = LocalLiveTokens.current.touch)) {
+                FtTonalButton(onClick = actions::onResetPeak, modifier = Modifier.heightIn(min = LocalLiveTokens.current.touch)) {
                     Icon(Icons.Rounded.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
                     Text(stringResource(R.string.rw_search_reset_peak), Modifier.padding(start = 6.dp))
                 }
@@ -523,7 +523,7 @@ private fun ColumnScope.MeasureStep(state: RockWizardUiState) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ColumnScope.ResultStep(state: RockWizardUiState) {
+private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizardActions) {
     val r = state.result ?: return
     val compliant = r.compliant
     val badgeColor = when (compliant) {
@@ -578,7 +578,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState) {
         }
     }
     r.repeat?.let { rep ->
-        val pct = (if (rep.differencePct >= 0) "+" else "−") + abs(rep.differencePct).roundToInt() + " %"
+        val pct = (if (rep.differencePct >= 0) "+" else "−") + abs(rep.differencePct).roundToInt() + "\u00A0%"
         Banner(
             if (rep.reproducible) Icons.Rounded.Verified else Icons.Rounded.WarningAmber,
             if (rep.reproducible) stringResource(R.string.rw_result_repeat_ok, pct) else stringResource(R.string.rw_result_repeat_bad, pct),
@@ -591,6 +591,20 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState) {
         }
     }
     SpectrumCard(state, r)
+    if (r.saved) {
+        androidx.compose.material3.OutlinedTextField(
+            value = state.name,
+            onValueChange = actions::onNameChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.rw_name_label)) },
+            supportingText = { Text(stringResource(R.string.rw_name_hint)) },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -639,7 +653,7 @@ private fun SpectrumCard(state: RockWizardUiState, r: WizardResult) {
     }
 }
 
-private fun pct(v: Double) = "${(v * 100).roundToInt()} %"
+private fun pct(v: Double) = "${(v * 100).roundToInt()}\u00A0%"
 
 internal fun flagText(f: WizardFlag): Int = when (f) {
     WizardFlag.CASE_ON -> R.string.rw_flag_case_on

@@ -23,6 +23,8 @@ import app.fieldtick.signal.calibration.CalibrationFit
 import app.fieldtick.signal.calibration.CalibrationSession
 import app.fieldtick.signal.calibration.DriftCheck
 import app.fieldtick.signal.calibration.FitDegree
+import app.fieldtick.signal.calibration.FitKept
+import app.fieldtick.signal.calibration.OffsetShift
 import app.fieldtick.signal.calibration.ReferenceSource
 import app.fieldtick.signal.calibration.SpectrumReading
 import app.fieldtick.spectrum.calibration.CalPeakUi
@@ -326,11 +328,21 @@ class CalibrationController(
     }
 
     /** Shown, compared, stored and written in the detector's (stored, lower-edge) convention. */
-    private fun fitUi(f: CalibrationFit) = FitUi(
-        f.degree, (f.storedCoefficients + listOf(0.0, 0.0, 0.0, 0.0)).take(4), f.storedCoefficientSigma,
-        f.residuals.map { ResidualUi(it.point.label, it.point.energyKeV, it.point.channel, it.residualKeV, it.residualSigmas) },
-        f.reducedChi2, f.rmsResidualKeV, f.ndf, f.warnings, f.kept,
-    )
+    private fun fitUi(f: CalibrationFit): FitUi {
+        val stored = (f.storedCoefficients + listOf(0.0, 0.0, 0.0, 0.0)).take(4)
+        val sigma = f.storedCoefficientSigma
+        val sigmaA0 = sigma.firstOrNull() ?: Double.NaN
+        val oldA0 = _ui.value.oldCoefficients.firstOrNull() ?: Double.NaN
+        // The offset moved a lot, or is poorly determined: said on the fit page (a kept a0 has σ 0 and never trips either).
+        val keptA0 = f.kept == FitKept.GAIN_ONLY
+        return FitUi(
+            f.degree, stored, sigma,
+            f.residuals.map { ResidualUi(it.point.label, it.point.energyKeV, it.point.channel, it.residualKeV, it.residualSigmas) },
+            f.reducedChi2, f.rmsResidualKeV, f.ndf, f.warnings, f.kept,
+            largeOffsetShift = !keptA0 && OffsetShift.isLargeShift(oldA0, stored[0], sigmaA0),
+            uncertainOffset = !keptA0 && OffsetShift.isUncertain(sigmaA0),
+        )
+    }
 
     /** The fit's coefficients as stored and written: the detector's lower-edge convention (see EnergyCalibration.fromStored). */
     private fun fitCoefficients(f: CalibrationFit): List<Double> = f.storedCoefficients

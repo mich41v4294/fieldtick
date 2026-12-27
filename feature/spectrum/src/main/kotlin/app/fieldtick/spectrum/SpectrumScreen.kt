@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
+import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,22 +26,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.ZoomOutMap
-import androidx.compose.material.icons.outlined.ZoomIn
-import androidx.compose.material.icons.outlined.ZoomOut
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,7 +63,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
@@ -103,6 +103,9 @@ import app.fieldtick.spectrum.plot.SpectrumPlotState
 import app.fieldtick.spectrum.plot.markerLinesFor
 import app.fieldtick.spectrum.plot.rememberSpectrumPlotState
 import java.util.Locale
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Spectrum screen: plot with isotope markers / peaks / ROIs, view toggles, isotope-hint card, statistics and
@@ -130,7 +133,7 @@ fun SpectrumScreen(
             TopAppBar(
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
                     }
                 },
                 title = {
@@ -154,12 +157,12 @@ fun SpectrumScreen(
                 actions = {
                     if (!state.isSnapshot) {
                         IconButton(onClick = actions::onOpenCalibration) {
-                            Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.ec_open))
+                            Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.ec_open))
                         }
                     }
-                    IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.sp_saved_spectra)) }
+                    IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(R.string.sp_saved_spectra)) }
                     IconButton(onClick = actions::onShare, enabled = state.spectrum != null && !state.busy) {
-                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.sp_share))
+                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.sp_share))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -350,25 +353,25 @@ private fun PlotControls(plotState: SpectrumPlotState, model: PlotModel, peaks: 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row {
                 IconButton(onClick = { plotState.zoomBy(0.5, focus) }, enabled = plotState.isZoomed) {
-                    Icon(Icons.Outlined.ZoomOut, stringResource(R.string.sp_zoom_out))
+                    Icon(Icons.Rounded.ZoomOut, stringResource(R.string.sp_zoom_out))
                 }
-                IconButton(onClick = { plotState.zoomBy(2.0, focus) }) { Icon(Icons.Outlined.ZoomIn, stringResource(R.string.sp_zoom_in)) }
+                IconButton(onClick = { plotState.zoomBy(2.0, focus) }) { Icon(Icons.Rounded.ZoomIn, stringResource(R.string.sp_zoom_in)) }
             }
             Row {
                 IconButton(
                     onClick = { moveTo(CursorSteps.peak(peakEnergies, cursor, false, plotState.windowMinKeV, plotState.windowMaxKeV)) },
                     enabled = hasPrevPeak,
-                ) { Icon(Icons.Outlined.KeyboardDoubleArrowLeft, stringResource(R.string.sp_cursor_prev_peak)) }
+                ) { Icon(Icons.Rounded.KeyboardDoubleArrowLeft, stringResource(R.string.sp_cursor_prev_peak)) }
                 IconButton(onClick = { moveTo(CursorSteps.channel(cal, channels, cursor, -1, plotState.windowMinKeV, plotState.windowMaxKeV)) }) {
-                    Icon(Icons.Outlined.ChevronLeft, stringResource(R.string.sp_cursor_prev_channel))
+                    Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.sp_cursor_prev_channel))
                 }
                 IconButton(onClick = { moveTo(CursorSteps.channel(cal, channels, cursor, 1, plotState.windowMinKeV, plotState.windowMaxKeV)) }) {
-                    Icon(Icons.Outlined.ChevronRight, stringResource(R.string.sp_cursor_next_channel))
+                    Icon(Icons.Rounded.ChevronRight, stringResource(R.string.sp_cursor_next_channel))
                 }
                 IconButton(
                     onClick = { moveTo(CursorSteps.peak(peakEnergies, cursor, true, plotState.windowMinKeV, plotState.windowMaxKeV)) },
                     enabled = hasNextPeak,
-                ) { Icon(Icons.Outlined.KeyboardDoubleArrowRight, stringResource(R.string.sp_cursor_next_peak)) }
+                ) { Icon(Icons.Rounded.KeyboardDoubleArrowRight, stringResource(R.string.sp_cursor_next_peak)) }
             }
         }
         val locale = uiLocale()
@@ -404,7 +407,7 @@ private fun PlotOptions(state: SpectrumUiState, actions: SpectrumActions, colors
         ) {
             Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.sp_low_counts_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-                TextButton(onClick = { actions.onViewChange(v.copy(smooth = true)) }) { Text(stringResource(R.string.sp_smooth)) }
+                FtTonalButton(onClick = { actions.onViewChange(v.copy(smooth = true)) }) { Text(stringResource(R.string.sp_smooth)) }
             }
         }
     }
@@ -440,7 +443,7 @@ private fun Legend(state: SpectrumUiState, subtracted: Boolean, plotState: Spect
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LegendItem(colors.compare, solid = true, thin = true, text = state.compare.label)
                     Icon(
-                        Icons.Outlined.Close,
+                        Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.sp_remove_compare),
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier
@@ -470,7 +473,7 @@ private fun ZoomChip(plotState: SpectrumPlotState) {
         modifier = Modifier.semantics { contentDescription = cd },
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Outlined.ZoomOutMap, contentDescription = null, modifier = Modifier.size(14.dp))
+            Icon(Icons.Rounded.ZoomOutMap, contentDescription = null, modifier = Modifier.size(14.dp))
             Text(Fmt.decimal(String.format(Locale.ROOT, "%.1f×", plotState.zoomFactor), uiLocale()), style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -497,7 +500,8 @@ private fun LegendItem(color: Color, solid: Boolean, text: String, thin: Boolean
 private fun ViewChips(state: SpectrumUiState, actions: SpectrumActions, modifier: Modifier) {
     val v = state.view
     val hasBg = state.background != null
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val scroll = rememberScrollState()
+    Row(modifier.fillMaxWidth().ftHorizontalEdgeFade(scroll).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip(stringResource(R.string.sp_chip_log), v.yScale == YScale.LOG) { actions.onViewChange(v.copy(yScale = if (v.yScale == YScale.LOG) YScale.LINEAR else YScale.LOG)) }
         // "per keV" and the K/U/Th windows need an energy scale.
         if (!state.uncalibrated) Chip("cps/keV", v.yUnit == YUnit.CPS_PER_KEV) { actions.onViewChange(v.copy(yUnit = if (v.yUnit == YUnit.COUNTS) YUnit.CPS_PER_KEV else YUnit.COUNTS)) }
@@ -527,7 +531,8 @@ private fun Chip(label: String, selected: Boolean, enabled: Boolean = true, onCl
 
 @Composable
 private fun MarkerChips(v: SpectrumViewOptions, actions: SpectrumActions, colors: SpectrumColors, modifier: Modifier) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    val scroll = rememberScrollState()
+    Row(modifier.fillMaxWidth().ftHorizontalEdgeFade(scroll).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.sp_lines), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, end = 2.dp))
         for (s in MarkerSeries) {
             val selected = s in v.markers
@@ -642,7 +647,7 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
             )
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.15f) 1 else 2) {
                 Button(onClick = onSave, enabled = !state.busy, modifier = Modifier.weight(1.4f), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                    Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(R.string.sp_save_snapshot), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -655,7 +660,7 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error),
                 border = androidx.compose.foundation.BorderStroke(1.dp, if (state.live) scheme.error.copy(alpha = 0.6f) else scheme.outlineVariant),
             ) {
-                Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.sp_reset_on_detector))
             }
@@ -693,7 +698,7 @@ private fun ExportButton(enabled: Boolean, onExport: (SpectrumExportFormat) -> U
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         FilledTonalButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-            Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.sp_export), maxLines = 1)
         }
@@ -717,13 +722,13 @@ private fun ExportButton(enabled: Boolean, onExport: (SpectrumExportFormat) -> U
 internal fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.RestartAlt, contentDescription = null) },
+        icon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_reset_title)) },
         text = { Text(stringResource(R.string.sp_reset_body)) },
         confirmButton = {
-            TextButton(onClick = onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.sp_reset)) }
+            FtDialogConfirmButton(onClick = onConfirm, destructive = true) { Text(stringResource(R.string.sp_reset)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
     )
 }
 
@@ -733,7 +738,7 @@ internal fun SaveSnapshotDialog(defaultName: String, onDismiss: () -> Unit, onSa
     var asBg by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.BookmarkAdd, contentDescription = null) },
+        icon = { Icon(Icons.Rounded.BookmarkAdd, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_save_snapshot)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -758,8 +763,8 @@ internal fun SaveSnapshotDialog(defaultName: String, onDismiss: () -> Unit, onSa
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(name.trim(), asBg) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.sp_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onSave(name.trim(), asBg) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.sp_save)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
     )
 }
 
@@ -776,7 +781,7 @@ private fun EmptySpectrum(state: SpectrumUiState, actions: SpectrumActions, modi
             Modifier.size(120.dp).background(scheme.primaryContainer, MaterialShapes.Cookie12Sided.toShape()),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(52.dp))
+            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(52.dp))
         }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.sp_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
@@ -795,7 +800,7 @@ private fun EmptySpectrum(state: SpectrumUiState, actions: SpectrumActions, modi
         )
         Spacer(Modifier.height(24.dp))
         FilledTonalButton(onClick = actions::onOpenSnapshots) {
-            Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.sp_open_saved))
         }

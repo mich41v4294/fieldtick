@@ -47,7 +47,7 @@ class WatchMessageService : WearableListenerService() {
 
     override fun onPeerDisconnected(peer: Node) {
         // Best-effort hint; capability changes are the reliable signal.
-        Log.i(TAG, "peer disconnected: ${peer.displayName}")
+        Log.i(TAG, "peer disconnected: ${app.fieldtick.wearbridge.NodeLogLabel.of(peer.id, peer.displayName, PhoneLink.logDebuggable)}")
     }
 
     companion object {

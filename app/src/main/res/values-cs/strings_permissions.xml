@@ -35,4 +35,14 @@
     <string name="jit_battery_body">Android může FieldTick při vypnutém displeji pozastavit. Povolte neomezené používání baterie, aby měření nepřestalo zaznamenávat.</string>
     <string name="jit_battery_action">Nastavení baterie</string>
     <string name="jit_explainer_bar">Oprávnění</string>
+    <string name="jit_revoked_title">Oprávnění bylo vypnuto</string>
+    <string name="jit_revoked_fix">Opravit</string>
+    <string name="jit_revoked_location">Přístup k poloze byl vypnut. Záznam ho potřebuje.</string>
+    <string name="jit_revoked_location_running">Přístup k poloze byl vypnut. Měření dál zaznamenává, ale bez poloh.</string>
+    <string name="jit_revoked_notifications">Oznámení byla vypnuta. Potřebují je alarmy a stav měření.</string>
+    <string name="jit_revoked_bluetooth">Přístup k zařízením v okolí byl vypnut. Připojení k detektoru přes Bluetooth ho potřebuje.</string>
+    <string name="jit_revoked_nearby">Přístup k zařízením v okolí byl vypnut. Skupinové výlety ho potřebují k nalezení telefonů přátel.</string>
+    <string name="jit_revoked_microphone">Přístup k mikrofonu byl vypnut. Detektory se zvukovým vstupem a hlasové poznámky ho potřebují.</string>
+    <string name="jit_revoked_camera">Přístup k fotoaparátu byl vypnut. Skenování štítků a focení nálezů ho potřebují.</string>
+    <string name="jit_revoked_several">Vypnuto: %1$s. Funkce, které je potřebují, přestaly fungovat.</string>
 </resources>

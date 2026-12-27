@@ -22,14 +22,14 @@ object Scenario {
         return g
     }
 
-    fun join(net: SimNetwork, inviter: SimNode, joiner: SimNode, group: GroupId, viaCode: Boolean = false): Boolean {
+    fun join(net: SimNetwork, inviter: SimNode, joiner: SimNode, group: GroupId, viaCode: Boolean = false, history: HistoryShare? = null): Boolean {
         val inv = inviter.exec { inviter.repo.beginInvite(group) }
         val js = joiner.exec { if (viaCode) joiner.repo.joinFromCode(inv.code) else joiner.repo.joinFromQr(inv.payload) }
         if (!net.until(120_000) { inv.state.value is InviteState.Request || js.state.value is JoinState.Failed }) { inv.close(); js.close(); net.advance(2_000); return false }
         val req = inv.state.value as? InviteState.Request ?: run { inv.close(); js.close(); net.advance(2_000); return false }
         val shown = (js.state.value as? JoinState.WaitingForApproval)?.confirmationCode
         check(shown == req.confirmationCode) { "confirmation codes differ: $shown vs ${req.confirmationCode}" }
-        inv.approve()
+        if (history != null) inv.approve(history) else inv.approve()
         val ok = net.until(60_000) { js.state.value is JoinState.Joined || js.state.value is JoinState.Failed }
         inv.close(); js.close()
         net.advance(2_000)

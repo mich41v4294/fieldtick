@@ -41,7 +41,7 @@ class PackRunner(
     /** Runs (or resumes) [packId]. Returns the stored pack afterwards; rethrows cancellation after saving state. */
     suspend fun run(packId: String): OfflinePack? {
         store.update(packId) { it.copy(paused = false, updatedMs = now()) } ?: return null
-        PackActivity.active = true
+        PackActivity.begin()
         try {
             for (kind in PackItemKind.entries) {
                 val pack = store.get(packId) ?: return null
@@ -50,7 +50,7 @@ class PackRunner(
                 runStep(packId, kind)
             }
         } finally {
-            PackActivity.active = false
+            PackActivity.end()
         }
         return store.update(packId) { p ->
             p.copy(updatedMs = now(), completedMs = if (p.complete) (p.completedMs ?: now()) else null, refreshing = p.refreshing && !p.complete)

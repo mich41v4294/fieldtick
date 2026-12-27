@@ -124,6 +124,8 @@ data class RockWizardUiState(
 
     // ---- result ----
     val result: WizardResult? = null,
+    /** The name typed for this rock on the result step; blank keeps the default name. */
+    val name: String = "",
     val error: String? = null,
 ) {
     val checklistDone: Boolean get() = caseRemoved && bagged && sensorMarkFound
@@ -149,5 +151,6 @@ interface RockWizardActions {
     fun onRepeat() {}
     fun onOpenFind() {}
     fun onDone() {}
+    fun onNameChange(name: String) {}
     fun onDiscard() {}
 }

@@ -66,6 +66,7 @@ Generated from the settings registry (`core/model` `SettingsRegistry`) and the E
 | Settings › Diagnostics › Crash reports | Offer a bug report after a crash | On | `crashPrompt` (boolean) | On the next launch after FieldTick closed unexpectedly, ask whether to share a bug report. |
 | Settings › Diagnostics › Developer | Developer options | Off | `developerMode` (boolean) | Show tools for testing without a detector |
 | Settings › Diagnostics › Developer | Simulated detector | Off | `simulatorEnabled` (boolean) | A fake detector with random counts and scripted hotspots. Readings are not real! |
+| Settings › Diagnostics › Developer | Random hotspots | Off | `simulatorHotspots` (boolean) | The simulator makes a hot spot on its own about every 90 seconds. Off: a steady background; use “Simulate dose spike” for a spike on demand. |
 | Settings › Detector › Check source › Counting | Target uncertainty | 3 | `checkSourceTargetPercent` (float) | Counting the source stops when the net rate’s relative uncertainty (1σ) reaches this value. |
 | Settings › Detector › Check source › Counting | Time limit for the source | 10 | `checkSourceMaxMinutes` (int) | Counting stops after this many minutes even if the target is not reached. |
 | Settings › Detector › Check source › Drift flags | Runs in the reference | 3 | `checkSourceReferenceRuns` (int) | The first runs on a detector set its reference; later runs are compared with it. |

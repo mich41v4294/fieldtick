@@ -52,7 +52,7 @@ fun DetectorInfoRoute(onBack: () -> Unit) {
             override fun onRegisterQueryChange(query: String) = vm.setRegisterQuery(query)
             override fun onExportIncludesSerialsChange(include: Boolean) = vm.setExportIncludesSerials(include)
             override fun onExport(text: String) {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.replace("\u2060", ""))
                     .putExtra(Intent.EXTRA_SUBJECT, "FieldTick detector details")
                 runCatching { context.startActivity(app.fieldtick.ui.share.ShareChooser.create(context, send).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }

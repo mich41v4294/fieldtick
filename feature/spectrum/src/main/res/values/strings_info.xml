@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ec_info_chi2_title">χ² per degree of freedom</string>
+    <string name="ec_info_chi2_body">It compares how far the peaks sit from the fitted calibration with how large their uncertainties are. Around 1 is a good fit; much larger means the peaks scatter more than expected, often because one is matched to the wrong line.</string>
+    <string name="ec_info_residual_title">Residual</string>
+    <string name="ec_info_residual_body">How far a peak ends up from where the fitted calibration puts it, in keV and in multiples of its uncertainty (σ). Small residuals mean the fit follows the peaks well.</string>
+    <string name="ec_residuals_caption">Distance of each peak from the fit</string>
+</resources>

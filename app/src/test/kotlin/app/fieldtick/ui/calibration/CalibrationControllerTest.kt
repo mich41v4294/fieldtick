@@ -242,6 +242,32 @@ class CalibrationControllerTest {
         assertThat(d.written).hasSize(1)
     }
 
+    @Test fun `a refit that barely moves the offset raises neither the shift nor the uncertainty warning`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        measure(c, d, ReferenceSource.CS137, ReferenceSource.TH232, ReferenceSource.RA226)
+        c.onGoToPage(CalibrationPage.FIT)
+        val fit = c.ui.value.fit!!
+        assertThat(abs(fit.coefficients[0] - c.ui.value.oldCoefficients[0])).isLessThan(5.0)
+        assertThat(fit.largeOffsetShift).isFalse()
+        assertThat(fit.uncertainOffset).isFalse()
+    }
+
+    @Test fun `a refit that moves the offset by far more than 5 keV is flagged as a large shift`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        d.deviceCalibration = listOf(9.0, 3.1, 0.0) // the detector's offset is ~15 keV above the truth (-6)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        measure(c, d, ReferenceSource.CS137, ReferenceSource.TH232, ReferenceSource.RA226)
+        c.onGoToPage(CalibrationPage.FIT)
+        val fit = c.ui.value.fit!!
+        assertThat(abs(fit.coefficients[0] - 9.0)).isGreaterThan(5.0)
+        assertThat(fit.largeOffsetShift).isTrue()
+    }
+
     @Test fun `a fit whose residuals point to a wrong peak is applied only after asking and never written to the detector`() = runTest {
         val store = CalibrationStore(MemoryStorage())
         val d = FakeDevice(store, full)

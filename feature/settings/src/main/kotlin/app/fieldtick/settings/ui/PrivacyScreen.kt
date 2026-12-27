@@ -1,15 +1,15 @@
 package app.fieldtick.settings.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.DataObject
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.DataObject
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.ReportProblem
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,13 +42,16 @@ import app.fieldtick.settings.components.group
 fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
     val p = state.privacy
     var showPolicy by rememberSaveable { mutableStateOf(false) }
-    SettingsScaffold(title = stringResource(R.string.privacy_title), onBack = actions::onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.privacy_title), onBack = actions::onBack, modifier = modifier,
+        actions = { RestoreDefaultsMenu(SettingsDestination.PRIVACY, actions) },
+    ) {
         block("promise", topPadding = false) {
             NoticeCard(
                 kind = NoticeKind.INFO,
                 title = stringResource(R.string.privacy_promise_title),
                 body = stringResource(R.string.privacy_promise_body),
-                icon = Icons.Outlined.PrivacyTip,
+                icon = Icons.Rounded.PrivacyTip,
             )
         }
         group("online", header = { stringResource(R.string.privacy_online_header) }, footer = { stringResource(R.string.privacy_online_footer) }) {
@@ -57,14 +60,14 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.privacy_online_search), p.onlinePlaceSearch,
                     { v -> actions.onPrivacyChange(p.copy(onlinePlaceSearch = v)) },
                     summary = stringResource(R.string.privacy_online_search_summary),
-                    leading = { RowIcon(Icons.Outlined.Search) },
+                    leading = { RowIcon(Icons.Rounded.Search) },
                 )
             }
             row {
                 ContentRow(
                     it,
                     supporting = { Text(stringResource(R.string.privacy_layers_summary), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    leading = { RowIcon(Icons.Outlined.Layers) },
+                    leading = { RowIcon(Icons.Rounded.Layers) },
                 ) { Text(stringResource(R.string.privacy_layers)) }
             }
             row {
@@ -72,7 +75,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.privacy_group_lan), p.groupLan,
                     { v -> actions.onPrivacyChange(p.copy(groupLan = v)) },
                     summary = stringResource(R.string.privacy_group_lan_summary),
-                    leading = { RowIcon(Icons.Outlined.Wifi) },
+                    leading = { RowIcon(Icons.Rounded.Wifi) },
                 )
             }
         }
@@ -82,7 +85,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.privacy_capture), p.rawCapture,
                     { v -> actions.onPrivacyChange(p.copy(rawCapture = v)) },
                     summary = stringResource(R.string.privacy_capture_summary),
-                    leading = { RowIcon(Icons.Outlined.DataObject) },
+                    leading = { RowIcon(Icons.Rounded.DataObject) },
                 )
             }
             row {
@@ -90,7 +93,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.privacy_crash_prompt), p.crashPrompt,
                     { v -> actions.onPrivacyChange(p.copy(crashPrompt = v)) },
                     summary = stringResource(R.string.privacy_crash_prompt_summary),
-                    leading = { RowIcon(Icons.Outlined.ReportProblem) },
+                    leading = { RowIcon(Icons.Rounded.ReportProblem) },
                 )
             }
         }
@@ -100,7 +103,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.sharing_title),
                     onClick = { actions.onNavigate(SettingsDestination.SHARING) },
                     summary = stringResource(R.string.privacy_sharing_summary),
-                    leading = { RowIcon(Icons.Outlined.Shield) },
+                    leading = { RowIcon(Icons.Rounded.Shield) },
                 )
             }
             row {
@@ -108,7 +111,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.integrations_title),
                     onClick = { actions.onNavigate(SettingsDestination.INTEGRATIONS) },
                     summary = stringResource(R.string.privacy_integrations_summary),
-                    leading = { RowIcon(Icons.Outlined.Hub) },
+                    leading = { RowIcon(Icons.Rounded.Hub) },
                 )
             }
             row {
@@ -116,7 +119,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.backup_title),
                     onClick = { actions.onNavigate(SettingsDestination.BACKUP) },
                     summary = stringResource(R.string.privacy_backup_summary),
-                    leading = { RowIcon(Icons.Outlined.Backup) },
+                    leading = { RowIcon(Icons.Rounded.Backup) },
                 )
             }
             row {
@@ -124,7 +127,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.about_privacy_title),
                     onClick = { showPolicy = true },
                     summary = stringResource(R.string.about_privacy_summary),
-                    leading = { RowIcon(Icons.Outlined.PrivacyTip) },
+                    leading = { RowIcon(Icons.Rounded.PrivacyTip) },
                 )
             }
         }

@@ -25,6 +25,8 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 /** Per-type byte caps enforced during stream ingestion and handler parsing. */
 object ImportSizeCaps {
+    /** Files taken from one share or open-with; the rest are left out and the hub says so ([ImportHubUiState.skippedOverLimit]). */
+    const val MAX_FILES_PER_SHARE: Int = 100
     const val BACKUP_ZIP_BYTES: Long = 512L * 1024 * 1024
     const val BACKUP_UNCOMPRESSED_BYTES: Long = 2L * 1024 * 1024 * 1024
     const val JSON_CONFIG_BYTES: Long = 1L * 1024 * 1024

@@ -267,6 +267,7 @@
     <string name="st_rock_sort_newest">Nejnovější</string>
     <string name="st_rocks_empty_title">Žádná měření kamenů</string>
     <string name="st_rocks_empty_body">Změřte kámen a uvidíte ho tady v žebříčku: držte vzorek u detektoru, dokud se výsledek neustálí.</string>
+    <string name="st_rocks_measure">Změřit kámen</string>
     <string name="st_rocks_start">Zahájit měření kamene</string>
     <string name="st_rocks_how_to">Jak změřit kámen</string>
     <string name="st_rock_unnamed">Kámen %1$s</string>

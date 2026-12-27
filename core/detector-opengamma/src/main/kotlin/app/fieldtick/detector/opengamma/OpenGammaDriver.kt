@@ -96,8 +96,9 @@ class OpenGammaConnection(
 ) : BaseDetectorConnection(OpenGammaDriver.ID, env) {
 
     private sealed interface InboundItem {
-        class Spectrum(val counts: LongArray) : InboundItem
-        class Events(val bins: IntArray) : InboundItem
+        /** [atMs]: arrival time (env clock); count rates use it, not the time the collector gets to the item. */
+        class Spectrum(val counts: LongArray, val atMs: Long) : InboundItem
+        class Events(val bins: IntArray, val atMs: Long) : InboundItem
         class Text(val text: String) : InboundItem
         class Bad(val reason: String) : InboundItem
     }
@@ -119,8 +120,9 @@ class OpenGammaConnection(
     private var settings: Map<String, String> = emptyMap()
     private var spectrumChannels: Int = OpenGammaProtocol.DEFAULT_CHANNELS
     private var lastHistogram: LongArray? = null
-    private var prevTotalCounts: Long? = null
-    private var prevReadingElapsedMs: Long? = null
+    // Read and written by the events() collector, reset by perform() (ResetSpectrum) on another coroutine.
+    @Volatile private var prevTotalCounts: Long? = null
+    @Volatile private var prevReadingElapsedMs: Long? = null
     private var spectrumStartElapsedMs: Long = 0L
     private var lastSpectrumAtMs: Long = Long.MIN_VALUE
 
@@ -158,11 +160,11 @@ class OpenGammaConnection(
             is OpenGammaProtocol.ParsedLine.Spectrum -> {
                 spectrumFrames++
                 if (awaitingSpectrum) spectrumReplies.trySend(parsed.counts)
-                data.trySend(InboundItem.Spectrum(parsed.counts))
+                data.trySend(InboundItem.Spectrum(parsed.counts, env.clock.elapsedMs()))
             }
             is OpenGammaProtocol.ParsedLine.Events -> {
                 eventLines++
-                data.trySend(InboundItem.Events(parsed.bins))
+                data.trySend(InboundItem.Events(parsed.bins, env.clock.elapsedMs()))
             }
             is OpenGammaProtocol.ParsedLine.Text -> {
                 if (parsed.text.isNotEmpty() && awaitingText) textReplies.trySend(parsed.text)
@@ -272,6 +274,9 @@ class OpenGammaConnection(
         prevReadingElapsedMs = now
         spectrumStartElapsedMs = now
         lastSpectrumAtMs = now
+        // Lines pushed before SET_OUT_OFF took effect (a reconnect while the device kept streaming) and the reply above
+        // are older than this baseline: processed later they gave a false "spectrum reset" notice and count-rate spikes.
+        while (data.tryReceive().isSuccess) Unit
 
         sendCommand(OpenGammaProtocol.CMD_SET_OUT_SPECTRUM)
         outputMode = OpenGammaProtocol.OutputMode.SPECTRUM
@@ -343,16 +348,17 @@ class OpenGammaConnection(
                     val total = item.counts.sum()
                     val prev = prevTotalCounts
                     val prevAt = prevReadingElapsedMs
+                    val at = item.atMs
                     prevTotalCounts = total
-                    prevReadingElapsedMs = now
+                    prevReadingElapsedMs = at
                     if (prev != null && total < prev) {
                         spectrumStartElapsedMs = now
                         emit(DetectorEvent.DeviceNotice(now, wall, NoticeKind.SPECTRUM_RESET, 0, "spectrum counter decreased"))
                         continue
                     }
-                    if (prev != null && prevAt != null && now > prevAt) {
+                    if (prev != null && prevAt != null && at > prevAt) {
                         val delta = total - prev
-                        val dtMs = now - prevAt
+                        val dtMs = at - prevAt
                         val st = stamper.stamp(1, now, wall).single()
                         emit(
                             DetectorEvent.Reading(
@@ -371,9 +377,10 @@ class OpenGammaConnection(
                     for (bin in item.bins) {
                         if (bin in hist.indices) hist[bin]++
                     }
-                    val prevAt = prevReadingElapsedMs ?: now
-                    val dtMs = (now - prevAt).coerceAtLeast(1L)
-                    prevReadingElapsedMs = now
+                    val at = item.atMs
+                    val prevAt = prevReadingElapsedMs ?: at
+                    val dtMs = (at - prevAt).coerceAtLeast(1L)
+                    prevReadingElapsedMs = at
                     val delta = item.bins.size.toLong()
                     prevTotalCounts = (prevTotalCounts ?: 0L) + delta
                     val st = stamper.stamp(1, now, wall).single()
@@ -418,7 +425,11 @@ class OpenGammaConnection(
         linkLock.withLock {
             sendCommand(OpenGammaProtocol.CMD_RESET_SPECTRUM)
             lastHistogram = LongArray(spectrumChannels)
-            prevTotalCounts = 0L
+            // No baseline (not 0): a cumulative line sent before the reset may still be queued or on the wire. Against a
+            // zero baseline its whole old total became one interval of counts (a huge cps spike). The next line becomes
+            // the baseline; a stale one is followed by a smaller total, which the "decreased" branch handles.
+            prevTotalCounts = null
+            prevReadingElapsedMs = null
             spectrumStartElapsedMs = env.clock.elapsedMs()
         }
     }

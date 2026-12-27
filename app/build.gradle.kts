@@ -38,10 +38,21 @@ android {
         }
     }
 
+    // Local test of the shrunk release build (docs/RELEASING.md, "Testing the shrunk release build"): `-Pfieldtick.releaseTest=true`
+    // signs the release variant with the debug key, so it installs over a debug build and pairs with a debug-signed watch,
+    // points the instrumented tests (smoke suite) at it and adds proguard-release-test.pro. Never set in CI.
+    val releaseTest = providers.gradleProperty("fieldtick.releaseTest").map { it.toBoolean() }.getOrElse(false)
+    if (releaseTest) testBuildType = "release"
+
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // R8 code and resource shrinking, no renaming: rules and reasons in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Library classes the instrumentation APK borrows from the app (local release tests only).
+            if (releaseTest) proguardFile("proguard-release-test.pro")
+            signingConfig = if (releaseTest) signingConfigs.getByName("debug") else signingConfigs.findByName("release")
         }
     }
 

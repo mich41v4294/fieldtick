@@ -6,7 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,12 +16,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.SignalWifiOff
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.SignalWifiOff
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -47,6 +49,7 @@ import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupSummaryUi
 import app.fieldtick.groupui.vm.GroupHomeUiState
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Group home: your groups, create, join. Also the explanation when Nearby is missing or the build has no group mode. */
 @Composable
@@ -78,7 +81,7 @@ fun GroupHomeScreen(
         modifier = modifier,
         actions = {
             IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.ft_grp_settings_title))
+                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.ft_grp_settings_title))
             }
         },
     ) { pad ->
@@ -97,13 +100,13 @@ fun GroupHomeScreen(
             item { IntroCard(showFull = state.groups.isEmpty() && state.pastGroups.isEmpty()) }
             if (state.nearbyMissing) item { NearbyMissingCard() }
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onCreate, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCreate, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.ft_grp_create), modifier = Modifier.padding(start = 8.dp))
                     }
-                    FilledTonalButton(onClick = onJoin, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    FilledTonalButton(onClick = onJoin, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) {
+                        Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.ft_grp_join), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -123,15 +126,16 @@ private fun IntroCard(showFull: Boolean) {
     InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
         val on = MaterialTheme.colorScheme.onPrimaryContainer
         Text(stringResource(R.string.ft_grp_intro_title), style = MaterialTheme.typography.titleLarge, color = on)
-        IntroPoint(Icons.Outlined.CloudOff, R.string.ft_grp_intro_p1, on)
-        IntroPoint(Icons.Outlined.Lock, R.string.ft_grp_intro_p2, on)
-        IntroPoint(Icons.Outlined.SignalWifiOff, R.string.ft_grp_intro_p3, on)
+        IntroPoint(Icons.Rounded.CloudOff, R.string.ft_grp_intro_p1, on)
+        IntroPoint(Icons.Rounded.Lock, R.string.ft_grp_intro_p2, on)
+        IntroPoint(Icons.Rounded.SignalWifiOff, R.string.ft_grp_intro_p3, on)
         if (more) {
             Text(stringResource(R.string.ft_grp_intro_body), style = MaterialTheme.typography.bodyMedium, color = on)
         }
-        androidx.compose.material3.TextButton(
+        app.fieldtick.designsystem.FtOnContainerOutlinedButton(
             onClick = { more = !more },
-            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = on),
+            container = MaterialTheme.colorScheme.primaryContainer,
+            onContainer = on,
         ) { Text(stringResource(if (more) R.string.ft_grp_intro_less else R.string.ft_grp_intro_more)) }
     }
 }

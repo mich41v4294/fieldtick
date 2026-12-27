@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +69,8 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 private enum class AreaMode { VIEW, SAVED, FIND }
 
@@ -169,8 +170,8 @@ fun OfflinePacksRoute(
             onDismissRequest = { delete = null },
             title = { Text(stringResource(R.string.offline_pack_delete_title, p.name)) },
             text = { Text(stringResource(R.string.offline_pack_delete_text, OfflinePlanner.formatBytes(p.storedBytes, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))) },
-            confirmButton = { TextButton(onClick = { controller.delete(p.id); delete = null }) { Text(stringResource(R.string.offline_pack_delete)) } },
-            dismissButton = { TextButton(onClick = { delete = null }) { Text(stringResource(R.string.offline_pack_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { controller.delete(p.id); delete = null }, destructive = true) { Text(stringResource(R.string.offline_pack_delete)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { delete = null }) { Text(stringResource(R.string.offline_pack_cancel)) } },
         )
     }
 }

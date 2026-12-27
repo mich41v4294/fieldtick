@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -61,7 +62,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -108,6 +108,7 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [FindsScreen]. */
 @Stable
@@ -209,7 +210,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                     large = true,
                     title = { Text(stringResource(R.string.st_finds_leaderboard)) },
                     subtitle = {
-                        if (state.finds.isNotEmpty()) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
+                        if (state.finds.isNotEmpty() || !state.loading) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
                     },
                     actions = {
                         IconButton(onClick = actions::onScanLabel) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label)) }
@@ -259,7 +260,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, state.display.doseUnit, actions::onOrderChange) }
+            if (state.finds.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, state.display.doseUnit, actions::onOrderChange) }
             when {
                 state.loading && state.finds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -322,7 +323,7 @@ private fun SortChips(order: FindOrder, doseUnit: DoseRateUnit, onChange: (FindO
     // Bring the active sort into view: "Rock score" sits off-screen on a phone.
     val listState = rememberLazyListState()
     LaunchedEffect(order) { listState.animateScrollToItem(FindOrder.entries.indexOf(order)) }
-    LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+    LazyRow(state = listState, modifier = Modifier.ftHorizontalEdgeFade(listState), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(FindOrder.entries) { o ->
             FilterChip(
                 selected = order == o,
@@ -438,7 +439,7 @@ fun FindCardRow(
                         )
                         Spacer(Modifier.size(6.dp))
                     }
-                    Text(findTitle(find), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(findTitle(find), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.size(6.dp))
                     VisibilityIcon(find.visibility, Modifier.size(16.dp))
                 }
@@ -460,7 +461,7 @@ fun FindCardRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Diamond, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
                         Spacer(Modifier.size(4.dp))
-                        Text(rockSummary(r, display.doseUnit), style = MaterialTheme.typography.labelMedium.tabular(), color = MaterialTheme.colorScheme.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(rockSummary(r, display.doseUnit), style = MaterialTheme.typography.labelMedium.tabular(), color = MaterialTheme.colorScheme.tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -498,7 +499,7 @@ internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePromp
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                androidx.compose.material3.TextButton(cancel, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_cancel)) }
+                FtTonalButton(cancel, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_cancel)) }
                 androidx.compose.material3.FilledTonalButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW) }, Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.st_bulk_share_only_new))
                 }

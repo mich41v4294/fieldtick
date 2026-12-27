@@ -2,7 +2,7 @@ package app.fieldtick.spectrum
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -46,7 +46,7 @@ internal fun CalibrationChip(badge: CalibrationBadge, live: Boolean, onOpen: () 
         label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingIcon = {
             Icon(
-                if (badge.stale) Icons.Rounded.Warning else Icons.Outlined.Tune,
+                if (badge.stale) Icons.Rounded.Warning else Icons.Rounded.Tune,
                 contentDescription = null,
                 modifier = Modifier.size(AssistChipDefaults.IconSize),
             )

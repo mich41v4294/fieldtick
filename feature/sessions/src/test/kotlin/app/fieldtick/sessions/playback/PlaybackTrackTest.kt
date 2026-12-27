@@ -315,4 +315,25 @@ class PlaybackTrackTest {
         assertThat(spoken).contains("Dose rate 0.23")
         assertThat(spoken).doesNotContain("Speed")
     }
+
+    @Test fun minGapGrowsWithTheMeasuredBadge() {
+        assertThat(PlaybackTicks.minGapPx(48f, 20f)).isEqualTo(48f)
+        assertThat(PlaybackTicks.minGapPx(48f, 70f)).isEqualTo(72f)
+        // A wider badge (bigger font) merges ticks that a 24 dp gap would have kept apart.
+        val ticks = (0..9).map { PlaybackTick(it * 1000L, PlaybackTickKind.ALARM) }
+        val narrow = PlaybackTicks.cluster(ticks, 0, 10_000, 1000f, PlaybackTicks.minGapPx(48f, 20f))
+        val wide = PlaybackTicks.cluster(ticks, 0, 10_000, 1000f, PlaybackTicks.minGapPx(48f, 160f))
+        assertThat(wide.size).isAtMost(narrow.size)
+        for (i in 1 until wide.size) {
+            assertThat(wide[i].timeMs - wide[i - 1].timeMs).isAtLeast(1L)
+        }
+    }
+
+    @Test fun badgesStayInsideTheTrack() {
+        assertThat(PlaybackTicks.clampCentre(2f, 40f, 300f)).isEqualTo(20f)
+        assertThat(PlaybackTicks.clampCentre(299f, 40f, 300f)).isEqualTo(280f)
+        assertThat(PlaybackTicks.clampCentre(150f, 40f, 300f)).isEqualTo(150f)
+        assertThat(PlaybackTicks.clampCentre(0f, 0f, 300f)).isEqualTo(0f)
+        assertThat(PlaybackTicks.clampCentre(5f, 40f, 30f)).isEqualTo(15f)
+    }
 }

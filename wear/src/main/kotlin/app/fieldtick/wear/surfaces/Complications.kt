@@ -3,6 +3,8 @@ package app.fieldtick.wear.surfaces
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.drawable.Icon
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.wear.watchface.complications.data.ColorRamp
 import androidx.wear.watchface.complications.data.ComplicationData
@@ -29,6 +31,7 @@ import app.fieldtick.model.LinkState
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.logic.Fmt
+import app.fieldtick.wear.logic.Quantity
 import app.fieldtick.wear.logic.SurfaceFormat
 import app.fieldtick.wear.logic.SurfaceModel
 import app.fieldtick.wear.logic.SurfaceRules
@@ -77,10 +80,11 @@ class ComplicationFactory(
      * SMALL_IMAGE as a tintable icon) that stock watch faces, Samsung's included, use; the cumulative dose also
      * offers GOAL_PROGRESS (the session dose against its alarm level).
      */
-    fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when (type) {
-        ComplicationType.SHORT_TEXT, ComplicationType.LONG_TEXT, ComplicationType.RANGED_VALUE,
-        ComplicationType.MONOCHROMATIC_IMAGE, ComplicationType.SMALL_IMAGE -> true
-        ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
+    fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when {
+        // GOAL_PROGRESS exists from Wear OS 4 (API 33); on older watches the platform has no such type.
+        Build.VERSION.SDK_INT >= 33 && type == ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
+        type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT || type == ComplicationType.RANGED_VALUE ||
+            type == ComplicationType.MONOCHROMATIC_IMAGE || type == ComplicationType.SMALL_IMAGE -> true
         else -> false
     }
 
@@ -192,20 +196,31 @@ class ComplicationFactory(
                     .setTapAction(tapAction).build()
             }
 
-            // Session dose against the phone's session-dose alarm (else the next decade): a progress ring on faces that draw one.
-            ComplicationType.GOAL_PROGRESS -> {
-                val v = if (has) m.sessionDose else 0f
-                val target = m.sessionDoseAlarm.takeIf { it.isFinite() && it > 0f } ?: decadeCeiling(v)
-                GoalProgressComplicationData.Builder(value = v.coerceAtLeast(0f), targetValue = target, contentDescription = cd)
-                    .setText(text(if (has) session.value else DASH))
-                    .setTitle(ageTitle ?: text(session.unit))
-                    .setMonochromaticImage(iconDose)
-                    .setColorRamp(ColorRamp(RAMP_DOSE, true))
-                    .setTapAction(tapAction).build()
+            else -> if (Build.VERSION.SDK_INT >= 33 && type == ComplicationType.GOAL_PROGRESS) {
+                goalProgress(m, has, cd, session, ageTitle)
+            } else {
+                iconOnly(type, iconDose, cd)
             }
-
-            else -> iconOnly(type, iconDose, cd)
         }
+    }
+
+    /** Session dose against the phone's session-dose alarm (else the next decade): a progress ring on faces that draw one. */
+    @RequiresApi(33)
+    private fun goalProgress(
+        m: SurfaceModel,
+        has: Boolean,
+        cd: ComplicationText,
+        session: Quantity,
+        ageTitle: ComplicationText?,
+    ): ComplicationData {
+        val v = if (has) m.sessionDose else 0f
+        val target = m.sessionDoseAlarm.takeIf { it.isFinite() && it > 0f } ?: decadeCeiling(v)
+        return GoalProgressComplicationData.Builder(value = v.coerceAtLeast(0f), targetValue = target, contentDescription = cd)
+            .setText(text(if (has) session.value else DASH))
+            .setTitle(ageTitle ?: text(session.unit))
+            .setMonochromaticImage(iconDose)
+            .setColorRamp(ColorRamp(RAMP_DOSE, true))
+            .setTapAction(tapAction).build()
     }
 
     // ---- Status ------------------------------------------------------------------------------------------

@@ -24,24 +24,24 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.BatterySaver
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Forest
-import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Masks
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Watch
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Forest
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Masks
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -52,7 +52,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,6 +77,7 @@ import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Items that FieldTick can't work without; the rest are recommended. */
 val RequiredSetupItems: Set<SetupItem> = setOf(SetupItem.BLUETOOTH, SetupItem.NOTIFICATIONS)
@@ -108,18 +108,17 @@ fun PermissionsScreen(
         bottomBar = {
             if (onContinue != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Row(
+                    // Caption above a full-width button: beside it the hint was squeezed into a one-word-wide column at large font sizes.
+                    Column(
                         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             if (requiredMissing) stringResource(R.string.setup_required_missing) else stringResource(R.string.setup_later_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.size(12.dp))
-                        Button(onClick = onContinue) { Text(stringResource(R.string.setup_finish)) }
+                        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_finish)) }
                     }
                 }
             }
@@ -154,7 +153,7 @@ fun PermissionsScreen(
             }
         }
         block("refresh") {
-            TextButton(onClick = actions::onRefresh) { Text(stringResource(R.string.setup_refresh)) }
+            FtTonalButton(onClick = actions::onRefresh) { Text(stringResource(R.string.setup_refresh)) }
         }
     }
 }
@@ -163,10 +162,10 @@ fun PermissionsScreen(
 private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: SetupItemState, actions: PermissionsActions) {
     val cs = MaterialTheme.colorScheme
     val (statusIcon, tint, statusText) = when (s.status) {
-        SetupStatus.OK -> Triple(Icons.Outlined.CheckCircle, cs.primary, stringResource(R.string.setup_status_ok))
-        SetupStatus.NEEDS_ACTION -> Triple(Icons.Outlined.ErrorOutline, cs.error, stringResource(R.string.setup_status_needed))
-        SetupStatus.RECOMMENDED -> Triple(Icons.Outlined.WarningAmber, cs.tertiary, stringResource(R.string.setup_status_recommended))
-        SetupStatus.UNKNOWN -> Triple(Icons.AutoMirrored.Outlined.HelpOutline, cs.onSurfaceVariant, stringResource(R.string.setup_status_unknown))
+        SetupStatus.OK -> Triple(Icons.Rounded.CheckCircle, cs.primary, stringResource(R.string.setup_status_ok))
+        SetupStatus.NEEDS_ACTION -> Triple(Icons.Rounded.ErrorOutline, cs.error, stringResource(R.string.setup_status_needed))
+        SetupStatus.RECOMMENDED -> Triple(Icons.Rounded.WarningAmber, cs.tertiary, stringResource(R.string.setup_status_recommended))
+        SetupStatus.UNKNOWN -> Triple(Icons.AutoMirrored.Rounded.HelpOutline, cs.onSurfaceVariant, stringResource(R.string.setup_status_unknown))
     }
     SegmentedListItem(
         shapes = shapes,
@@ -207,14 +206,14 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
 }
 
 private fun setupIcon(item: SetupItem): ImageVector = when (item) {
-    SetupItem.BLUETOOTH -> Icons.Outlined.Bluetooth
-    SetupItem.NOTIFICATIONS -> Icons.Outlined.Notifications
-    SetupItem.LOCATION -> Icons.Outlined.LocationOn
-    SetupItem.BATTERY_OPTIMISATION -> Icons.Outlined.BatterySaver
-    SetupItem.LIVE_UPDATES -> Icons.Outlined.NotificationsActive
-    SetupItem.WATCH_FULL_SCREEN_ALARMS -> Icons.Outlined.WarningAmber
-    SetupItem.WATCH_APP -> Icons.Outlined.Watch
-    SetupItem.TTS_LANGUAGE -> Icons.Outlined.RecordVoiceOver
+    SetupItem.BLUETOOTH -> Icons.Rounded.Bluetooth
+    SetupItem.NOTIFICATIONS -> Icons.Rounded.Notifications
+    SetupItem.LOCATION -> Icons.Rounded.LocationOn
+    SetupItem.BATTERY_OPTIMISATION -> Icons.Rounded.BatterySaver
+    SetupItem.LIVE_UPDATES -> Icons.Rounded.NotificationsActive
+    SetupItem.WATCH_FULL_SCREEN_ALARMS -> Icons.Rounded.WarningAmber
+    SetupItem.WATCH_APP -> Icons.Rounded.Watch
+    SetupItem.TTS_LANGUAGE -> Icons.Rounded.RecordVoiceOver
 }
 
 @Composable
@@ -313,11 +312,11 @@ fun SafetyScreen(
 }
 
 private val safetyPoints: List<Triple<ImageVector, Int, Int>> = listOf(
-    Triple(Icons.Outlined.Gavel, R.string.safety_not_dosimeter, R.string.safety_not_dosimeter_body),
-    Triple(Icons.Outlined.Tune, R.string.safety_thresholds, R.string.safety_thresholds_body),
-    Triple(Icons.Outlined.WarningAmber, R.string.safety_can_fail, R.string.safety_can_fail_body),
-    Triple(Icons.Outlined.Masks, R.string.safety_minerals, R.string.safety_minerals_body),
-    Triple(Icons.Outlined.Forest, R.string.safety_places, R.string.safety_places_body),
+    Triple(Icons.Rounded.Gavel, R.string.safety_not_dosimeter, R.string.safety_not_dosimeter_body),
+    Triple(Icons.Rounded.Tune, R.string.safety_thresholds, R.string.safety_thresholds_body),
+    Triple(Icons.Rounded.WarningAmber, R.string.safety_can_fail, R.string.safety_can_fail_body),
+    Triple(Icons.Rounded.Masks, R.string.safety_minerals, R.string.safety_minerals_body),
+    Triple(Icons.Rounded.Forest, R.string.safety_places, R.string.safety_places_body),
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -399,7 +398,7 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(112.dp),
             ) {
                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Sensors, contentDescription = null, modifier = Modifier.size(56.dp))
+                    Icon(Icons.Rounded.Sensors, contentDescription = null, modifier = Modifier.size(56.dp))
                 }
             }
             Spacer(Modifier.size(32.dp))
@@ -407,9 +406,9 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.size(12.dp))
             Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
             Spacer(Modifier.size(28.dp))
-            WelcomePoint(Icons.AutoMirrored.Outlined.VolumeUp, MaterialShapes.Clover4Leaf, stringResource(R.string.welcome_point_ears))
-            WelcomePoint(Icons.Outlined.Watch, MaterialShapes.Cookie6Sided, stringResource(R.string.welcome_point_watch))
-            WelcomePoint(Icons.Outlined.Map, MaterialShapes.Pentagon, stringResource(R.string.welcome_point_finds))
+            WelcomePoint(Icons.AutoMirrored.Rounded.VolumeUp, MaterialShapes.Clover4Leaf, stringResource(R.string.welcome_point_ears))
+            WelcomePoint(Icons.Rounded.Watch, MaterialShapes.Cookie6Sided, stringResource(R.string.welcome_point_watch))
+            WelcomePoint(Icons.Rounded.Map, MaterialShapes.Pentagon, stringResource(R.string.welcome_point_finds))
             Spacer(Modifier.size(12.dp))
             Text(ftCpsCompareNote(), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             Spacer(Modifier.size(16.dp))

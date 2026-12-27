@@ -139,6 +139,9 @@ class ProtocolR2Test {
         val grant = r.a.store.allLive().first { it.type == EventType.KEY_GRANT && it.writer == r.a.id }
         val update = r.a.store.allLive().first { it.type == EventType.KEY_UPDATE && it.writer == r.a.id }
         val revoke = r.a.store.allLive().first { it.type == EventType.REVOKE && it.writer == r.a.id }
+        // group-orgs: a key update counts once its causal past is here (16.2): J gets the rest of what A held first, by hand too
+        val rest = r.a.store.allLive().filter { it.scope == r.g.hex && it.bytes !== grant.bytes && it.bytes !== update.bytes && it.bytes !== revoke.bytes }.sortedBy { it.seq }
+        for (env in rest) r.j.exec { r.j.engine.ingestForTest(env.bytes) }
         assertThat(r.j.exec { r.j.engine.ingestForTest(revoke.bytes) }).isEqualTo(GroupEngine.Ing.APPLIED)
         assertThat(r.j.exec { r.j.engine.ingestForTest(grant.bytes) }).isEqualTo(GroupEngine.Ing.APPLIED)
         r.j.crash(0); r.j.restart()

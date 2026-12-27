@@ -48,7 +48,7 @@
     <string name="ft_grp_consent_stop">How to stop: hide your position, leave the outing, or leave the group. Friends keep what they already received.</string>
     <string name="ft_grp_sync_alone">Just you so far. Invite a friend to get started.</string>
     <string name="ft_grp_sync_nobody">Nobody in range right now</string>
-    <string name="ft_grp_sync_some">Synced with %1$d of %2$d</string>
+    <string name="ft_grp_sync_some">Synced with %1$d\u00A0of\u00A0%2$d</string>
     <string name="ft_grp_sync_offline_note">Your data is safe on this phone. It syncs when you are near a friend again and one of you is on an outing or has the Group screen open.</string>
     <string name="ft_grp_last_sync">Last synced %1$s</string>
     <string name="ft_grp_last_seen">Last seen %1$s</string>
@@ -79,6 +79,7 @@
     <string name="ft_grp_remove_confirm">Remove</string>
     <string name="ft_grp_remove_title">Remove %1$s?</string>
     <string name="ft_grp_remove_body">%1$s will not see anything new. What %1$s already received stays on their phone.</string>
+    <string name="ft_grp_remove_organizer_title">%1$s is an organizer. Remove them as organizer and from the group?</string>
     <string name="ft_grp_leave_group">Leave group</string>
     <string name="ft_grp_leave_title">Leave %1$s?</string>
     <string name="ft_grp_leave_body">You will stop sharing and receiving. Friends keep what you already shared. To return you need a new invitation.</string>
@@ -92,9 +93,9 @@
     <string name="ft_grp_msg_left_group">You left the group.</string>
     <string name="ft_grp_msg_dissolved">Group dissolved.</string>
     <string name="ft_grp_msg_full">The group is full (8 members).</string>
-    <string name="ft_grp_msg_not_allowed">Only the organizer can do that.</string>
+    <string name="ft_grp_msg_not_allowed">Only an organizer can do that.</string>
     <string name="ft_grp_msg_failed">That did not work.</string>
-    <string name="ft_grp_invite_title">Invite to %1$s</string>
+    <string name="ft_grp_invite_title">Invite to</string>
     <string name="ft_grp_invite_scan_hint">Ask your friend to scan this code with FieldTick: Group, Join a group.</string>
     <string name="ft_grp_invite_qr_cd">Invitation QR code</string>
     <string name="ft_grp_invite_expires">Valid for %1$s, one person only</string>
@@ -132,7 +133,7 @@
     <string name="ft_grp_join_wait_title">Waiting for approval</string>
     <string name="ft_grp_join_wait_body">Your friend has to tap Add. Their phone must show this code:</string>
     <string name="ft_grp_join_done">You joined %1$s.</string>
-    <string name="ft_grp_join_done_note">You only see outings from now on. Earlier outings stay private to the people who were there.</string>
+    <string name="ft_grp_join_done_note">You see outings from now on, and the earlier ones your friend chose to share with you. The rest stays with the people who were there.</string>
     <string name="ft_grp_open_group">Open the group</string>
     <string name="ft_grp_join_err_not_invite">That is not a FieldTick group invitation.</string>
     <string name="ft_grp_join_err_expired">The invitation expired. Ask your friend for a new one.</string>
@@ -143,6 +144,7 @@
     <string name="ft_grp_join_err_full">That group is full (8 members).</string>
     <string name="ft_grp_join_err_transport">No connection method is available. Turn on Wi-Fi or Bluetooth and allow nearby devices.</string>
     <string name="ft_grp_join_err_unknown">Joining did not work. Try again.</string>
+    <string name="ft_grp_join_err_version">This phone and your friend\'s phone run different FieldTick versions. Update both and try again.</string>
     <string name="ft_grp_join_err_already_member">You are already a member of this group. Open it from the list of groups.</string>
     <string name="ft_grp_join_err_past_group">This phone was in that group before. To join it again, delete friends’ data of that group under Past groups first (your own sessions and finds stay).</string>
     <string name="ft_grp_settings_title">Group settings</string>
@@ -289,4 +291,49 @@
     <string name="ft_grp_past_delete_pending_dissolve">friends’ data is deleted once a friend has heard that the group was dissolved</string>
     <string name="ft_grp_outing_default_name">Outing · %1$s</string>
     <string name="ft_grp_request_removed_name">A member named %1$s was removed from this group earlier. Check it’s really them before you add them.</string>
+    <string name="ft_grp_promote">Make organizer</string>
+    <string name="ft_grp_promote_title">Make %1$s an organizer?</string>
+    <string name="ft_grp_promote_body">%1$s will be able to approve and remove members, renew the group’s keys, dissolve the group and make others organizers. You stay an organizer too.</string>
+    <string name="ft_grp_demote">Remove organizer role</string>
+    <string name="ft_grp_demote_title">Remove %1$s as organizer?</string>
+    <string name="ft_grp_demote_body">%1$s stays in the group as a member.</string>
+    <string name="ft_grp_step_down">Step down as organizer</string>
+    <string name="ft_grp_step_down_title">Step down as organizer?</string>
+    <string name="ft_grp_step_down_body">You stay in the group as a member. The other organizers keep managing it.</string>
+    <string name="ft_grp_hand_over">Make organizer and step down</string>
+    <string name="ft_grp_hand_over_title">Hand over to %1$s?</string>
+    <string name="ft_grp_hand_over_body">%1$s becomes an organizer and you stay in the group as a member.</string>
+    <string name="ft_grp_hand_over_confirm">Hand over</string>
+    <string name="ft_grp_organizers_line">Organizers: %1$s</string>
+    <string name="ft_grp_last_organizer">You are the only organizer. To leave, first make someone else organizer (member menu), or dissolve the group.</string>
+    <string name="ft_grp_msg_promoted">Organizer added.</string>
+    <string name="ft_grp_msg_demoted">Organizer role removed.</string>
+    <string name="ft_grp_msg_handed_over">Handed over. You are now a member.</string>
+    <string name="ft_grp_history_title">What can %1$s see from before?</string>
+    <string name="ft_grp_history_title_any">What new members can see from before</string>
+    <string name="ft_grp_history_none">Only from now on</string>
+    <string name="ft_grp_history_member_title">New members see outings from now on</string>
+    <string name="ft_grp_history_member_body">Only an organizer can share earlier outings. An outing that is running now is shared.</string>
+    <string name="ft_grp_history_day">The last day</string>
+    <string name="ft_grp_history_week">The last 7 days</string>
+    <string name="ft_grp_history_month">The last 30 days</string>
+    <string name="ft_grp_history_all">Everything</string>
+    <string name="ft_grp_history_custom">Custom</string>
+    <string name="ft_grp_history_number">Number</string>
+    <string name="ft_grp_history_unit_days">Days</string>
+    <string name="ft_grp_history_unit_outings">Outings</string>
+    <string name="ft_grp_history_note">An outing that is running now is always shared. Anyone who already has older data can still pass it on.</string>
+    <plurals name="ft_grp_history_custom_days">
+        <item quantity="one">The last day</item>
+        <item quantity="other">The last %1$d days</item>
+    </plurals>
+    <plurals name="ft_grp_history_custom_outings">
+        <item quantity="one">The last outing</item>
+        <item quantity="other">The last %1$d outings</item>
+    </plurals>
+    <string name="ft_grp_end_outing_all">End this outing for everyone</string>
+    <string name="ft_grp_end_outing_all_title">End “%1$s” for everyone?</string>
+    <string name="ft_grp_end_outing_all_body">Everyone stops sharing in this outing. What they recorded so far stays in its record.</string>
+    <string name="ft_grp_end_outing_all_confirm">End for everyone</string>
+    <string name="ft_grp_msg_outing_ended">The outing has ended for everyone.</string>
 </resources>

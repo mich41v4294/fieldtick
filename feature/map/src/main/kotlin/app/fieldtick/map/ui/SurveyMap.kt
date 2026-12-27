@@ -177,6 +177,10 @@ private class MapHolder {
     var style: Style? = null
     var lastOrientation: MapOrientation? = null
     var lastFollow: Boolean? = null
+    var reloadTick: Int = 0
+
+    /** Ids of the base style's data layers (before any overlay or night veil), to tell a blank map from a drawn one. */
+    var baseLayerIds: Array<String> = emptyArray()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -244,6 +248,8 @@ private fun MapLibreSurface(
             .attributionEnabled(false) // our own, always-visible AttributionBar
             .compassEnabled(false) // our own compass/orientation button
             .tiltGesturesEnabled(false)
+            // Dark theme: the empty map (style or tiles not loaded yet) is the dark style's colour, not the light default.
+            .apply { if (nightMode) foregroundLoadColor(0xFF15181C.toInt()) }
             .camera(
                 CameraPosition.Builder()
                     .target(LatLng((start ?: DEFAULT_CENTER).lat, (start ?: DEFAULT_CENTER).lon))
@@ -259,6 +265,53 @@ private fun MapLibreSurface(
     val holder = remember(mapView) { MapHolder().also { if (initialCenter?.isValid == true) it.lastFollow = true } }
     var mapReady by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
     val trackBuilder = remember(mapView) { TrackLineBuilder() }
+
+    // Blank-map detection: the style failed, or the device is offline and the last frame was missing tiles.
+    var styleFailed by remember(mapView) { mutableStateOf(false) }
+    var renderedFully by remember(mapView) { mutableStateOf(true) }
+    var tilesBlank by remember(mapView) { mutableStateOf(false) }
+    val connectivity = remember(context) { org.maplibre.android.net.ConnectivityReceiver.instance(context.applicationContext) }
+    var online by remember(connectivity) { mutableStateOf(connectivity.isConnected) }
+    DisposableEffect(mapView, connectivity) {
+        val failed = MapView.OnDidFailLoadingMapListener { styleFailed = true }
+        val styled = MapView.OnDidFinishLoadingStyleListener { styleFailed = false }
+        val rendered = MapView.OnDidFinishRenderingMapListener { fully -> renderedFully = fully }
+        val net = org.maplibre.android.net.ConnectivityListener { online = it }
+        mapView.addOnDidFailLoadingMapListener(failed)
+        mapView.addOnDidFinishLoadingStyleListener(styled)
+        mapView.addOnDidFinishRenderingMapListener(rendered)
+        connectivity.addListener(net)
+        ctrl.connectivity = connectivity
+        onDispose {
+            mapView.removeOnDidFailLoadingMapListener(failed)
+            mapView.removeOnDidFinishLoadingStyleListener(styled)
+            mapView.removeOnDidFinishRenderingMapListener(rendered)
+            connectivity.removeListener(net)
+            // Never leave the process-wide "offline" override behind when the map goes away.
+            connectivity.setConnected(null)
+            ctrl.forcedOffline = false
+            ctrl.loadProblem = false
+            ctrl.connectivity = null
+        }
+    }
+    // Blank check: none of the base style's vector layers is drawn anywhere in the view = no tile data (offline, uncached area).
+    LaunchedEffect(mapReady) {
+        while (mapReady != null) {
+            kotlinx.coroutines.delay(1500)
+            val map = holder.map
+            val ids = holder.baseLayerIds
+            tilesBlank = map != null && ids.isNotEmpty() && mapView.width > 0 &&
+                runCatching { map.queryRenderedFeatures(RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat()), *ids).isEmpty() }.getOrDefault(false)
+        }
+    }
+    LaunchedEffect(styleFailed, renderedFully, tilesBlank) {
+        if (styleFailed || !renderedFully || tilesBlank) {
+            kotlinx.coroutines.delay(2500)
+            ctrl.loadProblem = true
+        } else {
+            ctrl.loadProblem = false
+        }
+    }
 
     DisposableEffect(mapView) {
         mapView.getMapAsync { map ->
@@ -341,16 +394,29 @@ private fun MapLibreSurface(
     // Base style (and re-style on change). Overlays are re-installed with their last payloads.
     // The key includes the night flag: switching theme reloads the style, then re-applies the treatment.
     val styleKey = baseMap.styleUrl(layerSelection) + if (nightMode) "#night" else ""
-    LaunchedEffect(mapReady, styleKey) {
+    val reloadTick = controller.reloadTick
+    LaunchedEffect(mapReady, styleKey, reloadTick) {
         val map = mapReady ?: return@LaunchedEffect
-        if (holder.styleUrl == styleKey) return@LaunchedEffect
+        if (holder.styleUrl == styleKey && holder.reloadTick == reloadTick) return@LaunchedEffect
         holder.styleUrl = styleKey
+        holder.reloadTick = reloadTick
         holder.overlays.detach()
         holder.installedPlugins.forEach { it.detach() }
         holder.installedPlugins.clear()
         holder.style = null
         map.setStyle(Style.Builder().fromUri(baseMap.styleUrl(layerSelection))) { style ->
             if (holder.map == null || holder.styleUrl != styleKey) return@setStyle
+            holder.baseLayerIds = runCatching {
+                // Only layers fed by vector tiles (they name a source layer); GeoJSON overlays are always "there".
+                style.layers.filter {
+                    when (it) {
+                        is org.maplibre.android.style.layers.FillLayer -> it.sourceLayer.isNotEmpty()
+                        is org.maplibre.android.style.layers.LineLayer -> it.sourceLayer.isNotEmpty()
+                        is org.maplibre.android.style.layers.SymbolLayer -> it.sourceLayer.isNotEmpty()
+                        else -> false
+                    }
+                }.map { it.id }.toTypedArray()
+            }.getOrDefault(emptyArray())
             if (nightMode) runCatching { MapNight.apply(style, satellite = baseMap == BaseMap.SATELLITE) }
             holder.overlays.install(style, density)
             holder.style = style

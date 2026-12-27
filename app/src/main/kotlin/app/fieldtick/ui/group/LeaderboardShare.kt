@@ -68,7 +68,7 @@ object LeaderboardShare {
         for (r in rows) {
             val base = y + rowH * 0.68f
             c.drawText(r.rank?.toString() ?: "–", pad, base, row)
-            val value = entryValue(context, e.kind, r)
+            val value = entryValue(context, e.kind, r).replace("\u2060", "")
             val valueW = row.measureText(value)
             val nameMax = w - 2 * pad - 70f - valueW - 24f
             val name = android.text.TextUtils.ellipsize(r.name, row, nameMax.coerceAtLeast(120f), android.text.TextUtils.TruncateAt.END).toString()

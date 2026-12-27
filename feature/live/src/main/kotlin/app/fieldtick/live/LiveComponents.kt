@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Battery1Bar
 import androidx.compose.material.icons.rounded.Battery3Bar
 import androidx.compose.material.icons.rounded.Battery5Bar
@@ -50,7 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +78,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
 
 /** Card used throughout the Live screen: tonal in normal mode, outlined ink-on-paper in sunlight. */
 @Composable
@@ -302,7 +302,7 @@ private fun StatusChip(
     Row(
         Modifier
             .then(
-                if (onTap != null) Modifier.heightIn(min = 48.dp).widthIn(min = 40.dp).clip(CircleShape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onTap)
+                if (onTap != null) Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(CircleShape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onTap)
                 else Modifier.heightIn(min = 36.dp),
             )
             .clearAndSetSemantics {
@@ -435,7 +435,7 @@ private fun MetricTile(tile: Tile, modifier: Modifier, labelLines: Int = 1) {
         // The "explain" affordance sits in the corner, so it never takes width from the label.
         if (tile.info != null) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
-                Icon(Icons.Outlined.Info, null, Modifier.padding(6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Info, null, Modifier.padding(6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         }
@@ -445,7 +445,7 @@ private fun MetricTile(tile: Tile, modifier: Modifier, labelLines: Int = 1) {
             onDismissRequest = { infoOpen = false },
             title = { Text(tile.label) },
             text = { Text(tile.info) },
-            confirmButton = { TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.live_info_close)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.live_info_close)) } },
         )
     }
 }

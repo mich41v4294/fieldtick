@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import app.fieldtick.wearbridge.GuardStatus
+import app.fieldtick.wearbridge.NodeLogLabel
 import app.fieldtick.wearbridge.WatchAction
 import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wearbridge.WatchStatus
@@ -29,6 +30,9 @@ enum class SendResult { SENT, NO_PHONE, FAILED }
  */
 object PhoneLink {
     private const val TAG = "FieldTick"
+
+    /** Set by [WatchApp] for debuggable builds: logcat may then name the phone. Release builds log a short node id only. */
+    @Volatile var logDebuggable: Boolean = false
     private const val CACHE_MS = 60_000L
     private const val SEND_TIMEOUT_MS = 5_000L
 
@@ -51,7 +55,7 @@ object PhoneLink {
         cachedAt = SystemClock.elapsedRealtime()
         LiveStore.phoneReachable.value = best != null
         LiveStore.phoneName.value = best?.displayName
-        Log.i(TAG, "phone capability: ${info.nodes.map { "${it.displayName}(nearby=${it.isNearby})" }}")
+        Log.i(TAG, "phone capability: ${info.nodes.map { "${NodeLogLabel.of(it.id, it.displayName, logDebuggable)}(nearby=${it.isNearby})" }}")
     }
 
     private fun pick(nodes: Collection<Node>): Node? = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
@@ -134,10 +138,10 @@ object PhoneLink {
                 } != null
             }.onFailure {
                 if (it is CancellationException) throw it
-                Log.w(TAG, "$label to $node failed", it)
+                Log.w(TAG, "$label to ${NodeLogLabel.of(node, null, logDebuggable)} failed", it)
             }.getOrDefault(false)
             if (ok) {
-                Log.i(TAG, "$label sent to $node")
+                Log.i(TAG, "$label sent to ${NodeLogLabel.of(node, null, logDebuggable)}")
                 return SendResult.SENT
             }
             // Stale node id: forget it and retry once with a fresh capability lookup.

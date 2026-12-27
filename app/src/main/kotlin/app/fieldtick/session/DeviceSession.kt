@@ -457,8 +457,13 @@ class DeviceSession(
         scope.launch(Dispatchers.IO) { runCatching { this@DeviceSession.captureDir?.mkdirs() } }
     }
 
+    /** Debuggable build: logcat gets the session log unscrubbed. Read once; a context without app info counts as release. */
+    private val logcatUnscrubbed: Boolean by lazy {
+        runCatching { context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }.getOrDefault(false)
+    }
+
     fun log(msg: String) {
-        runCatching { android.util.Log.i(TAG, msg) }
+        runCatching { android.util.Log.i(TAG, logcatLine(msg, logcatUnscrubbed)) }
         val line = "${TIME.format(Instant.ofEpochMilli(clock.wallMs()))} $msg"
         _log.update { (it + line).takeLast(300) }
     }
@@ -1329,6 +1334,16 @@ class DeviceSession(
 
     companion object {
         private const val TAG = "FieldTick"
+
+        /**
+         * The logcat copy of a session-log line. Release builds scrub it: the lines name the detector (a RadiaCode's
+         * Bluetooth name is its serial), its Bluetooth address and LAN host or URL, and logcat ends up in system bug
+         * reports. Debuggable builds keep the line whole. The in-app log (Diagnostics, bug-report ZIP) is not affected;
+         * the ZIP redacts it itself.
+         */
+        internal fun logcatLine(msg: String, debuggable: Boolean): String =
+            if (debuggable) msg else app.fieldtick.model.crash.CrashScrubber.text(msg)
+
         const val NO_DATA_MS = 5_000L
         /** Without accepted readings for this long on a "working" link, reconnect (at least; see [forceReconnectMs]). */
         const val FORCE_RECONNECT_MS = 20_000L

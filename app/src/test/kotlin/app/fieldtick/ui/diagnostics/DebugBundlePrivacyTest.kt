@@ -97,7 +97,8 @@ class DebugBundlePrivacyTest {
     }
 
     private class Prefs : UiPrefsAccess {
-        val flow = MutableStateFlow(UiPrefs(ttsEngine = "com.github.olga_yakovleva.rhvoice.android"))
+        // groupDisplayName: a person's name in ui_prefs.txt (UiPrefs.toString()).
+        val flow = MutableStateFlow(UiPrefs(ttsEngine = "com.github.olga_yakovleva.rhvoice.android", groupDisplayName = "Alex Tester"))
         override val prefs: Flow<UiPrefs> get() = flow
         override suspend fun update(transform: (UiPrefs) -> UiPrefs) = flow.update(transform)
     }

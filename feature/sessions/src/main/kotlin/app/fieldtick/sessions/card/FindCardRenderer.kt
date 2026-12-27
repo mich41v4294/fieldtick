@@ -79,7 +79,11 @@ fun renderFindCard(
     val h = sizePx.height
     require(w > 0 && h > 0) { "Card size must be positive: $sizePx" }
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    FindCardPainter(Canvas(out), w, h, card, style).draw(photo)
+    // The on-screen unit labels carry an invisible word joiner (no line break inside "μSv/h"); a shared image must not.
+    val canvas = object : Canvas(out) {
+        override fun drawText(text: String, x: Float, y: Float, paint: Paint) = super.drawText(text.replace("\u2060", ""), x, y, paint)
+    }
+    FindCardPainter(canvas, w, h, card, style).draw(photo)
     return out
 }
 

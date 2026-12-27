@@ -151,6 +151,17 @@ object SessionFormat {
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone).format(Instant.ofEpochMilli(wallMs))
             .replace('\u202f', NBSP).replace(' ', NBSP)
 
+    private val LEGACY_ENGLISH_DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
+
+    /**
+     * Outing names saved by older builds are the English medium date ("Dec 27, 2026"). Such a name is shown as a date in
+     * [locale]; every other (typed or generated) name is returned untouched.
+     */
+    fun localizeLegacyDateName(name: String, locale: Locale): String {
+        val d = runCatching { java.time.LocalDate.parse(name.trim(), LEGACY_ENGLISH_DATE) }.getOrNull() ?: return name
+        return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(d)
+    }
+
     /** Date and time. */
     fun dateTime(wallMs: Long, locale: Locale, zone: ZoneId): String = date(wallMs, locale, zone) + " " + time(wallMs, locale, zone)
 

@@ -69,6 +69,10 @@ private fun factory(app: FieldTickApp, findId: Long?, rankText: (Int, Int) -> St
                 override suspend fun standardRank(rockId: Long, geometry: String) = g.dataAsync().rocks.rank(rockId, onlyCompliant = true, geometry = geometry)
                 override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) =
                     live.discardRock(rockId, findId, spectrumId, startedAtWallMs)
+                override suspend fun nameFind(findId: Long, name: String) {
+                    val finds = g.dataAsync().finds
+                    finds.get(findId)?.let { finds.rename(findId, name, it.note) }
+                }
             },
             rankText = rankText,
             reduceMotion = systemReducedMotion(app),

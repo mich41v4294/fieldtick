@@ -5,21 +5,22 @@ package app.fieldtick.settings.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Radar
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -32,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,6 +56,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.settings.FeatureAvailabilityUi
 import app.fieldtick.settings.R
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.components.ConfirmDialog
@@ -80,6 +81,7 @@ import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.LogSteps
 import app.fieldtick.settings.logic.toMicroSvH
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
 fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
@@ -95,24 +97,12 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
     val drag: (AlarmConfig) -> Unit = { draft = it }
     val issues = AlarmValidation.check(a)
     var editing by rememberSaveable { mutableStateOf<AlarmField?>(null) }
-    var confirmReset by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
 
     SettingsScaffold(
         title = stringResource(R.string.alarms_title),
         onBack = actions::onBack,
         modifier = modifier,
-        actions = {
-            IconButton(onClick = { menu = true }) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.action_more))
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.alarms_restore_defaults)) },
-                    onClick = { menu = false; confirmReset = true },
-                )
-            }
-        },
+        actions = { RestoreDefaultsMenu(SettingsDestination.ALARMS, actions, detail = stringResource(R.string.alarms_restore_defaults_text)) },
     ) {
         val blocking = issues.filter { it.blocking }
         if (blocking.isNotEmpty()) {
@@ -159,7 +149,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             row {
                 SwitchRow(
                     it, stringResource(R.string.alarms_relative_enabled), a.relativeEnabled, { v -> set(a.copy(relativeEnabled = v)) },
-                    leading = { RowIcon(Icons.AutoMirrored.Outlined.TrendingUp) },
+                    leading = { RowIcon(Icons.AutoMirrored.Rounded.TrendingUp) },
                 )
             }
             row {
@@ -198,7 +188,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_hotspot_enabled), a.hotspotEnabled, { v -> set(a.copy(hotspotEnabled = v)) },
                     summary = stringResource(R.string.alarms_hotspot_enabled_summary),
-                    leading = { RowIcon(Icons.Outlined.Radar) },
+                    leading = { RowIcon(Icons.Rounded.Radar) },
                 )
             }
             row {
@@ -219,7 +209,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_session_enabled), a.sessionDoseEnabled, { v -> set(a.copy(sessionDoseEnabled = v)) },
                     summary = stringResource(R.string.alarms_session_enabled_summary),
-                    leading = { RowIcon(Icons.Outlined.Timer) },
+                    leading = { RowIcon(Icons.Rounded.Timer) },
                 )
             }
             row {
@@ -243,7 +233,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(AlarmLinking.withNoDataWarn(a, v.roundToInt() * 1000L))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
-                    leading = { RowIcon(Icons.Outlined.LinkOff) },
+                    leading = { RowIcon(Icons.Rounded.LinkOff) },
                 )
             }
             row {
@@ -255,7 +245,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(AlarmLinking.withNoDataAlarm(a, v.roundToInt() * 1000L))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
-                    leading = { RowIcon(Icons.Outlined.WarningAmber) },
+                    leading = { RowIcon(Icons.Rounded.WarningAmber) },
                     error = issues.firstOrNull { i -> i.field == AlarmField.NO_DATA_ALARM }?.let { i -> issueText(i) },
                 )
             }
@@ -265,7 +255,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             row {
                 val bat = state.detector.batteryAlarm
                 BatteryPairRow(
-                    it, stringResource(R.string.alarms_battery_detector), Icons.Outlined.Sensors,
+                    it, stringResource(R.string.alarms_battery_detector), Icons.Rounded.Sensors,
                     a.detectorBatteryWarnPct, a.detectorBatteryCriticalPct,
                     enabled = bat.availability != FeatureAvailabilityUi.UNSUPPORTED,
                     note = when (bat.availability) {
@@ -276,7 +266,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             }
             row {
                 BatteryPairRow(
-                    it, stringResource(R.string.alarms_battery_phone), Icons.Outlined.PhoneAndroid,
+                    it, stringResource(R.string.alarms_battery_phone), Icons.Rounded.PhoneAndroid,
                     a.phoneBatteryWarnPct, a.phoneBatteryCriticalPct,
                 ) { w, c -> set(AlarmLinking.withPhoneBattery(a, w, c)) }
             }
@@ -291,7 +281,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     det.name?.let { n -> stringResource(R.string.alarms_device_write_named, n) } ?: stringResource(R.string.alarms_device_write),
                     a.writeDeviceAlarms && !unsupported, { v -> set(a.copy(writeDeviceAlarms = v)) },
                     summary = backupAlarmSummary(det, a, unit, locale),
-                    leading = { RowIcon(Icons.Outlined.Sensors) },
+                    leading = { RowIcon(Icons.Rounded.Sensors) },
                     enabled = !unsupported,
                 )
             }
@@ -381,17 +371,6 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             onDismiss = { editing = null },
         )
     }
-
-    if (confirmReset) {
-        ConfirmDialog(
-            title = stringResource(R.string.alarms_restore_defaults),
-            text = stringResource(R.string.alarms_restore_defaults_text),
-            confirmLabel = stringResource(R.string.action_restore),
-            onConfirm = { set(AlarmConfig()) },
-            onDismiss = { confirmReset = false },
-            destructive = false,
-        )
-    }
 }
 
 @Composable
@@ -466,18 +445,24 @@ private fun DoseThresholdRow(
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(Icons.Outlined.WarningAmber, shapeIcon.toShape(), LevelColors.of(level), Color.White)
+            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), LevelColors.of(level), Color.White)
         },
         verticalAlignment = Alignment.Top,
         content = {
             Column(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, modifier = Modifier.weight(1f))
-                    val editLabel = stringResource(R.string.alarms_edit_value, title) + ", " + Fmt.doseRate(shown, unit, locale)
-                    TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) {
+                // The value pill drops under a long title (large font, Czech/Slovak) instead of squeezing it into a split word.
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.Center,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, modifier = Modifier.padding(end = 8.dp))
+                    val editLabel = stringResource(R.string.alarms_edit_value, title) + ", " + Fmt.doseRate(shown, unit, locale).replace("\u2060", "")
+                    FtTonalButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) {
                         Text(Fmt.doseRate(shown, unit, locale), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.size(6.dp))
-                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
                 Slider(
@@ -493,7 +478,7 @@ private fun DoseThresholdRow(
                     },
                     onValueChangeFinished = { if (moved) onChange(steps[index.roundToInt()]); moved = false },
                     valueRange = 0f..steps.lastIndex.toFloat(),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = title; stateDescription = Fmt.doseRate(shown, unit, locale) },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = title; stateDescription = Fmt.doseRate(shown, unit, locale).replace("\u2060", "") },
                 )
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }

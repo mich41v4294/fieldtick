@@ -35,6 +35,9 @@ class FieldTickStore(
 ) : SurveyStore {
     constructor(data: FieldTickData) : this({ data })
 
+    /** Balanced start/stop of the barometer across overlapping recordings. */
+    private val pressureLeases = pressure?.let(::PressureLeases)
+
     override val settings: Flow<AppSettings> = flow { emitAll(data().settings.settings) }
 
     override suspend fun loadBackground(serial: String): DeviceBackground? =
@@ -68,8 +71,7 @@ class FieldTickStore(
             resumeWithinMs = resumeWithinMs,
         )
         val start = if (r.resumed) runCatching { sessions.getSession(r.sessionId)?.startWallMs }.getOrNull() else null
-        pressure?.start()
-        return Recorder(r, start, pressure)
+        return Recorder(r, start, pressureLeases, pressureLeases?.acquire())
     }
 
     override suspend fun inGroupOuting(): Boolean = inGroupOuting.invoke()
@@ -93,7 +95,9 @@ class FieldTickStore(
     private class Recorder(
         private val r: SessionRecorder,
         override val startWallMs: Long?,
-        private val pressure: PressureSource?,
+        private val pressure: PressureLeases?,
+        /** Releases this recording's hold on the barometer (idempotent). */
+        private val releasePressure: (() -> Unit)?,
     ) : RecorderPort {
         override val sessionId: Long get() = r.sessionId
         override val resumed: Boolean get() = r.resumed
@@ -105,7 +109,7 @@ class FieldTickStore(
             try {
                 r.finish()
             } finally {
-                pressure?.stop()
+                releasePressure?.invoke()
             }
         }
     }

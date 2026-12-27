@@ -5,6 +5,7 @@ package app.fieldtick.settings.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,9 +25,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -48,6 +49,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.settings.R
+import kotlinx.coroutines.delay
 
 // ---------------------------------------------------------------------------------------------
 // Scaffold
@@ -89,8 +93,12 @@ fun SettingsScaffold(
     actions: @Composable () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     bottomBar: @Composable () -> Unit = {},
+    /** False on the Settings root: a search result's "show this row" request is for the page it opens, not for the list that issued it. */
+    searchFocus: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
+    val focusScope = rememberSearchFocusScope(searchFocus, listState)
+    androidx.compose.runtime.CompositionLocalProvider(LocalSearchFocus provides focusScope) {
     // Landscape phones: the large collapsing bar would eat most of the height, so use a pinned small bar.
     val compactHeight = LocalConfiguration.current.screenHeightDp < 480
     val scroll = if (compactHeight) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -104,7 +112,7 @@ fun SettingsScaffold(
                     navigationIcon = {
                         if (onBack != null) {
                             IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                             }
                         }
                     },
@@ -116,12 +124,12 @@ fun SettingsScaffold(
                     scrollBehavior = scroll,
                 )
             } else MediumFlexibleTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
+                title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading(); contentDescription = title }) },
                 subtitle = subtitle?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
                     }
                 },
@@ -135,20 +143,51 @@ fun SettingsScaffold(
         },
         bottomBar = bottomBar,
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
-            ),
-        ) {
-            content()
-            item(key = "__nav_bar_spacer") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
+        // Tablets and unfolded phones: a centred column of readable width instead of rows stretched across the screen.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
+            ) {
+                content()
+                item(key = "__nav_bar_spacer") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
+            }
         }
     }
+    }
+}
+
+/**
+ * The search request this page should act on (null: none, or this page ignores it). Rows are grouped into one lazy item per
+ * section, so the row is found by scrolling item by item until one composes a row with the wanted title; a page without
+ * that row gives up after the last item and drops the request.
+ */
+@Composable
+private fun rememberSearchFocusScope(enabled: Boolean, listState: LazyListState): SearchFocusScope? {
+    val pending by SettingsSearchFocus.pending.collectAsState()
+    val request = pending?.takeIf { enabled && SettingsSearchFocus.isFresh(it) }
+    val scope = remember(request) { request?.let { SearchFocusScope(it) } }
+    LaunchedEffect(scope) {
+        if (scope == null) return@LaunchedEffect
+        delay(120) // the first frame of the page
+        var i = 0
+        while (!scope.placed && i < listState.layoutInfo.totalItemsCount) {
+            if (i > 0) listState.scrollToItem(i)
+            delay(90)
+            i++
+        }
+        if (!scope.placed) {
+            scope.finish() // this page has no such row (a page, a header, or a screen of another module)
+            listState.scrollToItem(0)
+        }
+    }
+    return scope
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -259,8 +298,8 @@ fun ShapeIcon(icon: ImageVector, shape: Shape, container: Color, content: Color 
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun Supporting(text: String?) {
-    if (text != null) Text(text)
+private fun Supporting(text: String?, tracker: app.fieldtick.designsystem.FtRowLines) {
+    if (text != null) app.fieldtick.designsystem.FtTrackedText(text, tracker)
 }
 
 /** Navigates somewhere. Optional trailing value / badge. */
@@ -276,22 +315,23 @@ fun NavRow(
     enabled: Boolean = true,
     showChevron: Boolean = true,
 ) {
+    val rowLines = app.fieldtick.designsystem.rememberFtRowLines()
     SegmentedListItem(
         onClick = onClick,
         shapes = shapes,
-        modifier = modifier.gloveRow(),
+        modifier = modifier.gloveRow().searchTarget(title),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = rowLines.alignment,
         trailingContent = if (trailing != null || showChevron) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     trailing?.invoke()
-                    if (showChevron) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    if (showChevron) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                 }
             }
         } else null,
-        supportingContent = summary?.let { { Supporting(it) } },
+        supportingContent = summary?.let { { Supporting(it, rowLines) } },
     ) { Text(title) }
 }
 
@@ -308,13 +348,14 @@ fun ValueRow(
     enabled: Boolean = true,
     error: String? = null,
 ) {
+    val rowLines = app.fieldtick.designsystem.rememberFtRowLines()
     SegmentedListItem(
         onClick = onClick,
         shapes = shapes,
-        modifier = modifier.gloveRow(),
+        modifier = modifier.gloveRow().searchTarget(title),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = rowLines.alignment,
         trailingContent = {
             Text(
                 value,
@@ -325,7 +366,7 @@ fun ValueRow(
         supportingContent = if (summary != null || error != null) {
             {
                 Column {
-                    if (summary != null) Text(summary)
+                    if (summary != null) app.fieldtick.designsystem.FtTrackedText(summary, rowLines)
                     if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -345,25 +386,26 @@ fun SwitchRow(
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
 ) {
+    val rowLines = app.fieldtick.designsystem.rememberFtRowLines()
     SegmentedListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
         shapes = shapes,
-        modifier = modifier.gloveRow(),
+        modifier = modifier.gloveRow().searchTarget(title),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = rowLines.alignment,
         trailingContent = {
             Switch(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = enabled,
                 thumbContent = if (checked) {
-                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                 } else null,
             )
         },
-        supportingContent = summary?.let { { Supporting(it) } },
+        supportingContent = summary?.let { { Supporting(it, rowLines) } },
         colors = neutralToggleColors(),
     ) { Text(title) }
 }
@@ -442,7 +484,7 @@ fun SliderRow(
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     SegmentedListItem(
         shapes = shapes,
-        modifier = modifier.gloveRow(),
+        modifier = modifier.gloveRow().searchTarget(title),
         enabled = enabled,
         leadingContent = leading,
         verticalAlignment = Alignment.Top,
@@ -511,7 +553,7 @@ fun <T> ChoiceRow(
 ) {
     SegmentedListItem(
         shapes = shapes,
-        modifier = modifier.gloveRow(),
+        modifier = modifier.gloveRow().searchTarget(title),
         enabled = enabled,
         leadingContent = leading,
         verticalAlignment = Alignment.Top,
@@ -541,6 +583,25 @@ fun <T> ConnectedChoice(
     val glove = LocalGloveMode.current
     val sunlight = LocalSunlightMode.current
     val selectedIndex = options.indexOf(selected)
+    // At large font sizes equal-width segments cut their labels ("Alar…"): the options wrap onto several lines instead.
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) {
+        androidx.compose.foundation.layout.FlowRow(
+            modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                ToggleButton(
+                    checked = option == selected,
+                    onCheckedChange = { onSelect(option) },
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = if (glove) 56.dp else 48.dp).semantics { role = Role.RadioButton },
+                    border = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                ) { Text(label(option), style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+        return
+    }
     Row(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),

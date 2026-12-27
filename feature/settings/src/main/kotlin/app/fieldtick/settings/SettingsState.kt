@@ -598,6 +598,8 @@ data class DiagnosticsUiState(
     val captures: List<CaptureFile> = emptyList(),
     val capturing: Boolean = false,
     val simulatorEnabled: Boolean = false,
+    /** The simulator makes demo hotspots on its own (off: a steady background). */
+    val simulatorHotspots: Boolean = false,
     val developerMode: Boolean = false,
     /** A debug build: the simulator fault tools (link loss, dose spike) are offered only there. */
     val debugBuild: Boolean = false,

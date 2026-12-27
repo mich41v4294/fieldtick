@@ -33,7 +33,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,6 +55,8 @@ import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 import java.util.Locale
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 private const val NBSP = '\u00A0'
 
@@ -210,14 +211,27 @@ internal fun ToolCard(modifier: Modifier, content: @Composable androidx.compose.
 }
 
 @Composable
-internal fun NameDialog(defaultName: String, onDismiss: () -> Unit, title: String = stringResource(R.string.ft_cov_name_title), onConfirm: (String) -> Unit) {
+internal fun NameDialog(
+    defaultName: String,
+    onDismiss: () -> Unit,
+    title: String = stringResource(R.string.ft_cov_name_title),
+    /** Names of the other areas: a typed name equal to one of them gets a warning (it is still allowed). */
+    existingNames: Collection<String> = emptyList(),
+    onConfirm: (String) -> Unit,
+) {
     var name by remember { mutableStateOf(defaultName) }
+    val duplicate = AreaNames.isDuplicate(name, existingNames)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text(stringResource(R.string.ft_cov_name_label)) }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onConfirm(name.trim().ifEmpty { defaultName }) }) { Text(stringResource(R.string.ft_cov_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        text = {
+            OutlinedTextField(
+                value = name, onValueChange = { name = it.take(60) }, label = { Text(stringResource(R.string.ft_cov_name_label)) }, singleLine = true,
+                supportingText = if (duplicate) ({ Text(stringResource(R.string.ft_cov_name_duplicate)) }) else null,
+            )
+        },
+        confirmButton = { FtDialogConfirmButton(onClick = { onConfirm(name.trim().ifEmpty { defaultName }) }) { Text(stringResource(R.string.ft_cov_save)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
 
@@ -260,14 +274,14 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
             }
         }
     }
-    if (renaming) NameDialog(defaultName = area.name, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(area.id, it); renaming = false }
+    if (renaming) NameDialog(defaultName = area.name, existingNames = ui.areas.filter { it.id != area.id }.map { it.name }, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(area.id, it); renaming = false }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.ft_cov_delete_title)) },
             text = { Text(stringResource(R.string.ft_cov_delete_body, area.name)) },
-            confirmButton = { TextButton(onClick = { c.deleteArea(area.id); confirmDelete = false }) { Text(stringResource(R.string.ft_cov_delete)) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { c.deleteArea(area.id); confirmDelete = false }, destructive = true) { Text(stringResource(R.string.ft_cov_delete)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
 }

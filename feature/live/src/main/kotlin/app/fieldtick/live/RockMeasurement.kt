@@ -30,7 +30,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Modal sheet for a rock measurement. Swiping it away cancels a running count, but a finished
@@ -166,7 +166,7 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = actions.onCancelRockMeasurement, modifier = Modifier.heightIn(min = tokens.touch)) {
+                FtTonalButton(onClick = actions.onCancelRockMeasurement, modifier = Modifier.heightIn(min = tokens.touch)) {
                     Text(stringResource(R.string.live_cancel))
                 }
                 Spacer(Modifier.weight(1f))

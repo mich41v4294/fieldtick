@@ -162,6 +162,9 @@ class SessionsMapperTest {
         assertThat(s).contains("https://mapa.zhavamista.cz/?lat=")
         assertThat(s).doesNotContain("50.372912")
         assertThat(s).contains("Distance: 4.23 km")
+        // Shared text keeps the micro sign U+00B5 everywhere; the upright Greek mu U+03BC is for on-screen display only.
+        assertThat(s).contains("\u00B5Sv")
+        assertThat(s).doesNotContain("\u03BC")
         val noPos = ShareText.sessionSummary(FakeData.jachymovHeader, "X", null, null, 500, FakeData.zone)
         assertThat(noPos).doesNotContain("Map:")
         assertThat(ShareText.zhavaUrl(null, 1.0, 0)).isEqualTo("https://mapa.zhavamista.cz/")

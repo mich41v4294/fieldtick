@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +74,8 @@ import app.fieldtick.ui.map.MapLayers
 import app.fieldtick.ui.map.lidarStatusText
 import app.fieldtick.ui.map.mapLayerStatusText
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Name of a tile (shown under it, spoken by TalkBack). */
 @Composable
@@ -292,7 +293,7 @@ private fun LidarRow(layers: MapLayers, onLayers: (MapLayers) -> Unit, state: Li
             onDismissRequest = { info = false },
             title = { Text(stringResource(R.string.ft_map_lidar_row)) },
             text = { Text(stringResource(R.string.ft_map_lidar_description)) },
-            confirmButton = { TextButton(onClick = { info = false }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { info = false }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
 }
@@ -325,7 +326,7 @@ internal fun LidarOpacity(opacity: Float, onLive: (Float) -> Unit, onCommit: (Fl
                 onValueChange = { dragging = it; onLive(it) },
                 onValueChangeFinished = { dragging?.let(onCommit); dragging = null },
                 valueRange = MapLayerPrefs.LIDAR_MIN..1f,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; stateDescription = "$percent %" },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; stateDescription = "$percent\u00A0%" },
             )
             if (glove) {
                 IconButton(onClick = { step(0.1f) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Add, stringResource(R.string.ft_map_opacity_more)) }
@@ -383,7 +384,7 @@ private fun BaseMapFooter(
             summary = summary,
             tonal = failing.isNotEmpty(),
         )
-        TextButton(onClick = onMapData, modifier = Modifier.heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp)) { Text(stringResource(R.string.ft_map_data)) }
+        FtTonalButton(onClick = onMapData, modifier = Modifier.heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp)) { Text(stringResource(R.string.ft_map_data)) }
     }
 }
 

@@ -149,9 +149,27 @@ class RadProConnection(
         }
     }
 
+    /** A reply was waited out: it may still arrive and must not be read as the next command's answer. */
+    @Volatile private var replyOutstanding = false
+
+    /**
+     * Replies carry no command echo, so a late one would be taken for the next command's answer (a pulse count read as a
+     * tube rate: a count-rate spike). Waits until the line has been quiet for [QUIET_MS] (at most [QUIET_MAX_MS]).
+     */
+    private suspend fun quiesce() {
+        val until = env.clock.elapsedMs() + QUIET_MAX_MS
+        while (env.clock.elapsedMs() < until) {
+            val r = withTimeoutOrNull(QUIET_MS) { lines.receiveCatching() } ?: break
+            if (r.isClosed) break
+            discardedBytes += r.getOrNull()?.length ?: 0
+        }
+        replyOutstanding = false
+    }
+
     private suspend fun query(command: String, timeoutMs: Long = RadProDriver.COMMAND_TIMEOUT_MS): RadProProtocol.Response =
         cmdLock.withLock {
             checkUsable()
+            if (replyOutstanding) quiesce()
             drainStaleLines()
             (transport as? SerialPortConfigurable)?.flushInput()
             transport.write(RadProProtocol.encodeCommand(command), LinkChannel.Stream)
@@ -163,7 +181,10 @@ class RadProConnection(
                 } catch (e: ClosedReceiveChannelException) {
                     checkUsable()
                     throw DetectorLinkLostException("Rad Pro stream closed")
-                } ?: throw DetectorTimeoutException("Rad Pro: timeout waiting for $command")
+                } ?: run {
+                    replyOutstanding = true
+                    throw DetectorTimeoutException("Rad Pro: timeout waiting for $command")
+                }
                 val parsed = RadProProtocol.parseResponse(line)
                 if (parsed is RadProProtocol.Response.Invalid) {
                     // Skip asynchronous noise/garbage lines until a valid OK/ERROR arrives or timeout.
@@ -410,5 +431,9 @@ class RadProConnection(
     private companion object {
         const val BATTERY_POLL_EVERY = 10
         const val MAX_PLAUSIBLE_CPS = 1_000_000.0
+        /** After a timed-out command: quiet time that ends the wait for its late reply … */
+        const val QUIET_MS = 300L
+        /** … and the longest such wait (a device that keeps talking). */
+        const val QUIET_MAX_MS = 1_500L
     }
 }

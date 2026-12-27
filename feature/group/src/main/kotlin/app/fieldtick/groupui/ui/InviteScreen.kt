@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupFormat
+import app.fieldtick.groupui.model.HistoryChoice
 import app.fieldtick.groupui.model.InviteFailure
 import app.fieldtick.groupui.model.InviteUiState
 import app.fieldtick.qr.QrCodeImage
@@ -52,13 +53,26 @@ fun InviteScreen(
     modifier: Modifier = Modifier,
     /** Opens a new invitation after this one expired, was declined or failed. */
     onNewInvite: (() -> Unit)? = null,
+    /** What the person approved here may read of the group's past (GROUP_MODE.md 16.5); null hides the choice. */
+    history: HistoryChoice? = null,
+    onHistory: (HistoryChoice) -> Unit = {},
+    /**
+     * Only an organizer may share outings from before (group-decisions, 16.5). Anybody else sees a short note instead of the choice:
+     * new members see outings from now on (running ones included).
+     */
+    canShareHistory: Boolean = true,
 ) {
-    GroupScaffold(stringResource(R.string.ft_grp_invite_title, groupName), onBack, modifier) { pad ->
+    GroupScaffold(stringResource(R.string.ft_grp_invite_title), onBack, modifier) { pad ->
         Column(
             Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // The (user-chosen, maybe long) group name sits under the short title: two lines, never cut off in the app bar.
+            Text(
+                groupName, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
             when (state) {
                 InviteUiState.Starting -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     LoadingIndicator(Modifier.size(32.dp))
@@ -67,8 +81,16 @@ fun InviteScreen(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                is InviteUiState.Waiting -> InviteWaiting(state)
-                is InviteUiState.Request -> InviteRequest(state, groupName, onApprove, onDecline)
+                is InviteUiState.Waiting -> {
+                    InviteWaiting(state)
+                    // chosen ahead for whoever joins with this invitation; the approval card shows it again
+                    history?.let { h -> if (canShareHistory) HistoryCard(stringResource(R.string.ft_grp_history_title_any), h, onHistory) else HistoryFromNowCard() }
+                }
+                is InviteUiState.Request -> {
+                    InviteRequest(state, groupName, onApprove, onDecline, history?.let { h ->
+                        { if (canShareHistory) HistoryCard(stringResource(R.string.ft_grp_history_title, state.joinerName), h, onHistory) else HistoryFromNowCard() }
+                    })
+                }
                 is InviteUiState.Approved -> {
                     InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
                         Text(
@@ -150,7 +172,21 @@ private fun InviteWaiting(s: InviteUiState.Waiting) {
 }
 
 @Composable
-private fun InviteRequest(s: InviteUiState.Request, groupName: String, onApprove: () -> Unit, onDecline: () -> Unit) {
+private fun HistoryCard(title: String, h: HistoryChoice, onHistory: (HistoryChoice) -> Unit) {
+    InfoCard { HistoryChoiceSelector(title, h, onHistory) }
+}
+
+/** For a member who is no organizer: what the new member will see, and why there is no choice. */
+@Composable
+private fun HistoryFromNowCard() {
+    InfoCard {
+        Text(stringResource(R.string.ft_grp_history_member_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.ft_grp_history_member_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun InviteRequest(s: InviteUiState.Request, groupName: String, onApprove: () -> Unit, onDecline: () -> Unit, history: (@Composable () -> Unit)? = null) {
     InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
         val onC = MaterialTheme.colorScheme.onPrimaryContainer
         Text(
@@ -170,6 +206,7 @@ private fun InviteRequest(s: InviteUiState.Request, groupName: String, onApprove
     if (s.sameNameRemoved) app.fieldtick.designsystem.FtBanner(
         message = stringResource(R.string.ft_grp_request_removed_name, s.joinerName), tone = app.fieldtick.designsystem.FtTone.Warn,
     )
+    history?.invoke()
     Button(onClick = onApprove, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_request_add, s.joinerName)) }
     OutlinedButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_request_decline)) }
 }

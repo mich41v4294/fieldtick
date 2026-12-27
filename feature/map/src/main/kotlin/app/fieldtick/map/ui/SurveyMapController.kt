@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +39,33 @@ class SurveyMapController {
         internal set
 
     val isReady: Boolean get() = map != null
+
+    /** The base map could not be drawn (style failed to load, or offline with tiles missing) for a few seconds. */
+    var loadProblem: Boolean by mutableStateOf(false)
+        internal set
+
+    /** [useOfflineData] is in effect: the engine serves only downloaded packs and its cache. */
+    var forcedOffline: Boolean by mutableStateOf(false)
+        internal set
+
+    /** Bumped by [retryLoad] / [useOfflineData]; the surface reloads the style when it changes. */
+    internal var reloadTick: Int by mutableIntStateOf(0)
+
+    internal var connectivity: org.maplibre.android.net.ConnectivityReceiver? = null
+
+    /** Back to automatic connectivity and load the base map again. */
+    fun retryLoad() {
+        connectivity?.setConnected(null)
+        forcedOffline = false
+        reloadTick++
+    }
+
+    /** Stop asking the network: draw the map from downloaded offline packs and the cache only. */
+    fun useOfflineData() {
+        connectivity?.setConnected(false)
+        forcedOffline = true
+        reloadTick++
+    }
 
     /**
      * Zoom the buttons asked for and the camera has not reached yet. The follow-me updates use it

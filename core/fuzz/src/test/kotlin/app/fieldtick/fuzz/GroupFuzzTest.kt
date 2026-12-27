@@ -143,7 +143,8 @@ class GroupFuzzTest {
 
     /**
      * The roster fold is a pure function of the set of control events (2.4): any order gives the same roster. Input: 4-byte records
-     * `[kind][writer][subject][hlc]` over five fixed identities (0 is the organizer); kinds: endorse, leave, revoke (by the organizer).
+     * `[kind][writer][subject][hlc]` over five fixed identities (0 is the organizer); kinds: endorse, leave, revoke (by the organizer),
+     * role change (group-orgs: any writer, judged against its declared past; the organizers must not depend on the order either).
      * The member cap is 3, so the cap path (active members only) is reached too.
      */
     @FuzzTest(maxDuration = "60s")
@@ -153,17 +154,19 @@ class GroupFuzzTest {
         val events = ArrayList<GroupEvent>()
         val b = ByteBuffer.wrap(data)
         while (b.remaining() >= 4 && events.size < 64) {
-            val kind = (b.get().toInt() and 0xFF) % 3; val w = (b.get().toInt() and 0xFF) % ids.size; val sub = (b.get().toInt() and 0xFF) % ids.size
+            val kind = (b.get().toInt() and 0xFF) % 4; val w = (b.get().toInt() and 0xFF) % ids.size; val sub = (b.get().toInt() and 0xFF) % ids.size
             val hlc = (b.get().toInt() and 0xFF).toLong()
             val seq = (++seqs[w]).toLong()
             events += when (kind) {
                 0 -> GroupEvent.Endorsed(ids[w].memberId, seq, hlc, ids[sub].memberId, ids[sub].signPub, ids[sub].agreePub, "m$sub", 0, Role.MEMBER)
                 1 -> GroupEvent.MemberLeft(ids[w].memberId, seq, hlc)
+                // group-orgs: promote (even hlc) or demote by any writer, its causal past = what it wrote before plus the organizer's log
+                3 -> GroupEvent.RoleChanged(ids[w].memberId, seq, hlc, ids[sub].memberId, hlc % 2 == 0L, mapOf(ids[0].memberId to seqs[0].toLong(), ids[w].memberId to seq - 1))
                 else -> GroupEvent.Revoked(ids[0].memberId, (++seqs[0]).toLong(), hlc, ids[sub].memberId, 0, mapOf(GROUP.hex to (b.remaining().toLong() % 5)))
             }
         }
         val seed = listOf(Member(ids[0].memberId, ids[0].signPub, ids[0].agreePub, "org", 0, Role.ORGANIZER, MemberState.ACTIVE))
-        fun fold(evs: List<GroupEvent>) = RosterFold.fold(seed, ids[0].memberId, GROUP.hex, evs, maxMembers = 3).let { r -> r.members.mapValues { it.value.state } to r.dissolved }
+        fun fold(evs: List<GroupEvent>) = RosterFold.fold(seed, ids[0].memberId, GROUP.hex, evs, maxMembers = 3).let { r -> Triple(r.members.mapValues { it.value.state to it.value.role }, r.dissolved, r.organizers) }
         val a = fold(events)
         val shuffled = events.shuffled(java.util.Random(data.contentHashCode().toLong()))
         if (fold(events.reversed()) != a || fold(shuffled) != a) throw AssertionError("roster fold depends on event order")

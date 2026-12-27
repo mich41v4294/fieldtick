@@ -22,14 +22,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -49,7 +49,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -82,6 +81,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Rows shown before asking the user to refine the register search. */
 private const val REGISTER_PAGE = 120
@@ -105,15 +106,15 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
                 title = { Text(stringResource(R.string.dinfo_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = d?.let { { Text(listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.dinfo_back)) }
+                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.dinfo_back)) }
                 },
                 actions = {
                     IconButton(onClick = actions::onRefresh, enabled = state.connected && !state.loading) {
-                        Icon(Icons.Filled.Refresh, stringResource(R.string.dinfo_refresh))
+                        Icon(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh))
                     }
                     if (d != null) {
                         IconButton(onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) }) {
-                            Icon(Icons.Filled.Share, stringResource(R.string.dinfo_export))
+                            Icon(Icons.Rounded.Share, stringResource(R.string.dinfo_export))
                         }
                     }
                 },
@@ -150,7 +151,7 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
                         onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
-                        Icon(Icons.Filled.Share, null)
+                        Icon(Icons.Rounded.Share, null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.dinfo_export))
                     }
@@ -191,7 +192,7 @@ private fun Banner(text: String, error: Boolean) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (error) Icon(Icons.Filled.WarningAmber, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            if (error) Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.onErrorContainer)
             if (error) Spacer(Modifier.width(12.dp))
             Text(text, style = MaterialTheme.typography.bodyLarge)
         }
@@ -208,7 +209,7 @@ private fun HeroCard(d: DetectorDiagnostics) {
     ) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = MaterialShapes.Cookie9Sided.toShape(), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Memory, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp)) }
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp)) }
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
@@ -266,15 +267,15 @@ private fun FirmwareCard(
                 Spacer(Modifier.size(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onUpdate, enabled = state.connected, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Filled.SystemUpdate, null)
+                        Icon(Icons.Rounded.SystemUpdate, null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (state.officialAppInstalled) R.string.dinfo_fw_update_button else R.string.dinfo_fw_get_app))
                     }
                     fw?.status?.changelogUrl?.let { url ->
-                        TextButton(onClick = { onOpenUrl(url) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        FtTonalButton(onClick = { onOpenUrl(url) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.dinfo_fw_changelog))
                             Spacer(Modifier.width(4.dp))
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -346,7 +347,7 @@ private fun LazyListScope.registerItems(all: List<RegisterRow>, source: String, 
             OutlinedTextField(
                 value = query,
                 onValueChange = actions::onRegisterQueryChange,
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 placeholder = { Text(stringResource(R.string.dinfo_reg_search)) },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
@@ -405,7 +406,7 @@ private fun ConfigCard(text: String) {
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 )
                 if (lines.size > 10) {
-                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    FtTonalButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(if (expanded) R.string.dinfo_config_show_less else R.string.dinfo_config_show_all))
                     }
                 }
@@ -514,14 +515,14 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
                     }
                 }
                 if (h.restoring) LoadingIndicator(Modifier.size(32.dp))
-                TextButton(onClick = actions::onDismissHandOff) { Text(stringResource(R.string.dinfo_return_done)) }
+                FtTonalButton(onClick = actions::onDismissHandOff) { Text(stringResource(R.string.dinfo_return_done)) }
             }
         }
     }
     if (confirmCalibration) {
         AlertDialog(
             onDismissRequest = { confirmCalibration = false },
-            icon = { Icon(Icons.Filled.WarningAmber, null) },
+            icon = { Icon(Icons.Rounded.WarningAmber, null) },
             title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
             text = { Text(stringResource(R.string.dinfo_return_calibration_text)) },
             confirmButton = {
@@ -529,7 +530,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
                     Text(stringResource(R.string.dinfo_return_calibration_confirm))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmCalibration = false }) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { confirmCalibration = false }) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
         )
     }
 }
@@ -538,7 +539,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
 private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Filled.SystemUpdate, null) },
+        icon = { Icon(Icons.Rounded.SystemUpdate, null) },
         title = { Text(stringResource(R.string.dinfo_handoff_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -549,7 +550,7 @@ private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean
         confirmButton = {
             Button(onClick = onConfirm) { Text(stringResource(if (installed) R.string.dinfo_handoff_confirm else R.string.dinfo_handoff_confirm_store)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
     )
 }
 

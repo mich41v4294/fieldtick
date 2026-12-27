@@ -2,6 +2,7 @@ package app.fieldtick.model
 
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToLong
 
 /** A formatted number and its display unit, kept apart so screens can lay them out (value big, unit small). */
@@ -98,7 +99,11 @@ object DoseFormat {
         }
     }
 
-    fun fixed(v: Double, decimals: Int, locale: Locale): String = String.format(locale, "%.${decimals}f", v)
+    /** [v] with exactly [decimals] decimals; a negative value that rounds to zero prints "0.00", never "-0.00". */
+    fun fixed(v: Double, decimals: Int, locale: Locale): String {
+        val shown = if (v <= 0.0 && -v < 0.5 * 10.0.pow(-decimals)) 0.0 else v
+        return String.format(locale, "%.${decimals}f", shown)
+    }
 
     /** Integer with a thin no-break space as the thousands separator (locale independent). */
     fun grouped(v: Double): String {

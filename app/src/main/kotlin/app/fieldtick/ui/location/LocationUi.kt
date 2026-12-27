@@ -26,7 +26,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,6 +58,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Opens the "Share location" sheet for a place. Provided by [ShareLocationHost]; a no-op outside the app shell. */
 val LocalShareLocation = staticCompositionLocalOf<(ShareLocationRequest) -> Unit> { {} }
@@ -206,8 +207,8 @@ fun IncomingLocationFlow(result: GeoLinkResult, handlers: IncomingLocationHandle
             onDismissRequest = handlers.onClose,
             title = { Text(stringResource(R.string.geo_short_title)) },
             text = { Text(stringResource(R.string.geo_short_body, serviceName(result.source))) },
-            confirmButton = { TextButton(onClick = { confirmed = true }) { Text(stringResource(R.string.geo_short_confirm)) } },
-            dismissButton = { TextButton(onClick = handlers.onClose) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { confirmed = true }) { Text(stringResource(R.string.geo_short_confirm)) } },
+            dismissButton = { FtDialogDismissButton(onClick = handlers.onClose) { Text(stringResource(android.R.string.cancel)) } },
         )
         return
     }
@@ -236,7 +237,7 @@ fun IncomingLocationFlow(result: GeoLinkResult, handlers: IncomingLocationHandle
         AlertDialog(
             onDismissRequest = handlers.onClose,
             text = { Text(if (m == R.string.geo_search_only) stringResource(m, searchText) else stringResource(m)) },
-            confirmButton = { TextButton(onClick = handlers.onClose) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = handlers.onClose) { Text(stringResource(android.R.string.ok)) } },
         )
     }
 }

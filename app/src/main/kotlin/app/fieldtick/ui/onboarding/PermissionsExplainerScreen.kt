@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -99,7 +99,7 @@ fun PermissionsExplainerScreen(onContinue: () -> Unit, onBack: () -> Unit) {
             item(key = "battery") {
                 FtContentRow(
                     shapes = ftSegmentedShapes(rows - 1, rows),
-                    leading = { FtRowIcon(Icons.Outlined.BatterySaver) },
+                    leading = { FtRowIcon(Icons.Rounded.BatterySaver) },
                     supporting = { Text(stringResource(R.string.jit_explainer_battery_why)) },
                     title = { Text(stringResource(R.string.jit_explainer_battery_title)) },
                 )

@@ -92,6 +92,30 @@ class LocationTrackerTest {
         assertThat(tracker.availability.value).isEqualTo(LocationAvailability.Idle)
     }
 
+    @Test fun `one collector leaving does not report Idle while another still tracks`() = runTest(UnconfinedTestDispatcher()) {
+        // The survey and the map collect at the same time; the map closing must not flip the survey's GPS to "off".
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val tracker = LocationTracker(app, callbackExecutor = { it.run() })
+        val survey = launch { tracker.fixes().collect {} }
+        val map = launch { tracker.fixes().collect {} }
+        runCurrent()
+        assertThat(tracker.availability.value).isInstanceOf(LocationAvailability.WaitingForFix::class.java)
+        map.cancel(); runCurrent()
+        assertThat(tracker.availability.value).isInstanceOf(LocationAvailability.WaitingForFix::class.java)
+        survey.cancel(); runCurrent()
+        assertThat(tracker.availability.value).isEqualTo(LocationAvailability.Idle)
+    }
+
+    @Test fun `a collector cancelled while waiting for the permission reports Idle`() = runTest(UnconfinedTestDispatcher()) {
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val tracker = LocationTracker(app, callbackExecutor = { it.run() })
+        val job = launch { tracker.fixes().collect {} }
+        runCurrent()
+        assertThat(tracker.availability.value).isEqualTo(LocationAvailability.NoPermission)
+        job.cancel(); runCurrent()
+        assertThat(tracker.availability.value).isEqualTo(LocationAvailability.Idle)
+    }
+
     @Test fun `location disabled is reported`() = runTest(UnconfinedTestDispatcher()) {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         shadowOf(lm).setLocationEnabled(false)

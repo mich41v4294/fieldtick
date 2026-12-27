@@ -235,6 +235,56 @@ class SettingsViewModelTest {
         assertThat(messages.last().args).containsExactly("disk full")
     }
 
+    // ---- restore defaults ---------------------------------------------------------------------
+
+    @Test fun restoreDefaultsResetsOnlyThePageAndUndoBringsItBackOverLaterEdits() = runTest(dispatcher) {
+        val vm = vm(destination = SettingsDestination.DISPLAY)
+        vm.onSettingsChange(
+            vm.ui.settings.let {
+                it.copy(
+                    display = it.display.copy(gloveMode = true, keepScreenOn = true),
+                    audio = it.audio.copy(speechRate = 1.5f),
+                    sharing = it.sharing.copy(observerName = "Ada"),
+                )
+            },
+        )
+
+        vm.restoreDefaults(SettingsDestination.DISPLAY)
+        assertThat(vm.ui.settings.display).isEqualTo(AppSettings().display)
+        // Other pages and the observer name stay.
+        assertThat(vm.ui.settings.audio.speechRate).isEqualTo(1.5f)
+        assertThat(vm.ui.settings.sharing.observerName).isEqualTo("Ada")
+        val offer = messages.last()
+        assertThat(offer.res).isEqualTo(app.fieldtick.settings.R.string.restore_defaults_done)
+        assertThat(offer.actionRes).isEqualTo(app.fieldtick.settings.R.string.restore_defaults_undo)
+        assertThat(offer.onAction).isNotNull()
+
+        // An edit made elsewhere before Undo is kept; the page's old values come back.
+        vm.onSettingsChange(vm.ui.settings.let { it.copy(map = it.map.copy(heatCellMeters = 25)) })
+        offer.onAction!!.invoke()
+        assertThat(vm.ui.settings.display.gloveMode).isTrue()
+        assertThat(vm.ui.settings.display.keepScreenOn).isTrue()
+        assertThat(vm.ui.settings.map.heatCellMeters).isEqualTo(25)
+        assertThat(messages.last().res).isEqualTo(app.fieldtick.settings.R.string.restore_defaults_undone)
+    }
+
+    @Test fun restoreDefaultsIgnoresPagesWithoutTheMenu() = runTest(dispatcher) {
+        val vm = vm()
+        val before = messages.size
+        vm.restoreDefaults(SettingsDestination.BACKUP)
+        vm.restoreDefaults(SettingsDestination.ROOT)
+        assertThat(messages).hasSize(before)
+        assertThat(persisted).isEmpty()
+    }
+
+    @Test fun restoreOnTheSoundPageStampsTheWatchSpeakerChange() = runTest(dispatcher) {
+        val vm = vm(destination = SettingsDestination.SOUND)
+        vm.onSettingsChange(vm.ui.settings.let { it.copy(watch = it.watch.copy(speaker = app.fieldtick.model.WatchSpeakerMode.ALARMS, speakerChangedAtMs = 7L)) })
+        vm.restoreDefaults(SettingsDestination.SOUND)
+        assertThat(vm.ui.settings.watch.speaker).isEqualTo(app.fieldtick.model.WatchSpeakerMode.OFF)
+        assertThat(vm.ui.settings.watch.speakerChangedAtMs).isEqualTo(NOW)
+    }
+
     // ---- backup -----------------------------------------------------------------------------
 
     @Test fun backupStatesMapAndKeepTheAccountWhileRunning() = runTest(dispatcher) {

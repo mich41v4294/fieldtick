@@ -32,6 +32,6 @@ object CrashReporting {
         val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         appendLine("app=${app.packageName} version=${pi?.versionName} (${pi?.longVersionCode}) build=${if (debuggable) "debug" else "release"}")
         appendLine("android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} device=${Build.MANUFACTURER} ${Build.MODEL}")
-        append("process=" + (if (Build.VERSION.SDK_INT >= 28) Application.getProcessName() else app.packageName))
+        append("process=" + Application.getProcessName())
     }
 }

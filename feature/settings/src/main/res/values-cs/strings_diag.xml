@@ -18,6 +18,12 @@
     <string name="diag_developer_summary">Zobrazí nástroje pro testování bez detektoru</string>
     <string name="diag_simulator">Simulovaný detektor</string>
     <string name="diag_simulator_summary">Falešný detektor s náhodnými impulzy a skriptovanými anomáliemi. Hodnoty nejsou skutečné!</string>
+    <string name="diag_developer_off">Možnosti pro vývojáře jsou vypnuté</string>
+    <string name="diag_developer_off_summary">Klepnutím sem nebo přepínačem výše je zapnete. Přidají simulátor, nástroj pro nárůst dávky a další testovací nástroje.</string>
+    <string name="diag_sim_hotspots">Náhodná horká místa</string>
+    <string name="diag_sim_hotspots_summary">Simulátor sám vytvoří horké místo zhruba každých 90 sekund. Vypnuto: stálé pozadí; nárůst na požádání vyvoláte tlačítkem „Simulovat nárůst dávky“.</string>
+    <string name="diag_sim_tools_debug_only">Nárůst dávky a ztráta spojení v této sestavě nejsou</string>
+    <string name="diag_sim_tools_debug_only_summary">Tyto dva nástroje simulátoru jsou jen v ladicích sestaveních.</string>
     <string name="diag_sim_spike">Simulovat nárůst dávky</string>
     <string name="diag_sim_spike_summary">Simulátor na 30 sekund hlásí silný nárůst příkonu dávky (padesátinásobek svého pole). Dosáhne alarmů varování a nebezpečí. Jen ladicí sestavení.</string>
     <string name="diag_sim_link_loss">Simulovat ztrátu spojení</string>

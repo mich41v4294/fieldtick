@@ -17,7 +17,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +35,7 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.feedback.GitHubReportDialog
 import app.fieldtick.ui.connect.startActivitySafely
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Non-blocking prompt at the bottom of the app after a crash. It is a small tonal card, not a dialog, so a survey
@@ -85,9 +85,9 @@ internal fun CrashPromptCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
             ) {
-                TextButton(onClick = onDontAsk, enabled = !state.busy) { Text(stringResource(R.string.ft_crash_dont_ask)) }
-                TextButton(onClick = onNotNow, enabled = !state.busy) { Text(stringResource(R.string.ft_crash_not_now)) }
-                TextButton(onClick = onShare, enabled = !state.busy, modifier = Modifier.semantics { testTag = "crash_prompt_share" }) {
+                FtTonalButton(onClick = onDontAsk, enabled = !state.busy) { Text(stringResource(R.string.ft_crash_dont_ask)) }
+                FtTonalButton(onClick = onNotNow, enabled = !state.busy) { Text(stringResource(R.string.ft_crash_not_now)) }
+                FtTonalButton(onClick = onShare, enabled = !state.busy, modifier = Modifier.semantics { testTag = "crash_prompt_share" }) {
                     Text(stringResource(R.string.ft_crash_share))
                 }
                 FilledTonalButton(onClick = onReport, enabled = !state.busy, modifier = Modifier.semantics { testTag = "crash_prompt_github" }) {

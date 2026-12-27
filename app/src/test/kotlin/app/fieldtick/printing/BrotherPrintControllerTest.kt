@@ -17,6 +17,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -264,6 +265,64 @@ class BrotherPrintControllerTest {
         val r = e.controller.printers.value.single().readiness as PrinterReadiness.Unreachable
         assertThat(r.failure).isEqualTo(BrotherFailure.PermissionDenied(PermissionKind.BLUETOOTH))
         assertThat(e.controller.requiredPermissions(e.printer.id)).containsExactly(android.Manifest.permission.BLUETOOTH_CONNECT)
+    }
+
+    @Test fun anUnexpectedLinkErrorReportsTheFailureInsteadOfCrashingOrStayingChecking() {
+        // Not a BrotherException (an OEM Bluetooth stack quirk): the status check runs in the app scope, so a leak
+        // here would take the whole app down and leave the printer on "Checking" (refusing every later refresh).
+        val b = Behaviour()
+        val e = env(b)
+        val failing = BrotherPrintController(
+            e.store, BrotherLinks(ctx, localNetworkGranted = { true }, bluetoothConnectGranted = { true }),
+            UiPrefsStore.create(ctx, scope, "ui_ctl_${System.nanoTime()}"), scope, io = Dispatchers.Unconfined,
+            openLink = { throw IllegalStateException("stack quirk") },
+        )
+        failing.refreshStatus(e.printer.id)
+        val r = failing.printers.value.single().readiness as PrinterReadiness.Unreachable
+        assertThat(r.failure).isEqualTo(BrotherFailure.Unreachable("stack quirk"))
+        // Not stuck: a second refresh asks again.
+        failing.refreshStatus(e.printer.id)
+        assertThat(failing.printers.value.single().readiness).isInstanceOf(PrinterReadiness.Unreachable::class.java)
+    }
+
+    @Test fun statusChecksOfSeveralPrintersFinishingTogetherAreAllKept() {
+        // Each check finishes on its own IO thread; the results must not overwrite one another (a lost update left a
+        // printer on "Checking" for good).
+        val n = 8
+        repeat(5) { round ->
+            val prefs = ctx.getSharedPreferences("ctl_many_${round}_${System.nanoTime()}", Context.MODE_PRIVATE)
+            val store = BrotherPrinterStore(prefs)
+            val printers = List(n) { i -> store.add(BrotherPrinter("", "QL $i", model, LinkKind.WIFI_TCP, host = "192.0.2.${10 + i}")) }
+            val together = java.util.concurrent.CyclicBarrier(n)
+            val controller = BrotherPrintController(
+                store, BrotherLinks(ctx, localNetworkGranted = { true }, bluetoothConnectGranted = { true }),
+                UiPrefsStore.create(ctx, scope, "ui_ctl_${System.nanoTime()}"), CoroutineScope(SupervisorJob() + Dispatchers.IO), io = Dispatchers.IO,
+                openLink = {
+                    val inner = ScriptedLink { w, self -> if (w.size == 3 && w[2].toInt() == 'S'.code) self.reply(qlStatus(model)) }
+                    object : app.fieldtick.brother.PrinterLink {
+                        override fun write(bytes: ByteArray) = inner.write(bytes)
+                        override fun read(maxBytes: Int, timeoutMs: Int) = inner.read(maxBytes, timeoutMs)
+                        override fun close() {
+                            inner.close()
+                            // Every check returns its result at the same moment.
+                            runCatching { together.await(30, java.util.concurrent.TimeUnit.SECONDS) }
+                        }
+                    }
+                },
+            )
+            printers.forEach { controller.refreshStatus(it.id) }
+            // Wait for the state itself, not a wall-clock budget: on a loaded machine (parallel test JVMs) eight IO threads
+            // meeting at the barrier can take longer than a few seconds, which made a fixed 10 s wait flaky. A lost update
+            // never settles, so it still fails (at the generous bound).
+            val settled = runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                    controller.printers.first { list -> list.size == n && list.none { it.readiness == PrinterReadiness.Checking } }
+                }
+            }
+            assertThat(settled).isNotNull()
+            assertThat(controller.printers.value.map { it.readiness }).hasSize(n)
+            controller.printers.value.forEach { assertThat(it.readiness).isInstanceOf(PrinterReadiness.Ready::class.java) }
+        }
     }
 
     @Test fun labelChoicesAreRemembered() = runBlocking {

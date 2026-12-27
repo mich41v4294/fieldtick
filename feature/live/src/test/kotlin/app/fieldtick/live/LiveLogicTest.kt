@@ -69,9 +69,9 @@ class LiveFormatTest {
         assertThat(LiveFormat.duration(47 * 60_000L + 12_000)).isEqualTo("47:12")
         assertThat(LiveFormat.duration(3_723_000)).isEqualTo("1:02:03")
         assertThat(LiveFormat.duration(-5)).isEqualTo("0:00")
-        assertThat(LiveFormat.distance(35.4, L)).isEqualTo("35 m")
-        assertThat(LiveFormat.distance(2_340.0, L)).isEqualTo("2.3 km")
-        assertThat(LiveFormat.distance(12_600.0, L)).isEqualTo("13 km")
+        assertThat(LiveFormat.distance(35.4, L)).isEqualTo("35\u00A0m")
+        assertThat(LiveFormat.distance(2_340.0, L)).isEqualTo("2.3\u00A0km")
+        assertThat(LiveFormat.distance(12_600.0, L)).isEqualTo("13\u00A0km")
         assertThat(LiveFormat.age(500)).isEqualTo("0 s")
         assertThat(LiveFormat.age(23_000)).isEqualTo("23 s")
         assertThat(LiveFormat.age(4 * 60_000)).isEqualTo("4 min")
@@ -117,8 +117,8 @@ class LiveFormatTest {
         assertThat(LiveFormat.cps(99.96, L)).isEqualTo("100")
         assertThat(LiveFormat.ratio(9.97, L)).isEqualTo("×10")
         assertThat(LiveFormat.sigma(9.97, L)).isEqualTo("+10σ")
-        assertThat(LiveFormat.distance(999.7, L)).isEqualTo("1.0 km")
-        assertThat(LiveFormat.distance(9_960.0, L)).isEqualTo("10 km")
+        assertThat(LiveFormat.distance(999.7, L)).isEqualTo("1.0\u00A0km")
+        assertThat(LiveFormat.distance(9_960.0, L)).isEqualTo("10\u00A0km")
     }
 
     @Test fun shortDeviceNameKeepsModelAndSerialTail() {

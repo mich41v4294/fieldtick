@@ -181,6 +181,8 @@ class JoinInviter(
 ) {
     private val keys = JoinKeys(crypto)
     private val ident = crypto.identity()
+    /** This side's join-protocol version; only tests play another build. */
+    internal var protocolVersion = PROTOCOL_VERSION
 
     private enum class S { IDLE, PAKE_WAIT_CONFIRM, WAIT_REQUEST, REQUESTED, WELCOME_SENT, DONE }
     private var s = S.IDLE
@@ -268,7 +270,8 @@ class JoinInviter(
                 // to update instead of being welcomed into a group whose roster it would fold differently
                 if (r.remaining < 9) { reset(); return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_VERSION))), finished = true) }
                 val joinerHlc = r.u64(); val version = r.u8()
-                if (version < PROTOCOL_VERSION) { reset(); return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_VERSION))), finished = true) }
+                // group-decisions: a newer joiner is refused too (it used to be welcomed by any build at or above its version)
+                if (version != protocolVersion) { reset(); return InviterStep(listOf(JoinOut(FrameType.JOIN_ERROR, byteArrayOf(ERR_VERSION))), finished = true) }
                 val info = JoinRequestInfo(NameSanitizer.clean(name, 24, "?"), colour, sp, ap, keys.confirmDigits(kj), joinerHlc)
                 request = info; s = S.REQUESTED
                 return InviterStep(request = info)
@@ -292,7 +295,9 @@ class JoinInviter(
         // group-orgs (e2e E2E-4): how long this invitation still runs, so a joiner whose link goes half-open while it waits for the tap
         // still stops waiting when the invitation ends (it used to show "Waiting for approval" for minutes, then "not found")
         val remaining = (expiresAtMs - nowMs()).coerceIn(0L, 0xFFFF_FFFFL)
-        val sealed = keys.seal(kj, FrameType.JOIN_CHALLENGE, t1, ident.signPub + ident.agreePub + sig + ByteWriter(4).u32(remaining).toByteArray())
+        // group-decisions: then this build's join-protocol version, so a joiner of another build stops before the "Add …?" prompt
+        // (an older joiner reads only the remaining time and is refused at its request)
+        val sealed = keys.seal(kj, FrameType.JOIN_CHALLENGE, t1, ident.signPub + ident.agreePub + sig + ByteWriter(5).u32(remaining).u8(protocolVersion).toByteArray())
         s = S.WAIT_REQUEST
         return InviterStep(listOf(JoinOut(FrameType.JOIN_CHALLENGE, ei.pub + nonceI + sealed)))
     }
@@ -322,8 +327,11 @@ class JoinInviter(
         const val ERR_REMOVED: Byte = 5
         /** The other phone runs an older (or newer) group protocol: both must run this build (group-orgs, section 14.1). */
         const val ERR_VERSION: Byte = 6
-        /** Join protocol of this build, sent at the end of the JoinRequest (group-orgs). */
-        const val PROTOCOL_VERSION = 2
+        /**
+         * Join protocol of this build, sent at the end of the JoinRequest (group-orgs) and of the challenge (group-decisions). 3: envelope
+         * v5 (sealed outing names, endorsements with a past). Both sides require the same version ([JoinFailure.VERSION] otherwise).
+         */
+        const val PROTOCOL_VERSION = 3
     }
 }
 
@@ -352,6 +360,8 @@ class JoinJoiner private constructor(
     private val keys = JoinKeys(crypto)
     private val ident = crypto.identity()
     private val eph = crypto.ephemeral()
+    /** This side's join-protocol version; only tests play another build. */
+    internal var protocolVersion = JoinInviter.PROTOCOL_VERSION
     /** This phone's hybrid clock, sent in the request (see [JoinRequestInfo.joinerHlc]). */
     var hlcSource: () -> Long = { 0L }
     private val nonceJ = crypto.random(16)
@@ -408,7 +418,12 @@ class JoinJoiner private constructor(
                 val plain = keys.open(key, FrameType.JOIN_CHALLENGE, tr1, sealed) ?: return fail(if (payload == null) JoinFailure.INVALID_CODE else JoinFailure.PROTOCOL)
                 val pr = ByteReader(plain)
                 val sp = pr.raw(65); val ap = pr.raw(65); val sig = pr.raw(64)
-                val remaining = if (pr.remaining >= 4) pr.u32() else null
+                // an inviter of an older build sends no remaining time: stop here, before it shows "Add …?" and endorses a member
+                // whose Welcome this build would refuse (both phones must run this build, 16.6)
+                val remaining = if (pr.remaining >= 4) pr.u32() else return fail(JoinFailure.VERSION)
+                // group-decisions: the inviter's join-protocol version (absent before 3): another build stops here, with "update both"
+                val inviterVersion = if (pr.remaining >= 1) pr.u8() else 0
+                if (inviterVersion != protocolVersion) return fail(JoinFailure.VERSION)
                 if (!crypto.verify(sp, keys.challengeSigned(tr1), sig)) return fail(JoinFailure.PROTOCOL)
                 val inviterId = RosterFold.memberIdOf(sp, ap)
                 if (payload != null && (inviterId != payload.inviter || !ap.contentEquals(payload.inviterAgreePub))) return fail(JoinFailure.PROTOCOL) // pin
@@ -417,7 +432,7 @@ class JoinJoiner private constructor(
                 val rsig = crypto.sign(keys.requestSigned(t2))
                 val req = keys.seal(key, FrameType.JOIN_REQUEST, tr1,
                     ByteWriter().raw(ident.signPub).raw(ident.agreePub).str(name).i32(colourArgb).raw(rsig)
-                        .u64(hlcSource()).u8(JoinInviter.PROTOCOL_VERSION).toByteArray())
+                        .u64(hlcSource()).u8(protocolVersion).toByteArray())
                 return JoinerStep.Waiting(keys.confirmDigits(key), listOf(JoinOut(FrameType.JOIN_REQUEST, req)), remaining)
             }
             FrameType.JOIN_WELCOME -> {
@@ -434,7 +449,7 @@ class JoinJoiner private constructor(
                 return JoinerStep.Failed(when (body.firstOrNull()) {
                     JoinInviter.ERR_EXPIRED -> JoinFailure.EXPIRED; JoinInviter.ERR_CODE, JoinInviter.ERR_VOID -> JoinFailure.INVALID_CODE
                     JoinInviter.ERR_FULL -> JoinFailure.GROUP_FULL; JoinInviter.ERR_REMOVED -> JoinFailure.REJECTED
-                    JoinInviter.ERR_VERSION -> JoinFailure.PROTOCOL; else -> JoinFailure.PROTOCOL
+                    JoinInviter.ERR_VERSION -> JoinFailure.VERSION; else -> JoinFailure.PROTOCOL
                 })
             }
         }

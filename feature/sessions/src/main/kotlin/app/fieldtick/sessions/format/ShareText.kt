@@ -65,7 +65,7 @@ object ShareText {
         h.maxRatio?.takeIf { it.isFinite() }?.let { append(" (×").append(FindValues.ratio(it)).append(' ').append(labels.background).append(')') }
         h.backgroundMicroSvH?.let { append(", ").append(labels.background).append(' ').append(FindValues.doseRate(doseUnit.fromMicroSvH(it))).append(' ').append(doseUnit.exportLabel) }
         append('\n')
-        append(labels.dose).append(": ").append(FindValues.doseRate(h.sessionDoseMicroSv)).append(" µSv")
+        append(labels.dose).append(": ").append(FindValues.doseRate(h.sessionDoseMicroSv)).append(" \u00B5Sv") // shared text keeps the micro sign U+00B5, like the dose-rate unit above
         append(", ").append(labels.distance).append(": ").append(ExportFormat.decimal(h.distanceM / 1000.0, 2)).append(" km\n")
         // Model only: a serial identifies the owner's detector.
         val device = RadiaCodeNames.publicDevice(h.deviceModel.ifBlank { RadiaCodeNames.modelName(null, h.deviceSerial).orEmpty() })

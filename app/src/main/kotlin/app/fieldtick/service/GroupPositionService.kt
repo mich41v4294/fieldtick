@@ -111,10 +111,20 @@ class GroupPositionService : LifecycleService() {
         /** True while the service shares the position. */
         val active: StateFlow<Boolean> = _active.asStateFlow()
 
-        /** Needs ACCESS_FINE_LOCATION and a visible app (the location type cannot start from the background). */
-        fun start(context: Context) {
+        /**
+         * Needs ACCESS_FINE_LOCATION and a visible app (the location type cannot start from the background). Without the permission
+         * nothing is started (false): a service started with startForegroundService() whose startForeground(location) then throws
+         * never enters the foreground, and the system kills the app with "did not call startForeground" (permission revoked between
+         * the screen's check and the tap).
+         */
+        fun start(context: Context): Boolean {
+            if (!locationHeld(context)) return false
             context.startForegroundService(Intent(context, GroupPositionService::class.java))
+            return true
         }
+
+        internal fun locationHeld(context: Context): Boolean =
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
         fun stop(context: Context) {
             context.startService(Intent(context, GroupPositionService::class.java).setAction(ACTION_STOP))

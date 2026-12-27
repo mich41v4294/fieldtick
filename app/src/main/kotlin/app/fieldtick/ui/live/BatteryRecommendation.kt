@@ -2,7 +2,7 @@ package app.fieldtick.ui.live
 
 import android.content.Context
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +72,7 @@ fun rememberBatteryRecommendation(): (@Composable () -> Unit)? {
             message = body,
             title = title,
             tone = FtTone.Neutral,
-            icon = Icons.Outlined.BatterySaver,
+            icon = Icons.Rounded.BatterySaver,
             actionLabel = action,
             onAction = { BatteryExemption.request(context) },
             onDismiss = { BatteryRecommendation.dismiss(context); dismissed = true },

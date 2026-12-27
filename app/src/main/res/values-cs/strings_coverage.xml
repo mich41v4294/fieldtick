@@ -28,6 +28,7 @@
     <string name="ft_cov_save">Uložit plochu</string>
     <string name="ft_cov_default_name">Plocha %1$d</string>
     <string name="ft_cov_name_title">Pojmenujte plochu</string>
+    <string name="ft_cov_name_duplicate">Jiná plocha už má tento název. Můžete ho přesto ponechat.</string>
     <string name="ft_cov_name_label">Název</string>
     <string name="ft_cov_pick_title">Výběr importované plochy</string>
     <string name="ft_cov_pick_hint">Klepněte dovnitř polygonu importované vrstvy.</string>
@@ -67,7 +68,7 @@
     <string name="ft_cov_sum_lines">Hotové linie: %1$d z %2$d</string>
     <string name="ft_cov_sum_time">Čas: %1$s</string>
     <string name="ft_cov_sum_finds">Nálezy: %1$d</string>
-    <string name="ft_cov_sum_peak">Nejvyšší dávkový příkon: %1$s&#160;µSv/h</string>
+    <string name="ft_cov_sum_peak">Nejvyšší dávkový příkon: %1$s&#160;μSv/h</string>
     <string name="ft_cov_sum_done">Hotovo</string>
     <string name="ft_cov_sum_continue">Pokračovat v prohledávání</string>
     <string name="ft_cov_pace_fast">Rychlé tempo: pokrytý pruh je užší. Pro plné pokrytí zpomalte.</string>

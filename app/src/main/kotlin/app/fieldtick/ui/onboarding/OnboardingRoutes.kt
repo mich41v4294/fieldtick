@@ -31,8 +31,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -43,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +81,8 @@ import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.device.showGateMessage
 import app.fieldtick.ui.settings.TtsLinks
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtTonalButton
 
 private enum class Step { WELCOME, SAFETY, SETUP, READY }
 
@@ -213,7 +214,7 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
                 modifier = Modifier.size(112.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(56.dp))
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(56.dp))
                 }
             }
             Spacer(Modifier.size(32.dp))
@@ -225,14 +226,14 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
             Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_setup_ready_finish)) }
             Spacer(Modifier.size(12.dp))
             FilledTonalButton(onClick = onTrySimulator, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Science, null, Modifier.size(18.dp))
+                Icon(Icons.Rounded.Science, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.ft_setup_ready_simulator))
             }
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.ft_setup_ready_sim_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             Spacer(Modifier.size(8.dp))
-            TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.ft_setup_back)) }
+            FtTonalButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.ft_setup_back)) }
         }
     }
 }
@@ -323,7 +324,7 @@ internal class SetupFixer(
                 onDismissRequest = { showWatchHelp = false },
                 title = { Text(stringResource(R.string.ft_setup_watch_fs_title)) },
                 text = { Text(stringResource(R.string.ft_setup_watch_fs_body)) },
-                confirmButton = { TextButton(onClick = { showWatchHelp = false }) { Text(stringResource(R.string.ft_setup_ok)) } },
+                confirmButton = { FtDialogConfirmButton(onClick = { showWatchHelp = false }) { Text(stringResource(R.string.ft_setup_ok)) } },
             )
         }
     }

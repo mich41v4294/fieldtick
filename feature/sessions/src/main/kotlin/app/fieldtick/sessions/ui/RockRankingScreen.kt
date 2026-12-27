@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Close
@@ -40,7 +43,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
@@ -84,6 +86,7 @@ import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [RockRankingScreen]. */
 @Stable
@@ -168,8 +171,19 @@ private fun RockRankingScaffold(
     val scaleSet = if (state.order == RockOrder.SCORE || state.order == RockOrder.NEWEST) rocks.filter { it.backgroundKnown }.ifEmpty { rocks } else rocks
     val best = scaleSet.maxOfOrNull { barValue(it, state.order) } ?: 0.0
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // "Measure rock" stays on screen once there are rocks (the empty states carry their own start button).
+    val showMeasureFab = !(catalogueView && selection != null) && (if (catalogueView) state.catalogue.items.isNotEmpty() else state.rocks.isNotEmpty())
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        floatingActionButton = {
+            if (showMeasureFab) {
+                androidx.compose.material3.ExtendedFloatingActionButton(
+                    onClick = actions::onStartRockMeasurement,
+                    icon = { Icon(Icons.Rounded.Add, null) },
+                    text = { Text(stringResource(R.string.st_rocks_measure), maxLines = 1) },
+                )
+            }
+        },
         topBar = {
             Column {
                 if (catalogueView && selection != null) {
@@ -213,6 +227,7 @@ private fun RockRankingScaffold(
                 onControls = actions::onCatalogueControls,
                 onOpenFind = actions::onOpenFind,
                 onStartRockMeasurement = actions::onStartRockMeasurement,
+                bottomExtra = if (showMeasureFab) 72.dp else 0.dp,
                 onPrintAll = onSheet,
             )
             return@Scaffold
@@ -220,7 +235,7 @@ private fun RockRankingScaffold(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(340.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + if (showMeasureFab) 96.dp else 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -235,7 +250,7 @@ private fun RockRankingScaffold(
                         Icons.Rounded.Verified,
                         stringResource(R.string.st_rocks_no_standard_title),
                         stringResource(R.string.st_rocks_hidden_non_standard, hidden),
-                        action = { TextButton(onClick = { actions.onOnlyStandardChange(false) }) { Text(stringResource(R.string.st_rocks_show_all)) } },
+                        action = { FtTonalButton(onClick = { actions.onOnlyStandardChange(false) }) { Text(stringResource(R.string.st_rocks_show_all)) } },
                     )
                 }
                 rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -246,7 +261,7 @@ private fun RockRankingScaffold(
                         action = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(onClick = actions::onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) }
-                                TextButton(onClick = actions::onOpenRockHelp) { Text(stringResource(R.string.st_rocks_how_to)) }
+                                FtTonalButton(onClick = actions::onOpenRockHelp) { Text(stringResource(R.string.st_rocks_how_to)) }
                             }
                         },
                     )
@@ -304,7 +319,8 @@ internal fun RocksViewToggle(view: RocksView, onChange: (RocksView) -> Unit, mod
 
 @Composable
 private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+    val chipState = rememberLazyListState()
+    LazyRow(state = chipState, modifier = Modifier.ftHorizontalEdgeFade(chipState), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(RockOrder.entries) { o ->
             FilterChip(
                 selected = state.order == o,
@@ -399,15 +415,13 @@ private fun RockRow(
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         rock.findName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.st_rock_unnamed, SessionFormat.shortDay(rock.wallMs, locale, zone)),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    Spacer(Modifier.size(6.dp))
                     RockStateChip(rock)
                 }
                 Text(
@@ -415,15 +429,13 @@ private fun RockRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(verticalAlignment = Alignment.Bottom) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.Bottom) {
                     Text(
                         SessionFormat.withSigma(metricValue, metricSigma, locale, doseUnit),
                         style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.tertiary,
                     )
-                    Spacer(Modifier.size(4.dp))
-                    Text(doseUnit.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp))
-                    Spacer(Modifier.size(10.dp))
+                    Text(doseUnit.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp, end = 6.dp), softWrap = false)
                     Text(SessionFormat.ratio(rock.ratio, locale), style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.padding(bottom = 1.dp))
                 }
                 ScoreBar(fraction, if (order == RockOrder.SCORE || order == RockOrder.NEWEST) rock.netMicroSvHSigma else 0.0, best)
@@ -437,7 +449,7 @@ private fun RockRow(
                     ).filterNotNull().joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

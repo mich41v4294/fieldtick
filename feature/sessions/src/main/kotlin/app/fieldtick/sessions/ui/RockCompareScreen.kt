@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Balance
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
@@ -105,10 +106,17 @@ fun RockCompareScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.st_cmpr_title), modifier = Modifier.semantics { heading() }) },
+                title = { Text(stringResource(R.string.st_cmpr_title), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.st_cmpr_close)) } },
                 actions = {
-                    androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                    // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
+                        androidx.compose.material3.FilledTonalIconButton(onClick = { onSheet(items) }) {
+                            Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
+                        }
+                    } else {
+                        androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                    }
                 },
             )
         },
@@ -133,7 +141,7 @@ fun RockCompareScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     CompareRow(n, null, colW, gap) { i -> HeaderCell(items[i], i, locale, actions, colW) }
-                    CompareRow(n, stringResource(R.string.st_cmpr_row_score), colW, gap) { i -> ValueCell(items[i], display, locale) }
+                    CompareRow(n, stringResource(R.string.st_cmpr_row_score), colW, gap, info = true) { i -> ValueCell(items[i], display, locale) }
                     CompareRow(n, null, colW, gap) { i -> StandingCell(cmp.entries[i], display, locale, cmp.sigmas) }
                     CompareRow(n, stringResource(R.string.st_cmpr_row_ratio), colW, gap) { i ->
                         Text(SessionFormat.ratio(items[i].rock.ratio, locale), style = MaterialTheme.typography.titleMedium.tabular())
@@ -189,12 +197,21 @@ fun RockCompareScreen(
 
 private const val DASH = "–"
 
+/** "Rock score · net at contact" is jargon: the info icon explains it in a sentence or two. */
+@Composable
+internal fun NetAtContactInfo() {
+    app.fieldtick.designsystem.FtInfoButton(stringResource(R.string.st_info_contact_title), stringResource(R.string.st_info_contact_body))
+}
+
 /** One row of the table: an optional caption over the cells of every rock. */
 @Composable
-private fun CompareRow(n: Int, caption: String?, colW: Dp, gap: Dp, cell: @Composable (Int) -> Unit) {
+private fun CompareRow(n: Int, caption: String?, colW: Dp, gap: Dp, info: Boolean = false, cell: @Composable (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (caption != null) {
-            Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+                if (info) NetAtContactInfo()
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (i in 0 until n) Box(Modifier.width(colW)) { cell(i) }
@@ -420,7 +437,10 @@ private fun NetPlot(items: List<CatalogueItem>, cmp: Catalogue.Comparison, displ
     val summary = known.joinToString("; ") { MineralCards.netText(items[it].rock.netMicroSvH, items[it].rock.netMicroSvHSigma, locale, unit) }
     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.st_cmpr_row_score), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.st_cmpr_row_score), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                NetAtContactInfo()
+            }
             val res = androidx.compose.ui.platform.LocalContext.current.resources
             val zone = LocalDisplayZone.current
             Column(Modifier.semantics { contentDescription = summary }) {

@@ -91,8 +91,13 @@ class CaptureStash(
         val now = nowMs()
         val expired = all().filter { it.expiresAtMs <= now }
         expired.forEach { delete(it.id) }
-        // Orphans (a zip without metadata, e.g. after a crash) are removed too.
-        dir.listFiles()?.filter { it.extension == "zip" && !File(dir, it.nameWithoutExtension + ".json").exists() }?.forEach { it.delete() }
+        // Orphans (a zip without metadata, e.g. after a crash) are removed too — but not one written right now: save()
+        // streams the zip before it writes the metadata, and a list from another thread (reminder worker, the request
+        // screen) would otherwise delete a capture while it is being saved. File times are wall-clock, hence the real clock.
+        val wallNow = System.currentTimeMillis()
+        dir.listFiles()?.filter {
+            it.extension == "zip" && !File(dir, it.nameWithoutExtension + ".json").exists() && wallNow - it.lastModified() > ORPHAN_GRACE_MS
+        }?.forEach { it.delete() }
         return expired.size
     }
 
@@ -127,5 +132,10 @@ class CaptureStash(
                 facts = (o["facts"] as? kotlinx.serialization.json.JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
             )
         }.getOrNull()
+    }
+
+    private companion object {
+        /** A zip without metadata younger than this may still be being saved. */
+        const val ORPHAN_GRACE_MS = 10 * 60_000L
     }
 }

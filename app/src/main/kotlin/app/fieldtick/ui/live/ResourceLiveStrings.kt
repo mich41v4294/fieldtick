@@ -10,6 +10,30 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import java.util.Locale
 
+/** Whether a dose-related alarm's cause is gone, given the current reading. Other kinds never count as cleared here. */
+internal object AlarmDetails {
+    fun hasCleared(
+        kind: AlarmKind,
+        level: AlarmLevel,
+        doseRateMicroSvH: Double?,
+        ratio: Double?,
+        sigma: Double?,
+        a: app.fieldtick.model.AlarmConfig,
+    ): Boolean = when (kind) {
+        AlarmKind.DOSE_RATE -> doseRateMicroSvH?.takeIf { it.isFinite() }?.let {
+            it < when (level) {
+                AlarmLevel.DANGER -> a.doseRateDanger
+                AlarmLevel.WARNING -> a.doseRateWarning
+                else -> a.doseRateNotice
+            }
+        } ?: false
+        AlarmKind.RELATIVE -> ratio?.takeIf { it.isFinite() }
+            ?.let { it < if (level >= AlarmLevel.WARNING) a.relativeHot else a.relativeInteresting } ?: false
+        AlarmKind.HOTSPOT -> sigma?.takeIf { it.isFinite() }?.let { it < a.hotspotSigma } ?: false
+        else -> false
+    } && doseRateMicroSvH?.isFinite() == true
+}
+
 /** [LiveStrings] from app resources (follows the current locale of [context]). */
 class ResourceLiveStrings(private val context: Context) : LiveStrings {
     private val res get() = context.resources
@@ -40,6 +64,11 @@ class ResourceLiveStrings(private val context: Context) : LiveStrings {
         val r = state.reading
         val unit = settings.display.doseRateUnit
         val a = settings.alarm
+        // A latched alarm whose cause has gone says so instead of quoting numbers below its own threshold
+        // ("now -0.4σ"): the banner stays until acknowledged, but never contradicts the reading.
+        if (r != null && AlarmDetails.hasCleared(item.kind, item.level, r.smoothedDoseRateMicroSvH, r.smoothedRatio ?: r.ratio, r.sigma, a)) {
+            return res.getString(R.string.ft_alarm_detail_cleared, LiveFormat.doseRateText(r.smoothedDoseRateMicroSvH, unit, locale))
+        }
         return when (item.kind) {
             AlarmKind.CONNECTION -> state.link.dataAgeMs?.let { res.getString(R.string.ft_alarm_detail_no_data, (it / 1000).toInt()) }
             AlarmKind.DOSE_RATE -> r?.let {

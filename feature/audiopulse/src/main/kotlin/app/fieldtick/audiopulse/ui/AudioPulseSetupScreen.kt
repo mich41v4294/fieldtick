@@ -16,16 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cable
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Headset
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Cable
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,7 +38,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +70,7 @@ import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
+import app.fieldtick.settings.components.NoticeTextButton
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
@@ -82,6 +82,7 @@ import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Setup of the audio input: pick the input, say what is connected, watch the waveform against the
@@ -101,18 +102,14 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
             NoticeCard(
                 NoticeKind.WARNING, stringResource(R.string.ap_perm_title),
                 body = stringResource(if (state.permission == MicPermission.DENIED) R.string.ap_perm_denied_body else R.string.ap_perm_body),
-                icon = Icons.Filled.Mic,
+                icon = Icons.Rounded.Mic,
                 actions = { Button(onClick = actions::requestPermission) { Text(stringResource(R.string.ap_perm_allow)) } },
             )
         }
         feedbackNotice(state)?.let { (kind, title, body) ->
             block("feedback") {
                 NoticeCard(kind, stringResource(title), body = stringResource(body), actions = {
-                    TextButton(
-                        onClick = actions::openTickSettings,
-                        // Default primary text is unreadable on the tonal notice container in dark mode.
-                        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-                    ) { Text(stringResource(R.string.ap_tick_settings)) }
+                    NoticeTextButton(onClick = actions::openTickSettings) { Text(stringResource(R.string.ap_tick_settings)) }
                 })
             }
         }
@@ -131,7 +128,7 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
                     leading = { RowIcon(kindIcon(input.kind)) },
                     trailing = {
                         Icon(
-                            if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, contentDescription = null,
+                            if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null,
                             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -169,7 +166,7 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
                 ValueRow(
                     s, stringResource(R.string.ap_threshold_fixed), stringResource(R.string.ap_threshold_fixed_value, fmt1(dbfs(fixed))),
                     onClick = actions::useAdaptiveThreshold, summary = stringResource(R.string.ap_threshold_adaptive),
-                    leading = { RowIcon(Icons.Filled.Tune) },
+                    leading = { RowIcon(Icons.Rounded.Tune) },
                 )
             } else row { s ->
                 val sigmaFormat = stringResource(R.string.ap_threshold_sigma)
@@ -230,12 +227,12 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
     }
 
     if (editFactor) NumberInputDialog(
-        title = stringResource(R.string.ap_tube_custom), initial = fmt0(state.customCpmPerMicroSvH), unit = "CPM / µSv/h",
+        title = stringResource(R.string.ap_tube_custom), initial = fmt0(state.customCpmPerMicroSvH), unit = "CPM / μSv/h",
         parse = { it.replace(',', '.').toDoubleOrNull() }, validate = { if (it in 1.0..100_000.0) null else "1–100000" },
         onConfirm = actions::setCustomFactor, onDismiss = { editFactor = false },
     )
     if (editSensitivity) NumberInputDialog(
-        title = stringResource(R.string.ap_sensitivity), initial = state.scintillatorSensitivity?.let { fmt1(it) } ?: "", unit = "cps / µSv/h",
+        title = stringResource(R.string.ap_sensitivity), initial = state.scintillatorSensitivity?.let { fmt1(it) } ?: "", unit = "cps / μSv/h",
         parse = { it.replace(',', '.').toDoubleOrNull() }, validate = { if (it > 0 && it <= 1_000_000) null else "> 0" },
         onConfirm = actions::setScintillatorSensitivity, onDismiss = { editSensitivity = false },
         supporting = stringResource(R.string.ap_sensitivity_summary),
@@ -259,7 +256,7 @@ private fun feedbackNotice(state: AudioPulseSetupUiState): Triple<NoticeKind, In
 
 @Composable
 private fun SelectedMark(selected: Boolean) = Icon(
-    if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, contentDescription = null,
+    if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null,
     tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
@@ -293,13 +290,13 @@ private fun LiveCard(state: AudioPulseSetupUiState, actions: AudioPulseSetupActi
                 }
                 if (state.monitoring) {
                     FilledTonalButton(onClick = actions::stopMonitoring, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
-                        Icon(Icons.Filled.Stop, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ap_live_stop))
+                        Icon(Icons.Rounded.Stop, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ap_live_stop))
                     }
                 } else {
                     Button(
                         onClick = actions::startMonitoring, enabled = state.permission == MicPermission.GRANTED && state.selectedInputId != null,
                         modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
-                    ) { Icon(Icons.Filled.GraphicEq, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ap_live_start)) }
+                    ) { Icon(Icons.Rounded.GraphicEq, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ap_live_start)) }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -425,7 +422,7 @@ private fun CalibrateRow(shapes: androidx.compose.material3.ListItemShapes, stat
     val progress = state.calibrationProgress
     ContentRow(
         shapes,
-        leading = { RowIcon(Icons.Filled.Tune) },
+        leading = { RowIcon(Icons.Rounded.Tune) },
         supporting = {
             Column {
                 if (progress == null) Text(stringResource(R.string.ap_calibrate_summary))
@@ -436,7 +433,7 @@ private fun CalibrateRow(shapes: androidx.compose.material3.ListItemShapes, stat
                 }
                 Spacer(Modifier.height(8.dp))
                 if (progress == null) OutlinedButton(onClick = actions::calibrateThreshold, enabled = state.monitoring) { Text(stringResource(R.string.ap_calibrate)) }
-                else TextButton(onClick = actions::cancelCalibration) { Text(stringResource(R.string.ap_cancel)) }
+                else FtTonalButton(onClick = actions::cancelCalibration) { Text(stringResource(R.string.ap_cancel)) }
             }
         },
     ) { Text(stringResource(R.string.ap_calibrate)) }
@@ -487,13 +484,13 @@ private fun PhaCard(pha: PhaUi, activePeak: Int, onActivePeak: (Int) -> Unit, ac
             }
             pha.calibration?.let { c ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.ap_pha_result, fmt1(c[0]), fmt3(c.getOrElse(1) { 0.0 })), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             FlowRow(Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = actions::resetSpectrum) { Text(stringResource(R.string.ap_pha_reset)) }
+                FtTonalButton(onClick = actions::resetSpectrum) { Text(stringResource(R.string.ap_pha_reset)) }
             }
         }
     }
@@ -511,7 +508,7 @@ private fun PeakRow(index: Int, p: PhaPeakUi, active: Boolean, onSelect: () -> U
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onEditEnergy) { Text("${fmt1(p.energyKeV)} keV") }
+        FtTonalButton(onClick = onEditEnergy) { Text("${fmt1(p.energyKeV)} keV") }
     }
 }
 
@@ -557,10 +554,10 @@ private fun kindLabel(k: InputOptionKind) = when (k) {
 }
 
 private fun kindIcon(k: InputOptionKind): ImageVector = when (k) {
-    InputOptionKind.BUILT_IN_MIC -> Icons.Filled.Mic
-    InputOptionKind.USB_ADAPTER, InputOptionKind.USB_AUDIO_INTERFACE -> Icons.Filled.Usb
-    InputOptionKind.WIRED_HEADSET -> Icons.Filled.Headset
-    InputOptionKind.LINE -> Icons.Filled.Cable
+    InputOptionKind.BUILT_IN_MIC -> Icons.Rounded.Mic
+    InputOptionKind.USB_ADAPTER, InputOptionKind.USB_AUDIO_INTERFACE -> Icons.Rounded.Usb
+    InputOptionKind.WIRED_HEADSET -> Icons.Rounded.Headset
+    InputOptionKind.LINE -> Icons.Rounded.Cable
 }
 
 private fun modeLabel(m: InputMode) = when (m) {

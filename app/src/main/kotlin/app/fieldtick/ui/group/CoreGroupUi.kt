@@ -292,7 +292,7 @@ class CoreGroupUiRepository(
         val others = s.runningOutings.filter { it.id != primary?.id && it.state == OutingState.ACTIVE }
             .map { outingUi(it, i.members).copy(name = labels[it.id] ?: it.name) }
         return GroupDetailUi(
-            id = g.id.hex, name = g.name, members = active.sortedBy { !it.isMe }, iAmOrganizer = g.organizer == g.me,
+            id = g.id.hex, name = g.name, members = active.sortedBy { !it.isMe }, iAmOrganizer = i.members.any { it.id == g.me && it.role == Role.ORGANIZER && it.state == MemberState.ACTIVE },
             outing = outing, sharing = sharing == SharingState.ON,
             sync = SyncUi(reachable(i.sync, i.members, g.me, g.id), otherMembers, i.sync.queued, i.sync.lastSyncMs),
             rekeyNeeded = rekey, formerMembers = former, maxMembers = maxMembers,
@@ -357,7 +357,8 @@ class CoreGroupUiRepository(
     // ---- actions -----------------------------------------------------------------------------------------------
 
     private suspend fun guarded(block: suspend () -> GroupActionResult): GroupActionResult =
-        try { block() } catch (e: CancellationException) { throw e } catch (_: IllegalStateException) { GroupActionResult.NotAllowed } catch (_: Exception) { GroupActionResult.Failed }
+        try { block() } catch (e: CancellationException) { throw e } catch (_: app.fieldtick.group.LastOrganizerException) { GroupActionResult.LastOrganizer }
+        catch (_: IllegalStateException) { GroupActionResult.NotAllowed } catch (_: Exception) { GroupActionResult.Failed }
 
     private fun gid(s: String) = GroupId(s)
 
@@ -401,6 +402,14 @@ class CoreGroupUiRepository(
         return object : InviteHandle {
             override val state: StateFlow<InviteUiState> = out
             override fun approve() { current.value?.approve() }
+            override fun approve(history: app.fieldtick.groupui.model.HistoryChoice) {
+                current.value?.approve(when (history) {
+                    app.fieldtick.groupui.model.HistoryChoice.None -> app.fieldtick.group.HistoryShare.None
+                    app.fieldtick.groupui.model.HistoryChoice.All -> app.fieldtick.group.HistoryShare.All
+                    is app.fieldtick.groupui.model.HistoryChoice.Days -> app.fieldtick.group.HistoryShare.Days(history.days)
+                    is app.fieldtick.groupui.model.HistoryChoice.Outings -> app.fieldtick.group.HistoryShare.Outings(history.count)
+                })
+            }
             override fun decline() { current.value?.decline() }
             override fun close() { closed = true; job.cancel(); current.value?.close() }
         }
@@ -510,6 +519,8 @@ class CoreGroupUiRepository(
                     else -> JoinFailure.UNKNOWN
                 }
                 CoreJoinFailure.PROTOCOL -> JoinFailure.UNKNOWN
+                // the other phone runs another group protocol (group-decisions): "update both" instead of "unknown error"
+                CoreJoinFailure.VERSION -> JoinFailure.VERSION
             },
         )
     }
@@ -532,6 +543,11 @@ class CoreGroupUiRepository(
     override suspend fun dissolveGroup(groupId: String) = guarded { core.dissolve(gid(groupId)); onGroupGone(); GroupActionResult.Done() }
     override suspend fun manualConnect(host: String, port: Int) = if (dial(host, port)) GroupActionResult.Done() else GroupActionResult.Failed
     override suspend fun confirmMember(groupId: String, memberId: String) = guarded { core.confirmMember(gid(groupId), MemberId(memberId)); GroupActionResult.Done() }
+    // several organizers (GROUP_MODE.md 16): the last organizer is told to hand over first instead of a generic "not allowed"
+    override suspend fun promote(groupId: String, memberId: String) = guarded { core.promote(gid(groupId), MemberId(memberId)); GroupActionResult.Done() }
+    override suspend fun demote(groupId: String, memberId: String) = guarded { core.demote(gid(groupId), MemberId(memberId)); GroupActionResult.Done() }
+    override suspend fun handOver(groupId: String, memberId: String) = guarded { core.handOver(gid(groupId), MemberId(memberId)); GroupActionResult.Done() }
+    override suspend fun endOutingForEveryone(outingId: String) = guarded { core.endOutingForEveryone(OutingId(outingId)); GroupActionResult.Done() }
     override suspend fun keepFind(findId: String) = guarded { core.keepFind(GroupFindId(findId)); GroupActionResult.Done() }
 }
 

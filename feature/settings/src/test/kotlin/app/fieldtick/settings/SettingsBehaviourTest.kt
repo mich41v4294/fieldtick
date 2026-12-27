@@ -89,6 +89,16 @@ class SettingsBehaviourTest {
         assertThat(value.text).isEqualTo("1")
     }
 
+    @Test fun numberInputRefusesNanAndInfinityThatSlipPastRangeChecks() {
+        val parse: (String) -> Double? = { it.trim().replace(',', '.').toDoubleOrNull() }
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "1e999", "-1e999")) {
+            assertThat(parse(bad)).isNotNull() // the raw parser accepts them, and NaN passes `v < lo || v > hi`
+            assertThat(app.fieldtick.settings.components.parsedNumber(bad, parse)).isNull()
+        }
+        assertThat(app.fieldtick.settings.components.parsedNumber("2,5", parse)).isEqualTo(2.5)
+        assertThat(app.fieldtick.settings.components.parsedNumber("abc", parse)).isNull()
+    }
+
     @Test fun rootNavigates() {
         val r = Recorder()
         rule.setContent { SettingsPreviewTheme { SettingsScreen(Samples.settings, r) } }

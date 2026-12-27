@@ -3,24 +3,24 @@
 package app.fieldtick.settings.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.DisplaySettings
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Watch
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.DisplaySettings
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -28,6 +28,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -65,16 +72,33 @@ fun SettingsScreen(
     showBack: Boolean = false,
     onOpenRecords: (() -> Unit)? = null,
     onOpenDoseLog: (() -> Unit)? = null,
+    /** What the search field looks through (see `SettingsSearch.buildEntries`); empty = no search field. */
+    searchEntries: List<app.fieldtick.model.SearchEntry> = emptyList(),
 ) {
     val s = state.settings
     val locale = currentLocale()
     val unit = s.display.doseRateUnit
+    var query by rememberSaveable { mutableStateOf("") }
+    val openable = remember(searchEntries, onOpenDoseLog) { SettingsSearchTargets.openable(searchEntries, onOpenDoseLog != null) }
+    val hits = remember(openable, query) { app.fieldtick.model.SettingsSearch.search(openable, query) }
     ProvideGloveMode(s.display.gloveMode) {
         SettingsScaffold(
             title = stringResource(R.string.settings_title),
             onBack = if (showBack) actions::onBack else null,
             modifier = modifier,
+            searchFocus = false,
         ) {
+            if (searchEntries.isNotEmpty()) {
+                item(key = "search") {
+                    SettingsSearchField(query, { query = it }, Modifier.padding(top = 4.dp))
+                }
+                if (query.isNotBlank()) {
+                    searchResults(query, hits) { e ->
+                        SettingsSearchTargets.open(e, actions::onNavigate, onOpenDoseLog)
+                    }
+                    return@SettingsScaffold
+                }
+            }
             // A staged restore needs a decision first; while one waits, the "back up" reminder would only compete with it.
             val restorePending = state.pendingRestore != app.fieldtick.settings.PendingRestoreUi.NONE
             if (restorePending) {
@@ -98,7 +122,7 @@ fun SettingsScreen(
                         .joinToString(" · ") { v -> Fmt.significant(unit.fromMicroSvH(v), locale) } + " " + unit.label
                     val invalid = AlarmValidation.blockingIssues(a).isNotEmpty()
                     TopRow(
-                        it, SettingsDestination.ALARMS, actions, Icons.Outlined.NotificationsActive, MaterialShapes.Cookie9Sided,
+                        it, SettingsDestination.ALARMS, actions, Icons.Rounded.NotificationsActive, MaterialShapes.Square,
                         stringResource(R.string.alarms_title),
                         if (invalid) stringResource(R.string.alarms_invalid_title)
                         else ladder + " · " + Fmt.sigma(a.hotspotSigma, locale),
@@ -111,11 +135,11 @@ fun SettingsScreen(
                         append(soundModeName(au.soundMode))
                         if (au.announceEnabled) append(" · ").append(stringResource(R.string.settings_sound_speech_every, intervalLabel(au.announceIntervalS)))
                     }
-                    TopRow(it, SettingsDestination.SOUND, actions, Icons.Outlined.GraphicEq, MaterialShapes.Clover4Leaf, stringResource(R.string.sound_title), summary, tone = 1)
+                    TopRow(it, SettingsDestination.SOUND, actions, Icons.Rounded.GraphicEq, MaterialShapes.Square, stringResource(R.string.sound_title), summary, tone = 1)
                 }
                 row {
                     TopRow(
-                        it, SettingsDestination.WATCH, actions, Icons.Outlined.Watch, MaterialShapes.Cookie6Sided,
+                        it, SettingsDestination.WATCH, actions, Icons.Rounded.Watch, MaterialShapes.Square,
                         stringResource(R.string.watch_title), watchStatusTitle(state.watch.status), tone = 2,
                     )
                 }
@@ -128,7 +152,7 @@ fun SettingsScreen(
                         if (d.sunlightMode) add(stringResource(R.string.display_sunlight))
                         if (d.gloveMode) add(stringResource(R.string.display_glove))
                     }
-                    TopRow(it, SettingsDestination.DISPLAY, actions, Icons.Outlined.DisplaySettings, MaterialShapes.Square, stringResource(R.string.display_title), parts.joinToString(" · "), tone = 0)
+                    TopRow(it, SettingsDestination.DISPLAY, actions, Icons.Rounded.DisplaySettings, MaterialShapes.Square, stringResource(R.string.display_title), parts.joinToString(" · "), tone = 0)
                 }
                 row {
                     val m = s.map
@@ -140,7 +164,7 @@ fun SettingsScreen(
                         },
                     )
                     TopRow(
-                        it, SettingsDestination.MAP, actions, Icons.Outlined.Map, MaterialShapes.Pentagon,
+                        it, SettingsDestination.MAP, actions, Icons.Rounded.Map, MaterialShapes.Square,
                         stringResource(R.string.map_title), style + " · " + stringResource(R.string.settings_map_cells, Fmt.distance(m.heatCellMeters, locale)), tone = 1,
                     )
                 }
@@ -153,7 +177,7 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_records_title),
                         summary = stringResource(R.string.settings_records_summary),
                         onClick = onOpenRecords,
-                        leading = { ShapeIcon(Icons.Outlined.History, MaterialShapes.Cookie7Sided.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
+                        leading = { ShapeIcon(Icons.Rounded.History, MaterialShapes.Square.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
                     )
                 }
                 if (onOpenDoseLog != null) row {
@@ -163,7 +187,7 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_dose_log_title),
                         summary = stringResource(R.string.settings_dose_log_summary),
                         onClick = onOpenDoseLog,
-                        leading = { ShapeIcon(Icons.Outlined.BarChart, MaterialShapes.Cookie6Sided.toShape(), cs.tertiaryContainer, cs.onTertiaryContainer) },
+                        leading = { ShapeIcon(Icons.Rounded.BarChart, MaterialShapes.Square.toShape(), cs.tertiaryContainer, cs.onTertiaryContainer) },
                     )
                 }
                 row {
@@ -171,13 +195,13 @@ fun SettingsScreen(
                     val summary = stringResource(
                         if (p.onlinePlaceSearch) R.string.privacy_summary_online else R.string.privacy_summary_offline,
                     )
-                    TopRow(it, SettingsDestination.PRIVACY, actions, Icons.Outlined.PrivacyTip, MaterialShapes.Flower, stringResource(R.string.privacy_title), summary, tone = 1)
+                    TopRow(it, SettingsDestination.PRIVACY, actions, Icons.Rounded.PrivacyTip, MaterialShapes.Square, stringResource(R.string.privacy_title), summary, tone = 1)
                 }
                 row {
                     val sh = s.sharing
                     val summary = (if (sh.privateByDefault) stringResource(R.string.settings_sharing_private) else stringResource(R.string.settings_sharing_shared)) +
                         " · " + (if (sh.blurMeters == 0) stringResource(R.string.settings_sharing_exact) else stringResource(R.string.settings_sharing_blur, Fmt.distance(sh.blurMeters, locale)))
-                    TopRow(it, SettingsDestination.SHARING, actions, Icons.Outlined.Shield, MaterialShapes.Arch, stringResource(R.string.sharing_title), summary, tone = 2)
+                    TopRow(it, SettingsDestination.SHARING, actions, Icons.Rounded.Shield, MaterialShapes.Square, stringResource(R.string.sharing_title), summary, tone = 2)
                 }
                 row {
                     val b = state.backup
@@ -185,7 +209,7 @@ fun SettingsScreen(
                         FolderIssue.ACCESS_LOST, FolderIssue.FAILED -> stringResource(R.string.settings_backup_failed)
                         else -> backupRowSummary(b)
                     }
-                    TopRow(it, SettingsDestination.BACKUP, actions, Icons.Outlined.Backup, MaterialShapes.Cookie4Sided, stringResource(R.string.backup_title), summary, tone = 0)
+                    TopRow(it, SettingsDestination.BACKUP, actions, Icons.Rounded.Backup, MaterialShapes.Square, stringResource(R.string.backup_title), summary, tone = 0)
                 }
             }
             group("system", header = { stringResource(R.string.settings_group_system) }) {
@@ -195,11 +219,11 @@ fun SettingsScreen(
                         append(det.model).append(" · ").append(linkStateLabel(det.link))
                         det.batteryPct?.let { p -> append(" · ").append(Fmt.percent(p)) }
                     }
-                    TopRow(it, SettingsDestination.DEVICE, actions, Icons.Outlined.Sensors, MaterialShapes.Sunny, stringResource(R.string.device_title), summary, tone = 1)
+                    TopRow(it, SettingsDestination.DEVICE, actions, Icons.Rounded.Sensors, MaterialShapes.Square, stringResource(R.string.device_title), summary, tone = 1)
                 }
                 row {
                     TopRow(
-                        it, SettingsDestination.INTEGRATIONS, actions, Icons.Outlined.Hub, MaterialShapes.Cookie12Sided,
+                        it, SettingsDestination.INTEGRATIONS, actions, Icons.Rounded.Hub, MaterialShapes.Square,
                         stringResource(R.string.integrations_title),
                         state.integrationsSummary ?: stringResource(R.string.integrations_summary_off),
                         tone = 2,
@@ -207,26 +231,26 @@ fun SettingsScreen(
                 }
                 row {
                     TopRow(
-                        it, SettingsDestination.GROUP, actions, Icons.Outlined.Groups, MaterialShapes.Cookie9Sided,
+                        it, SettingsDestination.GROUP, actions, Icons.Rounded.Groups, MaterialShapes.Square,
                         stringResource(R.string.settings_group_title), stringResource(R.string.settings_group_summary), tone = 0,
                     )
                 }
                 row {
                     TopRow(
-                        it, SettingsDestination.PRINTERS, actions, Icons.Outlined.Print, MaterialShapes.Cookie6Sided,
+                        it, SettingsDestination.PRINTERS, actions, Icons.Rounded.Print, MaterialShapes.Square,
                         stringResource(R.string.settings_printers_title), stringResource(R.string.settings_printers_summary), tone = 1,
                     )
                 }
                 row {
                     TopRow(
-                        it, SettingsDestination.NOTIFICATIONS, actions, Icons.Outlined.Notifications, MaterialShapes.Pentagon,
+                        it, SettingsDestination.NOTIFICATIONS, actions, Icons.Rounded.Notifications, MaterialShapes.Square,
                         stringResource(R.string.settings_notifications_title), stringResource(R.string.settings_notifications_summary), tone = 0,
                     )
                 }
                 row {
                     val pending = state.setupIssues
                     TopRow(
-                        it, SettingsDestination.PERMISSIONS, actions, Icons.Outlined.Checklist, MaterialShapes.Flower,
+                        it, SettingsDestination.PERMISSIONS, actions, Icons.Rounded.Checklist, MaterialShapes.Square,
                         stringResource(R.string.setup_title),
                         if (pending == 0) stringResource(R.string.settings_setup_ok)
                         else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_setup_pending, pending, pending),
@@ -235,11 +259,11 @@ fun SettingsScreen(
                     )
                 }
                 row {
-                    TopRow(it, SettingsDestination.DIAGNOSTICS, actions, Icons.Outlined.MonitorHeart, MaterialShapes.Gem, stringResource(R.string.diag_title), stringResource(R.string.settings_diag_summary), tone = 0)
+                    TopRow(it, SettingsDestination.DIAGNOSTICS, actions, Icons.Rounded.MonitorHeart, MaterialShapes.Square, stringResource(R.string.diag_title), stringResource(R.string.settings_diag_summary), tone = 0)
                 }
                 row {
                     TopRow(
-                        it, SettingsDestination.ABOUT, actions, Icons.Outlined.Info, MaterialShapes.Circle,
+                        it, SettingsDestination.ABOUT, actions, Icons.Rounded.Info, MaterialShapes.Square,
                         stringResource(R.string.about_title),
                         if (state.appVersion.isBlank()) stringResource(R.string.settings_about_summary)
                         else stringResource(R.string.settings_about_version, state.appVersion),
@@ -320,10 +344,12 @@ fun SettingsSection(
     onOpenRecords: (() -> Unit)? = null,
     /** ROOT only: opens the personal dose log (see [SettingsScreen]). */
     onOpenDoseLog: (() -> Unit)? = null,
+    /** ROOT only: the entries of the settings search (see [SettingsScreen]). */
+    searchEntries: List<app.fieldtick.model.SearchEntry> = emptyList(),
 ) {
     ProvideGloveMode(state.settings.display.gloveMode) {
         when (destination) {
-            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenRecords = onOpenRecords, onOpenDoseLog = onOpenDoseLog)
+            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenRecords = onOpenRecords, onOpenDoseLog = onOpenDoseLog, searchEntries = searchEntries)
             SettingsDestination.ALARMS -> AlarmsSettingsScreen(state, actions, modifier)
             SettingsDestination.SOUND -> SoundSettingsScreen(state, actions, modifier)
             SettingsDestination.DISPLAY -> DisplaySettingsScreen(state, actions, modifier)

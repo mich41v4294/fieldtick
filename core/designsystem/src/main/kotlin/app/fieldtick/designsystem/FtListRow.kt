@@ -27,7 +27,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,8 +63,27 @@ fun FtRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
 }
 
+/**
+ * Line count of a row's supporting text. Rows with a title and two or more supporting lines (three-line items) put their
+ * leading icon and trailing control at the top, as Material 3 list guidance says; one- and two-line rows stay centred.
+ */
+@Stable
+class FtRowLines {
+    var lines by mutableIntStateOf(1)
+    val alignment: Alignment.Vertical get() = if (lines >= 2) Alignment.Top else Alignment.CenterVertically
+}
+
 @Composable
-private fun SupportingOrNull(text: String?): (@Composable () -> Unit)? = text?.let { { Text(it) } }
+fun rememberFtRowLines(): FtRowLines = remember { FtRowLines() }
+
+/** Supporting text that reports its line count to [tracker]. */
+@Composable
+fun FtTrackedText(text: String, tracker: FtRowLines, modifier: Modifier = Modifier) {
+    Text(text, modifier = modifier, onTextLayout = { tracker.lines = it.lineCount })
+}
+
+@Composable
+private fun SupportingOrNull(text: String?, tracker: FtRowLines): (@Composable () -> Unit)? = text?.let { { FtTrackedText(it, tracker) } }
 
 /** Navigates somewhere. Optional trailing value or badge and a chevron. */
 @Composable
@@ -77,13 +98,14 @@ fun FtNavRow(
     enabled: Boolean = true,
     showChevron: Boolean = true,
 ) {
+    val rowLines = rememberFtRowLines()
     SegmentedListItem(
         onClick = onClick,
         shapes = shapes,
         modifier = modifier.gloveRow(shapes),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = rowLines.alignment,
         trailingContent = if (trailing != null || showChevron) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +114,7 @@ fun FtNavRow(
                 }
             }
         } else null,
-        supportingContent = SupportingOrNull(summary),
+        supportingContent = SupportingOrNull(summary, rowLines),
     ) { Text(title) }
 }
 
@@ -109,13 +131,14 @@ fun FtValueRow(
     enabled: Boolean = true,
     error: String? = null,
 ) {
+    val rowLines = rememberFtRowLines()
     SegmentedListItem(
         onClick = onClick,
         shapes = shapes,
         modifier = modifier.gloveRow(shapes),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = rowLines.alignment,
         trailingContent = {
             Text(
                 value,
@@ -126,7 +149,7 @@ fun FtValueRow(
         supportingContent = if (summary != null || error != null) {
             {
                 Column {
-                    if (summary != null) Text(summary)
+                    if (summary != null) FtTrackedText(summary, rowLines)
                     if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -146,6 +169,7 @@ fun FtSwitchRow(
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
 ) {
+    val rowLines = rememberFtRowLines()
     SegmentedListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -153,7 +177,7 @@ fun FtSwitchRow(
         modifier = modifier.gloveRow(shapes),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = rowLines.alignment,
         trailingContent = {
             Switch(
                 checked = checked,
@@ -164,7 +188,7 @@ fun FtSwitchRow(
                 } else null,
             )
         },
-        supportingContent = SupportingOrNull(summary),
+        supportingContent = SupportingOrNull(summary, rowLines),
         colors = neutralToggleColors(),
     ) { Text(title) }
 }
@@ -180,6 +204,7 @@ fun FtRadioRow(
     summary: String? = null,
     enabled: Boolean = true,
 ) {
+    val rowLines = rememberFtRowLines()
     SegmentedListItem(
         selected = selected,
         onClick = onSelect,
@@ -187,8 +212,8 @@ fun FtRadioRow(
         modifier = modifier.gloveRow(shapes).semantics { role = Role.RadioButton },
         enabled = enabled,
         leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
-        verticalAlignment = Alignment.CenterVertically,
-        supportingContent = SupportingOrNull(summary),
+        verticalAlignment = rowLines.alignment,
+        supportingContent = SupportingOrNull(summary, rowLines),
         colors = neutralToggleColors(),
     ) { Text(title) }
 }

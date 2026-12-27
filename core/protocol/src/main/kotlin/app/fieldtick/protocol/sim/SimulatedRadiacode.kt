@@ -464,4 +464,19 @@ object Scenarios {
     }
 
     fun constant(cps: Double): (Double) -> Double = { cps }
+
+    /**
+     * What the app's built-in simulator uses: plain background, plus the demo hotspots of [walkWithHotspots] only while
+     * [SimulatorOptions.randomHotspots] is on (checked on every sample, so the switch works while it runs).
+     */
+    fun appSimulator(backgroundCps: Double = 22.0, hotspots: () -> Boolean = { SimulatorOptions.randomHotspots }): (Double) -> Double {
+        val demo = walkWithHotspots(backgroundCps)
+        return { t -> if (hotspots()) demo(t) else backgroundCps }
+    }
+}
+
+/** Process-wide switches of the app's built-in simulator (developer options). */
+object SimulatorOptions {
+    /** Demo hotspots that make the simulator spike on its own (a hot spot every ~90 s). Off: a steady background. */
+    @Volatile var randomHotspots: Boolean = false
 }

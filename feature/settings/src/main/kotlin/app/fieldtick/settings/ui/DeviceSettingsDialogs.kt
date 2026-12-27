@@ -13,9 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.SettingsBackupRestore
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +49,8 @@ import app.fieldtick.settings.components.LocalGloveMode
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.logic.DeviceAlarmLevels
 import app.fieldtick.settings.logic.Fmt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Shows the dialog [dialog] of the detector settings, if any. */
 @Composable
@@ -105,7 +106,7 @@ internal fun DeviceSettingsDialog(dialog: DeviceDialog?, state: DeviceUiState, a
             confirmLabel = stringResource(R.string.device_power_off_confirm),
             onConfirm = actions::onPowerOff,
             onDismiss = dismiss,
-            icon = Icons.Outlined.PowerSettingsNew,
+            icon = Icons.Rounded.PowerSettingsNew,
         )
         DeviceDialog.RegisterWrite -> RegisterWriteDialog(onWrite = actions::onWriteRegister, onDismiss = dismiss)
     }
@@ -131,7 +132,7 @@ private fun RegisterWriteDialog(onWrite: (Long, Long) -> Unit, onDismiss: () -> 
     val invalid = stringResource(R.string.error_not_a_number)
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.WarningAmber, null) },
+        icon = { Icon(Icons.Rounded.WarningAmber, null) },
         title = { Text(stringResource(R.string.device_register_write)) },
         text = {
             Column {
@@ -152,13 +153,13 @@ private fun RegisterWriteDialog(onWrite: (Long, Long) -> Unit, onDismiss: () -> 
             }
         },
         confirmButton = {
-            TextButton(
+            FtDialogConfirmButton(
                 onClick = { if (a != null && v != null) { onWrite(a, v); onDismiss() } },
                 enabled = understood && a != null && v != null,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                destructive = true,
             ) { Text(stringResource(R.string.device_register_write_action)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -188,7 +189,7 @@ internal fun RestorePreviewDialog(preview: DeviceRestorePreviewUi, onRestore: (i
     val changes = preview.changes + if (calibration) preview.calibrationRows.count { it.action == RestoreRowAction.WRITE } else 0
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.SettingsBackupRestore, null) },
+        icon = { Icon(Icons.Rounded.SettingsBackupRestore, null) },
         title = { Text(stringResource(R.string.device_restore_q)) },
         text = {
             Column {
@@ -217,11 +218,11 @@ internal fun RestorePreviewDialog(preview: DeviceRestorePreviewUi, onRestore: (i
             }
         },
         confirmButton = {
-            TextButton(onClick = { onRestore(calibration); onDismiss() }, enabled = changes > 0) {
+            FtDialogConfirmButton(onClick = { onRestore(calibration); onDismiss() }, enabled = changes > 0) {
                 Text(if (changes > 0) stringResource(R.string.device_restore_action, changes) else stringResource(R.string.device_restore_nothing))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

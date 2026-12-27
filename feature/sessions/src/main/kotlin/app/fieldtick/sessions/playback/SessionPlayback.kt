@@ -2,6 +2,7 @@ package app.fieldtick.sessions.playback
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -77,6 +78,18 @@ object PlaybackTicks {
         }
         out += TickCluster(members)
         return out
+    }
+
+    /**
+     * The smallest centre-to-centre distance two marks may have. Never below [baseGapPx], and never below the
+     * widest count badge ([badgeWidthPx], measured at the current font scale), so neighbouring badges cannot overlap.
+     */
+    fun minGapPx(baseGapPx: Float, badgeWidthPx: Float): Float = maxOf(baseGapPx, badgeWidthPx + 2f)
+
+    /** Keeps a mark of [markWidthPx] fully inside a track that spans [0, [widthPx]] by clamping its centre. */
+    fun clampCentre(x: Float, markWidthPx: Float, widthPx: Float): Float {
+        val half = markWidthPx / 2f
+        return if (widthPx <= markWidthPx) widthPx / 2f else x.coerceIn(half, widthPx - half)
     }
 
     /** The tick nearest to [timeMs] within [toleranceMs], else null. */
@@ -259,6 +272,8 @@ class SessionPlayback internal constructor(initialCursorMs: Long?, initialSpeed:
 fun rememberSessionPlayback(sessionId: Long, data: PlaybackData): SessionPlayback {
     val playback = rememberSaveable(sessionId, saver = SessionPlayback.Saver) { SessionPlayback(null, PlaybackSpeed.X10) }
     SideEffect { if (playback.data != data) playback.data = data }
+    // The frame loop that moves the cursor while playing; restarts on every play/pause.
+    LaunchedEffect(playback, playback.playing) { if (playback.playing) playback.runWhilePlaying() }
     return playback
 }
 

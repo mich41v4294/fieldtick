@@ -35,9 +35,17 @@ android {
         }
     }
 
+    // `-Pfieldtick.releaseTest=true`: local test of the shrunk release build, signed with the debug key (see :app).
+    val releaseTest = providers.gradleProperty("fieldtick.releaseTest").map { it.toBoolean() }.getOrElse(false)
+    if (releaseTest) testBuildType = "release"
+
     buildTypes {
         release {
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // R8 code and resource shrinking, no renaming: rules and reasons in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (releaseTest) signingConfigs.getByName("debug") else signingConfigs.findByName("release")
         }
     }
 
@@ -48,6 +56,13 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // The watch picks its spoken/UI language at runtime (WatchAudio), so every language must ship in the base APK.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     testOptions {

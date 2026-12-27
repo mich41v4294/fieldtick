@@ -47,6 +47,8 @@ data class SettingsMessage(
     @param:StringRes val res: Int,
     val args: List<Any> = emptyList(),
     @param:StringRes val actionRes: Int? = null,
+    /** Runs when the user taps the action (Undo); the snackbar then stays the long duration so the choice is not rushed. */
+    val onAction: (() -> Unit)? = null,
 )
 
 /** A [SettingsMessage] argument that is itself a string resource, resolved by the route (so VM code stays Context-free). */

@@ -44,6 +44,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.ScrollState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
@@ -161,7 +172,8 @@ fun LiveScreen(
     LiveTheme(state.display, state.reduceMotion) {
         KeepScreenOn(state.display.keepScreenOn)
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val autoHide = remember { ToolbarAutoHide() }
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).nestedScroll(autoHide)) {
                 val tabletop = LocalLiveTabletop.current
                 val twoPane = tabletop == null && maxWidth >= 600.dp && maxWidth >= maxHeight * 0.9f
                 val shortLandscape = twoPane && maxHeight < 520.dp
@@ -169,7 +181,15 @@ fun LiveScreen(
                 // always be scrolled fully clear of them.
                 var floatingPx by remember { mutableIntStateOf(0) }
                 val density = LocalDensity.current
-                val clearance = with(density) { floatingPx.toDp() } + FloatingBottomInset + 8.dp
+                // Measured toolbar height + its bottom inset + 16 dp, so the last item can always scroll fully above it.
+                val clearance = with(density) { floatingPx.toDp() } + FloatingBottomInset + 16.dp
+                // Never hide the toolbar while an alarm is active.
+                val hideFraction by animateFloatAsState(
+                    if (autoHide.hidden && state.alarms.active.isEmpty()) 1f else 0f,
+                    if (state.reduceMotion) snap() else tween(220),
+                    label = "toolbarHide",
+                )
+                LaunchedEffect(autoHide.tick) { autoHide.restAfterScroll() }
                 // Without a connection and survey there is nothing a field toolbar can act on.
                 val showToolbar = state.surveying || state.link.state != LinkState.DISCONNECTED
                 val snackbarHeight = LocalLiveSnackbarHeight.current
@@ -194,7 +214,8 @@ fun LiveScreen(
                     // Stop survey sits below the "Mark find" FAB inside the vertical toolbar group.
                     LiveToolbar(
                         state, actions, vertical = true,
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
+                            .graphicsLayer { translationX = hideFraction * (size.width + 48.dp.toPx()); alpha = 1f - hideFraction },
                         compact = true,
                     )
                 } else {
@@ -204,13 +225,45 @@ fun LiveScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = FloatingBottomInset)
-                            .onSizeChanged { floatingPx = it.height },
+                            .onSizeChanged { floatingPx = it.height }
+                            .graphicsLayer { translationY = hideFraction * (size.height + (FloatingBottomInset + 24.dp).toPx()); alpha = 1f - hideFraction },
                         compact = maxWidth < 412.dp,
                     )
                 }
             }
         }
         state.rock?.let { RockMeasurementSheet(it, state, actions) }
+    }
+}
+
+/**
+ * Exit-on-scroll for the floating toolbar: hides while the content scrolls down, shows again on scroll up or once the
+ * scrolling has been at rest for about a second. The toolbar keeps its measured size while hidden (it only slides and fades),
+ * so the content clearance never changes.
+ */
+@Stable
+internal class ToolbarAutoHide : NestedScrollConnection {
+    var hidden by mutableStateOf(false)
+        private set
+
+    /** Bumped by every scroll event, so the rest timer restarts. */
+    var tick by mutableIntStateOf(0)
+        private set
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (consumed.y < -2f) {
+            hidden = true
+            tick++
+        } else if (consumed.y > 2f) {
+            hidden = false
+        }
+        return Offset.Zero
+    }
+
+    suspend fun restAfterScroll() {
+        if (!hidden) return
+        delay(1000)
+        hidden = false
     }
 }
 

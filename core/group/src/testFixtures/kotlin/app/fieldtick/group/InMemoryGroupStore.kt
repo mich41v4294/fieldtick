@@ -141,7 +141,9 @@ class InMemoryGroupStore : GroupStore {
 
     override suspend fun recordEquivocation(e: Envelope) {
         // Mirrors the Room store: the first conflicting envelope per (scope, writer, seq) is the evidence; later variants are not kept.
-        if (equivocations.none { (_, x) -> x.scope == e.scope && x.writer == e.writer && x.seq == e.seq }) equivocations += e.group to e
+        // and, like Room, at most 8 evidence rows per stream (a member equivocating on every seq must not grow the table without bound)
+        if (equivocations.none { (_, x) -> x.scope == e.scope && x.writer == e.writer && x.seq == e.seq } &&
+            equivocations.count { (_, x) -> x.scope == e.scope && x.writer == e.writer } < 8) equivocations += e.group to e
     }
     override suspend fun equivocations(g: GroupId): List<Envelope> = equivocations.filter { it.first == g }.map { it.second }
 

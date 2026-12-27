@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.HealthAndSafety
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -60,7 +60,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             ) {
                 Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = MaterialShapes.Cookie12Sided.toShape(), color = cs.primary, contentColor = cs.onPrimary, modifier = Modifier.size(64.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Sensors, null, Modifier.size(32.dp)) }
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Sensors, null, Modifier.size(32.dp)) }
                     }
                     Spacer(Modifier.size(16.dp))
                     Column {
@@ -87,7 +87,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             row {
                 NavRow(
                     it, stringResource(R.string.safety_title), onClick = actions::onOpenSafety,
-                    summary = stringResource(R.string.about_safety_summary), leading = { RowIcon(Icons.Outlined.HealthAndSafety) },
+                    summary = stringResource(R.string.about_safety_summary), leading = { RowIcon(Icons.Rounded.HealthAndSafety) },
                 )
             }
         }
@@ -95,7 +95,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             row {
                 NavRow(
                     it, stringResource(R.string.about_privacy_title), onClick = { showPrivacy = true },
-                    summary = stringResource(R.string.about_privacy_summary), leading = { RowIcon(Icons.Outlined.PrivacyTip) },
+                    summary = stringResource(R.string.about_privacy_summary), leading = { RowIcon(Icons.Rounded.PrivacyTip) },
                 )
             }
         }
@@ -104,7 +104,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             row {
                 NavRow(
                     it, stringResource(R.string.about_texts_title), onClick = { showLicenceTexts = true },
-                    summary = stringResource(R.string.about_texts_summary), leading = { RowIcon(Icons.Outlined.Description) },
+                    summary = stringResource(R.string.about_texts_summary), leading = { RowIcon(Icons.Rounded.Description) },
                 )
             }
             CuratedNotices.forEach { n ->
@@ -112,7 +112,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
                     NavRow(
                         it, n.name, onClick = { actions.onOpenUrl(n.url) },
                         summary = stringResource(n.usage) + "\n" + n.holder + " · " + (n.license ?: stringResource(n.licenseRes)),
-                        trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.about_open_link)) },
+                        trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.about_open_link)) },
                         showChevron = false,
                     )
                 }
@@ -123,7 +123,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
                         it, lib.name, onClick = { actions.onOpenUrl(lib.url) },
                         summary = (if (lib.count > 1) pluralStringResource(R.plurals.about_libraries_count, lib.count, lib.count) else lib.detail) +
                             "\n" + lib.licence,
-                        trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.about_open_link)) },
+                        trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.about_open_link)) },
                         showChevron = false,
                     )
                 }

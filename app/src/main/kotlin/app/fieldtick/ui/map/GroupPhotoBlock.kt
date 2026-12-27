@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +44,9 @@ import app.fieldtick.ui.group.GroupBlobApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * The photo of a friend's find in the map callout: the small preview that arrived with the find, and a
@@ -96,7 +98,7 @@ internal fun GroupPhotoBlock(find: GroupMapFind, blobs: GroupBlobApi) {
                     LinearProgressIndicator(progress = { st.fraction }, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(stringResource(G.string.ft_grp_photo_downloading, (st.fraction * 100).toInt()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { scope.launch { blobs.cancelBlob(fullId) } }) { Text(stringResource(G.string.ft_grp_photo_cancel)) }
+                        FtTonalButton(onClick = { scope.launch { blobs.cancelBlob(fullId) } }) { Text(stringResource(G.string.ft_grp_photo_cancel)) }
                     }
                 }
                 BlobUiState.Queued -> Text(stringResource(G.string.ft_grp_photo_queued), style = MaterialTheme.typography.bodySmall)
@@ -122,11 +124,11 @@ internal fun GroupPhotoBlock(find: GroupMapFind, blobs: GroupBlobApi) {
             title = { Text(stringResource(G.string.ft_grp_photo_nearby_title)) },
             text = { Text(stringResource(G.string.ft_grp_photo_nearby_body)) },
             confirmButton = {
-                TextButton(onClick = { confirmNearby = false; scope.launch { blobs.requestBlob(fullId, allowMetered = true) } }) {
+                FtDialogConfirmButton(onClick = { confirmNearby = false; scope.launch { blobs.requestBlob(fullId, allowMetered = true) } }) {
                     Text(stringResource(G.string.ft_grp_photo_use_nearby))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmNearby = false }) { Text(stringResource(G.string.ft_grp_photo_cancel)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { confirmNearby = false }) { Text(stringResource(G.string.ft_grp_photo_cancel)) } },
         )
     }
 }

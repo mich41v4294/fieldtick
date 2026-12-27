@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +50,8 @@ import app.fieldtick.ui.device.showGateMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Hosts "Request support for a detector": Android permissions, GitHub hand-off, clipboard, share and navigation effects. */
 @Composable
@@ -215,7 +216,7 @@ fun DetectorRequestRoute(
                 title = { Text(stringResource(R.string.dreq_title)) },
                 navigationIcon = {
                     IconButton(onClick = ::requestBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ft_setup_back))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.ft_setup_back))
                     }
                 },
             )
@@ -244,8 +245,8 @@ fun DetectorRequestRoute(
             onDismissRequest = { showLeave = false },
             title = { Text(stringResource(R.string.dreq_leave_title)) },
             text = { Text(stringResource(R.string.dreq_leave_body)) },
-            confirmButton = { TextButton(onClick = { showLeave = false; leave() }) { Text(stringResource(R.string.dreq_leave_discard)) } },
-            dismissButton = { TextButton(onClick = { showLeave = false }) { Text(stringResource(R.string.dreq_leave_keep)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { showLeave = false; leave() }, destructive = true) { Text(stringResource(R.string.dreq_leave_discard)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { showLeave = false }) { Text(stringResource(R.string.dreq_leave_keep)) } },
         )
     }
 }

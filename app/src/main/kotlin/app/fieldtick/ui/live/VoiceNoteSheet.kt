@@ -13,7 +13,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +43,7 @@ import app.fieldtick.voice.VoiceStartError
 import app.fieldtick.voice.openMicrophoneSettings
 import app.fieldtick.voice.rememberMicrophoneGate
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * "Add voice note" right after marking a find (Live and Map): the same record button as on the find screen, in a sheet
@@ -74,7 +74,7 @@ fun VoiceNoteSheet(findId: Long, onDismiss: () -> Unit) {
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.ft_voice_sheet_done)) }
+                FtTonalButton(onClick = dismiss) { Text(stringResource(R.string.ft_voice_sheet_done)) }
             }
             FtSnackbarHost(snackbar)
         }

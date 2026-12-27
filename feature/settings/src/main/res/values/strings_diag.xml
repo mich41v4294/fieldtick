@@ -18,6 +18,12 @@
     <string name="diag_developer_summary">Show tools for testing without a detector</string>
     <string name="diag_simulator">Simulated detector</string>
     <string name="diag_simulator_summary">A fake detector with random counts and scripted hotspots. Readings are not real!</string>
+    <string name="diag_developer_off">Developer options are off</string>
+    <string name="diag_developer_off_summary">Tap here or use the switch above to turn them on. They add the simulator, the dose-spike tool and other test tools.</string>
+    <string name="diag_sim_hotspots">Random hotspots</string>
+    <string name="diag_sim_hotspots_summary">The simulator makes a hot spot on its own about every 90 seconds. Off: a steady background; use “Simulate dose spike” for a spike on demand.</string>
+    <string name="diag_sim_tools_debug_only">Dose spike and link loss are not in this build</string>
+    <string name="diag_sim_tools_debug_only_summary">These two simulator tools are only in debug builds.</string>
     <string name="diag_sim_spike">Simulate dose spike</string>
     <string name="diag_sim_spike_summary">The simulator reports a strong dose-rate spike (50 times its field) for 30 seconds. Reaches the warning and danger alarms. Debug builds only.</string>
     <string name="diag_sim_link_loss">Simulate link loss</string>

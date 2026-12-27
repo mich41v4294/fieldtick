@@ -71,7 +71,13 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
                     freshSince = if (trigger != TRIGGER_PERIODIC) requestedAt ?: Long.MAX_VALUE else null,
                 )
                 result.fold(
-                    onSuccess = { Result.success() },
+                    onSuccess = { info ->
+                        // null = another backup or a restore held the lock, nothing was uploaded. A periodic run just
+                        // waits for its next period; "Backup now" / after a session must not report success for a
+                        // backup that never ran (the session just recorded would stay off Drive): try again later.
+                        if (info == null && trigger != TRIGGER_PERIODIC && runAttemptCount < MAX_ATTEMPTS) Result.retry()
+                        else Result.success()
+                    },
                     onFailure = { e ->
                         val retryable = (e as? DriveBackupException)?.retryable == true
                         val cancelled = (e as? DriveBackupException)?.cancelled == true

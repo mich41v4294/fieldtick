@@ -47,7 +47,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -140,8 +142,24 @@ private fun TickRow(playback: SessionPlayback) {
     var widthPx by remember { mutableIntStateOf(0) }
     val insetPx = with(density) { THUMB_SIZE.width.toPx() / 2 }
     val trackPx = (widthPx - 2 * insetPx).coerceAtLeast(1f)
-    val clusters = remember(data, trackPx) {
-        PlaybackTicks.cluster(data.ticks, data.startMs, data.endMs, trackPx, with(density) { 24.dp.toPx() })
+    // The widest badge the longest possible count needs at the current font scale; marks are kept at least that far apart.
+    val badgePadPx = with(density) { 8.dp.toPx() }
+    val minBadgePx = with(density) { 20.dp.toPx() }
+    val widestBadgePx = remember(data.ticks.size, countStyle, density) {
+        val digits = data.ticks.size.toString().length
+        maxOf(minBadgePx, measurer.measure("8".repeat(digits), countStyle).size.width + badgePadPx)
+    }
+    val minGapPx = PlaybackTicks.minGapPx(with(density) { 24.dp.toPx() }, widestBadgePx)
+    val clusters = remember(data, trackPx, minGapPx) {
+        PlaybackTicks.cluster(data.ticks, data.startMs, data.endMs, trackPx, minGapPx)
+    }
+    fun markX(c: TickCluster): Float {
+        val w = if (c.count > 1) {
+            maxOf(minBadgePx, measurer.measure(c.count.toString(), countStyle).size.width + badgePadPx)
+        } else 0f
+        return PlaybackTicks.clampCentre(
+            insetPx + PlaybackMath.fraction(c.timeMs, data.startMs, data.endMs) * trackPx, w, widthPx.toFloat(),
+        )
     }
     Canvas(
         Modifier
@@ -153,7 +171,7 @@ private fun TickRow(playback: SessionPlayback) {
                     var best: TickCluster? = null
                     var bestDx = 24.dp.toPx() // half of the 48 dp target
                     for (c in clusters) {
-                        val dx = abs(insetPx + PlaybackMath.fraction(c.timeMs, data.startMs, data.endMs) * trackPx - pos.x)
+                        val dx = abs(markX(c) - pos.x)
                         if (dx <= bestDx) { best = c; bestDx = dx }
                     }
                     best?.let { playback.jumpTo(it.tapTarget(playback.cursorMs).timeMs) }
@@ -163,11 +181,15 @@ private fun TickRow(playback: SessionPlayback) {
         val cy = size.height / 2
         val r = 5.dp.toPx()
         for (c in clusters) {
-            val x = insetPx + PlaybackMath.fraction(c.timeMs, data.startMs, data.endMs) * trackPx
+            val x = markX(c)
             if (c.count > 1) {
-                val br = 10.dp.toPx()
-                drawCircle(if (c.hasAlarm) alarmColors[c.worstLevel] ?: outline else tertiary, br, Offset(x, cy))
                 val m = measurer.measure(c.count.toString(), countStyle)
+                val bw = maxOf(minBadgePx, m.size.width + badgePadPx)
+                val bh = maxOf(minBadgePx, minOf(m.size.height + 4.dp.toPx(), size.height))
+                drawRoundRect(
+                    if (c.hasAlarm) alarmColors[c.worstLevel] ?: outline else tertiary,
+                    topLeft = Offset(x - bw / 2f, cy - bh / 2f), size = Size(bw, bh), cornerRadius = CornerRadius(bh / 2f),
+                )
                 drawText(m, topLeft = Offset(x - m.size.width / 2f, cy - m.size.height / 2f))
                 continue
             }

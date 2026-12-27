@@ -186,7 +186,8 @@ internal object MineralCardPainter {
     }
 
     /** One text line fitted into [widthPt]: ellipsized, never wrapped. Returns its height. */
-    private fun line(canvas: Canvas, text: String, x: Float, y: Float, widthPt: Float, p: TextPaint): Float {
+    private fun line(canvas: Canvas, rawText: String, x: Float, y: Float, widthPt: Float, p: TextPaint): Float {
+        val text = rawText.replace("\u2060", "") // exported PDF: no invisible word joiners
         if (text.isBlank() || widthPt <= 0f) return 0f
         val shown = TextUtils.ellipsize(text, p, widthPt, TextUtils.TruncateAt.END).toString()
         val fm = p.fontMetrics
@@ -195,7 +196,8 @@ internal object MineralCardPainter {
     }
 
     /** Wrapped text of at most [maxLines] lines; returns its height. */
-    private fun block(canvas: Canvas, text: String, x: Float, y: Float, widthPt: Float, p: TextPaint, maxLines: Int, heightLimit: Float): Float {
+    private fun block(canvas: Canvas, rawText: String, x: Float, y: Float, widthPt: Float, p: TextPaint, maxLines: Int, heightLimit: Float): Float {
+        val text = rawText.replace("\u2060", "")
         if (text.isBlank() || widthPt <= 0f || maxLines < 1) return 0f
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, p, widthPt.toInt().coerceAtLeast(1))
             .setMaxLines(maxLines).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()

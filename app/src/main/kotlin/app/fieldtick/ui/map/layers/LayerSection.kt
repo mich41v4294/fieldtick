@@ -12,13 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.fieldtick.R
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.ui.map.LayerSwitch
+import app.fieldtick.designsystem.FtTonalButton
 
 /** String resource of a pinnable layer's name (the row title, the chip label and the pin description all use it). */
 internal fun ProspectingLayer.labelRes(): Int = when (this) {
@@ -101,7 +100,7 @@ internal fun AdjustLink(layerName: String, open: Boolean, onToggle: () -> Unit, 
     val state = stringResource(if (open) R.string.ft_map_section_expanded else R.string.ft_map_section_collapsed)
     val label = stringResource(R.string.ft_map_adjust_for, layerName)
     Row(modifier.fillMaxWidth().padding(start = 62.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
+        FtTonalButton(
             onClick = onToggle,
             modifier = Modifier.heightIn(min = if (glove) 56.dp else 48.dp).semantics { contentDescription = label; stateDescription = state },
         ) {
@@ -142,7 +141,7 @@ internal fun PinButton(layerName: String, pinned: Boolean, onPin: (Boolean) -> U
     val label = stringResource(if (pinned) R.string.ft_map_unpin else R.string.ft_map_pin, layerName)
     IconButton(onClick = { onPin(!pinned) }, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
         Icon(
-            if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+            if (pinned) Icons.Rounded.PushPin else Icons.Rounded.PushPin,
             contentDescription = label,
             tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         )

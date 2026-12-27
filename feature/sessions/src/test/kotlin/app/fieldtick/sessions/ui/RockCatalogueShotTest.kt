@@ -17,6 +17,9 @@ import app.fieldtick.sessions.model.RocksView
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.SpectrumCurve
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import com.google.common.truth.Truth.assertThat
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -67,6 +70,25 @@ class RockCatalogueShotTest {
     }
 
     @Composable private fun Screen(s: RockRankingUiState) = RockRankingScreen(s, actions)
+
+    /** Plain bitmap capture (nothing tracked is written): build/ux-r3-shots/<name>.png. */
+    private fun bitmapShot(name: String, dark: Boolean, fontScale: Float, content: @Composable () -> Unit) {
+        rule.setContent { ShotFrame(dark, false, fontScale, content) }
+        rule.waitForIdle()
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        val file = java.io.File("build/ux-r3-shots/$name.png").also { it.parentFile!!.mkdirs() }
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Config(qualifiers = "cs-rCZ-w360dp-h1000dp-xhdpi")
+    @Test fun ux_r3_catalogue_tile_and_measure_fab_cs_font13() = bitmapShot("catalogue_cs_font13", true, 1.3f) { Screen(state()) }
+
+    @Test fun ux_r3_ranking_measure_fab_en() = bitmapShot("ranking_fab_en", false, 1f) { Screen(state(view = RocksView.RANKING)) }
+
+    @Test fun unitStaysTogetherOnItsOwnLine() {
+        assertThat(unitOnOwnLine("0,013\u00A0±\u00A00,020\u00A0\u03BCSv/h")).isEqualTo("0,013\u00A0±\u00A00,020\n\u03BCSv/\u2060h")
+        assertThat(unitOnOwnLine("—")).isEqualTo("—")
+    }
 
     // ---- grid ---------------------------------------------------------------------------------
 

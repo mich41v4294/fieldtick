@@ -1,14 +1,13 @@
 package app.fieldtick
 
+import app.fieldtick.ui.permissions.PermissionWatch
 import android.Manifest
 import app.fieldtick.ui.map.NavKind
 import app.fieldtick.ui.map.MapFocus
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
@@ -68,6 +67,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A permission can be turned off in the system settings while the app is away: look again, so Live can say so.
+        PermissionWatch.refresh(this)
         // A survey started in the background (CDM presence, restart) waits for a visible moment to start audio:
         // opening the app is that moment.
         val s = app.graph.state.value
@@ -137,20 +138,16 @@ class MainActivity : ComponentActivity() {
             requests.trySend(AppRequest.OpenLocation(it))
             return
         }
-        val incoming = IntentUriExtractor.extract(intent)
+        // From another app: URIs that point back into FieldTick's own storage are dropped (the app would read them with its own rights).
+        val incoming = IntentUriExtractor.extract(intent, ownPackage = packageName)
         if (incoming.isNotEmpty()) {
             // Persisted in AppGraph so cold-start shares survive until onboarding finishes.
             app.graph.pendingImportUris.value = incoming
             requests.trySend(AppRequest.OpenImport)
         }
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
-            }
-            app.graph.usbMonitor.onDeviceAttached(device)
+            // The UsbDevice extra is not trusted (any app can send this to the exported activity): read UsbManager instead.
+            app.graph.usbMonitor.onAttachIntent()
             requests.trySend(AppRequest.OpenLive)
         }
     }

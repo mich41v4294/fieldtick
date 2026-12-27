@@ -12,24 +12,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.BroadcastOnPersonal
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material.icons.outlined.WifiFind
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BroadcastOnPersonal
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +76,8 @@ import app.fieldtick.settings.components.TextInputDialog
 import app.fieldtick.settings.components.ValueRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 private val RateChoicesMs = listOf(1_000L, 2_000L, 5_000L, 10_000L, 30_000L)
 private val CoarsenChoicesM = listOf(0, 100, 500, 1_000, 5_000)
@@ -122,7 +123,7 @@ fun IntegrationsScreen(
                     kind = NoticeKind.INFO,
                     title = stringResource(R.string.integrations_privacy_title),
                     body = stringResource(R.string.integrations_privacy_body),
-                    icon = Icons.Outlined.PrivacyTip,
+                    icon = Icons.Rounded.PrivacyTip,
                 )
             }
 
@@ -133,7 +134,7 @@ fun IntegrationsScreen(
                             kind = NoticeKind.WARNING,
                             title = stringResource(R.string.integrations_local_net_title),
                             body = stringResource(R.string.integrations_local_net_body),
-                            icon = Icons.Outlined.WifiFind,
+                            icon = Icons.Rounded.WifiFind,
                         )
                         Button(onClick = actions::onRequestLocalNetworkPermission) {
                             Text(stringResource(R.string.integrations_local_net_grant))
@@ -146,7 +147,7 @@ fun IntegrationsScreen(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Outlined.BroadcastOnPersonal) },
+                        leading = { RowIcon(Icons.Rounded.BroadcastOnPersonal) },
                         supporting = {
                             Column {
                                 Text(
@@ -166,7 +167,7 @@ fun IntegrationsScreen(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Outlined.CloudSync) },
+                        leading = { RowIcon(Icons.Rounded.CloudSync) },
                         supporting = {
                             Column {
                                 Text(
@@ -211,7 +212,7 @@ fun IntegrationsScreen(
                         bc.enabled,
                         { v -> actions.onBroadcastChange(bc.copy(enabled = v)) },
                         summary = stringResource(R.string.integrations_bc_enable_summary),
-                        leading = { RowIcon(Icons.Outlined.BroadcastOnPersonal) },
+                        leading = { RowIcon(Icons.Rounded.BroadcastOnPersonal) },
                     )
                 }
                 row {
@@ -251,7 +252,7 @@ fun IntegrationsScreen(
                                 actions.onRefreshApps()
                                 showPackagePicker = true
                             },
-                            leading = { RowIcon(Icons.Outlined.Apps) },
+                            leading = { RowIcon(Icons.Rounded.Apps) },
                         )
                     }
                 }
@@ -264,7 +265,7 @@ fun IntegrationsScreen(
                         onSelect = { ms -> actions.onBroadcastChange(bc.copy(minIntervalMs = ms)) },
                         label = { ms -> rateLabel(ms) },
                         summary = stringResource(R.string.integrations_bc_rate_summary),
-                        leading = { RowIcon(Icons.Outlined.Speed) },
+                        leading = { RowIcon(Icons.Rounded.Speed) },
                     )
                 }
                 row {
@@ -277,7 +278,7 @@ fun IntegrationsScreen(
                     SwitchRow(
                         it, stringResource(R.string.integrations_ev_alarms), bc.emitAlarms,
                         { v -> actions.onBroadcastChange(bc.copy(emitAlarms = v)) },
-                        leading = { RowIcon(Icons.Outlined.NotificationsActive) },
+                        leading = { RowIcon(Icons.Rounded.NotificationsActive) },
                     )
                 }
                 row {
@@ -298,7 +299,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_serial), bc.includeSerial,
                         { v -> actions.onBroadcastChange(bc.copy(includeSerial = v)) },
                         summary = stringResource(R.string.integrations_priv_serial_summary),
-                        leading = { RowIcon(Icons.Outlined.Tag) },
+                        leading = { RowIcon(Icons.Rounded.Tag) },
                     )
                 }
                 row {
@@ -306,7 +307,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_location), bc.includeLocation,
                         { v -> actions.onBroadcastChange(bc.copy(includeLocation = v)) },
                         summary = stringResource(R.string.integrations_priv_location_summary),
-                        leading = { RowIcon(Icons.Outlined.LocationOn) },
+                        leading = { RowIcon(Icons.Rounded.LocationOn) },
                     )
                 }
                 if (bc.includeLocation) {
@@ -341,7 +342,7 @@ fun IntegrationsScreen(
                         mq.enabled,
                         { v -> actions.onMqttChange(mq.copy(enabled = v)) },
                         summary = stringResource(R.string.integrations_mqtt_enable_summary),
-                        leading = { RowIcon(Icons.Outlined.Router) },
+                        leading = { RowIcon(Icons.Rounded.Router) },
                     )
                 }
                 row {
@@ -373,7 +374,7 @@ fun IntegrationsScreen(
                         stringResource(R.string.integrations_mqtt_tls),
                         value = tlsModeLabel(mq.tlsMode),
                         onClick = { editTlsMode = true },
-                        leading = { RowIcon(Icons.Outlined.Security) },
+                        leading = { RowIcon(Icons.Rounded.Security) },
                     )
                 }
                 if (mq.tlsMode == MqttTlsModeUi.NONE) {
@@ -393,7 +394,7 @@ fun IntegrationsScreen(
                             it, stringResource(R.string.integrations_mqtt_ca_pem),
                             value = stringResource(if (mq.customCaSet) R.string.integrations_mqtt_ca_set else R.string.integrations_mqtt_ca_none),
                             onClick = { editCaPem = true },
-                            leading = { RowIcon(Icons.Outlined.Lock) },
+                            leading = { RowIcon(Icons.Rounded.Lock) },
                         )
                     }
                 }
@@ -403,7 +404,7 @@ fun IntegrationsScreen(
                             it, stringResource(R.string.integrations_mqtt_pin),
                             value = mq.pinnedSha256.ifBlank { stringResource(R.string.integrations_mqtt_pin_none) },
                             onClick = { editPin = true },
-                            leading = { RowIcon(Icons.Outlined.Fingerprint) },
+                            leading = { RowIcon(Icons.Rounded.Fingerprint) },
                         )
                     }
                 }
@@ -412,7 +413,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_mqtt_username),
                         value = stringResource(if (mq.usernameSet) R.string.integrations_mqtt_secret_set else R.string.integrations_mqtt_secret_none),
                         onClick = { editUsername = true },
-                        leading = { RowIcon(Icons.Outlined.Key) },
+                        leading = { RowIcon(Icons.Rounded.Key) },
                     )
                 }
                 row {
@@ -420,7 +421,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_mqtt_password),
                         value = stringResource(if (mq.passwordSet) R.string.integrations_mqtt_secret_set else R.string.integrations_mqtt_secret_none),
                         onClick = { editPassword = true },
-                        leading = { RowIcon(Icons.Outlined.Lock) },
+                        leading = { RowIcon(Icons.Rounded.Lock) },
                     )
                 }
                 row {
@@ -461,7 +462,7 @@ fun IntegrationsScreen(
                         onSelect = { ms -> actions.onMqttChange(mq.copy(minIntervalMs = ms)) },
                         label = { ms -> rateLabel(ms) },
                         summary = stringResource(R.string.integrations_bc_rate_summary),
-                        leading = { RowIcon(Icons.Outlined.Speed) },
+                        leading = { RowIcon(Icons.Rounded.Speed) },
                     )
                 }
                 row {
@@ -485,7 +486,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_serial), mq.includeSerial,
                         { v -> actions.onMqttChange(mq.copy(includeSerial = v)) },
                         summary = stringResource(R.string.integrations_priv_serial_summary),
-                        leading = { RowIcon(Icons.Outlined.Tag) },
+                        leading = { RowIcon(Icons.Rounded.Tag) },
                     )
                 }
                 row {
@@ -493,7 +494,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_location), mq.includeLocation,
                         { v -> actions.onMqttChange(mq.copy(includeLocation = v)) },
                         summary = stringResource(R.string.integrations_priv_location_summary),
-                        leading = { RowIcon(Icons.Outlined.LocationOn) },
+                        leading = { RowIcon(Icons.Rounded.LocationOn) },
                     )
                 }
                 if (mq.includeLocation) {
@@ -545,7 +546,7 @@ fun IntegrationsScreen(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Outlined.DeleteForever, tint = MaterialTheme.colorScheme.error) },
+                        leading = { RowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) },
                         supporting = { Text(stringResource(R.string.integrations_ha_forget_summary)) },
                         trailing = {
                             OutlinedButton(onClick = { confirmForget = true }, enabled = !state.forgettingMqtt) {
@@ -704,7 +705,7 @@ private fun TestActionRow(
                 result?.let { r ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(
-                            if (r.ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+                            if (r.ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
                             contentDescription = null,
                             tint = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp),
@@ -753,7 +754,7 @@ private fun PackageAllowListDialog(
                             if (pkg.isNotEmpty() && pkg !in draft) draft = draft + pkg
                             manual = ""
                         },
-                    ) { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.integrations_bc_packages_add)) }
+                    ) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.integrations_bc_packages_add)) }
                 }
                 if (allEntries.isEmpty()) {
                     Text(
@@ -786,10 +787,10 @@ private fun PackageAllowListDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft.toSet()); onDismiss() }) { Text(stringResource(R.string.action_save)) }
+            FtDialogConfirmButton(onClick = { onSave(draft.toSet()); onDismiss() }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
@@ -817,10 +818,10 @@ private fun SecretInputDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(text); onDismiss() }) { Text(stringResource(R.string.action_save)) }
+            FtDialogConfirmButton(onClick = { onConfirm(text); onDismiss() }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

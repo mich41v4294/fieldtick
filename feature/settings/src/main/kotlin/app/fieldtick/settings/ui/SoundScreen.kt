@@ -10,17 +10,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Earbuds
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Earbuds
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -47,6 +47,7 @@ import app.fieldtick.model.SoundMode
 import app.fieldtick.settings.AuditionKind
 import app.fieldtick.settings.AuditionPhase
 import app.fieldtick.settings.R
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.SoundModeOrder
@@ -82,7 +83,10 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
     val set: (AudioConfig) -> Unit = { actions.onSettingsChange(settings.copy(audio = it)) }
     var dialog by rememberSaveable { mutableStateOf<SoundDialog?>(null) }
 
-    SettingsScaffold(title = stringResource(R.string.sound_title), onBack = actions::onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.sound_title), onBack = actions::onBack, modifier = modifier,
+        actions = { RestoreDefaultsMenu(SettingsDestination.SOUND, actions) },
+    ) {
         if (state.surveyRunning) {
             block("survey_running", topPadding = false) {
                 NoticeCard(
@@ -131,7 +135,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     value = au.volume * 100f, valueRange = 0f..100f, steps = 19,
                     onValueChangeFinished = { v -> set(au.copy(volume = (v / 100f).coerceIn(0f, 1f))) },
                     valueLabel = { v -> Fmt.percent(v.roundToInt()) },
-                    leading = { RowIcon(Icons.AutoMirrored.Outlined.VolumeUp) },
+                    leading = { RowIcon(Icons.AutoMirrored.Rounded.VolumeUp) },
                     summary = stringResource(R.string.sound_volume_summary),
                 )
             }
@@ -142,7 +146,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 SwitchRow(
                     it, stringResource(R.string.sound_announce_enabled), au.announceEnabled, { v -> set(au.copy(announceEnabled = v)) },
                     summary = stringResource(R.string.sound_announce_enabled_summary),
-                    leading = { RowIcon(Icons.Outlined.Campaign) },
+                    leading = { RowIcon(Icons.Rounded.Campaign) },
                 )
             }
             row {
@@ -183,7 +187,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                                     },
                                     label = { Text(announceItemName(item)) },
                                     leadingIcon = if (on) {
-                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                                        { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                                     } else null,
                                 )
                             }
@@ -198,14 +202,14 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 SwitchRow(
                     it, stringResource(R.string.sound_headset_button), au.headsetButtonAnnounces, { v -> set(au.copy(headsetButtonAnnounces = v)) },
                     summary = stringResource(R.string.sound_headset_button_summary),
-                    leading = { RowIcon(Icons.Outlined.Earbuds) },
+                    leading = { RowIcon(Icons.Rounded.Earbuds) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.sound_phone_speaker), au.alarmsOnPhoneSpeaker, { v -> set(au.copy(alarmsOnPhoneSpeaker = v)) },
                     summary = stringResource(R.string.sound_phone_speaker_summary),
-                    leading = { RowIcon(Icons.Outlined.PhoneAndroid) },
+                    leading = { RowIcon(Icons.Rounded.PhoneAndroid) },
                 )
             }
             row {
@@ -228,7 +232,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     onClick = { dialog = SoundDialog.ENGINE },
                     summary = tts.engines.firstOrNull { e -> e.packageName == tts.selectedEngine }?.label
                         ?: stringResource(R.string.tts_engine_default),
-                    leading = { RowIcon(Icons.Outlined.RecordVoiceOver) },
+                    leading = { RowIcon(Icons.Rounded.RecordVoiceOver) },
                     enabled = tts.engines.isNotEmpty(),
                 )
             }
@@ -245,7 +249,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                         selectedLang != null -> selectedLang.displayName
                         else -> displayNameOf(tag, locale)
                     },
-                    leading = { RowIcon(Icons.Outlined.Language) },
+                    leading = { RowIcon(Icons.Rounded.Language) },
                 )
             }
             row {
@@ -254,19 +258,19 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     value = au.speechRate, valueRange = 0.5f..2f, steps = 14,
                     onValueChangeFinished = { v -> set(au.copy(speechRate = (v * 10f).roundToInt() / 10f)) },
                     valueLabel = { v -> Fmt.rate((v * 10f).roundToInt() / 10f, locale) },
-                    leading = { RowIcon(Icons.Outlined.Speed) },
+                    leading = { RowIcon(Icons.Rounded.Speed) },
                 )
             }
             row {
                 ContentRow(it, supporting = {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(onClick = actions::onTestVoice, enabled = tts.ready) {
-                            Icon(Icons.Outlined.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.tts_test))
                         }
                         OutlinedButton(onClick = actions::onOpenSystemTtsSettings) {
-                            Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.tts_system_settings))
                         }
@@ -337,13 +341,13 @@ internal fun AuditionButton(
 ) {
     when (phase) {
         AuditionPhase.PLAYING -> FilledIconButton(onClick = onPause) {
-            Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.sound_audition_pause, modeName))
+            Icon(Icons.Rounded.Pause, contentDescription = stringResource(R.string.sound_audition_pause, modeName))
         }
         AuditionPhase.PAUSED -> FilledIconButton(onClick = onResume) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.sound_audition_resume, modeName))
+            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.sound_audition_resume, modeName))
         }
         null -> OutlinedIconButton(onClick = onPlay) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.sound_audition, modeName))
+            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.sound_audition, modeName))
         }
     }
 }

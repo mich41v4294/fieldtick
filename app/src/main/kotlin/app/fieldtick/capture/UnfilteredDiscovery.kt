@@ -13,6 +13,7 @@ import android.hardware.usb.UsbManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import androidx.core.content.ContextCompat
 import app.fieldtick.audiopulse.android.AudioInputDevices
 import app.fieldtick.ble.DetectorScanner
 import app.fieldtick.detector.DiscoveredEndpoint
@@ -88,7 +89,7 @@ class UnfilteredDiscovery(
                 add(d, d.bondState == BluetoothDevice.BOND_BONDED, rssi)
             }
         }
-        context.registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_FOUND), Context.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_FOUND), ContextCompat.RECEIVER_EXPORTED)
         runCatching { adapter.startDiscovery() }
         trySend(list.snapshot(now))
         val job = tick(this, list) { trySend(it) }
@@ -109,7 +110,7 @@ class UnfilteredDiscovery(
         }
         val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = emit() }
         val filter = IntentFilter().apply { addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED); addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
-        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         emit()
         awaitClose { runCatching { context.unregisterReceiver(receiver) } }
     }

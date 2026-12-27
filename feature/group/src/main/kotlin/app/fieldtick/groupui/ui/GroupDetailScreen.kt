@@ -15,16 +15,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -44,7 +44,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +83,9 @@ import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupDetailScreenState
 import app.fieldtick.groupui.vm.GroupMessage
 import kotlinx.coroutines.flow.Flow
+import app.fieldtick.designsystem.FtDestructiveButton
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 data class GroupDetailActions(
     val onBack: () -> Unit = {},
@@ -110,6 +112,12 @@ data class GroupDetailActions(
     val onDismissFailure: () -> Unit = {},
     /** Asks for the Nearby devices permission (the sync card offers it when Nearby waits for it). */
     val onAllowNearby: () -> Unit = {},
+    /** Organizer actions (GROUP_MODE.md 16): make a member organizer, take the role back (myself: step down), hand over. */
+    val onPromote: (memberId: String) -> Unit = {},
+    val onDemote: (memberId: String) -> Unit = {},
+    val onHandOver: (memberId: String) -> Unit = {},
+    /** Any organizer: end the running outing for everyone (asked first). */
+    val onEndOutingForEveryone: (outingId: String) -> Unit = {},
 )
 
 /** Group detail: sync status, the outing (start / join / stop), members with their state, invite, leave. */
@@ -138,6 +146,11 @@ fun GroupDetailScreen(
         GroupMessage.GROUP_FULL to stringResource(R.string.ft_grp_msg_full),
         GroupMessage.NOT_ALLOWED to stringResource(R.string.ft_grp_msg_not_allowed),
         GroupMessage.FAILED to stringResource(R.string.ft_grp_msg_failed),
+        GroupMessage.PROMOTED to stringResource(R.string.ft_grp_msg_promoted),
+        GroupMessage.DEMOTED to stringResource(R.string.ft_grp_msg_demoted),
+        GroupMessage.HANDED_OVER to stringResource(R.string.ft_grp_msg_handed_over),
+        GroupMessage.LAST_ORGANIZER to stringResource(R.string.ft_grp_last_organizer),
+        GroupMessage.OUTING_ENDED to stringResource(R.string.ft_grp_msg_outing_ended),
     )
     LaunchedEffect(messages) { messages.collect { m -> texts[m]?.let { snackbar.showSnackbar(it) } } }
 
@@ -159,6 +172,8 @@ private fun DetailList(
     failed: Boolean = false,
 ) {
     var removing by remember { mutableStateOf<MemberUi?>(null) }
+    var roleChange by remember { mutableStateOf<Pair<OrganizerAction, MemberUi>?>(null) }
+    var endForAll by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var confirmDissolve by rememberSaveable { mutableStateOf(false) }
     var startDialog by rememberSaveable { mutableStateOf(false) }
@@ -196,6 +211,15 @@ private fun DetailList(
             )
         }
         item { OutingCard(d, busy, a, sessionRunning, observerActive, onStart = { startDialog = true }) }
+        // an organizer can end the outing for everyone, also from home (GROUP_MODE.md 16.1)
+        d.outing?.takeIf { d.iAmOrganizer && it.phase == OutingPhase.ACTIVE }?.let { o ->
+            item {
+                FtOnContainerOutlinedButton(
+                    onClick = { endForAll = o.id }, container = MaterialTheme.colorScheme.surface, onContainer = MaterialTheme.colorScheme.onSurface,
+                    enabled = !busy, destructive = true, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.ft_grp_end_outing_all)) }
+            }
+        }
         // A split group runs two outings at once; a phone takes part in one at a time, so joining another is a switch (asked first).
         items(d.otherOutings, key = { "o" + it.id }) { o ->
             OtherOutingCard(o, busy, onJoin = { if (d.outing?.joined == true) switchTo = o.id else a.onJoinOuting(o.id, true) })
@@ -218,17 +242,19 @@ private fun DetailList(
             }
         }
         item { SectionLabel(pluralStringResource(R.plurals.ft_grp_members_header, d.members.size, d.members.size, d.maxMembers)) }
+        item { OrganizersLine(d.organizers.map { it.name }) }
         items(d.members, key = { it.id }) { m ->
             MemberRow(
                 m, now,
                 canRemove = d.iAmOrganizer && !m.isMe,
                 onClick = { a.onShowOnMap(m.id) },
                 onRemove = { removing = m },
+                extraActions = organizerMenu(m, d.iAmOrganizer, d.organizers.size) { act -> roleChange = act to m },
             )
         }
         item {
             FilledTonalButton(onClick = a.onInvite, enabled = !d.full, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(if (d.full) R.string.ft_grp_invite_full else R.string.ft_grp_invite), modifier = Modifier.padding(start = 8.dp))
             }
         }
@@ -238,18 +264,44 @@ private fun DetailList(
         }
         item {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!d.iAmOrganizer) TextButton(onClick = { confirmLeave = true }) { Text(stringResource(R.string.ft_grp_leave_group)) }
+                if (!d.iAmOrganizer) FtDestructiveButton(onClick = { confirmLeave = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_leave_group)) }
                 else {
-                    TextButton(onClick = { confirmLeave = true }) { Text(stringResource(R.string.ft_grp_leave_group)) }
-                    TextButton(onClick = { confirmDissolve = true }) { Text(stringResource(R.string.ft_grp_dissolve), color = MaterialTheme.colorScheme.error) }
+                    // the last organizer can only hand over first (member menu) or dissolve (GROUP_MODE.md 16.1)
+                    if (d.lastOrganizer) Text(
+                        stringResource(R.string.ft_grp_last_organizer), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp),
+                    ) else FtDestructiveButton(onClick = { confirmLeave = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_leave_group)) }
+                    FtDestructiveButton(onClick = { confirmDissolve = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_dissolve)) }
                 }
             }
         }
     }
 
+    endForAll?.let { id ->
+        val o = d.outing?.takeIf { it.id == id }
+        if (o == null) endForAll = null
+        else ConfirmDialog(
+            title = stringResource(R.string.ft_grp_end_outing_all_title, o.name),
+            body = stringResource(R.string.ft_grp_end_outing_all_body),
+            confirm = stringResource(R.string.ft_grp_end_outing_all_confirm),
+            onConfirm = { endForAll = null; a.onEndOutingForEveryone(id) },
+            onDismiss = { endForAll = null },
+        )
+    }
+    roleChange?.let { (act, m) ->
+        OrganizerConfirm(act, m, onDismiss = { roleChange = null }, onConfirm = {
+            roleChange = null
+            when (act) {
+                OrganizerAction.PROMOTE -> a.onPromote(m.id)
+                OrganizerAction.DEMOTE, OrganizerAction.STEP_DOWN -> a.onDemote(m.id)
+                OrganizerAction.HAND_OVER -> a.onHandOver(m.id)
+            }
+        })
+    }
     removing?.let { m ->
         ConfirmDialog(
-            title = stringResource(R.string.ft_grp_remove_title, m.name),
+            // removing an organizer also takes its role (the core demotes, then removes, 16.1): said in its own words
+            title = stringResource(if (m.isOrganizer) R.string.ft_grp_remove_organizer_title else R.string.ft_grp_remove_title, m.name),
             body = stringResource(R.string.ft_grp_remove_body, m.name),
             confirm = stringResource(R.string.ft_grp_remove_confirm),
             onConfirm = { a.onRemoveMember(m.id); removing = null },
@@ -285,8 +337,8 @@ private fun DetailList(
             onDismissRequest = { switchTo = null },
             title = { Text(stringResource(R.string.ft_grp_switch_title, target.name)) },
             text = { Text(stringResource(R.string.ft_grp_switch_body, current.name)) },
-            confirmButton = { TextButton(onClick = { switchTo = null; a.onJoinOuting(target.id, true) }) { Text(stringResource(R.string.ft_grp_switch_confirm)) } },
-            dismissButton = { TextButton(onClick = { switchTo = null }) { Text(stringResource(R.string.ft_grp_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { switchTo = null; a.onJoinOuting(target.id, true) }) { Text(stringResource(R.string.ft_grp_switch_confirm)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { switchTo = null }) { Text(stringResource(R.string.ft_grp_cancel)) } },
         )
     }
     if (startDialog) StartOutingDialog(
@@ -302,7 +354,7 @@ private const val ASK_DISSOLVE = "dissolve"
 @Composable
 private fun SyncCard(d: GroupDetailUi, a: GroupDetailActions) {
     val now = nowMs()
-    InfoCard(container = MaterialTheme.colorScheme.surfaceContainer) {
+    InfoCard {
         val text = syncText(d.sync)
         val synced = d.sync.otherMembers > 0 && d.sync.reachableMembers > 0 && d.sync.pendingEvents == 0
         val catching = d.sync.pendingEvents > 0 && d.sync.reachableMembers > 0
@@ -311,7 +363,7 @@ private fun SyncCard(d: GroupDetailUi, a: GroupDetailActions) {
         FtStatusChip(
             label = text,
             tone = when { synced -> FtTone.Ok; catching -> FtTone.Syncing; offline -> FtTone.Offline; else -> FtTone.Neutral },
-            icon = when { synced -> Icons.Outlined.CloudDone; catching -> Icons.Outlined.CloudSync; offline -> Icons.Outlined.CloudOff; else -> Icons.Outlined.Cloud },
+            icon = when { synced -> Icons.Rounded.CloudDone; catching -> Icons.Rounded.CloudSync; offline -> Icons.Rounded.CloudOff; else -> Icons.Rounded.Cloud },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         // "Last synced 1 min ago" next to "Synced with 2 of 2" read as if sync had stopped: shown only while not in sync now
@@ -350,7 +402,7 @@ private fun OutingCard(d: GroupDetailUi, busy: Boolean, a: GroupDetailActions, s
             Text(stringResource(R.string.ft_grp_no_outing_title), style = MaterialTheme.typography.titleMedium, color = onC)
             Text(stringResource(R.string.ft_grp_no_outing_body), style = MaterialTheme.typography.bodyMedium, color = onC)
             FtOnContainerButton(onClick = onStart, container = MaterialTheme.colorScheme.primaryContainer, onContainer = onC, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.ft_grp_start_outing), modifier = Modifier.padding(start = 8.dp))
             }
         } else {
@@ -368,14 +420,18 @@ private fun OutingCard(d: GroupDetailUi, busy: Boolean, a: GroupDetailActions, s
                 // No survey on this phone (no detector): offer to share just the position.
                 if (!sessionRunning) ObserverRow(observerActive, a.onObserver)
                 o.localSessionId?.let { sid ->
-                    TextButton(onClick = { a.onOpenSession(sid) }, colors = ButtonDefaults.textButtonColors(contentColor = onC)) { Text(stringResource(R.string.ft_grp_open_session)) }
+                    // a pill like every action (style guide): an outline in the card's own on-colour, visible on the green card in dark mode too
+                    FtOnContainerOutlinedButton(
+                        onClick = { a.onOpenSession(sid) }, container = MaterialTheme.colorScheme.primaryContainer, onContainer = onC,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.ft_grp_open_session)) }
                 }
                 // Destructive but secondary: an error-tinted outline that stays visible on the green card (also in dark mode).
                 FtOnContainerOutlinedButton(
                     onClick = { a.onLeaveOuting(o.id) }, container = MaterialTheme.colorScheme.primaryContainer, onContainer = onC,
                     enabled = !busy, destructive = true, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) {
-                    Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.ft_grp_stop_sharing), modifier = Modifier.padding(start = 8.dp))
                 }
             }
@@ -430,13 +486,13 @@ private fun SharingRow(sharing: Boolean, onChange: (Boolean) -> Unit) {
             Text(stringResource(R.string.ft_grp_share_position), style = MaterialTheme.typography.titleSmall, color = onC)
             Text(stringResource(if (sharing) R.string.ft_grp_share_position_on else R.string.ft_grp_share_position_off), style = MaterialTheme.typography.bodySmall, color = onC)
         }
-        if (!sharing) Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = onC)
+        if (!sharing) Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = onC)
         Switch(checked = sharing, onCheckedChange = null, colors = onContainerSwitchColors())
     }
 }
 
 @Composable
-internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() -> Unit)?, onRemove: () -> Unit) {
+internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() -> Unit)?, onRemove: () -> Unit, extraActions: List<Pair<String, () -> Unit>> = emptyList()) {
     val fresh = GroupFormat.freshness(m.lastHeardMs, now).let { if (m.isMe) Freshness.LIVE else it }
     var menu by remember { mutableStateOf(false) }
     val seen = lastSeenText(m, now)
@@ -453,7 +509,8 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
             },
             supportingContent = {
                 Column {
-                    Text(seen, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // my own row already says "(you)" in the name: no second "You" line
+                    if (!m.isMe) Text(seen, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val detector = m.detectorModel ?: stringResource(if (m.hasDetector) R.string.ft_grp_detector_linked else R.string.ft_grp_no_detector)
                     val extra = buildList {
                         if (m.isOrganizer) add(stringResource(R.string.ft_grp_organizer))
@@ -466,12 +523,13 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
                     if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            trailingContent = if (canRemove && m.active) {
+            trailingContent = if ((canRemove && m.active) || extraActions.isNotEmpty()) {
                 {
                     Column {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.ft_grp_member_actions, m.name)) }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ft_grp_member_actions, m.name)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.ft_grp_remove_confirm)) }, onClick = { menu = false; onRemove() })
+                            for ((label, run) in extraActions) DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; run() })
+                            if (canRemove && m.active) DropdownMenuItem(text = { Text(stringResource(R.string.ft_grp_remove_confirm)) }, onClick = { menu = false; onRemove() })
                         }
                     }
                 }
@@ -486,8 +544,8 @@ internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfi
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = onConfirm, destructive = true) { Text(confirm) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
     )
 }
 
@@ -507,9 +565,9 @@ private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStar
             }
         },
         confirmButton = {
-            TextButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
+            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
     )
 }
 

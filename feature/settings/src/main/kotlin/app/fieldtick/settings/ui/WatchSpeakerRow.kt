@@ -3,7 +3,7 @@
 package app.fieldtick.settings.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Watch
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.runtime.Composable
@@ -35,6 +35,6 @@ internal fun WatchSpeakerRow(shapes: ListItemShapes, selected: WatchSpeakerMode,
             )
         },
         summary = stringResource(R.string.sound_watch_speaker_summary),
-        leading = { RowIcon(Icons.Outlined.Watch) },
+        leading = { RowIcon(Icons.Rounded.Watch) },
     )
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,6 +17,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.settings.R
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Asset folder the app build fills with PRIVACY.md / PRIVACY.cs.md / PRIVACY.sk.md (see app/build.gradle.kts). */
 private const val PRIVACY_ASSET_DIR = "privacy"
@@ -97,7 +98,7 @@ internal fun PrivacyPolicyDialog(onOpenUrl: (String) -> Unit, onDismiss: () -> U
                 }
             }
         },
-        dismissButton = { TextButton(onClick = { onOpenUrl(url) }) { Text(stringResource(R.string.about_privacy_open_online)) } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.about_texts_close)) } },
+        dismissButton = { FtDialogDismissButton(onClick = { onOpenUrl(url) }) { Text(stringResource(R.string.about_privacy_open_online)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = onDismiss) { Text(stringResource(R.string.about_texts_close)) } },
     )
 }

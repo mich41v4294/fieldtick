@@ -11,7 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -150,6 +150,7 @@ internal fun joinFailureText(r: JoinFailure): Int = when (r) {
     JoinFailure.PAST_GROUP -> R.string.ft_grp_join_err_past_group
     JoinFailure.GROUP_FULL -> R.string.ft_grp_join_err_full
     JoinFailure.TRANSPORT_UNAVAILABLE -> R.string.ft_grp_join_err_transport
+    JoinFailure.VERSION -> R.string.ft_grp_join_err_version
     JoinFailure.UNKNOWN -> R.string.ft_grp_join_err_unknown
 }
 
@@ -196,7 +197,7 @@ private fun JoinForm(
     IdentityFields(s.displayName, s.colourArgb, onName, onColour)
     ConsentCard()
     Button(onClick = onScan, enabled = s.nameOk, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.ft_grp_scan_action), modifier = Modifier.padding(start = 8.dp))
     }
     Text(stringResource(R.string.ft_grp_or_type_code), style = MaterialTheme.typography.titleSmall)

@@ -96,6 +96,54 @@ class ViewModelsTest {
         assertThat(vm.gone.value).isTrue()
     }
 
+    @Test fun `organizer actions go to the repository and the last organizer is told so`() = runTest {
+        val repo = FakeGroupUiRepository()
+        val vm = GroupDetailViewModel(repo, "g1")
+        val got = mutableListOf<GroupMessage>()
+        vm.messages.onEach { got += it }.launchIn(unconfined())
+        repo.nextResult = GroupActionResult.Done(); vm.promote("m-jana")
+        vm.handOver("m-petr")
+        repo.nextResult = GroupActionResult.LastOrganizer; vm.demote("m-me")
+        assertThat(repo.calls).containsAtLeast("promote:m-jana", "handOver:m-petr", "demote:m-me").inOrder()
+        assertThat(got).containsExactly(GroupMessage.PROMOTED, GroupMessage.HANDED_OVER, GroupMessage.LAST_ORGANIZER).inOrder()
+    }
+
+    @Test fun `the invitation approves with the history choice`() = runTest {
+        val repo = FakeGroupUiRepository()
+        repo.details.value = mapOf("g1" to Samples.detail(iAmOrganizer = true))
+        val vm = InviteViewModel(repo, "g1")
+        assertThat(vm.canShareHistory.value).isTrue()
+        vm.approve()
+        assertThat(repo.invite.history).isEqualTo(app.fieldtick.groupui.model.HistoryChoice.None)
+        vm.setHistory(app.fieldtick.groupui.model.HistoryChoice.Days(7))
+        vm.approve()
+        assertThat(repo.invite.history).isEqualTo(app.fieldtick.groupui.model.HistoryChoice.Days(7))
+        assertThat(repo.invite.approved).isEqualTo(2)
+    }
+
+    @Test fun `a member who is no organizer approves from now on whatever was chosen`() = runTest {
+        // group-decisions: only organizers share outings from before; the approval card shows a note instead of the choice
+        val repo = FakeGroupUiRepository()
+        val vm = InviteViewModel(repo, "g1")
+        assertThat(vm.canShareHistory.value).isFalse()
+        vm.setHistory(app.fieldtick.groupui.model.HistoryChoice.All)
+        vm.approve()
+        assertThat(repo.invite.history).isEqualTo(app.fieldtick.groupui.model.HistoryChoice.None)
+        // promoted while the invitation is open: the choice counts
+        repo.details.value = mapOf("g1" to Samples.detail(iAmOrganizer = true))
+        assertThat(vm.canShareHistory.value).isTrue()
+        vm.approve()
+        assertThat(repo.invite.history).isEqualTo(app.fieldtick.groupui.model.HistoryChoice.All)
+    }
+
+    @Test fun `the last organizer cannot leave but can when another organizer exists`() {
+        val alone = Samples.detail(iAmOrganizer = true)
+        assertThat(alone.lastOrganizer).isTrue()
+        val two = alone.copy(members = alone.members.map { if (it.id == "m-petr") it.copy(isOrganizer = true) else it })
+        assertThat(two.lastOrganizer).isFalse()
+        assertThat(two.organizers.map { it.id }).containsExactly("m-me", "m-petr")
+    }
+
     @Test fun `leaving and dissolving pass on the answer about friends data only when the action worked`() = runTest {
         val repo = FakeGroupUiRepository()
         GroupDetailViewModel(repo, "g1").leaveGroup(deleteFriendsData = true)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupDetailUi
 import app.fieldtick.groupui.model.GroupFormat
+import app.fieldtick.groupui.model.HistoryChoice
 import app.fieldtick.groupui.model.GroupPalette
 import app.fieldtick.groupui.model.GroupSettingsUi
 import app.fieldtick.groupui.model.GroupSummaryUi
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -114,7 +116,10 @@ class CreateGroupViewModel(private val repo: GroupUiRepository, private val sett
 // ---- Detail (members + outing) ------------------------------------------------------------------
 
 /** One-off messages the screen shows in a snackbar. */
-enum class GroupMessage { OUTING_STARTED, OUTING_JOINED, OUTING_LEFT, MEMBER_REMOVED, MEMBER_CONFIRMED, LEFT_GROUP, GROUP_DISSOLVED, GROUP_FULL, NOT_ALLOWED, FAILED }
+enum class GroupMessage {
+    OUTING_STARTED, OUTING_JOINED, OUTING_LEFT, MEMBER_REMOVED, MEMBER_CONFIRMED, LEFT_GROUP, GROUP_DISSOLVED, GROUP_FULL, NOT_ALLOWED, FAILED,
+    PROMOTED, DEMOTED, HANDED_OVER, LAST_ORGANIZER, OUTING_ENDED,
+}
 
 data class GroupDetailScreenState(
     val detail: GroupDetailUi? = null,
@@ -163,6 +168,7 @@ class GroupDetailViewModel(private val repo: GroupUiRepository, val groupId: Str
                 is GroupActionResult.Done -> { ok?.let { _messages.tryEmit(it) }; if (goneAfter) _gone.value = true }
                 GroupActionResult.GroupFull -> _messages.tryEmit(GroupMessage.GROUP_FULL)
                 GroupActionResult.NotAllowed -> _messages.tryEmit(GroupMessage.NOT_ALLOWED)
+                GroupActionResult.LastOrganizer -> _messages.tryEmit(GroupMessage.LAST_ORGANIZER)
                 // An error stays on screen with a "Try again" pill (style guide: messages that need attention are banners).
                 GroupActionResult.Failed -> retryAction.value = { act(ok, goneAfter, block) }
             }
@@ -189,6 +195,11 @@ class GroupDetailViewModel(private val repo: GroupUiRepository, val groupId: Str
         }
     }
     fun confirmMember(memberId: String) = act(GroupMessage.MEMBER_CONFIRMED) { repo.confirmMember(groupId, memberId) }
+    fun promote(memberId: String) = act(GroupMessage.PROMOTED) { repo.promote(groupId, memberId) }
+    /** Demote another organizer, or myself ("Step down"). */
+    fun demote(memberId: String) = act(GroupMessage.DEMOTED) { repo.demote(groupId, memberId) }
+    fun handOver(memberId: String) = act(GroupMessage.HANDED_OVER) { repo.handOver(groupId, memberId) }
+    fun endOutingForEveryone(outingId: String) = act(GroupMessage.OUTING_ENDED) { repo.endOutingForEveryone(outingId) }
 }
 
 // ---- Invite -------------------------------------------------------------------------------------
@@ -198,7 +209,13 @@ class InviteViewModel(private val repo: GroupUiRepository, private val groupId: 
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val state: StateFlow<InviteUiState> = handle.flatMapLatest { it.state }.stateIn(viewModelScope, SharingStarted.Eagerly, handle.value.state.value)
-    fun approve() = handle.value.approve()
+    private val _history = MutableStateFlow<HistoryChoice>(HistoryChoice.None)
+    /** What the next person approved here may read of the group's past (chosen on the invitation or the approval card). */
+    val history: StateFlow<HistoryChoice> = _history
+    fun setHistory(choice: HistoryChoice) { _history.value = choice }
+    /** Only an organizer may share outings from before (group-decisions); the core enforces it too. */
+    val canShareHistory: StateFlow<Boolean> = repo.group(groupId).map { it?.iAmOrganizer == true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    fun approve() = handle.value.approve(if (canShareHistory.value) _history.value else HistoryChoice.None)
     fun decline() = handle.value.decline()
 
     /** "New invitation" after this one expired, was declined or failed: the old one is closed (its secret voided) first. */

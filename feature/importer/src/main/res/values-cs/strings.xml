@@ -3,6 +3,7 @@
     <string name="imp_title">Importovat do FieldTick</string>
     <string name="imp_subtitle_single">Zkontrolujte rozpoznaný soubor před importem</string>
     <string name="imp_subtitle_multiple">Přijato položek: %1$d</string>
+    <string name="imp_share_limit">FieldTick převezme najednou nejvýše %1$d souborů. Vynechané soubory: %2$d. Sdílejte je znovu jako další dávku.</string>
     <string name="imp_action_import">Importovat</string>
     <string name="imp_action_import_count">Importovat (%1$d)</string>
     <string name="imp_action_cancel">Zrušit</string>

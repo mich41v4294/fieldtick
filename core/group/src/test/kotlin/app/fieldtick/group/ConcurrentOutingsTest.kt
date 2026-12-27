@@ -36,9 +36,10 @@ class ConcurrentOutingsTest {
     private fun outingsOf(n: SimNode, g: GroupId) = n.exec { n.store.outings(g) }
 
     /** Runs the split: North (A with B and C), South (D with E); H stays home; L joins the group through A during the split. */
-    private fun split(sameMomentSameName: Boolean, seed: Long): Triple<World, Outing, Outing> {
+    private fun split(sameMomentSameName: Boolean, seed: Long, beforeSplit: (World) -> Unit = {}, duringSplit: (World) -> Unit = {}): Triple<World, Outing, Outing> {
         val w = world(seed)
         val net = w.net
+        beforeSplit(w)
         net.partition(setOf(w.a, w.b, w.c, w.late), setOf(w.d, w.e), setOf(w.home))
         net.advance(60_000)
         val t0 = net.sched.currentTime
@@ -55,6 +56,7 @@ class ConcurrentOutingsTest {
         // nobody hears of the other part's outing
         for (n in listOf(w.a, w.b, w.c)) assertThat(outingsOf(n, w.g).map { it.id }).doesNotContain(south.id)
         for (n in listOf(w.d, w.e)) assertThat(outingsOf(n, w.g).map { it.id }).doesNotContain(north.id)
+        duringSplit(w)
         // L joins the group through A while the parts are apart
         Scenario.profile(w.late, "Lou")
         check(Scenario.join(net, w.a, w.late, w.g)); w.late.repo.setControlSyncWanted(true)
@@ -159,6 +161,19 @@ class ConcurrentOutingsTest {
     }
 
     /** (5) A member walks from one part to the other mid-outing and joins the outing there: one phone, one outing at a time. */
+    /**
+     * group-orgs: the owner's split with two organizers (GROUP_MODE.md 16): A organizes the north part, D (promoted before the split) the
+     * south; D also promotes E while apart. Both outings stay separate and correct, and every phone ends with the same three organizers.
+     */
+    @Test fun twoOrganizersEachRunTheirOwnOutingWhileTheGroupIsSplit() {
+        val (w, north, south) = split(false, 1_808,
+            beforeSplit = { x -> x.a.exec { x.a.repo.promote(x.g, x.d.id) }; check(x.net.settle(x.g, nodesToCheck = listOf(x.a, x.b, x.c, x.d, x.e, x.home))) },
+            duringSplit = { x -> x.d.exec { x.d.repo.promote(x.g, x.e.id) } })
+        check(w, north, south)
+        for (n in w.all) assertWithMessage(n.name).that(n.members(w.g).filter { it.role == Role.ORGANIZER }.map { it.id }.toSet()).containsExactly(w.a.id, w.d.id, w.e.id)
+        assertThat(w.net.errors).isEmpty()
+    }
+
     @Test fun aMemberWalkingFromOnePartToTheOtherMovesToThatOuting() {
         val w = world(4_103)
         val net = w.net

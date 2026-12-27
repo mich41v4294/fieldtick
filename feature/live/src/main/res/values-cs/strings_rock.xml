@@ -72,6 +72,8 @@
     <string name="rw_result_repeat_bad">Opakování se liší o %1$s — přiložení není opakovatelné</string>
     <string name="rw_repeat">Přiložit znovu</string>
     <string name="rw_open_find">Foto a poznámka</string>
+    <string name="rw_name_label">Název kamene</string>
+    <string name="rw_name_hint">Volitelné. Zobrazí se v žebříčku a v katalogu.</string>
     <string name="rw_done">Hotovo</string>
     <string name="rw_discard">Zahodit</string>
     <string name="rw_notes">Poznámky</string>

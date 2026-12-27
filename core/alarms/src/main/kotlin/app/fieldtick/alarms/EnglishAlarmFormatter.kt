@@ -57,8 +57,8 @@ object EnglishAlarmFormatter {
 
     private fun body(kind: AlarmKind, level: AlarmLevel, v: Double?, device: DeviceAlarmKind?, spoken: Boolean): String {
         val n = v?.let { number(it) }
-        val uSvH = if (spoken) "micro-sieverts per hour" else "µSv/h"
-        val uSv = if (spoken) "micro-sieverts" else "µSv"
+        val uSvH = if (spoken) "micro-sieverts per hour" else "μSv/h"
+        val uSv = if (spoken) "micro-sieverts" else "μSv"
         return when (kind) {
             AlarmKind.CONNECTION ->
                 if (level == AlarmLevel.CONNECTION_LOST) "Connection lost. Check the detector." else "No data from the detector."

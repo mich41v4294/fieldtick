@@ -22,11 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Diamond
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Map
@@ -703,11 +698,11 @@ private val Tab.label: Int
 
 private val Tab.icon: ImageVector
     get() = when (this) {
-        Tab.LIVE -> Icons.Outlined.Sensors
-        Tab.MAP -> Icons.Outlined.Map
-        Tab.RECORDS -> Icons.Outlined.Diamond
-        Tab.SPECTRUM -> Icons.Outlined.Equalizer
-        Tab.SETTINGS -> Icons.Outlined.Settings
+        Tab.LIVE -> Icons.Rounded.Sensors
+        Tab.MAP -> Icons.Rounded.Map
+        Tab.RECORDS -> Icons.Rounded.Diamond
+        Tab.SPECTRUM -> Icons.Rounded.Equalizer
+        Tab.SETTINGS -> Icons.Rounded.Settings
     }
 
 private val Tab.selectedIcon: ImageVector

@@ -183,11 +183,9 @@ abstract class FieldTickDatabase : RoomDatabase() {
                     moveBlob(db, id, length, File(dir, name))
                     true
                 } catch (e: Throwable) {
-                    // OutOfMemoryError inside SQLite's native allocation surfaces as SQLiteException/OOM.
-                    if (dir != null) {
-                        File(dir, name).delete()
-                        File(dir, "$name.part").delete()
-                    }
+                    // OutOfMemoryError inside SQLite's native allocation surfaces as SQLiteException/OOM. (dir is non-null here: `&&`.)
+                    File(dir, name).delete()
+                    File(dir, "$name.part").delete()
                     false
                 }
                 if (moved) {

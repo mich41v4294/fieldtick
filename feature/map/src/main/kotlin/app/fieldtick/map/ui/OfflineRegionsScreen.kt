@@ -31,7 +31,6 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +73,8 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /**
  * Stateful entry point: wires [OfflineRegionsScreen] to the app-wide [OfflineMapManager].
@@ -188,8 +189,8 @@ fun OfflineRegionsScreen(
             onDismissRequest = { confirmDelete = null },
             title = { Text(stringResource(R.string.offline_delete_title, r.name)) },
             text = { Text(stringResource(R.string.offline_delete_text, bytes(r.completedBytes))) },
-            confirmButton = { TextButton(onClick = { onDelete(r.id); confirmDelete = null }) { Text(stringResource(R.string.offline_delete)) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.offline_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { onDelete(r.id); confirmDelete = null }, destructive = true) { Text(stringResource(R.string.offline_delete)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.offline_cancel)) } },
         )
     }
 }

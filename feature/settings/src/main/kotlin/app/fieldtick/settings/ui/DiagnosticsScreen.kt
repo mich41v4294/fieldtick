@@ -14,21 +14,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ReportProblem
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -40,7 +40,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +71,7 @@ import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.LogFilter
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Connection log, record counters, raw captures and developer switches. */
 @Composable
@@ -99,14 +99,14 @@ fun DiagnosticsScreen(
                 Text(stringResource(R.string.diag_github_hint), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.size(8.dp))
                 FilledTonalButton(onClick = actions::onReportOnGitHub, enabled = !state.exportingBundle) {
-                    Icon(Icons.Outlined.BugReport, null, Modifier.size(18.dp))
+                    Icon(Icons.Rounded.BugReport, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.diag_github))
                 }
                 Spacer(Modifier.size(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = actions::onExportDebugBundle, enabled = !state.exportingBundle) {
-                        Icon(Icons.Outlined.Inventory2, null, Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Inventory2, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.diag_bundle))
                     }
@@ -145,7 +145,7 @@ fun DiagnosticsScreen(
                 SwitchRow(
                     it, stringResource(R.string.diag_capture), state.capturing, actions::onCaptureChange,
                     summary = stringResource(R.string.diag_capture_summary),
-                    leading = { RowIcon(Icons.Outlined.FiberManualRecord, tint = if (state.capturing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leading = { RowIcon(Icons.Rounded.FiberManualRecord, tint = if (state.capturing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                 )
             }
             state.captures.forEach { f ->
@@ -156,13 +156,13 @@ fun DiagnosticsScreen(
                         trailing = {
                             Row {
                                 IconButton(onClick = { actions.onShareCapture(f.name) }) {
-                                    Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.diag_share_capture, f.name))
+                                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.diag_share_capture, f.name))
                                 }
                                 IconButton(onClick = { actions.onExportCapture(f.name) }) {
-                                    Icon(Icons.Outlined.FileDownload, contentDescription = stringResource(R.string.diag_export_capture, f.name))
+                                    Icon(Icons.Rounded.FileDownload, contentDescription = stringResource(R.string.diag_export_capture, f.name))
                                 }
                                 IconButton(onClick = { confirmDelete = f.name }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.diag_delete_capture, f.name))
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.diag_delete_capture, f.name))
                                 }
                             }
                         },
@@ -180,7 +180,7 @@ fun DiagnosticsScreen(
             row {
                 SwitchRow(
                     it, stringResource(R.string.diag_crash_prompt), state.crashPromptEnabled, actions::onCrashPromptChange,
-                    summary = stringResource(R.string.diag_crash_prompt_summary), leading = { RowIcon(Icons.Outlined.ReportProblem) },
+                    summary = stringResource(R.string.diag_crash_prompt_summary), leading = { RowIcon(Icons.Rounded.ReportProblem) },
                 )
             }
             if (state.crashReports.isEmpty()) {
@@ -211,17 +211,17 @@ fun DiagnosticsScreen(
                     ContentRow(it) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = actions::onReportOnGitHub, enabled = !state.sharingCrashReports) {
-                                Icon(Icons.Outlined.BugReport, null, Modifier.size(18.dp))
+                                Icon(Icons.Rounded.BugReport, null, Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(stringResource(R.string.diag_github))
                             }
                             OutlinedButton(onClick = actions::onShareCrashReports, enabled = !state.sharingCrashReports) {
-                                Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(stringResource(R.string.diag_crash_share))
                             }
-                            TextButton(onClick = { confirmDeleteCrashes = true }) {
-                                Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
+                            FtTonalButton(onClick = { confirmDeleteCrashes = true }) {
+                                Icon(Icons.Rounded.DeleteSweep, null, Modifier.size(18.dp))
                                 Spacer(Modifier.size(6.dp))
                                 Text(stringResource(R.string.diag_crash_delete_all))
                             }
@@ -293,7 +293,7 @@ fun DiagnosticsScreen(
             row {
                 SwitchRow(
                     it, stringResource(R.string.diag_experimental_detectors), state.experimentalDetectors, actions::onExperimentalDetectorsChange,
-                    summary = stringResource(R.string.diag_experimental_detectors_summary), leading = { RowIcon(Icons.Outlined.Sensors) },
+                    summary = stringResource(R.string.diag_experimental_detectors_summary), leading = { RowIcon(Icons.Rounded.Sensors) },
                 )
             }
         }
@@ -302,15 +302,42 @@ fun DiagnosticsScreen(
             row {
                 SwitchRow(
                     it, stringResource(R.string.diag_developer), state.developerMode, actions::onDeveloperModeChange,
-                    summary = stringResource(R.string.diag_developer_summary), leading = { RowIcon(Icons.Outlined.Code) },
+                    summary = stringResource(R.string.diag_developer_summary), leading = { RowIcon(Icons.Rounded.Code) },
                 )
+            }
+            // With developer options off, the tools below are simply absent: say so and how to get them.
+            if (!state.developerMode && !state.simulatorEnabled) {
+                row {
+                    NavRow(
+                        it, stringResource(R.string.diag_developer_off), { actions.onDeveloperModeChange(true) },
+                        summary = stringResource(R.string.diag_developer_off_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        showChevron = false,
+                    )
+                }
             }
             // Keep the switch visible while the simulator runs, so fake readings can always be stopped.
             if (state.developerMode || state.simulatorEnabled) {
                 row {
                     SwitchRow(
                         it, stringResource(R.string.diag_simulator), state.simulatorEnabled, actions::onSimulatorChange,
-                        summary = stringResource(R.string.diag_simulator_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                        summary = stringResource(R.string.diag_simulator_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                    )
+                }
+            }
+            if (state.simulatorEnabled) {
+                row {
+                    SwitchRow(
+                        it, stringResource(R.string.diag_sim_hotspots), state.simulatorHotspots, actions::onSimulatorHotspotsChange,
+                        summary = stringResource(R.string.diag_sim_hotspots_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                    )
+                }
+            }
+            if (state.developerMode && !state.debugBuild) {
+                row {
+                    NavRow(
+                        it, stringResource(R.string.diag_sim_tools_debug_only), {}, enabled = false,
+                        summary = stringResource(R.string.diag_sim_tools_debug_only_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        showChevron = false,
                     )
                 }
             }
@@ -318,14 +345,14 @@ fun DiagnosticsScreen(
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_sim_link_loss), actions::onSimulateLinkLoss,
-                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { RowIcon(Icons.Outlined.LinkOff) },
+                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { RowIcon(Icons.Rounded.LinkOff) },
                         showChevron = false,
                     )
                 }
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_sim_spike), actions::onSimulateDoseSpike,
-                        summary = stringResource(R.string.diag_sim_spike_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                        summary = stringResource(R.string.diag_sim_spike_summary), leading = { RowIcon(Icons.Rounded.Science) },
                         showChevron = false,
                     )
                 }
@@ -334,7 +361,7 @@ fun DiagnosticsScreen(
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_crash_test), { confirmCrashNow = true },
-                        summary = stringResource(R.string.diag_crash_test_summary), leading = { RowIcon(Icons.Outlined.ReportProblem) },
+                        summary = stringResource(R.string.diag_crash_test_summary), leading = { RowIcon(Icons.Rounded.ReportProblem) },
                         showChevron = false,
                     )
                 }
@@ -348,7 +375,7 @@ fun DiagnosticsScreen(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     placeholder = { Text(stringResource(R.string.diag_log_filter)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
@@ -360,7 +387,7 @@ fun DiagnosticsScreen(
                             selected = minLevel == level,
                             onClick = { minLevel = level },
                             label = { Text(levelFilterLabel(level)) },
-                            leadingIcon = if (minLevel == level) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+                            leadingIcon = if (minLevel == level) { { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
                         )
                     }
                 }
@@ -371,13 +398,13 @@ fun DiagnosticsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { actions.onCopyLog(LogFilter.toText(filtered)) }, enabled = filtered.isNotEmpty()) {
-                        Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                    FtTonalButton(onClick = { actions.onCopyLog(LogFilter.toText(filtered)) }, enabled = filtered.isNotEmpty()) {
+                        Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.action_copy))
                     }
-                    TextButton(onClick = { confirmClear = true }, enabled = state.log.isNotEmpty()) {
-                        Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
+                    FtTonalButton(onClick = { confirmClear = true }, enabled = state.log.isNotEmpty()) {
+                        Icon(Icons.Rounded.DeleteSweep, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.diag_log_clear))
                     }

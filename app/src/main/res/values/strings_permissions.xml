@@ -35,4 +35,14 @@
     <string name="jit_battery_body">Android may pause FieldTick when the screen is off. Allow unrestricted battery use so the survey keeps recording.</string>
     <string name="jit_battery_action">Battery settings</string>
     <string name="jit_explainer_bar">Permissions</string>
+    <string name="jit_revoked_title">A permission was turned off</string>
+    <string name="jit_revoked_fix">Fix</string>
+    <string name="jit_revoked_location">Location access was turned off. Recording needs it.</string>
+    <string name="jit_revoked_location_running">Location access was turned off. The survey keeps recording, but without positions.</string>
+    <string name="jit_revoked_notifications">Notifications were turned off. Alarms and the survey status need them.</string>
+    <string name="jit_revoked_bluetooth">Nearby devices access was turned off. Connecting to a Bluetooth detector needs it.</string>
+    <string name="jit_revoked_nearby">Nearby devices access was turned off. Group outings need it to find friends’ phones.</string>
+    <string name="jit_revoked_microphone">Microphone access was turned off. Audio-input detectors and voice notes need it.</string>
+    <string name="jit_revoked_camera">Camera access was turned off. Scanning labels and taking find photos need it.</string>
+    <string name="jit_revoked_several">These were turned off: %1$s. The features that need them have stopped working.</string>
 </resources>

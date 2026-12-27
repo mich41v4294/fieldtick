@@ -51,7 +51,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +108,7 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Longest note a label carries; a label has room for a short remark, not a story. */
 private const val MAX_NOTE_CHARS = 140
@@ -442,7 +442,7 @@ fun LabelSheet(
             }
 
             if (!hasPrinters) {
-                TextButton(onClick = { onDismiss(); port.openPrinters() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                FtTonalButton(onClick = { onDismiss(); port.openPrinters() }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.st_br_add_printer))
                 }

@@ -42,6 +42,8 @@ data class ImportHubUiState(
     val isImporting: Boolean = false,
     val progressFraction: Float? = null,
     val finished: Boolean = false,
+    /** Files of the share beyond [ImportSizeCaps.MAX_FILES_PER_SHARE], not taken. */
+    val skippedOverLimit: Int = 0,
 ) {
     val readyCount: Int get() = items.count { it.canImport }
     val doneCount: Int get() = items.count { it.status is ImportItemStatus.Done }

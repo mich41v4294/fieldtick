@@ -28,13 +28,11 @@ import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -71,6 +69,8 @@ import app.fieldtick.sessions.model.GroupShareLines
 import app.fieldtick.sessions.model.SessionExportFormat
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Copies [text] to the clipboard (suspending Compose clipboard API). */
 @Composable
@@ -78,7 +78,7 @@ internal fun rememberCopier(): (label: String, text: String) -> Unit {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     // UNDISPATCHED: the clip is set before the caller continues (e.g. opens the browser and closes the sheet).
-    return { label, text -> scope.launch(start = CoroutineStart.UNDISPATCHED) { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }
+    return { label, text -> scope.launch(start = CoroutineStart.UNDISPATCHED) { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text.replace("\u2060", "")))) } }
 }
 
 /**
@@ -172,7 +172,12 @@ fun ExportSheetContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (exporting == f) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                    if (exporting == f) {
+                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(stringResource(R.string.st_exporting), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
                 IconButton(onClick = { onExport(f, ExportTarget.SAVE) }, enabled = enabled) {
                     Icon(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title))
@@ -226,10 +231,10 @@ fun rememberExactLocationGuard(): ExactLocationGuard {
             title = { Text(stringResource(R.string.st_exact_confirm_title)) },
             text = { Text(stringResource(R.string.st_exact_confirm_body)) },
             confirmButton = {
-                TextButton(onClick = { guard.pending = null; action(true) }) { Text(stringResource(R.string.st_exact_confirm_yes)) }
+                FtDialogConfirmButton(onClick = { guard.pending = null; action(true) }) { Text(stringResource(R.string.st_exact_confirm_yes)) }
             },
             dismissButton = {
-                TextButton(onClick = { guard.pending = null; action(false) }) { Text(stringResource(R.string.st_exact_confirm_round)) }
+                FtDialogDismissButton(onClick = { guard.pending = null; action(false) }) { Text(stringResource(R.string.st_exact_confirm_round)) }
             },
         )
     }
@@ -244,8 +249,8 @@ fun PublishedQuestionDialog(onMarkPublished: () -> Unit, onDismiss: () -> Unit) 
         icon = { Icon(Icons.Rounded.Public, null) },
         title = { Text(stringResource(R.string.st_published_title)) },
         text = { Text(stringResource(R.string.st_published_body)) },
-        confirmButton = { TextButton(onClick = { onMarkPublished(); onDismiss() }) { Text(stringResource(R.string.st_published_yes)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.st_published_no)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onMarkPublished(); onDismiss() }) { Text(stringResource(R.string.st_published_yes)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.st_published_no)) } },
     )
 }
 

@@ -57,6 +57,8 @@ object SettingsRegistry {
         const val DEVELOPER_MODE = false
         const val EXPERIMENTAL_DETECTORS = true
         const val SIMULATOR_ENABLED = false
+        /** The built-in simulator spikes on its own (demo hotspots); off so a steady background is the default. */
+        const val SIMULATOR_HOTSPOTS = false
         /** Raw capture writes detector frames to a file; off unless the user opts in for debugging. */
         const val RAW_CAPTURE = false
         const val CHART_LOG = false
@@ -243,6 +245,7 @@ object SettingsRegistry {
         ui("crashPrompt", SettingType.BOOLEAN, UiDefaults.CRASH_PROMPT, diag + "diag_crash_header", "diag_crash_prompt", "diag_crash_prompt_summary"),
         ui("developerMode", SettingType.BOOLEAN, UiDefaults.DEVELOPER_MODE, diag + "diag_developer_header", "diag_developer", "diag_developer_summary"),
         ui("simulatorEnabled", SettingType.BOOLEAN, UiDefaults.SIMULATOR_ENABLED, diag + "diag_developer_header", "diag_simulator", "diag_simulator_summary"),
+        ui("simulatorHotspots", SettingType.BOOLEAN, UiDefaults.SIMULATOR_HOTSPOTS, diag + "diag_developer_header", "diag_sim_hotspots", "diag_sim_hotspots_summary"),
         // ---- Detector › Check source (UI preferences; the log itself is in the database and in backups)
         ui("checkSourceTargetPercent", SettingType.FLOAT, UiDefaults.CHECK_SOURCE_TARGET_PERCENT, checkSource + "ft_cs_settings_counting_header", "ft_cs_set_target", "ft_cs_set_target_summary"),
         ui("checkSourceMaxMinutes", SettingType.INT, UiDefaults.CHECK_SOURCE_MAX_MINUTES, checkSource + "ft_cs_settings_counting_header", "ft_cs_set_max_minutes", "ft_cs_set_max_minutes_summary"),

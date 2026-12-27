@@ -28,6 +28,7 @@
     <string name="ft_cov_save">Save area</string>
     <string name="ft_cov_default_name">Area %1$d</string>
     <string name="ft_cov_name_title">Name the area</string>
+    <string name="ft_cov_name_duplicate">Another area already has this name. You can still keep it.</string>
     <string name="ft_cov_name_label">Name</string>
     <string name="ft_cov_pick_title">Pick an imported area</string>
     <string name="ft_cov_pick_hint">Tap inside a polygon of an imported layer.</string>
@@ -67,7 +68,7 @@
     <string name="ft_cov_sum_lines">Lines done: %1$d of %2$d</string>
     <string name="ft_cov_sum_time">Time: %1$s</string>
     <string name="ft_cov_sum_finds">Finds: %1$d</string>
-    <string name="ft_cov_sum_peak">Highest dose rate: %1$s&#160;µSv/h</string>
+    <string name="ft_cov_sum_peak">Highest dose rate: %1$s&#160;μSv/h</string>
     <string name="ft_cov_sum_done">Done</string>
     <string name="ft_cov_sum_continue">Continue sweep</string>
     <string name="ft_cov_pace_fast">Fast pace: the strip you cover is narrower. Slow down for full coverage.</string>

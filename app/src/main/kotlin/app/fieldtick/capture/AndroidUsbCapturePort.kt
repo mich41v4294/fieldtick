@@ -11,6 +11,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import androidx.core.content.ContextCompat
 import app.fieldtick.usb.UsbProbeTables
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import kotlinx.coroutines.CompletableDeferred
@@ -117,7 +118,7 @@ class AndroidUsbCapturePort(
             }
         }
         val action = "app.fieldtick.USB_CAPTURE_PERMISSION"
-        context.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
         try {
             val pi = PendingIntent.getBroadcast(context, device.deviceId, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             manager.requestPermission(device, pi)

@@ -146,6 +146,32 @@ class RadProProtocolAndFaultTest {
     }
 
     @Test
+    fun aLateReplyIsNotTakenForTheNextCommandsAnswer() = runTest {
+        // Replies carry no command echo. A pulse count that arrives after its 2 s timeout (and after the next command
+        // went out) was read as the tube rate: a count-rate spike of pulses/60 cps.
+        val clock = object : DetectorClock {
+            override fun elapsedMs() = testScheduler.currentTime
+            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+        }
+        val fake = FakeRadPro(clock, trueCps = 2.0, scope = backgroundScope)
+        val transport = LoopbackStreamTransport(RadProDriver.USB_SERIAL_PROFILE, fake)
+        val conn = RadProDriver().create(transport, DriverEnvironment(clock))
+        conn.handshake()
+        fake.setPulseBase(4_000_000)
+        fake.replyDelayMs = 150
+        fake.lateCommand = RadProProtocol.CMD_TUBE_PULSE_COUNT
+        fake.lateByMs = RadProDriver.COMMAND_TIMEOUT_MS + 80
+        val events = mutableListOf<DetectorEvent>()
+        val job = backgroundScope.launch { conn.events().collect { events += it } }
+        advanceTimeBy(10_000)
+        runCurrent()
+        job.cancel()
+        val readings = events.filterIsInstance<DetectorEvent.Reading>()
+        assertThat(readings.size).isAtLeast(2)
+        readings.forEach { assertThat(it.cps).isWithin(1e-3).of(2.0) }
+    }
+
+    @Test
     fun handshakeFailsCleanlyOnErrorResponse() = runTest {
         val clock = object : DetectorClock {
             override fun elapsedMs() = testScheduler.currentTime

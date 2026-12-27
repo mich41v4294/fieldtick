@@ -20,6 +20,38 @@ interface PressureSource {
 }
 
 /**
+ * Gives the barometer to the newest recording. Recordings can overlap for a moment (a stop still flushing while the next
+ * recording starts); plain start/stop calls let the old recording's stop switch the sensor off under the new one, which
+ * then recorded no pressure at all. Only the newest holder's release stops it; a holder that never releases is replaced
+ * by the next recording (no permanent leak).
+ */
+internal class PressureLeases(private val source: PressureSource) {
+    private var newest = 0
+    private var listening = false
+
+    /** Starts listening for a new recording, which becomes the owner. The returned release is idempotent. */
+    @Synchronized
+    fun acquire(): () -> Unit {
+        if (!listening) {
+            source.start()
+            listening = true
+        }
+        val token = ++newest
+        return { release(token) }
+    }
+
+    @Synchronized
+    private fun release(token: Int) {
+        if (token == newest && listening) {
+            source.stop()
+            listening = false
+        }
+    }
+
+    fun latestHpa(): Double? = source.latestHpa()
+}
+
+/**
  * The phone's barometer (`TYPE_PRESSURE`, no permission needed). It listens only while a session records, at the
  * normal (slow) sensor rate, and a reading older than [STALE_MS] counts as absent, so the recorder never attaches an
  * out-of-date pressure to a sample.

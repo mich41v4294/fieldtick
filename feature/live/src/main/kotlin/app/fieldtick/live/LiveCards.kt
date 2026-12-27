@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -41,7 +42,6 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.ceil
+import app.fieldtick.designsystem.FtTonalButton
 
 // ------------------------------------------------------------------------------------------
 // Background capture
@@ -109,7 +110,7 @@ internal fun BackgroundCaptureCard(bg: BackgroundUiState, onCancel: () -> Unit, 
             }
         }
         Row(Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = tokens.touch)) {
+            FtTonalButton(onClick = onCancel, modifier = Modifier.heightIn(min = tokens.touch)) {
                 Text(stringResource(R.string.live_cancel))
             }
         }
@@ -170,7 +171,7 @@ internal fun BackgroundUnsteadyCard(onRecapture: () -> Unit, onKeep: () -> Unit,
                 }
             }
             Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onKeep, modifier = Modifier.heightIn(min = tokens.touch)) { Text(stringResource(R.string.live_bg_unsteady_keep)) }
+                FtTonalButton(onClick = onKeep, modifier = Modifier.heightIn(min = tokens.touch)) { Text(stringResource(R.string.live_bg_unsteady_keep)) }
                 FilledTonalButton(onClick = onRecapture, modifier = Modifier.heightIn(min = tokens.touch)) {
                     Text(stringResource(R.string.live_bg_unsteady_recapture))
                 }
@@ -328,27 +329,117 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
                 )
             }
         }
+        var confirmStop by remember { mutableStateOf(false) }
+        val controls: @Composable () -> Unit = {
+            if (rec.active) {
+                // Stop session is the card's own top-right control (an outlined error pill), far from the floating toolbar.
+                StopSessionPill(onClick = { confirmStop = true })
+                RecordOptionsButton(state, actions)
+            } else {
+                RecordSplitButton(state, actions)
+            }
+        }
         if (stacked) {
             Column(
                 Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 statusText(Modifier.fillMaxWidth())
-                RecordSplitButton(state, actions)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { controls() }
             }
         } else {
             Row(
                 Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (rec.active) 8.dp else 12.dp),
             ) {
                 statusText(Modifier.weight(1f))
-                RecordSplitButton(state, actions)
+                controls()
             }
+        }
+        if (confirmStop && rec.active) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmStop = false },
+                title = { Text(stringResource(R.string.live_stop_session_confirm_title)) },
+                text = { Text(stringResource(R.string.live_stop_session_confirm_body)) },
+                confirmButton = {
+                    app.fieldtick.designsystem.FtDialogConfirmButton(onClick = { confirmStop = false; actions.onStopRecording() }) {
+                        Text(stringResource(R.string.live_stop_session))
+                    }
+                },
+                dismissButton = {
+                    app.fieldtick.designsystem.FtDialogDismissButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.live_cancel)) }
+                },
+            )
         }
         // Ending the whole survey (distinct from stopping the recording) lives in the floating
         // toolbar stack next to the "Mark find" button while a survey runs (see LiveScreen),
         // not in this card.
+    }
+}
+
+/** Outlined error pill that ends the recording; the card asks for confirmation first. */
+@Composable
+private fun StopSessionPill(onClick: () -> Unit) {
+    val tokens = LocalLiveTokens.current
+    // The theme's error role, so the outline and label stay readable on the dark surface too.
+    val danger = MaterialTheme.colorScheme.error
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = tokens.touch),
+        border = BorderStroke(maxOf(tokens.outline, 1.dp), danger),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = danger),
+    ) {
+        Icon(Icons.Rounded.Stop, null, Modifier.size(ButtonDefaults.IconSize))
+        Text(stringResource(R.string.live_stop_session), Modifier.padding(start = 6.dp), maxLines = 1)
+    }
+}
+
+/** While recording, the record menu (car mode, rock measurement, scan a label) sits behind a plain overflow button. */
+@Composable
+private fun RecordOptionsButton(state: LiveUiState, actions: LiveActions) {
+    val tokens = LocalLiveTokens.current
+    var menu by remember { mutableStateOf(false) }
+    val desc = stringResource(R.string.live_record_options)
+    Box {
+        androidx.compose.material3.IconButton(
+            onClick = { menu = true },
+            modifier = Modifier.size(tokens.touch).semantics { contentDescription = desc },
+        ) { Icon(Icons.Rounded.MoreVert, null) }
+        RecordMenu(menu, { menu = false }, recording = true, actions)
+    }
+}
+
+@Composable
+private fun RecordMenu(expanded: Boolean, onDismiss: () -> Unit, recording: Boolean, actions: LiveActions) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.live_open_car_mode)) },
+            leadingIcon = { Icon(Icons.Rounded.DirectionsCar, null) },
+            onClick = { onDismiss(); actions.onOpenCarMode() },
+        )
+        if (!recording) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.live_start_session)) },
+                leadingIcon = { Icon(Icons.Rounded.FiberManualRecord, null) },
+                onClick = { onDismiss(); actions.onStartRecording() },
+            )
+        }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.live_measure_rock_standard)) },
+            leadingIcon = { Icon(Icons.Rounded.Verified, null) },
+            onClick = { onDismiss(); actions.onStartStandardRockMeasurement() },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.live_measure_rock)) },
+            leadingIcon = { Icon(Icons.Rounded.Diamond, null) },
+            onClick = { onDismiss(); actions.onStartRockMeasurement() },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.live_scan_label)) },
+            leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null) },
+            onClick = { onDismiss(); actions.onScanLabel() },
+        )
     }
 }
 
@@ -389,33 +480,7 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                     )
                     Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(SplitButtonDefaults.TrailingIconSize).rotate(rotation))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.live_open_car_mode)) },
-                        leadingIcon = { Icon(Icons.Rounded.DirectionsCar, null) },
-                        onClick = { menu = false; actions.onOpenCarMode() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (recording) R.string.live_stop_session else R.string.live_start_session)) },
-                        leadingIcon = { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null) },
-                        onClick = { menu = false; if (recording) actions.onStopRecording() else actions.onStartRecording() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.live_measure_rock_standard)) },
-                        leadingIcon = { Icon(Icons.Rounded.Verified, null) },
-                        onClick = { menu = false; actions.onStartStandardRockMeasurement() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.live_measure_rock)) },
-                        leadingIcon = { Icon(Icons.Rounded.Diamond, null) },
-                        onClick = { menu = false; actions.onStartRockMeasurement() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.live_scan_label)) },
-                        leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null) },
-                        onClick = { menu = false; actions.onScanLabel() },
-                    )
-                }
+                RecordMenu(menu, { menu = false }, recording, actions)
             }
         },
     )

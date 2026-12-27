@@ -5,6 +5,8 @@
     <string name="ft_ds_dismiss">Zavrieť</string>
     <string name="ft_ds_more_actions">Ďalšie akcie</string>
     <string name="ft_ds_cps_compare_note">Počet impulzov za sekundu závisí od detektora – cps rôznych detektorov nemožno porovnávať. Na porovnanie použite dávkový príkon (μSv/h).</string>
+    <string name="ft_ds_info_about">Čo znamená „%1$s“?</string>
+    <string name="ft_ds_info_close">Zavrieť</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Zavrieť panel</string>
 </resources>

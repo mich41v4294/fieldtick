@@ -30,8 +30,9 @@ class BrotherLinksTest {
         override val inputStream = ByteArrayInputStream(ByteArray(0))
         override val outputStream = out
         var connected = false
+        var closes = 0
         override fun connect() { if (failSecure) throw IOException("secure failed"); connected = true }
-        override fun close() {}
+        override fun close() { closes++ }
     }
 
     private class FakeDevice(val socket: FakeSocket, override val bonded: Boolean = true, val insecure: FakeSocket = FakeSocket()) : RfcommDeviceAdapter {
@@ -100,5 +101,22 @@ class BrotherLinksTest {
         assertThat(dev.insecure.out.toByteArray().toList()).containsExactly(1.toByte(), 2.toByte(), 3.toByte()).inOrder()
         val bad = FakeDevice(FakeSocket(failSecure = true), insecure = FakeSocket(failSecure = true))
         assertThat(failure { links(device = bad).open(bt) }).isInstanceOf(BrotherFailure.Unreachable::class.java)
+    }
+
+    @Test fun socketsWhoseConnectFailedAreClosed() {
+        // A failed RFCOMM connect leaves the socket (and its channel) open unless it is closed: every retry and fallback
+        // of a printer out of range would leak one.
+        val secure = FakeSocket(failSecure = true)
+        val insecure = FakeSocket(failSecure = true)
+        assertThat(failure { links(device = FakeDevice(secure, insecure = insecure)).open(bt) }).isInstanceOf(BrotherFailure.Unreachable::class.java)
+        assertThat(secure.closes).isEqualTo(BrotherLinks.CONNECT_ATTEMPTS)
+        assertThat(insecure.closes).isEqualTo(BrotherLinks.CONNECT_ATTEMPTS)
+
+        // The socket that did connect stays open for the job.
+        val fallback = FakeSocket()
+        val dev = FakeDevice(FakeSocket(failSecure = true), insecure = fallback)
+        links(device = dev).open(bt)
+        assertThat(dev.socket.closes).isEqualTo(1)
+        assertThat(fallback.closes).isEqualTo(0)
     }
 }

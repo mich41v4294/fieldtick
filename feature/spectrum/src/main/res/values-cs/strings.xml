@@ -294,6 +294,8 @@
     <string name="ec_residuals">Rezidua</string>
     <string name="ec_resid_row">Kanál %1$s, reziduum %2$s&#160;keV (%3$s σ)</string>
     <string name="ec_fit_good">V proložení nebyl nalezen žádný problém</string>
+    <string name="ec_warn_offset_shift">Velká změna posunu (a0): %1$s keV (σ %2$s keV). Před použitím zkontrolujte vybrané píky.</string>
+    <string name="ec_warn_offset_uncertain">Posun (a0) je nejistý o ± %1$s keV. Dva píky ho neurčí: přidejte další zdroj nebo zkontrolujte vybrané píky.</string>
     <string name="ec_warn_offset">Posun u kanálu 0 (a0) je mimo to, co detektor může mít, takže by se impulzy objevily při záporných energiích. Pravděpodobně je některý pík špatně nebo je k proložení křivky příliš málo píků. Před použitím píky zkontrolujte.</string>
     <string name="ec_warn_few_points">Proložení prochází píky přesně, takže ho nelze ověřit. Přidejte zdroj nebo další pík.</string>
     <string name="ec_warn_narrow_range">Mimo rozsah energií píků je kalibrace extrapolovaná a může se lišit o více než 1&#160;%. Přidejte zdroj s nižšími nebo vyššími čarami.</string>

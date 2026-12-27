@@ -37,7 +37,7 @@ jobs:
   build:
     name: Build APKs, Play bundles and README files
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 150   # R8 on phone + watch, sideload and Play, adds ~20-30 min
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
       # Empty for a plain workflow_dispatch (artifacts only); otherwise the release the files are attached to.
@@ -102,6 +102,13 @@ jobs:
           # docs/RELEASING.md. Debug APKs stay universal, so they are built in a second invocation without the property.
           ./gradlew :app:assembleRelease :wear:assembleRelease :wear-watchface:assembleRelease -Pfieldtick.androidAuto=true -Pfieldtick.abiSplits=true "${args[@]}" --stacktrace
           ./gradlew :app:assembleDebug :wear:assembleDebug :wear-watchface:assembleDebug -Pfieldtick.androidAuto=true "${args[@]}" --stacktrace
+          # R8 mapping of the sideload release APKs (one per app; both phone APKs share it). Collected now: the Play
+          # bundle step below writes the same build/outputs/mapping/release/ path. Names are not obfuscated (see
+          # app/proguard-rules.pro), but R8 inlining shifts line numbers, so stack traces need the mapping to be exact.
+          mkdir -p dist
+          v="${VERSION//\//-}"
+          cp app/build/outputs/mapping/release/mapping.txt "dist/fieldtick-phone-$v-mapping.txt"
+          cp wear/build/outputs/mapping/release/mapping.txt "dist/fieldtick-watch-$v-mapping.txt"
 
       - name: Generate supported detectors README
         run: ./gradlew generateDocs --stacktrace
@@ -156,8 +163,8 @@ jobs:
             suffix="-unsigned"
           fi
           # Google Play bundles (unsigned bundles say so in the name, like the APKs). The watch faces are separate
-          # Play apps, one bundle each. R8 is off today, so there is no mapping.txt; if minify is ever enabled the
-          # mapping files are collected here for the Play Console deobfuscation upload.
+          # Play apps, one bundle each. The R8 mapping.txt of the phone and watch bundles is collected for the Play
+          # Console deobfuscation upload (docs/RELEASING.md); the watch faces have no code and no mapping.
           cp app/build/outputs/bundle/release/app-release.aab "dist/fieldtick-phone-play-$v$suffix.aab"
           cp wear/build/outputs/bundle/release/wear-release.aab "dist/fieldtick-watch-play-$v$suffix.aab"
           for face in analog digital; do
@@ -168,6 +175,8 @@ jobs:
             f="$mod/build/outputs/mapping/release/mapping.txt"
             if [ -f "$f" ]; then cp "$f" "dist/fieldtick-$name-play-$v-mapping.txt"; echo "Collected $f"; fi
           done
+          # R8 mappings are large text (~185 MB for the phone); ship them as one zip instead of loose files.
+          (cd dist && zip -q -9 "fieldtick-mappings-$v.zip" fieldtick-*-mapping.txt && rm fieldtick-*-mapping.txt)
           # Keep the licence and attribution bundle beside the binaries; sha256sum includes it too.
           (cd "$GITHUB_WORKSPACE" && zip -q -r "dist/fieldtick-licenses-$v.zip" LICENSE NOTICE third_party_licenses)
           (cd docs/screenshots/readme && zip -q -r "$GITHUB_WORKSPACE/dist/fieldtick-screenshots-$v.zip" .)

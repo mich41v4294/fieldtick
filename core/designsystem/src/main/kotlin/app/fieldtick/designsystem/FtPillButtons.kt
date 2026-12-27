@@ -1,0 +1,95 @@
+package app.fieldtick.designsystem
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/**
+ * Pill buttons for places where a bare text action used to be (dialog buttons, inline "retry", "show more", "close").
+ * The style guide has no text-only actions: every action is a filled, tonal or outlined pill, so it always looks
+ * tappable and keeps a 48 dp (56 dp in glove mode) touch target.
+ */
+
+/** Secondary pill action inside a screen or card (the old inline text button). */
+@Composable
+fun FtTonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        enabled = enabled,
+        colors = colors,
+        contentPadding = contentPadding,
+        content = content,
+    )
+}
+
+/** Primary pill of a dialog (`confirmButton`); [destructive] paints it in the error colour (delete, leave, discard). */
+@Composable
+fun FtDialogConfirmButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        enabled = enabled,
+        colors = if (destructive) ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError) else ButtonDefaults.buttonColors(),
+        content = content,
+    )
+}
+
+/** Secondary (outlined) pill of a dialog (`dismissButton`: cancel, close, not now). */
+@Composable
+fun FtDialogDismissButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        enabled = enabled,
+        content = content,
+    )
+}
+
+/** Outlined destructive pill (leave group, dissolve, clear data) shown inline, not in a dialog. */
+@Composable
+fun FtDestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val error = MaterialTheme.colorScheme.error
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        enabled = enabled,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
+        border = BorderStroke(1.dp, error),
+        content = content,
+    )
+}

@@ -2,6 +2,7 @@ package app.fieldtick.group
 
 import app.fieldtick.model.AlarmLevel
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import org.junit.Test
@@ -47,6 +48,15 @@ class RandomSimTest {
      */
     @Test fun regressionSeedsOfRound2() {
         runAll(listOf(3, 4, 15, 20, 91, 127, 197, 211, 237, 274, 276, 396)) { runSeed(it.toLong()) }
+    }
+
+    /**
+     * Seeds that failed during group-decisions, always run: 1954 (an organizer rotated while it was being demoted and removed elsewhere;
+     * a member linked to it adopted the new generation and wrote under it, and the others, who drop that key update beyond the removal's
+     * cutoff, were offered those events for ever: such a generation is now dead on every phone, GroupEngine.deadGen).
+     */
+    @Test fun regressionSeedsOfGroupDecisions() {
+        runAll(listOf(1954)) { runSeed(it.toLong()) }
     }
 
     @Test fun anOlderBuildInTheGroupLosesNothingItCanReadAndIsNotFlooded() {
@@ -110,6 +120,12 @@ class RandomSimTest {
         // sometimes refused), explicit rekeys while a member is cut off (it must find the group again on an old key), and a member who
         // left coming back with a new invitation
         val rnd3 = Random(seed * 1_000_003 + 17)
+        // a fourth stream (group-orgs, GROUP_MODE.md 16): several organizers promoting, demoting and handing over, also two at once in
+        // two parts of a split group; the late joiner gets a random history window. N0 stays an organizer throughout (the other streams
+        // remove and rekey through it).
+        val rnd4 = Random(seed * 2_000_029 + 29)
+        // each split with two organizers acting apart may cost one more rotation (both rotate for what they saw, then once more after)
+        var orgSplits = 0
         val net = SimNetwork(seed)
         val n = 2 + rnd.nextInt(4)
         val extra = if (rnd3.nextInt(5) == 0) 3 else 0
@@ -181,7 +197,8 @@ class RandomSimTest {
                     lateJoined = true
                     for (x in everyone) if (x !== late) net.link(late, x, LinkProfile.GOOD)
                     Scenario.profile(late, "Late")
-                    if (Scenario.join(net, nodes[0], late, g.id)) { late.repo.setControlSyncWanted(true); late.exec { late.repo.joinOuting(o.id, null) }; members += late }
+                    val history = listOf(HistoryShare.None, HistoryShare.Days(1), HistoryShare.Outings(1), HistoryShare.All)[rnd4.nextInt(4)]
+                    if (Scenario.join(net, nodes[0], late, g.id, history = history)) { late.repo.setControlSyncWanted(true); late.exec { late.repo.joinOuting(o.id, null) }; members += late }
                 }
                 12 -> if (removed == null && left == null && rejoined == null && !lateJoined && crashed == null && nodes.size > 2) {
                     val victim = nodes[1 + rnd.nextInt(nodes.size - 1)]
@@ -238,6 +255,31 @@ class RandomSimTest {
                 // a phone clock set 13 h ahead (more than the idle auto-close), set right one step later
                 in 31..33 -> live2.pick(rnd2)?.let { v -> v.skewMs += 13 * 3_600_000L; jumped += v }
             }
+            // ---- organizers from the fourth stream ----
+            val live4 = members.filter { it.running && it !== removed && it !== left && it !== rejoined && it !== crashed }
+            fun orgsOf(x: SimNode) = x.members(g.id).filter { it.role == Role.ORGANIZER && it.state == MemberState.ACTIVE }.map { it.id }.toSet()
+            fun act(org: SimNode, block: suspend () -> Unit) { runCatching { org.exec(block) } }
+            when (rnd4.nextInt(100)) {
+                in 0..5 -> live4.filter { it.id in orgsOf(it) }.pick(rnd4)?.let { org ->
+                    live4.filter { it !== org && it !== nodes[0] }.pick(rnd4)?.let { s -> act(org) { org.repo.promote(g.id, s.id) } }
+                }
+                in 6..8 -> live4.filter { it !== nodes[0] && it.id in orgsOf(it) }.pick(rnd4)?.let { org ->
+                    live4.filter { it !== nodes[0] && it.id in orgsOf(org) }.pick(rnd4)?.let { t -> act(org) { org.repo.demote(g.id, t.id) } }
+                }
+                in 9..10 -> live4.filter { it !== nodes[0] && it.id in orgsOf(it) }.pick(rnd4)?.let { org ->
+                    live4.filter { it !== org && it !== nodes[0] }.pick(rnd4)?.let { s -> act(org) { org.repo.handOver(g.id, s.id) } }
+                }
+                // two organizers act at the same time in two parts of a split group (the split lasts until something heals it)
+                in 11..13 -> if (live4.size >= 4) {
+                    val shuffled = live4.shuffled(rnd4); val half = shuffled.take(shuffled.size / 2).toSet(); val other = shuffled.drop(shuffled.size / 2).toSet()
+                    net.partition(half, other); orgSplits++
+                    for (part in listOf(half, other)) part.filter { it.id in orgsOf(it) }.pick(rnd4)?.let { org ->
+                        part.filter { it !== org && it !== nodes[0] }.pick(rnd4)?.let { s ->
+                            if (s.id in orgsOf(org) && org !== nodes[0] || rnd4.nextBoolean()) act(org) { org.repo.demote(g.id, s.id) } else act(org) { org.repo.promote(g.id, s.id) }
+                        }
+                    }
+                }
+            }
             // ---- faults from the third stream ----
             val live3 = members.filter { it.running && it !== removed && it !== left && it !== rejoined }
             when (rnd3.nextInt(100)) {
@@ -275,7 +317,7 @@ class RandomSimTest {
         val settled = net.settle(g.id, maxMs = 7_200_000, nodesToCheck = honest)
         val settleMs = net.sched.currentTime - healedAt
         if (!settled) {
-            val dump = honest.joinToString("\n") { x -> "${x.name} running=${x.running} removed=${x === removed} vv=${x.exec { x.store.versionVector(g.id) }} links=${x.repo.syncStatus.value.links.map { it.state + ":" + it.peer?.hex?.take(4) }} keys=${x.exec { x.store.keyGens(g.id, g.id.hex) }} id=${x.id.hex.take(4)} log=${x.engine.linkLog.takeLast(4)}" }
+            val dump = honest.joinToString("\n") { x -> "${x.name} diff+=${(x.liveEvents().keys - honest[0].liveEvents().keys).map { it.first.scope.take(4) + "/" + it.first.member.hex.take(4) + "#" + it.second }.take(6)} diff-=${(honest[0].liveEvents().keys - x.liveEvents().keys).map { it.first.scope.take(4) + "/" + it.first.member.hex.take(4) + "#" + it.second }.take(6)} ctl=${x.store.allLive().filter { it.scope == g.id.hex }.groupBy { it.writer.hex.take(4) }.mapValues { (_, v) -> v.map { "" + it.seq + ":" + it.type + "/" + it.gen } }} orgs=${x.exec { x.engine.lock.withLock { x.engine.rts[g.id]?.roster?.let { r -> r.organizers.map { it.hex.take(4) } + " chain=" + r.organizerChain.map { it.hex.take(4) } + " roles=" + x.engine.rts[g.id]!!.controlEvents.filter { it is GroupEvent.RoleChanged || it is GroupEvent.Revoked }.map { e -> e.writer.hex.take(4) + "#" + e.seq + "@" + (e.hlcMs % 10_000_000) + (if (e is GroupEvent.RoleChanged) (if (e.organizer) "+" else "-") + e.subject.hex.take(4) + e.seen.map { (m, q) -> m.hex.take(2) + q } else "R" + (e as GroupEvent.Revoked).subject.hex.take(4)) + (if (Authority.idOf(e) in r.authorized) "ok" else "X") } } } }} running=${x.running} removed=${x === removed} vv=${x.exec { x.store.versionVector(g.id) }} links=${x.repo.syncStatus.value.links.map { it.state + ":" + it.peer?.hex?.take(4) }} keys=${x.exec { x.store.keyGens(g.id, g.id.hex) }} id=${x.id.hex.take(4)} log=${x.engine.linkLog.takeLast(4)} unsent=${x.exec { x.engine.lock.withLock { x.engine.links?.unsentLive()?.take(8) } }} offers=${x.exec { x.engine.lock.withLock { x.engine.links?.offerDiagnostics() } }} pend=${x.exec { x.engine.lock.withLock { x.engine.rts[g.id]?.let { it.roster.pendingAuthority.toString() + " parked=" + it.parked.size + " orgs=" + it.roster.organizers.map { o -> o.hex.take(4) } + " okeys=" + it.keys.map { (k, v) -> k.take(4) + ":" + v.keys } + " ku=" + it.keyUpdateEvents.map { k -> k.scope.take(4) + "/" + k.writer.hex.take(4) + "#" + k.seq + ":" + k.newGen + " w=" + k.wraps.map { w -> w.member.hex.take(4) } + " auth=" + (Authority.idOf(k) in it.roster.authorized) } + " pku=" + it.pendingKeyUpdates.size + " outs=" + it.outings.values.map { o -> o.id.hex.take(4) + "/" + o.state } } } }}" }
             throw AssertionError("did not settle (removed=${removed?.name} late=$lateJoined crashed=${crashed?.name})\n$dump")
         }
         assertThat(net.errors).isEmpty()
@@ -313,6 +355,9 @@ class RandomSimTest {
             if (shown != null && f.deleted && !shown.deleted) throw AssertionError("find ${f.uuid} withdrawn by ${f.node.name} is still shown; touched=${f.touched} withdrawn=${f.withdrawn} lossAt=${lossAt.mapKeys { it.key.name }} " +
                 "events=${honest[0].store.allLive().filter { it.writer == f.node.id && it.scope == o.id.hex && it.type in setOf(EventType.FIND, EventType.FIND_EDIT, EventType.FIND_DELETE) }.map { "${it.seq}:${it.type}" }} log=${f.log}")
         }
+        // group-orgs: every honest phone shows the same organizers, at least one (16.2)
+        val orgSets = honest.map { x -> x.members(g.id).filter { it.role == Role.ORGANIZER && it.state == MemberState.ACTIVE }.map { it.id }.toSet() }
+        if (orgSets.any { it != orgSets[0] } || orgSets[0].isEmpty()) throw AssertionError("organizers differ: " + honest.zip(orgSets).joinToString { (x, s) -> x.name + "=" + s.map { it.hex.take(4) } })
         // 2. no loss / 7. identical event sets
         val ev0 = honest[0].liveEvents()
         for (x in honest) assertThat(x.liveEvents()).isEqualTo(ev0)
@@ -350,13 +395,15 @@ class RandomSimTest {
         }
         // a departure costs one key rotation, not a rotation per tick (a leaver's clock can run ahead of the organizer's)
         // group-orgs: one rotation is one epoch (`gen ushr 16`, 16.3)
-        left?.let { for (x in honest) assertThat(x.exec { x.store.keyGens(g.id, g.id.hex) }.max() ushr 16).isAtMost(2 + rekeys) }
+        left?.let { for (x in honest) assertWithMessage("${x.name} gens ${x.exec { x.store.keyGens(g.id, g.id.hex) }} rekeys=$rekeys splits=$orgSplits orgs=${x.members(g.id).filter { it.role == Role.ORGANIZER }.map { it.name }} log=" +
+            honest[0].store.allLive().filter { it.type == EventType.KEY_UPDATE && it.scope == g.id.hex }.map { it.writer.hex.take(4) + "#" + it.seq + ":" + it.gen })
+            .that(x.exec { x.store.keyGens(g.id, g.id.hex) }.max() ushr 16).isAtMost(2 + rekeys + orgSplits) }
         // a member who came back is a member again on every phone, its own included, and holds the current control key
         // (unless the inviter then lost its endorsement in a crash that lost the tail: the disaster case, see the ledger)
         rejoined?.takeIf { rejoinedVia.let { v -> v == null || (lossAt[v.first] ?: -1) < v.second } }?.let { b ->
             val wantGen = honest[0].exec { honest[0].store.keyGens(g.id, g.id.hex).max() }
             if (!net.until(30 * 60_000L) { (honest + b).all { x -> x.members(g.id).firstOrNull { it.id == b.id }?.state == MemberState.ACTIVE } && b.exec { b.store.keyGens(g.id, g.id.hex) }.contains(wantGen) })
-                throw AssertionError("rejoined ${b.name} is not back everywhere: " + (honest + b).joinToString { x -> "${x.name}:${x.members(g.id).firstOrNull { it.id == b.id }?.state}" } + " gens=${b.exec { b.store.keyGens(g.id, g.id.hex) }} want $wantGen\n" +
+                throw AssertionError("rejoined ${b.name} is not back everywhere: " + (honest + b).joinToString { x -> "${x.name}:${x.members(g.id).firstOrNull { it.id == b.id }?.state}" } + " gens=${b.exec { b.store.keyGens(g.id, g.id.hex) }} want $wantGen pend=${b.exec { b.engine.lock.withLock { b.engine.rts[g.id]?.let { rt -> rt.roster.pendingAuthority.toString() + " pku=" + rt.pendingKeyUpdates.map { it.newGen } + " ku=" + rt.keyUpdateEvents.map { k -> k.writer.hex.take(4) + "#" + k.seq + ":" + k.newGen + " w=" + k.wraps.map { w -> w.member.hex.take(4) } + " auth=" + (Authority.idOf(k) in rt.roster.authorized) + " seen=" + k.seen?.map { (m, q) -> m.hex.take(4) + ":" + q + "/" + b.engine.heldPrefix(rt, m) } } + " left=" + rt.left + " leaving=" + rt.leaving } } }}\n" +
                     (honest + b).joinToString("\n") { x -> "${x.name}: " + x.exec { x.engine.lock.withLock { x.engine.rts[g.id]?.controlEvents?.filter { e -> (e is GroupEvent.Endorsed && e.subject == b.id) || (e is GroupEvent.MemberLeft && e.writer == b.id) }?.map { e -> "${e.javaClass.simpleName}(w=${net.nodes.firstOrNull { it.id == e.writer }?.name} seq=${e.seq} hlc=${e.hlcMs})" } } } + " vv=${x.exec { x.engine.lock.withLock { x.engine.rts[g.id]?.vv?.toString() } }} links=${x.repo.syncStatus.value.links.map { it.state + ":" + it.peer?.hex?.take(4) }} log=${x.engine.linkLog.takeLast(6)} id=${x.id.hex.take(4)}" })
         }
         // 5. the projections are a pure fold of the stored events: rebuilding them from scratch changes nothing

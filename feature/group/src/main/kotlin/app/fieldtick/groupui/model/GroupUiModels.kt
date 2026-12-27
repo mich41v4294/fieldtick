@@ -118,6 +118,28 @@ data class GroupDetailUi(
 ) {
     val me: MemberUi? get() = members.firstOrNull { it.isMe }
     val full: Boolean get() = members.count { it.active } >= maxMembers
+
+    /** The group's organizers (several are possible, GROUP_MODE.md 16): any of them can remove members, rotate keys, promote. */
+    val organizers: List<MemberUi> get() = members.filter { it.isOrganizer && it.active }
+
+    /** I am the only organizer of a group that has other members: I cannot leave or step down before I make someone else organizer. */
+    val lastOrganizer: Boolean get() = iAmOrganizer && organizers.size <= 1 && members.count { it.active } > 1
+}
+
+/**
+ * What a new member may read of the group's past (history sharing, GROUP_MODE.md 16.5), chosen by whoever approves the join. Outings
+ * running when they join are always shared.
+ */
+sealed interface HistoryChoice {
+    data object None : HistoryChoice
+    data class Days(val days: Int) : HistoryChoice
+    data class Outings(val count: Int) : HistoryChoice
+    data object All : HistoryChoice
+
+    companion object {
+        val presets: List<HistoryChoice> = listOf(None, Days(1), Days(7), Days(30), All)
+        const val MAX_CUSTOM = 365
+    }
 }
 
 /** The Live-screen strip: members of the active outing, nearest first. */
@@ -169,7 +191,8 @@ sealed interface JoinUiState {
  * [PAST_GROUP]: the invitation is for a group this phone left (it is under Past groups); joining again needs that group's data
  * deleted from this phone first.
  */
-enum class JoinFailure { NOT_AN_INVITE, EXPIRED, NOT_FOUND, DECLINED, WRONG_CODE, CODE_VOIDED, GROUP_FULL, TRANSPORT_UNAVAILABLE, REMOVED, ALREADY_MEMBER, PAST_GROUP, UNKNOWN }
+/** [VERSION]: the two phones run FieldTick versions whose group protocols differ (both need updating). */
+enum class JoinFailure { NOT_AN_INVITE, EXPIRED, NOT_FOUND, DECLINED, WRONG_CODE, CODE_VOIDED, GROUP_FULL, TRANSPORT_UNAVAILABLE, REMOVED, ALREADY_MEMBER, PAST_GROUP, VERSION, UNKNOWN }
 
 // ---- Settings -----------------------------------------------------------------------------------
 

@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -63,12 +63,12 @@ internal data class JitFeatureText(
 )
 
 internal fun JitFeature.text(): JitFeatureText = when (this) {
-    JitFeature.BLUETOOTH -> JitFeatureText(Icons.Outlined.Bluetooth, R.string.jit_bluetooth_title, R.string.jit_bluetooth_why, R.string.jit_bluetooth_blocked)
-    JitFeature.LOCATION -> JitFeatureText(Icons.Outlined.LocationOn, R.string.jit_location_title, R.string.jit_location_why, R.string.jit_location_blocked)
-    JitFeature.NOTIFICATIONS -> JitFeatureText(Icons.Outlined.Notifications, R.string.jit_notifications_title, R.string.jit_notifications_why, R.string.jit_notifications_blocked)
-    JitFeature.NEARBY -> JitFeatureText(Icons.Outlined.Devices, R.string.jit_nearby_title, R.string.jit_nearby_why, R.string.jit_nearby_blocked)
-    JitFeature.MICROPHONE -> JitFeatureText(Icons.Outlined.Mic, R.string.jit_microphone_title, R.string.jit_microphone_why, R.string.jit_microphone_blocked)
-    JitFeature.CAMERA -> JitFeatureText(Icons.Outlined.CameraAlt, R.string.jit_camera_title, R.string.jit_camera_why, R.string.jit_camera_blocked)
+    JitFeature.BLUETOOTH -> JitFeatureText(Icons.Rounded.Bluetooth, R.string.jit_bluetooth_title, R.string.jit_bluetooth_why, R.string.jit_bluetooth_blocked)
+    JitFeature.LOCATION -> JitFeatureText(Icons.Rounded.LocationOn, R.string.jit_location_title, R.string.jit_location_why, R.string.jit_location_blocked)
+    JitFeature.NOTIFICATIONS -> JitFeatureText(Icons.Rounded.Notifications, R.string.jit_notifications_title, R.string.jit_notifications_why, R.string.jit_notifications_blocked)
+    JitFeature.NEARBY -> JitFeatureText(Icons.Rounded.Devices, R.string.jit_nearby_title, R.string.jit_nearby_why, R.string.jit_nearby_blocked)
+    JitFeature.MICROPHONE -> JitFeatureText(Icons.Rounded.Mic, R.string.jit_microphone_title, R.string.jit_microphone_why, R.string.jit_microphone_blocked)
+    JitFeature.CAMERA -> JitFeatureText(Icons.Rounded.CameraAlt, R.string.jit_camera_title, R.string.jit_camera_why, R.string.jit_camera_blocked)
 }
 
 /** The sheet currently on screen. */

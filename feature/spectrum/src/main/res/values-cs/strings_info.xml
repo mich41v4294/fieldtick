@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ec_info_chi2_title">χ² na stupeň volnosti</string>
+    <string name="ec_info_chi2_body">Porovnává, jak daleko jsou píky od nasazené kalibrace, s velikostí jejich nejistot. Kolem 1 je dobré nasazení; mnohem víc znamená, že píky kolísají víc, než se čeká, často proto, že jeden je přiřazen ke špatné čáře.</string>
+    <string name="ec_info_residual_title">Rezidua</string>
+    <string name="ec_info_residual_body">Jak daleko je pík od místa, kam ho staví nasazená kalibrace, v keV a v násobcích jeho nejistoty (σ). Malá rezidua znamenají, že kalibrace píky dobře sleduje.</string>
+    <string name="ec_residuals_caption">Vzdálenost každého píku od kalibrace</string>
+</resources>

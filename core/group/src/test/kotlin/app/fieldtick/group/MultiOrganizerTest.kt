@@ -164,6 +164,22 @@ class MultiOrganizerTest {
         assertThat(w.net.errors).isEmpty()
     }
 
+    @Test fun anyOrganizerCanEndAnOutingForEveryone() {
+        val w = world(1611, 4)
+        val (a, b, c, d) = w.nodes
+        a.exec { a.repo.promote(w.g, b.id) }
+        settleAll(w)
+        val o = Scenario.outing(w.net, a, w.g, listOf(c, d))
+        w.net.advance(60_000)
+        // B is not on the outing; C, a plain member, may not end it
+        assertThat(runCatching { c.exec { c.repo.endOutingForEveryone(o.id) } }.isFailure).isTrue()
+        b.exec { b.repo.endOutingForEveryone(o.id) }
+        settleAll(w)
+        for (n in w.nodes) assertWithMessage(n.name).that(n.exec { n.store.outings(w.g) }.single().state).isEqualTo(OutingState.ENDED)
+        assertThat(a.repo.activeOuting.value).isNull()
+        assertThat(w.net.errors).isEmpty()
+    }
+
     @Test fun aDemotedOrganizerCannotActAnyMore() {
         val w = world(1608, 3)
         val (a, b, c) = w.nodes

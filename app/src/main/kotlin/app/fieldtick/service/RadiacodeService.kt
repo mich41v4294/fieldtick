@@ -385,7 +385,7 @@ internal fun notificationReading(
     locale: Locale,
 ): Pair<String, String> {
     val dose = LiveFormat.doseRateText(doseRateMicroSvH, display.doseRateUnit, locale)
-    val rate = LiveFormat.cps(cps, locale) + " cps"
+    val rate = LiveFormat.cps(cps, locale) + "\u00A0cps"
     val ratioText = ratio?.let { " · " + LiveFormat.ratio(it, locale) } ?: ""
     return if (display.hero == HeroValue.CPS) {
         "$rate · $dose$ratioText" to LiveFormat.cps(cps, locale)

@@ -127,7 +127,7 @@ class DebugRedactor(private val salt: String) {
             RegexOption.IGNORE_CASE,
         )
         private val JSON_TEXT_FIELD = Regex(
-            "\"((?:note|name|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text))\"\\s*:\\s*\"" + JSON_STRING_VALUE + "\"",
+            "\"((?:note|name|displayName|groupDisplayName|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text))\"\\s*:\\s*\"" + JSON_STRING_VALUE + "\"",
             RegexOption.IGNORE_CASE,
         )
         private val IDENTIFIER_FIELD = Regex(
@@ -143,7 +143,7 @@ class DebugRedactor(private val salt: String) {
         private val COORD_PAIR = Regex("""-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}""")
         /** Free-text fields up to the next `, field=` or closing bracket (data-class `toString` layout). */
         private val TEXT_FIELD = Regex(
-            """\b(note|name|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text)=(.*?)(?=, [A-Za-z]+=|\)|$)""",
+            """\b(note|name|displayName|groupDisplayName|observer|observerName|sessionName|title|email|phone|mobile|telephone|user|username|fullName|firstName|lastName|error|lastError|outputRoute|text)=(.*?)(?=, [A-Za-z]+=|\)|$)""",
             RegexOption.MULTILINE,
         )
         private val EMAIL = Regex("""\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b""")

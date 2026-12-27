@@ -14,6 +14,7 @@ import java.io.File
 class WatchApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        PhoneLink.logDebuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
         runCatching {
             CrashHandler.install(CrashStore(crashDir(this)), header = { header() })
         }

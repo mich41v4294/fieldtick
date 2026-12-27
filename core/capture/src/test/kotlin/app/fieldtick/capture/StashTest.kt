@@ -66,4 +66,34 @@ class StashTest {
         assertThat(s.list().map { it.title }).containsExactly("new")
         assertThat(s.get("id1")).isNull()
     }
+
+    @Test fun `a capture being saved is not swept as an orphan by a concurrent list`() {
+        // The zip is streamed before its metadata is written; the reminder worker or the request screen listing the
+        // stash meanwhile used to delete the half-written zip, and the next list then dropped the metadata too.
+        val s = stash()
+        var listedDuringSave = false
+        val payload = ByteArray(64 * 1024) { it.toByte() }
+        val slow = object : java.io.InputStream() {
+            private val inner = payload.inputStream()
+            override fun read(): Int = inner.read()
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!listedDuringSave && inner.available() < payload.size / 2) { listedDuringSave = true; s.list() }
+                return inner.read(b, off, minOf(len, 4096))
+            }
+        }
+        s.save(slow, "big", CaptureTransport.USB)
+        assertThat(listedDuringSave).isTrue()
+        val saved = s.list().single()
+        assertThat(saved.file.readBytes()).isEqualTo(payload)
+    }
+
+    @Test fun `an old orphan zip is still removed`() {
+        val s = stash()
+        s.save(byteArrayOf(1), "a", CaptureTransport.BLE)
+        val zip = s.get("id1")!!.file
+        zip.parentFile.resolve("id1.json").delete()
+        zip.setLastModified(System.currentTimeMillis() - TimeUnit.HOURS.toMillis(1))
+        s.list()
+        assertThat(zip.exists()).isFalse()
+    }
 }

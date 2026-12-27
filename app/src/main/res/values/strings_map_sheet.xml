@@ -8,7 +8,7 @@
     <string name="ft_map_pages_label">Layers page</string>
     <string name="ft_map_base_button_desc">Base map, %1$s selected</string>
     <string name="ft_map_base_button_error">%1$s. A layer is not loading.</string>
-    <string name="ft_map_prospecting_button_on">Prospecting layers, %1$d on</string>
+    <string name="ft_map_prospecting_button_on">Prospecting layers, %1$d map overlays on</string>
     <string name="ft_map_section_map_type">Map type</string>
     <string name="ft_map_tile_topo">Topo</string>
     <string name="ft_map_tile_standard">Standard</string>

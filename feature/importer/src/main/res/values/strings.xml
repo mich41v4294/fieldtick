@@ -3,6 +3,7 @@
     <string name="imp_title">Import into FieldTick</string>
     <string name="imp_subtitle_single">Review the detected file before importing</string>
     <string name="imp_subtitle_multiple">%1$d items received</string>
+    <string name="imp_share_limit">FieldTick takes at most %1$d files at a time. Files left out: %2$d. Share them again as a second batch.</string>
     <string name="imp_action_import">Import</string>
     <string name="imp_action_import_count">Import (%1$d)</string>
     <string name="imp_action_cancel">Cancel</string>

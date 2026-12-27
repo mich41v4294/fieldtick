@@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -77,6 +76,7 @@ import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.CommunityPhoto
 import app.fieldtick.community.data.CommunityRoute
 import app.fieldtick.community.data.SourceInfo
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Content of the detail sheet for any [Selection]. */
 @Composable
@@ -208,7 +208,7 @@ private fun Loading() {
 private fun Failed(error: app.fieldtick.community.data.LoadError, info: SourceInfo, onRetry: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(errorText(error, info.displayName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.cm_retry)) }
+        FtTonalButton(onClick = onRetry) { Text(stringResource(R.string.cm_retry)) }
     }
 }
 

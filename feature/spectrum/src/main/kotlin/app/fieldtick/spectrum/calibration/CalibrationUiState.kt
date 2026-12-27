@@ -70,6 +70,10 @@ data class FitUi(
     val warnings: Set<FitWarning>,
     /** Terms of the current calibration the peaks did not change (see [FitKept]); explained on the fit page. */
     val kept: FitKept = FitKept.NOTHING,
+    /** The fitted offset (a0) moved by more than max(5 keV, 2σ) from the detector's current one: check the peak picks. */
+    val largeOffsetShift: Boolean = false,
+    /** σ(a0) is above 5 keV: the offset is poorly determined (typically two peaks only). */
+    val uncertainOffset: Boolean = false,
 ) {
     /** A warning that makes the calibration unusable. */
     val blocked: Boolean get() = FitWarning.NOT_MONOTONIC in warnings

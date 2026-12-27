@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -141,6 +141,7 @@ fun DiagnosticsRoute(
             override fun onExportDebugBundle() = vm.exportBundle()
             override fun onSimulatorChange(enabled: Boolean) = vm.setSimulator(enabled)
             override fun onDeveloperModeChange(enabled: Boolean) = vm.setDeveloperMode(enabled)
+            override fun onSimulatorHotspotsChange(enabled: Boolean) = vm.setSimulatorHotspots(enabled)
             override fun onSimulateLinkLoss() {
                 val g = context.app.graph
                 if (!g.session.setSimulatorSilent(true)) {
@@ -192,7 +193,7 @@ fun DiagnosticsRoute(
             if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
                 ExtendedFloatingActionButton(
                     onClick = onOpenDetectorDetails,
-                    icon = { Icon(Icons.Outlined.Memory, null) },
+                    icon = { Icon(Icons.Rounded.Memory, null) },
                     text = { Text(stringResource(app.fieldtick.settings.R.string.device_details)) },
                     modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
                 )
@@ -200,14 +201,14 @@ fun DiagnosticsRoute(
             // Visible for everyone (also in the Play build), not only in developer mode.
             ExtendedFloatingActionButton(
                 onClick = { detectorRequest() },
-                icon = { Icon(Icons.Outlined.Add, null) },
+                icon = { Icon(Icons.Rounded.Add, null) },
                 text = { Text(stringResource(R.string.dreq_title)) },
                 modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_request" },
             )
             if (state.developerMode) {
                 ExtendedFloatingActionButton(
                     onClick = onOpenDebug,
-                    icon = { Icon(Icons.Outlined.BugReport, null) },
+                    icon = { Icon(Icons.Rounded.BugReport, null) },
                     text = { Text(stringResource(R.string.ft_setup_diag_debug_screen)) },
                     modifier = Modifier.semantics { testTag = "open_debug" },
                 )
@@ -263,7 +264,7 @@ fun DebugRoute(onBack: () -> Unit) {
                 title = { Text(stringResource(R.string.ft_setup_debug_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ft_setup_back))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.ft_setup_back))
                     }
                 },
             )

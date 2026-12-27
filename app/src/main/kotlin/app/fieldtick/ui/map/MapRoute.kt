@@ -33,7 +33,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -200,6 +199,9 @@ import app.fieldtick.ui.connect.findActivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import app.fieldtick.community.R as CR
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Something the map should show when it opens. */
 sealed interface MapFocus {
@@ -1122,9 +1124,17 @@ internal fun MapContent(
                     }
                 },
             )
+            // The badge counts the map overlays that are switched on. It rises at once but falls only after the count has
+            // held for a moment, so layers that reload for an instant (imported, community) don't make it flicker.
+            val rawActiveCount = snapshot.activeCount
+            val shownActiveCount = remember { androidx.compose.runtime.mutableIntStateOf(rawActiveCount) }
+            LaunchedEffect(rawActiveCount) {
+                if (rawActiveCount < shownActiveCount.intValue) kotlinx.coroutines.delay(800)
+                shownActiveCount.intValue = rawActiveCount
+            }
             val buttons = LayerButtons(
                 sheet = LayersSheetState(showLayers, layersPageState),
-                activeCount = snapshot.activeCount,
+                activeCount = shownActiveCount.intValue,
                 baseTile = baseChoice.tile,
                 baseError = failingLayers(layers, lidarState, satelliteState, terrainState, touristState).isNotEmpty(),
                 baseInPill = (maxWidth > maxHeight || shortScreen) && !community.enabled,
@@ -1176,6 +1186,7 @@ internal fun MapContent(
                     val chips = QuickChips.visible(layerPrefs.pinned, snapshot.hasContent, layerPrefs.quickChips)
                     if (chips.isNotEmpty()) QuickChipRow(layerControls, chips, onMore = { showLayers = true; layersPageState = LayersPage.PROSPECTING })
                 }
+                if (controller.loadProblem && !searching) MapLoadBanner(controller)
                 if (groupStrip != null && !searching) {
                     app.fieldtick.groupui.ui.GroupStrip(
                         strip = groupStrip,
@@ -1459,7 +1470,8 @@ private fun MapTopBar(
                             stringResource(R.string.ms_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            // Two lines: at large font sizes the hint wraps instead of being cut ("Hledat místa a n...").
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -1636,8 +1648,8 @@ private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: ()
                 if (onShare != null) OutlinedButton(onClick = onShare) { Text(stringResource(R.string.geo_share_title)) }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(note.trim()) }) { Text(stringResource(R.string.ft_map_add_find_confirm)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onConfirm(note.trim()) }) { Text(stringResource(R.string.ft_map_add_find_confirm)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
 
@@ -1659,7 +1671,7 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.ft_map_offline_unavailable), style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = onBack) { Text(stringResource(R.string.ft_action_back)) }
+                FtTonalButton(onClick = onBack) { Text(stringResource(R.string.ft_action_back)) }
             }
         }
         return

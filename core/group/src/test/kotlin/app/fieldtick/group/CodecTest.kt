@@ -113,15 +113,41 @@ class CodecTest {
         val kg = GroupEvent.KeyGranted(w, 4, 9, "00000000000000000000000000000002", 2, w, wrap)
         val (t2, p2) = EventCodec.encode(kg)
         assertThat((EventCodec.decode(t2, p2, w, 4, 9) as GroupEvent.KeyGranted).wrap).isEqualTo(wrap)
+        // before v5 the name and start are in the clear (stored logs of older builds still decode)
         val os = GroupEvent.OutingStarted(w, 5, 9, OutingId("00000000000000000000000000000007"), "Hřebeny", 1234, ByteArray(8), listOf(wrap))
-        val (t3, p3) = EventCodec.encode(os)
-        val ob = EventCodec.decode(t3, p3, w, 5, 9) as GroupEvent.OutingStarted
-        assertThat(ob.name).isEqualTo("Hřebeny"); assertThat(ob.outingId).isEqualTo(os.outingId)
+        val (t3, p3) = EventCodec.encode(os, 4)
+        val ob = EventCodec.decode(t3, p3, w, 5, 9, 4) as GroupEvent.OutingStarted
+        assertThat(ob.name).isEqualTo("Hřebeny"); assertThat(ob.startMs).isEqualTo(1234); assertThat(ob.outingId).isEqualTo(os.outingId); assertThat(ob.sealedMeta).isNull()
+        // v5 (group-decisions): only the sealed metadata goes on the wire; the name is not in the control-key-readable payload
+        val sealed = GroupEvent.OutingStarted(w, 5, 9, os.outingId, "Hřebeny", 1234, ByteArray(8), listOf(wrap), ByteArray(60) { 9 })
+        val (t5, p5) = EventCodec.encode(sealed)
+        assertThat(String(p5, Charsets.ISO_8859_1)).doesNotContain("ebeny")
+        val sb = EventCodec.decode(t5, p5, w, 5, 9) as GroupEvent.OutingStarted
+        assertThat(sb.sealedMeta).isEqualTo(sealed.sealedMeta); assertThat(sb.name).isEmpty(); assertThat(sb.startMs).isEqualTo(0); assertThat(sb.wraps).isEqualTo(os.wraps)
+        assertThat(EventCodec.decodeOutingMeta(EventCodec.encodeOutingMeta("Hřebeny", 1234))).isEqualTo("Hřebeny" to 1234L)
+        // a v5 endorsement carries its writer's past
+        val en = GroupEvent.Endorsed(w, 19, 113, MemberId("ffffffffffffffffffffffffffffffff"), ByteArray(65) { 1 }, ByteArray(65) { 2 }, "Jana", -1, Role.MEMBER, 55, mapOf(w to 18L))
+        val (te, pe) = EventCodec.encode(en)
+        val eb = EventCodec.decode(te, pe, w, 19, 113) as GroupEvent.Endorsed
+        assertThat(eb.seen).isEqualTo(mapOf(w to 18L)); assertThat(eb.historyFrom).isEqualTo(55)
+        val (te4, pe4) = EventCodec.encode(en, 4)
+        assertThat((EventCodec.decode(te4, pe4, w, 19, 113, 4) as GroupEvent.Endorsed).seen).isNull()
         val cells = longArrayOf((21L shl 56) or (1000L shl 28) or 2000, (21L shl 56) or (1001L shl 28) or 1999, 5)
         val cv = GroupEvent.CoverageAdded(w, 6, 9, "wm-z21", 21, cells)
         val (t4, p4) = EventCodec.encode(cv)
         val cb = EventCodec.decode(t4, p4, w, 6, 9) as GroupEvent.CoverageAdded
         assertThat(cb.cells.toList()).containsExactlyElementsIn(cells.toList())
+    }
+
+    /** The core:fuzz seeds of group-decisions (`events/outing-start-v5.bin`, `endorse-v5.bin`: type byte + payload) decode as the v5 events they stand for. */
+    @Test fun theV5FuzzSeedsDecode() {
+        fun dec(hex: String, version: Int = EnvelopeCodec.VERSION): GroupEvent? { val b = Hex.decode(hex); return EventCodec.decode(b[0].toInt(), b.copyOfRange(1, b.size), w, 1, 1, version) }
+        val os = dec(OUTING_START_V5_HEX) as GroupEvent.OutingStarted
+        assertThat(os.sealedMeta!!.size).isEqualTo(40); assertThat(os.wraps).hasSize(1)
+        val en = dec(ENDORSE_V5_HEX) as GroupEvent.Endorsed
+        assertThat(en.historyFrom).isEqualTo(1_800_000_000_000L); assertThat(en.seen).isEqualTo(mapOf(MemberId("11111111111111111111111111111111") to 18L))
+        // as an older version it does not parse (trailing bytes), as an older build would refuse it
+        assertThat(dec(ENDORSE_V5_HEX, 4)).isNull()
     }
 
     @Test fun malformedPayloadsDecodeToNullNeverThrow() {
@@ -176,3 +202,5 @@ class CapabilitiesTest {
         assertThat(m.copy(capabilities = back.capabilities).allowsPublicSharing).isTrue()
     }
 }
+const val OUTING_START_V5_HEX = "0507070707070707070707070707070707080808080808080801111111111111111111111111111111110422222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222333333333333333333333333444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444285a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+const val ENDORSE_V5_HEX = "02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa04010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010402020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202044a616e61ffffffff0080c0e285e368011111111111111111111111111111111112"

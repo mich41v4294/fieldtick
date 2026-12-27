@@ -31,7 +31,7 @@ class LinkV2Test {
         // the hello is the first frame of a link: it must be opaque (version 2, then the nonce)
         val hellos = frames.mapNotNull { FrameCodec.decode(it) }.filter { it.type == FrameType.HELLO }
         assertThat(hellos).isNotEmpty()
-        assertThat(hellos.all { it.body[0].toInt() == 3 }).isTrue() // group-orgs: HELLO v3 (16.6)
+        assertThat(hellos.all { it.body[0].toInt() == 4 }).isTrue() // group-decisions: HELLO v4 (envelope v5, 16.6)
         assertThat(net.errors).isEmpty()
     }
 }

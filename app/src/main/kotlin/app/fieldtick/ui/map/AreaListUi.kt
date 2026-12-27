@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.data.db.AreaKind
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** "1.2 ha · Walked boundary" for a panel or row. */
 @Composable
@@ -55,7 +56,13 @@ internal fun areaSubtitle(a: AreaRow): String = buildList {
 @Composable
 private fun sweptText(ms: Long?): String =
     if (ms == null) stringResource(R.string.ft_cov_swept_never)
-    else stringResource(R.string.ft_cov_swept_ago, DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+    else stringResource(
+        R.string.ft_cov_swept_ago,
+        relativeTimeInSentence(
+            DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+            androidx.compose.ui.platform.LocalConfiguration.current.locales[0],
+        ),
+    )
 
 /**
  * The saved areas, the home of the sweep flow: the four ways to make a new one, and a list with percent covered and last swept
@@ -114,14 +121,14 @@ private fun AreaListRow(c: CoverageSweepController, a: AreaRow) {
             item(R.string.ft_cov_delete) { deleting = true }()
         }
     }
-    if (renaming) NameDialog(defaultName = a.name, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(a.id, it); renaming = false }
+    if (renaming) NameDialog(defaultName = a.name, existingNames = c.ui.areas.filter { it.id != a.id }.map { it.name }, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(a.id, it); renaming = false }
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(R.string.ft_cov_delete_title)) },
             text = { Text(stringResource(R.string.ft_cov_delete_body, a.name)) },
-            confirmButton = { TextButton(onClick = { c.deleteArea(a.id); deleting = false }) { Text(stringResource(R.string.ft_cov_delete)) } },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { c.deleteArea(a.id); deleting = false }, destructive = true) { Text(stringResource(R.string.ft_cov_delete)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
 }

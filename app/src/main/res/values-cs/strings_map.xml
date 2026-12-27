@@ -21,4 +21,9 @@
     <string name="ft_map_locate_waiting">Čekám na GPS. Vyjděte ven nebo chvíli počkejte.</string>
     <string name="ft_map_custom_indexing">Připravuji vrstvu „%1$s“ pro mapu (%2$d&#160;%%)</string>
     <string name="ft_map_custom_point_unnamed">Bezejmenný bod</string>
+    <string name="ft_map_load_problem">Mapa se nenačte (jste offline?)</string>
+    <string name="ft_map_load_problem_offline">Mapu tady nejde načíst z offline balíčků</string>
+    <string name="ft_map_load_use_pack">Použít offline balíček</string>
+    <string name="ft_map_load_retry">Zkusit znovu</string>
+    <string name="ft_map_load_report">Nahlásit</string>
 </resources>

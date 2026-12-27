@@ -3,6 +3,7 @@ package app.fieldtick.ui.live
 import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.permissions.rememberPermissionGate
+import app.fieldtick.ui.permissions.rememberPermissionRevokedNotice
 import app.fieldtick.ui.permissions.JitFeature
 import app.fieldtick.live.StatusChipKind
 import app.fieldtick.settings.SettingsDestination
@@ -27,7 +28,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +57,7 @@ import app.fieldtick.live.LocalLiveGroupStrip
 import app.fieldtick.live.LocalLiveRecommendation
 import app.fieldtick.groupui.ui.GroupStrip
 import app.fieldtick.ui.map.MapFocus
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * The Live tab: the feature/live screen over [LiveViewModel], plus snackbars and the quick-capture panel that opens
@@ -157,8 +158,11 @@ fun LiveRoute(
             { GroupStrip(s, onOpenMember = onShowMember, onOpenGroup = { onOpenGroup(s.groupId) }) }
         }
         val batteryCard = rememberBatteryRecommendation()
+        // A permission turned off in the system settings while the app was away: one notice, with a "Fix" that asks again.
+        val revokedCard = rememberPermissionRevokedNotice(locationGate)
         // The car-mode suggestion lives in the Live card column (above the battery card), never as an overlay.
         val contextSlot: @Composable () -> Unit = {
+            revokedCard?.invoke()
             CarSuggestionBanner(onOpen = { context.startActivity(CarModeActivity.intent(context)) })
             batteryCard?.invoke()
         }
@@ -228,13 +232,15 @@ internal fun FindSavedSnackbarContent(data: SnackbarData, onUndo: (Long) -> Unit
                         onClick = { onVoiceNote(visuals.findId); data.dismiss() },
                         colors = IconButtonDefaults.iconButtonColors(contentColor = SnackbarDefaults.actionColor),
                     ) { Icon(Icons.Rounded.Mic, androidx.compose.ui.res.stringResource(R.string.ft_action_voice_note)) }
-                    TextButton(
+                    app.fieldtick.designsystem.FtOnContainerOutlinedButton(
                         onClick = { onUndo(visuals.findId); data.dismiss() },
-                        colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                        container = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface,
+                        onContainer = androidx.compose.material3.MaterialTheme.colorScheme.inverseOnSurface,
                     ) { Text(androidx.compose.ui.res.stringResource(R.string.ft_action_undo)) }
-                    TextButton(
+                    app.fieldtick.designsystem.FtOnContainerButton(
                         onClick = { data.performAction() },
-                        colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                        container = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface,
+                        onContainer = androidx.compose.material3.MaterialTheme.colorScheme.inverseOnSurface,
                     ) { Text(androidx.compose.ui.res.stringResource(R.string.ft_action_open)) }
                 }
             },

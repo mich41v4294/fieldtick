@@ -39,7 +39,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     private val HELLO_VERSION get() = cfg.helloVersion
     private val CLOCK_TOLERANCE_MS = 15L * 60 * 1000
     /** While a member is missing, the advertised generation changes this often (16.3). */
-    private val ADVERT_TURN_MS = 30_000L
+    private val ADVERT_TURN_MS = 37_000L
     /** A joiner stops waiting this long after the inviter's invitation ran out by the inviter's own count (frames in flight). */
     private val INVITE_EXPIRY_GRACE_MS = 5_000L
     /** How far an inviter lifts its hybrid clock for a joiner's clock at most (a joiner must not push it hours ahead, protocol #20). */
@@ -208,12 +208,19 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             if (advertHint == null) {
                 // group-orgs (16.3): two organizers rotating apart leave the two parts on two different newest generations, each
                 // advertising a hint the other cannot recognise, so they would never meet again. While somebody is missing the advert
-                // takes turns (every 30 s, engine time) with the older generations this phone holds; the other part holds those too.
+                // takes turns (engine time) with the older generations this phone holds; the other part holds those too.
                 val gens = rt.keys[rt.id.hex]?.keys?.sortedDescending().orEmpty().take(3)
                 val someoneMissing = missing.any { it.participants > 0 || it.maybeStranded > 0 }
-                val gen = if (someoneMissing && gens.size > 1) gens[((e.mono() / ADVERT_TURN_MS) % gens.size).toInt()] else gens.firstOrNull()
+                // the current generation two turns in three (it is the one everybody up to date looks for), an older one the third; the
+                // turns are 37 s (not a divisor of the 30 s discovery cycle) and phased by member id, so no two phones stay in step
+                val slot = (e.mono() + (e.me.bytes()[0].toLong() and 0xFF) * 1_000L) / ADVERT_TURN_MS
+                val gen = if (someoneMissing && gens.size > 1 && slot % 3 == 2L) gens[1 + ((slot / 3) % (gens.size - 1)).toInt()] else gens.firstOrNull()
                 advertHint = gen?.let { g -> rt.key(rt.id.hex, g)?.let { kdf.hint(it, b) } } ?: ownHint(rt)
-                memberHint = (if (gen != null) memberHintFor(rt, e.me, b, gen) else memberHintFor(rt, e.me, b)) ?: memberHint
+                // Security #9: an older generation a removed or departed member may hold is advertised without my member hint (random),
+                // so that holder, listening, cannot tell who is near; the phones that need this turn dial it without resolving me
+                val oldTurn = gen != null && gen != gens.firstOrNull()
+                memberHint = if (oldTurn && e.genTainted(rt, gen!!)) crypto.random(4)
+                    else (if (gen != null) memberHintFor(rt, e.me, b, gen) else memberHintFor(rt, e.me, b)) ?: memberHint
             }
             if (mode == DutyMode.IDLE) {
                 val participants = missing.sumOf { it.participants }; val stranded = missing.sumOf { it.maybeStranded }
@@ -343,7 +350,13 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         // sealed under that key, so it learnt who of the group was in range. It can still copy a stranded member's member hint (it can
         // compute it with the old key): then it learns that this phone is near, until the stranded member is back (2.7).
         val curGen = rt.currentGen(rt.id.hex)
-        if (curGen != null && ref.gen < curGen && (theirs == null || theirs.state != MemberState.ACTIVE || (rt.memberGen[theirs.id] ?: -1) >= curGen)) return
+        if (curGen != null && ref.gen < curGen) {
+            if (theirs != null && (theirs.state != MemberState.ACTIVE || (rt.memberGen[theirs.id] ?: -1) >= curGen)) return
+            // an old generation's advert without a member hint I can resolve (16.3: phones hide theirs on such a generation) is dialled only
+            // while somebody of mine is missing: then this may be the other part of a group that rotated keys apart. A removed member can
+            // bait exactly this dial by advertising (accepted, 2.7); a phone with nobody missing never answers it.
+            if (theirs == null && missingMembers(rt).let { it.participants == 0 && it.maybeStranded == 0 }) return
+        }
         if (conns.size >= cfg.maxLinks) {
             // A member nobody has heard of for a while is in range but every slot is taken: free one (see [rotateOut]).
             if (theirs != null && theirs.state == MemberState.ACTIVE && !linkedTo(rt, theirs.id) &&
@@ -1293,9 +1306,14 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                     if (req.joinerHlc > 0) e.raiseHlc(minOf(req.joinerHlc + 1, e.now() + MAX_JOINER_CLOCK_LIFT_MS))
                     // Built and signed, not stored: it is published only when the joiner acknowledges the Welcome (no ghost member when the
                     // Welcome is lost on a half-open link). Its seq is never used for anything else.
-                    // the history window (16.5) as an absolute time in the signed endorsement: any organizer's later grants respect it
-                    val from = e.historyFrom(rt, history)
-                    val endorse = e.prepareOwn(rt, rt.id.hex) { s, h -> GroupEvent.Endorsed(e.me, s, h, req.memberId, req.signPub, req.agreePub, req.name, req.colourArgb, Role.MEMBER, from) } ?: return@withLock
+                    // the history window (16.5) as an absolute time in the signed endorsement: any organizer's later grants respect it.
+                    // group-decisions: only an organizer shares history from before now (the UI offers the choice to organizers only; a
+                    // member demoted while the prompt was shown gets "from now on"). The endorsement carries my causal past, so every
+                    // phone judges my role where I wrote it (16.2), and my clock is lifted above every authority event I hold first.
+                    val from = e.historyFrom(rt, if (rt.roster.isOrganizer(e.me) || e.memberSharesHistoryForTest) history else HistoryShare.None)
+                    e.liftForAuthority(rt)
+                    val past = e.authoritySeen(rt)
+                    val endorse = e.prepareOwn(rt, rt.id.hex) { s, h -> GroupEvent.Endorsed(e.me, s, h, req.memberId, req.signPub, req.agreePub, req.name, req.colourArgb, Role.MEMBER, from, past) } ?: return@withLock
                     // Active members, then members who already left or were removed (item 8): a joiner must be able to verify their
                     // events under the current key and must see them as gone, even when it cannot read their old control events.
                     val active = rt.roster.activeMembers().filter { it.id != req.memberId }

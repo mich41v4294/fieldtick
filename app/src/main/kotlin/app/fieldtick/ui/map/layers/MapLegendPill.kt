@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.ui.map.FindShapeLegend
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * The on-map legend: a small "Legend · 3" pill that opens one card with a block per active overlay (find shapes, the heat ramp, what
@@ -106,7 +106,7 @@ internal fun MapLegend(
                                 }
                                 LegendKind.COMMUNITY -> Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(communityNames.joinToString(", "), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = onCommunityDetails, modifier = Modifier.heightIn(min = if (glove) 56.dp else 48.dp)) {
+                                    FtTonalButton(onClick = onCommunityDetails, modifier = Modifier.heightIn(min = if (glove) 56.dp else 48.dp)) {
                                         Text(stringResource(R.string.ft_map_legend_details))
                                     }
                                 }

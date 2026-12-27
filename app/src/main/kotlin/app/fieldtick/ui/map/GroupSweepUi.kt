@@ -16,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.data.coverage.LineAction
 import app.fieldtick.map.GeoMath
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /** The calm prompt for a sweep another member proposed: Accept / Not now, with a preview on the map. */
 @Composable
@@ -57,8 +59,8 @@ internal fun ProposalCard(c: CoverageSweepController, p: ProposalUi, modifier: M
             onDismissRequest = c::cancelReplace,
             title = { Text(stringResource(R.string.ft_cov_prop_replace_title)) },
             text = { Text(stringResource(R.string.ft_cov_prop_replace_body, running)) },
-            confirmButton = { TextButton(onClick = c::confirmReplace) { Text(stringResource(R.string.ft_cov_prop_replace_ok)) } },
-            dismissButton = { TextButton(onClick = c::cancelReplace) { Text(stringResource(R.string.ft_cov_prop_keep)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = c::confirmReplace) { Text(stringResource(R.string.ft_cov_prop_replace_ok)) } },
+            dismissButton = { FtDialogDismissButton(onClick = c::cancelReplace) { Text(stringResource(R.string.ft_cov_prop_keep)) } },
         )
     }
 }
@@ -100,7 +102,7 @@ internal fun UndoDeclineBar(c: CoverageSweepController, planId: String, modifier
     }
     androidx.compose.material3.Snackbar(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        action = { TextButton(onClick = c::undoDecline, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_prop_undo)) } },
+        action = { FtTonalButton(onClick = c::undoDecline, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_prop_undo)) } },
     ) { Text(stringResource(R.string.ft_cov_prop_declined_msg)) }
 }
 

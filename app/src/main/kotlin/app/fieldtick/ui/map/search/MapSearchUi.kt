@@ -45,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -91,6 +90,7 @@ import app.fieldtick.map.IndexedCustomLayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import app.fieldtick.designsystem.FtTonalButton
 
 private sealed interface OnlineUi {
     data object Off : OnlineUi
@@ -252,7 +252,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onBack: () -> 
             TextField(
                 value = query,
                 onValueChange = onQuery,
-                placeholder = { Text(stringResource(R.string.ms_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text(stringResource(R.string.ms_hint), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
@@ -290,7 +290,7 @@ private fun EmptyState(recent: List<String>, onRecent: (String) -> Unit, onClear
         if (recent.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.ms_recent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).semantics { heading() })
-                TextButton(onClick = onClear) { Text(stringResource(R.string.ms_recent_clear)) }
+                FtTonalButton(onClick = onClear) { Text(stringResource(R.string.ms_recent_clear)) }
             }
             for (r in recent) {
                 Row(
@@ -334,7 +334,7 @@ private fun OnlineStatus(ui: OnlineUi, connected: Boolean, queryLength: Int, any
         ui is OnlineUi.Off && !anyResult -> Text(stringResource(R.string.ms_no_results_online_off), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         !anyResult && ui is OnlineUi.Done -> Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
             Text(stringResource(R.string.ms_no_results), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onSubmit) { Text(stringResource(R.string.ms_try_again_nominatim)) }
+            FtTonalButton(onClick = onSubmit) { Text(stringResource(R.string.ms_try_again_nominatim)) }
         }
         !anyResult && ui is OnlineUi.Idle -> Text(stringResource(R.string.ms_no_results), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
     }

@@ -2,10 +2,9 @@ package app.fieldtick.settings.ui
 
 import android.content.res.Resources
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +106,7 @@ internal fun TtsGuidanceCard(g: TtsGuidanceUi, actions: TtsGuidanceActions) {
         kind = NoticeKind.INFO,
         title = TtsGuidanceText.title(g, res) ?: stringResource(R.string.tts_header),
         body = TtsGuidanceText.full(g, res),
-        icon = Icons.Outlined.RecordVoiceOver,
+        icon = Icons.Rounded.RecordVoiceOver,
         actions = { TtsGuidanceButtons(g, actions, tonal = false) },
     )
 }

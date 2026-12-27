@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resources that release-build resource shrinking (isShrinkResources) must keep although no code references them.
+  The resource shrinker reads tools:keep only from res/raw files like this one, not from values/ files; this file is
+  not packaged into the APK.
+  android_wear_capabilities (values/wear.xml) is read by name by Google Play services to advertise this app's Wear Data
+  Layer capability to the paired phone or watch; without it the two apps cannot find each other.
+  The settings search looks strings up by name (Resources.getIdentifier, see SettingsSearchIndex): the names come from
+  SettingsRegistry and the search_kw_* keyword strings, which resource shrinking cannot see, so their prefixes are kept.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities,@string/search_kw_*,@string/alarms_*,@string/sound_*,@string/display_*,@string/watch_*,@string/map_*,@string/sharing_*,@string/diag_*,@string/privacy_*,@string/tts_*,@string/ft_grp_*,@string/ft_cs_*,@string/ft_dl_*,@string/settings_*,@string/device_*,@string/backup_*,@string/integrations_*,@string/setup_*,@string/about_*" />

@@ -43,7 +43,8 @@ object Fmt {
 
     /** A dose rate given in µSv/h, converted to and labelled with [unit]. */
     fun doseRate(microSvH: Double, unit: DoseRateUnit, locale: Locale): String =
-        "${significant(unit.fromMicroSvH(microSvH), locale)} ${unit.label}"
+        // Word joiner after the slash: inside a sentence ("Saves 1 μSv/h and ...") the line never breaks in the middle of the unit.
+        "${significant(unit.fromMicroSvH(microSvH), locale)}\u00A0${unit.label.replace("/", "/\u2060")}"
 
     /**
      * Value only (no unit label) of a µSv/h quantity in [unit], for editable fields. No grouping
@@ -60,10 +61,10 @@ object Fmt {
 
     fun sigma(value: Double, locale: Locale): String = decimal(value, locale, 1) + " σ"
 
-    fun percent(pct: Int): String = "$pct %"
+    fun percent(pct: Int): String = "$pct\u00A0%"
 
     /** Seconds with up to one decimal, e.g. 5000 ms → "5 s", 2500 → "2,5 s". */
-    fun secondsFromMs(ms: Long, locale: Locale): String = decimal(ms / 1000.0, locale, 1) + " s"
+    fun secondsFromMs(ms: Long, locale: Locale): String = decimal(ms / 1000.0, locale, 1) + "\u00A0s"
 
     /** "512 B", "3.4 kB", "12 MB", "1.2 GB" (SI units, as Android's Formatter). */
     fun bytes(bytes: Long, locale: Locale): String {
@@ -89,7 +90,7 @@ object Fmt {
 
     /** Metres or kilometres for blur radius / cell sizes. */
     fun distance(meters: Int, locale: Locale): String =
-        if (meters >= 1000) decimal(meters / 1000.0, locale, 1) + " km" else "$meters m"
+        if (meters >= 1000) decimal(meters / 1000.0, locale, 1) + "\u00A0km" else "$meters\u00A0m"
 
     /**
      * Parses user input for a decimal number accepting both '.' and ',' as decimal separator,

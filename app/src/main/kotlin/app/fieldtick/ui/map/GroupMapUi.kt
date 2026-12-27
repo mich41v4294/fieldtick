@@ -11,7 +11,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -32,6 +31,7 @@ import app.fieldtick.map.LatLon
 import app.fieldtick.map.MemberFreshness
 import app.fieldtick.map.ui.GroupMapPlugin
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtTonalButton
 
 /** What the group callout can navigate to. The generic Navigate-to (coverage-nav) takes this; until then the host decides. */
 sealed interface GroupNavTarget {
@@ -93,7 +93,7 @@ internal fun GroupCallout(
                 is GroupSelection.OfAlarm -> state.alarms.firstOrNull { it.id == selection.id }?.let { AlarmBody(it, me, actions); true } ?: false
             }
             if (!shown) LaunchedEffect(selection) { onClose() }
-            TextButton(onClick = onClose) { Text(stringResource(G.string.ft_grp_callout_close)) }
+            FtTonalButton(onClick = onClose) { Text(stringResource(G.string.ft_grp_callout_close)) }
         }
     }
 }

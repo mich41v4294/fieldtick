@@ -48,7 +48,7 @@
     <string name="ft_grp_consent_stop">Jak skončit: skryjte svou polohu, opusťte vycházku, případně skupinu. Přátelé si ponechají, co už dostali.</string>
     <string name="ft_grp_sync_alone">Zatím jen vy. Pozvěte přítele.</string>
     <string name="ft_grp_sync_nobody">Nikdo teď není v dosahu</string>
-    <string name="ft_grp_sync_some">Synchronizováno s %1$d z %2$d</string>
+    <string name="ft_grp_sync_some">Synchronizováno s\u00A0%1$d\u00A0z\u00A0%2$d</string>
     <string name="ft_grp_sync_offline_note">Vaše data jsou v\u00A0bezpečí v\u00A0tomto telefonu. Synchronizují se, až budete zase u\u00A0někoho z\u00A0přátel a\u00A0jeden z\u00A0vás bude na vycházce nebo bude mít otevřenou obrazovku Skupina.</string>
     <string name="ft_grp_last_sync">Poslední synchronizace %1$s</string>
     <string name="ft_grp_last_seen">Poslední zpráva %1$s</string>
@@ -79,6 +79,7 @@
     <string name="ft_grp_remove_confirm">Odebrat</string>
     <string name="ft_grp_remove_title">Odebrat člena %1$s?</string>
     <string name="ft_grp_remove_body">%1$s už neuvidí nic nového. Co už má %1$s ve svém telefonu, tam zůstane.</string>
+    <string name="ft_grp_remove_organizer_title">%1$s je organizátor. Odebrat mu roli organizátora a odebrat ho ze skupiny?</string>
     <string name="ft_grp_leave_group">Opustit skupinu</string>
     <string name="ft_grp_leave_title">Opustit skupinu %1$s?</string>
     <string name="ft_grp_leave_body">Přestanete sdílet i přijímat. Přátelé si ponechají, co jste už sdíleli. Pro návrat potřebujete novou pozvánku.</string>
@@ -94,7 +95,7 @@
     <string name="ft_grp_msg_full">Skupina je plná (8 členů).</string>
     <string name="ft_grp_msg_not_allowed">To může jen organizátor.</string>
     <string name="ft_grp_msg_failed">Nepodařilo se to.</string>
-    <string name="ft_grp_invite_title">Pozvánka do skupiny %1$s</string>
+    <string name="ft_grp_invite_title">Pozvánka do skupiny</string>
     <string name="ft_grp_invite_scan_hint">Požádejte přítele, aby tento kód naskenoval ve FieldTicku: Skupina, Připojit se.</string>
     <string name="ft_grp_invite_qr_cd">QR kód pozvánky</string>
     <string name="ft_grp_invite_expires">Platí ještě %1$s, jen pro jednu osobu</string>
@@ -132,7 +133,7 @@
     <string name="ft_grp_join_wait_title">Čekání na schválení</string>
     <string name="ft_grp_join_wait_body">Přítel musí klepnout na Přidat. Jeho telefon musí ukazovat tento kód:</string>
     <string name="ft_grp_join_done">Připojili jste se ke skupině %1$s.</string>
-    <string name="ft_grp_join_done_note">Uvidíte jen vycházky od nynějška. Dřívější vycházky zůstávají soukromé pro ty, kdo na nich byli.</string>
+    <string name="ft_grp_join_done_note">Uvidíte vycházky od teď a ty starší, které s vámi váš přítel sdílel. Ostatní zůstávají těm, kdo na nich byli.</string>
     <string name="ft_grp_open_group">Otevřít skupinu</string>
     <string name="ft_grp_join_err_not_invite">To není pozvánka do skupiny FieldTick.</string>
     <string name="ft_grp_join_err_expired">Pozvánka vypršela. Požádejte přítele o novou.</string>
@@ -143,6 +144,7 @@
     <string name="ft_grp_join_err_full">Tato skupina je plná (8 členů).</string>
     <string name="ft_grp_join_err_transport">Není dostupný žádný způsob spojení. Zapněte Wi-Fi nebo Bluetooth a povolte zařízení v okolí.</string>
     <string name="ft_grp_join_err_unknown">Připojení se nezdařilo. Zkuste to znovu.</string>
+    <string name="ft_grp_join_err_version">Tento telefon a telefon vašeho přítele mají různé verze aplikace FieldTick. Aktualizujte oba a zkuste to znovu.</string>
     <string name="ft_grp_join_err_already_member">Členem této skupiny už jste. Otevřete ji ze seznamu skupin.</string>
     <string name="ft_grp_join_err_past_group">Tento telefon už v\u00A0této skupině byl. Chcete-li se připojit znovu, nejdřív v\u00A0části Dřívější skupiny smažte data přátel z\u00A0této skupiny (vaše vlastní záznamy a\u00A0nálezy zůstanou).</string>
     <string name="ft_grp_settings_title">Nastavení skupiny</string>
@@ -301,4 +303,53 @@
     <string name="ft_grp_past_delete_pending_dissolve">data přátel se smažou, jakmile se o\u00A0rozpuštění skupiny dozví někdo z\u00A0přátel</string>
     <string name="ft_grp_outing_default_name">Vycházka · %1$s</string>
     <string name="ft_grp_request_removed_name">Ze skupiny byl dříve odebrán člen se jménem %1$s. Před přidáním si ověřte, kdo to opravdu je.</string>
+    <string name="ft_grp_promote">Udělat organizátorem</string>
+    <string name="ft_grp_promote_title">Udělat %1$s organizátorem?</string>
+    <string name="ft_grp_promote_body">%1$s bude moci schvalovat a odebírat členy, obnovovat klíče skupiny, rozpustit skupinu a jmenovat další organizátory. Vy organizátorem zůstanete.</string>
+    <string name="ft_grp_demote">Odebrat roli organizátora</string>
+    <string name="ft_grp_demote_title">Odebrat %1$s roli organizátora?</string>
+    <string name="ft_grp_demote_body">%1$s zůstane ve skupině jako člen.</string>
+    <string name="ft_grp_step_down">Přestat být organizátorem</string>
+    <string name="ft_grp_step_down_title">Přestat být organizátorem?</string>
+    <string name="ft_grp_step_down_body">Ve skupině zůstanete jako člen. Spravovat ji budou ostatní organizátoři.</string>
+    <string name="ft_grp_hand_over">Předat roli organizátora</string>
+    <string name="ft_grp_hand_over_title">Předat roli organizátora členovi %1$s?</string>
+    <string name="ft_grp_hand_over_body">%1$s se stane organizátorem a vy zůstanete ve skupině jako člen.</string>
+    <string name="ft_grp_hand_over_confirm">Předat</string>
+    <string name="ft_grp_organizers_line">Organizátoři: %1$s</string>
+    <string name="ft_grp_last_organizer">Jste jediný organizátor. Než skupinu opustíte, udělejte organizátorem někoho jiného (nabídka u člena), nebo skupinu rozpusťte.</string>
+    <string name="ft_grp_msg_promoted">Organizátor přidán.</string>
+    <string name="ft_grp_msg_demoted">Role organizátora odebrána.</string>
+    <string name="ft_grp_msg_handed_over">Role předána. Teď jste člen.</string>
+    <string name="ft_grp_history_title">Co ze starších vycházek uvidí %1$s?</string>
+    <string name="ft_grp_history_title_any">Co ze starších vycházek uvidí noví členové</string>
+    <string name="ft_grp_history_none">Jen to, co bude od teď</string>
+    <string name="ft_grp_history_member_title">Noví členové uvidí vycházky od této chvíle</string>
+    <string name="ft_grp_history_member_body">Starší vycházky může sdílet jen organizátor. Vycházka, která právě probíhá, se sdílí.</string>
+    <string name="ft_grp_history_day">Poslední den</string>
+    <string name="ft_grp_history_week">Posledních 7 dní</string>
+    <string name="ft_grp_history_month">Posledních 30 dní</string>
+    <string name="ft_grp_history_all">Všechno</string>
+    <string name="ft_grp_history_custom">Vlastní</string>
+    <string name="ft_grp_history_number">Počet</string>
+    <string name="ft_grp_history_unit_days">Dny</string>
+    <string name="ft_grp_history_unit_outings">Vycházky</string>
+    <string name="ft_grp_history_note">Vycházka, která právě probíhá, se sdílí vždy. Kdo už starší data má, může je dál předat.</string>
+    <plurals name="ft_grp_history_custom_days">
+        <item quantity="one">Poslední den</item>
+        <item quantity="few">Poslední %1$d dny</item>
+        <item quantity="many">Posledních %1$d dne</item>
+        <item quantity="other">Posledních %1$d dní</item>
+    </plurals>
+    <plurals name="ft_grp_history_custom_outings">
+        <item quantity="one">Poslední vycházka</item>
+        <item quantity="few">Poslední %1$d vycházky</item>
+        <item quantity="many">Posledních %1$d vycházky</item>
+        <item quantity="other">Posledních %1$d vycházek</item>
+    </plurals>
+    <string name="ft_grp_end_outing_all">Ukončit vycházku pro všechny</string>
+    <string name="ft_grp_end_outing_all_title">Ukončit „%1$s“ pro všechny?</string>
+    <string name="ft_grp_end_outing_all_body">Všichni v této vycházce přestanou sdílet. Co dosud zaznamenali, zůstane v jejím záznamu.</string>
+    <string name="ft_grp_end_outing_all_confirm">Ukončit pro všechny</string>
+    <string name="ft_grp_msg_outing_ended">Vycházka skončila pro všechny.</string>
 </resources>

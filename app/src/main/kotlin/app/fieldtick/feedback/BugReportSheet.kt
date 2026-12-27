@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -29,11 +29,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,7 +42,7 @@ import app.fieldtick.app
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.share.ShareChooser
-import java.util.Locale
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * The short step between "Report a problem" and the browser: says what will be included, that GitHub needs an
@@ -51,7 +51,7 @@ import java.util.Locale
 @Composable
 fun BugReportSheet(onDismiss: () -> Unit, onNoBrowser: () -> Unit = {}) {
     val context = LocalContext.current
-    val language = Locale.getDefault().toLanguageTag()
+    val language = LocalConfiguration.current.locales[0].toLanguageTag()
     val report = remember(language) {
         val survey = runCatching { context.app.graph.state.value }.getOrNull()
         BugReportText.build(issueFacts(context, survey), language)
@@ -97,18 +97,18 @@ internal fun BugReportContent(report: String, onOpenGitHub: () -> Unit, onCopy: 
     }
         // The encouraged path is the big filled pill; the alternatives wrap below it instead of hiding in an overflow menu.
         Button(onClick = onOpenGitHub, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.bugrep_open))
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilledTonalButton(onClick = onCopy) {
-                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(ButtonDefaults.IconSize))
+                Icon(Icons.Rounded.ContentCopy, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.bugrep_copy))
             }
-            TextButton(onClick = onShare) {
-                Icon(Icons.Outlined.Share, null, Modifier.size(ButtonDefaults.IconSize))
+            FtTonalButton(onClick = onShare) {
+                Icon(Icons.Rounded.Share, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.bugrep_share))
             }

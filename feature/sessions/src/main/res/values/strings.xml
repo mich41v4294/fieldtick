@@ -267,6 +267,7 @@
     <string name="st_rock_sort_newest">Newest</string>
     <string name="st_rocks_empty_title">No rock measurements</string>
     <string name="st_rocks_empty_body">Measure a rock to see it ranked here: hold a sample to the detector until the result settles.</string>
+    <string name="st_rocks_measure">Measure rock</string>
     <string name="st_rocks_start">Start rock measurement</string>
     <string name="st_rocks_how_to">How to measure a rock</string>
     <string name="st_rock_unnamed">Rock %1$s</string>

@@ -97,9 +97,9 @@ object LiveFormat {
     /** Distance: "850 m", "1.2 km", "12 km". */
     fun distance(m: Double, locale: Locale = Locale.getDefault()): String = when {
         !m.isFinite() -> DASH
-        m < 999.5 -> "${m.roundToLong()} m"
-        m < 9_950 -> fixed(m / 1000, 1, locale) + " km"
-        else -> "${(m / 1000).roundToLong()} km"
+        m < 999.5 -> "${m.roundToLong()}\u00A0m"
+        m < 9_950 -> fixed(m / 1000, 1, locale) + "\u00A0km"
+        else -> "${(m / 1000).roundToLong()}\u00A0km"
     }
 
     /** Compact age with SI-style units: "0 s", "12 s", "4 min", "2 h". Used inside an "… ago" template. */

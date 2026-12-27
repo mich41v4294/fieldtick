@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.community.R
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * One source in the Map tab's "Layers" sheet: switch (with the source's marker shape as its glyph),
@@ -72,12 +72,12 @@ fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend
     if (checked) {
         CommunityRefreshRow(layer, actions, nowMs)
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onLegend) {
+            FtTonalButton(onClick = onLegend) {
                 Icon(Icons.Rounded.Info, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.cm_legend))
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { actions.onOpenUrl(info.licence.url) }) {
+            FtTonalButton(onClick = { actions.onOpenUrl(info.licence.url) }) {
                 Text(stringResource(R.string.cm_licence, info.licence.name), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }

@@ -5,6 +5,7 @@ import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.MapLayerSelection
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -74,6 +75,32 @@ class PackRunnerTest {
 
     private fun runner(store: PackStore, ports: PackPorts, t: Long = 5_000L, delays: MutableList<Long> = mutableListOf()) =
         PackRunner(store, ports, now = { t }, retry = RetryPolicy(3, 1_000, 8_000), pause = { delays += it })
+
+    @Test
+    fun `pacing stays on while another pack still downloads`() = runBlocking {
+        // Two packs at once (a resumed one next to a new one): the first to finish must not switch host pacing off.
+        val store = PackStore(tmp.root.resolve("packs.json"))
+        newPack(store)
+        val second = OfflinePack.create("p2", PackRequest("k", GeoBounds(50.35, 12.88, 50.395, 12.95), 9, 12, BaseMap.TOPO, MapLayerSelection()), PackPlanner.plan(PackRequest("k", GeoBounds(50.35, 12.88, 50.395, 12.95), 9, 12, BaseMap.TOPO, MapLayerSelection()), listOf("x")), 0)
+        store.upsert(second)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : PackPorts by Ports() {
+            override suspend fun mapTiles(pack: OfflinePack, onRegion: (Long) -> Unit): StepResult {
+                entered.complete(Unit)
+                gate.await()
+                return StepResult.Done(10)
+            }
+        }
+        val long = launch { runner(store, slow).run("p2") }
+        entered.await()
+        assertThat(PackActivity.active).isTrue()
+        runner(store, Ports()).run("p1")
+        assertThat(PackActivity.active).isTrue()
+        gate.complete(Unit)
+        long.join()
+        assertThat(PackActivity.active).isFalse()
+    }
 
     @Test
     fun `interrupted pack resumes with unfinished work only`() = runBlocking {

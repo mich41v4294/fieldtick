@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NetworkPing
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Vibration
-import androidx.compose.material.icons.outlined.Watch
-import androidx.compose.material.icons.outlined.WatchOff
+import androidx.compose.material.icons.rounded.NetworkPing
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.rounded.WatchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.WatchConfig
 import app.fieldtick.settings.R
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.WatchLinkStatus
@@ -64,14 +64,17 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
     val w = settings.watch
     val set: (WatchConfig) -> Unit = { actions.onSettingsChange(settings.copy(watch = it)) }
 
-    SettingsScaffold(title = stringResource(R.string.watch_title), onBack = actions::onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.watch_title), onBack = actions::onBack, modifier = modifier,
+        actions = { RestoreDefaultsMenu(SettingsDestination.WATCH, actions) },
+    ) {
         block("status", topPadding = false) { WatchStatusCard(state.watch, actions) }
 
         group("onwatch", header = { stringResource(R.string.watch_on_watch_header) }, footer = { stringResource(R.string.watch_alarms_always) }) {
             row {
                 SwitchRow(
                     it, stringResource(R.string.watch_haptic_geiger), w.hapticGeiger, { v -> set(w.copy(hapticGeiger = v)) },
-                    summary = stringResource(R.string.watch_haptic_geiger_summary), leading = { RowIcon(Icons.Outlined.Vibration) },
+                    summary = stringResource(R.string.watch_haptic_geiger_summary), leading = { RowIcon(Icons.Rounded.Vibration) },
                 )
             }
             row {
@@ -82,7 +85,7 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     onSelect = { v -> set(w.copy(relayHz = v)) },
                     label = { v -> stringResource(R.string.unit_hz, v) },
                     summary = stringResource(R.string.watch_relay_summary),
-                    leading = { RowIcon(Icons.Outlined.Speed) },
+                    leading = { RowIcon(Icons.Rounded.Speed) },
                 )
             }
         }
@@ -92,7 +95,7 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 kind = NoticeKind.INFO,
                 title = stringResource(R.string.watch_trouble_title),
                 body = stringResource(R.string.watch_trouble_body),
-                icon = Icons.Outlined.WatchOff,
+                icon = Icons.Rounded.WatchOff,
                 actions = {
                     NoticeTextButton(onClick = { actions.onOpenAppPermissions(PLAY_SERVICES_PACKAGE) }) { Text(stringResource(R.string.watch_trouble_play)) }
                     NoticeButton(onClick = { actions.onOpenAppPermissions(GALAXY_WEARABLE_PACKAGE) }) { Text(stringResource(R.string.watch_trouble_wearable)) }
@@ -119,7 +122,7 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
                     LoadingIndicator(modifier = Modifier.size(48.dp))
                 } else {
                     ShapeIcon(
-                        icon = if (good) Icons.Outlined.Watch else Icons.Outlined.WatchOff,
+                        icon = if (good) Icons.Rounded.Watch else Icons.Rounded.WatchOff,
                         shape = (if (good) MaterialShapes.Cookie9Sided else MaterialShapes.Pentagon).toShape(),
                         container = if (good) cs.primary else cs.outline,
                         content = if (good) cs.onPrimary else cs.surface,
@@ -142,7 +145,7 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
                     onClick = actions::onPingWatch,
                     enabled = link.status != WatchLinkStatus.PINGING && link.status != WatchLinkStatus.UNAVAILABLE,
                 ) {
-                    Icon(Icons.Outlined.NetworkPing, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.NetworkPing, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.watch_ping))
                 }

@@ -3,7 +3,6 @@ package app.fieldtick.crash
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
-import android.os.Build
 import app.fieldtick.model.crash.CrashKind
 import app.fieldtick.model.crash.CrashScrubber
 import app.fieldtick.model.crash.CrashStore
@@ -45,9 +44,8 @@ object ExitReasons {
     const val FIRST_RUN_GRACE_MS = 60_000L
     private const val DUPLICATE_WINDOW_MS = 15_000L
 
-    /** Reads the exit history and stores new entries. Safe to call on any thread; no-op below API 30. */
+    /** Reads the exit history and stores new entries. Safe to call on any thread. */
     fun collect(context: Context, store: CrashStore, dir: File, nowMs: Long = System.currentTimeMillis()) {
-        if (Build.VERSION.SDK_INT < 30) return
         val am = context.getSystemService(ActivityManager::class.java) ?: return
         val infos = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 16) }.getOrDefault(emptyList())
         val entries = infos.map { i ->

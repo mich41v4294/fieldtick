@@ -8,7 +8,7 @@
     <string name="ft_map_pages_label">Stránka vrstev</string>
     <string name="ft_map_base_button_desc">Podkladová mapa, vybráno: %1$s</string>
     <string name="ft_map_base_button_error">%1$s. Některá vrstva se nenačítá.</string>
-    <string name="ft_map_prospecting_button_on">Prospekční vrstvy, zapnuto: %1$d</string>
+    <string name="ft_map_prospecting_button_on">Prospekční vrstvy, zapnutých překryvů na mapě: %1$d</string>
     <string name="ft_map_section_map_type">Typ mapy</string>
     <string name="ft_map_tile_topo">Topografická</string>
     <string name="ft_map_tile_standard">Standardní</string>

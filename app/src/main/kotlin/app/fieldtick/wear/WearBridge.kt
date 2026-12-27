@@ -17,6 +17,7 @@ import app.fieldtick.wearbridge.CrashRequest
 import app.fieldtick.wearbridge.WatchCrashReport
 import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.LiveFrame
+import app.fieldtick.wearbridge.NodeLogLabel
 import app.fieldtick.wearbridge.WatchAction
 import app.fieldtick.wearbridge.WatchAudioStatus
 import app.fieldtick.wearbridge.WatchSettingsMessage
@@ -318,14 +319,21 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
                 withTimeoutOrNull(REMOTE_OPEN_TIMEOUT_MS) { helper.startRemoteActivity(intent, n.id).awaitDone(); true }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                Log.w(TAG, "remote open on ${n.displayName} failed: ${e.javaClass.simpleName}: ${e.message}")
+                Log.w(TAG, "remote open on ${nodeLabel(n)} failed: ${e.javaClass.simpleName}: ${e.message}")
                 null
             }
-            Log.i(TAG, "remote open on ${n.displayName}: ${if (r == true) "sent" else "no answer"}")
+            Log.i(TAG, "remote open on ${nodeLabel(n)}: ${if (r == true) "sent" else "no answer"}")
             if (r == true) ok = true
         }
         return ok
     }
+
+    /** Debuggable build: logcat may name the watch; release builds log a short node id only ([NodeLogLabel]). */
+    private val logDebuggable: Boolean by lazy {
+        runCatching { appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }.getOrDefault(false)
+    }
+
+    private fun nodeLabel(n: Node): String = NodeLogLabel.of(n.id, n.displayName, logDebuggable)
 
     companion object {
         private const val TAG = "FieldTick"

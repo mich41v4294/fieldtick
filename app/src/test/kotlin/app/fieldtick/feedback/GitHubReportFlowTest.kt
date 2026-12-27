@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class GitHubReportFlowTest {
     private val zip = Uri.parse("content://app.fieldtick.files/fieldtick-bug-report-1.zip")
-    private val facts = IssueFacts(appVersion = "0.1.0", flavour = "play", androidVersion = "16", phone = "Google Pixel 10")
+    private val facts = IssueFacts(appVersion = "0.1.0", flavour = "play", androidVersion = "16", phone = "Example Phone 7")
 
     @Test fun `saves the ZIP first, then offers the prefilled bug form`() = runTest(UnconfinedTestDispatcher()) {
         val order = mutableListOf<String>()

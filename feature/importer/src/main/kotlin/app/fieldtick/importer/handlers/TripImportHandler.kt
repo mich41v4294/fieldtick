@@ -38,6 +38,8 @@ import app.fieldtick.importer.R
 import app.fieldtick.importer.StagedImportFile
 import app.fieldtick.importer.TripImportMode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.ceil
 
@@ -194,7 +196,21 @@ class TripImportHandler(
         }
 
         // Photos are only copied for finds that will actually be added.
+        // The sender's saved areas (optional section), read and validated before any file is copied or record stored:
+        // a broken areas.json fails the import cleanly, and the small section is read before the photos use up the
+        // archive's read budget (a photo over budget is skipped, the areas would fail the import).
+        val areas = if (options.tripIncludeAreas && archive.hasAreas) {
+            guard { archive.readAreas() }.map { a ->
+                val ring = { r: List<app.fieldtick.export.TripPoint> -> r.map { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) } }
+                a.name to app.fieldtick.model.coverage.GeoPolygon(ring(a.outer), a.holes.map(ring))
+            }
+        } else {
+            null
+        }
         val written = ArrayList<File>()
+        // Files the committed records point to: never deleted, whatever fails afterwards (a re-import skips the finds
+        // that already exist, so their photos and voice notes would be gone for good).
+        var committed: Set<String> = emptySet()
         val findData = ArrayList<TripFindData>()
         try {
             for (f in finds) {
@@ -246,17 +262,12 @@ class TripImportHandler(
                     sessionUuid = s.sessionUuid,
                 )
             }
-            val outcome = backend.importTrip(m.tripUuid, sessions, findData, spectrumData)
-            // The sender's saved areas (optional section): added next to the records, identical ones are skipped.
-            val areasAdded = if (options.tripIncludeAreas && archive.hasAreas) {
-                val areas = guard { archive.readAreas() }.map { a ->
-                    val ring = { r: List<app.fieldtick.export.TripPoint> -> r.map { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) } }
-                    a.name to app.fieldtick.model.coverage.GeoPolygon(ring(a.outer), a.holes.map(ring))
-                }
-                backend.importSharedAreas(areas, label)
-            } else {
-                0
-            }
+            // Stored as one unit: a cancel landing as the commit returns must not leave the committed finds without their
+            // files (the catch below only spares files it knows were committed).
+            val outcome = withContext(NonCancellable) { backend.importTrip(m.tripUuid, sessions, findData, spectrumData) }
+            committed = outcome.usedPhotoNames + outcome.usedVoiceNames
+            // Added next to the records, identical ones are skipped.
+            val areasAdded = if (areas != null) backend.importSharedAreas(areas, label) else 0
             // Photos of finds that turned out to exist already (race) are not referenced: remove them.
             written.filter { it.name !in outcome.usedPhotoNames && it.name !in outcome.usedVoiceNames }.forEach { it.delete() }
             val added = outcome.sessionsAdded + outcome.findsAdded + outcome.spectraAdded
@@ -281,7 +292,7 @@ class TripImportHandler(
                 )
             }
         } catch (e: Throwable) {
-            written.forEach { it.delete() }
+            written.filter { it.name !in committed }.forEach { it.delete() }
             throw e
         }
     }

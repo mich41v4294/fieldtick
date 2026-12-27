@@ -22,15 +22,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CompareArrows
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DriveFileRenameOutline
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FileUpload
-import androidx.compose.material.icons.outlined.Landscape
-import androidx.compose.material.icons.outlined.LibraryBooks
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -50,7 +50,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -74,6 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /**
  * Saved spectrum snapshots: name, date, duration, counts, hint badge and background flag. Tap opens; the
@@ -102,11 +103,11 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
+                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
                 },
                 actions = {
                     IconButton(onClick = actions::onImport) {
-                        Icon(Icons.Outlined.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
+                        Icon(Icons.Rounded.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
                     }
                 },
             )
@@ -148,16 +149,16 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
         val item = state.items.firstOrNull { it.id == id }
         if (item == null) deleteId = null else AlertDialog(
             onDismissRequest = { deleteId = null },
-            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
             title = { Text(stringResource(R.string.sp_delete_title, item.name)) },
             text = { Text(stringResource(if (item.isBackground) R.string.sp_delete_background_body else R.string.sp_delete_body)) },
             confirmButton = {
-                TextButton(
+                FtDialogConfirmButton(
                     onClick = { deleteId = null; actions.onDelete(id) },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    destructive = true,
                 ) { Text(stringResource(R.string.sp_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.sp_cancel)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { deleteId = null }) { Text(stringResource(R.string.sp_cancel)) } },
         )
     }
 }
@@ -203,8 +204,8 @@ private fun SnapshotCard(
                 )
                 if (item.isBackground || item.isCompared || item.hint != null) {
                     FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (item.isBackground) Tag(Icons.Outlined.Landscape, stringResource(R.string.sp_tag_background), scheme.tertiaryContainer, scheme.onTertiaryContainer)
-                        if (item.isCompared) Tag(Icons.Outlined.CompareArrows, stringResource(R.string.sp_tag_comparing), scheme.secondary, scheme.onSecondary)
+                        if (item.isBackground) Tag(Icons.Rounded.Landscape, stringResource(R.string.sp_tag_background), scheme.tertiaryContainer, scheme.onTertiaryContainer)
+                        if (item.isCompared) Tag(Icons.Rounded.CompareArrows, stringResource(R.string.sp_tag_comparing), scheme.secondary, scheme.onSecondary)
                         item.hint?.let { h ->
                             if (h != SourceHint.NONE && item.confidence != null && item.confidence != HintConfidence.INSUFFICIENT) {
                                 Tag(null, stringResource(hintTitleRes(h)), scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
@@ -221,7 +222,7 @@ private fun SnapshotCard(
                 colors = IconButtonDefaults.iconToggleButtonColors(checkedContentColor = scheme.secondary),
                 modifier = Modifier.semantics { stateDescription = compareState },
             ) {
-                Icon(Icons.Outlined.CompareArrows, contentDescription = stringResource(if (selected) R.string.sp_stop_comparing else R.string.sp_compare_with_live, item.name))
+                Icon(Icons.Rounded.CompareArrows, contentDescription = stringResource(if (selected) R.string.sp_stop_comparing else R.string.sp_compare_with_live, item.name))
             }
             Overflow(item, onRename, onSetBackground, onExport, onDelete)
         }
@@ -254,10 +255,11 @@ private fun HintBadge(hint: SourceHint?, confidence: HintConfidence?, dark: Bool
 
 @Composable
 private fun Tag(icon: androidx.compose.ui.graphics.vector.ImageVector?, text: String, container: Color, content: Color, border: BorderStroke? = null) {
-    Surface(shape = CircleShape, color = container, contentColor = content, border = border) {
+    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = container, contentColor = content, border = border) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Wraps instead of ending in "…" at large font sizes ("Uranová ř…").
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -272,20 +274,20 @@ private fun Overflow(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.sp_more_actions, item.name)) }
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.sp_more_actions, item.name)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.sp_rename)) }, leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.sp_rename)) }, leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
             if (!item.isBackground) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sp_use_as_background)) }, leadingIcon = { Icon(Icons.Outlined.Landscape, null) }, onClick = { open = false; onSetBackground() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.sp_use_as_background)) }, leadingIcon = { Icon(Icons.Rounded.Landscape, null) }, onClick = { open = false; onSetBackground() })
             }
             HorizontalDivider()
             for (f in SpectrumExportFormat.entries) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sp_export_format, f.label)) }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) }, onClick = { open = false; onExport(f) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.sp_export_format, f.label)) }, leadingIcon = { Icon(Icons.Rounded.FileDownload, null) }, onClick = { open = false; onExport(f) })
             }
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.sp_delete), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
                 onClick = { open = false; onDelete() },
             )
         }
@@ -297,13 +299,13 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (Stri
     var name by rememberSaveable { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
+        icon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_rename_title)) },
         text = {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.sp_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         },
-        confirmButton = { TextButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) { Text(stringResource(R.string.sp_rename)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) { Text(stringResource(R.string.sp_rename)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },
     )
 }
 
@@ -317,7 +319,7 @@ private fun EmptyList(onImport: () -> Unit, modifier: Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size(120.dp).background(scheme.tertiaryContainer, MaterialShapes.Cookie12Sided.toShape()), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.LibraryBooks, contentDescription = null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(52.dp))
+            Icon(Icons.Rounded.LibraryBooks, contentDescription = null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(52.dp))
         }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.sp_list_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
@@ -330,7 +332,7 @@ private fun EmptyList(onImport: () -> Unit, modifier: Modifier) {
         )
         Spacer(Modifier.height(20.dp))
         OutlinedButton(onClick = onImport, shapes = ButtonDefaults.shapes()) {
-            Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.sp_import))
         }

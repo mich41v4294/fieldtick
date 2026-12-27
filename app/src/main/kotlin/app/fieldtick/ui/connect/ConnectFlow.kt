@@ -28,26 +28,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.BluetoothConnected
-import androidx.compose.material.icons.outlined.Cable
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.SignalCellularAlt
-import androidx.compose.material.icons.outlined.SignalCellularAlt1Bar
-import androidx.compose.material.icons.outlined.SignalCellularAlt2Bar
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Usb
-import androidx.compose.material.icons.outlined.UsbOff
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BluetoothConnected
+import androidx.compose.material.icons.rounded.Cable
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.SignalCellularAlt1Bar
+import androidx.compose.material.icons.rounded.SignalCellularAlt2Bar
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.UsbOff
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -73,7 +73,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -126,6 +125,9 @@ import app.fieldtick.settings.components.ShapeIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * "Connect a detector" multi-transport sheet shared by the Live screen's Connect button and shell.
@@ -505,7 +507,7 @@ internal fun ConnectSheetContent(
         state.noticeMessage?.let { msg ->
             Spacer(Modifier.size(12.dp))
             InfoNoticeCard(
-                icon = Icons.Outlined.WarningAmber,
+                icon = Icons.Rounded.WarningAmber,
                 title = msg,
                 body = null,
                 container = cs.secondaryContainer,
@@ -530,7 +532,7 @@ internal fun ConnectSheetContent(
 
         if (state.running) {
             Spacer(Modifier.size(12.dp))
-            TextButton(onClick = actions.onDone, modifier = Modifier.align(Alignment.End).heightIn(min = if (glove) 56.dp else 48.dp)) {
+            FtTonalButton(onClick = actions.onDone, modifier = Modifier.align(Alignment.End).heightIn(min = if (glove) 56.dp else 48.dp)) {
                 Text(stringResource(R.string.ft_setup_ok))
             }
         }
@@ -565,7 +567,7 @@ private fun BluetoothTabContent(
 
     if (!bluetoothGranted || gateMessage != null) {
         InfoNoticeCard(
-            icon = Icons.Outlined.Bluetooth,
+            icon = Icons.Rounded.Bluetooth,
             title = if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
             body = if (gateMessage == null) stringResource(R.string.ft_setup_connect_permission_body) else null,
             container = cs.errorContainer,
@@ -595,19 +597,22 @@ private fun BluetoothTabContent(
             border = if (sunlight) BorderStroke(2.dp, cs.onSurface) else null,
             modifier = Modifier.fillMaxWidth().semantics { testTag = "remembered_detector_card" },
         ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            // FlowRow: at large font sizes the action drops under the name instead of squeezing it into a column of broken words.
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
                     Text(stringResource(R.string.ft_setup_connect_remembered), style = MaterialTheme.typography.labelLarge)
-                    Text(r.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(r.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         r.address + (state.rememberedRssi?.let { " · " + stringResource(R.string.ft_setup_connect_rssi, it) } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Spacer(Modifier.width(12.dp))
                 if (current) {
                     if (state.link == LinkState.CONNECTED) {
-                        Icon(Icons.Outlined.BluetoothConnected, null)
+                        Icon(Icons.Rounded.BluetoothConnected, null)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.ft_setup_connect_connected), style = MaterialTheme.typography.labelLarge)
                     } else {
@@ -629,9 +634,9 @@ private fun BluetoothTabContent(
         title = stringResource(R.string.ft_connect_bt_ble_header),
         trailing = {
             if (scan.scanning) {
-                TextButton(onClick = actions.onStopBluetooth) { Text(stringResource(R.string.ft_setup_connect_stop)) }
+                FtTonalButton(onClick = actions.onStopBluetooth) { Text(stringResource(R.string.ft_setup_connect_stop)) }
             } else {
-                TextButton(onClick = actions.onSearchBluetooth, enabled = !busy) {
+                FtTonalButton(onClick = actions.onSearchBluetooth, enabled = !busy) {
                     Text(stringResource(if (state.searched) R.string.ft_setup_connect_search_again else R.string.ft_setup_connect_search))
                 }
             }
@@ -680,7 +685,7 @@ private fun BluetoothTabContent(
     SectionHeader(
         title = stringResource(R.string.ft_connect_bt_spp_header),
         trailing = {
-            TextButton(onClick = actions.onOpenBluetoothSettings) {
+            FtTonalButton(onClick = actions.onOpenBluetoothSettings) {
                 Text(stringResource(R.string.ft_connect_bt_settings))
             }
         },
@@ -692,7 +697,7 @@ private fun BluetoothTabContent(
             state.sppDevices.forEach { dev ->
                 val defaultProfile = state.lineGeigerProfiles.firstOrNull()
                 SheetRow(
-                    icon = Icons.Outlined.Bluetooth,
+                    icon = Icons.Rounded.Bluetooth,
                     title = dev.name,
                     subtitle = listOfNotNull(dev.matchedDriverName, dev.address, defaultProfile?.displayName, if (dev.bonded) stringResource(R.string.ft_connect_bt_spp_bonded) else null).joinToString(" · "),
                     experimental = dev.matchedDriverExperimental,
@@ -711,7 +716,7 @@ private fun BluetoothTabContent(
                 if (state.lineGeigerProfiles.size > 1) {
                     state.lineGeigerProfiles.forEach { profile ->
                         SheetRow(
-                            icon = Icons.Outlined.Bluetooth,
+                            icon = Icons.Rounded.Bluetooth,
                             title = profile.displayName,
                             subtitle = listOfNotNull(dev.name, dev.address).joinToString(" · "),
                             trailing = {},
@@ -736,10 +741,10 @@ private fun BluetoothTabContent(
     SectionHeader(title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title))
     // One Text-line Geiger section: configure profiles, then connect over Bluetooth LE by address.
     SheetRow(
-        icon = Icons.Outlined.Bluetooth,
+        icon = Icons.Rounded.Bluetooth,
         title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
         subtitle = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_subtitle),
-        trailing = { Icon(Icons.Outlined.Tune, contentDescription = null) },
+        trailing = { Icon(Icons.Rounded.Tune, contentDescription = null) },
         enabled = !busy,
         onClick = actions.onOpenLineGeiger,
     )
@@ -759,7 +764,7 @@ private fun BluetoothTabContent(
             state.lineGeigerProfiles.forEach { profile ->
                 state.lineGeigerBleLinks.forEach { (profileName, profileLabel) ->
                     SheetRow(
-                        icon = Icons.Outlined.Bluetooth,
+                        icon = Icons.Rounded.Bluetooth,
                         title = profile.displayName,
                         subtitle = listOfNotNull(profileLabel, state.manualBleAddress.takeIf { it.isNotBlank() }).joinToString(" · "),
                         trailing = { TransportBadgePill("BLE") },
@@ -773,7 +778,7 @@ private fun BluetoothTabContent(
 
     Spacer(Modifier.size(14.dp))
     Row(verticalAlignment = Alignment.Top) {
-        Icon(Icons.Outlined.Hub, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+        Icon(Icons.Rounded.Hub, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.ft_setup_connect_cdm_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     }
@@ -791,7 +796,7 @@ private fun UsbTabContent(
     val cs = MaterialTheme.colorScheme
     if (state.usbDeviceLocked) {
         InfoNoticeCard(
-            icon = Icons.Outlined.Lock,
+            icon = Icons.Rounded.Lock,
             title = stringResource(R.string.ft_connect_usb_locked_title),
             body = stringResource(R.string.ft_connect_usb_locked_body),
             container = cs.errorContainer,
@@ -802,7 +807,7 @@ private fun UsbTabContent(
     }
 
     InfoNoticeCard(
-        icon = Icons.Outlined.BatteryAlert,
+        icon = Icons.Rounded.BatteryAlert,
         title = stringResource(R.string.ft_connect_usb_battery_title),
         body = stringResource(R.string.ft_connect_usb_battery_body),
         container = cs.secondaryContainer,
@@ -827,7 +832,7 @@ private fun UsbTabContent(
                     dev.vidPidLabel,
                 ).joinToString(" · ")
                 SheetRow(
-                    icon = Icons.Outlined.Usb,
+                    icon = Icons.Rounded.Usb,
                     title = dev.displayName,
                     subtitle = sub,
                     experimental = dev.matchedDriverExperimental,
@@ -855,7 +860,7 @@ private fun UsbDisambiguationDialog(
     val glove = LocalGloveMode.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Cable, null) },
+        icon = { Icon(Icons.Rounded.Cable, null) },
         title = { Text(stringResource(R.string.ft_connect_usb_disambig_title)) },
         modifier = Modifier.semantics { testTag = "usb_disambig_dialog" },
         text = {
@@ -884,7 +889,7 @@ private fun UsbDisambiguationDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_connect_usb_cancel)) }
+            FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_connect_usb_cancel)) }
         },
     )
 }
@@ -903,14 +908,14 @@ private fun NetworkTabContent(
 
     if (!state.networkPermissionGranted) {
         InfoNoticeCard(
-            icon = Icons.Outlined.WifiOff,
+            icon = Icons.Rounded.WifiOff,
             title = stringResource(R.string.ft_connect_net_perm_title),
             body = stringResource(R.string.ft_connect_net_perm_body),
             container = cs.errorContainer,
             content = cs.onErrorContainer,
             modifier = Modifier.semantics { testTag = "net_permission_card" },
             action = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Text(stringResource(R.string.ft_setup_connect_grant))
                     }
@@ -929,11 +934,11 @@ private fun NetworkTabContent(
         title = stringResource(R.string.ft_connect_net_header),
         trailing = {
             if (state.networkScanning) {
-                TextButton(onClick = actions.onStopNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_stop)) }
+                FtTonalButton(onClick = actions.onStopNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_stop)) }
             } else if (state.networkPickerAvailable) {
-                TextButton(onClick = actions.onLaunchNetworkPicker) { Text(stringResource(R.string.ft_connect_net_picker)) }
+                FtTonalButton(onClick = actions.onLaunchNetworkPicker) { Text(stringResource(R.string.ft_connect_net_picker)) }
             } else {
-                TextButton(onClick = actions.onStartNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_search)) }
+                FtTonalButton(onClick = actions.onStartNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_search)) }
             }
         },
     )
@@ -952,7 +957,7 @@ private fun NetworkTabContent(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
             state.networkDevices.forEach { dev ->
                 SheetRow(
-                    icon = Icons.Outlined.Wifi,
+                    icon = Icons.Rounded.Wifi,
                     title = dev.name,
                     subtitle = listOfNotNull(dev.matchedDriverName, dev.addressLabel, dev.protocol.label).joinToString(" · "),
                     experimental = dev.matchedDriverExperimental,
@@ -1051,7 +1056,7 @@ private fun AudioTabContent(
 
     if (!micGranted) {
         InfoNoticeCard(
-            icon = Icons.Outlined.Mic,
+            icon = Icons.Rounded.Mic,
             title = stringResource(R.string.ft_connect_audio_perm_title),
             body = stringResource(R.string.ft_connect_audio_perm_body),
             container = cs.errorContainer,
@@ -1121,7 +1126,7 @@ private fun AudioTabContent(
                     }
                 val isCurrent = state.running && (state.runningTarget as? Target.Audio)?.inputId == dev.id
                 SheetRow(
-                    icon = if (dev.kind == InputKind.BUILT_IN_MIC) Icons.Outlined.Mic else Icons.Outlined.Usb,
+                    icon = if (dev.kind == InputKind.BUILT_IN_MIC) Icons.Rounded.Mic else Icons.Rounded.Usb,
                     title = rowTitle,
                     subtitle = listOfNotNull(kindLabel.takeIf { !usesKindTitle }, rates).joinToString(" · "),
                     trailing = {
@@ -1144,7 +1149,7 @@ private fun AudioTabContent(
         onClick = actions.onOpenAudioSetup,
         modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "audio_open_setup" },
     ) {
-        Icon(Icons.Outlined.Tune, contentDescription = null)
+        Icon(Icons.Rounded.Tune, contentDescription = null)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.ft_connect_audio_configure))
     }
@@ -1172,7 +1177,7 @@ private fun SimulatorTabContent(
         if (state.showSimulator) {
             val current = state.isCurrent(Target.Simulator)
             SheetRow(
-                icon = Icons.Outlined.Science,
+                icon = Icons.Rounded.Science,
                 title = stringResource(R.string.ft_setup_connect_simulator),
                 subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
                 trailing = {
@@ -1185,7 +1190,7 @@ private fun SimulatorTabContent(
         state.driverSimulators.forEach { (id, label) ->
             val current = state.isCurrent(Target.DriverSimulator(id))
             SheetRow(
-                icon = Icons.Outlined.Science,
+                icon = Icons.Rounded.Science,
                 title = label,
                 subtitle = stringResource(R.string.ft_setup_connect_driver_simulator_summary),
                 trailing = {
@@ -1213,11 +1218,11 @@ internal fun LinkProblemBanner(
     val glove = LocalGloveMode.current
     val text = remember(context) { TextResolver.of(context.resources) }
     val icon = when (problem) {
-        is LinkProblem.MtuTooSmall -> Icons.Outlined.Bluetooth
-        is LinkProblem.PermissionDenied -> Icons.Outlined.WarningAmber
-        is LinkProblem.UnlockRequired -> Icons.Outlined.Lock
-        is LinkProblem.Detached -> Icons.Outlined.UsbOff
-        LinkProblem.NetworkUnavailable -> Icons.Outlined.WifiOff
+        is LinkProblem.MtuTooSmall -> Icons.Rounded.Bluetooth
+        is LinkProblem.PermissionDenied -> Icons.Rounded.WarningAmber
+        is LinkProblem.UnlockRequired -> Icons.Rounded.Lock
+        is LinkProblem.Detached -> Icons.Rounded.UsbOff
+        LinkProblem.NetworkUnavailable -> Icons.Rounded.WifiOff
     }
     InfoNoticeCard(
         icon = icon,
@@ -1279,11 +1284,17 @@ private fun InfoNoticeCard(
 
 @Composable
 private fun SectionHeader(title: String, trailing: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // The trailing button drops under a long title (large font, Czech/Slovak) instead of squeezing it into a one-letter column.
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { heading() },
+            modifier = Modifier.padding(end = 8.dp).semantics { heading() },
         )
         trailing?.invoke()
     }
@@ -1359,20 +1370,20 @@ private fun ExperimentalDriverBadge(modifier: Modifier = Modifier) {
 private val LocalExperimentalHelp = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
-private fun ExperimentalHelpDialog(onRequest: () -> Unit, onBug: () -> Unit, onClose: () -> Unit) {
+internal fun ExperimentalHelpDialog(onRequest: () -> Unit, onBug: () -> Unit, onClose: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.dreq_exp_sheet_title)) },
         text = { Text(stringResource(R.string.dreq_exp_sheet_body)) },
         confirmButton = {
-            androidx.compose.material3.FilledTonalButton(onClick = onRequest, modifier = Modifier.semantics { testTag = "experimental_request_support" }) {
+            FtDialogConfirmButton(onClick = onRequest, modifier = Modifier.semantics { testTag = "experimental_request_support" }) {
                 Text(stringResource(R.string.dreq_exp_not_working))
             }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = onBug) { Text(stringResource(R.string.dreq_exp_bug)) }
-                TextButton(onClick = onClose) { Text(stringResource(R.string.dreq_exp_close)) }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FtDialogDismissButton(onClick = onBug) { Text(stringResource(R.string.dreq_exp_bug)) }
+                FtDialogDismissButton(onClick = onClose) { Text(stringResource(R.string.dreq_exp_close)) }
             }
         },
     )
@@ -1405,16 +1416,16 @@ private fun tabLabelRes(tab: ConnectTab): Int = when (tab) {
 }
 
 private fun tabIcon(tab: ConnectTab): ImageVector = when (tab) {
-    ConnectTab.BLUETOOTH -> Icons.AutoMirrored.Outlined.BluetoothSearching
-    ConnectTab.USB -> Icons.Outlined.Usb
-    ConnectTab.NETWORK -> Icons.Outlined.Router
-    ConnectTab.AUDIO -> Icons.Outlined.GraphicEq
-    ConnectTab.SIMULATOR -> Icons.Outlined.Science
+    ConnectTab.BLUETOOTH -> Icons.AutoMirrored.Rounded.BluetoothSearching
+    ConnectTab.USB -> Icons.Rounded.Usb
+    ConnectTab.NETWORK -> Icons.Rounded.Router
+    ConnectTab.AUDIO -> Icons.Rounded.GraphicEq
+    ConnectTab.SIMULATOR -> Icons.Rounded.Science
 }
 
 private fun signalIcon(rssi: Int?): ImageVector = when {
-    rssi == null -> Icons.Outlined.Bluetooth
-    rssi >= -70 -> Icons.Outlined.SignalCellularAlt
-    rssi >= -85 -> Icons.Outlined.SignalCellularAlt2Bar
-    else -> Icons.Outlined.SignalCellularAlt1Bar
+    rssi == null -> Icons.Rounded.Bluetooth
+    rssi >= -70 -> Icons.Rounded.SignalCellularAlt
+    rssi >= -85 -> Icons.Rounded.SignalCellularAlt2Bar
+    else -> Icons.Rounded.SignalCellularAlt1Bar
 }

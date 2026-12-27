@@ -9,23 +9,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BackHand
-import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.GridOn
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.ScreenLockPortrait
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.rounded.BackHand
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +52,7 @@ import app.fieldtick.model.MapConfig
 import app.fieldtick.model.MapStyle
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.settings.R
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.components.ChoiceRow
@@ -82,7 +83,10 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
     val locale = currentLocale()
     val set: (DisplayConfig) -> Unit = { actions.onSettingsChange(settings.copy(display = it)) }
 
-    SettingsScaffold(title = stringResource(R.string.display_title), onBack = actions::onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.display_title), onBack = actions::onBack, modifier = modifier,
+        actions = { RestoreDefaultsMenu(SettingsDestination.DISPLAY, actions) },
+    ) {
         group("reading", header = { stringResource(R.string.display_reading_header) }, footer = {
             val sample = 0.25
             stringResource(
@@ -112,19 +116,19 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_sunlight), d.sunlightMode, { v -> set(d.copy(sunlightMode = v)) },
-                    summary = stringResource(R.string.display_sunlight_summary), leading = { RowIcon(Icons.Outlined.LightMode) },
+                    summary = stringResource(R.string.display_sunlight_summary), leading = { RowIcon(Icons.Rounded.LightMode) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_glove), d.gloveMode, { v -> set(d.copy(gloveMode = v)) },
-                    summary = stringResource(R.string.display_glove_summary), leading = { RowIcon(Icons.Outlined.BackHand) },
+                    summary = stringResource(R.string.display_glove_summary), leading = { RowIcon(Icons.Rounded.BackHand) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_keep_on), d.keepScreenOn, { v -> set(d.copy(keepScreenOn = v)) },
-                    summary = stringResource(R.string.display_keep_on_summary), leading = { RowIcon(Icons.Outlined.ScreenLockPortrait) },
+                    summary = stringResource(R.string.display_keep_on_summary), leading = { RowIcon(Icons.Rounded.ScreenLockPortrait) },
                 )
             }
         }
@@ -144,18 +148,18 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                         )
                     },
                     summary = stringResource(R.string.display_appearance_summary),
-                    leading = { RowIcon(Icons.Outlined.BrightnessAuto) },
+                    leading = { RowIcon(Icons.Rounded.BrightnessAuto) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_dynamic), d.dynamicColor, { v -> set(d.copy(dynamicColor = v)) },
-                    summary = stringResource(R.string.display_dynamic_summary), leading = { RowIcon(Icons.Outlined.Palette) },
+                    summary = stringResource(R.string.display_dynamic_summary), leading = { RowIcon(Icons.Rounded.Palette) },
                     enabled = !d.sunlightMode,
                 )
             }
             row {
-                ContentRow(it, leading = { RowIcon(Icons.Outlined.Contrast) }, supporting = {
+                ContentRow(it, leading = { RowIcon(Icons.Rounded.Contrast) }, supporting = {
                     Column {
                         Text(stringResource(R.string.display_levels_summary))
                         Spacer(Modifier.size(8.dp))
@@ -170,7 +174,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_widget),
                     onClick = actions::onAddHomeWidget,
                     summary = stringResource(R.string.quick_widget_summary),
-                    leading = { RowIcon(Icons.Outlined.Widgets) },
+                    leading = { RowIcon(Icons.Rounded.Widgets) },
                 )
             }
             row {
@@ -178,7 +182,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_tile_survey),
                     onClick = { actions.onAddQuickTile(QuickTile.SURVEY) },
                     summary = stringResource(R.string.quick_tile_survey_summary),
-                    leading = { RowIcon(Icons.Outlined.PlayCircle) },
+                    leading = { RowIcon(Icons.Rounded.PlayCircle) },
                 )
             }
             row {
@@ -186,7 +190,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_tile_find),
                     onClick = { actions.onAddQuickTile(QuickTile.MARK_FIND) },
                     summary = stringResource(R.string.quick_tile_find_summary),
-                    leading = { RowIcon(Icons.Outlined.Flag) },
+                    leading = { RowIcon(Icons.Rounded.Flag) },
                 )
             }
             row {
@@ -194,7 +198,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_tile_car),
                     onClick = { actions.onAddQuickTile(QuickTile.CAR_MODE) },
                     summary = stringResource(R.string.quick_tile_car_summary),
-                    leading = { RowIcon(Icons.Outlined.DirectionsCar) },
+                    leading = { RowIcon(Icons.Rounded.DirectionsCar) },
                 )
             }
         }
@@ -243,7 +247,10 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
     val locale = currentLocale()
     val set: (MapConfig) -> Unit = { actions.onSettingsChange(settings.copy(map = it)) }
 
-    SettingsScaffold(title = stringResource(R.string.map_title), onBack = actions::onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.map_title), onBack = actions::onBack, modifier = modifier,
+        actions = { RestoreDefaultsMenu(SettingsDestination.MAP, actions) },
+    ) {
         group("style") {
             row {
                 ChoiceRow(
@@ -260,7 +267,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                         )
                     },
                     summary = stringResource(if (m.style == MapStyle.SATELLITE) R.string.map_style_satellite_summary else R.string.map_style_summary),
-                    leading = { RowIcon(Icons.Outlined.Layers) },
+                    leading = { RowIcon(Icons.Rounded.Layers) },
                 )
             }
             row {
@@ -270,13 +277,13 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                     onValueChangeFinished = { v -> set(m.copy(heatCellMeters = v.roundToInt())) },
                     valueLabel = { v -> Fmt.distance(v.roundToInt(), locale) },
                     summary = stringResource(R.string.map_heat_cell_summary),
-                    leading = { RowIcon(Icons.Outlined.GridOn) },
+                    leading = { RowIcon(Icons.Rounded.GridOn) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.map_record_track), m.recordTrack, { v -> set(m.copy(recordTrack = v)) },
-                    summary = stringResource(R.string.map_record_track_summary), leading = { RowIcon(Icons.Outlined.Route) },
+                    summary = stringResource(R.string.map_record_track_summary), leading = { RowIcon(Icons.Rounded.Route) },
                 )
             }
         }
@@ -288,7 +295,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                     onClick = actions::onOpenOfflineMaps,
                     summary = if (off == null || off.regions == 0) stringResource(R.string.map_offline_none)
                     else androidx.compose.ui.res.pluralStringResource(R.plurals.map_offline_regions, off.regions, off.regions, Fmt.bytes(off.totalBytes, locale)),
-                    leading = { RowIcon(Icons.Outlined.CloudDownload) },
+                    leading = { RowIcon(Icons.Rounded.CloudDownload) },
                 )
             }
         }
@@ -309,20 +316,23 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
     val set: (SharingConfig) -> Unit = { actions.onSettingsChange(settings.copy(sharing = it)) }
     var editName by rememberSaveable { mutableStateOf(false) }
 
-    SettingsScaffold(title = stringResource(R.string.sharing_title), onBack = actions::onBack, modifier = modifier) {
+    SettingsScaffold(
+        title = stringResource(R.string.sharing_title), onBack = actions::onBack, modifier = modifier,
+        actions = { RestoreDefaultsMenu(SettingsDestination.SHARING, actions) },
+    ) {
         block("rules", topPadding = false) {
             NoticeCard(
                 kind = NoticeKind.INFO,
                 title = stringResource(R.string.sharing_rules_title),
                 body = stringResource(R.string.sharing_rules_body),
-                icon = Icons.Outlined.PrivacyTip,
+                icon = Icons.Rounded.PrivacyTip,
             )
         }
         group("privacy", header = { stringResource(R.string.sharing_privacy_header) }) {
             row {
                 SwitchRow(
                     it, stringResource(R.string.sharing_private_default), s.privateByDefault, { v -> set(s.copy(privateByDefault = v)) },
-                    summary = stringResource(R.string.sharing_private_default_summary), leading = { RowIcon(Icons.Outlined.Visibility) },
+                    summary = stringResource(R.string.sharing_private_default_summary), leading = { RowIcon(Icons.Rounded.Visibility) },
                 )
             }
             row {
@@ -330,7 +340,7 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.sharing_private_finds_mqtt), s.sharePrivateFindsViaMqtt,
                     { v -> set(s.copy(sharePrivateFindsViaMqtt = v)) },
                     summary = stringResource(R.string.sharing_private_finds_mqtt_summary),
-                    leading = { RowIcon(Icons.Outlined.PrivacyTip) },
+                    leading = { RowIcon(Icons.Rounded.PrivacyTip) },
                 )
             }
             row {
@@ -351,7 +361,7 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     value = s.observerName.ifBlank { stringResource(R.string.sharing_observer_none) },
                     onClick = { editName = true },
                     summary = stringResource(R.string.sharing_observer_summary),
-                    leading = { RowIcon(Icons.Outlined.Person) },
+                    leading = { RowIcon(Icons.Rounded.Person) },
                 )
             }
         }

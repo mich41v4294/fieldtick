@@ -34,10 +34,10 @@ class FormattingTest {
     }
 
     @Test fun doseRateInEveryUnit() {
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, en)).isEqualTo("0.25 \u03BCSv/h")
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.NANO_SV_H, en)).isEqualTo("250 nSv/h")
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_R_H, en)).isEqualTo("25 \u03BCR/h")
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, cs)).isEqualTo("0,25 \u03BCSv/h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, en)).isEqualTo("0.25\u00A0\u03BCSv/\u2060h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.NANO_SV_H, en)).isEqualTo("250\u00A0nSv/\u2060h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_R_H, en)).isEqualTo("25\u00A0\u03BCR/\u2060h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, cs)).isEqualTo("0,25\u00A0\u03BCSv/\u2060h")
     }
 
     @Test fun unitInverseRoundTrips() {
@@ -96,14 +96,14 @@ class FormattingTest {
         assertThat(Fmt.times(2.5, cs)).isEqualTo("×2,5")
         assertThat(Fmt.sigma(4.0, en)).isEqualTo("4 σ")
         assertThat(Fmt.sigma(3.5, cs)).isEqualTo("3,5 σ")
-        assertThat(Fmt.secondsFromMs(5000, en)).isEqualTo("5 s")
-        assertThat(Fmt.secondsFromMs(2500, cs)).isEqualTo("2,5 s")
-        assertThat(Fmt.percent(20)).isEqualTo("20 %")
+        assertThat(Fmt.secondsFromMs(5000, en)).isEqualTo("5\u00A0s")
+        assertThat(Fmt.secondsFromMs(2500, cs)).isEqualTo("2,5\u00A0s")
+        assertThat(Fmt.percent(20)).isEqualTo("20\u00A0%")
         assertThat(Fmt.rate(1f, en)).isEqualTo("1.0×")
         assertThat(Fmt.rate(1.25f, cs)).isEqualTo("1,25×")
-        assertThat(Fmt.distance(500, en)).isEqualTo("500 m")
-        assertThat(Fmt.distance(1000, en)).isEqualTo("1 km")
-        assertThat(Fmt.distance(1500, cs)).isEqualTo("1,5 km")
+        assertThat(Fmt.distance(500, en)).isEqualTo("500\u00A0m")
+        assertThat(Fmt.distance(1000, en)).isEqualTo("1\u00A0km")
+        assertThat(Fmt.distance(1500, cs)).isEqualTo("1,5\u00A0km")
     }
 
     @Test fun bytes() {

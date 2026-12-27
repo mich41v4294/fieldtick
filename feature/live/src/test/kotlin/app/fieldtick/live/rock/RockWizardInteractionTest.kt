@@ -107,7 +107,7 @@ class RockWizardInteractionTest {
         compose.onNodeWithText("Not standard — not ranked").assertIsDisplayed()
         compose.onNodeWithText("Case on").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Counted under 3\u00A0min").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Repeat differs by −27 % — placement not reproducible").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Repeat differs by −27\u00A0% — placement not reproducible").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Reading spectrum…").performScrollTo().assertIsDisplayed()
         // No repeat while the previous spectrum is still being read.
         compose.onNodeWithText("Repeat placement").assertIsNotEnabled()

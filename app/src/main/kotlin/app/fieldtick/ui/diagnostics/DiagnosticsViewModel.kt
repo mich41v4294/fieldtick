@@ -123,6 +123,7 @@ class DiagnosticsViewModel(
             captures = caps,
             capturing = p.rawCapture,
             simulatorEnabled = p.simulatorEnabled,
+            simulatorHotspots = p.simulatorHotspots,
             developerMode = p.developerMode,
             experimentalDetectors = p.experimentalDetectors,
             exportingBundle = exp,
@@ -187,6 +188,8 @@ class DiagnosticsViewModel(
     }
 
     fun setCapture(enabled: Boolean) = launchSafely { prefs.update { it.copy(rawCapture = enabled) } }
+
+    fun setSimulatorHotspots(enabled: Boolean) = launchSafely { prefs.update { it.copy(simulatorHotspots = enabled) } }
 
     fun setDeveloperMode(enabled: Boolean) = launchSafely { prefs.update { it.copy(developerMode = enabled) } }
 

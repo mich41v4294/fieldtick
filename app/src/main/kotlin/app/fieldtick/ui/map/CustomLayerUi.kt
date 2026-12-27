@@ -15,7 +15,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import app.fieldtick.R
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.IndexingLayer
 import java.util.Locale
+import app.fieldtick.designsystem.FtTonalButton
 
 /** Callout of a tapped custom-layer waypoint: its name, description, layer and coordinates. */
 @Composable
@@ -58,7 +58,7 @@ internal fun CustomPointCallout(info: CustomPointInfo, onClose: () -> Unit, modi
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (onNavigate != null) TextButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
+            if (onNavigate != null) FtTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
             if (onShare != null) IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
             IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.ft_map_find_callout_close)) }
         }

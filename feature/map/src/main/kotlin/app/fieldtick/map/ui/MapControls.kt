@@ -35,7 +35,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalFloatingToolbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +63,8 @@ import app.fieldtick.map.GeoMath
 import app.fieldtick.map.MapOrientation
 import app.fieldtick.map.R
 import kotlin.math.abs
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Sizes of the floating map controls. Every target is at least 48 dp; glove mode goes to 64–72 dp
@@ -376,13 +377,13 @@ fun AttributionDialog(baseMap: BaseMap, extra: List<Attribution>, onDismiss: () 
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mp_close)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = onDismiss) { Text(stringResource(R.string.mp_close)) } },
         title = { Text(stringResource(R.string.mp_map_data)) },
         text = {
             Column {
                 Text(stringResource(baseMap.description), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
                 for (a in mapAttributions(baseMap, extra)) {
-                    TextButton(
+                    FtTonalButton(
                         onClick = { runCatching { uri.openUri(a.url) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(a.text, modifier = Modifier.fillMaxWidth()) }

@@ -178,6 +178,7 @@ private fun CompareColumn(f: FindItem, winner: Boolean, basis: ComparisonBasis, 
                         stringResource(R.string.st_cmp_net),
                         SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, display.doseUnit) + SessionFormat.NBSP + display.doseUnit.label,
                         emphasized = true,
+                        info = true,
                     )
                     r.ratio?.let { ratio ->
                         val rs = r.ratioSigma
@@ -209,9 +210,12 @@ private fun CompareColumn(f: FindItem, winner: Boolean, basis: ComparisonBasis, 
 }
 
 @Composable
-private fun Metric(label: String, value: String, emphasized: Boolean = false, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface) {
+private fun Metric(label: String, value: String, emphasized: Boolean = false, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, info: Boolean = false) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (info) NetAtContactInfo()
+        }
         Text(
             value,
             style = (if (emphasized) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium).tabular()

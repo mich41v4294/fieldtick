@@ -15,7 +15,7 @@ fun memberColours(members: Collection<Member>): Map<MemberId, Int> {
     val assigned = GroupPalette.assign(
         memberIds = byHex.keys.toList(),
         chosen = members.associate { it.id.hex to it.colourArgb },
-        organizerId = members.firstOrNull { it.role == Role.ORGANIZER }?.id?.hex,
+        organizerId = members.filter { it.role == Role.ORGANIZER }.minByOrNull { it.id.hex }?.id?.hex, // several organizers: the same one on every phone
     )
     return assigned.mapNotNull { (hex, c) -> byHex[hex]?.let { it.id to c } }.toMap()
 }

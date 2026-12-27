@@ -17,12 +17,16 @@ sealed interface GroupActionResult {
     data class Done(val id: String? = null) : GroupActionResult
     data object GroupFull : GroupActionResult
     data object NotAllowed : GroupActionResult
+    /** The last organizer cannot leave or step down: make someone else organizer first, or dissolve (GROUP_MODE.md 16.1). */
+    data object LastOrganizer : GroupActionResult
     data object Failed : GroupActionResult
 }
 
 /** The live side of an invite screen. Closing it stops advertising and voids the secret. */
 interface InviteHandle {
     val state: StateFlow<InviteUiState>
+    /** Approve, sharing [history] of the group's past with the new member (GROUP_MODE.md 16.5). */
+    fun approve(history: app.fieldtick.groupui.model.HistoryChoice) { approve() }
     fun approve()
     fun decline()
     fun close()
@@ -87,6 +91,18 @@ interface GroupUiRepository {
 
     /** "Keep": friends' data stays, read-only, and the question is not asked again. */
     suspend fun keepFriendsData(groupId: String) {}
+
+    /** Any organizer: make [memberId] an organizer too (GROUP_MODE.md 16). */
+    suspend fun promote(groupId: String, memberId: String): GroupActionResult = GroupActionResult.Failed
+
+    /** Any organizer: [memberId] (myself included: step down) is a member again; never the last organizer. */
+    suspend fun demote(groupId: String, memberId: String): GroupActionResult = GroupActionResult.Failed
+
+    /** "Make [memberId] organizer and step down", one action. */
+    suspend fun handOver(groupId: String, memberId: String): GroupActionResult = GroupActionResult.Failed
+
+    /** Any organizer: end a running outing for everyone. */
+    suspend fun endOutingForEveryone(outingId: String): GroupActionResult = GroupActionResult.Failed
 
     /** Debug only: dial `host:port` of another phone or emulator on the LAN transport. */
     suspend fun manualConnect(host: String, port: Int): GroupActionResult = GroupActionResult.Failed

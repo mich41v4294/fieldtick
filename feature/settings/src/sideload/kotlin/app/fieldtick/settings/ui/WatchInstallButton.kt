@@ -3,7 +3,7 @@ package app.fieldtick.settings.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.InstallMobile
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -17,7 +17,7 @@ import app.fieldtick.settings.R
 @Composable
 internal fun WatchInstallButton(onClick: () -> Unit) {
     OutlinedButton(onClick = onClick) {
-        Icon(Icons.Outlined.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
         Text(stringResource(R.string.watch_install))
     }

@@ -33,7 +33,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -65,6 +64,8 @@ import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Callbacks of the voice notes block; all default to no-ops. */
 @Stable
@@ -274,8 +275,8 @@ private fun VoiceNoteRow(note: VoiceNoteUi, voice: VoiceUiState, actions: VoiceN
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.st_voice_delete_title)) },
             text = { Text(stringResource(R.string.st_voice_delete_body)) },
-            confirmButton = { TextButton(onClick = { deleting = false; actions.onVoiceDelete(note.id) }) { Text(stringResource(R.string.st_delete)) } },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = { deleting = false; actions.onVoiceDelete(note.id) }, destructive = true) { Text(stringResource(R.string.st_delete)) } },
+            dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.st_cancel)) } },
         )
     }
 }
@@ -317,8 +318,8 @@ private fun VoiceRenameDialog(initial: String, onDismiss: () -> Unit, onSave: (S
                 label = { Text(stringResource(R.string.st_voice_name)) },
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.st_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.st_cancel)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.st_save)) } },
+        dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.st_cancel)) } },
     )
 }
 

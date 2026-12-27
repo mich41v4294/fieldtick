@@ -333,7 +333,7 @@ private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Col
             Text(
                 stringResource(if (cpsHero) R.string.live_count_rate else R.string.live_dose_rate).uppercase(),
                 style = labelStyle,
-                color = content.copy(alpha = 0.85f),
+                color = content,
                 maxLines = 1,
                 softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = labelMinSize, maxFontSize = labelStyle.fontSize, stepSize = 0.5.sp),
@@ -370,11 +370,11 @@ private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Col
                 // A small hero (something docked over the screen's bottom) keeps value, unit and label and drops the
                 // trend and ± error, which would otherwise be cut off.
                 if (size >= 200.dp) {
-                    TrendIcon(r.trend, content.copy(alpha = 0.85f), Modifier.padding(start = 8.dp).size(18.dp))
+                    TrendIcon(r.trend, content, Modifier.padding(start = 8.dp).size(18.dp))
                     Text(
                         LiveFormat.relErr(err),
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        color = content.copy(alpha = 0.85f),
+                        color = content,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(start = 2.dp),

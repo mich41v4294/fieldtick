@@ -22,8 +22,8 @@ data class GroupConfig(
     val welcomeAckTimeoutMs: Long = 30_000,
     /** Organizers after the first (by member id) wait this long per rank before rotating keys (deduplication, 16.3). */
     val rekeyStaggerMs: Long = 20_000,
-    /** Link HELLO version (16.6). Production 3; tests play an older build that the link refuses. */
-    val helloVersion: Int = 3,
+    /** Link HELLO version (16.6). Production 4 (group-decisions: envelope v5); tests play an older build that the link refuses. */
+    val helloVersion: Int = 4,
     val fixMovingMs: Long = 10_000,
     val fixMovingM: Double = 15.0,
     val fixStationaryMs: Long = 60_000,
@@ -123,6 +123,11 @@ internal class GroupRuntime(var group: Group) {
     val keyUpdateEvents = ArrayList<GroupEvent.KeyUpdated>()
     /** Key updates whose causal past is not all here yet: adopted once it is and they are valid. */
     val pendingKeyUpdates = ArrayList<GroupEvent.KeyUpdated>()
+    /**
+     * Control envelopes here, signed by a known member, that cannot be read yet (no key of their generation): they count as held for an
+     * authority event's past (16.2), whose judgement needs only the authority events, which are written in the clear from v4.
+     */
+    val presentUnread = HashMap<StreamId, RangeSet>()
     /** Engine time this phone first saw that a key rotation is needed (organizers after the first wait their turn, 16.3). */
     var rekeySince: Long? = null
     var roster: RosterState = RosterState(emptyMap(), group.organizer, setOf(group.organizer), false, emptyMap(), emptyMap())
@@ -166,6 +171,8 @@ internal class GroupRuntime(var group: Group) {
     /** Own-stream reservation when the first peer report of each stream was checked this run (bounds [GroupEngine.bumpSeqFloor]). */
     val seqBumpBase = HashMap<StreamId, Long>()
     val pendingGrants = ArrayList<GroupEvent.KeyGranted>()
+    /** History bundles for me waiting until my own history window is settled (group-decisions, 16.5). */
+    val pendingHistory = ArrayList<GroupEvent.HistoryGranted>()
     val grantedKeys = HashSet<String>()
     val updateWraps = HashMap<String, Set<MemberId>>()
     /** Outing scope -> members its `OutingStarted` wrapped generation 0 to (first writer wins, as for the key check). */

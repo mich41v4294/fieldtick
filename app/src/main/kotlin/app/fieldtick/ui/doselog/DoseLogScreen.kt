@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -25,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,6 +85,9 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 
 private enum class Export(val mime: String, val ext: String) { CSV("text/csv", "csv"), PDF("application/pdf", "pdf") }
 
@@ -146,7 +151,7 @@ fun DoseLogRoute(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenSession: (Long) -> Unit, padding: PaddingValues) {
+internal fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenSession: (Long) -> Unit, padding: PaddingValues) {
     val locale = LocalConfiguration.current.locales[0]
     val report = state.report
     val c = state.config
@@ -160,6 +165,8 @@ private fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenSe
     val notificationGate = app.fieldtick.ui.permissions.rememberPermissionGate()
 
     LazyColumn(
+        // Tablets: a centred column of readable width.
+        modifier = Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp),
         contentPadding = PaddingValues(
             start = FtSpacing.l, end = FtSpacing.l,
             top = padding.calculateTopPadding() + FtSpacing.s, bottom = padding.calculateBottomPadding() + FtSpacing.xl,
@@ -275,15 +282,15 @@ private fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenSe
         DatePickerDialog(
             onDismissRequest = { pickingDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                FtDialogConfirmButton(onClick = {
                     picker.selectedDateMillis?.let { vm.setStartDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                     pickingDate = false
                 }) { Text(stringResource(R.string.ft_dl_ok)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { vm.setStartDate(null); pickingDate = false }) { Text(stringResource(R.string.ft_dl_set_start_clear)) }
-                    TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.ft_dl_cancel)) }
+                    FtDialogDismissButton(onClick = { vm.setStartDate(null); pickingDate = false }) { Text(stringResource(R.string.ft_dl_set_start_clear)) }
+                    FtTonalButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.ft_dl_cancel)) }
                 }
             },
         ) { DatePicker(state = picker) }
@@ -305,14 +312,26 @@ private fun Totals(report: DoseReport, locale: Locale) {
             Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FtHeroValue(value = total.value, unit = total.unit, description = "$label: ${total.text}")
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            for ((l, v) in listOf(
-                stringResource(R.string.ft_dl_today) to report.today,
-                stringResource(R.string.ft_dl_month) to report.thisMonth,
-                stringResource(R.string.ft_dl_year) to report.thisYear,
-            )) {
-                val d = DoseLogFormat.dose(v, locale)
-                FtMetricTile(label = l, value = d.value, unit = d.unit, modifier = Modifier.weight(1f))
+        // Three tiles side by side clip the unit ("11,5 µ") from font scale 1.3 up: stack them then.
+        val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+        val tiles = listOf(
+            stringResource(R.string.ft_dl_today) to report.today,
+            stringResource(R.string.ft_dl_month) to report.thisMonth,
+            stringResource(R.string.ft_dl_year) to report.thisYear,
+        )
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+                for ((l, v) in tiles) {
+                    val d = DoseLogFormat.dose(v, locale)
+                    FtMetricTile(label = l, value = d.value, unit = d.unit, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+                for ((l, v) in tiles) {
+                    val d = DoseLogFormat.dose(v, locale)
+                    FtMetricTile(label = l, value = d.value, unit = d.unit, modifier = Modifier.weight(1f))
+                }
             }
         }
     }

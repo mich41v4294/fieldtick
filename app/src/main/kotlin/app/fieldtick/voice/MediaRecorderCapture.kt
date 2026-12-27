@@ -5,7 +5,6 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaRecorder
-import android.os.Build
 import java.io.File
 
 /**
@@ -32,7 +31,7 @@ class MediaRecorderCapture(
     override fun start(file: File) {
         file.parentFile?.mkdirs()
         requestFocus()
-        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(appContext) else @Suppress("DEPRECATION") MediaRecorder()
+        val r = MediaRecorder(appContext)
         recorder = r
         try {
             r.setAudioSource(MediaRecorder.AudioSource.MIC)

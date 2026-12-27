@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -68,6 +67,20 @@ fun FtHeroValue(
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     description: String? = null,
 ) {
+    if (unit != null && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) {
+        // Large fonts: three tiles across a row cannot hold "value unit" side by side, so the unit wraps to its own line
+        // instead of being clipped.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            modifier.semantics(mergeDescendants = true) { if (description != null) contentDescription = description },
+            horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs + 2.dp),
+            itemVerticalAlignment = Alignment.Bottom,
+        ) {
+            Text(value, style = valueStyle, color = color, maxLines = 1)
+            Text(unit, style = unitStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     Row(
         modifier.semantics(mergeDescendants = true) { if (description != null) contentDescription = description },
         verticalAlignment = Alignment.Bottom,
@@ -180,7 +193,7 @@ fun FtButtonRow(actions: List<FtAction>, modifier: Modifier = Modifier) {
                         FtButtonKind.Filled -> Button(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
                         FtButtonKind.Tonal -> FilledTonalButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
                         FtButtonKind.Outlined -> OutlinedButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
-                        FtButtonKind.Text -> TextButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
+                        FtButtonKind.Text -> FilledTonalButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
                     }
                 },
                 menuContent = { state ->
@@ -199,7 +212,7 @@ fun FtButtonRow(actions: List<FtAction>, modifier: Modifier = Modifier) {
 // Banner and empty state
 // ---------------------------------------------------------------------------------------------
 
-/** A secondary (text pill) action of an [FtBanner], shown left of the primary one. */
+/** A secondary (outlined pill) action of an [FtBanner], shown left of the primary one. */
 class FtBannerAction(val label: String, val onClick: () -> Unit)
 
 /**
@@ -251,10 +264,8 @@ fun FtBanner(
                         verticalArrangement = Arrangement.spacedBy(FtSpacing.xs),
                     ) {
                         secondaryActions.forEach { a ->
-                            TextButton(
-                                onClick = a.onClick,
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                colors = ButtonDefaults.textButtonColors(contentColor = colors.content),
+                            FtOnContainerOutlinedButton(
+                                onClick = a.onClick, container = colors.container, onContainer = colors.content,
                             ) { Text(a.label, fontWeight = FontWeight.Medium) }
                         }
                         if (actionLabel != null && onAction != null) {

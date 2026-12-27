@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.sessions.R
+import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.GroupChipUi
 
 /** "Group: Hřebeny, 3 people": marks a walk that was shared with friends in a group outing. */
@@ -35,7 +36,7 @@ fun GroupChip(chip: GroupChipUi, modifier: Modifier = Modifier) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Groups, null, Modifier.size(14.dp))
             Text(
-                pluralStringResource(R.plurals.st_grp_chip, chip.people, chip.outingName, chip.people),
+                pluralStringResource(R.plurals.st_grp_chip, chip.people, SessionFormat.localizeLegacyDateName(chip.outingName, currentLocale()), chip.people),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

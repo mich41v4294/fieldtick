@@ -20,29 +20,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Usb
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.SettingsBackupRestore
-import androidx.compose.material.icons.outlined.SignalCellularAlt
-import androidx.compose.material.icons.outlined.SignalCellularAlt1Bar
-import androidx.compose.material.icons.outlined.SignalCellularAlt2Bar
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.SignalCellularAlt1Bar
+import androidx.compose.material.icons.rounded.SignalCellularAlt2Bar
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -54,7 +54,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -89,6 +88,7 @@ import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.SignalQuality
+import app.fieldtick.designsystem.FtTonalButton
 
 private enum class DeviceConfirm { RESET_DOSE, RESET_SPECTRUM, FORGET, RELEASE }
 
@@ -133,7 +133,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 row {
                     NavRow(
                         it, stringResource(R.string.device_check_source), onClick = actions::onOpenCheckSource,
-                        summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Outlined.FactCheck) },
+                        summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Rounded.FactCheck) },
                     )
                 }
             }
@@ -143,7 +143,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                         NoticeKind.INFO,
                         title = stringResource(R.string.device_cdm_title),
                         body = stringResource(R.string.device_cdm_body),
-                        icon = Icons.Outlined.Hub,
+                        icon = Icons.Rounded.Hub,
                     )
                 }
             }
@@ -151,7 +151,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 row {
                     NavRow(
                         it, stringResource(R.string.device_request_support), onClick = actions::onOpenDetectorRequest,
-                        summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
+                        summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Rounded.Add) }, showChevron = false,
                     )
                 }
             }
@@ -190,7 +190,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     NoticeKind.WARNING,
                     title = stringResource(R.string.device_handoff_title),
                     body = stringResource(R.string.device_handoff_body),
-                    icon = Icons.Outlined.SettingsBackupRestore,
+                    icon = Icons.Rounded.SettingsBackupRestore,
                     actions = { NoticeButton(onClick = actions::onOpenDetectorDetails) { Text(stringResource(R.string.device_handoff_action)) } },
                 )
             }
@@ -211,7 +211,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     NoticeKind.INFO,
                     title = stringResource(R.string.device_cdm_title),
                     body = stringResource(R.string.device_cdm_body),
-                    icon = Icons.Outlined.Hub,
+                    icon = Icons.Rounded.Hub,
                     actions = { NoticeButton(onClick = actions::onAssociateCompanion) { Text(stringResource(R.string.device_cdm_action)) } },
                 )
             }
@@ -229,7 +229,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             if (f.doseReset) row {
                 NavRow(
                     it, stringResource(R.string.device_reset_dose), onClick = { confirm = DeviceConfirm.RESET_DOSE },
-                    summary = stringResource(R.string.device_reset_dose_summary), leading = { RowIcon(Icons.Outlined.RestartAlt) },
+                    summary = stringResource(R.string.device_reset_dose_summary), leading = { RowIcon(Icons.Rounded.RestartAlt) },
                     enabled = connected && state.busy == null, showChevron = false,
                     trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 )
@@ -237,7 +237,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             if (f.spectrumReset) row {
                 NavRow(
                     it, stringResource(R.string.device_reset_spectrum), onClick = { confirm = DeviceConfirm.RESET_SPECTRUM },
-                    summary = stringResource(R.string.device_reset_spectrum_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                    summary = stringResource(R.string.device_reset_spectrum_summary), leading = { RowIcon(Icons.Rounded.Science) },
                     enabled = connected && state.busy == null, showChevron = false,
                     trailing = if (state.busy == DeviceCommand.RESET_SPECTRUM) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 )
@@ -263,14 +263,14 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 ) { Text(stringResource(R.string.device_rssi)) }
             }
             row {
-                StatRow(it, Icons.Outlined.Sync, stringResource(R.string.device_reconnects), state.reconnects.toString(), stringResource(R.string.device_reconnects_summary))
+                StatRow(it, Icons.Rounded.Sync, stringResource(R.string.device_reconnects), state.reconnects.toString(), stringResource(R.string.device_reconnects_summary))
             }
             row {
-                StatRow(it, Icons.Outlined.Memory, stringResource(R.string.device_incomplete), state.incompleteBuffers.toString(), stringResource(R.string.device_incomplete_summary))
+                StatRow(it, Icons.Rounded.Memory, stringResource(R.string.device_incomplete), state.incompleteBuffers.toString(), stringResource(R.string.device_incomplete_summary))
             }
             row {
                 StatRow(
-                    it, Icons.Outlined.MonitorHeart, stringResource(R.string.device_last_data),
+                    it, Icons.Rounded.MonitorHeart, stringResource(R.string.device_last_data),
                     state.lastDataAgeMs?.let { a -> Fmt.secondsFromMs(a, locale) } ?: stringResource(R.string.value_unknown),
                     linkStateLabel(state.link),
                 )
@@ -289,13 +289,13 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             if (f.details) row {
                 NavRow(
                     it, stringResource(R.string.device_details), onClick = actions::onOpenDetectorDetails,
-                    summary = stringResource(R.string.device_details_summary), leading = { RowIcon(Icons.Outlined.Memory) },
+                    summary = stringResource(R.string.device_details_summary), leading = { RowIcon(Icons.Rounded.Memory) },
                 )
             }
             row {
                 NavRow(
                     it, stringResource(R.string.device_check_source), onClick = actions::onOpenCheckSource,
-                    summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Outlined.FactCheck) },
+                    summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Rounded.FactCheck) },
                 )
             }
         }
@@ -304,7 +304,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             row {
                 NavRow(
                     it, stringResource(R.string.device_request_support), onClick = actions::onOpenDetectorRequest,
-                    summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
+                    summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Rounded.Add) }, showChevron = false,
                 )
             }
             if (state.link == LinkState.DISCONNECTED) {
@@ -318,21 +318,21 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 row {
                     NavRow(
                         it, stringResource(R.string.device_release), onClick = { confirm = DeviceConfirm.RELEASE },
-                        summary = stringResource(R.string.device_release_summary), leading = { RowIcon(Icons.Outlined.LinkOff) }, showChevron = false,
+                        summary = stringResource(R.string.device_release_summary), leading = { RowIcon(Icons.Rounded.LinkOff) }, showChevron = false,
                     )
                 }
             }
             row {
                 NavRow(
                     it, stringResource(R.string.diag_title), onClick = actions::onOpenDiagnostics,
-                    summary = stringResource(R.string.settings_diag_summary), leading = { RowIcon(Icons.Outlined.MonitorHeart) },
+                    summary = stringResource(R.string.settings_diag_summary), leading = { RowIcon(Icons.Rounded.MonitorHeart) },
                 )
             }
             row {
                 NavRow(
                     it, stringResource(R.string.device_forget), onClick = { confirm = DeviceConfirm.FORGET },
                     summary = stringResource(R.string.device_forget_summary),
-                    leading = { RowIcon(Icons.Outlined.DeleteForever, tint = MaterialTheme.colorScheme.error) }, showChevron = false,
+                    leading = { RowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) }, showChevron = false,
                 )
             }
         }
@@ -408,26 +408,26 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.batteryPct?.let { pct ->
                     InfoPill(
-                        if (state.charging == true) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryStd,
+                        if (state.charging == true) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
                         Fmt.percent(pct) + if (state.charging == true) " · " + stringResource(R.string.device_charging) else "",
                     )
                 }
                 state.temperatureC?.let { t ->
-                    InfoPill(Icons.Outlined.Thermostat, Fmt.decimal(t, locale, 1) + " °C")
+                    InfoPill(Icons.Rounded.Thermostat, Fmt.decimal(t, locale, 1) + "\u00A0°C")
                 }
             }
             Spacer(Modifier.size(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state.features.locator) {
                     Button(onClick = actions::onLocator, enabled = connected && state.busy == null) {
-                        Icon(Icons.Outlined.Campaign, null, Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Campaign, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.device_locator))
                     }
                 }
                 if (state.features.timeSync) {
                     FilledTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
-                        Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.device_sync_time))
                     }
@@ -478,7 +478,7 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
     ) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (scan.scanning) LoadingIndicator(Modifier.size(72.dp))
-            else ShapeIcon(Icons.AutoMirrored.Outlined.BluetoothSearching, MaterialShapes.Cookie9Sided.toShape(), cs.primaryContainer, cs.onPrimaryContainer)
+            else ShapeIcon(Icons.AutoMirrored.Rounded.BluetoothSearching, MaterialShapes.Cookie9Sided.toShape(), cs.primaryContainer, cs.onPrimaryContainer)
             Spacer(Modifier.size(12.dp))
             Text(
                 stringResource(if (scan.scanning) R.string.device_scanning else R.string.device_pair_title),
@@ -509,7 +509,7 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
                         Button(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
                     }
                 }
-                TextButton(onClick = actions::onUseSimulator) { Text(stringResource(R.string.device_use_simulator)) }
+                FtTonalButton(onClick = actions::onUseSimulator) { Text(stringResource(R.string.device_use_simulator)) }
             }
         }
     }
@@ -571,9 +571,9 @@ private fun StatRow(
 }
 
 private fun signalIcon(rssi: Int?) = when (rssi?.let { SignalQuality.of(it) }) {
-    SignalQuality.EXCELLENT, SignalQuality.GOOD -> Icons.Outlined.SignalCellularAlt
-    SignalQuality.FAIR -> Icons.Outlined.SignalCellularAlt2Bar
-    else -> Icons.Outlined.SignalCellularAlt1Bar
+    SignalQuality.EXCELLENT, SignalQuality.GOOD -> Icons.Rounded.SignalCellularAlt
+    SignalQuality.FAIR -> Icons.Rounded.SignalCellularAlt2Bar
+    else -> Icons.Rounded.SignalCellularAlt1Bar
 }
 
 @Composable
@@ -587,9 +587,9 @@ private fun signalQualityLabel(q: SignalQuality): String = stringResource(
 )
 
 private fun transportIcon(transport: DeviceTransport): androidx.compose.ui.graphics.vector.ImageVector = when (transport) {
-    DeviceTransport.BLUETOOTH -> Icons.Outlined.Bluetooth
-    DeviceTransport.USB -> Icons.Outlined.Usb
-    DeviceTransport.NETWORK -> Icons.Outlined.Wifi
-    DeviceTransport.AUDIO -> Icons.Outlined.Mic
-    DeviceTransport.SIMULATOR -> Icons.Outlined.Science
+    DeviceTransport.BLUETOOTH -> Icons.Rounded.Bluetooth
+    DeviceTransport.USB -> Icons.Rounded.Usb
+    DeviceTransport.NETWORK -> Icons.Rounded.Wifi
+    DeviceTransport.AUDIO -> Icons.Rounded.Mic
+    DeviceTransport.SIMULATOR -> Icons.Rounded.Science
 }

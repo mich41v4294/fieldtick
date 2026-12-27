@@ -1,6 +1,7 @@
 package app.fieldtick.group
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import org.junit.Test
 
@@ -207,6 +208,37 @@ class GroupOrgsPartATest {
         assertThat(net.errors).isEmpty()
     }
 
+    @Test fun aPassiveHolderOfTheOldKeyResolvesNoMemberFromTheAdverts() {
+        // while somebody is missing the phones also advertise older generations (16.3); one a removed member holds must not carry a
+        // member hint that member can resolve with its old key (it would learn who is near just by listening)
+        val net = SimNetwork(912)
+        val a = net.node("A"); val b = net.node("B"); val c = net.node("C"); val r = net.node("R")
+        Scenario.linkAll(net, listOf(a, b, c, r))
+        val g = Scenario.formGroup(net, a, listOf(b, c, r)).id
+        for (n in listOf(a, b, c, r)) n.repo.setControlSyncWanted(true)
+        check(net.settle(g))
+        val oldKey = a.exec { a.store.loadKey(g, g.hex, a.store.keyGens(g, g.hex).max())!! }
+        a.exec { a.repo.removeMember(g, r.id) }
+        net.cut(a, r); net.cut(b, r); net.cut(c, r)
+        check(net.settle(g, nodesToCheck = listOf(a, b, c)))
+        net.cut(a, c); net.cut(b, c) // C goes missing: A and B take turns with the older generation
+        val kdf = a.engine.kdf
+        var oldAdverts = 0
+        repeat(120) {
+            net.advance(5_000)
+            val bucket = kdf.bucket(net.wallNow())
+            val oldHints = (-1L..1L).map { kdf.hint(oldKey, bucket + it) }.toSet()
+            for (n in listOf(a, b)) {
+                val ad = n.transport.local ?: continue
+                if (ad.hint !in oldHints) continue
+                oldAdverts++
+                for (m in listOf(a, b, c)) for (d in -1L..1L) assertThat(ad.memberHint.contentEquals(kdf.memberHint(oldKey, m.id, bucket + d))).isFalse()
+            }
+        }
+        assertThat(oldAdverts).isGreaterThan(0)
+        assertThat(net.errors).isEmpty()
+    }
+
     @Test fun theRuleChecksOnlyHintsOfOlderGenerations() {
         // sanity: a stranded active member advertising an old hint is still dialled (round-2 protocol, members away for rekeys)
         val net = SimNetwork(911)
@@ -227,5 +259,79 @@ class GroupOrgsPartATest {
             net.advance(10_000)
         }
         assertThat(b.transport.dialled).contains("C")
+    }
+}
+
+/** Items the app fixer routed to core (group-fix-r2-app, "Core changes needed"). */
+class GroupOrgsAppItemsTest {
+    @Test fun aMemberWhoLeftARekeyedGroupIsStillOutAfterARestartAndCanRejoin() {
+        // J joins through B while A removes X apart from them: J gets the rotated key by a grant (the join/rekey race, 2.4 rule 3)
+        val net = SimNetwork(921)
+        val a = net.node("A"); val b = net.node("B"); val x = net.node("X"); val j = net.node("J")
+        Scenario.linkAll(net, listOf(a, b, x, j))
+        val g = Scenario.formGroup(net, a, listOf(b, x)).id
+        for (n in listOf(a, b, x)) n.repo.setControlSyncWanted(true)
+        net.advance(60_000)
+        net.partition(setOf(a, x), setOf(b, j))
+        Scenario.profile(j, "Jo")
+        check(Scenario.join(net, b, j, g))
+        j.repo.setControlSyncWanted(true)
+        a.exec { a.repo.removeMember(g, x.id) }
+        net.healAll(); net.cut(a, x); net.cut(b, x); net.cut(j, x)
+        check(net.until(20 * 60_000L) { j.exec { j.store.keyGens(g, g.hex) }.any { it ushr 16 == 1 } })
+        check(j.store.allLive().any { it.type == EventType.KEY_GRANT })
+        // J leaves; the leave is handed on and the keys go; then the app restarts
+        j.exec { j.repo.leaveGroup(g) }
+        check(net.until(120_000) { j.repo.groups.value.single().left })
+        j.crash(0); j.restart(); j.repo.setControlSyncWanted(true)
+        net.advance(10_000)
+        assertThat(j.repo.groups.value.single().left).isTrue()
+        assertThat(j.exec { j.store.keyGens(g, g.hex) }).isEmpty()
+        // and a new invitation works (it used to be refused as "already a member")
+        assertThat(Scenario.join(net, a, j, g)).isTrue()
+        assertThat(net.errors).isEmpty()
+    }
+
+    @Test fun anOutingSnapshotSaysWhoIsOnIt() {
+        val net = SimNetwork(922)
+        val a = net.node("A"); val b = net.node("B"); val c = net.node("C")
+        Scenario.linkAll(net, listOf(a, b, c))
+        val g = Scenario.formGroup(net, a, listOf(b, c)).id
+        val o = Scenario.outing(net, a, g, listOf(b))
+        net.advance(30_000)
+        c.repo.setControlSyncWanted(true); net.advance(60_000)
+        val snap = c.exec { kotlinx.coroutines.withTimeout(5_000) { c.repo.outing(o.id).first { it.participants.size == 2 } } }
+        assertThat(snap.participants).containsExactly(a.id, b.id)
+        b.exec { b.repo.leaveOuting(o.id) }
+        net.advance(30_000)
+        val after = c.exec { kotlinx.coroutines.withTimeout(5_000) { c.repo.outing(o.id).first { it.participants.size == 1 } } }
+        assertThat(after.participants).containsExactly(a.id)
+        assertThat(after.everParticipants).containsExactly(a.id, b.id)
+    }
+}
+
+/** Wire versions of group-orgs (GROUP_MODE.md 16.6): an older build is refused cleanly, nothing half-syncs. */
+class GroupOrgsWireTest {
+    @Test fun anOlderBuildIsRefusedAtTheHelloAndNothingHalfSyncs() {
+        val net = SimNetwork(931)
+        val a = net.node("A"); val b = net.node("B"); val old = net.node("OLD", config = GroupConfig(helloVersion = 2))
+        Scenario.linkAll(net, listOf(a, b, old))
+        val g = Scenario.formGroup(net, a, listOf(b, old)).id // the simulator's join is this build's; only the link hello is older
+        for (n in listOf(a, b, old)) n.repo.setControlSyncWanted(true)
+        val o = a.exec { a.repo.startOuting(g, "Walk") }
+        net.advance(300_000)
+        assertThat(b.exec { b.store.outings(g) }.map { it.id }).contains(o.id)
+        assertThat(old.exec { old.store.outings(g) }).isEmpty()
+        assertThat(old.repo.syncStatus.value.links.none { it.state == "LIVE" }).isTrue()
+        assertThat((a.engine.linkLog + b.engine.linkLog + old.engine.linkLog).any { it.contains("protocol version") }).isTrue()
+        assertThat(net.errors).isEmpty()
+    }
+
+    @Test fun anOlderInvitationIsNotTakenForOne() {
+        val p = InvitePayload(GroupId("0123456789abcdef0123456789abcdef"), MemberId("0123456789abcdef0123456789abcdef"), ByteArray(65) { 4 }, ByteArray(16), 1L, 3, "G", 0)
+        val raw = java.util.Base64.getUrlDecoder().decode(p.encode().removePrefix(InvitePayload.PREFIX))
+        raw[0] = 1 // the version of the builds before group-orgs
+        assertThat(InvitePayload.parse(InvitePayload.PREFIX + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw))).isNull()
+        assertThat(InvitePayload.parse(p.encode())).isNotNull()
     }
 }

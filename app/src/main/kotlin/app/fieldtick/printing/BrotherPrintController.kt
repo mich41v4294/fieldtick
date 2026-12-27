@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -119,10 +120,15 @@ class BrotherPrintController(
         }
     } catch (e: BrotherException) {
         PrinterReadiness.Unreachable(e.failure)
+    } catch (e: Exception) {
+        // Anything else (a stack or OEM Bluetooth quirk) must not crash the app from the app scope, nor leave the
+        // printer stuck on "Checking" (which also refuses every later refresh).
+        PrinterReadiness.Unreachable(BrotherFailure.Unreachable(e.message ?: e.javaClass.simpleName))
     }
 
+    // Atomic read-modify-write: status checks of different printers finish on different IO threads at the same time.
     private fun setReadiness(id: String, r: PrinterReadiness) {
-        readiness.value = readiness.value + (id to r)
+        readiness.update { it + (id to r) }
     }
 
     // ---- batch printing ----
@@ -242,7 +248,7 @@ class BrotherPrintController(
         _job.value = BrotherJobUi.Finished(b.printer.name, b.labels.size, b.unconfirmed)
         batch = null
         // What is loaded may have changed (the roll ran out, etc.): look again next time the sheet asks.
-        readiness.value = readiness.value - b.printer.id
+        readiness.update { it - b.printer.id }
     }
 
     private companion object {

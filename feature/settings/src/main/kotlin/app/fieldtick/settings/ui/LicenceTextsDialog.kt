@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -17,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.fieldtick.settings.R
+import app.fieldtick.designsystem.FtDialogConfirmButton
 
 /** Asset folder the app build fills with NOTICE, LICENSE and third_party_licenses (see app/build.gradle.kts). */
 private const val LICENCE_ASSET_DIR = "licenses"
@@ -56,6 +56,6 @@ internal fun LicenceTextsDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.about_texts_close)) } },
+        confirmButton = { FtDialogConfirmButton(onClick = onDismiss) { Text(stringResource(R.string.about_texts_close)) } },
     )
 }

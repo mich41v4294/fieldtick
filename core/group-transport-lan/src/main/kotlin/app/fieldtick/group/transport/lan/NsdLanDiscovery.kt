@@ -98,20 +98,22 @@ class NsdLanDiscovery(
 
     private suspend fun resolveWithRetry(found: NsdServiceInfo) {
         repeat(MAX_RESOLVE_ATTEMPTS) { attempt ->
-            val done = CompletableDeferred<Int?>() // null = resolved, else error code
+            val done = CompletableDeferred<Int>() // RESOLVED, else the error code
             val listener = object : NsdManager.ResolveListener {
                 override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) { done.complete(errorCode) }
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     publish(serviceInfo)
-                    done.complete(null)
+                    done.complete(RESOLVED)
                 }
             }
             @Suppress("DEPRECATION")
             val started = runCatching { nsd.resolveService(found, listener) }.isSuccess
             if (!started) return
-            val code = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { done.await() } ?: -1
-            if (code == null) return
-            if (code != NsdManager.FAILURE_ALREADY_ACTIVE && code != -1) return
+            // null = timed out (retried). It used to be "?: -1" with null also meaning "resolved", so a resolved service was resolved
+            // and published again up to three times
+            val code = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { done.await() }
+            if (code == RESOLVED) return
+            if (code != null && code != NsdManager.FAILURE_ALREADY_ACTIVE) return
             delay(RESOLVE_RETRY_MS * (attempt + 1))
         }
     }
@@ -135,6 +137,7 @@ class NsdLanDiscovery(
         const val SERVICE_TYPE = "_fieldtick-grp._tcp."
         const val SERVICE_PREFIX = "ft-"
         private const val MAX_RESOLVE_ATTEMPTS = 3
+        private const val RESOLVED = Int.MIN_VALUE
         private const val RESOLVE_TIMEOUT_MS = 6_000L
         private const val RESOLVE_RETRY_MS = 400L
         private val NAME = Regex("^ft-([0-9a-f]{16})(?: \\(\\d+\\))?$")

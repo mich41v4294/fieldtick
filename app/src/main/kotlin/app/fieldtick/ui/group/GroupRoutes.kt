@@ -163,6 +163,7 @@ fun GroupDetailRoute(
             onBack = onBack, onInvite = onInvite, onShowOnMap = onShowOnMap,
             onStartOuting = { name, link -> askNearby { vm.startOuting(name, link) } }, onJoinOuting = { id, link -> askNearby { vm.joinOuting(id, link) } }, onLeaveOuting = vm::leaveOuting,
             onOpenSession = onOpenSession, onSharing = vm::setSharing, onConfirmMember = vm::confirmMember, onObserver = onObserver, onRemoveMember = vm::removeMember,
+            onPromote = vm::promote, onDemote = vm::demote, onHandOver = vm::handOver, onEndOutingForEveryone = vm::endOutingForEveryone,
             onLeaveGroup = vm::leaveGroup, onDissolve = vm::dissolve, onOpenLeaderboard = onOpenLeaderboard,
             onRetry = vm::retry, onDismissFailure = vm::dismissFailure,
             onAllowNearby = { askNearby {} },
@@ -207,7 +208,9 @@ fun GroupInviteRoute(groupId: String, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val nameFlow = androidx.compose.runtime.remember(g, groupId) { g.groupUi.group(groupId).map { it?.name.orEmpty() } }
     val name by nameFlow.collectAsStateWithLifecycle(initialValue = "")
-    InviteScreen(state, name, onBack, vm::approve, vm::decline, onNewInvite = vm::renew)
+    val history by vm.history.collectAsStateWithLifecycle()
+    val canShareHistory by vm.canShareHistory.collectAsStateWithLifecycle()
+    InviteScreen(state, name, onBack, vm::approve, vm::decline, onNewInvite = vm::renew, history = history, onHistory = vm::setHistory, canShareHistory = canShareHistory)
 }
 
 @Composable

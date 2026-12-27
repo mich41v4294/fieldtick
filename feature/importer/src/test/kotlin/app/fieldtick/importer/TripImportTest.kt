@@ -204,6 +204,22 @@ class TripImportTest {
         assertThat(backend.areaImports).isEmpty()
     }
 
+    @Test fun aFailureAfterTheRecordsWereStoredKeepsThePhotosTheyPointTo() = runTest {
+        // The areas step runs after the finds were committed. Deleting every copied photo on its failure (or on a cancel
+        // there) left the stored finds pointing at missing files, and a re-import skips those finds: the photos were lost.
+        val content = TripContent(
+            trip, "t", "", "1", t0, 0, listOf(trackOf()),
+            listOf(TripFind(f1, s1, "Rock", "", t0, 50.0, 12.0, photos = listOf(TripFormat.photoEntry(f1, 0)))),
+            emptyList(), listOf(TripPhoto(TripFormat.photoEntry(f1, 0)) { jpeg(withExif = false) }),
+            areas = listOf(area("Halda 2")),
+        )
+        backend.areasFailure = IllegalStateException("database closed")
+        val r = import(write(content), ImportOptions(tripIncludePhotos = true))
+        assertThat(r).isNotInstanceOf(ImportResult.Success::class.java)
+        val name = backend.imported.single().finds.single().find.photoPaths.single()
+        assertThat(File(backend.photosDir, name).exists()).isTrue()
+    }
+
     @Test fun aTripFromAnOlderVersionHasNoAreasAndImportsAsBefore() = runTest {
         val c = build(opts(), listOf(TripSource(session(), samples(), listOf(find(f1)))))
         val preview = handler.preview(write(c)) as ImportPreview.Trip
@@ -572,7 +588,10 @@ internal class TripFakeBackend(val photosDir: File, val voiceDir: File = File(ph
     }
 
     val areaImports = mutableListOf<Pair<String, app.fieldtick.model.coverage.GeoPolygon>>()
+    /** Thrown by [importSharedAreas] (after the records were committed by [importTrip]). */
+    var areasFailure: Throwable? = null
     override suspend fun importSharedAreas(areas: List<Pair<String, app.fieldtick.model.coverage.GeoPolygon>>, label: String): Int {
+        areasFailure?.let { throw it }
         areaImports += areas
         return areas.size
     }

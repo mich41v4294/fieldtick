@@ -11,7 +11,7 @@ class GitHubIssuesTest {
         URI(url).rawQuery.split('&').associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
 
     private val facts = IssueFacts(
-        appVersion = "0.1.0", flavour = "play", androidVersion = "16", phone = "Google Pixel 10",
+        appVersion = "0.1.0", flavour = "play", androidVersion = "16", phone = "Example Phone 7",
         detectorModel = "RadiaCode RC-110", detectorFirmware = "4.14", transportOption = GitHubIssues.transportOption(TransportKind.BLE),
         zipAttached = true,
     )
@@ -25,7 +25,7 @@ class GitHubIssuesTest {
         assertThat(q["version"]).isEqualTo("0.1.0 (play)")
         assertThat(q["detector"]).isEqualTo("RadiaCode RC-110, firmware 4.14")
         assertThat(q["transport"]).isEqualTo("Bluetooth LE")
-        assertThat(q["phone"]).isEqualTo("Google Pixel 10, Android 16")
+        assertThat(q["phone"]).isEqualTo("Example Phone 7, Android 16")
         assertThat(q["zip"]).isEqualTo(GitHubIssues.ZIP_YES)
     }
 

@@ -259,6 +259,13 @@ fun ElevationProfileChart(
             val stroke = (if (sunlight) 3.dp else 2.dp).toPx()
             val clipRight = leftPad + plotW
 
+            // Axis unit captions above each label column, so bare tick numbers are never ambiguous.
+            run {
+                val mu = measurer.measure("m", labelStyle)
+                drawText(mu, topLeft = Offset((leftPad - mu.size.width - 6.dp.toPx()).coerceAtLeast(0f), topPad - mu.size.height - 6.dp.toPx()))
+                val du = measurer.measure(doseUnit.label, labelStyle.copy(color = colors.onSurfaceVariant))
+                drawText(du, topLeft = Offset(clipRight + 6.dp.toPx(), topPad - du.size.height - 6.dp.toPx()))
+            }
             // Elevation grid + left labels.
             for (v in ElevationProfiles.niceTicks(eLo, eHi, 4)) {
                 val yy = ey(v)
@@ -281,7 +288,7 @@ fun ElevationProfileChart(
                     ProfileAxis.TIME -> SessionFormat.duration(t.toLong())
                 }
                 val m = measurer.measure(label, labelStyle)
-                val lx = (xx - m.size.width / 2f).coerceIn(leftPad, max(leftPad, size.width - m.size.width))
+                val lx = (xx - m.size.width / 2f).coerceIn(leftPad, max(leftPad, size.width - m.size.width - 2.dp.toPx()))
                 drawText(m, topLeft = Offset(lx, topPad + plotH + 4.dp.toPx()))
             }
 

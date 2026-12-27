@@ -68,6 +68,7 @@ import app.fieldtick.settings.OfflineMapsSummary
 import app.fieldtick.settings.PendingRestoreUi
 import app.fieldtick.settings.PrivacyUiState
 import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.settings.logic.RestoreDefaults
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.SetupStatus
 import app.fieldtick.settings.TtsEngineOption
@@ -255,6 +256,37 @@ class SettingsViewModel(
     /** A privacy switch changed: written to the UI preferences where the switch has always lived. */
     fun onPrivacyChange(next: app.fieldtick.settings.PrivacyUiState) {
         viewModelScope.launch { runCatching { deps.savePrivacy(next) } }
+    }
+
+    /**
+     * "Restore defaults" of [page]: that page's stored values go back to their defaults (nothing else changes) and the
+     * snackbar offers Undo, which puts the page's previous values back on top of whatever the settings are by then.
+     */
+    fun restoreDefaults(page: SettingsDestination) {
+        if (!RestoreDefaults.supports(page)) return
+        val cur = state.value ?: return
+        val before = cur.settings
+        val beforePrivacy = cur.privacy
+        val beforeEngine = cur.tts.selectedEngine
+        onSettingsChange(RestoreDefaults.restore(page, before, deps.nowWallMs()))
+        if (page == SettingsDestination.PRIVACY) onPrivacyChange(app.fieldtick.settings.PrivacyUiState())
+        // The speech engine is stored apart from the other sound settings; null is "the system default".
+        if (page == SettingsDestination.SOUND && beforeEngine != null) selectTtsEngine(null)
+        val undo = {
+            val latest = pendingEdit.value ?: state.value?.settings ?: before
+            onSettingsChange(RestoreDefaults.copyPage(page, from = before, into = latest, nowMs = deps.nowWallMs()))
+            if (page == SettingsDestination.PRIVACY) onPrivacyChange(beforePrivacy)
+            if (page == SettingsDestination.SOUND && beforeEngine != null) selectTtsEngine(beforeEngine)
+            showMessage(SettingsMessage(app.fieldtick.settings.R.string.restore_defaults_undone))
+        }
+        showMessage(
+            SettingsMessage(
+                app.fieldtick.settings.R.string.restore_defaults_done,
+                listOf(StringArg(RestoreDefaults.titleRes(page))),
+                actionRes = app.fieldtick.settings.R.string.restore_defaults_undo,
+                onAction = undo,
+            ),
+        )
     }
 
     /** Null until the settings were read (editing defaults would overwrite the stored settings). */

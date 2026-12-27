@@ -23,6 +23,7 @@
     <string name="ft_alarm_detail_dose_rate">%1$s (limit %2$s)</string>
     <string name="ft_alarm_detail_ratio">currently %1$s</string>
     <string name="ft_alarm_detail_sigma">currently %1$s vs background</string>
+    <string name="ft_alarm_detail_cleared">Dropped back, now %1$s</string>
     <string name="ft_alarm_detail_session_dose">%1$s this session</string>
     <string name="ft_alarm_detail_battery">%1$d\u00A0%% left</string>
     <string name="ft_alarm_detail_temperature">%1$.0f\u00A0°C</string>

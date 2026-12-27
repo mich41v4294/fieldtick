@@ -54,7 +54,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,6 +101,8 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** What the stateless car screen can ask for. */
 class CarScreenActions(
@@ -179,8 +180,8 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
             onDismissRequest = actions.onDismissReplace,
             title = { Text(stringResource(R.string.car_replace_title)) },
             text = { Text(stringResource(R.string.car_replace_body)) },
-            confirmButton = { TextButton(onClick = actions.onConfirmReplace) { Text(stringResource(R.string.car_replace_confirm)) } },
-            dismissButton = { TextButton(onClick = actions.onDismissReplace) { Text(stringResource(R.string.car_cancel)) } },
+            confirmButton = { FtDialogConfirmButton(onClick = actions.onConfirmReplace) { Text(stringResource(R.string.car_replace_confirm)) } },
+            dismissButton = { FtDialogDismissButton(onClick = actions.onDismissReplace) { Text(stringResource(R.string.car_cancel)) } },
         )
     }
 }

@@ -79,6 +79,18 @@ class PlaybackTimelineTest {
 
     @Test fun render_light_compact() { show(); setProgress(0.62f); shot("playback_light") }
 
+    /** Item UX-R3-1: 110 alarm events at font 1.3: count badges must neither overlap nor leave the track. */
+    @Test fun render_many_ticks_font13() {
+        val many = (0 until 110).map { i ->
+            app.fieldtick.sessions.model.TimelineEvent(
+                100L + i, FakeData.jachymovStart + i * 90_000L, app.fieldtick.sessions.model.TimelineKind.ALARM,
+                app.fieldtick.model.AlarmLevel.WARNING, doseRate = 1.0,
+            )
+        }
+        show(FakePlayback.state().copy(events = many), dark = true, fontScale = 1.3f)
+        shot("playback_many_ticks_font13")
+    }
+
     @Test fun render_dark_compact() { show(dark = true); setProgress(0.62f); shot("playback_dark") }
 
     @Config(qualifiers = "cs-rCZ-w360dp-h2900dp-xhdpi")
@@ -138,13 +150,16 @@ class PlaybackTimelineTest {
 
     @Test fun playAdvancesTheCursorAtTheChosenSpeedAndPauseStopsIt() {
         show()
+        // The frame loop never goes idle while playing: step the clock by hand instead of letting waitForIdle run the walk to its end.
+        rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Play").performClick()
         rule.mainClock.advanceTimeBy(500)
         rule.onNodeWithText("Pause").assertExists()
         // At 10x, 4.5 s of real time is 45 s of the walk: the readout is somewhere inside the first minute.
         rule.mainClock.advanceTimeBy(4_000)
-        rule.waitForIdle()
         rule.onNodeWithText("Pause").performClick()
+        rule.mainClock.advanceTimeBy(100)
+        rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNodeWithText("Play").assertIsEnabled()
         // 4.5 s at 10x from the start: 9:12 plus 45 s.

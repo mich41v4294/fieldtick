@@ -20,6 +20,11 @@ class RosterState(
     val authorized: Set<String> = emptySet(),
     /** Authority events not ready yet (their past is not all here): they take effect, or not, once it is. */
     val pendingAuthority: Set<String> = emptySet(),
+    /**
+     * group-decisions (16.5): endorsements that name a history window ("writer hex/seq") -> whether their writer was an organizer in
+     * the endorsement's own past. Absent: not judged yet (its past is not all here); the window then counts as "from now on".
+     */
+    val historyAuthority: Map<String, Boolean> = emptyMap(),
 ) {
     fun isActive(id: MemberId) = members[id]?.state == MemberState.ACTIVE
     fun isOrganizer(id: MemberId) = id in organizers
@@ -65,6 +70,8 @@ object RosterFold {
         seedSeen: Map<MemberId, Long> = emptyMap(),
         /** group-orgs: key updates (of every scope), judged like the other authority events. */
         keyUpdates: List<GroupEvent.KeyUpdated> = emptyList(),
+        /** This phone: a removal of it is judged at once (the remover's phone cuts the link right after handing it the news). */
+        self: MemberId? = null,
     ): RosterState {
         // Leaves, from each leaver's own stream (the latest is the highest seq). Needed before anything else: a member's rights end at
         // its leave. Whatever it writes after its `MemberLeft` (it may keep the old key) admits nobody, revokes nobody and dissolves
@@ -76,7 +83,7 @@ object RosterFold {
 
         // 1-2. Authority (group-orgs, 16.2): roles, revocations, dissolves and key updates, each judged against its own causal past.
         val seedOrgs = seed.filter { it.role == Role.ORGANIZER && it.state == MemberState.ACTIVE }.map { it.id }.toSet().ifEmpty { setOf(seedOrganizer) }
-        val auth = Authority(seed, seedOrgs, events, keyUpdates, held, seedSeen, groupScope)
+        val auth = Authority(seed, seedOrgs, events, keyUpdates, held, seedSeen, groupScope, self)
         val cutoffs = HashMap<MemberId, Map<String, Long>>()
         for (r in auth.validRevokes()) cutoffs[r.subject] = mergeCutoffs(cutoffs[r.subject], r.cutoffs)
         // A member the Welcome lists as removed stays removed even when this phone cannot read the Revoke (written under a key generation
@@ -167,8 +174,13 @@ object RosterFold {
         }
         // A revoked subject who never had a valid endorsement still must be remembered (cutoffs only), skip.
         val vouched = events.filterIsInstance<GroupEvent.Endorsed>().filter { it.writer in chain }.map { it.subject }.toSet()
-        return RosterState(out, primary, chain, dissolved, cutoffs, endorsedBy, vouched, organizers, auth.authorizedIds(), auth.pendingIds())
+        val history = HashMap<String, Boolean>()
+        for (e in events) if (e is GroupEvent.Endorsed && e.historyFrom != null && e.writer != e.subject) auth.endorserWasOrganizer(e)?.let { history[endorseId(e)] = it }
+        return RosterState(out, primary, chain, dissolved, cutoffs, endorsedBy, vouched, organizers, auth.authorizedIds(), auth.pendingIds(), history)
     }
+
+    /** Key of an endorsement in [RosterState.historyAuthority]. */
+    fun endorseId(e: GroupEvent.Endorsed): String = e.writer.hex + "/" + e.seq
 
     /** Two revocations of one member: per scope the stricter (lower) cutoff, absent = 0 (so the merge only ever purges more). */
     private fun mergeCutoffs(a: Map<String, Long>?, b: Map<String, Long>): Map<String, Long> {
@@ -196,10 +208,11 @@ internal class Authority(
     private val held: (MemberId, Long) -> Boolean,
     private val seedSeen: Map<MemberId, Long>,
     private val controlScope: String,
+    private val self: MemberId? = null,
 ) {
     private val order = compareBy<GroupEvent>({ it.hlcMs }, { it.writer.hex }, { it.seq })
     private val auth: List<GroupEvent> = (events.filter { it is GroupEvent.RoleChanged || it is GroupEvent.Revoked || it is GroupEvent.Dissolved } + keyUpdates)
-        .distinctBy { Triple(it.writer, it.seq, it.javaClass) }.sortedWith(order)
+        .distinctBy { idOf(it) }.sortedWith(order)
     private val leaves = events.filterIsInstance<GroupEvent.MemberLeft>().sortedWith(order)
     private val endorsements = events.filterIsInstance<GroupEvent.Endorsed>()
     private val ownLeaveSeq = HashMap<MemberId, Long>().also { m -> for (l in leaves) m.merge(l.writer, l.seq) { a, b -> minOf(a, b) } }
@@ -237,7 +250,9 @@ internal class Authority(
     init {
         for ((i, e) in auth.withIndex()) {
             val s = seenOf(e)
-            ready[i] = if (s == null) true else held(e.writer, ctlSeq(e) - 1) && s.all { (m, q) -> held(m, q) }
+            // My own removal is judged on what is here: the remover's phone sends me only the news and closes the link, so I may never
+            // get the rest of its past. Honest outcome is the same; a demoted organizer could only make me believe I was removed.
+            ready[i] = if (s == null || (e is GroupEvent.Revoked && e.subject == self)) true else held(e.writer, ctlSeq(e) - 1) && s.all { (m, q) -> held(m, q) }
             if (!ready[i]) continue
             valid[i] = if (covered(e)) coveredValid(e) else if (s == null) legacyValid(e) else judge(i, e, s)
         }
@@ -305,6 +320,21 @@ internal class Authority(
         val candidates = (seed.filter { it.state == MemberState.ACTIVE }.map { it.id } + endorsements.filter { p.has(it.writer, it.seq) }.map { it.subject })
             .filter { it !in revoked && it !in left }
         return candidates.minByOrNull { it.hex }?.let { setOf(it) } ?: emptySet()
+    }
+
+    /**
+     * group-decisions (16.5): was [e]'s writer an organizer in the endorsement's own past? Only then may its history window reach back
+     * before the admission. null while that past is not all here. An endorsement the Welcome's seed already reflects is judged by the
+     * seed (the joiner's own one: the inviter's role as its Welcome states it, R1); one written before v5 (no past) by the organizers
+     * the group ever had.
+     */
+    fun endorserWasOrganizer(e: GroupEvent.Endorsed): Boolean? {
+        val s = e.seen ?: return e.writer in everOrganizers()
+        if (seedSeen.isNotEmpty() && e.seq - 1 <= (seedSeen[e.writer] ?: 0L) && s.all { (m, q) -> q <= (seedSeen[m] ?: 0L) }) return e.writer in seedOrgs
+        if (!(held(e.writer, e.seq - 1) && s.all { (m, q) -> held(m, q) })) return null
+        if (leftBefore(e.writer, e.seq)) return false
+        val before = auth.count { order.compare(it, e) < 0 }
+        return e.writer in stateAt(Past(e.writer, e.seq, s), before)
     }
 
     /** Organizers of everything that is ready here. */

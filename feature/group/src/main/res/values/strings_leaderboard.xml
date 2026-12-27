@@ -74,4 +74,6 @@
     <string name="ft_grp_lb_card_footer">FieldTick · not a certified dosimeter</string>
     <string name="ft_grp_lb_card_title">%1$s · %2$s</string>
     <string name="ft_grp_lb_share_subject">FieldTick leaderboard: %1$s</string>
+    <string name="ft_grp_lb_share_action">Share or export</string>
+    <string name="ft_grp_lb_info_fair">Each person is ranked by how many times their best find stands above the background their own detector measured. That ratio can be compared between detectors; raw counts cannot.</string>
 </resources>

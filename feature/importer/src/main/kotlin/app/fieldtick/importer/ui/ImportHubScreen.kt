@@ -24,19 +24,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -80,6 +80,7 @@ import app.fieldtick.importer.ImportKind
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportQueueItem
+import app.fieldtick.importer.ImportSizeCaps
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.R
 import app.fieldtick.importer.TripImportMode
@@ -128,7 +129,7 @@ fun ImportHubScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
-                        Icon(Icons.Outlined.Close, contentDescription = stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel))
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel))
                     }
                 },
             )
@@ -206,6 +207,11 @@ fun ImportHubScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (state.skippedOverLimit > 0) {
+                    item(key = "share-limit") {
+                        WarningBanner(stringResource(R.string.imp_share_limit, ImportSizeCaps.MAX_FILES_PER_SHARE, state.skippedOverLimit))
+                    }
+                }
                 items(state.items, key = { it.id }) { item ->
                     ImportItemCard(
                         item = item,
@@ -251,9 +257,9 @@ private fun ImportItemCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val badgeIcon = when {
-                    failed?.securityViolation == true -> Icons.Outlined.Security
-                    failed != null -> Icons.Outlined.ErrorOutline
-                    done != null -> Icons.Outlined.CheckCircle
+                    failed?.securityViolation == true -> Icons.Rounded.Security
+                    failed != null -> Icons.Rounded.ErrorOutline
+                    done != null -> Icons.Rounded.CheckCircle
                     else -> kind.icon()
                 }
                 val badgeBg = when {
@@ -814,7 +820,7 @@ private fun WarningBanner(text: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Outlined.WarningAmber, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.WarningAmber, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(text, style = MaterialTheme.typography.bodySmall)
         }
@@ -849,16 +855,16 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 private fun ImportKind.icon(): ImageVector = when (this) {
-    ImportKind.BACKUP_ZIP -> Icons.Outlined.Backup
-    ImportKind.DETECTOR_SETTINGS -> Icons.Outlined.Tune
-    ImportKind.TRACK -> Icons.Outlined.Route
-    ImportKind.GPX -> Icons.Outlined.Route
-    ImportKind.SPECTRUM -> Icons.Outlined.Equalizer
-    ImportKind.IMAGE -> Icons.Outlined.Image
-    ImportKind.APP_SETTINGS -> Icons.Outlined.Settings
-    ImportKind.DETECTOR_CONFIG -> Icons.Outlined.Memory
-    ImportKind.TRIP -> Icons.Outlined.Share
-    ImportKind.UNKNOWN -> Icons.Outlined.ErrorOutline
+    ImportKind.BACKUP_ZIP -> Icons.Rounded.Backup
+    ImportKind.DETECTOR_SETTINGS -> Icons.Rounded.Tune
+    ImportKind.TRACK -> Icons.Rounded.Route
+    ImportKind.GPX -> Icons.Rounded.Route
+    ImportKind.SPECTRUM -> Icons.Rounded.Equalizer
+    ImportKind.IMAGE -> Icons.Rounded.Image
+    ImportKind.APP_SETTINGS -> Icons.Rounded.Settings
+    ImportKind.DETECTOR_CONFIG -> Icons.Rounded.Memory
+    ImportKind.TRIP -> Icons.Rounded.Share
+    ImportKind.UNKNOWN -> Icons.Rounded.ErrorOutline
 }
 
 private fun ImportKind.labelRes(): Int = when (this) {

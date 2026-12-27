@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="st_info_contact_title">Čistý příkon u kontaktu</string>
+    <string name="st_info_contact_body">Čistý příkon u kontaktu je dávkový příkon naměřený s detektorem přiloženým ke kameni, bez pozadí na místě. Skóre kamene řadí kameny podle něj, takže vyšší skóre znamená silnější signál.</string>
+</resources>

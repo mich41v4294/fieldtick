@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings search -->
+    <string name="search_hint">Hledat v nastavení</string>
+    <string name="search_clear">Smazat hledání</string>
+    <plurals name="search_results">
+        <item quantity="one">Nalezeno %d nastavení</item>
+        <item quantity="few">Nalezena %d nastavení</item>
+        <item quantity="many">Nalezeno %d nastavení</item>
+        <item quantity="other">Nalezeno %d nastavení</item>
+    </plurals>
+    <string name="search_no_match">Žádné nastavení neodpovídá „%1$s“</string>
+    <string name="search_no_match_hint">Zkuste kratší slovo nebo jiný název, například „zvuk“ nebo „záloha“.</string>
+    <string name="search_page_summary">Stránka nastavení</string>
+
+    <!-- Restore defaults -->
+    <string name="restore_defaults">Obnovit výchozí hodnoty</string>
+    <string name="restore_defaults_title">Obnovit výchozí hodnoty: %1$s?</string>
+    <string name="restore_defaults_body">Nastavení na této stránce se vrátí do stavu po instalaci aplikace. Vaše ostatní nastavení zůstanou, jak jsou.</string>
+    <string name="restore_defaults_confirm">Obnovit</string>
+    <string name="restore_defaults_done">Výchozí hodnoty obnoveny: %1$s</string>
+    <string name="restore_defaults_undo">Zpět</string>
+    <string name="restore_defaults_undone">Vaše předchozí nastavení je zpět</string>
+
+    <!-- Search keywords -->
+    <string name="search_kw_display_keepScreenOn">nevypínat displej, displej svítí, zhasínání, spánek, časový limit displeje</string>
+    <string name="search_kw_display_gloveMode">rukavice, velká tlačítka, velké ovládací prvky, dotyk</string>
+    <string name="search_kw_display_doseRateUnit">jednotky, jednotka dávky, nSv/h, mrem, rem, měrná jednotka</string>
+    <string name="search_kw_display_sunlightMode">slunce, jasné světlo, venku, vysoký kontrast</string>
+    <string name="search_kw_display_appearance">tmavý režim, světlý režim, motiv, noc</string>
+    <string name="search_kw_display_dynamicColor">barvy, barvy tapety, Material You</string>
+    <string name="search_kw_display_hero">velké číslo, hlavní hodnota, impulzy za sekundu</string>
+    <string name="search_kw_alarm_doseRateNotice">práh, limit, úroveň, výstraha</string>
+    <string name="search_kw_alarm_doseRateWarning">práh, limit, úroveň, výstraha</string>
+    <string name="search_kw_alarm_doseRateDanger">práh, limit, úroveň, výstraha</string>
+    <string name="search_kw_alarm_hotspotSigma">sigma, statistika, citlivost</string>
+    <string name="search_kw_alarm_noDataWarnMs">hlídač, ztráta spojení, ticho, časový limit</string>
+    <string name="search_kw_alarm_noDataAlarmMs">hlídač, ztráta spojení, ticho, časový limit</string>
+    <string name="search_kw_alarm_sessionDoseMicroSv">limit dávky, celková dávka, nasbíraná dávka</string>
+    <string name="search_kw_audio_volume">hlasitost, hlasitě</string>
+    <string name="search_kw_audio_soundMode">cvakání, pípání, tóny, Geiger</string>
+    <string name="search_kw_audio_announceEnabled">hlas, mluvit, předčítání, převod textu na řeč</string>
+    <string name="search_kw_audio_speechRate">rychlost mluvení, rychlost hlasu</string>
+    <string name="search_kw_audio_alarmsOnPhoneSpeaker">reproduktor, repráček, sluchátka, špunty</string>
+    <string name="search_kw_audio_headsetButtonAnnounces">tlačítko sluchátek, sluchátka, AirPods</string>
+    <string name="search_kw_watch_hapticGeiger">vibrace, haptika, zápěstí, cvakání</string>
+    <string name="search_kw_map_style">satelit, turistická, podkladová mapa, vrstvy</string>
+    <string name="search_kw_map_recordTrack">GPS, trasa, stopa, poloha</string>
+    <string name="search_kw_sharing_privateByDefault">soukromé, veřejné, sdílet, soukromí nálezů</string>
+    <string name="search_kw_sharing_blurMeters">rozostření polohy, nepřesná poloha, souřadnice, přesnost</string>
+    <string name="search_kw_sharing_observerName">autor, kdo našel</string>
+    <string name="search_kw_doseLog_startDate">osobní dávka, expozice, roční dávka</string>
+    <string name="search_kw_mapOnlineSearch">offline, internet, vyhledávač míst, síť</string>
+    <string name="search_kw_crashPrompt">pád, hlášení chyb, chyba</string>
+    <string name="search_kw_developerMode">ladění, test, pokročilé</string>
+    <string name="search_kw_simulatorEnabled">falešný detektor, ukázka, zkušební detektor</string>
+    <string name="search_kw_rawCapture">ladění, snímky, soubor</string>
+    <string name="search_kw_page_backup_title">obnovit, export, uložit, kopie, disk, zip</string>
+    <string name="search_kw_page_device_title">radiacode, připojit, bluetooth, párování, firmware, kontrolní zdroj</string>
+    <string name="search_kw_page_integrations_title">mqtt, home assistant, vysílání, automatizace, tasker</string>
+    <string name="search_kw_page_about_title">licence, verze, otevřený kód, bezpečnost, zásady ochrany soukromí</string>
+    <string name="search_kw_page_setup_title">oprávnění, poloha, bluetooth, oznámení, baterie</string>
+    <string name="search_kw_page_diag_title">protokol, ladění, hlášení chyby, pád</string>
+    <string name="search_kw_page_settings_notifications_title">oznámení, kanály, upozornění</string>
+    <string name="search_kw_page_settings_printers_title">štítky, Brother, tisk, QR</string>
+    <string name="search_kw_page_ft_grp_title">přátelé, výlet, tým, sdílet polohu</string>
+    <string name="search_kw_page_ft_dl_title">deník dávek, expozice, historie</string>
+    <string name="search_kw_page_privacy_title">internet, sledování, data, offline</string>
+    <string name="search_kw_page_watch_title">hodinky, wear os, galaxy watch, zápěstí</string>
+    <string name="search_kw_page_map_title">mapy, offline mapy, dlaždice</string>
+</resources>

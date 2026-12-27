@@ -161,7 +161,7 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
                         selected = checked
                     },
                     shapes = ToggleButtonDefaults.shapesFor(minHeight),
-                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {
                     // Shrinks instead of clipping ("30 mi") at large font scales on a 360 dp screen.
                     val rangeStyle = MaterialTheme.typography.labelLarge
@@ -282,9 +282,12 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val axisW = 44.dp.toPx()
+            // Axis gutters follow the label size, so large font scales neither push the time labels onto the
+            // baseline nor let a threshold label touch the value ticks.
+            val sampleTick = measurer.measure("0,000", labelStyle).size
+            val axisW = maxOf(44.dp.toPx(), sampleTick.width + 12.dp.toPx())
             val plotW = size.width - axisW
-            val bottomPad = 18.dp.toPx()
+            val bottomPad = maxOf(18.dp.toPx(), sampleTick.height + 6.dp.toPx())
             val topPad = 6.dp.toPx()
             val plotH = size.height - bottomPad - topPad
             fun x(t: Long) = ((t - from).toFloat() / windowMs.toFloat()) * plotW

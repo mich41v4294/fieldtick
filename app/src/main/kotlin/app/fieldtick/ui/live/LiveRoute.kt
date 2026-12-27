@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,6 +45,13 @@ import app.fieldtick.ui.car.CarModeActivity
 import app.fieldtick.ui.car.CarSuggestionBanner
 import app.fieldtick.app
 import app.fieldtick.live.LiveScreen
+import app.fieldtick.session.SurveyResumeNotice
+import kotlinx.coroutines.launch
+import app.fieldtick.live.LiveSnackbarBottomOffset
+import app.fieldtick.live.liveSnackbarInset
+import androidx.compose.ui.unit.isSpecified
+import app.fieldtick.live.LocalLiveSnackbarHeight
+import androidx.compose.ui.layout.onSizeChanged
 import app.fieldtick.live.LocalLiveGroupStrip
 import app.fieldtick.live.LocalLiveRecommendation
 import app.fieldtick.groupui.ui.GroupStrip
@@ -117,6 +123,14 @@ fun LiveRoute(
             )
             if (result == SnackbarResult.ActionPerformed && findId != null) openFind(findId)
         }
+        launch {
+            SurveyResumeNotice.pending.collect { pending ->
+                if (pending) {
+                    SurveyResumeNotice.consume()
+                    show(res.getString(R.string.ft_live_survey_resumed))
+                }
+            }
+        }
         vm.messages.collect { m ->
             when (m) {
                 is LiveMessage.FindSaved -> {
@@ -133,6 +147,10 @@ fun LiveRoute(
             }
         }
     }
+    // Height of the snackbar on screen (0 when none): the Live content makes room for it so Record stays reachable.
+    var snackbarPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Measured height of the floating toolbar stack: the snackbar sits right above it (larger with glove mode and big fonts).
+    var toolbarHeight by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.Dp.Unspecified) }
     Box(Modifier.fillMaxSize()) {
         val strip by app.graph.groupUi.liveStrip.collectAsStateWithLifecycle(initialValue = null)
         val stripContent: (@Composable () -> Unit)? = strip?.let { s ->
@@ -147,8 +165,9 @@ fun LiveRoute(
         androidx.compose.runtime.CompositionLocalProvider(
             LocalLiveGroupStrip provides stripContent,
             LocalLiveRecommendation provides contextSlot,
+            LocalLiveSnackbarHeight provides with(androidx.compose.ui.platform.LocalDensity.current) { snackbarPx.toDp() },
         ) {
-            LiveScreen(state, actions)
+            LiveScreen(state, actions, onToolbarHeightChange = { toolbarHeight = it })
         }
         voiceNoteFor?.let { id -> VoiceNoteSheet(id) { voiceNoteFor = null } }
         FtSnackbarHost(
@@ -160,7 +179,8 @@ fun LiveRoute(
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 // Above the floating field toolbar.
-                .padding(bottom = 96.dp),
+                .padding(bottom = if (toolbarHeight.isSpecified) liveSnackbarInset(toolbarHeight) else LiveSnackbarBottomOffset)
+                .onSizeChanged { snackbarPx = it.height },
         )
     }
 }

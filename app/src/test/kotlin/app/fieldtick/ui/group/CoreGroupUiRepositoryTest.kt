@@ -291,6 +291,7 @@ class CoreGroupUiRepositoryTest {
     @Test fun `a removed member who tries to rejoin is told so`() = runTest {
         val f = fake().apply { joinCodeState = JoinState.Failed(app.fieldtick.group.JoinFailure.REJECTED) }
         val h = repo(f, this).joinWithCode("ABCD2345", "Alex", 1)
+        kotlinx.coroutines.yield()
         testScheduler.advanceUntilIdle()
         assertThat(h.state.value).isEqualTo(JoinUiState.Failed(JoinFailure.REMOVED))
     }

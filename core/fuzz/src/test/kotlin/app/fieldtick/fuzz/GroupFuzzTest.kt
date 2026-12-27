@@ -4,6 +4,11 @@ import app.fieldtick.group.Bodies
 import app.fieldtick.group.EnvelopeCodec
 import app.fieldtick.group.EventCodec
 import app.fieldtick.group.FrameCodec
+import app.fieldtick.group.GroupEvent
+import app.fieldtick.group.Member
+import app.fieldtick.group.MemberState
+import app.fieldtick.group.Role
+import app.fieldtick.group.RosterFold
 import app.fieldtick.group.Hex
 import app.fieldtick.group.GroupId
 import app.fieldtick.group.InviteCode
@@ -118,7 +123,60 @@ class GroupFuzzTest {
         Fz.run { s.processMessage(data.copyOf(32)) }
     }
 
+    /**
+     * Integrity (round-2 security): any change to a validly signed envelope (bit flips, truncation, extension) must fail to parse, to
+     * verify, or to open. Input: pairs `[u16 offset][u8 xor]`, then an optional length change.
+     */
+    @FuzzTest(maxDuration = "60s")
+    fun signedEnvelopeTamper(data: ByteArray) {
+        val good = signedEnvelope
+        val b = ByteBuffer.wrap(data)
+        var bytes = good.copyOf()
+        while (b.remaining() >= 3) { val off = (b.short.toInt() and 0xFFFF) % bytes.size; bytes[off] = (bytes[off].toInt() xor b.get().toInt()).toByte() }
+        if (b.remaining() == 1) bytes = if (b.get().toInt() and 1 == 0) bytes.copyOf(maxOf(0, bytes.size - 1)) else bytes + byteArrayOf(0)
+        if (bytes.contentEquals(good)) return
+        val h = Fz.run { EnvelopeCodec.parse(bytes) } ?: return
+        val ok = EnvelopeCodec.verify(writerCrypto, Kdf(writerCrypto), h, writerCrypto.identity().signPub) &&
+            EnvelopeCodec.open(writerCrypto, Kdf(writerCrypto), h, SCOPE_KEY) != null
+        if (ok) throw AssertionError("a tampered envelope verified and opened")
+    }
+
+    /**
+     * The roster fold is a pure function of the set of control events (2.4): any order gives the same roster. Input: 4-byte records
+     * `[kind][writer][subject][hlc]` over five fixed identities (0 is the organizer); kinds: endorse, leave, revoke (by the organizer).
+     * The member cap is 3, so the cap path (active members only) is reached too.
+     */
+    @FuzzTest(maxDuration = "60s")
+    fun rosterFoldOrder(data: ByteArray) {
+        val ids = identities
+        val seqs = IntArray(ids.size)
+        val events = ArrayList<GroupEvent>()
+        val b = ByteBuffer.wrap(data)
+        while (b.remaining() >= 4 && events.size < 64) {
+            val kind = (b.get().toInt() and 0xFF) % 3; val w = (b.get().toInt() and 0xFF) % ids.size; val sub = (b.get().toInt() and 0xFF) % ids.size
+            val hlc = (b.get().toInt() and 0xFF).toLong()
+            val seq = (++seqs[w]).toLong()
+            events += when (kind) {
+                0 -> GroupEvent.Endorsed(ids[w].memberId, seq, hlc, ids[sub].memberId, ids[sub].signPub, ids[sub].agreePub, "m$sub", 0, Role.MEMBER)
+                1 -> GroupEvent.MemberLeft(ids[w].memberId, seq, hlc)
+                else -> GroupEvent.Revoked(ids[0].memberId, (++seqs[0]).toLong(), hlc, ids[sub].memberId, 0, mapOf(GROUP.hex to (b.remaining().toLong() % 5)))
+            }
+        }
+        val seed = listOf(Member(ids[0].memberId, ids[0].signPub, ids[0].agreePub, "org", 0, Role.ORGANIZER, MemberState.ACTIVE))
+        fun fold(evs: List<GroupEvent>) = RosterFold.fold(seed, ids[0].memberId, GROUP.hex, evs, maxMembers = 3).let { r -> r.members.mapValues { it.value.state } to r.dissolved }
+        val a = fold(events)
+        val shuffled = events.shuffled(java.util.Random(data.contentHashCode().toLong()))
+        if (fold(events.reversed()) != a || fold(shuffled) != a) throw AssertionError("roster fold depends on event order")
+    }
+
     private companion object {
+        val identities by lazy { List(5) { JcaGroupCrypto(SoftwareIdentityKeys(java.security.SecureRandom.getInstance("SHA1PRNG").apply { setSeed(byteArrayOf(it.toByte())) })).identity() } }
+        val writerCrypto by lazy { JcaGroupCrypto(SoftwareIdentityKeys()) }
+        val SCOPE_KEY = ByteArray(32) { (it * 3).toByte() }
+        val signedEnvelope: ByteArray by lazy {
+            val (t, p) = EventCodec.encode(GroupEvent.MemberLeft(writerCrypto.identity().memberId, 7, 1_000))
+            EnvelopeCodec.build(writerCrypto, Kdf(writerCrypto), GROUP, GROUP.hex, 0, 7, t, 1_000, p, SCOPE_KEY).bytes
+        }
         val GROUP = GroupId("0123456789abcdef0123456789abcdef")
         val SECRET = ByteArray(16) { (it * 7).toByte() }
         val inviterCrypto by lazy { JcaGroupCrypto(SoftwareIdentityKeys()) }

@@ -118,18 +118,31 @@ class BackupSource internal constructor(
 ) {
     private val stageMutex = Mutex()
 
+    /** One backup at a time (an automatic and a manual one may overlap); it guards the removal of stale work directories. */
+    private val backupMutex = Mutex()
+
     /** Writes a backup zip (default: a timestamped file in [FileStore.backupsDir]). */
-    suspend fun createBackup(target: File? = null): BackupArchive = withContext(io) {
+    suspend fun createBackup(target: File? = null): BackupArchive = backupMutex.withLock { withContext(io) { writeBackup(target) } }
+
+    private suspend fun writeBackup(target: File?): BackupArchive {
         val now = nowWallMs()
+        // A backup interrupted by a crash left its work directory behind: an unpurged copy of the database (friends' group data).
+        files.backupsDir.listFiles().orEmpty().filter { it.isDirectory && it.name.startsWith(WORK_PREFIX) }.forEach { it.deleteRecursively() }
         val out = target ?: files.newBackupFile("fieldtick-backup-${stamp(now)}.zip")
         out.parentFile?.let(FileStore::ensureDir)
-        val work = File(files.backupsDir, ".work-${System.nanoTime()}").apply { FileStore.ensureDir(this) }
+        val work = File(files.backupsDir, "$WORK_PREFIX${System.nanoTime()}").apply { FileStore.ensureDir(this) }
         try {
             val dbCopy = File(work, DB_ENTRY_NAME)
             snapshotDatabase(dbCopy)
             // Group mode data (events, friends' tracks, finds and covered cells, keys) and its link to sessions never leave the device;
             // the outing archives (leaderboards) go with friends' finds reduced to counts (no name, position or dose rate).
             app.fieldtick.data.group.GroupDataGuard.purgeDatabaseFile(dbCopy)
+            // Checked, not trusted: a copy that still holds group or friend data is never zipped.
+            try {
+                app.fieldtick.data.group.GroupDataGuard.assertPurged(dbCopy)
+            } catch (e: IllegalStateException) {
+                throw IOException("The backup copy of the database still holds group data", e)
+            }
             val counts = countRows(dbCopy)
             val settingsJson = settings.exportSnapshot()
             val photos = flatFiles(files.photosDir)
@@ -177,7 +190,7 @@ class BackupSource internal constructor(
             }
             if (out.exists()) out.delete()
             if (!tmp.renameTo(out)) throw IOException("Cannot move backup into place: $out")
-            BackupArchive(out, manifest)
+            return BackupArchive(out, manifest)
         } finally {
             File(out.path + ".part").delete()
             work.deleteRecursively()
@@ -394,6 +407,7 @@ class BackupSource internal constructor(
         const val MAP_LAYERS_PREFIX = "${FileStore.MAP_LAYERS}/"
         const val VOICE_NOTES_PREFIX = "${FileStore.VOICE_NOTES}/"
         const val READY = "READY"
+        const val WORK_PREFIX = ".work-"
         const val MAX_UNCOMPRESSED = 8L * 1024 * 1024 * 1024
 
         fun stamp(ms: Long): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)

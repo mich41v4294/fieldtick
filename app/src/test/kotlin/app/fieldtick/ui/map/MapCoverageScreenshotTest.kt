@@ -105,7 +105,7 @@ class MapCoverageScreenshotTest {
     private fun savedArea(): Long = runBlocking { repo.saveAreaOf("Old dump north", rect(80.0, 50.0), AreaKind.DRAWN)!! }
 
     private enum class Variant(val dark: Boolean, val qualifiers: String?, val font: Float, val suffix: String) {
-        LIGHT(false, null, 1f, "light"), DARK(true, null, 1f, "dark"), CS_FONT(false, "+cs", 1.5f, "cs_font15"), TABLET(false, "w1000dp-h700dp-xhdpi", 1f, "tablet")
+        LIGHT(false, null, 1f, "light"), DARK(true, null, 1f, "dark"), CS_FONT(false, "+cs", 1.5f, "cs_font15"), SK_FONT13(false, "+sk", 1.3f, "sk_font13"), TABLET(false, "w1000dp-h700dp-xhdpi", 1f, "tablet")
     }
 
     private fun shoot(name: String, v: Variant) {
@@ -125,6 +125,39 @@ class MapCoverageScreenshotTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/map_cov_${name}_${v.suffix}.png")
     }
+
+    /** Like [shoot] but captures the dialog window (the sweep end dialog is a Compose dialog, not part of the activity content). */
+    private fun shootDialog(name: String, v: Variant, pace: app.fieldtick.model.coverage.Pace? = null) {
+        v.qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
+        if (v.dark) RuntimeEnvironment.setQualifiers("+night")
+        RuntimeEnvironment.setFontScale(v.font)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = v.dark, colorScheme = if (v.dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    Box(Modifier.fillMaxSize().background(if (v.dark) Color(0xFF22301E) else Color(0xFFE8EBD9))) {
+                        Column(Modifier.align(Alignment.BottomStart).widthIn(max = 560.dp).padding(4.dp)) {
+                            if (pace != null) c.ui.sweep?.let { SweepCard(c, it.copy(pace = pace), Modifier) } else CoverageBottomCard(c)
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        val node = if (pace != null) compose.onRoot() else compose.onNode(androidx.compose.ui.test.isDialog())
+        node.captureRoboImage("build/outputs/roborazzi/map_cov_${name}_${v.suffix}.png")
+    }
+
+    private fun endAsk() { sweep(); c.askStopSweep(); waitFor("confirm") { c.ui.endSweep != null } }
+    private fun endDone() { sweep(); c.askStopSweep(); waitFor("confirm") { c.ui.endSweep != null }; c.stopSweep(); waitFor("summary") { c.ui.endSweep?.ended == true } }
+
+    @Test fun endAskLight() { endAsk(); shootDialog("end_ask", Variant.LIGHT) }
+    @Test fun endAskDark() { endAsk(); shootDialog("end_ask", Variant.DARK) }
+    @Test fun endAskSkFont() { endAsk(); shootDialog("end_ask", Variant.SK_FONT13) }
+    @Test fun endDoneLight() { endDone(); shootDialog("end_done", Variant.LIGHT) }
+    @Test fun endDoneSkFont() { endDone(); shootDialog("end_done", Variant.SK_FONT13) }
+    @Test fun paceTooFastSkFont() { sweep(); shootDialog("pace", Variant.SK_FONT13, app.fieldtick.model.coverage.Pace.TOO_FAST) }
+    @Test fun paceTooFastDark() { sweep(); shootDialog("pace", Variant.DARK, app.fieldtick.model.coverage.Pace.TOO_FAST) }
 
     private fun editor() {
         c.startDrawing()

@@ -84,7 +84,7 @@ class LabelSheetBrotherTest {
         val port = FakePort(ql)
         show(port)
         rule.waitForIdle()
-        rule.onNodeWithText("Print on Brother").performScrollTo().tap()
+        rule.onNodeWithText("Print on Brother").tap()
         assertThat(port.printed).hasSize(1)
         val (printer, media, labels) = port.printed.single()
         assertThat(printer).isEqualTo("p1")
@@ -130,7 +130,7 @@ class LabelSheetBrotherTest {
         rule.onNodeWithText("Location").performScrollTo().tap()
         rule.waitForIdle()
         assertThat(port.masks.last() and 16).isEqualTo(16)
-        rule.onNodeWithText("Print on Brother").performScrollTo().tap()
+        rule.onNodeWithText("Print on Brother").tap()
         assertThat(port.printed.single().third.single().locationText).isNotEmpty()
     }
 
@@ -139,10 +139,10 @@ class LabelSheetBrotherTest {
         val requests = ArrayList<app.fieldtick.sessions.model.LabelRequest>()
         show(port) { requests += it }
         rule.waitForIdle()
-        rule.onNodeWithText("Save PDF").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Save PDF").assertIsDisplayed()
         rule.onNodeWithText("Add a printer").performScrollTo().tap()
         assertThat(port.opened).isEqualTo(1)
-        rule.onNodeWithText("Print").performScrollTo().tap()
+        rule.onNodeWithText("Print").tap()
         assertThat(requests.single().labels).hasSize(1)
     }
 
@@ -155,7 +155,7 @@ class LabelSheetBrotherTest {
         rule.onNodeWithContentDescription("One copy more").performScrollTo().tap()
         rule.waitForIdle()
         rule.onNodeWithText("2 labels, chain print, cut after each").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Print on Brother").performScrollTo().assertIsEnabled().tap()
+        rule.onNodeWithText("Print on Brother").assertIsEnabled().tap()
         rule.waitForIdle()
         assertThat(port.printed.single().third).hasSize(2) // one for the bag, one for the sample
         assertThat(port.optionsSeen.single().chain).isTrue()
@@ -170,9 +170,9 @@ class LabelSheetBrotherTest {
             "Lab QL", 1, 3, "Find", BrotherFailure.WrongMedia(app.fieldtick.brother.LoadedMedia.Known(BrotherMedias.byId("ql-c29")!!), BrotherMedias.byId("ql-c62")!!), BrotherMedias.byId("ql-c29"),
         )
         rule.waitForIdle()
-        rule.onNodeWithText("Stopped at label 2 of 3").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Wrong roll: 29\u00a0mm continuous roll loaded, this label needs 62\u00a0mm continuous roll.").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Use 29\u00a0mm continuous roll").performScrollTo().tap()
+        rule.onNodeWithText("Stopped at label 2 of 3").assertIsDisplayed()
+        rule.onNodeWithText("Wrong roll: 29\u00a0mm continuous roll loaded, this label needs 62\u00a0mm continuous roll.").assertIsDisplayed()
+        rule.onNodeWithText("Use 29\u00a0mm continuous roll").tap()
         assertThat(port.resumed).isEqualTo("ql-c29")
     }
 

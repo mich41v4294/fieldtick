@@ -61,10 +61,19 @@ object RosterFold {
             used += t; organizer = t.newOrganizer; chain += organizer
         }
 
-        // 2. revocations (written by an organizer of the chain) win over everything
+        // Leaves, from each leaver's own stream (the latest is the highest seq). Needed before anything else: a member's rights end at
+        // its leave. Whatever it writes after its `MemberLeft` (it may keep the old key) admits nobody, revokes nobody and dissolves
+        // nothing (round-2 security), unless another member re-admitted it (below).
+        val leftHlc = HashMap<MemberId, Long>(); val leftSeq = HashMap<MemberId, Long>()
+        for (l in events.filterIsInstance<GroupEvent.MemberLeft>()) {
+            if (l.seq > (leftSeq[l.writer] ?: Long.MIN_VALUE)) { leftSeq[l.writer] = l.seq; leftHlc[l.writer] = l.hlcMs }
+        }
+        fun beforeOwnLeave(writer: MemberId, seq: Long) = leftSeq[writer]?.let { seq < it } ?: true
+
+        // 2. revocations (written by an organizer of the chain, not after its own leave) win over everything
         val cutoffs = HashMap<MemberId, Map<String, Long>>()
         for (r in events.filterIsInstance<GroupEvent.Revoked>().sortedBy { it.seq }) {
-            if (r.writer in chain && r.subject !in chain) cutoffs.putIfAbsent(r.subject, r.cutoffs)
+            if (r.writer in chain && r.subject !in chain && beforeOwnLeave(r.writer, r.seq)) cutoffs.putIfAbsent(r.subject, r.cutoffs)
         }
         // A member the Welcome lists as removed stays removed even when this phone cannot read the Revoke (written under a key generation
         // before its time): none of its events is accepted (cutoff 0 everywhere) unless the Revoke itself says otherwise.
@@ -78,56 +87,60 @@ object RosterFold {
             .filter { MemberId.of(java.security.MessageDigest.getInstance("SHA-256").digest(it.signPub + it.agreePub).copyOf(16)) == it.subject }
             .sortedWith(compareBy({ it.hlcMs }, { it.writer.hex }, { it.seq }))
         val candidates = endorsements.toMutableList()
+        for (m in seed) if (m.state == MemberState.LEFT) leftHlc[m.id] = maxOf(leftHlc[m.id] ?: Long.MIN_VALUE, seedLeftHlc)
+        val left = HashSet(leftHlc.keys)
         fun writerAllowed(e: GroupEvent.Endorsed): Boolean {
             if (e.writer !in valid) return false
+            // a member who left (and is not back) admits nobody with what it writes after its leave
+            if (e.writer in left && e.seq >= (leftSeq[e.writer] ?: Long.MIN_VALUE)) return false
             val cut = cutoffs[e.writer] ?: return true
             return e.seq <= (cut[groupScope] ?: 0L)
         }
-        var progress = true
-        while (progress) {
-            progress = false
-            val it = candidates.iterator()
-            while (it.hasNext()) {
-                val e = it.next()
-                if (e.subject in valid) { it.remove(); continue }
-                if (!writerAllowed(e)) continue
-                if (valid.size >= maxMembers) { it.remove(); continue }
-                valid[e.subject] = Member(e.subject, e.signPub, e.agreePub, e.name, e.colourArgb, Role.MEMBER, MemberState.ACTIVE)
-                endorsedBy[e.subject] = e.writer
-                it.remove(); progress = true
-                break // restart in deterministic order
+        // D9 caps the members who are in the group now (round-2 protocol): members who left or were removed used to count too, so a
+        // group that had ever had 8 members could never be joined again, and a joiner's Welcome seed of departed members crowded out
+        // its own endorsement. Deterministic: the candidates are taken in a fixed order and `left` only shrinks.
+        fun activeCount(): Int = valid.keys.count { it !in cutoffs && it !in left }
+        // Admissions and re-admissions to a joint fixpoint: both only grow (valid grows, left shrinks), so the result is unique; a
+        // re-admitted writer's later endorsements count from then on.
+        var changed = true
+        while (changed) {
+            changed = false
+            var progress = true
+            while (progress) {
+                progress = false
+                val it = candidates.iterator()
+                while (it.hasNext()) {
+                    val e = it.next()
+                    if (e.subject in valid) { it.remove(); continue }
+                    if (!writerAllowed(e)) continue
+                    if (activeCount() >= maxMembers) { it.remove(); continue }
+                    valid[e.subject] = Member(e.subject, e.signPub, e.agreePub, e.name, e.colourArgb, Role.MEMBER, MemberState.ACTIVE)
+                    endorsedBy[e.subject] = e.writer
+                    it.remove(); progress = true; changed = true
+                    break // restart in deterministic order
+                }
+            }
+            // Leaving, and coming back (e2e #6): a member is LEFT after its latest `MemberLeft` unless another member endorsed it again
+            // later, judged by hlc (the inviter's clock has merged the leaver's events it saw; the inviter also lifts its clock above the
+            // leave before it endorses, see LinkManager.approve; and the leaver lifts its clock above every endorsement of itself before it
+            // leaves, see GroupEngine.leaveGroup). A self-endorsement never counts, nor one written by a member after its own
+            // still-standing leave. Removal (Revoke) is final: nothing re-admits a revoked member.
+            for (m in left.toList()) {
+                val since = leftHlc.getValue(m)
+                val back = endorsements.any { e ->
+                    e.subject == m && e.writer != m && e.hlcMs > since && writerAllowed(e) && e.writer !in cutoffs
+                }
+                if (back) { left -= m; changed = true }
             }
         }
 
-        // 4. profile (own writes only, last seq wins), leave, dissolve
+        // 4. profile (own writes only, last seq wins), dissolve
         val profile = HashMap<MemberId, GroupEvent.ProfileChanged>()
         for (p in events.filterIsInstance<GroupEvent.ProfileChanged>()) {
             if (p.writer !in valid) continue
             val cur = profile[p.writer]; if (cur == null || p.seq > cur.seq) profile[p.writer] = p
         }
-        // Leaving, and coming back (e2e #6): a member is LEFT after its latest `MemberLeft` (its own stream, so the latest is the highest
-        // seq) unless another member endorsed it again later, judged by hlc (the inviter's clock has merged the leaver's events it saw;
-        // the inviter also lifts its clock above the leave before it endorses, see LinkManager.approve). A self-endorsement never counts,
-        // nor one written by a member after its own still-standing leave. Removal (Revoke) is final: nothing re-admits a revoked member.
-        val leftHlc = HashMap<MemberId, Long>(); val leftSeq = HashMap<MemberId, Long>()
-        for (l in events.filterIsInstance<GroupEvent.MemberLeft>()) {
-            if (l.seq > (leftSeq[l.writer] ?: Long.MIN_VALUE)) { leftSeq[l.writer] = l.seq; leftHlc[l.writer] = l.hlcMs }
-        }
-        for (m in seed) if (m.state == MemberState.LEFT) leftHlc[m.id] = maxOf(leftHlc[m.id] ?: Long.MIN_VALUE, seedLeftHlc)
-        val left = HashSet(leftHlc.keys)
-        var revived = true
-        while (revived) {
-            revived = false
-            for (m in left.toList()) {
-                val since = leftHlc.getValue(m)
-                val back = endorsements.any { e ->
-                    e.subject == m && e.writer != m && e.hlcMs > since && writerAllowed(e) && e.writer !in cutoffs &&
-                        (e.writer !in left || e.seq < (leftSeq[e.writer] ?: Long.MIN_VALUE))
-                }
-                if (back) { left -= m; revived = true }
-            }
-        }
-        val dissolved = events.any { it is GroupEvent.Dissolved && it.writer in chain }
+        val dissolved = events.any { it is GroupEvent.Dissolved && it.writer in chain && (it.writer !in left || beforeOwnLeave(it.writer, it.seq)) }
 
         val out = LinkedHashMap<MemberId, Member>()
         for ((id, m) in valid) {

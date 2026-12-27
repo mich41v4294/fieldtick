@@ -28,7 +28,8 @@ object ZhavaSourceInfo {
             Capability.SEARCH, Capability.PHOTOS, Capability.POINT_DETAILS, Capability.AREAS,
         ),
         coverage = Coverage.Bulk,
-        pointShape = MarkerShape.DIAMOND,
+        // Hexagon, not diamond: own finds use a diamond for the elevated band, so a community place must never look like one.
+        pointShape = MarkerShape.HEXAGON,
         layerPrefix = "zm",
         texts = SourceTexts(
             description = R.string.zm_layer_desc,

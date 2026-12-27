@@ -243,6 +243,14 @@ class Kdf(private val crypto: GroupCrypto, private val joinHintIterations: Int =
         return GroupHint(out.copyOf(GroupHint.SIZE)).also { joinHints[k] = it }
     }
 
+    /**
+     * The id of an outing, bound to its starter, the key check of its generation-0 key and its start time (round 2): no member can claim
+     * another member's outing id with a key of its own (a copy would need a SHA-256 preimage under its own member id).
+     */
+    fun outingId(group: GroupId, starter: MemberId, keyCheck: ByteArray, startMs: Long): OutingId =
+        OutingId.of(java.security.MessageDigest.getInstance("SHA-256").digest(
+            s("ft.grp.outing.v1") + group.bytes() + starter.bytes() + keyCheck + ByteWriter().u64(startMs).toByteArray()).copyOf(16))
+
     fun wrapKey(shared: ByteArray, ephPub: ByteArray, recipientAgreePub: ByteArray, scope: String, gen: Int): ByteArray =
         crypto.hkdf(shared, ephPub + recipientAgreePub, s("ft.grp.wrap.v1") + Hex.decode(scope) + ByteWriter().u32(gen).toByteArray(), 32)
 

@@ -77,6 +77,9 @@ import java.util.UUID
  * - v19: `group_finds` is keyed by `(outingId, findUuid)` instead of `findUuid`: a find shared in two outings has one projection per
  *   outing (before, the second outing's copy replaced the first). Auto-migration (Room recreates the table and copies every row;
  *   `findUuid` was unique, so no row collides). Group tables never leave the device, so no backup carries the old key.
+ * - v20: `group_finds` gets an index on `findUuid` (the kept-copy lookup of every find upsert scanned the table since v19) instead of
+ *   the one on `outingId`, which duplicated the key's first column; `group_events` loses its unused `(groupId, type, hlcMs)` index
+ *   (compacted rows stay for good, so every byte per row counts). Index-only auto-migration; no row changes.
  */
 @Database(
     entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class, CustomMapLayerRecord::class, HeatCellRow::class, HeatState::class, VoiceNote::class, CheckSourceRecord::class, CheckRunRecord::class, CoverageCellRow::class, CoverageState::class, CoverageRemoteRow::class, SurveyArea::class, GroupRow::class, GroupMemberRow::class, GroupOutingRow::class, GroupEventRow::class, GroupSeqRow::class, GroupEquivocationRow::class, GroupTrackPointRow::class, GroupFindRow::class, GroupCoverageRow::class, GroupSweepRow::class, GroupBlobRow::class, GroupKvRow::class, GroupMetaRow::class, GroupSeedRow::class, OutingArchiveRow::class],
@@ -100,6 +103,7 @@ import java.util.UUID
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 18, to = 19),
+        AutoMigration(from = 19, to = 20),
     ],
 )
 @TypeConverters(Converters::class)
@@ -229,7 +233,7 @@ abstract class FieldTickDatabase : RoomDatabase() {
     }
 
     companion object {
-        const val VERSION = 19
+        const val VERSION = 20
         const val NAME = "fieldtick.db"
 
         /**

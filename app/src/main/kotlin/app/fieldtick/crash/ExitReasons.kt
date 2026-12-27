@@ -35,6 +35,7 @@ object ExitReasons {
     const val REASON_ANR = 6
 
     const val MAX_TRACE_BYTES = 32 * 1024
+    private val TERMINATION_SIGNALS = setOf(1, 2, 9, 15)
     private const val SEEN_FILE = "exit_seen.txt"
     /**
      * The system keeps 7 days of exit history across reinstalls and "clear data", so a fresh install must not report
@@ -72,6 +73,9 @@ object ExitReasons {
                 REASON_CRASH -> CrashKind.CRASH
                 else -> continue
             }
+            // A "native crash" whose signal is SIGHUP/SIGINT/SIGKILL/SIGTERM is somebody ending the process (kill -9, an
+            // OEM task killer), not the app crashing: no prompt.
+            if (kind == CrashKind.NATIVE && e.status in TERMINATION_SIGNALS) continue
             if (kind == CrashKind.CRASH && store.hasNear(CrashKind.CRASH, e.timestampMs, DUPLICATE_WINDOW_MS)) continue
             val summary = CrashScrubber.message(e.description, 150).ifEmpty { kind.name.lowercase() }
             val text = buildString {

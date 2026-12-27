@@ -117,6 +117,15 @@ class OfflinePlannerTest {
     }
 
     @Test
+    fun `the file count in the estimate matches the unit of the running download`() {
+        // A 55-tile vector area downloaded 351 files in the field: the glyph and sprite files count too.
+        val e = OfflinePlanner.estimate(OfflineRequest("a", BaseMap.TOPO, small, 10, 12))
+        assertThat(e.styleResources).isEqualTo(OfflinePlanner.VECTOR_STYLE_OVERHEAD_RESOURCES)
+        assertThat(e.files).isEqualTo(e.tiles + OfflinePlanner.VECTOR_STYLE_OVERHEAD_RESOURCES)
+        assertThat(e.files).isGreaterThan(e.tiles)
+    }
+
+    @Test
     fun `bytes formatting`() {
         assertThat(OfflinePlanner.formatBytes(512)).isEqualTo("512\u00A0B")
         assertThat(OfflinePlanner.formatBytes(2048)).isEqualTo("2\u00A0kB")

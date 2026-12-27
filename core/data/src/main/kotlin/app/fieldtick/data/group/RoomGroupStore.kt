@@ -65,8 +65,38 @@ class RoomGroupStore(
 ) : GroupStore {
     private val dao: GroupDao get() = db.groupDao()
 
-    override suspend fun groups(): List<Group> = dao.groups().map {
+    @Volatile private var orphansSwept = false
+
+    /** Rejected rows per stream (the cap check of [putRejected]); filled from one COUNT, then kept up to date. */
+    private val rejectedCounts = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, Int>()
+
+    override suspend fun groups(): List<Group> {
+        if (!orphansSwept) {
+            orphansSwept = true
+            runCatching { sweepOrphanFiles() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        }
+        return dao.groups().map {
         Group(GroupId(it.groupId), it.name, MemberId(it.meId), MemberId(it.organizerId), it.controlGen, it.createdAtMs, it.dissolved)
+        }
+    }
+
+    /**
+     * Removes the key and blob directories of groups the database no longer has: [deleteGroup] commits the rows first and deletes
+     * the files right after, so a crash in between would leave friends' photos and the group's keys on disk for good. Runs once per
+     * store, on the first [groups] (the engine's load). The directories are listed before the group rows are read: a group's row is
+     * always written before its first file, so a directory listed here without a row is not one being created. A blob file whose
+     * id still has a row (under another group, a move [saveBlobInfo] did not finish) stays: [rowFile] puts it in place.
+     */
+    internal suspend fun sweepOrphanFiles() = withContext(io) {
+        val keyDirs = keyStore.dir.listFiles().orEmpty().filter { it.isDirectory && HEX_ID.matches(it.name) }
+        val blobDirs = blobsDir?.listFiles().orEmpty().filter { it.isDirectory && HEX_ID.matches(it.name) }
+        if (keyDirs.isEmpty() && blobDirs.isEmpty()) return@withContext
+        val live = dao.groupIds().toSet()
+        for (d in keyDirs) if (d.name !in live) keyStore.deleteGroup(d.name)
+        for (d in blobDirs) if (d.name !in live) {
+            for (f in d.listFiles().orEmpty()) if (!(BLOB_ID.matches(f.name) && dao.hasBlob(f.name))) f.deleteRecursively()
+            d.delete() // only when empty
+        }
     }
 
     override suspend fun saveGroup(g: Group) = dao.putGroup(
@@ -201,15 +231,26 @@ class RoomGroupStore(
 
     override suspend fun compactedBelow(stream: StreamId): Long = dao.compactedBelow(stream.scope, stream.member.hex) ?: 0L
 
+    override suspend fun dropCompacted(stream: StreamId, upTo: Long): Int = dao.dropCompacted(stream.scope, stream.member.hex, upTo)
+
     override suspend fun putRejected(e: Envelope) {
-        db.withTransaction {
+        val key = e.scope to e.writer.hex
+        // The count is cached: counting the stream's rejected rows on every call scans the whole stream (tens of thousands of rows
+        // at the caps), which made a member who sends thousands of refused envelopes cost seconds of database time.
+        val counted = db.withTransaction {
             // A live row of the same envelope turns rejected whatever the count; a new row only while the stream is below the cap.
-            if (dao.eventHash(e.scope, e.writer.hex, e.seq) != null) dao.rejectEvent(e.scope, e.writer.hex, e.seq, e.hash)
-            else if (dao.countRejected(e.scope, e.writer.hex) < Limits.MAX_REJECTED_PER_STREAM) dao.insertEvent(row(e, 2, null))
+            if (dao.eventHash(e.scope, e.writer.hex, e.seq) != null) {
+                dao.rejectEvent(e.scope, e.writer.hex, e.seq, e.hash); null
+            } else {
+                val n = rejectedCounts[key] ?: dao.countRejected(e.scope, e.writer.hex)
+                if (n < Limits.MAX_REJECTED_PER_STREAM && dao.insertEvent(row(e, 2, null)) != -1L) n + 1 else n
+            }
         }
+        if (counted == null) rejectedCounts.remove(key) else rejectedCounts[key] = counted
     }
 
-    override suspend fun purgeAbove(stream: StreamId, cutoff: Long): Int = dao.purgeAbove(stream.scope, stream.member.hex, cutoff)
+    override suspend fun purgeAbove(stream: StreamId, cutoff: Long): Int =
+        dao.purgeAbove(stream.scope, stream.member.hex, cutoff).also { rejectedCounts.remove(stream.scope to stream.member.hex) }
 
     /**
      * Keeps the first conflicting envelope per (stream, seq) as evidence (section 7): a member who signs ever new variants of one
@@ -410,10 +451,12 @@ class RoomGroupStore(
                 add(g.hex); addAll(outings)
                 dao.eventStreams(g.hex).forEach { add(it.scope) }
             }
+            val me = dao.groups().firstOrNull { it.groupId == g.hex }?.meId
             for (o in outings) { dao.deleteTrack(o); dao.deleteFinds(o); dao.deleteCoverage(o); dao.deleteSweep(o) }
-            // The seq reservations stay (only the compaction marker goes): the same identity can rejoin this group with the
-            // same keys, and restarting at seq 1 would reuse AES-GCM nonces under the same per-writer subkey.
-            for (s in scopes) dao.clearCompacted(s)
+            // This phone's seq reservations stay (only the compaction marker goes): the same identity can rejoin this group with the
+            // same keys, and restarting at seq 1 would reuse AES-GCM nonces under the same per-writer subkey. Other members' rows
+            // (compaction marks of their streams) go: they name friends' member ids and protect nothing here.
+            for (s in scopes) { dao.clearCompacted(s); if (me != null) dao.deleteOthersSeq(s, me) }
             // The user's own sessions stay; only their link to the vanished outings goes.
             if (outings.isNotEmpty()) dao.unlinkSessions(outings)
             dao.deleteEvents(g.hex); dao.deleteEquivocations(g.hex); dao.deleteBlobs(g.hex); dao.deleteKv(g.hex)
@@ -421,6 +464,7 @@ class RoomGroupStore(
             dao.deleteRemoteCoverageOfGroup(g.hex)
             dao.deleteSeed(g.hex); dao.deleteMembers(g.hex); dao.deleteOutings(g.hex); dao.deleteGroupRow(g.hex)
         }
+        rejectedCounts.clear()
         withContext(io) {
             keyStore.deleteGroup(g.hex)
             blobsDir?.let { File(it, g.hex).deleteRecursively() }
@@ -437,6 +481,7 @@ class RoomGroupStore(
             dao.wipeSeed(); dao.wipeRemoteCoverage()
             dao.unlinkAllSessions()
         }
+        rejectedCounts.clear()
         withContext(io) {
             keyStore.deleteAll()
             blobsDir?.deleteRecursively()
@@ -450,6 +495,7 @@ class RoomGroupStore(
         const val BLOB_COMPLETE = 1
         const val BLOB_EVICTED = 2
         val BLOB_ID = Regex("[0-9a-f]{1,64}")
+        val HEX_ID = Regex("[0-9a-f]+")
 
         fun blobsToJson(l: List<PhotoBlob>): String = JSONArray().apply {
             for (b in l) put(JSONObject().put("id", b.blobId).put("sha", Hex.encode(b.sha256)).put("size", b.size).apply { if (b.fullBlobId != null && b.fullSha256 != null) put("fid", b.fullBlobId).put("fsha", Hex.encode(b.fullSha256!!)).put("fsize", b.fullSize) })

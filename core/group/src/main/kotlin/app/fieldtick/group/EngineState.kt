@@ -61,6 +61,13 @@ data class GroupConfig(
     val compactAfterMs: Long = 24L * 60 * 60 * 1000,
     /** How often (engine time) the engine looks for ended outings to compact. */
     val compactEveryMs: Long = 60L * 60 * 1000,
+    /**
+     * Retention of compacted rows (round 2): once an outing ended at least [compactAfterMs] + this long ago (wall clock), the payload-less
+     * rows of its compacted `Fix` events are deleted; their seqs stay in the vector through a durable range note, so nothing is asked
+     * for again. A compacted row could never be sent to anyone (peers get a marker and the summary either way), so this loses only the
+     * per-event hash, i.e. the detection of an equivocation about a position fix older than that.
+     */
+    val dropCompactedAfterMs: Long = 30L * 24 * 60 * 60 * 1000,
 )
 
 /** User choices that gate what the feed publishes (the app maps its `group.*` settings onto this). */
@@ -136,6 +143,8 @@ internal class GroupRuntime(var group: Group) {
     }
     val lastEventMs = HashMap<OutingId, Long>()
     val peerFloor = HashMap<StreamId, Long>()
+    /** Own-stream reservation when the first peer report of each stream was checked this run (bounds [GroupEngine.bumpSeqFloor]). */
+    val seqBumpBase = HashMap<StreamId, Long>()
     val pendingGrants = ArrayList<GroupEvent.KeyGranted>()
     val grantedKeys = HashSet<String>()
     val updateWraps = HashMap<String, Set<MemberId>>()

@@ -131,14 +131,18 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         val b = kdf.bucket(e.now())
         for (rt in e.rts.values) {
             if (rt.left) continue
-            val gens = rt.keys[rt.id.hex]?.keys?.sortedDescending()?.take(2) ?: continue
+            // Every held generation, not only the two newest (round 2): a member away for two departures (two rekeys) advertises a
+            // hint of a generation that old and was never found again, so it never got the `KeyUpdate`s that would bring it back.
+            // A removed member's old hint gets no further: its hello is refused on the roster before anything is answered.
+            val gens = rt.keys[rt.id.hex]?.keys?.sortedDescending() ?: continue
             for (g in gens) { val k = rt.key(rt.id.hex, g) ?: continue; for (d in -1L..1L) hintIndex[kdf.hint(k, b + d)] = HintRef(rt.id, g) }
         }
     }
 
     private fun ownHint(rt: GroupRuntime): GroupHint? = rt.currentKey(rt.id.hex)?.let { kdf.hint(it, kdf.bucket(e.now())) }
 
-    private fun memberHintFor(rt: GroupRuntime, who: MemberId, bucket: Long): ByteArray? = rt.currentKey(rt.id.hex)?.let { kdf.memberHint(it, who, bucket) }
+    private fun memberHintFor(rt: GroupRuntime, who: MemberId, bucket: Long, gen: Int? = null): ByteArray? =
+        (if (gen == null) rt.currentKey(rt.id.hex) else rt.key(rt.id.hex, gen))?.let { kdf.memberHint(it, who, bucket) }
 
     /**
      * Members whose absence keeps discovery on (3.6). While this phone takes part in an outing only that outing's participants count:
@@ -239,6 +243,15 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
 
     private fun linkedTo(rt: GroupRuntime, id: MemberId) = conns.values.any { c -> c.sessions.values.any { it.rt === rt && it.peer == id && it.st != St.CLOSED } }
 
+    /** Members discovered while every slot was taken and unheard of for a while: candidates for the next freed slot (engine time seen). */
+    private class Waiting(val rt: GroupRuntime, val tr: GroupTransport, val ev: TransportEvent.PeerFound, val seenMs: Long)
+    private val waiting = HashMap<MemberId, Waiting>()
+    private val WAITING_MS = 30_000L
+    /** A slot freed by [rotateOut] for [id]: this phone dials it from [tick] and refuses other members' hellos into that slot until [untilMs]. */
+    private class Reserved(val id: MemberId, val w: Waiting, val untilMs: Long)
+    private var reserved: Reserved? = null
+    private val RESERVE_MS = 20_000L
+
     /** Members whose link this phone closed to make room: neither side relinks for [GroupConfig.rotateHoldMs] (engine time). */
     private val rotatedOut = HashMap<MemberId, Long>()
     private var lastRotateMs = -1_000_000_000L
@@ -279,19 +292,36 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         // join attempts dial the inviter by its join hint
         val b = kdf.bucket(t)
         for (j in joins) if (!j.finished && !j.dialed && ev.hint in j.hints(b)) { j.dialed = true; j.peerKey = pk; try { tr.connect(ev.peer) } catch (_: Exception) {}; return }
-        val gid = hintIndex[ev.hint]?.group ?: return
+        val ref = hintIndex[ev.hint] ?: return
+        val gid = ref.group
         val rt = e.rts[gid] ?: return
         if (!wantLinks(rt)) return
-        // my own advertisement shows up in discovery on some transports
-        for (d in -1L..1L) if (memberHintFor(rt, e.me, b + d)?.contentEquals(ev.memberHint) == true) return
-        val theirs = rt.roster.members.values.firstOrNull { m -> (-1L..1L).any { d -> memberHintFor(rt, m.id, b + d)?.contentEquals(ev.memberHint) == true } }
+        // The member hint is computed with the key of the advertised hint's generation (round 2): a member on an older key advertises
+        // both under that key, and with the current key nobody was recognised, so link rotation never made room for it.
+        // My own advertisement shows up in discovery on some transports.
+        for (d in -1L..1L) if (memberHintFor(rt, e.me, b + d, ref.gen)?.contentEquals(ev.memberHint) == true) return
+        val theirs = rt.roster.members.values.firstOrNull { m -> (-1L..1L).any { d -> memberHintFor(rt, m.id, b + d, ref.gen)?.contentEquals(ev.memberHint) == true } }
         if (theirs != null && (rotatedOut[theirs.id] ?: Long.MIN_VALUE) > m) return
         if (conns.size >= cfg.maxLinks) {
             // A member nobody has heard of for a while is in range but every slot is taken: free one (see [rotateOut]).
             if (theirs != null && theirs.state == MemberState.ACTIVE && !linkedTo(rt, theirs.id) &&
-                m - (rt.lastHeardMono[theirs.id] ?: Long.MIN_VALUE / 2) > cfg.unheardMs) rotateOut("room for an unlinked member")
+                m - (rt.lastHeardMono[theirs.id] ?: Long.MIN_VALUE / 2) > cfg.unheardMs) {
+                waiting[theirs.id] = Waiting(rt, tr, ev, m)
+                // Round 2: the freed slot goes to the waiting member unheard of the longest, and this phone dials it at once (whoever
+                // has the smaller id). It used to go to whichever phone dialled first, and the rotation was triggered by whichever was
+                // discovered first: in a star around one phone at the cap the same two members waited for an hour while the others
+                // took turns.
+                val target = waiting.entries.filter { (id, w) -> m - w.seenMs <= WAITING_MS && w.rt === rt && !linkedTo(rt, id) && rt.roster.isActive(id) }
+                    .minByOrNull { (id, _) -> rt.lastHeardMono[id] ?: Long.MIN_VALUE } ?: return
+                if (!rotateOut("room for an unlinked member")) return
+                waiting.remove(target.key)
+                // the freed slot is kept for the target for a moment (the transport closes the old link asynchronously): see [tick]
+                reserved = Reserved(target.key, target.value, m + RESERVE_MS)
+            }
             return
         }
+        // a slot freed for somebody else is not taken by this one
+        reserved?.let { r -> if (r.id != theirs?.id && m <= r.untilMs && conns.size >= cfg.maxLinks - 1) return }
         if (m < (redial[pk] ?: Long.MIN_VALUE)) return
         if (theirs != null && theirs.id.hex < e.me.hex) {
             // the member with the smaller id dials; if nothing arrives, dial anyway after a delay
@@ -305,7 +335,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     }
 
     private suspend fun onLinkUp(tr: GroupTransport, ev: TransportEvent.LinkUp) {
-        val c = Conn(tr, ev.link, ev.peer, ev.incoming, e.now())
+        val c = Conn(tr, ev.link, ev.peer, ev.incoming, e.mono())
         conns[keyOf(tr, ev.link)] = c
         e.power.linkUp(tr.id, e.now())
         c.sender = scope.launch {
@@ -382,12 +412,13 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         val m = e.mono()
         if (conns.values.any { c -> c.sessions.values.any { it.st == St.LIVE } } || lastAnyLiveMs == 0L) lastAnyLiveMs = m
         for (c in conns.values.toList()) {
-            if (c.join == null && c.joinInviter == null && c.sessions.isEmpty() && t - c.createdMs > cfg.handshakeTimeoutMs) { closeConn(c, "no common group"); continue }
+            // engine time (round 2): on the wall clock a phone clock set back kept a connection that never said hello (and its link slot) for hours
+            if (c.join == null && c.joinInviter == null && c.sessions.isEmpty() && m - c.createdMs > cfg.handshakeTimeoutMs) { closeConn(c, "no common group"); continue }
             for (s in c.sessions.values.toList()) s.tick(m)
             // a joiner waiting for the inviter's tap keeps its link (and so its confirmation code) for the whole approval window: the
             // invite's own expiry and JoinImpl.tick bound it; only a handshake that stalls before the request times out here
             val j = c.join
-            if (j != null && j.state.value !is JoinState.WaitingForApproval && t - c.createdMs > cfg.joinHandshakeTimeoutMs * 2) closeConn(c, "join timeout")
+            if (j != null && j.state.value !is JoinState.WaitingForApproval && m - c.createdMs > cfg.joinHandshakeTimeoutMs * 2) closeConn(c, "join timeout")
         }
         for (i in invites.toList()) i.tick(t)
         for (j in joins.toList()) j.tick(t)
@@ -395,6 +426,19 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         joins.removeAll { it.finished && it.closed }
         redial.entries.removeAll { it.value < m - cfg.redialMaxMs }
         rotatedOut.entries.removeAll { it.value < m }
+        waiting.entries.removeAll { m - it.value.seenMs > WAITING_MS }
+        reserved?.let { r ->
+            if (m > r.untilMs || linkedTo(r.w.rt, r.id) || r.w.rt.left) reserved = null
+            else if (conns.size < cfg.maxLinks && conns.values.none { it.tr === r.w.tr && it.peer.id == r.w.ev.peer.id }) {
+                val tpk = "${r.w.tr.id}:${r.w.ev.peer.id}"
+                if (m >= (redial[tpk] ?: Long.MIN_VALUE)) {
+                    dialing.remove(tpk); peerHints[tpk] = r.w.ev.hint; redial[tpk] = m + cfg.redialMinMs
+                    try { r.w.tr.connect(r.w.ev.peer) } catch (_: Exception) {}
+                }
+            }
+        }
+        blocked.entries.removeAll { it.value < m }
+        dialing.entries.removeAll { m - it.value > cfg.redialMaxMs }
         // an open invite (the joiner dials in) or a running join (it dials out) needs a free slot
         if (conns.size >= cfg.maxLinks && (invites.any { !it.done && !it.closed } || joins.any { !it.finished && it.conn == null })) rotateOut("room for a join")
         refreshTransports()
@@ -408,6 +452,9 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         val s = conns.values.flatMap { it.sessions.values }.firstOrNull { it.rt.id == group && it.peer == peer && it.st == St.LIVE } ?: return false
         s.sendEncrypted(type, body); return true
     }
+
+    /** For tests: streams held in the peers' version vectors of every session (bounded by the roster, not by what peers claim). */
+    fun peerHaveStreamCount(): Int = conns.values.sumOf { c -> c.sessions.values.sumOf { it.peerHave.streams.size } }
 
     /** For tests: stored envelopes some live peer lacks in this phone's view of it (empty once every link has converged). */
     suspend fun unsentLive(): List<String> {
@@ -721,10 +768,13 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             if (initiator) { if (nonceB != null) return; nonceB = n } else { if (nonceA != null) return; nonceA = n }
             peer = id
             // a member endorsed a moment ago may not have gossiped yet: the endorsement it carries proves it
-            if (rt.roster.members[id] == null && end != null) { e.ingest(end); e.afterChange(rt) }
+            // (only an endorsement: before authentication this slot must not feed arbitrary envelopes into the engine)
+            if (rt.roster.members[id] == null && end != null && EnvelopeCodec.parse(end)?.type == EventType.ENDORSE) { e.ingest(end); e.afterChange(rt) }
             val m = rt.roster.members[id]
             if (m == null || m.state != MemberState.ACTIVE) { markBlocked(); fail("unknown or inactive peer"); return }
             if ((rotatedOut[id] ?: Long.MIN_VALUE) > e.mono()) { fail("rotated out"); return }
+            // the slot this connection took was freed for a member waiting longer (see [rotateOut]); it will get its turn
+            reserved?.let { r -> if (r.id != id && e.mono() <= r.untilMs && conns.size >= cfg.maxLinks) { fail("slot reserved"); return } }
             // The responder answers (its member id, its endorsement) only to an active member: a removed member still holds the previous
             // control key (hellos of two generations are accepted) and must not be able to probe who of the group is in range.
             if (!initiator) sendHello()
@@ -828,6 +878,9 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                 peerGen[s.scope] = s.gen
                 if (s.scope == rt.id.hex) peer?.let { p -> rt.memberGen.merge(p, s.gen) { a, b -> maxOf(a, b) } }
                 for (st in s.streams) {
+                    // a stream of somebody not on the roster can never be sent or accepted here; keeping it would let a peer grow this
+                    // session's memory with every summary (round 2)
+                    if (st.member !in rt.roster.members) continue
                     val sid = StreamId(s.scope, st.member)
                     for (r in st.ranges.ranges) peerHave.addRange(sid, r.first, r.last)
                     if (st.member == e.me && !st.ranges.isEmpty) e.bumpSeqFloor(rt, sid, st.ranges.max)
@@ -969,7 +1022,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         private fun onAck(body: ByteArray) {
             val a = Bodies.readAck(body) ?: return
             val sent = inflight.remove(a.id)
-            for (en in a.entries) peerHave.addRange(en.stream, en.from, en.to)
+            for (en in a.entries) if (en.stream.member in rt.roster.members && (en.stream.scope == rt.id.hex || rt.outings.keys.any { it.hex == en.stream.scope })) peerHave.addRange(en.stream, en.from, en.to)
             if (sent != null) {
                 unpend(sent.items)
                 var any = false
@@ -990,7 +1043,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         private fun onCompacted(body: ByteArray) {
             val (stream, from, to) = Bodies.readCompacted(body) ?: return
             if (from < 1 || to < from) return
-            if (stream.scope == rt.id.hex || rt.outings.keys.none { it.hex == stream.scope }) return
+            if (stream.scope == rt.id.hex || rt.outings.keys.none { it.hex == stream.scope } || stream.member !in rt.roster.members) return
             // kept even before the covering summary arrives (the marker can overtake it); only the parts a summary of the stream's own
             // writer covers ever count (see [knownEmpty]); a peer sending ever more disjoint ranges is ignored beyond a bound
             val cur = rt.knownEmpty[stream] ?: RangeSet.EMPTY
@@ -1100,6 +1153,9 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             }
             if (step.request != null) { request = step.request; _state.value = InviteState.Request(step.request.name, step.request.colourArgb, step.request.confirmationCode) }
             if (step.finished) { conn = null; if (!done) _state.value = InviteState.Waiting }
+            // Round 2: a hello the inviter ignored (bad MAC, junk) started no handshake, so it must not hold the invite either: a stranger
+            // who copied the advertised join hint could otherwise keep the real joiner out with one junk frame per handshake timeout (2.3 a).
+            else if (!inviter.busy) conn = null
         }
 
         fun tick(t: Long) {
@@ -1135,6 +1191,10 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                     if (isRemoved(req.memberId)) { c.send(FrameType.JOIN_ERROR, tag, byteArrayOf(JoinInviter.ERR_REMOVED)); inviter.reset(); request = null; conn = null; _state.value = InviteState.Waiting; return@withLock }
                     // A member who left and comes back (e2e #6): the endorsement must come after the leave in hlc order on every phone
                     rt.controlEvents.filter { it is GroupEvent.MemberLeft && it.writer == req.memberId }.maxOfOrNull { it.hlcMs }?.let { e.raiseHlc(it) }
+                    // Round 2: somebody already on my roster asks to join, so it left (or lost its data) and I may not have its leave yet
+                    // (it handed the leave to someone else a moment ago). Its leave carries its own clock: lift mine by the skew every
+                    // phone tolerates (4.8), or a leaver whose clock runs a little ahead is folded as gone again once its leave arrives.
+                    if (rt.roster.members.containsKey(req.memberId)) e.raiseHlc(e.now() + cfg.hlcMaxSkewMs)
                     val ident = crypto.identity()
                     if (rt.roster.activeMembers().size >= Limits.MAX_GROUP_MEMBERS) { c.send(FrameType.JOIN_ERROR, tag, byteArrayOf(JoinInviter.ERR_FULL)); return@withLock }
                     val endorse = e.write(rt, rt.id.hex) { s, h -> GroupEvent.Endorsed(e.me, s, h, req.memberId, req.signPub, req.agreePub, req.name, req.colourArgb, Role.MEMBER) } ?: return@withLock

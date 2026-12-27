@@ -114,6 +114,9 @@ class FriendFindNotifierRealCoreTest {
         assertThat(shown.filter { it != "catchup" }).hasSize(MemberRateLimiter.MAX_PER_MEMBER)
         val catchUp = nm.activeNotifications.single { it.tag == "catchup" }.notification
         assertThat(catchUp.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString()).contains("3")
+        // The bundle's summary counts finds, not notifications: 2 own + 3 in the catch-up line (it said "3 new finds").
+        val summary = nm.activeNotifications.single { it.tag == "summary" }.notification
+        assertThat(summary.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString()).isEqualTo("5 new finds from friends")
         // A minute later Jana's next find has its own notification again.
         net.advance(MemberRateLimiter.WINDOW_MS)
         janaFinds(6)

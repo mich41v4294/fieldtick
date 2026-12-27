@@ -71,6 +71,8 @@ data class LiveExtras(
     val alarmNotificationsBlocked: Boolean = false,
     /** The user kept the unsteady background captured at this wall time ("Keep" on the prompt). */
     val dismissedUnsteadyBackgroundWallMs: Long? = null,
+    /** Finds stored for the running recording (database); overrides the engine's in-memory counter when known. */
+    val sessionFindsCount: Int? = null,
 )
 
 /**
@@ -146,7 +148,7 @@ object LiveMapping {
                 active = s.recording.active,
                 durationMs = s.recording.startedAtWallMs?.let { (x.nowWallMs - it).coerceAtLeast(0) } ?: 0,
                 distanceM = s.recording.distanceM,
-                findsCount = s.finds.count,
+                findsCount = x.sessionFindsCount ?: s.finds.count,
             ),
             rock = rock(s.rock, x, strings),
             audio = AudioUiState(

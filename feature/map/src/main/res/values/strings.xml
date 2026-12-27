@@ -62,7 +62,7 @@
     <string name="offline_area_size">Area ≈\u00A0%1$s × %2$s</string>
     <string name="offline_zoom_detail">Detail: zoom %1$d–%2$d</string>
     <string name="offline_zoom_range_cd">Zoom range from %1$d to %2$d</string>
-    <string name="offline_estimate">≈\u00A0%1$s tiles · ≈\u00A0%2$s</string>
+    <string name="offline_estimate">≈\u00A0%1$s files · ≈\u00A0%2$s</string>
     <string name="offline_name_hint">Name (optional)</string>
     <string name="offline_download">Download</string>
     <string name="offline_storage">Storage</string>
@@ -71,7 +71,7 @@
     <string name="offline_clear_cache">Clear browsing cache</string>
     <string name="offline_unknown_style">Unknown style</string>
     <string name="offline_zoom_short">zoom %1$d–%2$d</string>
-    <string name="offline_items">%1$s · %2$s items</string>
+    <string name="offline_items">%1$s · %2$s files</string>
     <string name="offline_last_problem">Last problem: %1$s (retrying automatically)</string>
     <string name="offline_limit_stopped">Stopped at the provider\'s per-download limit. Delete it and download a smaller area or fewer zoom levels.</string>
     <string name="offline_pause">Pause</string>

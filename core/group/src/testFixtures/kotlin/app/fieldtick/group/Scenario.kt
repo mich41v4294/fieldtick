@@ -45,8 +45,10 @@ object Scenario {
         for (n in others + starter) n.repo.setControlSyncWanted(true)
         val o = starter.exec { starter.repo.startOuting(group, "Walk") }
         for (n in others) {
-            val ok = net.until(180_000) { n.exec { n.store.outings(group) }.any { it.id == o.id } }
-            check(ok) { "${n.name} never learned about the outing" }
+            // up to 10 min: at the 4-link cap a group of 6 to 8 can split into two linked parts that only merge by link rotation, after
+            // a member has gone unheard for 3 min (group-r2-protocol)
+            val ok = net.until(600_000) { n.exec { n.store.outings(group) }.any { it.id == o.id } }
+            check(ok) { "${n.name} never learned about the outing; " + (others + starter).joinToString { x -> "${x.name}:${x.transport.mode}:${x.repo.syncStatus.value.links.map { it.state + "/" + it.peer?.hex?.take(4) }}:${x.engine.linkLog.takeLast(3)}" } }
             n.exec { n.repo.joinOuting(o.id, null) }
         }
         return o

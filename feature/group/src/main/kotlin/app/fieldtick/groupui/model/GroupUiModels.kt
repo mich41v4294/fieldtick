@@ -41,8 +41,11 @@ data class MemberUi(
 
 enum class TransportKind { NEARBY, LAN }
 
-/** Why a transport cannot be used right now. */
-enum class TransportProblem { NONE, NOT_AVAILABLE, NEEDS_PERMISSION, OFF_IN_SETTINGS }
+/**
+ * Why a transport cannot be used right now. [RADIO_OFF]: Bluetooth, Wi-Fi or location is switched off on the phone (Nearby);
+ * [NO_NETWORK]: not on a Wi-Fi network or hotspot (local network); [ISOLATED]: the Wi-Fi network seems to keep phones apart.
+ */
+enum class TransportProblem { NONE, NOT_AVAILABLE, NEEDS_PERMISSION, OFF_IN_SETTINGS, RADIO_OFF, NO_NETWORK, ISOLATED }
 
 @Immutable
 data class TransportStatusUi(val kind: TransportKind, val problem: TransportProblem = TransportProblem.NONE, val links: Int = 0)
@@ -116,6 +119,9 @@ enum class GroupAvailability { READY, NOT_IN_BUILD }
 // ---- Invite / join ------------------------------------------------------------------------------
 
 sealed interface InviteUiState {
+    /** Group mode is still starting (e.g. the screen came back after the app was closed): the invitation opens in a moment. */
+    data object Starting : InviteUiState
+
     /** The QR and typed code are showing; [joinersWaiting] is 0 until someone connects. */
     data class Waiting(
         val qrPayload: String, val typedCode: String, val expiresAtMs: Long, val nearbyAvailable: Boolean, val lanAvailable: Boolean,
@@ -143,8 +149,13 @@ sealed interface JoinUiState {
     data class Failed(val reason: JoinFailure) : JoinUiState
 }
 
-/** [REMOVED]: the group's organizer removed this phone (its install identity), so the group refuses it for good. */
-enum class JoinFailure { NOT_AN_INVITE, EXPIRED, NOT_FOUND, DECLINED, WRONG_CODE, CODE_VOIDED, GROUP_FULL, TRANSPORT_UNAVAILABLE, REMOVED, UNKNOWN }
+/**
+ * [REMOVED]: the group's organizer removed this phone (its install identity), so the group refuses it for good.
+ * [ALREADY_MEMBER]: the invitation is for a group this phone is already a member of.
+ * [PAST_GROUP]: the invitation is for a group this phone left (it is under Past groups); joining again needs that group's data
+ * deleted from this phone first.
+ */
+enum class JoinFailure { NOT_AN_INVITE, EXPIRED, NOT_FOUND, DECLINED, WRONG_CODE, CODE_VOIDED, GROUP_FULL, TRANSPORT_UNAVAILABLE, REMOVED, ALREADY_MEMBER, PAST_GROUP, UNKNOWN }
 
 // ---- Settings -----------------------------------------------------------------------------------
 

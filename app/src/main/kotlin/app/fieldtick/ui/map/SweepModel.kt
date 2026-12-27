@@ -38,16 +38,19 @@ internal object SweepModel {
         meId: MemberId,
         myColor: Int,
         doneColor: Int,
+        /** Lanes the walker reached the end of: done even when the coverage stayed below the threshold. */
+        passed: Set<Int> = emptySet(),
         colorOf: (MemberId) -> Int,
     ): SweepView {
+        val eff = SweepProgress.withPassed(fractions, passed)
         val owner = HashMap<Int, MemberId>()
         for ((m, lines) in assignment) for (i in lines) owner[i] = m
         val order = assignment[meId].orEmpty()
-        val next = SweepProgress.next(fractions, order)
+        val next = SweepProgress.next(eff, order)
         val states = ArrayList<SweepLineState>(plan.lines.size)
         val colors = IntArray(plan.lines.size)
         for (l in plan.lines) {
-            val done = fractions.getOrElse(l.index) { 0.0 } >= SweepProgress.DONE_FRACTION
+            val done = eff.getOrElse(l.index) { 0.0 } >= SweepProgress.DONE_FRACTION
             val o = owner[l.index]
             val st = when {
                 done -> SweepLineState.DONE
@@ -63,13 +66,13 @@ internal object SweepModel {
         }
         val total = plan.lines.sumOf { it.lengthM }
         val covered = plan.lines.sumOf { it.lengthM * fractions.getOrElse(it.index) { 0.0 }.coerceIn(0.0, 1.0) }
-        val left = order.sumOf { i -> plan.lines[i].lengthM * (1.0 - fractions.getOrElse(i) { 0.0 }.coerceIn(0.0, 1.0)) }
+        val left = order.sumOf { i -> if (i in passed) 0.0 else plan.lines[i].lengthM * (1.0 - fractions.getOrElse(i) { 0.0 }.coerceIn(0.0, 1.0)) }
         return SweepView(
             states = states,
             colors = colors,
             next = next,
             order = order,
-            doneMine = SweepProgress.doneCount(fractions, order),
+            doneMine = SweepProgress.doneCount(eff, order),
             overall = if (total > 0) covered / total else 0.0,
             lengthLeftMineM = left,
         )

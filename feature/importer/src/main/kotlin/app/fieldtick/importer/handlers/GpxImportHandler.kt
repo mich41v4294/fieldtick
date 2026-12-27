@@ -43,7 +43,7 @@ class GpxImportHandler(
      * Small immutable facts recovered during [preview], keyed by staged-file id. Bounded so a long
      * session cannot accumulate entries; import re-parses when a summary is absent (direct use).
      */
-    private class Summary(val name: String, val pointCount: Int, val skippedItems: String)
+    private class Summary(val name: String, val pointCount: Int, val areaPoints: Int, val skippedItems: String)
 
     private val summaries = object : LinkedHashMap<String, Summary>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Summary>?): Boolean =
@@ -69,7 +69,7 @@ class GpxImportHandler(
         val lineSegments = analysis.lineSegments
         val polygons = analysis.areaSegments + parsed.stats.areaCount
         requireGeometry(parsed.stats.pointCount)
-        val summary = buildSummary(file, parsed)
+        val summary = buildSummary(file, parsed, analysis.areaPoints)
         rememberSummary(file, summary)
         val duplicate = backend.findImportedMapLayerByHash(file.sha256)
         val warning = buildString {
@@ -90,6 +90,7 @@ class GpxImportHandler(
             // in UI state is what pushed constrained-heap devices into GC thrash and OOM.
             layer = parsed.layer.summaryCopy(),
             pointCount = parsed.stats.pointCount,
+            waypointCount = parsed.stats.waypointCount,
             segmentCount = parsed.stats.segmentCount,
             routeCount = parsed.stats.routeCount,
             trackCount = parsed.stats.trackCount,
@@ -100,6 +101,7 @@ class GpxImportHandler(
             errors = parsed.errors,
             errorCount = parsed.errorCount,
             warning = warning,
+            hasOsmAndExtensions = parsed.layer.usesOsmAnd() || declaresOsmAnd(file),
         )
     }
 
@@ -113,9 +115,9 @@ class GpxImportHandler(
         } else {
             // Prefer the summary captured by preview(): the file is then only streamed into app storage,
             // never parsed a second time.
-            val summary = cachedSummary(file) ?: parse(file).let { parsed ->
-                requireGeometry(parsed.stats.pointCount)
-                buildSummary(file, parsed)
+            val summary = cachedSummary(file) ?: analyze(file).let { analysis ->
+                requireGeometry(analysis.result.stats.pointCount)
+                buildSummary(file, analysis.result, analysis.areaPoints)
             }
             // The payload is copied file-to-file by the backend (no file-sized heap allocation, and no
             // Room BLOB: a row above ~2 MiB cannot be read back through an Android cursor).
@@ -134,7 +136,7 @@ class GpxImportHandler(
             ImportResult.Success(
                 kind = kind,
                 title = strings.get(R.string.imp_msg_gpx_imported_title),
-                message = strings.get(R.string.imp_msg_gpx_imported_message, summary.pointCount, summary.name) + summary.skippedItems,
+                message = strings.get(R.string.imp_msg_gpx_imported_message, if (options.importMapAreas) summary.pointCount else summary.pointCount - summary.areaPoints, summary.name) + summary.skippedItems,
                 openTarget = OpenTarget.Map,
             )
         }
@@ -148,12 +150,24 @@ class GpxImportHandler(
         ImportResult.Failure(kind, (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_gpx_failed))
     }
 
-    private fun buildSummary(file: StagedImportFile, parsed: GpxReader.Result): Summary {
+    private fun buildSummary(file: StagedImportFile, parsed: GpxReader.Result, areaPoints: Int): Summary {
         val layerName = parsed.layer.name.ifBlank { file.displayName.substringBeforeLast('.') }
         val skippedItems =
             if (parsed.errorCount == 0) "" else " " + strings.get(R.string.imp_msg_gpx_skipped, parsed.errorCount)
-        return Summary(layerName, parsed.stats.pointCount, skippedItems)
+        return Summary(layerName, parsed.stats.pointCount, areaPoints, skippedItems)
     }
+
+    /**
+     * Point-level extensions are scanned, not retained, in the light parse, so the layer alone misses them; a file that
+     * uses OsmAnd elements declares the namespace (`xmlns:osmand`) on the root element, within the first bytes.
+     */
+    private fun declaresOsmAnd(file: StagedImportFile): Boolean = runCatching {
+        file.file.inputStream().use { input ->
+            val head = ByteArray(8192)
+            val n = input.read(head).coerceAtLeast(0)
+            String(head, 0, n, Charsets.ISO_8859_1).contains("osmand", ignoreCase = true)
+        }
+    }.getOrDefault(false)
 
     private fun parse(file: StagedImportFile): GpxReader.Result = analyze(file).result
 
@@ -190,6 +204,16 @@ class GpxImportHandler(
         /** Summaries retained across preview→import; each is a few strings, so the bound is ample. */
         private const val MAX_CACHED_SUMMARIES = 8
     }
+}
+
+/** True when the file carries OsmAnd extension elements (the reader keys them `osmand:…`) at layer level or on any item. */
+private fun CustomMapLayer.usesOsmAnd(): Boolean {
+    fun Map<String, String>.osm() = keys.any { it.startsWith("osmand:") }
+    return extensions.osm() || metadata.extensions.osm() || style.extensions.osm() ||
+        pointGroups.values.any { it.extensions.osm() } ||
+        waypoints.any { it.extensions.osm() } ||
+        (routes + tracks).any { p -> p.extensions.osm() || p.segments.any { it.extensions.osm() } } ||
+        areas.any { it.extensions.osm() }
 }
 
 /** Drops point geometry while keeping the metadata the preview card renders. */

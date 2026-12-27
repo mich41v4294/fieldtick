@@ -63,11 +63,28 @@ class SimNetwork(val seed: Long) {
      * Two limits of the real transports, on by default (`-Dgroup.sim.lenient=1` switches both off): a phone holds at most 4 links on
      * Nearby (plane 0, `NearbyConfig.maxLinks`) and 12 on LAN (`LanConfig.maxLinks`), and refuses or never completes a link beyond that;
      * and a failed or dropped connection is not retried before a back-off of 2 s doubling to 60 s (reset by a link that lived 10 s),
-     * like `ReconnectBackoff`. Still more lenient than the radios: send never blocks or closes a slow peer, discovery is every 5 s
-     * whatever the duty mode, no half-open links (GROUP_MODE.md, threat model and accepted limitations).
+     * like `ReconnectBackoff`.
      */
     var linkCaps = System.getProperty("group.sim.lenient") == null
     var connectBackoff = System.getProperty("group.sim.lenient") == null
+
+    /**
+     * Round 2, also on by default and off with `-Dgroup.sim.lenient=1`:
+     * - [dutyCycles]: discovery follows the duty mode as the transports run it (`FULL` continuous, `DISCOVER_BURST` 8 s on / 7 s off,
+     *   `DISCOVER_DUTY` 8 s on / 22 s off, `ALONE` 8 s on / 52 s off, `LOW_POWER_ADVERTISE` none); it used to be every 5 s in any
+     *   discovering mode.
+     * - [halfOpen]: a link lost to the radio (a cut) or to a crashed peer is noticed by each side on its own, up to [halfOpenMaxMs] later
+     *   (a Bluetooth supervision timeout, a TCP connection nobody resets); until then that side's sends "succeed" and are lost.
+     * - [backPressure]: at most 64 frames wait per link and direction (`LanTransport`'s queue); a sender that cannot queue for 5 s
+     *   closes the link (`sendTimeoutMs`).
+     * - [setupLatency]: a Nearby connection takes 0.5 to 3 s to come up (request, accept, connected), LAN 50 to 300 ms; the
+     *   connection counts against the link cap from the request on.
+     */
+    var dutyCycles = System.getProperty("group.sim.lenient") == null
+    var halfOpen = System.getProperty("group.sim.lenient") == null
+    var halfOpenMaxMs = 30_000L
+    var backPressure = System.getProperty("group.sim.lenient") == null
+    var setupLatency = System.getProperty("group.sim.lenient") == null
     private fun capOf(t: SimTransport) = if (t.id == TransportId.LAN) 12 else 4
     private val notBefore = HashMap<Pair<String, String>, Long>()
     private val backoffMs = HashMap<Pair<String, String>, Long>()
@@ -143,7 +160,10 @@ class SimNetwork(val seed: Long) {
 
     // ---- transport plumbing ----
     internal val transports = HashMap<String, SimTransport>()
-    internal class SimLink(val id: LinkId, val a: String, val b: String, var up: Boolean = true, val createdAt: Long = 0)
+    internal class SimLink(val id: LinkId, val a: String, val b: String, var up: Boolean = true, val createdAt: Long = 0) {
+        /** Sides of a dead link not told yet (half-open): their sends are accepted and lost. */
+        val unaware = HashSet<String>()
+    }
     private val links = HashMap<String, SimLink>()
     private val busyUntil = HashMap<String, Long>()
 
@@ -158,8 +178,24 @@ class SimNetwork(val seed: Long) {
         // the real transports back off before redialling a dropped peer; a link that was healthy for 10 s starts the back-off afresh
         val healthy = sched.currentTime - l.createdAt >= 10_000
         for ((x, y) in listOf(l.a to l.b, l.b to l.a)) { if (healthy) backoffMs.remove(x to y); backOff(x, y) }
+        if (halfOpen && (reason == "cut" || reason == "crash")) {
+            for (side in listOf(l.a, l.b)) {
+                val d = (rnd.nextDouble() * halfOpenMaxMs).toLong()
+                l.unaware += side
+                netScope.launch { delay(d); l.unaware -= side; transports[side]?.emit(TransportEvent.LinkDown(l.id, reason)) }
+            }
+            return
+        }
         transports[l.a]?.emit(TransportEvent.LinkDown(l.id, reason)); transports[l.b]?.emit(TransportEvent.LinkDown(l.id, reason))
     }
+
+    /** Frames of [from] on [link] still waiting to be serialized (back-pressure). */
+    internal fun queued(from: SimTransport, link: LinkId): Int {
+        val q = pendingEnds["${link.value}:${from.name}"] ?: return 0
+        while (q.isNotEmpty() && q.first() <= sched.currentTime) q.removeFirst()
+        return q.size
+    }
+    private val pendingEnds = HashMap<String, ArrayDeque<Long>>()
 
     internal fun closeLink(id: LinkId) { links[id.value]?.let { killLink(it, "closed") } }
 
@@ -170,6 +206,7 @@ class SimNetwork(val seed: Long) {
     private fun scan() {
         for (x in transports.values.toList()) {
             if (!x.started || !x.discovering) continue
+            if (dutyCycles && !x.inDiscoveryWindow(sched.currentTime)) continue
             for (y in transports.values.toList()) {
                 if (x === y || !y.started) continue
                 val e = edge(x.name, y.name) ?: continue
@@ -194,19 +231,30 @@ class SimNetwork(val seed: Long) {
         if (linkCaps && (upLinks(from.name) >= capOf(from) || upLinks(peerName) >= capOf(to))) { backOff(from.name, peerName); return }
         val l = SimLink(LinkId("L${linkCounter++}"), from.name, peerName, createdAt = sched.currentTime)
         links[l.id.value] = l
+        val setup = if (!setupLatency) 0L else if (from.id == TransportId.LAN) 50L + rnd.nextInt(250) else 500L + rnd.nextInt(2_500)
         netScope.launch {
-            delay(e.profile.latencyMs.first)
+            delay(e.profile.latencyMs.first + setup)
             if (!l.up || !e.up) return@launch
             from.emit(TransportEvent.LinkUp(l.id, PeerRef(to.id, peerName), incoming = false, authDigits = null))
             to.emit(TransportEvent.LinkUp(l.id, PeerRef(from.id, from.name), incoming = true, authDigits = null))
         }
     }
 
+    /** A transport link to [node] from somebody who then never says anything (no hello): only the engine's own timers end it. */
+    fun injectLinkUp(node: SimNode, peerName: String): LinkId {
+        val l = SimLink(LinkId("X${linkCounter++}"), peerName, node.planeNames[0], createdAt = sched.currentTime)
+        links[l.id.value] = l
+        transports[node.planeNames[0]]?.emit(TransportEvent.LinkUp(l.id, PeerRef(TransportId.SIM, peerName), incoming = true, authDigits = null))
+        return l.id
+    }
+
+    fun isUp(link: LinkId): Boolean = links[link.value]?.up == true
+
     private fun upLinks(name: String) = links.values.count { it.up && (it.a == name || it.b == name) }
 
     internal fun send(from: SimTransport, link: LinkId, frame: ByteArray): Boolean {
         val l = links[link.value] ?: return false
-        if (!l.up) return false
+        if (!l.up) return from.name in l.unaware
         val e = edge(l.a, l.b) ?: return false
         if (!e.up) return false
         if (frame.size > e.profile.maxFrame) { errors += IllegalStateException("oversized frame ${frame.size}"); return false }
@@ -220,6 +268,7 @@ class SimNetwork(val seed: Long) {
             val serialize = frame.size * 1000L / maxOf(1, p.bytesPerSec)
             val start = maxOf(sched.currentTime, busyUntil[key] ?: 0L)
             busyUntil[key] = start + serialize
+            pendingEnds.getOrPut(key) { ArrayDeque() }.addLast(start + serialize)
             var d = (start - sched.currentTime) + serialize + p.latencyMs.first + (if (p.latencyMs.last > p.latencyMs.first) (rnd.nextDouble() * (p.latencyMs.last - p.latencyMs.first)).toLong() else 0L)
             if (rnd.nextDouble() * 100 < p.reorderPct) d += (rnd.nextDouble() * 1_000).toLong()
             netScope.launch { delay(d); if (l.up) transports[to]?.emit(TransportEvent.Frame(l.id, frame)) }
@@ -242,10 +291,30 @@ class SimTransport(private val net: SimNetwork, val name: String, override val i
 
     internal fun emit(ev: TransportEvent) { _events.tryEmit(ev) }
 
-    override suspend fun start(local: LocalAdvert, hints: Set<GroupHint>, mode: DutyMode) { this.local = local; accept = hints; this.mode = mode; started = mode != DutyMode.IDLE }
-    override suspend fun setDutyMode(mode: DutyMode) { this.mode = mode }
+    /** Adversarial tests: hands [ev] to the engine as if this transport produced it (a stranger's link and frames, no simulated peer). */
+    fun injectForTest(ev: TransportEvent) = emit(ev)
+
+    /** Virtual time the current duty mode began: the discovery windows of [inDiscoveryWindow] count from it. */
+    private var modeSince = 0L
+    private fun applyMode(m: DutyMode) { if (m != mode) { mode = m; modeSince = net.sched.currentTime } }
+    fun inDiscoveryWindow(now: Long): Boolean {
+        val period = when (mode) { DutyMode.DISCOVER_BURST -> 15_000L; DutyMode.DISCOVER_DUTY -> 30_000L; DutyMode.ALONE -> 60_000L; else -> return true }
+        return (now - modeSince) % period < 8_000L
+    }
+
+    override suspend fun start(local: LocalAdvert, hints: Set<GroupHint>, mode: DutyMode) { this.local = local; accept = hints; applyMode(mode); started = mode != DutyMode.IDLE }
+    override suspend fun setDutyMode(mode: DutyMode) { applyMode(mode) }
     override suspend fun connect(peer: PeerRef) { net.connect(this, peer.id) }
-    override suspend fun send(link: LinkId, frame: ByteArray): Boolean = net.send(this, link, frame)
+    override suspend fun send(link: LinkId, frame: ByteArray): Boolean {
+        if (net.backPressure) {
+            var waited = 0L
+            while (net.queued(this, link) >= 64) {
+                if (waited >= 5_000L) { net.closeLink(link); return false } // a peer that does not drain for 5 s is dropped
+                delay(50); waited += 50
+            }
+        }
+        return net.send(this, link, frame)
+    }
     override suspend fun close(link: LinkId) { net.closeLink(link) }
     override suspend fun stop() { started = false; mode = DutyMode.IDLE; net.killNodeLinks(name, "stopped") } // real transports drop their links when stopped
 }

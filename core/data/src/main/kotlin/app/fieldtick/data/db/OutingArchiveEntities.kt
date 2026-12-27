@@ -28,18 +28,30 @@ data class OutingArchiveRow(
     val json: String,
 )
 
+/** An archive row without its JSON ([OutingArchiveDao.heads]). */
+data class OutingArchiveHead(val outingKey: String, val jsonLength: Int)
+
 @Dao
 interface OutingArchiveDao {
     @Upsert suspend fun upsert(row: OutingArchiveRow)
 
-    @Query("SELECT * FROM outing_archives ORDER BY startMs DESC")
-    fun observeAll(): Flow<List<OutingArchiveRow>>
+    /**
+     * The archives without their JSON, newest first. The JSON is read in pieces ([jsonPart]): an outing whose members shared
+     * thousands of finds can be several MiB, more than one cursor window (2 MiB) holds, and a single such row would otherwise make
+     * every read of the table fail.
+     */
+    @Query("SELECT outingKey, length(json) AS jsonLength FROM outing_archives ORDER BY startMs DESC")
+    fun observeHeads(): Flow<List<OutingArchiveHead>>
 
-    @Query("SELECT * FROM outing_archives ORDER BY startMs DESC")
-    suspend fun all(): List<OutingArchiveRow>
+    @Query("SELECT outingKey, length(json) AS jsonLength FROM outing_archives ORDER BY startMs DESC")
+    suspend fun heads(): List<OutingArchiveHead>
 
-    @Query("SELECT * FROM outing_archives WHERE outingKey = :key")
-    suspend fun get(key: String): OutingArchiveRow?
+    @Query("SELECT outingKey, length(json) AS jsonLength FROM outing_archives WHERE outingKey = :key")
+    suspend fun head(key: String): OutingArchiveHead?
+
+    /** [length] characters of the JSON from character [start] (1-based, as SQLite's `substr`). */
+    @Query("SELECT substr(json, :start, :length) FROM outing_archives WHERE outingKey = :key")
+    suspend fun jsonPart(key: String, start: Int, length: Int): String?
 
     @Query("SELECT outingKey FROM outing_archives")
     suspend fun keys(): List<String>

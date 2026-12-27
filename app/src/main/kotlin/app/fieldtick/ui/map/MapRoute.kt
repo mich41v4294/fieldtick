@@ -1027,7 +1027,8 @@ internal fun MapContent(
             val shortScreen = maxHeight < 420.dp
             val inOuting = groupStrip != null
             val groupShownNow by GroupMapVisibility.shown(locateContext).collectAsStateWithLifecycle()
-            val hasImported = state.customLayers.isNotEmpty() || state.indexedCustomLayers.isNotEmpty()
+            // Layers still being indexed count too: the imported layer must not vanish from the badge while it reloads.
+            val hasImported = state.customLayers.isNotEmpty() || state.indexedCustomLayers.isNotEmpty() || state.indexingCustomLayers.isNotEmpty()
             val snapshot = LayerSnapshot(
                 on = buildSet {
                     if (layers.finds) add(ProspectingLayer.FINDS)
@@ -1517,7 +1518,7 @@ private fun MapFloatingControls(
 
 /** "0.24 µSv/h ●REC" bubble in the level colour while surveying. */
 @Composable
-private fun LiveValuePill(state: MapUiState) {
+internal fun LiveValuePill(state: MapUiState) {
     val v = state.liveDoseRateMicroSvH ?: return
     val unit = state.settings.display.doseRateUnit
     val color = LevelColors.of(state.liveLevel)
@@ -1538,9 +1539,10 @@ private fun LiveValuePill(state: MapUiState) {
             )
             if (state.recording) {
                 Spacer(Modifier.size(10.dp))
+                // Decorative: the chip's own description already ends with "recording" (merged descendants read it twice otherwise).
                 Icon(
                     Icons.Rounded.FiberManualRecord,
-                    contentDescription = stringResource(R.string.ft_map_recording),
+                    contentDescription = null,
                     tint = LevelColors.danger,
                     modifier = Modifier.size(14.dp),
                 )

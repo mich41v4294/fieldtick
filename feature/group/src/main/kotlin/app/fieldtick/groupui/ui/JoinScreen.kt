@@ -128,7 +128,7 @@ fun JoinScreen(
                         )
                     }
                     // A removed phone cannot get in by trying again (removal is final for this install): only a way out.
-                    if (join.reason == JoinFailure.REMOVED) FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
+                    if (join.reason == JoinFailure.REMOVED || join.reason == JoinFailure.ALREADY_MEMBER || join.reason == JoinFailure.PAST_GROUP) FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
                     else FilledTonalButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
                 }
             }
@@ -144,6 +144,8 @@ internal fun joinFailureText(r: JoinFailure): Int = when (r) {
     JoinFailure.WRONG_CODE -> R.string.ft_grp_join_err_wrong_code
     JoinFailure.CODE_VOIDED -> R.string.ft_grp_join_err_voided
     JoinFailure.REMOVED -> R.string.ft_grp_join_err_removed
+    JoinFailure.ALREADY_MEMBER -> R.string.ft_grp_join_err_already_member
+    JoinFailure.PAST_GROUP -> R.string.ft_grp_join_err_past_group
     JoinFailure.GROUP_FULL -> R.string.ft_grp_join_err_full
     JoinFailure.TRANSPORT_UNAVAILABLE -> R.string.ft_grp_join_err_transport
     JoinFailure.UNKNOWN -> R.string.ft_grp_join_err_unknown

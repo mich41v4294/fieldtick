@@ -41,6 +41,32 @@ class CoverageRepositoryTest {
                 doseRateMicroSvH = 0.1, lat = p.lat, lon = p.lon, accuracyM = acc)
         }
 
+    @Test fun aWalkAtAFastPaceStillMarksEveryCellOfTheLineItWalked() = runBlocking<Unit> {
+        // 3.3 m/s shrinks the footprint below half a cell; the cells of the walked line itself must still all be covered.
+        val a = session()
+        db.sampleDao().insertAll(walk(a, 0, 20, 3.3))
+        repo.catchUp()
+        val cells = repo.cells(world, setOf(a)).cells.toSet()
+        var x = 0.0
+        while (x <= 3.3 * 19) {
+            assertThat(cells).contains(CoverageGrid.cellOf(proj.toGeo(LocalProjection.Pt(x, 0.0))))
+            x += 0.5
+        }
+    }
+
+    @Test fun sweepHighlightsCountFindsAndThePeakDoseRateSinceTheStart() = runBlocking<Unit> {
+        val a = session()
+        db.sampleDao().insertAll(
+            walk(a, 0, 10, 1.4).mapIndexed { i, p -> p.copy(doseRateMicroSvH = if (i == 4) 2.5 else 0.1) },
+        )
+        assertThat(repo.sweepHighlights(0L).peakMicroSvH).isWithin(1e-9).of(2.5)
+        assertThat(repo.sweepHighlights(Long.MAX_VALUE).peakMicroSvH).isNull()
+        assertThat(repo.sweepHighlights(0L).finds).isEqualTo(0)
+        db.findDao().insert(app.fieldtick.data.db.Find(sessionId = a, wallMs = 1_005_000L, lat = 50.0, lon = 14.0, name = "kámen"))
+        assertThat(repo.sweepHighlights(1_000_000L).finds).isEqualTo(1)
+        assertThat(repo.sweepHighlights(2_000_000L).finds).isEqualTo(0)
+    }
+
     @Test fun markingIsDerivedFromSamplesAndPersistedPerSession() = runBlocking<Unit> {
         val a = session()
         val b = session(5_000_000L)

@@ -81,7 +81,20 @@ call (biased centroid). Tests: `calibration/PeakFitTest` (pull distribution of c
   - The Ra-226 source is uranium ore / radium, not uranium glass: refined uranium has no Ra-226 ingrowth for
     millennia (Th-230, T½ 75 000 a), so Pb-214/Bi-214 lines are absent there (its spectrum shows Th-234 63/93 keV,
     U-235 185.7 keV and Pa-234m 1001 keV).
-- `CalibrationFitter.fit(points, FitDegree, channels)`: weighted least squares with effective-variance weights: channel σ
+- **What the peaks may change (kept terms).** A detector's curvature (a2, a3) belongs to its scintillator and
+  electronics; a temperature or voltage drift changes gain and offset. Two peaks determine a line only, so refitting the
+  curve with them invents one (a two-peak linear fit of a detector with a quadratic axis gave about −44 keV at
+  channel 0). Therefore `CalibrationSession.fit` uses the calibration in effect as the base: **one peak** fits only the
+  gain `g` in `E = a0 + g·(a1·ch + a2·ch² + a3·ch³)` (`CalibrationFitter.fitGainOnly`, `FitKept.GAIN_ONLY`, offset kept,
+  curve scaled, warnings `FEW_POINTS` + `NARROW_RANGE`; the uncertainty of all coefficients is fully correlated through
+  `g`; a3 of a cubic is not carried in the covariance); **two or more peaks, linear** fit a0 and a1 on
+  `E − (a2·ch² + a3·ch³)` with the base's a2/a3 kept (`FitKept.CURVATURE`); **quadratic** (all of a0, a1, a2 free) is
+  offered only with at least three peaks whose highest energy is at least four times the lowest
+  (`CalibrationSession.quadraticPossible`), and suggested with at least four (one redundant). A cubic base keeps a3 in
+  the linear and gain-only fits; only a quadratic fit replaces it. The wizard says which terms were kept
+  (`ec_fit_kept_gain`, `ec_fit_kept_curve`). `LARGE_RESIDUAL` also fires when a point of 150 keV or more is more than
+  3 % off, whatever its stated uncertainty (a badly placed marker has a wide position error that would excuse itself).
+- `CalibrationFitter.fit(points, FitDegree, channels, base)`: weighted least squares with effective-variance weights: channel σ
   × local slope, plus a systematic `0.5 keV + 0.03 % · E`, plus scintillator non-proportionality
   `0.04 · E · exp(−(E/150 keV)²)` (CsI(Tl)/NaI(Tl) light yield per keV departs by several % from that at 662 keV
   below ~200 keV, which no polynomial in the channel follows; Dorenbos, de Haas, van Eijk, IEEE TNS 42 (1995) 2190),
@@ -223,8 +236,8 @@ low; now they appear at their true energies.
   inside the range. A cubic can dip in the middle while increasing at both ends, and the old end-points-only check
   missed that.
 - `Spectrum.of` keeps a3 (it was dropped). Plot, isotope hint, Room (`spectra.a3`, v18), exports and backups carry it.
-- The wizard still fits at most a quadratic. An in-app calibration replaces *all* terms, so a cubic detector's a3
-  becomes 0 deliberately in FieldTick, in `SurveyEngine.readDeviceSpectrum`. The wizard says so (`ec_cubic_note`) and
+- The wizard still fits at most a quadratic. A *quadratic* in-app calibration replaces *all* terms, so a cubic detector's a3
+  becomes 0 deliberately (linear and gain-only fits keep it, see "kept terms") in FieldTick, in `SurveyEngine.readDeviceSpectrum`. The wizard says so (`ec_cubic_note`) and
   shows the old a3 next to the new 0. Adding a quadratic fitted on the old axis to the old a3 would be neither
   calibration.
 - Writing to a detector with a cubic calibration is refused (`WriteRefusal.CUBIC_DEVICE`; the write section shows "not

@@ -55,7 +55,11 @@ class LiveViewModelTest {
     private val discardedFinds = mutableListOf<Long?>()
     private var notificationsBlocked = false
 
+    /** Finds stored per session (the database), as the Live recording counter must show them. */
+    private val storedFinds = MutableStateFlow(1)
+
     private val records = object : LiveRecords {
+        override fun observeSessionFindCount(sessionId: Long) = if (sessionId == 7L) storedFinds else null
         override suspend fun rockRank(rockId: Long) = 2 to 14
         override suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long) {
             discarded += rockId
@@ -141,6 +145,21 @@ class LiveViewModelTest {
     }
 
     @Test
+    fun `the find counter follows the stored finds and survives a restarted engine`() = runTest(dispatcher) {
+        val vm = vm()
+        observe(vm) {
+            storedFinds.value = 4
+            assertThat(current(vm).recording.findsCount).isEqualTo(4)
+            // The process was killed: the engine restarted with a zero counter, the database still holds the finds.
+            survey.update { it.copy(finds = app.fieldtick.engine.FindsInfo(count = 0)) }
+            assertThat(current(vm).recording.findsCount).isEqualTo(4)
+            // A find undone elsewhere (Records) is reflected too.
+            storedFinds.value = 3
+            assertThat(current(vm).recording.findsCount).isEqualTo(3)
+        }
+    }
+
+    @Test
     fun `maps a running simulator survey`() = runTest(dispatcher) {
         val vm = vm()
         observe(vm) {
@@ -155,7 +174,8 @@ class LiveViewModelTest {
             assertThat(s.background.phase).isEqualTo(BackgroundPhase.SET)
             assertThat(s.recording.active).isTrue()
             assertThat(s.recording.durationMs).isEqualTo(47 * 60_000L)
-            assertThat(s.recording.findsCount).isEqualTo(3)
+            // The recording's counter comes from the stored finds, not from the engine's in-memory count (3).
+            assertThat(s.recording.findsCount).isEqualTo(1)
             assertThat(s.watch).isEqualTo(WatchLinkUi.CONNECTED)
             assertThat(s.chart.history).hasSize(600)
             assertThat(s.chart.doseRateThresholds.map { it.value }).containsExactly(1.0, 10.0, 100.0).inOrder()

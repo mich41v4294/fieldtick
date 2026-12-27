@@ -580,5 +580,6 @@ private object CalibrationFitUiBlock {
 private fun suspect(f: CalibrationFit): Boolean = f.warnings.any {
     it == app.fieldtick.signal.calibration.FitWarning.NOT_MONOTONIC ||
         it == app.fieldtick.signal.calibration.FitWarning.LARGE_RESIDUAL ||
-        it == app.fieldtick.signal.calibration.FitWarning.HIGH_CHI2
+        it == app.fieldtick.signal.calibration.FitWarning.HIGH_CHI2 ||
+        it == app.fieldtick.signal.calibration.FitWarning.IMPLAUSIBLE_OFFSET
 }

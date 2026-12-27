@@ -159,6 +159,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
                 Text(stringResource(R.string.ft_cov_steep_auto, comp.meanSlopeDeg.roundToInt()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             if (preview?.tooBigForGroup == true) Warning(stringResource(R.string.ft_cov_reason_too_big))
+            if (coarseForContours(p.terrain.info, preview?.plan?.mode, p.areaM2)) Warning(stringResource(R.string.ft_cov_elevation_too_coarse))
             p.terrain.info?.let { info ->
                 val sourceName = when (info.kind) {
                     app.fieldtick.model.terrain.TerrainKind.NATIONAL -> info.label

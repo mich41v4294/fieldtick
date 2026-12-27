@@ -208,9 +208,9 @@ object LayerIndexBuilder {
                 segStart = segStart.copyOf(c); segCount = segCount.copyOf(c)
                 segColor = segColor.copyOf(c); segKind = segKind.copyOf(c); segClosure = segClosure.copyOf(c)
             }
-            segClosure[segs] = if (curKind == 0) GpxAreas.closure(
+            segClosure[segs] = GpxAreas.closure(
                 count, slat[curStart] / Geo.E7, slon[curStart] / Geo.E7, slat[sn - 1] / Geo.E7, slon[sn - 1] / Geo.E7,
-            ) else GpxAreas.NOT_CLOSED
+            )
             segStart[segs] = curStart
             segCount[segs] = count
             segColor[segs] = curColor
@@ -291,7 +291,7 @@ object LayerIndexBuilder {
         val order = ArrayList<Int>(c.segs)
         var areaCount = 0
         for (s in 0 until c.segs) {
-            val area = c.segKind[s] == 0 && GpxAreas.isArea(c.segClosure[s], hasMarkers)
+            val area = (c.segKind[s] == 0 || c.segKind[s] == 1) && GpxAreas.isArea(c.segClosure[s], hasMarkers)
             if (area) { if (!c.importAreasFlag) continue; c.segKind[s] = 2; areaCount++ }
             order += s
         }

@@ -56,7 +56,7 @@
     <string name="offline_area_size">Oblast ≈\u00A0%1$s × %2$s</string>
     <string name="offline_zoom_detail">Podrobnost: přiblížení %1$d–%2$d</string>
     <string name="offline_zoom_range_cd">Rozsah přiblížení od %1$d do %2$d</string>
-    <string name="offline_estimate">≈\u00A0%1$s dlaždic · ≈\u00A0%2$s</string>
+    <string name="offline_estimate">≈\u00A0%1$s souborů · ≈\u00A0%2$s</string>
     <string name="offline_name_hint">Název (nepovinný)</string>
     <string name="offline_download">Stáhnout</string>
     <string name="offline_storage">Úložiště</string>
@@ -65,7 +65,7 @@
     <string name="offline_clear_cache">Vymazat mezipaměť prohlížení</string>
     <string name="offline_unknown_style">Neznámý styl</string>
     <string name="offline_zoom_short">přiblížení %1$d–%2$d</string>
-    <string name="offline_items">%1$s · položky: %2$s</string>
+    <string name="offline_items">%1$s · soubory: %2$s</string>
     <string name="offline_last_problem">Poslední problém: %1$s (zkouší se znovu automaticky)</string>
     <string name="offline_limit_stopped">Zastaveno na limitu poskytovatele pro jedno stažení. Smažte oblast a stáhněte menší nebo s méně úrovněmi přiblížení.</string>
     <string name="offline_pause">Pozastavit</string>

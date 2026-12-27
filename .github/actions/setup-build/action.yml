@@ -34,3 +34,16 @@ runs:
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
         cache-read-only: ${{ inputs.gradle-cache-read-only }}
+
+    # The hosted runner has 4 vCPUs and 16 GB. The project's org.gradle.jvmargs (4 GB daemon) plus a Kotlin daemon of the same
+    # size plus one test JVM per worker exhausts it on the full build: the runner then dies with "The runner has received a
+    # shutdown signal". User-level properties win over the project's gradle.properties, so cap them for CI only.
+    - name: Limit Gradle parallelism and memory on the runner
+      shell: bash
+      run: |
+        mkdir -p "$GRADLE_USER_HOME"
+        {
+          echo "org.gradle.workers.max=3"
+          echo "kotlin.daemon.jvmargs=-Xmx2560m"
+          echo "systemProp.org.gradle.internal.http.socketTimeout=60000"
+        } >> "$GRADLE_USER_HOME/gradle.properties"

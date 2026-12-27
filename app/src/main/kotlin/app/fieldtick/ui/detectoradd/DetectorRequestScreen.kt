@@ -62,6 +62,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import app.fieldtick.R
 import app.fieldtick.designsystem.LocalGloveMode
 
@@ -129,6 +134,8 @@ internal fun RequestStep.titleRes(): Int = when (this) {
 /** The six-step "Request support for a detector" flow: header with progress, one task per step, a big primary button. */
 @Composable
 fun DetectorRequestScreen(state: DetectorRequestState, actions: DetectorRequestActions, modifier: Modifier = Modifier) {
+    // The consent card sits below the fold on small screens: the hint beside Continue scrolls it into view.
+    val consentRequester = remember { BringIntoViewRequester() }
     Column(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -143,7 +150,7 @@ fun DetectorRequestScreen(state: DetectorRequestState, actions: DetectorRequestA
                 Text(stringResource(R.string.dreq_resumed), color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("dreq_resumed"))
             }
             when (state.step) {
-                RequestStep.START -> StartStep(state, actions)
+                RequestStep.START -> StartStep(state, actions, consentRequester)
                 RequestStep.DISCOVER -> DiscoverStep(state, actions)
                 RequestStep.CAPTURE -> CaptureStep(state, actions)
                 RequestStep.REVIEW -> ReviewStep(state, actions)
@@ -151,7 +158,7 @@ fun DetectorRequestScreen(state: DetectorRequestState, actions: DetectorRequestA
                 RequestStep.NEXT -> NextStep(state, actions)
             }
         }
-        BottomBar(state, actions)
+        BottomBar(state, actions, consentRequester)
     }
 }
 
@@ -171,14 +178,28 @@ private fun StepHeader(step: RequestStep) {
 }
 
 @Composable
-private fun BottomBar(state: DetectorRequestState, actions: DetectorRequestActions) {
+private fun BottomBar(state: DetectorRequestState, actions: DetectorRequestActions, consentRequester: BringIntoViewRequester) {
+    val scope = rememberCoroutineScope()
     val glove = LocalGloveMode.current
     val minH = if (glove) 64.dp else 56.dp
     val enabled = DetectorRequestLogic.canContinue(state)
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (state.step) {
-                RequestStep.START -> BigButton(R.string.dreq_continue, enabled, minH, "dreq_continue") { actions.onContinue() }
+                RequestStep.START -> {
+                    // Say why Continue is off instead of leaving a dead button.
+                    if (!enabled && !DetectorRequestLogic.blockedByPrecheck(state)) {
+                        if (state.transport == null) {
+                            Text(stringResource(R.string.dreq_hint_transport), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("dreq_hint_transport"))
+                        } else if (!state.consent) {
+                            TextButton(
+                                onClick = { scope.launch { consentRequester.bringIntoView() } },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dreq_hint_consent"),
+                            ) { Text(stringResource(R.string.dreq_hint_consent)) }
+                        }
+                    }
+                    BigButton(R.string.dreq_continue, enabled, minH, "dreq_continue") { actions.onContinue() }
+                }
                 RequestStep.DISCOVER -> BigButton(R.string.dreq_start_capture, enabled, minH, "dreq_start_capture") { actions.onContinue() }
                 RequestStep.CAPTURE -> when (state.capturePhase) {
                     CapturePhase.RUNNING -> BigButton(R.string.dreq_skip_listening, true, minH, "dreq_skip", tonal = true) { actions.onSkipListening() }
@@ -218,7 +239,7 @@ private fun BigButton(label: Int, enabled: Boolean, minH: androidx.compose.ui.un
 // ---- step 1 ----------------------------------------------------------------------------------------------
 
 @Composable
-private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActions) {
+private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActions, consentRequester: BringIntoViewRequester) {
     Text(stringResource(R.string.dreq_intro), style = MaterialTheme.typography.bodyLarge)
     if (state.saved.isNotEmpty()) SavedList(state.saved, actions)
 
@@ -245,7 +266,7 @@ private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActio
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.fillMaxWidth().testTag("dreq_consent_card"),
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(consentRequester).testTag("dreq_consent_card"),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.dreq_consent_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -353,17 +374,15 @@ private fun SavedList(saved: List<SavedRequest>, actions: DetectorRequestActions
 @Composable
 private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestActions) {
     Text(stringResource(R.string.dreq_discover_intro), style = MaterialTheme.typography.bodyLarge)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.discovering) {
+    if (state.discovering) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LoadingIndicator(Modifier.size(32.dp))
             Text(stringResource(R.string.dreq_scanning), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        } else {
-            Text(
-                if (state.candidates.isEmpty()) stringResource(R.string.dreq_nothing_found) else "",
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
-            )
         }
-        TextButton(onClick = actions::onRescan, enabled = !state.discovering, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_rescan")) {
+    } else if (state.candidates.isEmpty()) {
+        NothingFoundCard(actions)
+    } else {
+        TextButton(onClick = actions::onRescan, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_rescan")) {
             Text(stringResource(R.string.dreq_rescan))
         }
     }
@@ -395,7 +414,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
             }
         }
     }
-    Text(stringResource(R.string.dreq_not_listed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (state.discovering || state.candidates.isNotEmpty()) Text(stringResource(R.string.dreq_not_listed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     state.knownPicked?.let { c ->
         AlertDialog(
@@ -409,6 +428,33 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
                     TextButton(onClick = actions::onDismissKnown) { Text(stringResource(R.string.dreq_cancel)) }
                 }
             },
+        )
+    }
+}
+
+/** Empty result of a scan (it found nothing, or timed out): what to check and two pill actions. */
+@Composable
+private fun NothingFoundCard(actions: DetectorRequestActions) {
+    var help by remember { mutableStateOf(false) }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth().testTag("dreq_nothing_found"),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.dreq_none_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            listOf(R.string.dreq_none_tip_1, R.string.dreq_none_tip_2, R.string.dreq_none_tip_3).forEach { Bullet(stringResource(it)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                FilledTonalButton(onClick = actions::onRescan, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_rescan")) { Text(stringResource(R.string.dreq_scan_again)) }
+                OutlinedButton(onClick = { help = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_help")) { Text(stringResource(R.string.dreq_help)) }
+            }
+        }
+    }
+    if (help) {
+        AlertDialog(
+            onDismissRequest = { help = false },
+            title = { Text(stringResource(R.string.dreq_help_title)) },
+            text = { Text(stringResource(R.string.dreq_help_body)) },
+            confirmButton = { TextButton(onClick = { help = false }) { Text(stringResource(R.string.dreq_help_close)) } },
         )
     }
 }

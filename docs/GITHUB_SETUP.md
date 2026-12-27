@@ -62,7 +62,8 @@ Check names are the job names shown in the pull request checks:
 | Check | Workflow | Required |
 |---|---|---|
 | `Build, unit and Robolectric tests, lint` | `ci.yml` | yes |
-| `Analyze (java-kotlin)` | `codeql.yml` | yes (after its first successful run, so GitHub knows the name) |
+| `Unit tests (core)`, `Unit tests (feature)`, `Unit tests (apps)` | `ci.yml` | yes (sharded unit and Robolectric tests) |
+| `Analyze (java-kotlin)` | `codeql.yml` | yes (after its first successful run, so GitHub knows the name; the CodeQL jobs only run once the repository is public) |
 | `Analyze (actions)` | `codeql.yml` | yes (same) |
 | `Dependency review` | `dependency-review.yml` | yes |
 | `Compare screenshots with the main baseline` | `ci.yml` | **no**, informational by design |
@@ -72,6 +73,7 @@ gh api -X PUT repos/OWNER/REPO/branches/main/protection --input - <<'JSON'
 {
   "required_status_checks": {"strict": false, "contexts": [
     "Build, unit and Robolectric tests, lint",
+    "Unit tests (core)", "Unit tests (feature)", "Unit tests (apps)",
     "Analyze (java-kotlin)", "Analyze (actions)", "Dependency review"]},
   "enforce_admins": false,
   "required_pull_request_reviews": {"required_approving_review_count": 0, "dismiss_stale_reviews": true},

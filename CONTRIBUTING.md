@@ -139,6 +139,10 @@ version). Useful scopes mirror the modules: `live`, `map`, `records`, `settings`
 Do not edit `version.txt` or `CHANGELOG.md`; the release pull request created by release-please does. How a release is cut
 is described in [Releasing FieldTick](docs/RELEASING.md).
 
+Commits made before the conventional-commit rule (the early history) are not valid Conventional Commits; release-please skips them
+through `bootstrap-sha` in `release-please-config.json` and never reads them. Every commit after that point must follow the format
+above, otherwise release-please logs "commit could not be parsed" and leaves the commit out of the changelog.
+
 Dependency updates arrive as Renovate pull requests (weekly). A new or changed library licence that licensee does not allow, or a
 changed library set, fails CI on purpose; see "Adding a dependency" above and [Releasing FieldTick](docs/RELEASING.md#dependency-updates).
 

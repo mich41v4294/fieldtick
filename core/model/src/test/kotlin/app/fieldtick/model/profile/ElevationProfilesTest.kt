@@ -110,6 +110,13 @@ class ElevationProfilesTest {
         assertThat(ElevationProfiles.build(emptyList())).isNull()
     }
 
+    @Test fun `a constant barometer reading without GPS altitude gives no profile instead of zeros`() {
+        // A stuck or simulated pressure sensor: relative altitude is exactly 0 everywhere.
+        assertThat(ElevationProfiles.build(inputs(null, pressures = DoubleArray(100) { 1013.25 }))).isNull()
+        // A real constant GPS altitude (flat ground) is information, not a missing sensor.
+        assertThat(ElevationProfiles.build(inputs(DoubleArray(100) { 312.0 }))).isNotNull()
+    }
+
     @Test fun `missing altitudes are interpolated when enough samples carry one`() {
         val truth = hill(200, 60.0, 0.0)
         val ins = inputs(truth).mapIndexed { i, s -> if (i % 4 == 1) s.copy(altitudeM = null) else s }

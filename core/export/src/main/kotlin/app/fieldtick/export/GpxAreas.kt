@@ -14,7 +14,7 @@ import kotlin.math.hypot
  * last point repeats the first. A segment is an **area** when it has at least [MIN_POINTS] points and either ends
  * on its start point ([EXACT_M], i.e. a deliberately closed ring), or ends within [NEAR_M] of it while the document
  * also holds waypoints typed `Area...` (the centroid markers of such exports). Everything else - adit lines,
- * ordinary recorded loops, routes - stays a line.
+ * ordinary recorded loops - stays a line. A route (`rte`) is read the same way as a track.
  */
 object GpxAreas {
     const val MIN_POINTS = 4
@@ -44,7 +44,14 @@ object GpxAreas {
     fun isArea(closure: Int, hasMarkers: Boolean): Boolean = closure == EXACT || (closure == NEAR && hasMarkers)
 
     /** What an import preview shows. */
-    class Analysis(val result: GpxReader.Result, val lineSegments: Int, val areaSegments: Int, val markers: Int)
+    class Analysis(
+        val result: GpxReader.Result,
+        val lineSegments: Int,
+        val areaSegments: Int,
+        val markers: Int,
+        /** Path points that belong to the [areaSegments] (dropped when areas are not imported). */
+        val areaPoints: Int = 0,
+    )
 
     /** Validating pass like [GpxReader.scan], but also classifies track segments into lines and areas. */
     fun analyze(input: InputStream, maxBytes: Int = GpxReader.DEFAULT_MAX_BYTES): Analysis {
@@ -52,17 +59,16 @@ object GpxAreas {
         val result = GpxReader.streamForMap(input, probe, maxBytes)
         val hasMarkers = probe.markers > 0
         val areas = probe.exact + if (hasMarkers) probe.near else 0
-        return Analysis(result, probe.segments - areas, areas, probe.markers)
+        return Analysis(result, probe.segments - areas, areas, probe.markers, probe.exactPoints + if (hasMarkers) probe.nearPoints else 0)
     }
 
     private class Probe : GpxReader.PointSink {
-        var segments = 0; var exact = 0; var near = 0; var markers = 0
-        private var track = false
+        var segments = 0; var exact = 0; var near = 0; var markers = 0; var exactPoints = 0; var nearPoints = 0
         private var n = 0
         private var la0 = 0.0; private var lo0 = 0.0; private var la1 = 0.0; private var lo1 = 0.0
         override fun waypoint(point: CustomMapPoint) { if (isAreaMarker(point.type)) markers++ }
         override fun beginSegment(kind: CustomMapPathKind, name: String, style: app.fieldtick.model.CustomMapStyle) {
-            track = kind == CustomMapPathKind.TRACK; n = 0
+            n = 0
         }
         override fun pathPoint(lat: Double, lon: Double) {
             if (n == 0) { la0 = lat; lo0 = lon }
@@ -71,7 +77,8 @@ object GpxAreas {
         override fun endSegment() {
             if (n < 2) return
             segments++
-            if (track) when (closure(n, la0, lo0, la1, lo1)) { EXACT -> exact++; NEAR -> near++ }
+            // Closed routes (rte) are areas like closed tracks.
+            when (closure(n, la0, lo0, la1, lo1)) { EXACT -> { exact++; exactPoints += n }; NEAR -> { near++; nearPoints += n } }
         }
     }
 
@@ -83,21 +90,27 @@ object GpxAreas {
         val hasMarkers = layer.waypoints.any { isAreaMarker(it.type) }
         var changed = false
         val areas = ArrayList(layer.areas)
-        val tracks = ArrayList<app.fieldtick.model.CustomMapPath>()
-        for (path in layer.tracks) {
-            val keep = ArrayList<CustomMapSegment>()
-            for (seg in path.segments) {
-                val p = seg.points
-                val first = p.firstOrNull(); val last = p.lastOrNull()
-                val c = if (first != null && last != null) closure(p.size, first.lat, first.lon, last.lat, last.lon) else NOT_CLOSED
-                if (isArea(c, hasMarkers)) {
-                    changed = true
-                    if (importAreas) areas += CustomMapArea(name = path.name, description = path.description, rings = listOf(p), style = path.style)
-                } else keep += seg
+        // Closed tracks and closed routes (rte) are both rings.
+        fun split(paths: List<app.fieldtick.model.CustomMapPath>): List<app.fieldtick.model.CustomMapPath> {
+            val out = ArrayList<app.fieldtick.model.CustomMapPath>()
+            for (path in paths) {
+                val keep = ArrayList<CustomMapSegment>()
+                for (seg in path.segments) {
+                    val p = seg.points
+                    val first = p.firstOrNull(); val last = p.lastOrNull()
+                    val c = if (first != null && last != null) closure(p.size, first.lat, first.lon, last.lat, last.lon) else NOT_CLOSED
+                    if (isArea(c, hasMarkers)) {
+                        changed = true
+                        if (importAreas) areas += CustomMapArea(name = path.name, description = path.description, rings = listOf(p), style = path.style)
+                    } else keep += seg
+                }
+                if (keep.size == path.segments.size) out += path else if (keep.isNotEmpty()) out += path.copy(segments = keep)
             }
-            if (keep.size == path.segments.size) tracks += path else if (keep.isNotEmpty()) tracks += path.copy(segments = keep)
+            return out
         }
+        val tracks = split(layer.tracks)
+        val routes = split(layer.routes)
         if (!changed) return layer
-        return layer.copy(tracks = tracks, areas = if (importAreas) areas else layer.areas)
+        return layer.copy(tracks = tracks, routes = routes, areas = if (importAreas) areas else layer.areas)
     }
 }

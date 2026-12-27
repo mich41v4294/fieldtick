@@ -48,6 +48,12 @@ enum class FitWarning {
     HIGH_CHI2,
     /** The fitted energy axis decreases somewhere between channel 0 and the last channel. */
     NOT_MONOTONIC,
+    /**
+     * The fitted axis puts channel 0 (stored a0, lower edge) below [CalibrationFitter.MIN_PLAUSIBLE_A0_KEV] or above
+     * [CalibrationFitter.MAX_PLAUSIBLE_A0_KEV]: a scintillator's offset is a few keV, so the peaks are wrong or two
+     * peaks were asked to fit a curve (counts then appear at negative energies).
+     */
+    IMPLAUSIBLE_OFFSET,
 }
 
 data class PointResidual(
@@ -144,6 +150,12 @@ object CalibrationFitter {
      */
     const val NONPROPORTIONAL_FRACTION = 0.04
 
+    const val MIN_PLAUSIBLE_A0_KEV = -20.0
+    const val MAX_PLAUSIBLE_A0_KEV = 40.0
+
+    /** Energy at the lower edge of channel 0 (the stored a0) is a believable offset. */
+    fun plausibleOffset(cal: EnergyCalibration): Boolean = cal.energyKeV(-0.5) in MIN_PLAUSIBLE_A0_KEV..MAX_PLAUSIBLE_A0_KEV
+
     /** Outside the peaks, a propagated 1σ above this fraction of the energy (and above 2 keV) warns. */
     const val EXTRAPOLATION_FRACTION = 0.01
 
@@ -217,11 +229,18 @@ object CalibrationFitter {
         val span = points.maxOf { it.energyKeV } - points.minOf { it.energyKeV }
         if (fullScale > 0 && span < 0.3 * fullScale) warnings += FitWarning.NARROW_RANGE
         if (extrapolationUncertain(result, points, channels)) warnings += FitWarning.NARROW_RANGE
-        if (residuals.any { abs(it.residualKeV) > max(4 * it.energySigmaKeV, 0.005 * it.point.energyKeV) }) {
+        // A badly placed marker has a wide position error, which would excuse its own residual: 3 % off at 150 keV
+        // or more is wrong whatever the stated uncertainty.
+        if (residuals.any {
+                abs(it.residualKeV) > max(4 * it.energySigmaKeV, 0.005 * it.point.energyKeV) ||
+                    (it.point.energyKeV >= 150.0 && abs(it.residualKeV) > 0.03 * it.point.energyKeV)
+            }
+        ) {
             warnings += FitWarning.LARGE_RESIDUAL
         }
         if (ndf >= 1 && chi2 / ndf > 5) warnings += FitWarning.HIGH_CHI2
         if (!isIncreasing(cal, channels)) warnings += FitWarning.NOT_MONOTONIC
+        if (!plausibleOffset(cal)) warnings += FitWarning.IMPLAUSIBLE_OFFSET
         return result.copy(warnings = warnings)
     }
 
@@ -252,6 +271,7 @@ object CalibrationFitter {
         val result = CalibrationFit(degree, cal, sigma, listOf(residual), 1.0, 0.0, 0, 0.0, emptySet(), cov, FitKept.GAIN_ONLY)
         val warnings = linkedSetOf(FitWarning.FEW_POINTS, FitWarning.NARROW_RANGE)
         if (!isIncreasing(cal, channels)) warnings += FitWarning.NOT_MONOTONIC
+        if (!plausibleOffset(cal)) warnings += FitWarning.IMPLAUSIBLE_OFFSET
         return result.copy(warnings = warnings)
     }
 

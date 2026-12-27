@@ -156,6 +156,29 @@ class Spake2Test {
         }
     }
 
+    /**
+     * Round-2 review, verified-low: like BoringSSL's `x25519_ge_frombytes_vartime`, decode reduces y mod p, so the non-canonical
+     * encoding of y + p is accepted (RFC 8032 section 5.1.3 would reject y >= p), and small-order points such as the identity are not
+     * refused. Harmless here: the raw message bytes enter the transcript hash, the ephemeral scalar is a multiple of 8 (small-order
+     * parts vanish), and a peer fed such a message never shares a key with an honest peer; the group join confirms keys before use.
+     */
+    @Test fun nonCanonicalAndSmallOrderMessagesNeverMatchAnHonestKey() {
+        val identity = ByteArray(32).also { it[0] = 1 }
+        val p = Ed25519.P
+        val nonCanonical = Spake2.intToLe32(BigInteger.ONE + p)
+        for (enc in listOf(identity, nonCanonical)) {
+            val pt = Ed25519.decode(enc)!!
+            assertThat(pt.x).isEqualTo(BigInteger.ZERO); assertThat(pt.y).isEqualTo(BigInteger.ONE)
+        }
+        val a = alice(); val b = bob()
+        val ma = a.generateMessage("pw".toByteArray()); b.generateMessage("pw".toByteArray())
+        val kb = b.processMessage(ma)!!
+        for (enc in listOf(identity, nonCanonical)) {
+            val a2 = alice(); a2.generateMessage("pw".toByteArray())
+            assertThat(a2.processMessage(enc)).isNotEqualTo(kb)
+        }
+    }
+
     @Test fun malformedAndOutOfOrderCallsAreRejected() {
         val a = alice()
         assertThat(a.processMessage(ByteArray(32))).isNull() // before generateMessage

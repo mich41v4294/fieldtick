@@ -32,6 +32,14 @@
     <string name="sp_plot_cd_hint">, odhad %1$s, %2$s</string>
     <string name="sp_legend_subtracted">%1$s − poz.</string>
     <string name="sp_remove_compare">Odebrat porovnávané spektrum</string>
+    <string name="sp_zoom_in">Přiblížit</string>
+    <string name="sp_zoom_out">Oddálit</string>
+    <string name="sp_cursor_prev_peak">Předchozí pík</string>
+    <string name="sp_cursor_next_peak">Další pík</string>
+    <string name="sp_cursor_prev_channel">Předchozí kanál</string>
+    <string name="sp_cursor_next_channel">Další kanál</string>
+    <string name="sp_cursor_none">Kurzor je vypnutý: hodnotu přečtete šipkami</string>
+    <string name="sp_cursor_readout">%1$s\u00A0keV · kanál\u00A0%2$d · %3$s impulzů</string>
     <string name="sp_reset_zoom">Zrušit přiblížení</string>
     <string name="sp_chip_log">Log</string>
     <string name="sp_chip_peaks">Píky</string>
@@ -53,7 +61,7 @@
     <string name="sp_series_th232">řada Th-232</string>
 
     <!-- Stats and controls -->
-    <string name="sp_stat_time">Čas</string>
+    <string name="sp_stat_time">Doba měření</string>
     <string name="sp_stat_live">Živá doba</string>
     <string name="sp_stat_counts">Impulzy</string>
     <string name="sp_source">Zdroj dat</string>
@@ -224,6 +232,7 @@
     <string name="ec_source_background">Přírodní pozadí</string>
     <string name="ec_source_lines">Čáry: %1$s&#160;keV</string>
     <string name="ec_source_time">Měřte alespoň %1$d&#160;min</string>
+    <string name="ec_source_time_hours">Měřte alespoň %1$d&#160;h</string>
     <string name="ec_source_captured">Změřeno</string>
     <string name="ec_sources_continue">Začít měřit</string>
     <string name="ec_sources_none">Vyberte alespoň jeden zdroj.</string>
@@ -285,6 +294,7 @@
     <string name="ec_residuals">Rezidua</string>
     <string name="ec_resid_row">Kanál %1$s, reziduum %2$s&#160;keV (%3$s σ)</string>
     <string name="ec_fit_good">V proložení nebyl nalezen žádný problém</string>
+    <string name="ec_warn_offset">Posun u kanálu 0 (a0) je mimo to, co detektor může mít, takže by se impulzy objevily při záporných energiích. Pravděpodobně je některý pík špatně nebo je k proložení křivky příliš málo píků. Před použitím píky zkontrolujte.</string>
     <string name="ec_warn_few_points">Proložení prochází píky přesně, takže ho nelze ověřit. Přidejte zdroj nebo další pík.</string>
     <string name="ec_warn_narrow_range">Mimo rozsah energií píků je kalibrace extrapolovaná a může se lišit o více než 1&#160;%. Přidejte zdroj s nižšími nebo vyššími čarami.</string>
     <string name="ec_warn_large_residual">Některý pík je daleko od proložení (více než 0,5&#160;% jeho energie a 4násobek jeho nejistoty). Může patřit jiné čáře; vypněte ho nebo ho posuňte.</string>

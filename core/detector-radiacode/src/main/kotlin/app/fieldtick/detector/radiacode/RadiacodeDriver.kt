@@ -120,6 +120,12 @@ class SimulatorDriver(
         return true
     }
 
+    override fun injectSimulatorSpike(factor: Double, durationS: Double): Boolean {
+        val sim = current ?: return false
+        sim.injectSpike(factor, durationS)
+        return true
+    }
+
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
         RadiacodeConnection(ID, transport, env, simulated = true, storageKey = ::storageKey)
 

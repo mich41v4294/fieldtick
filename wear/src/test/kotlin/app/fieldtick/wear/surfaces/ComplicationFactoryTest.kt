@@ -250,6 +250,10 @@ class ComplicationFactoryTest {
         val s = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.SHORT_TEXT, model(ageMs = 300_000)) as ShortTextComplicationData
         assertThat(s.text.at(wall0 + 300_000)).isEqualTo("0.420")
         assertThat(s.title.at(wall0 + 300_000)).contains("5")
+        // The age takes the title slot but the unit stays with the old value.
+        assertThat(s.title.at(wall0 + 300_000)).endsWith("μSv")
+        val g = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.RANGED_VALUE, model(ageMs = 300_000)) as RangedValueComplicationData
+        assertThat(g.title.at(wall0 + 300_000)).endsWith("μSv")
         val l = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.LONG_TEXT, model(frame.copy(link = LinkState.DISCONNECTED), ageMs = 300_000)) as LongTextComplicationData
         assertThat(l.title.at(wall0 + 300_000)).endsWith("ago")
     }

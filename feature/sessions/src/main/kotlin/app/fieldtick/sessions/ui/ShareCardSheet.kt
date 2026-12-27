@@ -188,7 +188,9 @@ fun ShareCardContent(
     val (card, style) = rememberFindCard(find, display, blurMeters, includePlace, placeName)
     val bmp = rememberPhoto(photo, 1080)?.asAndroidBitmap()
 
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // The Share button stays pinned below the scrolling composer (preview, format, photos, toggle).
+    Column(modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.st_card_title), style = MaterialTheme.typography.headlineSmall)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             FindCardImage(
@@ -256,11 +258,12 @@ fun ShareCardContent(
                 Switch(includePlace, null)
             }
         }
-        blockedMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+    }
+        blockedMessage?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         Button(
             onClick = { onShare(FindCardRequest(find.id, photo, format, card, style, includePlace)) },
             enabled = blockedMessage == null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_share))

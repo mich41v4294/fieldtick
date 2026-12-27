@@ -249,7 +249,7 @@ private fun DownloadCard(
                     .semantics { contentDescription = zoomRangeCd },
             )
             Text(
-                stringResource(R.string.offline_estimate, NumberFormat.getIntegerInstance(locale()).format(est.tiles), OfflinePlanner.formatBytesRange(est.bytesRange, locale())),
+                stringResource(R.string.offline_estimate, NumberFormat.getIntegerInstance(locale()).format(est.files), OfflinePlanner.formatBytesRange(est.bytesRange, locale())),
                 style = MaterialTheme.typography.titleMedium,
             )
             est.blocked?.let { Text(OfflineTexts.blocked(LocalContext.current.resources, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }

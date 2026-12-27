@@ -46,5 +46,11 @@ data class ImportHubUiState(
     val readyCount: Int get() = items.count { it.canImport }
     val doneCount: Int get() = items.count { it.status is ImportItemStatus.Done }
     val failedCount: Int get() = items.count { it.status is ImportItemStatus.Failed }
+
+    /** Backups that were only staged: they restore after a confirmation and restart in Backup, so "imported" would be wrong. */
+    val stagedBackupCount: Int get() = items.count { (it.status as? ImportItemStatus.Done)?.result?.requiresRestartConfirm == true }
+
+    /** Every finished file was a staged backup (nothing else was imported, nothing failed). */
+    val onlyStagedBackups: Boolean get() = finished && failedCount == 0 && stagedBackupCount > 0 && stagedBackupCount == doneCount
     val hasActionableItems: Boolean get() = readyCount > 0 && !isInspecting && !isImporting
 }

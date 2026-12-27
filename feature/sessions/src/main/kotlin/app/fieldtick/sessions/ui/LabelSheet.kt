@@ -281,10 +281,9 @@ fun LabelSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        // Print / Save / Share stay pinned below the scrolling options and preview.
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.st_label_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 Text(
@@ -442,6 +441,15 @@ fun LabelSheet(
                 }
             }
 
+            if (!hasPrinters) {
+                TextButton(onClick = { onDismiss(); port.openPrinters() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.st_br_add_printer))
+                }
+            }
+            Text(stringResource(R.string.st_label_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val enabled = labels.isNotEmpty()
             val busy = job is BrotherJobUi.Running
             if (job !is BrotherJobUi.Idle && useBrother) {
@@ -482,13 +490,7 @@ fun LabelSheet(
                 }
             }
 
-            if (!hasPrinters) {
-                TextButton(onClick = { onDismiss(); port.openPrinters() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.st_br_add_printer))
-                }
-            }
-            Text(stringResource(R.string.st_label_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         }
     }
 }

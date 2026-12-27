@@ -44,6 +44,7 @@ class RandomSimTest {
 
     /** Runs every seed (in parallel when asked), then fails once with every failing seed. */
     private fun runAll(list: List<Int>, body: (Int) -> Unit) {
+        println("RandomSimTest: ${list.size} seeds (${list.firstOrNull()}..${list.lastOrNull()}), ${maxOf(1, threads)} threads")
         val failures = ConcurrentLinkedQueue<Pair<Int, Throwable>>()
         val pool = Executors.newFixedThreadPool(maxOf(1, threads))
         for (s in list) pool.execute { try { body(s) } catch (t: Throwable) { failures += s to t } }
@@ -94,9 +95,15 @@ class RandomSimTest {
     private fun runSeed(seed: Long) {
         val rnd = Random(seed * 7919 + 13)
         val rnd2 = Random(seed * 104_729 + 71)
+        // a third stream (round 2) so the first two keep their schedules: bigger groups (up to the 8-member cap, so the late joiner is
+        // sometimes refused), explicit rekeys while a member is cut off (it must find the group again on an old key), and a member who
+        // left coming back with a new invitation
+        val rnd3 = Random(seed * 1_000_003 + 17)
         val net = SimNetwork(seed)
         val n = 2 + rnd.nextInt(4)
-        val nodes = List(n) { net.node("N$it", skewMs = (rnd.nextInt(1_200_000) - 600_000).toLong()) }
+        val extra = if (rnd3.nextInt(5) == 0) 3 else 0
+        val nodes = List(n) { net.node("N$it", skewMs = (rnd.nextInt(1_200_000) - 600_000).toLong()) } +
+            List(extra) { net.node("X$it", skewMs = (rnd3.nextInt(1_200_000) - 600_000).toLong()) }
         val late = net.node("LATE")
         val everyone = nodes + late
         Scenario.linkAll(net, everyone)
@@ -114,9 +121,13 @@ class RandomSimTest {
         var left: SimNode? = null
         var lateJoined = false
         var removalCutoffs: Map<StreamId, Long> = emptyMap()
+        var removalGen = 1
+        var rekeys = 0
+        // a member who left and was invited back: it never gets the keys of the time it was away, so it is checked on its own
+        var rejoined: SimNode? = null
         val members = nodes.toMutableList()
         val ledger = Ledger()
-        val isHonest = { x: SimNode -> x in members && x !== removed && x !== left }
+        val isHonest = { x: SimNode -> x in members && x !== removed && x !== left && x !== rejoined }
         val jumped = ArrayList<SimNode>()
         // the last step at which a node crashed and lost the tail of its log (the user's last choices may be gone with it)
         val lossAt = HashMap<SimNode, Int>()
@@ -153,22 +164,24 @@ class RandomSimTest {
                 9 -> if (crashed == null && live.size > 1) { val v = live[rnd.nextInt(live.size)]; // a lost tail of key-material events (only the organizer writes them) can never be recovered; synchronous=FULL rules that out in production
                     val loss = if (v === nodes[0]) 0 else rnd.nextInt(4); crash(v, loss, ledger); if (loss > 0) lossAt[v] = step; crashed = v }
                 10 -> crashed?.let { it.restart(); it.repo.setControlSyncWanted(true); crashed = null }
-                11 -> if (!lateJoined && removed == null && left == null && crashed == null) {
+                // (not after an explicit rekey: a late joiner never gets earlier keys, so it could not show what the others show)
+                11 -> if (!lateJoined && removed == null && left == null && crashed == null && rekeys == 0 && rejoined == null) {
                     lateJoined = true
                     for (x in everyone) if (x !== late) net.link(late, x, LinkProfile.GOOD)
                     Scenario.profile(late, "Late")
                     if (Scenario.join(net, nodes[0], late, g.id)) { late.repo.setControlSyncWanted(true); late.exec { late.repo.joinOuting(o.id, null) }; members += late }
                 }
-                12 -> if (removed == null && left == null && !lateJoined && crashed == null && nodes.size > 2) {
+                12 -> if (removed == null && left == null && rejoined == null && !lateJoined && crashed == null && nodes.size > 2) {
                     val victim = nodes[1 + rnd.nextInt(nodes.size - 1)]
                     removalCutoffs = nodes[0].exec { nodes[0].store.versionVector(g.id) }.let { vv -> vv.streams.filter { it.member == victim.id }.associateWith { vv.maxSeq(it) } }
                     nodes[0].exec { nodes[0].repo.removeMember(g.id, victim.id) }
+                    removalGen = nodes[0].exec { nodes[0].store.keyGens(g.id, g.id.hex).max() }
                     removed = victim
                 }
                 13 -> if (live.size > 1) { val l = live[rnd.nextInt(live.size)]; if (l !== nodes[0]) l.feed.onFind(FindSnapshot(uuid(seed, findCounter++), net.wallNow(), 50.1, 14.1, 5f, "P", "", 1, 1, null, 0).copy(isPrivate = true)) }
                 14 -> net.advance(1_000)
                 // a member leaves the group by itself (everyone must learn it and the organizer rotates the key once)
-                15 -> if (removed == null && left == null && !lateJoined && crashed == null && nodes.size > 2) {
+                15 -> if (removed == null && left == null && rejoined == null && !lateJoined && crashed == null && nodes.size > 2) {
                     val l = nodes[1 + rnd.nextInt(nodes.size - 1)]
                     if (l.running) { l.exec { l.repo.leaveGroup(g.id) }; left = l }
                 }
@@ -212,6 +225,25 @@ class RandomSimTest {
                 // a phone clock set 13 h ahead (more than the idle auto-close), set right one step later
                 in 31..33 -> live2.pick(rnd2)?.let { v -> v.skewMs += 13 * 3_600_000L; jumped += v }
             }
+            // ---- faults from the third stream ----
+            val live3 = members.filter { it.running && it !== removed && it !== left && it !== rejoined }
+            when (rnd3.nextInt(100)) {
+                // a member is cut off from everyone and the organizer rotates the keys twice (it keeps the old key only)
+                in 0..3 -> if (rekeys < 4 && nodes[0].running && crashed !== nodes[0]) live3.filter { it !== nodes[0] }.pick(rnd3)?.let { v ->
+                    for (x in everyone) if (x !== v) net.cut(v, x)
+                    repeat(2) { nodes[0].exec { nodes[0].repo.rekey(g.id) }; rekeys++ }
+                }
+                // the member who left is invited back by anyone still in
+                in 4..11 -> left?.let { l ->
+                    if (l.running && crashed == null && l.repo.groups.value.firstOrNull { it.group.id == g.id }?.left == true) {
+                        val inviter = live3.filter { it !== l }.pick(rnd3)
+                        if (inviter != null) {
+                            net.heal(l, inviter)
+                            if (Scenario.join(net, inviter, l, g.id)) { l.repo.setControlSyncWanted(true); rejoined = l; left = null }
+                        }
+                    }
+                }
+            }
             net.advance(5_000L + rnd.nextInt(295_000))
             ledger.observe(net.nodes.filter { it.running }, isHonest)
         }
@@ -223,7 +255,7 @@ class RandomSimTest {
         // the removed member keeps trying to write after its removal
         removed?.let { r -> r.walk(Scenario.straight(net, 51.0, 15.0, 4), 10_000); r.feed.onFind(FindSnapshot(uuid(seed, 9999), net.wallNow(), 51.0, 15.0, 5f, "ghost", "", 1, 1, null, 0)) }
         net.advance(60_000 + maxOf(0L, walksEndAt - net.sched.currentTime))
-        val honest = members.filter { it !== removed && it !== left }
+        val honest = members.filter { it !== removed && it !== left && it !== rejoined }
         val healedAt = net.sched.currentTime
         val settled = net.settle(g.id, maxMs = 7_200_000, nodesToCheck = honest)
         val settleMs = net.sched.currentTime - healedAt
@@ -271,7 +303,7 @@ class RandomSimTest {
         // holder lost it in a crash, or it was written after its writer's removal
         val keyScopesOf = honest.associateWith { x -> x.exec { (listOf(g.id.hex) + x.store.outings(g.id).map { it.id.hex }).filter { s -> x.store.keyGens(g.id, s).isNotEmpty() }.toSet() } }
         // what only a member who left or was removed held never had to reach the others
-        val gone = setOfNotNull(removed?.name, left?.name)
+        val gone = setOfNotNull(removed?.name, left?.name, rejoined?.name)
         for ((k, hs) in ledger.holders) {
             if ((hs - gone).isEmpty()) continue
             val r = removed
@@ -292,11 +324,17 @@ class RandomSimTest {
             }
             val roster = honest[0].exec { honest[0].repo.members(g.id).first() }
             assertThat(roster.first { it.id == r.id }.state).isEqualTo(MemberState.REVOKED)
-            assertThat(honest.all { x -> x.exec { x.store.keyGens(g.id, g.id.hex) }.contains(1) }).isTrue()
-            assertThat(r.exec { r.store.keyGens(g.id, g.id.hex) }).doesNotContain(1)
+            assertThat(honest.all { x -> x.exec { x.store.keyGens(g.id, g.id.hex) }.contains(removalGen) }).isTrue()
+            assertThat(r.exec { r.store.keyGens(g.id, g.id.hex) }).doesNotContain(removalGen)
         }
         // a departure costs one key rotation, not a rotation per tick (a leaver's clock can run ahead of the organizer's)
-        left?.let { for (x in honest) assertThat(x.exec { x.store.keyGens(g.id, g.id.hex) }.max()).isAtMost(2) }
+        left?.let { for (x in honest) assertThat(x.exec { x.store.keyGens(g.id, g.id.hex) }.max()).isAtMost(2 + rekeys) }
+        // a member who came back is a member again on every phone, its own included, and holds the current control key
+        rejoined?.let { b ->
+            val wantGen = honest[0].exec { honest[0].store.keyGens(g.id, g.id.hex).max() }
+            if (!net.until(30 * 60_000L) { (honest + b).all { x -> x.members(g.id).firstOrNull { it.id == b.id }?.state == MemberState.ACTIVE } && b.exec { b.store.keyGens(g.id, g.id.hex) }.contains(wantGen) })
+                throw AssertionError("rejoined ${b.name} is not back everywhere: " + (honest + b).joinToString { x -> "${x.name}:${x.members(g.id).firstOrNull { it.id == b.id }?.state}" } + " gens=${b.exec { b.store.keyGens(g.id, g.id.hex) }} want $wantGen")
+        }
         // 5. the projections are a pure fold of the stored events: rebuilding them from scratch changes nothing
         for (x in honest) {
             val before = x.view(g.id, o.id)
@@ -311,7 +349,9 @@ class RandomSimTest {
         // left to send (the re-offer back-off must not be what keeps a quiet period quiet)
         for (x in honest) {
             val unsent = x.exec { x.engine.lock.withLock { x.engine.links?.unsentLive() ?: emptyList() } }
-            if (unsent.isNotEmpty()) throw AssertionError("${x.name} still has envelopes a converged peer lacks: ${unsent.take(10)}")
+            if (unsent.isNotEmpty()) throw AssertionError("${x.name} still has envelopes a converged peer lacks: ${unsent.take(10)}\n" +
+                "names: " + net.nodes.joinToString { "${it.name}=${it.id.hex.take(4)}" } + " removed=${removed?.name} left=${left?.name} rejoined=${rejoined?.name} rekeys=$rekeys\n" +
+                net.nodes.filter { it.running }.joinToString("\n") { y -> "${y.name}: vv=${y.exec { y.engine.lock.withLock { y.engine.rts.getValue(g.id).vv.toString() } }} keys=${y.exec { y.store.outings(g.id).map { o2 -> o2.id.hex.take(4) + ":" + y.store.keyGens(g.id, o2.id.hex) } }} offers=${y.exec { y.engine.lock.withLock { y.engine.links?.offerDiagnostics() } }} parked=${y.exec { y.engine.lock.withLock { y.engine.rts.getValue(g.id).parked.size } }} log=${y.engine.linkLog.takeLast(4)}" })
         }
         var batches = 0
         val quietBefore = honest.associateWith { it.liveEvents().keys }

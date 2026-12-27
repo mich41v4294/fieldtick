@@ -296,7 +296,10 @@ fun ZhavaMistaContent(
     var ack by rememberSaveable { mutableStateOf(false) }
     val copy = rememberCopier()
     val guard = rememberExactLocationGuard()
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val copyLabel = stringResource(R.string.st_copy_summary)
+    // "Open Žhavá místa" stays pinned below the scrolling rules and options.
+    Column(modifier) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.st_zhava_intro), style = MaterialTheme.typography.bodyMedium)
         groupLines?.let { GroupShareLinesText(it) }
         if (blockedMessage != null) {
@@ -342,18 +345,20 @@ fun ZhavaMistaContent(
                 Text(stringResource(R.string.st_zhava_export_group))
             }
         }
-        val copyLabel = stringResource(R.string.st_copy_summary)
         OutlinedButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_copy) else copyLabel)
         }
-        Button(
-            onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)); onOpenMap(exact) } },
-            enabled = ack,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
-            Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_open) else stringResource(R.string.st_zhava_open))
+    }
+        if (blockedMessage == null) {
+            Button(
+                onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)); onOpenMap(exact) } },
+                enabled = ack,
+                modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_open) else stringResource(R.string.st_zhava_open))
+            }
         }
     }
 }
@@ -375,7 +380,7 @@ fun ZhavaMistaSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.st_zhava_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
-            ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, onExportTrack = onExportTrack, groupLines = groupLines, blockedMessage = blockedMessage, onExportGroupTrack = onExportGroupTrack)
+            ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, Modifier.weight(1f, fill = false), onExportTrack = onExportTrack, groupLines = groupLines, blockedMessage = blockedMessage, onExportGroupTrack = onExportGroupTrack)
         }
     }
 }

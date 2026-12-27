@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
@@ -133,7 +134,12 @@ internal fun ProspectingPage(
             HorizontalDivider(Modifier.padding(horizontal = 20.dp))
             LayerSection(
                 stringResource(R.string.ft_map_section_sweep),
-                null,
+                // A collapsed header says what is inside, so areas are easy to find.
+                when {
+                    coverage.ui.sweep != null -> stringResource(R.string.ft_map_section_sweep_running)
+                    coverage.ui.areas.isNotEmpty() -> pluralStringResource(R.plurals.ft_map_section_sweep_areas, coverage.ui.areas.size, coverage.ui.areas.size)
+                    else -> stringResource(R.string.ft_map_section_sweep_none)
+                },
                 open(ProspectingSections.SWEEP, coverage.ui.areas.isNotEmpty() || coverage.ui.sweep != null),
                 { setOpen(ProspectingSections.SWEEP, it) },
             ) { SweepAreasRows(coverage, onDrawArea, onPickImported, showTitle = false) }

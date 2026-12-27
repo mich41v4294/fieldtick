@@ -189,7 +189,8 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     // ---- Wi-Fi discovery ----
     if (sheet == Sheet.WIFI) {
         ModalBottomSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_wifi_title), style = MaterialTheme.typography.titleLarge)
                 if (BrotherDiscovery.needsPicker()) Text(stringResource(R.string.pr_wifi_picker_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (scanning) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -198,7 +199,9 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
                 if (found.isEmpty()) Text(stringResource(R.string.pr_wifi_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (c in found) CandidateRow(c, onAdd = { model -> vm.addDiscovered(c, model); vm.stopDiscovery(); sheet = Sheet.NONE })
-                OutlinedButton(onClick = { vm.stopDiscovery(); sheet = Sheet.MANUAL }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add_manual)) }
+            }
+            // Pinned: the way out when the printer is not listed.
+            OutlinedButton(onClick = { vm.stopDiscovery(); sheet = Sheet.MANUAL }, modifier = Modifier.padding(top = 12.dp).heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add_manual)) }
             }
         }
     }
@@ -225,7 +228,8 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     // ---- Bluetooth ----
     if (sheet == Sheet.BLUETOOTH) {
         ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_bt_title), style = MaterialTheme.typography.titleLarge)
                 if (!btGranted) {
                     Text(stringResource(R.string.pr_bt_permission), style = MaterialTheme.typography.bodyMedium)
@@ -239,10 +243,11 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         for (d in other) BondedRow(d, onAdd = { model -> vm.addBluetooth(d, model, ""); sheet = Sheet.NONE })
                     }
                 }
-                OutlinedButton(
-                    onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                    modifier = Modifier.heightIn(min = 52.dp),
-                ) { Text(stringResource(R.string.pr_bt_open_settings)) }
+            }
+            OutlinedButton(
+                onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                modifier = Modifier.padding(top = 12.dp).heightIn(min = 52.dp),
+            ) { Text(stringResource(R.string.pr_bt_open_settings)) }
             }
         }
     }

@@ -112,6 +112,7 @@ fun ImportHubScreen(
                         val subtitle = when {
                             state.isInspecting -> stringResource(R.string.imp_state_inspecting)
                             state.isImporting -> stringResource(R.string.imp_state_importing)
+                            state.onlyStagedBackups -> stringResource(R.string.imp_state_summary_backup_staged)
                             state.finished && state.failedCount > 0 ->
                                 stringResource(R.string.imp_state_summary_done_failed, state.doneCount, state.failedCount)
                             state.finished -> stringResource(R.string.imp_state_summary_done, state.doneCount)
@@ -127,7 +128,7 @@ fun ImportHubScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
-                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.imp_action_cancel))
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel))
                     }
                 },
             )
@@ -576,9 +577,9 @@ private fun GpxPreview(
     onUpdateOptions: ((ImportOptions) -> ImportOptions) -> Unit,
 ) {
     val layer = p.layer
-    Text(layer.name.ifBlank { p.title }, style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.imp_gpx_layer_name, layer.name.ifBlank { p.title }), style = MaterialTheme.typography.titleSmall)
     Text(
-        stringResource(R.string.imp_gpx_format),
+        stringResource(if (p.hasOsmAndExtensions) R.string.imp_gpx_format_osmand else R.string.imp_gpx_format),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -587,9 +588,14 @@ private fun GpxPreview(
             R.string.imp_gpx_counts,
             // polygonCount also holds the closed outlines found in track segments; areaCount alone would read "Areas: 0"
             // right above "areas detected: 1".
-            p.pointCount, p.routeCount, p.trackCount, maxOf(p.areaCount, p.polygonCount),
+            p.waypointCount, p.routeCount, p.trackCount, maxOf(p.areaCount, p.polygonCount),
         ),
         style = MaterialTheme.typography.bodyMedium,
+    )
+    Text(
+        stringResource(R.string.imp_gpx_points_total, p.pointCount),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (p.segmentCount > 0) {
         Text(

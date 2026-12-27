@@ -1,7 +1,10 @@
 name: CodeQL
 
-# Static security analysis: Kotlin/Java sources (built manually: only the compile tasks CodeQL needs to observe)
-# and the workflow files themselves. On pull requests, pushes to main and weekly (new queries land continuously).
+# Static security analysis: Kotlin/Java sources (build-mode none: the CodeQL extractor currently supports Kotlin below
+# 2.4.30 and the project uses 2.5, so tracing a Gradle compile fails with "KotlinVersionTooRecentError") and the
+# workflow files themselves. The jobs are skipped while the repository is private: code scanning needs GitHub Advanced
+# Security there ("Code scanning is not enabled for this repository"), it is free once the repository is public.
+# Revisit build-mode (manual compile gives better Kotlin data flow) when CodeQL supports the project's Kotlin version. On pull requests, pushes to main and weekly (new queries land continuously).
 # Results appear under Security > Code scanning. Free for public repositories.
 
 on:
@@ -22,6 +25,7 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -33,7 +37,7 @@ jobs:
       matrix:
         include:
           - language: java-kotlin
-            build-mode: manual
+            build-mode: none
           - language: actions
             build-mode: none
     steps:
@@ -41,22 +45,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
-        if: matrix.language == 'java-kotlin'
-
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-
-      # The cheapest build CodeQL can trace: compile the main source sets of the phone and watch apps (which pulls in every
-      # :core and :feature module). No tests, lint, resources packaging or docs tasks. The build cache and the daemon are off
-      # and the tasks are rerun, otherwise cached task outputs would leave nothing for CodeQL to observe.
-      - name: Compile for CodeQL
-        if: matrix.language == 'java-kotlin'
-        run: >
-          ./gradlew :app:compileDebugKotlin :wear:compileDebugKotlin
-          --no-daemon --no-build-cache --rerun-tasks --stacktrace
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

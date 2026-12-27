@@ -52,6 +52,17 @@
     <string name="dreq_scanning">Looking for devices nearby…</string>
     <string name="dreq_nothing_found">Nothing found yet.</string>
     <string name="dreq_rescan">Search again</string>
+    <string name="dreq_hint_consent">Tick the consent box below to continue</string>
+    <string name="dreq_hint_transport">Choose how the detector connects to continue</string>
+    <string name="dreq_none_title">No detector found</string>
+    <string name="dreq_none_tip_1">Turn the detector on and keep it within a metre of the phone.</string>
+    <string name="dreq_none_tip_2">Close the app that came with the detector: many detectors accept only one connection.</string>
+    <string name="dreq_none_tip_3">Check that Bluetooth is on, or that the USB cable is plugged in.</string>
+    <string name="dreq_scan_again">Scan again</string>
+    <string name="dreq_help">Help</string>
+    <string name="dreq_help_title">Finding your detector</string>
+    <string name="dreq_help_body">FieldTick lists only devices that announce themselves while it is searching. A detector that is already connected to another phone or app does not appear. Some detectors announce themselves only for a short time after they are switched on: switch it off and on, then scan again. If you are not sure how it connects, go back and choose \"Not sure\".</string>
+    <string name="dreq_help_close">Got it</string>
     <string name="dreq_supported_tag">Supported</string>
     <string name="dreq_unknown_tag">Not recognised</string>
     <string name="dreq_signal">%1$d dBm</string>

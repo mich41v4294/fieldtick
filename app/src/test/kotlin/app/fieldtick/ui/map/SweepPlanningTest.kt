@@ -19,6 +19,16 @@ class SweepPlanningTest {
     private fun Pt(x: Double, y: Double) = LocalProjection.Pt(x, y)
     private val none = TerrainLoad(null, null)
 
+    @Test fun aCoarseModelOnASmallAreaIsFlaggedForContoursOnly() {
+        val coarse = TerrainInfo("aws-terrarium", "Coarse", 30.0, TerrainKind.COARSE, "")
+        val national = TerrainInfo("cz-dmr5g", "DMR 5G", 2.0, TerrainKind.NATIONAL, "")
+        assertThat(coarseForContours(coarse, SweepMode.FOLLOW_CONTOURS, 63_000.0)).isTrue()
+        assertThat(coarseForContours(coarse, SweepMode.STRAIGHT, 63_000.0)).isFalse()
+        assertThat(coarseForContours(coarse, SweepMode.FOLLOW_CONTOURS, 400_000.0)).isFalse()
+        assertThat(coarseForContours(national, SweepMode.FOLLOW_CONTOURS, 63_000.0)).isFalse()
+        assertThat(coarseForContours(null, SweepMode.FOLLOW_CONTOURS, 63_000.0)).isFalse()
+    }
+
     @Test fun defaultSpacingComesFromTheDetectorReach() {
         assertThat(SweepPlanning.defaultSpacing(3f)).isEqualTo(4f)
         assertThat(SweepPlanning.defaultSpacing(6f)).isEqualTo(8f)

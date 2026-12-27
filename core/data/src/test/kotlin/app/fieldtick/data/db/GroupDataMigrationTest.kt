@@ -69,7 +69,55 @@ class GroupDataMigrationTest {
         }
     }
 
+    /**
+     * Group data added along the whole chain: v13 rows, then the v16 columns and `group_kv`, a v17 outing archive, the v19 key of
+     * `group_finds` (a second outing's copy of the same find), all read back at the current version through the store and the
+     * archive repository; and the stage restore path keeps none of it but the archive.
+     */
+    @Test fun groupDataAddedAtEveryStepSurvivesTheChain() = runBlocking<Unit> {
+        val o2 = "11111111111111111111111111111111"
+        helper.createDatabase(DB2, 13).use { db ->
+            db.execSQL("INSERT INTO group_groups VALUES ('${g.hex}', 'Friends', '${me.hex}', '${me.hex}', 0, 100, 0, 0)")
+            db.execSQL("INSERT INTO group_outings VALUES ('${o.hex}', '${g.hex}', 'Walk', 200, NULL, '${me.hex}', 0, 0, NULL, 1)")
+            db.execSQL("INSERT INTO group_events VALUES ('${g.hex}', '${o.hex}', '${me.hex}', 1, 0, 10, 1001, 0, X'0102', X'01', 0)")
+            db.execSQL("INSERT INTO group_seq VALUES ('${o.hex}', '${me.hex}', 64, 0)")
+            db.execSQL("INSERT INTO group_finds VALUES ('f1', '${o.hex}', '${me.hex}', 5, 1, 2, 30, 'Rock', '', 10, 20, NULL, 0, '[]', 0, NULL)")
+        }
+        helper.runMigrationsAndValidate(DB2, 16, true, *FieldTickDatabase.MIGRATIONS).use { db ->
+            db.execSQL("INSERT INTO group_kv VALUES ('${g.hex}', 'kept', X'0102')")
+            db.execSQL("INSERT INTO group_blobs (blobId, groupId, outingId, size, sha256, state, path, received, own, lastUsedMs, kind) VALUES ('b2', '${g.hex}', '${o.hex}', 9, X'$sha', 0, NULL, 4, 1, 77, 1)")
+        }
+        helper.runMigrationsAndValidate(DB2, 17, true, *FieldTickDatabase.MIGRATIONS).use { db ->
+            db.execSQL("INSERT INTO outing_archives VALUES ('ok', 'gk', 'Friends', 'Walk', 200, NULL, 300, '{\"v\":1,\"outing\":\"ok\",\"group\":\"gk\",\"name\":\"Walk\",\"start\":200,\"members\":[],\"finds\":[]}')")
+        }
+        helper.runMigrationsAndValidate(DB2, 19, true, *FieldTickDatabase.MIGRATIONS).use { db ->
+            db.execSQL("INSERT INTO group_outings VALUES ('$o2', '${g.hex}', 'Second', 300, NULL, '${me.hex}', 0, 0, NULL, 1)")
+            db.execSQL("INSERT INTO group_finds VALUES ('f1', '$o2', '${me.hex}', 5, 1, 2, 30, 'Rock again', '', 10, 20, NULL, 0, '{\"publishable\":true,\"photos\":[]}', 0, NULL)")
+        }
+        helper.runMigrationsAndValidate(DB2, FieldTickDatabase.VERSION, true, *FieldTickDatabase.MIGRATIONS).close()
+
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val room = FieldTickDatabase.build(ctx, name = DB2)
+        try {
+            val s = RoomGroupStore(room, GroupKeyFiles(File(ctx.noBackupFilesDir, "mig2-keys"), AesGcmCipher({ softwareKey() })), File(ctx.noBackupFilesDir, "mig2-blobs"))
+            assertThat(s.outings(g).map { it.name }).containsExactly("Walk", "Second")
+            assertThat(s.seqReserved(StreamId(o.hex, me))).isEqualTo(64L)
+            assertThat(s.loadKv(g, "kept")).isEqualTo(byteArrayOf(1, 2))
+            s.blobInfo("b2")!!.let { assertThat(it.received).isEqualTo(4L); assertThat(it.own).isTrue(); assertThat(it.kind).isEqualTo(1) }
+            assertThat(s.finds(o).single().name).isEqualTo("Rock")
+            assertThat(s.finds(OutingId(o2)).single().let { it.name to it.publishable }).isEqualTo("Rock again" to true)
+            // keeping the find marks both outings' copies
+            s.setSavedFind("f1", 7)
+            assertThat(s.finds(o).single().savedFindId).isEqualTo(7L)
+            assertThat(s.finds(OutingId(o2)).single().savedFindId).isEqualTo(7L)
+            assertThat(app.fieldtick.data.OutingArchiveRepository(room, kotlinx.coroutines.Dispatchers.IO).all().single().outingName).isEqualTo("Walk")
+        } finally {
+            room.close()
+        }
+    }
+
     private companion object {
         const val DB = "group-migration-test.db"
+        const val DB2 = "group-migration-chain-test.db"
     }
 }

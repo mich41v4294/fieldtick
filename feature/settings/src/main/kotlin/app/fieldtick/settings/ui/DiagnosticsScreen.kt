@@ -314,18 +314,27 @@ fun DiagnosticsScreen(
                     )
                 }
             }
-            if (state.developerMode) {
+            if (state.developerMode && state.debugBuild) {
                 row {
                     NavRow(
-                        it, stringResource(R.string.diag_crash_test), { confirmCrashNow = true },
-                        summary = stringResource(R.string.diag_crash_test_summary), leading = { RowIcon(Icons.Outlined.ReportProblem) },
+                        it, stringResource(R.string.diag_sim_link_loss), actions::onSimulateLinkLoss,
+                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { RowIcon(Icons.Outlined.LinkOff) },
                         showChevron = false,
                     )
                 }
                 row {
                     NavRow(
-                        it, stringResource(R.string.diag_sim_link_loss), actions::onSimulateLinkLoss,
-                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { RowIcon(Icons.Outlined.LinkOff) },
+                        it, stringResource(R.string.diag_sim_spike), actions::onSimulateDoseSpike,
+                        summary = stringResource(R.string.diag_sim_spike_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                        showChevron = false,
+                    )
+                }
+            }
+            if (state.developerMode) {
+                row {
+                    NavRow(
+                        it, stringResource(R.string.diag_crash_test), { confirmCrashNow = true },
+                        summary = stringResource(R.string.diag_crash_test_summary), leading = { RowIcon(Icons.Outlined.ReportProblem) },
                         showChevron = false,
                     )
                 }

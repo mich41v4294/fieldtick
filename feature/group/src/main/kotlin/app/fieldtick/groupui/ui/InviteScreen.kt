@@ -50,6 +50,8 @@ fun InviteScreen(
     onApprove: () -> Unit,
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens a new invitation after this one expired, was declined or failed. */
+    onNewInvite: (() -> Unit)? = null,
 ) {
     GroupScaffold(stringResource(R.string.ft_grp_invite_title, groupName), onBack, modifier) { pad ->
         Column(
@@ -58,6 +60,13 @@ fun InviteScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (state) {
+                InviteUiState.Starting -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LoadingIndicator(Modifier.size(32.dp))
+                    Text(
+                        stringResource(R.string.ft_grp_invite_starting), style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 is InviteUiState.Waiting -> InviteWaiting(state)
                 is InviteUiState.Request -> InviteRequest(state, groupName, onApprove, onDecline)
                 is InviteUiState.Approved -> {
@@ -72,8 +81,8 @@ fun InviteScreen(
                     }
                     Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
                 }
-                InviteUiState.Declined -> InviteMessage(R.string.ft_grp_invite_declined, onBack)
-                InviteUiState.Expired -> InviteMessage(R.string.ft_grp_invite_expired, onBack)
+                InviteUiState.Declined -> InviteMessage(R.string.ft_grp_invite_declined, onBack, onNewInvite)
+                InviteUiState.Expired -> InviteMessage(R.string.ft_grp_invite_expired, onBack, onNewInvite)
                 is InviteUiState.Failed -> InviteMessage(
                     when (state.reason) {
                         InviteFailure.GROUP_FULL -> R.string.ft_grp_invite_full_msg
@@ -81,6 +90,8 @@ fun InviteScreen(
                         InviteFailure.UNKNOWN -> R.string.ft_grp_invite_failed
                     },
                     onBack,
+                    // a full group cannot take anyone: no new invitation
+                    onNewInvite.takeIf { state.reason != InviteFailure.GROUP_FULL },
                 )
             }
         }
@@ -88,8 +99,9 @@ fun InviteScreen(
 }
 
 @Composable
-private fun InviteMessage(res: Int, onBack: () -> Unit) {
+private fun InviteMessage(res: Int, onBack: () -> Unit, onNewInvite: (() -> Unit)? = null) {
     InfoCard { Text(stringResource(res), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    if (onNewInvite != null) Button(onClick = onNewInvite, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_invite_new)) }
     FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_back_to_group)) }
 }
 

@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.model.coverage.TrackJumps
+
 /**
  * Incremental, colour-banded track geometry for ~1 Hz updates over long (30 k+ point) sessions.
  *
@@ -109,12 +111,17 @@ class TrackLineBuilder(
         var cur: Run? = null
         var prevLat = 0.0
         var prevLon = 0.0
+        var prev: MapTrackPoint? = null
         for (i in from until to) {
             val p = points[i]
             if (!LatLon(p.lat, p.lon).isValid) continue
             val band = scale.band(p.doseRateMicroSvH, p.level)
             val c = cur
-            if (c == null) {
+            // A teleport (first fix far from the last, resumed elsewhere) starts a new line instead of a straight one across the map.
+            val jump = c != null && prev != null && TrackJumps.isJump(prev.lat, prev.lon, p.lat, p.lon, dtMs(prev, p))
+            if (jump) {
+                cur = Run(band).also { it.add(p.lat, p.lon); runs += it }
+            } else if (c == null) {
                 cur = Run(band).also { it.add(p.lat, p.lon); runs += it }
             } else if (c.band == band) {
                 c.add(p.lat, p.lon)
@@ -123,8 +130,16 @@ class TrackLineBuilder(
                 cur = Run(band).also { it.add(prevLat, prevLon); it.add(p.lat, p.lon); runs += it }
             }
             prevLat = p.lat; prevLon = p.lon
+            prev = p
         }
         return runs
+    }
+
+    /** Time between two points: wall clock when both have it, else the survey clock, else unknown. */
+    private fun dtMs(a: MapTrackPoint, b: MapTrackPoint): Long? = when {
+        a.wallMs != null && b.wallMs != null -> b.wallMs - a.wallMs
+        a.elapsedMs != 0L || b.elapsedMs != 0L -> b.elapsedMs - a.elapsedMs
+        else -> null
     }
 
     private fun simplify(run: Run): Run {
@@ -141,9 +156,10 @@ class TrackLineBuilder(
     }
 
     private fun writeRuns(runs: List<Run>): String {
-        if (runs.isEmpty()) return GeoJsonBuilder.EMPTY
-        val b = GeoJsonBuilder(runs.sumOf { it.size } * 24 + runs.size * 64)
-        for (r in runs) b.lineString(r.lats, r.lons, 0, r.size, props(r.band))
+        val lines = runs.filter { it.size >= 2 } // a lone point (before or after a jump) is no line
+        if (lines.isEmpty()) return GeoJsonBuilder.EMPTY
+        val b = GeoJsonBuilder(lines.sumOf { it.size } * 24 + lines.size * 64)
+        for (r in lines) b.lineString(r.lats, r.lons, 0, r.size, props(r.band))
         return b.build()
     }
 
@@ -152,9 +168,9 @@ class TrackLineBuilder(
         val runs = buildRuns(points, start, points.size, scale)
         if (runs.isEmpty()) return GeoJsonBuilder.EMPTY
         // A lone trailing point (e.g. first fix) still deserves a dot; LineString needs 2 vertices.
-        if (runs.size == 1 && runs[0].size == 1) {
-            val r = runs[0]
-            return GeoJsonBuilder(256).point(r.lats[0], r.lons[0], props(r.band)).build()
+        if (runs.none { it.size >= 2 }) {
+            val r = runs.last()
+            return GeoJsonBuilder(256).point(r.lats[r.size - 1], r.lons[r.size - 1], props(r.band)).build()
         }
         return writeRuns(runs)
     }

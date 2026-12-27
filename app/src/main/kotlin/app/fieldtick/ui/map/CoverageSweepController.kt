@@ -42,6 +42,7 @@ import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapPosition
 import app.fieldtick.map.MapViewport
+import app.fieldtick.map.SweepLineState
 import app.fieldtick.map.Navigation
 import app.fieldtick.map.ui.CoverageSweepPlugin
 import app.fieldtick.model.coverage.AreaCoverageResult
@@ -207,6 +208,27 @@ internal data class SweepStatus(
     /** Group sweep: who proposed it ("me" = [proposedByMe]); null for a sweep of my own. */
     val proposerName: String? = null,
     val proposedByMe: Boolean = false,
+    /** My current speed against the coverage rules: a hint shows when the ground I cross is not (fully) counted. */
+    val pace: app.fieldtick.model.coverage.Pace = app.fieldtick.model.coverage.Pace.NORMAL,
+    /** When this sweep was started (epoch ms), null when unknown. */
+    val startedWallMs: Long? = null,
+)
+
+/**
+ * What a sweep achieved, for the "End sweep?" dialog (still running: [ended] false) and the summary after it (true).
+ * [canContinue]: the stopped plan is still known here, so "Continue" can start it again with the earlier coverage counted.
+ */
+internal data class SweepSummary(
+    val areaId: Long,
+    val areaName: String,
+    val percent: Int,
+    val linesDone: Int,
+    val linesTotal: Int,
+    val durationMs: Long?,
+    val finds: Int,
+    val peakMicroSvH: Double?,
+    val ended: Boolean = false,
+    val canContinue: Boolean = false,
 )
 
 internal data class CoverageUi(
@@ -246,6 +268,8 @@ internal data class CoverageUi(
     val undoPlanId: String? = null,
     /** The declined plan whose lines are shown on the map. */
     val declinedPreview: String? = null,
+    /** The "End sweep?" confirmation (ended = false) or the summary of the sweep just ended (ended = true). */
+    val endSweep: SweepSummary? = null,
 )
 
 /**
@@ -296,6 +320,8 @@ internal class CoverageSweepController(
     private val terrain: TerrainSource = WalksTerrainSource,
     /** Declined and stopped shared plans, kept across restarts. */
     private val proposalMemory: app.fieldtick.data.coverage.ProposalMemory = app.fieldtick.data.coverage.ProposalMemory.None,
+    /** Lanes walked through, kept with the running sweep across restarts. */
+    private val passedStore: PassedLanesStore = PassedLanesStore.None,
 ) {
     val plugin = CoverageSweepPlugin()
 
@@ -325,6 +351,13 @@ internal class CoverageSweepController(
     private var tracker: SweepCueTracker? = null
     private var trackerKey: Any? = null
     private var lastFractions: DoubleArray = DoubleArray(0)
+
+    /** Lanes of the running sweep whose far end I reached (done even when the coverage stayed under the threshold). */
+    private var passed: Set<Int> = emptySet()
+    private var passedFor: Long? = null
+    private var endedPlan: SweepPlan? = null
+    private var passedStartedAt: Long = 0L
+    private var pace = app.fieldtick.model.coverage.PaceTracker()
     private var lastView: SweepView? = null
     private var lastPlan: SweepPlan? = null
     private var jobs: List<Job> = emptyList()
@@ -441,10 +474,13 @@ internal class CoverageSweepController(
     /** Own position (1 Hz while surveying or tracking): drives the off-line cue and the distance to the next line. */
     fun onPosition(p: MapPosition?) {
         position = p
+        if (p != null && !p.stale) pace.add(nowMs(), p.lat, p.lon)
         val t = tracker ?: return
         val plan = lastPlan ?: return
         if (p == null) return
-        val cues = t.update(nowMs(), GeoPoint(p.lat, p.lon), lastFractions)
+        val here = GeoPoint(p.lat, p.lon)
+        if (markPassed(plan, lastView?.next, here)) kick.trySend(Unit)
+        val cues = t.update(nowMs(), here, lastFractions, passed)
         if (ui.audioCues) cues.forEach(::speakCue)
         val view = lastView
         val next = view?.next?.let { plan.lines.getOrNull(it) }
@@ -452,6 +488,20 @@ internal class CoverageSweepController(
         if (st != null && next != null) {
             ui = ui.copy(sweep = st.copy(toNextM = Geo.distanceM(p.lat, p.lon, next.start.lat, next.start.lon)))
         }
+    }
+
+    /**
+     * Walking past the end of my next lane finishes it when most of it was covered: the lane counts as done even if the
+     * footprint left holes (a fast pace, GNSS jitter). Returns true when a lane was newly marked.
+     */
+    private fun markPassed(plan: SweepPlan, next: Int?, at: GeoPoint): Boolean {
+        val line = next?.let { plan.lines.getOrNull(it) } ?: return false
+        if (next in passed) return false
+        val tolerance = maxOf(plan.spacingM, 3.0)
+        if (!SweepProgress.walkedPastEnd(line, lastFractions.getOrElse(next) { 0.0 }, at, tolerance)) return false
+        passed = passed + next
+        passedFor?.let { passedStore.save(it, passedStartedAt, passed) }
+        return true
     }
 
     // ---- navigate to (voice)
@@ -1119,20 +1169,63 @@ internal class CoverageSweepController(
         if (adopted == null) ui = ui.copy(sweepFailed = true) else kick.trySend(Unit)
     }
 
-    fun stopSweep() {
+    /** "End sweep": ask first, showing what has been done so far. "Resume later" ([dismissEnd]) leaves the sweep running and saved. */
+    fun askStopSweep() {
+        val st = ui.sweep ?: return
+        scope.launch { ui = ui.copy(endSweep = summaryOf(st, ended = false)) }
+    }
+
+    fun dismissEnd() { if (ui.endSweep != null) ui = ui.copy(endSweep = null) }
+
+    private suspend fun summaryOf(st: SweepStatus, ended: Boolean): SweepSummary {
+        val since = st.startedWallMs
+        val hi = since?.let { runCatching { repo().sweepHighlights(it) }.getOrNull() }
+        val view = lastView
+        val done = view?.states?.count { it == SweepLineState.DONE } ?: st.doneMine
+        return SweepSummary(
+            areaId = st.areaId, areaName = st.areaName, percent = st.overallPercent, linesDone = done, linesTotal = st.totalLines,
+            durationMs = since?.let { (nowMs() - it).coerceAtLeast(0) }, finds = hi?.finds ?: 0, peakMicroSvH = hi?.peakMicroSvH,
+            ended = ended,
+        )
+    }
+
+    /** After the summary: start the ended sweep again, counting what was walked. */
+    fun continueSweep() {
+        val ended = ui.endSweep?.takeIf { it.ended && it.canContinue } ?: return
+        val plan = endedPlan ?: return
         scope.launch {
+            ui = ui.copy(endSweep = null)
+            val near = position?.let { GeoPoint(it.lat, it.lon) }
+            val started = repo().startSweepPlan(ended.areaId, plan, near, countEarlier = true)
+            if (started == null) ui = ui.copy(sweepFailed = true)
+            kick.trySend(Unit)
+        }
+    }
+
+    fun stopSweep() {
+        val st = ui.sweep
+        val plan = lastPlan
+        val ownSweep = areas.firstOrNull { it.sweepActive }?.groupPlanId == null
+        scope.launch {
+            val summary = st?.let { summaryOf(it, ended = true).copy(canContinue = ownSweep && plan != null) }
+            endedPlan = plan.takeIf { ownSweep }
             // A group plan the user stops is not adopted again; a newer plan of the outing starts normally.
             proposals.stopped(areas.firstOrNull { it.sweepActive }?.groupPlanId)
             repo().stopSweep()
             tracker = null
+            // The key must go with the tracker: starting the same area again gives the same key, and a stale key kept the tracker null.
+            trackerKey = null
             lastPlan = null
             lastView = null
+            passed = emptySet()
+            passedFor = null
+            passedStore.clear()
             plugin.setSweepLines(GeoJsonBuilder.EMPTY)
             plugin.setSweepEnds(GeoJsonBuilder.EMPTY)
             plugin.setAreaFill(GeoJsonBuilder.EMPTY)
             plugin.setAreaOutline(GeoJsonBuilder.EMPTY)
             plugin.selectedLine = null
-            ui = ui.copy(sweep = null, line = null)
+            ui = ui.copy(sweep = null, line = null, endSweep = summary)
             // A proposal that arrived while this sweep was running is still waiting.
             onGroupPlan(group.value?.plan?.value)
         }
@@ -1156,7 +1249,7 @@ internal class CoverageSweepController(
         val me = myId()
         val g = group.value
         val claims = g?.claims?.value.orEmpty()
-        val done = lastFractions.getOrElse(index) { 0.0 } >= app.fieldtick.model.coverage.SweepProgress.DONE_FRACTION
+        val done = SweepProgress.withPassed(lastFractions, passed).getOrElse(index) { 0.0 } >= SweepProgress.DONE_FRACTION
         val owner = LineClaims.ownerOf(index, lastAssignment)
         val ownerName = members.firstOrNull { it.id == owner }?.name
         return LineUi(
@@ -1289,7 +1382,15 @@ internal class CoverageSweepController(
         val participants = g?.participants?.value?.takeIf { g.plan.value?.planId == active.groupPlanId }
         val roster = members.map { it.id }.filter { participants == null || it in participants }.ifEmpty { listOf(ME) }
         val assignment = SweepSplit.assign(plan.lines.size, roster, g?.claims?.value.orEmpty(), g?.weights?.value.orEmpty())
-        val view = SweepModel.view(plan, fractions, assignment, myId(), colors.me, colors.done) { colorOf(it) }
+        if (passedFor != active.id || passedStartedAt != since) {
+            passedFor = active.id
+            passedStartedAt = since
+            passed = passedStore.load(active.id, since)
+        }
+        lastFractions = fractions
+        // The lane I am at the end of right now is done even if the footprint left holes in it.
+        position?.let { p -> SweepModel.view(plan, fractions, assignment, myId(), colors.me, colors.done, passed) { colorOf(it) }.next?.let { markPassed(plan, it, GeoPoint(p.lat, p.lon)) } }
+        val view = SweepModel.view(plan, fractions, assignment, myId(), colors.me, colors.done, passed) { colorOf(it) }
         lastAssignment = assignment
         lastPlan = plan
         lastFractions = fractions
@@ -1301,7 +1402,7 @@ internal class CoverageSweepController(
             trackerKey = key
         }
         val pos = position
-        val cues = tracker!!.update(nowMs(), pos?.let { GeoPoint(it.lat, it.lon) }, fractions)
+        val cues = tracker!!.update(nowMs(), pos?.let { GeoPoint(it.lat, it.lon) }, fractions, passed)
         if (ui.audioCues) cues.forEach(::speakCue)
 
         plugin.setAreaFill(CoverageGeoJson.areaFill(sweep.polygon))
@@ -1325,6 +1426,8 @@ internal class CoverageSweepController(
                 spacingM = plan.spacingM,
                 members = roster.size,
                 finished = view.next == null,
+                pace = pace.paceAt(nowMs()),
+                startedWallMs = active.lastSweptWallMs,
                 toNextM = if (pos != null && next != null) Geo.distanceM(pos.lat, pos.lon, next.start.lat, next.start.lon) else null,
                 proposerName = active.groupProposerHex?.let { hex -> members.firstOrNull { it.id.hex == hex }?.name.orEmpty() },
                 proposedByMe = active.groupProposerHex != null && active.groupProposerHex == members.firstOrNull { it.isMe }?.id?.hex,
@@ -1356,7 +1459,9 @@ internal class CoverageSweepController(
 
     private fun SurveyArea.toRow(): AreaRow {
         val polygon = PolygonCodec.decode(polygon)
-        return AreaRow(id, name, sourceLabel, polygon?.let { Geo.areaM2(it) } ?: 0.0, sweepActive, ui.areas.firstOrNull { it.id == id }?.percent, AreaKind.of(kind), lastSweptWallMs, polygon?.outer?.takeIf { it.isNotEmpty() }?.let { o -> app.fieldtick.map.GeoBounds(o.minOf { it.lat }, o.minOf { it.lon }, o.maxOf { it.lat }, o.maxOf { it.lon }).takeIf { it.isValid } })
+        // A circle shows the exact area of its radius, like the circle tool does (its saved ring is a 48-gon, 0.6 % smaller).
+        val circleArea = circleRadiusM?.takeIf { it > 0.0 && AreaKind.of(kind) == AreaKind.CIRCLE }?.let { Math.PI * it * it }
+        return AreaRow(id, name, sourceLabel, circleArea ?: polygon?.let { Geo.areaM2(it) } ?: 0.0, sweepActive, ui.areas.firstOrNull { it.id == id }?.percent, AreaKind.of(kind), lastSweptWallMs, polygon?.outer?.takeIf { it.isNotEmpty() }?.let { o -> app.fieldtick.map.GeoBounds(o.minOf { it.lat }, o.minOf { it.lon }, o.maxOf { it.lat }, o.maxOf { it.lon }).takeIf { it.isValid } })
     }
 
     companion object {

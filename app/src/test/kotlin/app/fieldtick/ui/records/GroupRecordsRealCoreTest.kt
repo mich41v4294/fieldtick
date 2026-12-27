@@ -70,6 +70,35 @@ class GroupRecordsRealCoreTest {
         assertThat(ui.incompleteMembers).isEqualTo(0)
     }
 
+    /**
+     * Out of range is not "incomplete": with every link down this phone cannot know whether a friend's track is complete, so the
+     * session detail must not say "Tracks still incomplete" for a friend whose data all arrived before the links dropped.
+     */
+    @Test fun aFriendOutOfRangeIsNotReportedIncomplete() {
+        net.cut(a, b); net.cut(a, c)
+        net.advance(120_000)
+        val ui = GroupRecordsMapper.outing(snapshot(), a.repo.groups.value)
+        assertThat(ui.members.single { it.name == "Jana" }.complete).isTrue()
+        assertThat(ui.incompleteMembers).isEqualTo(0)
+        // ...and not "All tracks are complete" either: it was not checked
+        assertThat(ui.syncChecked).isFalse()
+    }
+
+    /** The sync status describes the outing this phone takes part in now; an ended outing's record does not take it over. */
+    @Test fun anEndedOutingDoesNotBorrowTheRunningOutingsSyncStatus() {
+        for (n in listOf(a, b, c)) n.exec { n.repo.leaveOuting(outing.id) }
+        net.advance(120_000)
+        val next = a.exec { a.repo.startOuting(group.id, "Second") }
+        net.advance(5_000)
+        net.cut(a, b); net.cut(a, c)
+        net.advance(120_000)
+        assertThat(a.repo.syncStatus.value.members.any { !it.complete }).isTrue() // the running outing: nobody linked
+        val ui = GroupRecordsMapper.outing(snapshot(), a.repo.groups.value)
+        assertThat(ui.incompleteMembers).isEqualTo(0)
+        assertThat(ui.syncChecked).isFalse()
+        next.hashCode()
+    }
+
     @Test fun chipCountsPeopleOfTheGroupForTheOuting() {
         val chips = GroupRecordsMapper.chips(a.repo.groups.value)
         val chip = chips.getValue(outing.id.hex)

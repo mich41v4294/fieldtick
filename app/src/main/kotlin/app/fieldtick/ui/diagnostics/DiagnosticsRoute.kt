@@ -64,6 +64,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Diagnostics (log, record counts, captures, debug bundle, developer switches). CONTRACT. */
+/** Developer alarm test: the simulator's count rate is multiplied by this for this many seconds. */
+private const val SPIKE_FACTOR = 50.0
+private const val SPIKE_SECONDS = 30.0
+
 @Composable
 fun DiagnosticsRoute(
     onBack: () -> Unit,
@@ -83,6 +87,9 @@ fun DiagnosticsRoute(
     val noBrowser = stringResource(R.string.ft_gh_no_browser)
     val linkLossStarted = stringResource(R.string.ft_setup_diag_link_loss_started)
     val linkLossNone = stringResource(R.string.ft_setup_diag_link_loss_none)
+    // Simulator fault tools (link loss, dose spike) are for debug builds only.
+    val debuggable = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val spikeStarted = stringResource(R.string.ft_setup_diag_spike_started)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -146,6 +153,13 @@ fun DiagnosticsRoute(
                     g.session.setSimulatorSilent(false)
                 }
             }
+            override fun onSimulateDoseSpike() {
+                if (!context.app.graph.session.injectSimulatorSpike(SPIKE_FACTOR, SPIKE_SECONDS)) {
+                    scope.launch { snackbar.showSnackbar(linkLossNone) }
+                    return
+                }
+                scope.launch { snackbar.showSnackbar(spikeStarted) }
+            }
             override fun onExperimentalDetectorsChange(enabled: Boolean) = vm.setExperimentalDetectors(enabled)
             override fun onReportOnGitHub() = vm.reportOnGitHub()
             override fun onShareCrashReports() = vm.shareCrashReports()
@@ -169,7 +183,7 @@ fun DiagnosticsRoute(
         // Each extended FAB is 56 dp + 12 dp gap; reserve their column (+ 16 dp outer padding) below the list.
         val fabCount = (if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) 1 else 0) +
             1 + (if (state.developerMode) 1 else 0)
-        DiagnosticsScreen(state, actions, bottomContentPadding = if (fabCount == 0) 0.dp else (68 * fabCount + 16).dp)
+        DiagnosticsScreen(state.copy(debugBuild = debuggable), actions, bottomContentPadding = if (fabCount == 0) 0.dp else (68 * fabCount + 16).dp)
         Column(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
             horizontalAlignment = Alignment.End,

@@ -54,8 +54,8 @@ data class CommunityMapTheme(val outlineArgb: Int, val selectionArgb: Int, val l
  * below the user's track, finds and position.
  *
  * Visual language: the same dose colours as the user's own finds (from the app's [DoseColorScale]),
- * but each source has its own point shape ([SourceInfo.pointShape]: Žhavá místa diamonds, Safecast
- * hexagons) and monitoring stations are rounded squares (own finds are circles), outlined in the
+ * but each source has its own point shape ([SourceInfo.pointShape]: Žhavá místa and Safecast
+ * hexagons; own finds never use a hexagon) and monitoring stations are rounded squares (own finds are circles), outlined in the
  * theme surface colour. Groups of points are circles with a count, coloured by their hottest member.
  * Values in counts without a documented conversion are grey. All payloads are kept and re-applied
  * on every style load. Loaded routes are drawn together below the app's own content; the open route

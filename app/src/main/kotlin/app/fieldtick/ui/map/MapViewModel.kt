@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -156,12 +157,15 @@ class MapViewModel(
         .map { value -> value.takeIf { it.isFinite() } }
         .onStart { emit(null) }
 
+    private var lastCustomLayers = CustomLayerSet()
+
     val state: StateFlow<MapUiState> = combine(
         survey,
         sources.settings.distinctUntilChanged(),
         combine(
             sources.finds().onStart { emit(emptyList()) },
-            sources.customLayers().onStart { emit(CustomLayerSet()) },
+            // The last set seen is shown until the reload completes (the Layers badge keeps its count meanwhile).
+            sources.customLayers().onEach { lastCustomLayers = it }.onStart { emit(lastCustomLayers) },
         ) { finds, custom -> finds to custom },
         combine(track.onStart { emit(emptyList()) }, position, heading, ticks) { t, p, h, _ -> Triple(t, p, h) },
         combine(focusStore, liveTargets) { f, live -> NavTargets.resolve(f, live) },
@@ -340,7 +344,9 @@ class MapViewModel(
                             // Tracks of merged shared-trip sessions ride along as extra read-only lines, merged with the
                             // loader's latest set whenever either side changes.
                             val mutex = kotlinx.coroutines.sync.Mutex()
-                            var latestSet = CustomLayerSet()
+                            // null until the loader has published once: sending the trip tracks alone before that would show an
+                            // empty imported set for a moment (the Layers badge dropped by one while the layers reloaded).
+                            var latestSet: CustomLayerSet? = null
                             var latestTracks = emptyList<CustomMapLayer>()
                             launch {
                                 combine(g.dataAsync().sessions.observeOriginSessions(), SharedTripVisibility.hidden(app), SharedTripVisibility.groupShown(app)) { s, h, on -> Triple(s, h, on) }
@@ -348,7 +354,7 @@ class MapViewModel(
                                         val tracks = if (on) SharedTripTracks.layers(sessions, hidden) { id, after, limit -> g.dataAsync().sessions.samplesPage(id, after, limit) }.first() else emptyList()
                                         mutex.withLock {
                                             latestTracks = tracks
-                                            send(latestSet.copy(layers = latestSet.layers + tracks))
+                                            latestSet?.let { send(it.copy(layers = it.layers + tracks)) }
                                         }
                                     }
                             }

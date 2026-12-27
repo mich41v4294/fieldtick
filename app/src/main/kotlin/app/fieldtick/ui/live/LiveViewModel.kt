@@ -28,7 +28,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -59,12 +62,19 @@ interface LiveRecords {
     suspend fun discardRock(rockId: Long?, findId: Long?, spectrumId: Long?, startedAtWallMs: Long)
 
     fun onRecordingStopped()
+
+    /**
+     * The number of finds stored for [sessionId], live (the database is the source of truth: the engine's own counter
+     * restarts with the process and also counts finds made before recording). Null when the count cannot be observed.
+     */
+    fun observeSessionFindCount(sessionId: Long): Flow<Int>? = null
 }
 
 /**
  * Live (home) screen: maps [SurveyState] + settings + a 1 Hz clock to [LiveUiState] and every
  * [LiveActions] to [SurveyCommands].
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LiveViewModel(
     survey: StateFlow<SurveyState>,
     private val commands: SurveyCommands,
@@ -92,6 +102,8 @@ class LiveViewModel(
         val notificationsBlocked: Boolean = false,
         /** Capture time of the unsteady background the user chose to keep. */
         val keptUnsteadyBackground: Long? = null,
+        /** Finds stored for the recording that is running, from the database; null when not recording. */
+        val sessionFinds: Int? = null,
     )
 
     private val local = MutableStateFlow(Local(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()))
@@ -122,6 +134,7 @@ class LiveViewModel(
                 rockRank = l.rank.takeIf { l.rankedRockId != null && l.rankedRockId == s.rock.savedRockId },
                 alarmNotificationsBlocked = l.notificationsBlocked,
                 dismissedUnsteadyBackgroundWallMs = l.keptUnsteadyBackground,
+                sessionFindsCount = l.sessionFinds,
             ),
             strings,
             historyCache,
@@ -129,6 +142,15 @@ class LiveViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), LiveUiState(nowWallMs = System.currentTimeMillis()))
 
     init {
+        // The recording's find count comes from the stored finds, so it survives a process restart and matches Records.
+        viewModelScope.launch {
+            survey.map { it.recording.activeSessionId }.distinctUntilChanged()
+                .flatMapLatest { id ->
+                    if (id == null) flowOf(null)
+                    else (records.observeSessionFindCount(id) ?: flowOf(null)).map<Int?, Int?> { it }
+                }
+                .collect { n -> local.update { it.copy(sessionFinds = n) } }
+        }
         // Find-my-detector: remember where the phone was the last time the detector delivered data.
         viewModelScope.launch {
             survey.collect { s ->
@@ -303,4 +325,7 @@ internal class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
 
     // The after-session Drive backup is triggered app-wide when any recording ends (FieldTickApp).
     override fun onRecordingStopped() = Unit
+
+    override fun observeSessionFindCount(sessionId: Long): Flow<Int>? =
+        flow { emitAll(app.graph.dataAsync().finds.observeSessionFinds(sessionId).map { it.size }) }
 }

@@ -40,6 +40,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
@@ -87,8 +91,62 @@ data class LiveTabletop(val hingeTopPx: Float, val hingeBottomPx: Float)
 
 val LocalLiveTabletop = androidx.compose.runtime.staticCompositionLocalOf<LiveTabletop?> { null }
 
+/** Gap between the floating field toolbar and the snackbar above it. */
+private val SnackbarGap = 8.dp
+
+/** Distance between the bottom of the toolbar stack and the screen's safe edge (see [LiveScreen]). */
+private val FloatingBottomInset = 16.dp
+
+/** Bottom inset used before the toolbar has been measured (and without one it is just [SnackbarGap]). */
+val LiveSnackbarBottomOffset = 96.dp
+
+/**
+ * Bottom inset of the Live snackbar host: it floats just above the field toolbar, whatever its measured height
+ * ([toolbarHeight], 0 when no toolbar floats at the bottom: glove mode and large fonts make it taller than a constant).
+ */
+fun liveSnackbarInset(toolbarHeight: Dp): Dp = if (toolbarHeight <= 0.dp) SnackbarGap else toolbarHeight + FloatingBottomInset + SnackbarGap
+
+/**
+ * Height of the snackbar currently shown over the Live screen (0 when none). The scrolling content makes room for it, so
+ * the last controls (Record) can always be scrolled clear of a long-lived snackbar instead of being hidden under it.
+ */
+val LocalLiveSnackbarHeight = compositionLocalOf { 0.dp }
+
+/**
+ * Bottom clearance of the scrolling content: the floating controls, or the snackbar above them when it shows.
+ * [snackbarInset] is where the snackbar sits ([liveSnackbarInset]).
+ */
+internal fun liveContentClearance(toolbarClearance: Dp, snackbarHeight: Dp, snackbarInset: Dp = LiveSnackbarBottomOffset): Dp =
+    if (snackbarHeight <= 0.dp) toolbarClearance else maxOf(toolbarClearance, snackbarInset) + snackbarHeight + SnackbarGap
+
+/**
+ * Scroll state of a Live column. When the snackbar appears while the user is at the end of the content (where Record is),
+ * the content follows to the new end so Record stays above the snackbar without any scrolling by the user.
+ */
 @Composable
-fun LiveScreen(state: LiveUiState, actions: LiveActions, modifier: Modifier = Modifier) {
+private fun rememberLiveScrollState(): ScrollState {
+    val scroll = rememberScrollState()
+    val shown = LocalLiveSnackbarHeight.current > 0.dp
+    LaunchedEffect(shown) {
+        if (!shown) return@LaunchedEffect
+        val atEnd = scroll.value >= scroll.maxValue - 4
+        if (atEnd) {
+            withFrameNanos { }
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
+    return scroll
+}
+
+@Composable
+fun LiveScreen(
+    state: LiveUiState,
+    actions: LiveActions,
+    modifier: Modifier = Modifier,
+    /** Reports the measured height of the floating toolbar stack at the bottom (0 when there is none), for the snackbar anchor. */
+    onToolbarHeightChange: (Dp) -> Unit = {},
+) {
     LiveTheme(state.display, state.reduceMotion) {
         KeepScreenOn(state.display.keepScreenOn)
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -103,7 +161,12 @@ fun LiveScreen(state: LiveUiState, actions: LiveActions, modifier: Modifier = Mo
                 val clearance = with(density) { floatingPx.toDp() } + FloatingBottomInset + 8.dp
                 // Without a connection and survey there is nothing a field toolbar can act on.
                 val showToolbar = state.surveying || state.link.state != LinkState.DISCONNECTED
-                CompositionLocalProvider(LocalToolbarClearance provides if (showToolbar) clearance else 0.dp) {
+                val snackbarHeight = LocalLiveSnackbarHeight.current
+                val bottomToolbarHeight = if (showToolbar && !shortLandscape) with(density) { floatingPx.toDp() } else 0.dp
+                val reportToolbarHeight by rememberUpdatedState(onToolbarHeightChange)
+                LaunchedEffect(bottomToolbarHeight) { reportToolbarHeight(bottomToolbarHeight) }
+                val snackbarInset = liveSnackbarInset(bottomToolbarHeight)
+                CompositionLocalProvider(LocalToolbarClearance provides liveContentClearance(if (showToolbar) clearance else 0.dp, snackbarHeight, snackbarInset)) {
                     if (tabletop != null) {
                         TabletopPane(state, actions, maxWidth, tabletop)
                     } else if (shortLandscape) {
@@ -140,8 +203,6 @@ fun LiveScreen(state: LiveUiState, actions: LiveActions, modifier: Modifier = Mo
     }
 }
 
-private val FloatingBottomInset = 16.dp
-
 /** Bottom padding the scrolling columns need to clear the floating controls (measured in [LiveScreen]). */
 private val LocalToolbarClearance = compositionLocalOf { 104.dp }
 
@@ -156,7 +217,7 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberLiveScrollState())
             .padding(horizontal = tokens.pad)
             .padding(top = 8.dp, bottom = toolbarClearance(state)),
         verticalArrangement = Arrangement.spacedBy(tokens.gap),
@@ -203,7 +264,7 @@ private fun TabletopPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp,
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberLiveScrollState())
                 .padding(horizontal = tokens.pad)
                 .padding(top = 8.dp, bottom = toolbarClearance(state)),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
@@ -233,7 +294,7 @@ private fun TwoPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxH
             Modifier
                 .weight(0.44f)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberLiveScrollState())
                 .padding(top = 8.dp, bottom = toolbarClearance(state)),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
             horizontalAlignment = Alignment.CenterHorizontally,

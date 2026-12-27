@@ -106,6 +106,8 @@ class LiveScreenshotTest {
     @Test fun tablet() = shoot("live_tablet", { LiveSamples.danger(it) }, qualifiers = "w840dp-h900dp-xhdpi")
     @Test fun fontScale130() = shoot("live_font_130", { LiveSamples.notice(it) }, fontScale = 1.3f, qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun fontScale150() = shoot("live_font_150", { LiveSamples.notice(it) }, fontScale = 1.5f, qualifiers = "w360dp-h780dp-xxhdpi")
+    @Test fun fontScale200() = shoot("live_font_200", { LiveSamples.notice(it) }, fontScale = 2.0f, qualifiers = "w360dp-h1600dp-xxhdpi")
+    @Test fun fontScale200Dark() = shoot("live_font_200_dark", { LiveSamples.calm() }, fontScale = 2.0f, dark = true, qualifiers = "w360dp-h1600dp-xxhdpi")
     @Test fun smallWidth() = shoot("live_small_360", { LiveSamples.danger(it) }, qualifiers = "w360dp-h740dp-xxhdpi")
     @Test fun notice411() = shoot("live_notice_411", { LiveSamples.notice(it) }, qualifiers = "w411dp-h915dp-xxhdpi")
 

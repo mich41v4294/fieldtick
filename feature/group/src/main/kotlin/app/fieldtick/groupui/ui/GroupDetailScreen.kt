@@ -80,6 +80,7 @@ import app.fieldtick.groupui.model.MemberUi
 import app.fieldtick.groupui.model.OutingPhase
 import app.fieldtick.groupui.model.TransportKind
 import app.fieldtick.groupui.model.TransportProblem
+import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupDetailScreenState
 import app.fieldtick.groupui.vm.GroupMessage
 import kotlinx.coroutines.flow.Flow
@@ -107,6 +108,8 @@ data class GroupDetailActions(
     /** "Try again" / close on the banner of a failed action. */
     val onRetry: () -> Unit = {},
     val onDismissFailure: () -> Unit = {},
+    /** Asks for the Nearby devices permission (the sync card offers it when Nearby waits for it). */
+    val onAllowNearby: () -> Unit = {},
 )
 
 /** Group detail: sync status, the outing (start / join / stop), members with their state, invite, leave. */
@@ -174,7 +177,7 @@ private fun DetailList(
                 actionLabel = stringResource(R.string.ft_grp_try_again), onAction = a.onRetry, onDismiss = a.onDismissFailure,
             )
         }
-        item { SyncCard(d) }
+        item { SyncCard(d, a) }
         if (d.rekeyNeeded && d.iAmOrganizer) item {
             InfoCard(container = MaterialTheme.colorScheme.tertiaryContainer) {
                 Text(stringResource(R.string.ft_grp_rekey_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -279,7 +282,7 @@ private const val ASK_LEAVE = "leave"
 private const val ASK_DISSOLVE = "dissolve"
 
 @Composable
-private fun SyncCard(d: GroupDetailUi) {
+private fun SyncCard(d: GroupDetailUi, a: GroupDetailActions) {
     val now = nowMs()
     InfoCard(container = MaterialTheme.colorScheme.surfaceContainer) {
         val text = syncText(d.sync)
@@ -300,7 +303,23 @@ private fun SyncCard(d: GroupDetailUi) {
         d.sync.transports.filter { it.kind == TransportKind.NEARBY && it.problem == TransportProblem.NOT_AVAILABLE }.firstOrNull()?.let {
             Text(stringResource(R.string.ft_grp_nearby_missing_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        // Why friends' phones cannot be found right now, with the way out where the app has one.
+        for (t in d.sync.transports) transportNoteText(t)?.let { res ->
+            Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (d.sync.transports.any { it.kind == TransportKind.NEARBY && it.problem == TransportProblem.NEEDS_PERMISSION }) {
+            FilledTonalButton(onClick = a.onAllowNearby, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
+        }
     }
+}
+
+/** The short line the sync card shows for a transport that cannot work now; null when there is nothing to say. */
+internal fun transportNoteText(t: TransportStatusUi): Int? = when (t.problem) {
+    TransportProblem.NEEDS_PERMISSION -> if (t.kind == TransportKind.NEARBY) R.string.ft_grp_transport_needs_permission else null
+    TransportProblem.RADIO_OFF -> R.string.ft_grp_transport_radio_off
+    TransportProblem.NO_NETWORK -> R.string.ft_grp_transport_no_network
+    TransportProblem.ISOLATED -> R.string.ft_grp_transport_isolated
+    TransportProblem.NONE, TransportProblem.NOT_AVAILABLE, TransportProblem.OFF_IN_SETTINGS -> null
 }
 
 @Composable

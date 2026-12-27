@@ -59,8 +59,11 @@ fun GroupRecordsBlock(
             for (m in group.members) MemberRow(m, locale, doseUnit)
         }
         Text(
-            if (group.incompleteMembers == 0) stringResource(R.string.st_grp_sync_complete)
-            else stringResource(R.string.st_grp_sync_incomplete, group.incompleteMembers) + " " + stringResource(R.string.st_grp_sync_hint),
+            when {
+                group.incompleteMembers > 0 -> stringResource(R.string.st_grp_sync_incomplete, group.incompleteMembers) + " " + stringResource(R.string.st_grp_sync_hint)
+                group.syncChecked -> stringResource(R.string.st_grp_sync_complete)
+                else -> stringResource(R.string.st_grp_sync_unchecked)
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

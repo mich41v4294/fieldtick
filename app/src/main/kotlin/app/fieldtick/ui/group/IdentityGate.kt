@@ -26,10 +26,13 @@ class IdentityGate(
     /** The start-up check is done (whatever its result). */
     fun open() = latch.countDown()
 
-    /** Call before every identity access. */
+    /**
+     * Call before every identity access. A background wait that runs out also fails with [GroupNotReadyException]: going ahead
+     * would load or create an identity the start-up check has not looked at yet, which is what the gate exists to prevent.
+     */
     fun beforeIdentity() {
         if (isOpen) return
         if (onMainThread()) throw GroupNotReadyException()
-        latch.await(waitMs, TimeUnit.MILLISECONDS)
+        if (!latch.await(waitMs, TimeUnit.MILLISECONDS)) throw GroupNotReadyException()
     }
 }

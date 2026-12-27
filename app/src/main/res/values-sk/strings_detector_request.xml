@@ -52,6 +52,17 @@
     <string name="dreq_scanning">Hľadanie zariadení v okolí…</string>
     <string name="dreq_nothing_found">Zatiaľ nič nenájdené.</string>
     <string name="dreq_rescan">Hľadať znova</string>
+    <string name="dreq_hint_consent">Na pokračovanie zaškrtnite súhlas nižšie</string>
+    <string name="dreq_hint_transport">Na pokračovanie vyberte, ako sa detektor pripája</string>
+    <string name="dreq_none_title">Nenašiel sa žiadny detektor</string>
+    <string name="dreq_none_tip_1">Zapnite detektor a držte ho do jedného metra od telefónu.</string>
+    <string name="dreq_none_tip_2">Zatvorte aplikáciu dodanú s detektorom: mnohé detektory prijmú len jedno pripojenie.</string>
+    <string name="dreq_none_tip_3">Skontrolujte, že je zapnuté Bluetooth alebo zapojený USB kábel.</string>
+    <string name="dreq_scan_again">Hľadať znova</string>
+    <string name="dreq_help">Pomocník</string>
+    <string name="dreq_help_title">Ako nájsť detektor</string>
+    <string name="dreq_help_body">FieldTick zobrazí len zariadenia, ktoré sa počas hľadania ohlásia. Detektor, ktorý je už pripojený k inému telefónu alebo aplikácii, sa neukáže. Niektoré detektory sa ohlasujú len krátko po zapnutí: vypnite ho, znova zapnite a hľadajte znova. Ak neviete, ako sa pripája, vráťte sa späť a zvoľte „Neviem“.</string>
+    <string name="dreq_help_close">Rozumiem</string>
     <string name="dreq_supported_tag">Podporované</string>
     <string name="dreq_unknown_tag">Nerozpoznané</string>
     <string name="dreq_signal">%1$d dBm</string>

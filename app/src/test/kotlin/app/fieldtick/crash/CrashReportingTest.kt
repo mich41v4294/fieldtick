@@ -32,6 +32,21 @@ class CrashReportingTest {
     private fun exit(reason: Int, ts: Long, desc: String = "d", trace: String? = null) =
         ExitEntry(reason, ts, desc, 100, 0, 1, 2) { trace?.let { ByteArrayInputStream(it.toByteArray()) } }
 
+    @Test fun `plain process kills never become crash records`() {
+        val dir = tmp.newFolder()
+        val store = CrashStore(dir)
+        val now = 1_700_000_000_000L
+        val seen = java.io.File(dir, "exit_seen.txt").also { it.writeText((now - 100_000).toString()) }
+        // SIGNALED (2), LOW_MEMORY (3), USER_REQUESTED (10), OTHER (13), USER_STOPPED (11), a SIGKILL "native" exit: none is a crash.
+        val kills = listOf(2, 3, 10, 11, 13, 7).mapIndexed { i, r -> exit(r, now - 50_000 + i * 1000L) } +
+            ExitEntry(ExitReasons.REASON_CRASH_NATIVE, now - 10_000, "signal 9", 100, 9, 1, 2) { null }
+        assertThat(ExitReasons.record(kills, store, seen, now)).isEqualTo(0)
+        assertThat(store.list()).isEmpty()
+        // A real SIGSEGV still is one.
+        val segv = ExitEntry(ExitReasons.REASON_CRASH_NATIVE, now - 5_000, "signal 11", 100, 11, 1, 2) { null }
+        assertThat(ExitReasons.record(listOf(segv), store, seen, now)).isEqualTo(1)
+    }
+
     @Test fun `exit history becomes records once, ANR keeps a capped scrubbed trace`() {
         val dir = tmp.newFolder()
         val store = CrashStore(dir)

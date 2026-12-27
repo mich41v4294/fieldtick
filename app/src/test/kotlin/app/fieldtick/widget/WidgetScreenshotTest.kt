@@ -16,6 +16,8 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.Trend
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -99,5 +101,15 @@ class WidgetScreenshotTest {
                 org.junit.Assert.assertTrue("$tag ${c.getString(id)}", c.getString(id).length <= 12)
             }
         }
+    }
+
+    /** Padding follows the launcher corner radius, but never eats the 110 dp height. */
+    @Test fun cornerInsetFollowsTheRadiusWithinBounds() {
+        assertEquals(4f, WidgetInsets.inset(8.dp).value, 0.001f)
+        assertEquals(16 * 0.29f, WidgetInsets.inset(16.dp).value, 0.001f)
+        assertEquals(28 * 0.29f, WidgetInsets.inset(28.dp).value, 0.001f)
+        assertEquals(10f, WidgetInsets.inset(100.dp).value, 0.001f)
+        val inset = WidgetInsets.cornerInset(ApplicationProvider.getApplicationContext<Context>())
+        assertTrue(inset.value in 4f..10f)
     }
 }

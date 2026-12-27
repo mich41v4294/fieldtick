@@ -16,6 +16,7 @@
     <string name="imp_state_empty">No files to import.</string>
     <string name="imp_state_summary_done">Done: %1$d imported</string>
     <string name="imp_state_summary_done_failed">Done: %1$d imported, %2$d failed</string>
+    <string name="imp_state_summary_backup_staged">Backup ready. Confirm and restart in Backup to finish.</string>
 
     <!-- Kind labels -->
     <string name="imp_kind_backup">FieldTick backup</string>
@@ -29,7 +30,7 @@
     <string name="imp_kind_unknown">Unsupported file</string>
 
     <!-- Backup preview -->
-    <string name="imp_backup_counts">%1$d sessions · %2$d finds · %3$d spectra · %4$d photos</string>
+    <string name="imp_backup_counts">Sessions: %1$d · finds: %2$d · spectra: %3$d · photos: %4$d</string>
     <string name="imp_backup_db_version">Database v%1$d</string>
     <string name="imp_backup_safety_note">FieldTick stages this backup safely and never applies it automatically. Confirm and restart in Backup to replace local data.</string>
 
@@ -49,8 +50,11 @@
     <string name="imp_track_import_anyway">Import anyway as a new session</string>
 
     <!-- GPX preview -->
-    <string name="imp_gpx_format">GPX 1.1 · OSMAND extensions</string>
-    <string name="imp_gpx_counts">Points: %1$d · Routes: %2$d · Tracks: %3$d · Areas: %4$d</string>
+    <string name="imp_gpx_format">GPX 1.1 file</string>
+    <string name="imp_gpx_format_osmand">GPX 1.1 · OSMAND extensions</string>
+    <string name="imp_gpx_layer_name">Layer name: %1$s</string>
+    <string name="imp_gpx_points_total">Points in total: %1$d</string>
+    <string name="imp_gpx_counts">Waypoints: %1$d · Routes: %2$d · Tracks: %3$d · Areas: %4$d</string>
     <string name="imp_gpx_segments">Segments: %1$d</string>
     <string name="imp_gpx_duplicate_warning">Already imported as map layer #%1$d.</string>
     <string name="imp_gpx_import_anyway">Import anyway as a new map layer</string>

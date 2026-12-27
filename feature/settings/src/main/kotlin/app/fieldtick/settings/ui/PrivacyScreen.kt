@@ -2,7 +2,7 @@ package app.fieldtick.settings.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.FiberManualRecord
+import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PrivacyTip
@@ -82,7 +82,7 @@ fun PrivacySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.privacy_capture), p.rawCapture,
                     { v -> actions.onPrivacyChange(p.copy(rawCapture = v)) },
                     summary = stringResource(R.string.privacy_capture_summary),
-                    leading = { RowIcon(Icons.Outlined.FiberManualRecord) },
+                    leading = { RowIcon(Icons.Outlined.DataObject) },
                 )
             }
             row {

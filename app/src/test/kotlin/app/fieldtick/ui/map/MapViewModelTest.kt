@@ -111,6 +111,31 @@ class MapViewModelTest {
     }
 
     @Test
+    fun `a resubscribed map keeps the last imported layers until the reload completes`() = runTest(dispatcher) {
+        val layer = CustomMapLayer(name = "Halda", waypoints = listOf(CustomMapPoint(50.0, 12.0)))
+        var collections = 0
+        // The first collection loads the layer; the reload after a resubscribe has not published anything yet.
+        val reloading = object : MapSources by sources {
+            override fun customLayers(): Flow<CustomLayerSet> = kotlinx.coroutines.flow.flow {
+                if (collections++ == 0) emit(CustomLayerSet(listOf(layer)))
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val vm = MapViewModel(survey, reloading, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
+        val first = launch { vm.state.collect {} }
+        runCurrent()
+        assertThat(vm.state.value.customLayers).hasSize(1)
+        first.cancel()
+        advanceTimeBy(60_000)
+        runCurrent()
+        val second = launch { vm.state.collect {} }
+        runCurrent()
+        assertThat(collections).isEqualTo(2)
+        assertThat(vm.state.value.customLayers).hasSize(1)
+        second.cancel()
+    }
+
+    @Test
     fun `compass heading is used instead of GPS course`() = runTest(dispatcher) {
         setGpsBearing(45f)
         val headings = MutableStateFlow(90f)

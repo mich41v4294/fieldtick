@@ -47,6 +47,7 @@ internal class CoverageSweepViewModel(app: FieldTickApp) : ViewModel() {
             flyTo = { b -> g.mapFocus.value = MapFocus.Area(b) },
             terrain = DemTerrainSource(app),
             proposalMemory = PrefsProposalMemory(app),
+            passedStore = PrefsPassedLanesStore(app),
         ).also { it.start() }
     }
 

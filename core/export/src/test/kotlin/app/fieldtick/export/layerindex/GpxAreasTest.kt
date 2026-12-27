@@ -74,4 +74,33 @@ class GpxAreasTest {
             assertThat(LayerIndex.open(off)!!.lines(13.9, 49.9, 14.1, 50.1, 15.0).none { it.isArea }).isTrue()
         } finally { dir.deleteRecursively() }
     }
+
+    private fun rte(name: String, vararg pts: String) =
+        "<rte><name>$name</name>" + pts.joinToString("") { val (a, b) = it.split(','); "<rtept lat=\"$a\" lon=\"$b\"/>" } + "</rte>"
+
+    @Test fun aClosedRouteIsAnAreaLikeAClosedTrack() {
+        val doc = gpx(rte("ring", *square) + rte("road", *open))
+        val a = GpxAreas.analyze(doc.byteInputStream())
+        assertThat(a.areaSegments).isEqualTo(1)
+        assertThat(a.lineSegments).isEqualTo(1)
+        assertThat(a.areaPoints).isEqualTo(5)
+        val layer = GpxReader.read(doc.byteInputStream()).layer
+        val on = GpxAreas.apply(layer, true)
+        assertThat(on.areas).hasSize(1)
+        assertThat(on.routes).hasSize(1)
+        val off = GpxAreas.apply(layer, false)
+        assertThat(off.areas).isEmpty()
+        assertThat(off.routes).hasSize(1)
+    }
+
+    @Test fun aClosedRouteIsAPolygonInTheLayerIndexToo() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "ft-rte-${System.nanoTime()}").also { it.mkdirs() }
+        try {
+            val doc = gpx(rte("ring", *square) + rte("road", *open))
+            val f = File(dir, "on.ftidx")
+            val s = LayerIndexBuilder.build(doc.byteInputStream(), doc.length.toLong(), f, importAreas = true)
+            assertThat(s.areas).isEqualTo(1)
+            assertThat(LayerIndex.open(f)!!.lines(13.9, 49.9, 14.1, 50.1, 15.0).count { it.isArea }).isEqualTo(1)
+        } finally { dir.deleteRecursively() }
+    }
 }

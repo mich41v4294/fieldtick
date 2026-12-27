@@ -357,6 +357,13 @@ class SettingsScreenshotTest {
     @Config(qualifiers = PHONE)
     @Test fun welcome_en() = rule.shoot("welcome_en", curated = true) { WelcomeScreen(onNext = {}) }
 
+    /** Large font: "Get started" stays pinned at the bottom, the introduction scrolls above it. */
+    @Config(qualifiers = PHONE)
+    @Test fun welcome_font200() = rule.shoot("welcome_font200", fontScale = 2.0f) { WelcomeScreen(onNext = {}) }
+
+    @Config(qualifiers = "sk-$PHONE")
+    @Test fun welcome_sk_font150_dark() = rule.shoot("welcome_sk_font150_dark", dark = true, fontScale = 1.5f) { WelcomeScreen(onNext = {}) }
+
     // --- About ------------------------------------------------------------------------------
     @Config(qualifiers = VERY_TALL)
     @Test fun about_en() = rule.shoot("about_en") { AboutScreen(Samples.about, NoAboutActions) }

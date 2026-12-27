@@ -227,7 +227,22 @@ enum class BulkShareChoice {
 }
 
 /** Kinds of timeline entries in a session. */
-enum class TimelineKind { ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, RESUMED, ROCK, OTHER }
+enum class TimelineKind {
+    ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, RESUMED, ROCK,
+    /** An event the detector itself reported (alarm, power, charge…); [TimelineEvent.detail] holds its stable name, shown through [DeviceEventLabels]. */
+    DEVICE_EVENT,
+    /** The user acknowledged the alarms. */
+    ACK,
+    /** A car survey started. */
+    DRIVE,
+    /** A "to revisit" pin dropped while driving. */
+    REVISIT,
+    /** The session was imported from a file or trip. */
+    IMPORTED,
+    /** Bookkeeping that is not shown on the timeline (the detector's dose counter). */
+    HIDDEN,
+    OTHER,
+}
 
 /** One event of the session timeline. */
 @Immutable

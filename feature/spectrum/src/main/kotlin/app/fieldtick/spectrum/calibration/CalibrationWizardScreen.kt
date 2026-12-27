@@ -221,7 +221,7 @@ private fun SourcesPage(state: CalibrationUiState, actions: CalibrationActions) 
                 supporting = {
                     Column {
                         Text(stringResource(R.string.ec_source_lines, s.source.lines.joinToString(", ") { num(it.energyKeV, 1) }))
-                        Text(stringResource(R.string.ec_source_time, s.source.suggestedMinutes))
+                        Text(sourceTimeText(s.source.suggestedMinutes))
                         // Below the text, not beside the title: a trailing chip squeezes long names at large font scales.
                         if (s.captured) FtStatusChip(stringResource(R.string.ec_source_captured), FtTone.Ok, modifier = Modifier.padding(top = FtSpacing.xs))
                     }
@@ -408,6 +408,7 @@ private fun warningText(w: FitWarning): String = stringResource(
         FitWarning.LARGE_RESIDUAL -> R.string.ec_warn_large_residual
         FitWarning.HIGH_CHI2 -> R.string.ec_warn_high_chi2
         FitWarning.NOT_MONOTONIC -> R.string.ec_warn_not_monotonic
+        FitWarning.IMPLAUSIBLE_OFFSET -> R.string.ec_warn_offset
     },
 )
 
@@ -454,8 +455,10 @@ private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
                 Text(coefValue(i, state.oldCoefficients.getOrElse(i) { 0.0 }), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                 Column(Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
                     Text(coefValue(i, fit.coefficients.getOrElse(i) { 0.0 }), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                    Text(
-                        "± " + coefValue(i, fit.sigma.getOrElse(i) { 0.0 }), style = MaterialTheme.typography.labelSmall,
+                    // A kept (not fitted) term has no uncertainty: "± 0" would suggest a measured, perfect value.
+                    val sigma = fit.sigma.getOrElse(i) { 0.0 }
+                    if (sigma > 0.0) Text(
+                        "± " + coefValue(i, sigma), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -630,3 +633,9 @@ private fun HistoryPage(state: CalibrationUiState, actions: CalibrationActions) 
     }
     state.device.original?.let { Text(stringResource(R.string.ec_device_original, coefText(it)), style = MaterialTheme.typography.bodySmall) }
 }
+
+/** "Measure for at least 30 min" / "12 h": whole hours from two hours up (720 min reads as 12 h). */
+@Composable
+internal fun sourceTimeText(minutes: Int): String =
+    if (minutes >= 120 && minutes % 60 == 0) stringResource(R.string.ec_source_time_hours, minutes / 60)
+    else stringResource(R.string.ec_source_time, minutes)

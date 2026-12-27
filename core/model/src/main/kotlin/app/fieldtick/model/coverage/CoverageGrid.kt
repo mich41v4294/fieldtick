@@ -107,8 +107,14 @@ object CoverageGrid {
                 if (ex * ex + ey * ey <= r2) out += pack(wrapX(i), j)
             }
         }
-        out += pack(wrapX(floor(ax).toInt()), floor(ay).toInt().coerceIn(0, N - 1))
-        out += pack(wrapX(floor(bx).toInt()), floor(by).toInt().coerceIn(0, N - 1))
+        // The cells the centre line itself crosses are always covered: with a footprint radius smaller than half a cell
+        // (a walker slowed by the speed factor) the cell centres of one whole row can sit outside the capsule, and a lane
+        // that was walked end to end would read as not walked.
+        val steps = kotlin.math.ceil(kotlin.math.sqrt(len2) / 0.5).toInt().coerceAtLeast(1)
+        for (k in 0..steps) {
+            val t = k.toDouble() / steps
+            out += pack(wrapX(floor(ax + dx * t).toInt()), floor(ay + dy * t).toInt().coerceIn(0, N - 1))
+        }
         return true
     }
 

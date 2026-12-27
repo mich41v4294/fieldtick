@@ -90,6 +90,12 @@ interface SimulatedDetectorDriver : DetectorDriver {
      * (the connection itself stays up), so the no-data watchdog and recovery can be exercised. False when unsupported.
      */
     fun setSimulatorSilent(silent: Boolean): Boolean = false
+
+    /**
+     * Alarm test (developer tool): the most recent simulated device reports [factor] times its field's count rate for
+     * [durationS] seconds, so the level alarms can be reached on demand. False when unsupported.
+     */
+    fun injectSimulatorSpike(factor: Double, durationS: Double): Boolean = false
 }
 
 /**

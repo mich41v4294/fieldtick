@@ -259,12 +259,44 @@ object RecordsExports {
 
     // ---------------------------------------------------------------------------------------------
 
-    /** e.g. `Jachymov dump-20261223-1405.rctrk`, `…-shared.rctrk` when blurred. */
+    /**
+     * e.g. `Jachymov dump-20261223-1405.rctrk`, `…-shared.rctrk` when blurred. A title that already carries the date
+     * ("Walk Wed 23 Dec", "Spectrum_2026-12-23 14-05-00": the app's default names) gets no second date: only the time,
+     * or nothing when the title has the time too. See [stampFor].
+     */
     fun fileName(title: String, wallMs: Long, extension: String, blurMeters: Int, zone: ZoneId): String {
-        val stamp = ExportFormat.pattern(wallMs, "yyyyMMdd-HHmm", zone)
         val base = FileStore.sanitizeFileName(title.trim().ifEmpty { "fieldtick" }).take(60).trimEnd('.', ' ', '_')
+        val stamp = stampFor(title, wallMs, zone)
         val suffix = if (blurMeters > 0) "-shared" else ""
-        return "$base-$stamp$suffix.$extension"
+        return "$base${if (stamp.isEmpty()) "" else "-$stamp"}$suffix.$extension"
+    }
+
+    private val ISO_DATE = Regex("""(?<!\d)(19|20)\d{2}[-_./ ]?\d{1,2}[-_./ ]?\d{1,2}(?!\d)""")
+    private val ISO_DATE_TIME = Regex("""(?<!\d)(19|20)\d{2}[-_./ ]?\d{1,2}[-_./ ]?\d{1,2}[ T_-]?\d{2}[-:._]?\d{2}(?!\d)""")
+    private val DAY_MONTH_NUMERIC = Regex("""(?<!\d)\d{1,2}\.\s?\d{1,2}\.""")
+    private val MONTH_PATTERNS = listOf("d MMM", "d MMMM", "d. MMM", "d. MMMM", "MMM d", "MMMM d")
+    private val NAME_LOCALES = listOf(java.util.Locale.ENGLISH, java.util.Locale.forLanguageTag("cs"), java.util.Locale.forLanguageTag("sk"))
+
+    /** The part of the file name that says when: `yyyyMMdd-HHmm`, just `HHmm` when [title] has the date, "" when it has both. */
+    fun stampFor(title: String, wallMs: Long, zone: ZoneId): String {
+        val time = ExportFormat.pattern(wallMs, "HHmm", zone)
+        if (ISO_DATE_TIME.containsMatchIn(title)) return ""
+        val hasDate = ISO_DATE.containsMatchIn(title) || DAY_MONTH_NUMERIC.containsMatchIn(title) || mentionsMonthName(title, wallMs, zone)
+        // "Spektrum 27. 12. 09_14": the time is in the title too.
+        if (hasDate && Regex("(?<!\\d)" + time.take(2) + "[-:._h ]?" + time.drop(2) + "(?!\\d)").containsMatchIn(title)) return ""
+        return if (hasDate) time else ExportFormat.pattern(wallMs, "yyyyMMdd", zone) + "-" + time
+    }
+
+    private fun mentionsMonthName(title: String, wallMs: Long, zone: ZoneId): Boolean {
+        val lower = title.lowercase()
+        val at = java.time.Instant.ofEpochMilli(wallMs)
+        val locales = (listOf(java.util.Locale.getDefault()) + NAME_LOCALES).distinct()
+        return locales.any { loc ->
+            MONTH_PATTERNS.any { p ->
+                runCatching { java.time.format.DateTimeFormatter.ofPattern(p, loc).withZone(zone).format(at).lowercase() }.getOrNull()
+                    ?.let { it in lower } == true
+            }
+        }
     }
 
     fun validPosition(lat: Double, lon: Double): Boolean =

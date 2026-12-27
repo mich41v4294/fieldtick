@@ -54,6 +54,8 @@ class DetectorRequestViewModel(
     private val handle: SavedStateHandle = SavedStateHandle(),
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    /** How long a scan runs before it gives up and step 2 offers "Scan again". */
+    private val discoverTimeoutMs: Long = DISCOVER_TIMEOUT_MS,
 ) : ViewModel() {
     private val entries = DetectorSupportCheck.entries(registry)
     @Volatile private var experimental = true
@@ -200,14 +202,19 @@ class DetectorRequestViewModel(
     private fun startDiscovery() {
         val t = _state.value.transport ?: return
         discoverJob?.cancel()
-        update { it.copy(discovering = true, candidates = emptyList(), selected = null, knownPicked = null) }
+        update { it.copy(discovering = true, discoverTimedOut = false, candidates = emptyList(), selected = null, knownPicked = null) }
         val source: Flow<List<RequestCandidate>> = when {
             t.guide != null -> port.discover(t.guide)
             else -> combine(port.discover(DetectorGuideTransport.BLE), port.discover(DetectorGuideTransport.USB)) { a, b -> a + b }
         }
         discoverJob = viewModelScope.launch {
             try {
-                source.collect { list -> _state.update { it.copy(candidates = list) } }
+                // A scan that never ends is not an answer: after the timeout the step shows what to check and "Scan again".
+                val finished = kotlinx.coroutines.withTimeoutOrNull(discoverTimeoutMs) {
+                    source.collect { list -> _state.update { it.copy(candidates = list) } }
+                    true
+                }
+                if (finished == null) _state.update { it.copy(discoverTimedOut = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -412,6 +419,8 @@ class DetectorRequestViewModel(
         private const val KEY_TRANSPORT = "dreq_transport"
         private const val KEY_QUERY = "dreq_query"
         private const val KEY_CONSENT = "dreq_consent"
+        /** A scan stops after this long (BLE scans otherwise run until cancelled). */
+        const val DISCOVER_TIMEOUT_MS = 30_000L
         const val MAX_QUERY = 80
         const val MAX_MARKER_NOTE = 140
         private const val NOTE_DEBOUNCE_MS = 600L

@@ -101,6 +101,9 @@ object ElevationProfiles {
     /** Fewer samples with an altitude than this: no profile (a handful of fixes is not a track). */
     const val MIN_SAMPLES = 10
 
+    /** A smoothed series spanning less than this (metres) is a constant, not a measurement. */
+    private const val CONSTANT_SPAN_M = 0.05
+
     /** A gap between consecutive samples longer than this breaks the drawn line. */
     const val GAP_MS = 120_000L
 
@@ -256,6 +259,9 @@ object ElevationProfiles {
         var lo = Double.POSITIVE_INFINITY
         var hi = Double.NEGATIVE_INFINITY
         for (v in smooth) { lo = min(lo, v); hi = max(hi, v) }
+        // A barometer relative to its own start that never moved (a stuck or simulated pressure sensor, with no GNSS
+        // altitude to anchor it) says nothing about elevation: "no profile", never a row of zeros.
+        if (!absolute && hi - lo < CONSTANT_SPAN_M) return null
 
         // One point per bucket of consecutive samples: the bucket's hottest sample with its smoothed elevation.
         val perBucket = max(1, (n + maxPoints - 1) / maxPoints)

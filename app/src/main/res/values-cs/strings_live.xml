@@ -26,6 +26,7 @@
     <string name="ft_rock_rank">%1$d. z %2$d změřených kamenů</string>
     <string name="ft_live_find_saved">Nález č. %1$d uložen</string>
     <string name="ft_live_find_undone">Nález vrácen zpět</string>
+    <string name="ft_live_survey_resumed">Měření bylo obnoveno. Android aplikaci ukončil; trasa, dávka i nálezy zůstaly zachovány.</string>
     <string name="ft_live_find_not_saved">Nález neuložen: zatím žádná data z detektoru</string>
     <string name="ft_live_rock_saved">Měření kamene uloženo jako nález</string>
     <string name="ft_live_rock_discarded">Měření kamene zahozeno</string>

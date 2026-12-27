@@ -82,6 +82,7 @@ class GroupFlowsRealCoreTest {
         val gid = create.state.value.createdGroupId!!
         for ((node, name) in joiners) {
             val invite = InviteViewModel(uiA, gid)
+            assertThat(net.until(10_000) { invite.state.value is InviteUiState.Waiting }).isTrue()
             val waiting = invite.state.value as InviteUiState.Waiting
             val join = JoinViewModel(ui(node), Settings())
             join.setDisplayName(name)

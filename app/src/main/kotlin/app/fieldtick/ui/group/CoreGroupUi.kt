@@ -95,6 +95,8 @@ class CoreGroupUiRepository(
     /** Groups that have saved leaderboards (pseudonymous key to name), so a past group whose data was deleted stays listed. */
     private val archivedGroups: Flow<Map<String, String>> = flowOf(emptyMap()),
     private val pendingPollMs: Long = 15_000,
+    /** Attempts (every [INVITE_RETRY_MS]) to open an invitation while group mode is still starting. */
+    private val inviteStartTries: Int = 40,
 ) : GroupUiRepository {
     override val photoCacheBytes: Flow<Long> get() = blobs.cacheBytes
     override suspend fun clearPhotoCache() = blobs.clearCache()
@@ -105,8 +107,13 @@ class CoreGroupUiRepository(
      * A group this phone still belongs to. The engine keeps a group it left (and a dissolved one) as local data (Records,
      * leaderboards); the group screens must not offer it as a working group with "Start an outing" and "Invite".
      */
+    /**
+     * My own member record must be there and active: after a process start the engine cannot read the roster of a group whose keys
+     * it dropped (my leave was handed on, or I was removed), so my record is missing and `left` is not set (cross-area, core); such
+     * a group came back as a working group with only the organizer in it (GroupFlowsR2Test).
+     */
     private fun stillMember(s: app.fieldtick.group.GroupSummary): Boolean =
-        !s.left && !s.leaving && !s.group.dissolved && s.members.firstOrNull { it.id == s.group.me }?.state.let { it == null || it == MemberState.ACTIVE }
+        !s.left && !s.leaving && !s.group.dissolved && s.members.firstOrNull { it.id == s.group.me }?.state == MemberState.ACTIVE
 
     init {
         scope.launch { runPendingDeletes() }
@@ -116,6 +123,8 @@ class CoreGroupUiRepository(
     private fun reasonOf(s: app.fieldtick.group.GroupSummary): PastReason = when {
         s.group.dissolved -> PastReason.DISSOLVED
         s.members.firstOrNull { it.id == s.group.me }?.state == MemberState.REVOKED -> PastReason.REMOVED
+        // my record could not be read back (see [stillMember]): the reason is the one remembered with the answer, if any
+        s.members.none { it.id == s.group.me } && !s.leaving -> PastReason.UNKNOWN
         else -> PastReason.LEFT
     }
 
@@ -123,7 +132,7 @@ class CoreGroupUiRepository(
         val present = gs.filter { !stillMember(it) }.map { s ->
             val key = ArchiveKeys.group(s.group.id.hex)
             val rec = recs[key]
-            val reason = reasonOf(s)
+            val reason = reasonOf(s).let { r -> if (r == PastReason.UNKNOWN) rec?.reason ?: r else r }
             PastGroupUi(
                 id = s.group.id.hex, groupKey = key, name = s.group.name, reason = reason, friendsData = true,
                 // Asked on the device that left or dissolved before the action; a group that ended without my doing asks here.
@@ -224,7 +233,7 @@ class CoreGroupUiRepository(
     private fun detail(i: Inputs, sharing: SharingState, rekey: Boolean): GroupDetailUi? {
         val s = i.summary ?: return null
         val g = s.group
-        if (g.dissolved || i.members.firstOrNull { it.id == g.me }?.state.let { it != null && it != MemberState.ACTIVE }) return null
+        if (!stillMember(s.copy(members = i.members))) return null
         val myPresence = i.presence[g.me]
         val ui = i.members.map { memberUi(it, g, i.presence[it.id], myPresence, i.sync) }
         val (active, former) = ui.partition { it.standing == MemberStanding.ACTIVE }
@@ -298,24 +307,48 @@ class CoreGroupUiRepository(
         GroupActionResult.Done(core.createGroup(name).id.hex)
     }
 
+    /**
+     * Opens an invitation. Called on the main thread by the invite screen's view model, which may be created before group mode has
+     * started (the invite screen restored after a process death: transports not attached, groups not loaded, the identity gate
+     * still closed): then the screen shows [InviteUiState.Starting] and the invitation opens as soon as group mode is up, or
+     * [InviteUiState.Failed] after [inviteStartTries] attempts (a group I can no longer invite to). Never throws.
+     */
     override fun beginInvite(groupId: String): InviteHandle {
-        val g = gid(groupId)
-        val session: InviteSession = core.beginInvite(g)
-        // The joiner's name as the request showed it: the roster may not hold the new member yet when "approved" arrives.
-        var requestName = ""
-        // The waiting screen says "local network only" when Nearby cannot work here (no Play services, permission, switched off).
-        val state = combine(session.state, transports, session.typedCodeVoided) { s, t, voided ->
-            if (s is InviteState.Request) requestName = s.name
-            mapInvite(session, g, s, t, requestName, voided)
+        val g = runCatching { gid(groupId) }.getOrNull()
+        val current = MutableStateFlow<InviteSession?>(null)
+        val out = MutableStateFlow<InviteUiState>(if (g == null) InviteUiState.Failed(InviteFailure.UNKNOWN) else InviteUiState.Starting)
+        var closed = false
+        // every attempt runs in [scope] (the app scope: off the main thread; it may load the identity)
+        val job = scope.launch {
+            if (g == null) return@launch
+            var session = tryBeginInvite(g)
+            var tries = 1
+            while (session == null) {
+                if (tries++ >= inviteStartTries) { out.value = InviteUiState.Failed(InviteFailure.UNKNOWN); return@launch }
+                kotlinx.coroutines.delay(INVITE_RETRY_MS)
+                session = tryBeginInvite(g)
+            }
+            if (closed) { session.close(); return@launch }
+            current.value = session
+            out.value = InviteUiState.Waiting(session.payload, session.code, session.expiresAtMs, nearbyAvailable = true, lanAvailable = true)
+            // The joiner's name as the request showed it: the roster may not hold the new member yet when "approved" arrives.
+            var requestName = ""
+            // The waiting screen says "local network only" when Nearby cannot work here (no Play services, permission, switched off).
+            combine(session.state, transports, session.typedCodeVoided) { s, t, voided ->
+                if (s is InviteState.Request) requestName = s.name
+                mapInvite(session, g, s, t, requestName, voided)
+            }.collect { out.value = it }
         }
-            .stateIn(scope, SharingStarted.Eagerly, InviteUiState.Waiting(session.payload, session.code, session.expiresAtMs, nearbyAvailable = true, lanAvailable = true))
         return object : InviteHandle {
-            override val state = state
-            override fun approve() = session.approve()
-            override fun decline() = session.decline()
-            override fun close() = session.close()
+            override val state: StateFlow<InviteUiState> = out
+            override fun approve() { current.value?.approve() }
+            override fun decline() { current.value?.decline() }
+            override fun close() { closed = true; job.cancel(); current.value?.close() }
         }
     }
+
+    private fun tryBeginInvite(g: GroupId): InviteSession? =
+        try { core.beginInvite(g) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 
     private fun usable(t: List<TransportStatusUi>, kind: app.fieldtick.groupui.model.TransportKind): Boolean =
         t.firstOrNull { it.kind == kind }?.let { it.problem == app.fieldtick.groupui.model.TransportProblem.NONE } ?: false
@@ -342,20 +375,39 @@ class CoreGroupUiRepository(
     }
 
     override fun joinWithQr(payload: String, displayName: String, colourArgb: Int): JoinHandle =
-        startJoin(displayName, colourArgb) { core.joinFromQr(payload) }
+        startJoin(displayName, colourArgb, runCatching { app.fieldtick.group.InvitePayload.parse(payload)?.groupId }.getOrNull()) { core.joinFromQr(payload) }
 
     override fun joinWithCode(code: String, displayName: String, colourArgb: Int): JoinHandle =
-        startJoin(displayName, colourArgb) { core.joinFromCode(code) }
+        startJoin(displayName, colourArgb, null) { core.joinFromCode(code) }
 
-    private fun startJoin(displayName: String, colourArgb: Int, begin: suspend () -> JoinSession): JoinHandle {
+    /**
+     * What this phone already knows about the invitation's group decides before any radio work: a removed install is refused for
+     * good (also after a restart, when the core no longer remembers it as gone), and an invitation to a group I am in is not a join.
+     */
+    private fun knownRefusal(group: GroupId?): JoinFailure? {
+        val s = group?.let { g -> core.groups.value.firstOrNull { it.group.id == g } } ?: return null
+        return when {
+            s.members.firstOrNull { it.id == s.group.me }?.state == MemberState.REVOKED -> JoinFailure.REMOVED
+            // after a restart the roster no longer says so, the answer to "Delete friends' data?" still does
+            past.records.value[ArchiveKeys.group(s.group.id.hex)]?.reason == PastReason.REMOVED -> JoinFailure.REMOVED
+            stillMember(s) -> JoinFailure.ALREADY_MEMBER
+            // a past group the core does not treat as left (my leave still being handed on, or any left group after a restart,
+            // cross-area C1) refuses the invitation; deleting its data (Past groups) clears the way
+            !s.left -> JoinFailure.PAST_GROUP
+            else -> null
+        }
+    }
+
+    private fun startJoin(displayName: String, colourArgb: Int, group: GroupId?, begin: suspend () -> JoinSession): JoinHandle {
         val state = MutableStateFlow<JoinUiState>(JoinUiState.Connecting)
         var session: JoinSession? = null
         val job: Job = scope.launch {
             try {
+                knownRefusal(group)?.let { state.value = JoinUiState.Failed(it); return@launch }
                 core.setProfile(displayName, colourArgb)
                 val s = begin()
                 session = s
-                s.state.collect { state.value = mapJoin(it) }
+                s.state.collect { state.value = mapJoin(it, group) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IllegalArgumentException) {
@@ -370,7 +422,7 @@ class CoreGroupUiRepository(
         }
     }
 
-    private fun mapJoin(s: JoinState): JoinUiState = when (s) {
+    private fun mapJoin(s: JoinState, group: GroupId? = null): JoinUiState = when (s) {
         JoinState.Searching, JoinState.Connecting -> JoinUiState.Connecting
         is JoinState.WaitingForApproval -> JoinUiState.WaitingForApproval(s.confirmationCode, null)
         is JoinState.Joined -> JoinUiState.Joined(s.group.hex, core.groups.value.firstOrNull { it.group.id == s.group }?.group?.name.orEmpty())
@@ -383,7 +435,16 @@ class CoreGroupUiRepository(
                 // the inviter refused a member the organizer removed (removal is final for this install identity)
                 CoreJoinFailure.REJECTED -> JoinFailure.REMOVED
                 CoreJoinFailure.GROUP_FULL -> JoinFailure.GROUP_FULL
-                CoreJoinFailure.ALREADY_MEMBER, CoreJoinFailure.PROTOCOL -> JoinFailure.UNKNOWN
+                // the core says so for a group it still holds; for a group I left that is not true (cross-area, see GroupFlowsR2Test)
+                CoreJoinFailure.ALREADY_MEMBER -> knownRefusal(group) ?: when {
+                    group != null -> JoinFailure.UNKNOWN
+                    // typed code: the group is not known here; only when every group the core still holds is a working one is
+                    // "already a member" certain, when every one is past the way back is through Past groups
+                    core.groups.value.filter { !it.left }.all(::stillMember) -> JoinFailure.ALREADY_MEMBER
+                    core.groups.value.filter { !it.left }.none(::stillMember) -> JoinFailure.PAST_GROUP
+                    else -> JoinFailure.UNKNOWN
+                }
+                CoreJoinFailure.PROTOCOL -> JoinFailure.UNKNOWN
             },
         )
     }
@@ -410,6 +471,7 @@ class CoreGroupUiRepository(
 }
 
 private const val LIVE_LINK = "LIVE"
+private const val INVITE_RETRY_MS = 500L
 
 /**
  * The map's view of the running outing: members' last positions with their tracks, the shared finds and the

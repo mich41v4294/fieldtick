@@ -170,6 +170,8 @@ sealed interface ImportPreview {
          */
         val layer: CustomMapLayer,
         val pointCount: Int,
+        /** Waypoints alone; [pointCount] is every point of the file (routes, tracks and areas included). */
+        val waypointCount: Int = 0,
         val segmentCount: Int = 0,
         val routeCount: Int = 0,
         val trackCount: Int = 0,
@@ -182,6 +184,8 @@ sealed interface ImportPreview {
         /** True total of skipped invalid items, including ones beyond the retained [errors] window. */
         val errorCount: Int = errors.size,
         override val warning: String? = null,
+        /** The file carries OsmAnd extension elements (shown as a caption only then). */
+        val hasOsmAndExtensions: Boolean = false,
     ) : ImportPreview {
         override val kind: ImportKind = ImportKind.GPX
     }

@@ -139,7 +139,10 @@ object TerrainSweepPlanner {
 
     private fun contours(req: SweepRequest, ctx: Ctx, info: TerrainInfo?): SweepResult {
         val spacing = req.spacingM
-        val minLen = max(2 * spacing, 6.0)
+        // A coarse DEM (30 m world tiles) cannot say anything about a piece shorter than one of its cells: that is noise.
+        val minLen = max(max(2 * spacing, 6.0), ctx.smoothed.cell)
+        // Flat patches shorter than this inside a steep contour are walked through (the flat straight lines cover them anyway).
+        val bridgeM = max(2.5 * spacing, 8.0)
         val sm = ctx.smoothed
         val steepTan = tan(Math.toRadians(FLAT_SLOPE_DEG))
 
@@ -165,7 +168,7 @@ object TerrainSweepPlanner {
                 val out = ArrayList<Piece>()
                 for (path in Contours.extract(sm, level)) {
                     for (clipped in Contours.clip(path, ctx.rings)) {
-                        for (run in ctx.steepRuns(clipped)) {
+                        for (run in ctx.steepRuns(clipped, bridgeM)) {
                             val simp = Contours.simplify(run, SIMPLIFY_M)
                             if (Contours.length(simp.pts) >= minLen) out += Piece(ctx.orient(simp), simp.closed, level)
                         }
@@ -531,34 +534,63 @@ object TerrainSweepPlanner {
             return if (n == 0) null else s / n
         }
 
-        /** Splits [p] into the runs that lie on steep ground (vertex test); a closed path stays closed when all of it is steep. */
-        fun steepRuns(p: Path2): List<Path2> {
-            val thr = tan(Math.toRadians(FLAT_SLOPE_DEG))
-            val steep = p.pts.map { v -> val t = slopeTanAt(v.x, v.y); !t.isNaN() && t >= thr }
+        /**
+         * Splits [p] into the runs that lie on steep ground (vertex test); a closed path stays closed when all of it is steep.
+         * Flat gaps of at most [bridgeM] metres between two steep runs are bridged, so a slope hovering at the threshold does not
+         * chop a contour into dozens of fragments (each too short to keep, so the ground between them was lost).
+         */
+        fun steepRuns(p: Path2, bridgeM: Double = 0.0): List<Path2> {
+            val hi = tan(Math.toRadians(FLAT_SLOPE_DEG))
+            fun steepOf(pts: List<V2>): BooleanArray {
+                val out = BooleanArray(pts.size)
+                for (i in pts.indices) {
+                    val t = slopeTanAt(pts[i].x, pts[i].y)
+                    out[i] = !t.isNaN() && t >= hi
+                }
+                if (bridgeM > 0.0) bridge(pts, out, bridgeM)
+                return out
+            }
+            var steep = steepOf(p.pts)
             if (steep.all { it }) return listOf(p)
             if (steep.none { it }) return emptyList()
             var pts = p.pts
-            var st = steep
             if (p.closed) {
                 // Rotate to start on flat ground so no run wraps around the seam.
                 val n = pts.size - 1
-                val k = st.indexOfFirst { !it }
+                val k = steep.indexOfFirst { !it }
                 val rot = ArrayList<V2>(n + 1)
                 for (i in 0 until n) rot += pts[(k + i) % n]
                 rot += rot.first()
                 pts = rot
-                st = pts.map { v -> val t = slopeTanAt(v.x, v.y); !t.isNaN() && t >= thr }
+                steep = steepOf(pts)
             }
             val out = ArrayList<Path2>()
             var cur = ArrayList<V2>()
             for (i in pts.indices) {
-                if (st[i]) cur += pts[i] else {
+                if (steep[i]) cur += pts[i] else {
                     if (cur.size >= 2) out += Path2(cur, false)
                     cur = ArrayList()
                 }
             }
             if (cur.size >= 2) out += Path2(cur, false)
             return out
+        }
+
+        /** Turns flat stretches of at most [maxLen] metres of path between two steep stretches into steep ones. */
+        private fun bridge(pts: List<V2>, steep: BooleanArray, maxLen: Double) {
+            var i = 0
+            while (i < steep.size) {
+                if (steep[i]) { i++; continue }
+                var j = i
+                while (j < steep.size && !steep[j]) j++
+                // The flat stretch is [i, j); bridge when steep ground lies on both sides and the gap is short.
+                if (i > 0 && j < steep.size) {
+                    var len = 0.0
+                    for (k in i - 1 until j) len += hypot(pts[k + 1].x - pts[k].x, pts[k + 1].y - pts[k].y)
+                    if (len <= maxLen) for (k in i until j) steep[k] = true
+                }
+                i = j
+            }
         }
 
         /** Closed rings are walked counter-clockwise so every ring turns the same way. */

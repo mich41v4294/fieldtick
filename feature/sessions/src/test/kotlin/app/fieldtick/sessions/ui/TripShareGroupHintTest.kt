@@ -59,7 +59,7 @@ class TripShareGroupHintTest {
         compose.onNodeWithText("For your friends only", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Included: you, Jana · Left out: Petr (hasn’t allowed public sharing) · 2 friend finds left out (not marked as shareable)").assertExists()
         save("trip_share_group_rounded_light")
-        compose.onNodeWithText("Share").performScrollTo().performClick()
+        compose.onNodeWithText("Share").performClick()
         assertThat(chosen!!.includeGroup).isTrue()
         assertThat(chosen!!.roundMeters).isEqualTo(TripShareOptions.ROUNDED_METERS)
     }

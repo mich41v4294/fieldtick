@@ -66,11 +66,13 @@ data class GroupOutingRow(
 /**
  * One envelope of a stream. [bytes] is the exact wire form, NULL once the row is compacted or rejected, so the
  * seq stays counted in the version vector without its payload. [compacted]: 0 live, 1 compacted, 2 rejected.
+ * Every query goes by the key (one stream) or by group (the index); v20 dropped an index on `(groupId, type, hlcMs)` that no
+ * query used and that cost about an eighth of every row, compacted ones included.
  */
 @Entity(
     tableName = "group_events",
     primaryKeys = ["scope", "memberId", "seq"],
-    indices = [Index(value = ["groupId", "type", "hlcMs"]), Index(value = ["groupId", "scope", "memberId", "seq"])],
+    indices = [Index(value = ["groupId", "scope", "memberId", "seq"])],
 )
 data class GroupEventRow(
     val groupId: String,
@@ -135,8 +137,10 @@ data class GroupTrackPointRow(
 /**
  * Per (outing, find): the same find can be shared in several outings (an explicit Group choice later, GROUP_MODE.md 15.2), and
  * each outing folds and rebuilds its own copy (schema v19; v13..v18 keyed by `findUuid` alone, so a second outing took the row).
+ * The key serves the per-outing reads; the `findUuid` index (v20) serves the kept-copy lookups by uuid that every upsert makes
+ * (without it each one scanned the whole table).
  */
-@Entity(tableName = "group_finds", primaryKeys = ["outingId", "findUuid"], indices = [Index("outingId")])
+@Entity(tableName = "group_finds", primaryKeys = ["outingId", "findUuid"], indices = [Index("findUuid")])
 data class GroupFindRow(
     val findUuid: String,
     val outingId: String,

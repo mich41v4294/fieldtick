@@ -201,6 +201,24 @@ class AdaptiveShellTest {
         shot("shell_expanded_w840_settings")
     }
 
+    /** A phone on its side with the largest font: the rail labels are capped, so every tab still fits the short height. */
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Test
+    fun `landscape phone at font scale 2 keeps every tab inside the rail`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2.0f)
+        setShell()
+        val root = compose.onRoot().getBoundsInRoot()
+        for (tab in Tab.entries) {
+            val b = compose.onNodeWithTag("tab_${tab.name.lowercase()}").getBoundsInRoot()
+            assertThat(b.left.value).isAtLeast(0f)
+            assertThat(b.top.value).isAtLeast(0f)
+            assertThat(b.bottom.value).isAtMost(root.bottom.value)
+            // Touch target stays at least 48 dp tall.
+            assertThat(b.height.value).isAtLeast(48f)
+        }
+        shot("shell_landscape_font200")
+    }
+
     @Config(qualifiers = "w1200dp-h900dp-xhdpi")
     @Test
     fun `large width shows the labelled expanded rail`() {

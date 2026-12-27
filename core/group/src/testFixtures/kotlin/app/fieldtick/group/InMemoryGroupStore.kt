@@ -91,6 +91,7 @@ class InMemoryGroupStore : GroupStore {
     }
 
     override suspend fun envelopes(stream: StreamId, from: Long, to: Long, limit: Int): List<Envelope> {
+        failOn?.invoke("envelopes")
         val m = rows[stream] ?: return emptyList()
         val out = ArrayList<Envelope>()
         for ((_, r) in m.subMap(from, true, to, true)) { if (r.state == 0) { out += r.env!!; if (out.size >= limit) break } }
@@ -111,6 +112,16 @@ class InMemoryGroupStore : GroupStore {
         compacted[stream] = maxOf(compacted[stream] ?: 0L, below - 1)
     }
     override suspend fun compactedBelow(stream: StreamId): Long = compacted[stream] ?: 0L
+
+    override suspend fun dropCompacted(stream: StreamId, upTo: Long): Int {
+        val m = rows[stream] ?: return 0
+        val gone = m.headMap(upTo, true).filterValues { it.state == 1 }.keys
+        gone.forEach { m.remove(it) }
+        return gone.size
+    }
+
+    /** Crash injection: called with the method name at the start of [envelopes] (a test throws from it to stop the engine mid-way). */
+    @Volatile var failOn: ((String) -> Unit)? = null
 
     override suspend fun putRejected(e: Envelope) {
         groupOfScope.putIfAbsent(e.scope, e.group)

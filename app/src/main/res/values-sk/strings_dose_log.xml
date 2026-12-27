@@ -20,7 +20,7 @@
     <string name="ft_dl_cmp_less">Menej ako jeden deň prírodného pozadia</string>
     <string name="ft_dl_cmp_ref">Referencia: %1$s vonku, približne %2$s za deň.</string>
     <string name="ft_dl_cmp_scope">Počíta sa len vonkajšie žiarenie gama, rovnako ako pri vašom detektore. Radón vo vdychovanom vzduchu, potrava a lekárske ožiarenie v tom nie sú.</string>
-    <string name="ft_dl_cmp_source">Zdroj: český Štátny úrad pre jadrovú bezpečnosť (SÚJB, sujb.gov.cz) uvádza pre prírodné pozadie žiarenia gama v Česku 0,05 až 0,3 μSv/h. Referencia je zaokrúhlená hodnota v tomto rozmedzí, nie oficiálny priemer. Môžete ju nižšie zmeniť.</string>
+    <string name="ft_dl_cmp_source">Zdroj: prírodné pozadie žiarenia gama je vonku typicky 0,05 až 0,3 μSv/h. Referencia je zaokrúhlená hodnota v tomto rozmedzí, nie oficiálny priemer. Na porovnanie: smernica Rady 2013/59/Euratom (základné bezpečnostné normy EÚ) stanovuje limit dávky pre obyvateľstvo 1 mSv za rok z regulovaných činností; prírodné pozadie ani lekárske ožiarenie sa doň nepočítajú. Radiačnú situáciu na Slovensku sleduje Úrad verejného zdravotníctva SR (uvzsr.sk). Referenciu môžete nižšie zmeniť.</string>
     <string name="ft_dl_chart_header">Dávka za mesiac</string>
     <string name="ft_dl_chart_desc">Najvyšší mesiac: %2$s, %1$s</string>
     <string name="ft_dl_chart_desc_none">Za posledných 12 mesiacov žiadna dávka</string>
@@ -28,7 +28,7 @@
     <string name="ft_dl_source_device">Počítadlo dávky v detektore</string>
     <string name="ft_dl_source_integrated">Integrované z nameraných hodnôt</string>
     <string name="ft_dl_source_reset">počítadlo bolo vynulované</string>
-    <string name="ft_dl_sources">Zdroj dávky: vlastné počítadlo detektora pri %1$d záznamoch, integrácia z nameraných hodnôt pri %2$d.</string>
+    <string name="ft_dl_sources">Zdroj dávky: vlastné počítadlo detektora (záznamov: %1$d), integrácia z nameraných hodnôt (záznamov: %2$d).</string>
     <string name="ft_dl_excluded">Nezapočítané importované záznamy: %1$d.</string>
     <string name="ft_dl_set_header_counting">Započítavanie</string>
     <string name="ft_dl_set_start">Dátum začiatku</string>

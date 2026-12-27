@@ -120,4 +120,30 @@ class CalibrationKeptTermsTest {
         assertThat(CalibrationSession.MIN_QUADRATIC_POINTS).isEqualTo(3)
         assertThat(CalibrationSession(channels, quad, maxDegree = 1).quadraticPossible()).isFalse()
     }
+
+    /** Field report: Bi-214 609 + K-40 1461 on a detector reporting 5.58 / 2.340 / 3.7e-4 gave a0 = −52 and counts at −24 keV. */
+    @Test fun `field report two-peak case no longer puts channel 0 at minus fifty keV`() {
+        val device = EnergyCalibration.fromStored(5.58, 2.340, 3.7e-4)
+        val pts = points(device, listOf(609.3, 1460.8), sigmaCh = 0.5)
+
+        val old = CalibrationFitter.fit(pts, FitDegree.LINEAR, channels)!! // what the wizard used to do
+        assertThat(old.storedCoefficients[0]).isLessThan(-40.0)
+        assertThat(old.warnings).contains(FitWarning.IMPLAUSIBLE_OFFSET)
+
+        val fit = CalibrationFitter.fit(pts, FitDegree.LINEAR, channels, base = device)!!
+        assertThat(fit.storedCoefficients[0]).isWithin(0.2).of(5.58)
+        assertThat(fit.storedCoefficients[1]).isWithin(2e-3).of(2.340)
+        assertThat(fit.storedCoefficients[2]).isWithin(1e-9).of(3.7e-4)
+        assertThat(fit.warnings).doesNotContain(FitWarning.IMPLAUSIBLE_OFFSET)
+        // Exactly determined: never reported as a good, checked fit.
+        assertThat(fit.ndf).isEqualTo(0)
+        assertThat(fit.good).isFalse()
+        // Pb-214 242 keV lands where it belongs (the old fit read it 34 keV low).
+        val ch = device.channel(241.99)!!
+        assertThat(abs(fit.calibration.energyKeV(ch) - 241.99)).isLessThan(1.0)
+        assertThat(abs(old.calibration.energyKeV(ch) - 241.99)).isGreaterThan(15.0)
+        // The default for this peak set is the refine mode: no quadratic suggestion.
+        val s = CalibrationSession(channels, device)
+        assertThat(s.suggestedDegree()).isEqualTo(FitDegree.LINEAR)
+    }
 }

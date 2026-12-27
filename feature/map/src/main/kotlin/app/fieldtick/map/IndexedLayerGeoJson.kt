@@ -20,6 +20,9 @@ object IndexedLayerGeoJson {
     const val KIND_POINT = "point"
     const val KIND_LINE = "line"
     const val KIND_AREA = "area"
+
+    /** Most line vertices of one layer drawn per frame: the tolerance grows until the viewport fits (a pan stays smooth). */
+    const val LINE_VERTEX_BUDGET = 15_000
     private const val ID_PREFIX = "ix:"
 
     /** [labelKeys]: ids of the count badge images the cluster features refer to. */
@@ -57,7 +60,7 @@ object IndexedLayerGeoJson {
             val index = layer.index
             if (index.hidden) continue
             val palette = index.palette
-            for (line in index.lines(west, south, east, north, zoom)) {
+            for (line in index.lines(west, south, east, north, zoom, maxPoints = LINE_VERTEX_BUDGET)) {
                 val raw = palette.getOrNull(line.colorId)?.takeIf { it.isNotEmpty() }
                 val fallback = when {
                     line.isArea -> CustomMapGeoJson.DEFAULT_AREA

@@ -38,6 +38,8 @@ data class DetectorRequestState(
     val precheckOverridden: Boolean = false,
     val candidates: List<RequestCandidate> = emptyList(),
     val discovering: Boolean = false,
+    /** The scan ran out its time ([DetectorRequestViewModel.DISCOVER_TIMEOUT_MS]) without a result: step 2 shows the empty state. */
+    val discoverTimedOut: Boolean = false,
     val selected: RequestCandidate? = null,
     /** A discovered device that a registered driver already matches (step 2 asks what to do). */
     val knownPicked: RequestCandidate? = null,

@@ -15,6 +15,23 @@ import java.util.Collections
  */
 class GpxScanAndLimitsTest {
 
+    // ---- Counts ---------------------------------------------------------------------------
+
+    @Test
+    fun waypointsAreCountedApartFromTrackPointsInReadAndScan() {
+        val gpx = """<?xml version="1.0"?><gpx version="1.1" creator="t" xmlns="http://www.topografix.com/GPX/1/1">
+            <metadata><name>Halda</name></metadata>
+            <wpt lat="50.0" lon="14.0"><name>A</name></wpt><wpt lat="50.1" lon="14.1"><name>B</name></wpt>
+            <trk><name>T</name><trkseg><trkpt lat="50.0" lon="14.0"/><trkpt lat="50.2" lon="14.2"/><trkpt lat="50.3" lon="14.3"/></trkseg></trk></gpx>"""
+        val read = GpxReader.read(gpx)
+        assertThat(read.layer.name).isEqualTo("Halda")
+        assertThat(read.stats.waypointCount).isEqualTo(2)
+        assertThat(read.stats.pointCount).isEqualTo(5)
+        val scan = GpxReader.scan(gpx.byteInputStream(), GpxReader.DEFAULT_MAX_BYTES)
+        assertThat(scan.stats.waypointCount).isEqualTo(2)
+        assertThat(scan.stats.pointCount).isEqualTo(5)
+    }
+
     // ---- Limit semantics ------------------------------------------------------------------
 
     @Test

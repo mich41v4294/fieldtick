@@ -99,6 +99,34 @@
     <string name="st_ev_resumed">Nahrávanie pokračuje</string>
     <string name="st_ev_rock">Kameň zmeraný</string>
     <string name="st_ev_other">Udalosť</string>
+    <string name="st_ev_device">Udalosť detektora</string>
+    <string name="st_ev_ack">Alarmy potvrdené</string>
+    <string name="st_ev_drive">Meranie z auta spustené</string>
+    <string name="st_ev_revisit">Miesto na opakovanú kontrolu</string>
+    <string name="st_ev_imported">Meranie importované</string>
+    <string name="st_dev_dose_rate_alarm1">Alarm príkonu dávky detektora, úroveň 1</string>
+    <string name="st_dev_dose_rate_alarm2">Alarm príkonu dávky detektora, úroveň 2</string>
+    <string name="st_dev_dose_rate_offscale">Príkon dávky detektora mimo rozsah</string>
+    <string name="st_dev_dose_alarm1">Alarm dávky detektora, úroveň 1</string>
+    <string name="st_dev_dose_alarm2">Alarm dávky detektora, úroveň 2</string>
+    <string name="st_dev_dose_offscale">Dávka detektora mimo rozsah</string>
+    <string name="st_dev_count_rate_alarm1">Alarm početnosti detektora, úroveň 1</string>
+    <string name="st_dev_count_rate_alarm2">Alarm početnosti detektora, úroveň 2</string>
+    <string name="st_dev_count_rate_offscale">Početnosť detektora mimo rozsah</string>
+    <string name="st_dev_temp_low">Detektor je príliš studený</string>
+    <string name="st_dev_temp_high">Detektor je príliš horúci</string>
+    <string name="st_dev_battery_empty">Batéria detektora je vybitá</string>
+    <string name="st_dev_low_battery_shutdown">Detektor sa vypol pre slabú batériu</string>
+    <string name="st_dev_power_on">Detektor zapnutý</string>
+    <string name="st_dev_power_off">Detektor vypnutý</string>
+    <string name="st_dev_settings_changed">Nastavenia detektora zmenené</string>
+    <string name="st_dev_dose_reset">Dávka detektora vynulovaná</string>
+    <string name="st_dev_spectrum_reset">Spektrum detektora vynulované</string>
+    <string name="st_dev_charge_start">Nabíjanie detektora spustené</string>
+    <string name="st_dev_charge_stop">Nabíjanie detektora ukončené</string>
+    <string name="st_dev_user_event">Používateľská udalosť detektora</string>
+    <string name="st_dev_text_message">Správa z detektora</string>
+    <string name="st_dev_memory_snapshot">Snímka pamäte detektora</string>
     <string name="st_share_zhava">Zdieľať na Žhavá místa</string>
     <string name="st_session_note_hint">Čo, kde, s kým…</string>
 
@@ -351,6 +379,7 @@
     <string name="st_grp_sync_complete">Všetky stopy sú úplné.</string>
     <string name="st_grp_sync_incomplete">Zatiaľ neúplné stopy: %1$d.</string>
     <string name="st_grp_sync_hint">Chýbajúce časti dorazia, keď budete zase v dosahu.</string>
+    <string name="st_grp_sync_unchecked">Trasy sa porovnávajú s\u00A0telefónmi priateľov, keď ste si navzájom v\u00A0dosahu.</string>
     <string name="st_grp_finds_title">Nálezy skupiny</string>
     <string name="st_grp_find_unnamed">Nález</string>
     <string name="st_grp_keep">Ponechať</string>
@@ -359,6 +388,8 @@
 
     <!-- Elevation + dose profile -->
     <string name="st_profile_title">Výškový profil</string>
+    <string name="st_profile_none">Nadmorská výška nebola zaznamenaná</string>
+    <string name="st_profile_none_hint">V tomto meraní nie sú údaje o výške z GPS ani z barometra, z ktorých by sa dal profil vykresliť.</string>
     <string name="st_profile_axis_distance">Vzdialenosť</string>
     <string name="st_profile_axis_time">Čas</string>
     <string name="st_profile_elevation">Nadmorská výška</string>

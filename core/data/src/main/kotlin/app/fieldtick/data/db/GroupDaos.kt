@@ -67,6 +67,10 @@ interface GroupDao {
     @Query("UPDATE group_events SET compacted = 1, bytes = NULL WHERE scope = :scope AND memberId = :m AND compacted = 0 AND type = :fixType AND seq < :below")
     suspend fun compactFixes(scope: String, m: String, below: Long, fixType: Int): Int
 
+    /** Retention (round 2): compacted rows up to [upTo] go; the engine keeps their seqs in a durable note. */
+    @Query("DELETE FROM group_events WHERE scope = :scope AND memberId = :m AND compacted = 1 AND seq <= :upTo")
+    suspend fun dropCompacted(scope: String, m: String, upTo: Long): Int
+
     /** Live rows only, ascending; the caller pages with [limit]. */
     @Query(
         "SELECT * FROM group_events WHERE scope = :scope AND memberId = :m AND seq BETWEEN :from AND :to AND compacted = 0 " +
@@ -227,6 +231,16 @@ interface GroupDao {
 
     @Query("UPDATE group_seq SET compactedBelow = 0 WHERE scope = :scope")
     suspend fun clearCompacted(scope: String)
+
+    /** Other members' rows of a scope (compaction marks of their streams); this phone's own reservations stay. */
+    @Query("DELETE FROM group_seq WHERE scope = :scope AND memberId != :me")
+    suspend fun deleteOthersSeq(scope: String, me: String)
+
+    @Query("SELECT groupId FROM group_groups")
+    suspend fun groupIds(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM group_blobs WHERE blobId = :id)")
+    suspend fun hasBlob(id: String): Boolean
 
     @Query("DELETE FROM group_members WHERE groupId = :g")
     suspend fun deleteMembers(g: String)

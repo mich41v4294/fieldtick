@@ -35,6 +35,12 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ZoomOutMap
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +84,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.Series
+import app.fieldtick.spectrum.plot.CursorSteps
 import app.fieldtick.spectrum.plot.PlotContent
 import app.fieldtick.spectrum.plot.PlotModel
 import app.fieldtick.spectrum.plot.SpectrumPlot
@@ -306,11 +314,78 @@ private fun PlotCard(
                 modifier = plotMod.padding(horizontal = 8.dp),
                 description = plotDescription(state),
             )
+            PlotControls(plotState, model, peaks, Modifier.padding(horizontal = 8.dp))
             if (showChips) {
                 Spacer(Modifier.height(8.dp))
                 PlotOptions(state, actions, colors)
             }
         }
+    }
+}
+
+/**
+ * Zoom and crosshair without gestures: zoom out / in / reset, step the crosshair to the previous or next peak or one
+ * channel at a time. The readout below it is a polite live region, so TalkBack announces the energy and counts of
+ * every step.
+ */
+@Composable
+private fun PlotControls(plotState: SpectrumPlotState, model: PlotModel, peaks: List<app.fieldtick.signal.spectrum.Peak>, modifier: Modifier = Modifier) {
+    val cal = model.calibration
+    val channels = model.rawCounts.size
+    val peakEnergies = remember(peaks) { peaks.map { it.energyKeV } }
+    val focus = if (plotState.cursorKeV != null) plotState.cursorKeV!! else (plotState.windowMinKeV + plotState.windowMaxKeV) / 2
+    fun moveTo(keV: Double?) {
+        if (keV == null) return
+        plotState.cursorKeV = keV
+        // Keep the cursor in view: pan when it left the window.
+        if (keV < plotState.windowMinKeV || keV > plotState.windowMaxKeV) {
+            val span = plotState.windowMaxKeV - plotState.windowMinKeV
+            plotState.showRange(keV - span / 2, keV + span / 2)
+        }
+    }
+    val cursor = plotState.cursorKeV
+    val hasPrevPeak = CursorSteps.peak(peakEnergies, cursor, forward = false, plotState.windowMinKeV, plotState.windowMaxKeV) != null
+    val hasNextPeak = CursorSteps.peak(peakEnergies, cursor, forward = true, plotState.windowMinKeV, plotState.windowMaxKeV) != null
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row {
+                IconButton(onClick = { plotState.zoomBy(0.5, focus) }, enabled = plotState.isZoomed) {
+                    Icon(Icons.Outlined.ZoomOut, stringResource(R.string.sp_zoom_out))
+                }
+                IconButton(onClick = { plotState.zoomBy(2.0, focus) }) { Icon(Icons.Outlined.ZoomIn, stringResource(R.string.sp_zoom_in)) }
+            }
+            Row {
+                IconButton(
+                    onClick = { moveTo(CursorSteps.peak(peakEnergies, cursor, false, plotState.windowMinKeV, plotState.windowMaxKeV)) },
+                    enabled = hasPrevPeak,
+                ) { Icon(Icons.Outlined.KeyboardDoubleArrowLeft, stringResource(R.string.sp_cursor_prev_peak)) }
+                IconButton(onClick = { moveTo(CursorSteps.channel(cal, channels, cursor, -1, plotState.windowMinKeV, plotState.windowMaxKeV)) }) {
+                    Icon(Icons.Outlined.ChevronLeft, stringResource(R.string.sp_cursor_prev_channel))
+                }
+                IconButton(onClick = { moveTo(CursorSteps.channel(cal, channels, cursor, 1, plotState.windowMinKeV, plotState.windowMaxKeV)) }) {
+                    Icon(Icons.Outlined.ChevronRight, stringResource(R.string.sp_cursor_next_channel))
+                }
+                IconButton(
+                    onClick = { moveTo(CursorSteps.peak(peakEnergies, cursor, true, plotState.windowMinKeV, plotState.windowMaxKeV)) },
+                    enabled = hasNextPeak,
+                ) { Icon(Icons.Outlined.KeyboardDoubleArrowRight, stringResource(R.string.sp_cursor_next_peak)) }
+            }
+        }
+        val locale = uiLocale()
+        val readout = if (cursor == null) {
+            stringResource(R.string.sp_cursor_none)
+        } else {
+            val ch = CursorSteps.nearestChannel(cal, channels, cursor)
+            val counts = ch?.let { model.rawCounts[it] }
+            if (counts == null) Fmt.decimal(String.format(Locale.ROOT, "%.1f", cursor), locale) + "\u00A0keV"
+            else stringResource(R.string.sp_cursor_readout, Fmt.decimal(String.format(Locale.ROOT, "%.1f", cursor), locale), ch, countsText(counts))
+        }
+        Text(
+            readout,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        )
     }
 }
 

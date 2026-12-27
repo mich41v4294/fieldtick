@@ -60,7 +60,7 @@
     <string name="ft_map_custom_layer_remove_body">Importovaná kópia a jej body sa z FieldTick vymažú. Pôvodný súbor zostane bez zmeny.</string>
     <string name="ft_map_custom_layer_remove_confirm">Odstrániť</string>
     <!-- Survey history heat map, find markers and the find callout. -->
-    <string name="ft_map_layer_history">Tepelná mapa všetkých meraní</string>
+    <string name="ft_map_layer_history">Tepelná mapa histórie meraní</string>
     <string name="ft_map_history_description">Dávkové príkony zo všetkých vašich zaznamenaných meraní zlúčené na mape.</string>
     <string name="ft_map_history_stat_title">Farba bunky podľa</string>
     <string name="ft_map_history_stat_max">Najvyššej hodnoty</string>

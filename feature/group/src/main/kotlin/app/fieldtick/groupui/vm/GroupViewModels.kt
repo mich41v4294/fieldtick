@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -192,12 +193,17 @@ class GroupDetailViewModel(private val repo: GroupUiRepository, val groupId: Str
 
 // ---- Invite -------------------------------------------------------------------------------------
 
-class InviteViewModel(repo: GroupUiRepository, groupId: String) : ViewModel() {
-    private val handle: InviteHandle = repo.beginInvite(groupId)
-    val state: StateFlow<InviteUiState> get() = handle.state
-    fun approve() = handle.approve()
-    fun decline() = handle.decline()
-    override fun onCleared() = handle.close()
+class InviteViewModel(private val repo: GroupUiRepository, private val groupId: String) : ViewModel() {
+    private val handle = MutableStateFlow(repo.beginInvite(groupId))
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val state: StateFlow<InviteUiState> = handle.flatMapLatest { it.state }.stateIn(viewModelScope, SharingStarted.Eagerly, handle.value.state.value)
+    fun approve() = handle.value.approve()
+    fun decline() = handle.value.decline()
+
+    /** "New invitation" after this one expired, was declined or failed: the old one is closed (its secret voided) first. */
+    fun renew() { handle.value.close(); handle.value = repo.beginInvite(groupId) }
+    override fun onCleared() = handle.value.close()
 }
 
 // ---- Join ---------------------------------------------------------------------------------------
@@ -291,4 +297,4 @@ class GroupSettingsViewModel(private val port: GroupSettingsPort, private val re
 
 /** Error mapping used by the screens' text, kept here so it is unit-tested. */
 fun JoinFailure.retryable(): Boolean =
-    this != JoinFailure.NOT_AN_INVITE && this != JoinFailure.GROUP_FULL && this != JoinFailure.DECLINED && this != JoinFailure.REMOVED
+    this != JoinFailure.NOT_AN_INVITE && this != JoinFailure.GROUP_FULL && this != JoinFailure.DECLINED && this != JoinFailure.REMOVED && this != JoinFailure.ALREADY_MEMBER && this != JoinFailure.PAST_GROUP

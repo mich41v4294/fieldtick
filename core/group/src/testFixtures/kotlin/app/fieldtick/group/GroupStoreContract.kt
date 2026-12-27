@@ -57,6 +57,24 @@ abstract class GroupStoreContract {
         assertThat(s.envelopes(ostream, 8, 8, 5)).isEmpty()
     }
 
+    /** Retention (round 2): only compacted rows up to the bound go; live, rejected and later rows stay. */
+    @Test fun dropCompactedDeletesOnlyCompactedRowsUpToTheBound() = run {
+        val s = newStore()
+        s.saveGroup(Group(g, "G", alice, alice, 0, 5))
+        s.saveOuting(Outing(outing, g, "O", 1, null, alice, 0, OutingState.ENDED))
+        for (i in 1L..6L) s.putEnvelope(env(outing.hex, alice, i))
+        s.putEnvelope(env(outing.hex, alice, 7, type = EventType.FIND))
+        s.putRejected(env(outing.hex, alice, 8))
+        s.putEnvelope(env(outing.hex, alice, 9))
+        s.markCompacted(ostream, 6)   // seqs 1..5
+        assertThat(s.dropCompacted(ostream, 4)).isEqualTo(4)
+        assertThat(s.versionVector(g).ranges(ostream).ranges).containsExactly(5L..9L)
+        assertThat(s.envelopes(ostream, 1, 20, 50).map { it.seq }).containsExactly(6L, 7L, 9L).inOrder()
+        assertThat(s.dropCompacted(ostream, 100)).isEqualTo(1)   // seq 5; the live, rejected and find rows stay
+        assertThat(s.versionVector(g).ranges(ostream).ranges).containsExactly(6L..9L)
+        assertThat(s.compactedBelow(ostream)).isEqualTo(5L)
+    }
+
     @Test fun countLiveCountsOnlyLiveRowsOfOneWriterAndType() = run {
         val s = newStore()
         s.saveGroup(Group(g, "G", alice, alice, 0, 5))

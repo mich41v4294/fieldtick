@@ -53,6 +53,11 @@ data class GroupOutingRecordUi(
     val endMs: Long?,
     val members: List<GroupMemberRecordUi>,
     val finds: List<GroupFindRecordUi>,
+    /**
+     * Every friend's track was compared with a phone in range just now (the outing is running and they are linked). False after the
+     * outing or out of range: then nobody can say whether a track is complete, and the screen says so instead of "complete".
+     */
+    val syncChecked: Boolean = true,
 ) {
     val incompleteMembers: Int get() = members.count { !it.complete }
 }

@@ -63,6 +63,15 @@ class SimulatedRadiacode(
     @Volatile var muted = false
     private val baselineCps = field(0.0)
 
+    private var spikeFactor = 1.0
+    private var spikeUntilMs = 0L
+
+    /** Alarm test: the true count rate is multiplied by [factor] (≥ 1) for [durationS] seconds from now. */
+    fun injectSpike(factor: Double, durationS: Double) {
+        spikeFactor = factor.coerceAtLeast(1.0)
+        spikeUntilMs = clockMs() + (durationS * 1000).toLong()
+    }
+
     /** DEVICE_ON = 0 was written: the simulator answers nothing any more. */
     @Volatile var poweredOff = false
         private set
@@ -295,7 +304,8 @@ class SimulatedRadiacode(
         repeat(frames) {
             lastTickMs += FRAME_MS
             val t = (lastTickMs - startMs) / 1000.0
-            val trueCps = max(0.0, if (quiet) baselineCps else field(t))
+            val spike = if (lastTickMs < spikeUntilMs) spikeFactor else 1.0
+            val trueCps = max(0.0, if (quiet) baselineCps else field(t)) * spike
             val counts = poisson(trueCps * FRAME_MS / 1000.0)
             addToSpectrum(counts)
             val instantCps = counts * 1000.0 / FRAME_MS

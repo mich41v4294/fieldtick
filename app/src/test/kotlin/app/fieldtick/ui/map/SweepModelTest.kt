@@ -42,6 +42,20 @@ class SweepModelTest {
         assertThat(v.colors[2]).isEqualTo(1)
     }
 
+    @Test fun aLaneWalkedPastItsEndIsDoneAndTheCounterAdvancesWhileThePercentageStaysHonest() {
+        // Lines 0-2 walked to their ends but only 55 % / 60 % / 90 % covered (a fast pace leaves holes).
+        val f = DoubleArray(plan.lines.size).also { it[0] = 0.55; it[1] = 0.6; it[2] = 0.9 }
+        val before = SweepModel.view(plan, f, SweepSplit.assign(plan.lines.size, listOf(b)), b, 1, 2) { 9 }
+        assertThat(before.next).isEqualTo(0)
+        assertThat(before.doneMine).isEqualTo(1)
+        val after = SweepModel.view(plan, f, SweepSplit.assign(plan.lines.size, listOf(b)), b, 1, 2, passed = setOf(0, 1)) { 9 }
+        assertThat(after.next).isEqualTo(3)
+        assertThat(after.doneMine).isEqualTo(3)
+        assertThat(after.states.take(4)).containsExactly(SweepLineState.DONE, SweepLineState.DONE, SweepLineState.DONE, SweepLineState.NEXT).inOrder()
+        assertThat(after.overall).isWithin(1e-9).of(before.overall)
+        assertThat(after.lengthLeftMineM).isLessThan(before.lengthLeftMineM)
+    }
+
     @Test fun inAGroupOthersLinesAreDrawnInTheirColourAndDoNotBecomeMyNext() {
         val v = view(DoubleArray(plan.lines.size), listOf(a, b))
         // Sorted ids: a has the first five lines, b the last five.

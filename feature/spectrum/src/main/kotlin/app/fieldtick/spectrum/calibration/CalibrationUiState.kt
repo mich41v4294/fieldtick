@@ -75,7 +75,7 @@ data class FitUi(
     val blocked: Boolean get() = FitWarning.NOT_MONOTONIC in warnings
 
     /** Warnings that point to a wrong or misplaced peak: such a fit is not written to a detector. */
-    val suspect: Boolean get() = blocked || FitWarning.LARGE_RESIDUAL in warnings || FitWarning.HIGH_CHI2 in warnings
+    val suspect: Boolean get() = blocked || FitWarning.LARGE_RESIDUAL in warnings || FitWarning.HIGH_CHI2 in warnings || FitWarning.IMPLAUSIBLE_OFFSET in warnings
 }
 
 enum class HistoryOrigin { APP, DEVICE_WRITE, DEVICE_RESTORE }

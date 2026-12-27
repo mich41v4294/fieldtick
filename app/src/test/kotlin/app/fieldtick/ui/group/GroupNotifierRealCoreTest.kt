@@ -119,9 +119,11 @@ class GroupNotifierRealCoreTest {
         var t = 1_000_000L
         GroupNotifier(app, repo, settings, watch, now = { t }).start(scope())
         net.advance(2_000)
+        val o = Scenario.outing(net, a, group.id, listOf(b))
+        net.advance(5_000)
         val s = b.repo.groups.value.single()
         val alex = s.members.first { it.id != s.group.me }.id
-        val outing = OutingId("ab".repeat(16))
+        val outing = o.id
         fun alarm(seq: Long) = GroupAlarm(
             alex, outing, seq, AlarmLevel.DANGER.ordinal, t, null, null, 5_000, AlarmKind.DOSE,
         )
@@ -139,6 +141,45 @@ class GroupNotifierRealCoreTest {
         alarms.tryEmit(alarm(6)); net.advance(500)
         assertThat(watch.alarms.size).isEqualTo(MemberRateLimiter.MAX_PER_MEMBER + 1)
         assertThat(text()).doesNotContain("more")
+    }
+
+    /**
+     * Only a friend's HIGH alarm of an outing I take part in alerts me (and reaches the watch): not an alarm of an outing I have not
+     * joined (the engine delivers every outing it syncs), and not a level other than DANGER (e.g. CONNECTION_LOST, which is above
+     * DANGER in the enum and used to pass `level >= DANGER`).
+     */
+    @Test fun onlyAHighAlarmOfMyOutingAlerts() {
+        val alarms = kotlinx.coroutines.flow.MutableSharedFlow<GroupAlarm>(extraBufferCapacity = 64)
+        val repo = object : GroupRepository by b.repo { override val memberAlarms = alarms }
+        val settings = object : GroupSettingsPort {
+            override val settings: Flow<GroupSettingsUi> = MutableStateFlow(GroupSettingsUi(notifyMemberAlarms = true, mirrorToWatch = true))
+            override suspend fun update(transform: (GroupSettingsUi) -> GroupSettingsUi) {}
+        }
+        val watch = FakeWatch()
+        GroupNotifier(app, repo, settings, watch).start(scope())
+        val o: Outing = a.exec { a.repo.startOuting(group.id, "Walk") }
+        assertThat(net.until(180_000) { b.repo.groups.value.single().activeOuting?.id == o.id }).isTrue()
+        val s = b.repo.groups.value.single()
+        val alex = s.members.first { it.id != s.group.me }.id
+        fun alarm(seq: Long, level: AlarmLevel) = GroupAlarm(alex, o.id, seq, level.ordinal, net.wallNow(), null, null, 5_000, AlarmKind.DOSE)
+        fun alarmNotes() = nm.activeNotifications.filter { it.notification.channelId == NotificationChannels.GROUP_ALARMS }
+
+        // Jana has not joined Alex's outing
+        alarms.tryEmit(alarm(1, AlarmLevel.DANGER)); net.advance(1_000)
+        assertThat(alarmNotes()).isEmpty()
+        assertThat(watch.alarms).isEmpty()
+
+        b.exec { b.repo.joinOuting(o.id, null) }
+        net.advance(5_000)
+        alarms.tryEmit(alarm(2, AlarmLevel.CONNECTION_LOST)); net.advance(1_000)
+        alarms.tryEmit(alarm(3, AlarmLevel.WARNING)); net.advance(1_000)
+        assertThat(alarmNotes()).isEmpty()
+        assertThat(watch.alarms).isEmpty()
+
+        alarms.tryEmit(alarm(4, AlarmLevel.DANGER)); net.advance(1_000)
+        assertThat(alarmNotes()).hasSize(1)
+        assertThat(watch.alarms).hasSize(1)
+        assertThat(watch.alarms.single().level).isEqualTo(AlarmLevel.NOTICE)
     }
 
     @Test fun openGroupIntentsAreValidated() {

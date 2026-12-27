@@ -250,4 +250,44 @@ class AreaToolsControllerTest {
     @Test fun tappingALineWithoutAGroupSweepDoesNothing() {
         assertThat(c.onLineTapped(1)).isFalse()
     }
+
+    @Test fun endingASweepAsksFirstThenShowsASummaryAndCanBeContinued() {
+        val id = runBlocking { repo.saveAreaOf("Halda", rect(80.0, 40.0), AreaKind.DRAWN)!! }
+        runBlocking { repo.startSweep(id, 4.0) }
+        waitFor("running") { c.ui.sweep != null }
+        // Ask: nothing ends yet; the dialog shows what has been done so far.
+        c.askStopSweep()
+        waitFor("confirm") { c.ui.endSweep != null }
+        assertThat(c.ui.endSweep!!.ended).isFalse()
+        assertThat(c.ui.endSweep!!.linesTotal).isEqualTo(c.ui.sweep!!.totalLines)
+        assertThat(c.ui.endSweep!!.areaName).isEqualTo("Halda")
+        // "Resume later": the dialog closes, the sweep keeps running and stays saved.
+        c.dismissEnd()
+        assertThat(c.ui.endSweep).isNull()
+        assertThat(runBlocking { repo.areas() }.single().sweepActive).isTrue()
+        // End: the sweep stops and the summary of the ended sweep is shown.
+        c.askStopSweep()
+        waitFor("confirm again") { c.ui.endSweep != null }
+        c.stopSweep()
+        waitFor("summary") { c.ui.endSweep?.ended == true && c.ui.sweep == null }
+        assertThat(runBlocking { repo.areas() }.single().sweepActive).isFalse()
+        assertThat(c.ui.endSweep!!.canContinue).isTrue()
+        assertThat(c.ui.endSweep!!.percent).isAtLeast(0)
+        // Continue: the same sweep is running again, counting what was walked.
+        c.continueSweep()
+        waitFor("running again") { c.ui.sweep != null && c.ui.endSweep == null || c.ui.sweepFailed }
+        assertThat(c.ui.sweepFailed).isFalse()
+        assertThat(runBlocking { repo.areas() }.single().sweepActive).isTrue()
+    }
+
+    @Test fun aCircleShowsTheExactAreaOfItsRadius() {
+        c.startCircle()
+        c.setCircleCentre(app.fieldtick.model.coverage.GeoPoint(50.0, 14.0))
+        c.setCircleRadius(30.0)
+        c.saveCircle("Kruh")
+        waitFor("row") { c.ui.areas.isNotEmpty() }
+        c.openAreas()
+        waitFor("rows") { c.ui.areas.firstOrNull()?.areaM2?.let { it > 0 } == true }
+        assertThat(c.ui.areas.single().areaM2).isWithin(0.5).of(Math.PI * 30.0 * 30.0)
+    }
 }

@@ -239,6 +239,37 @@ class ImportHubTest {
         assertThat((item.preview as ImportPreview.Gpx).pointCount).isEqualTo(1)
     }
 
+    @Test
+    fun gpx_osmandCaptionOnlyWhenExtensionsPresent() = runTest {
+        val plain = File(tmp.root, "plain.gpx").apply {
+            writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="49.0" lon="14.0"/></gpx>""")
+        }
+        val osm = File(tmp.root, "osm.gpx").apply {
+            writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1" xmlns:osmand="https://osmand.net"><wpt lat="49.0" lon="14.0"><extensions><osmand:color>#FF0000</osmand:color></extensions></wpt></gpx>""")
+        }
+        val c = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        c.inspectFiles(listOf(stage(plain, "plain.gpx", "application/gpx+xml"), stage(osm, "osm.gpx", "application/gpx+xml")))
+        val previews = c.state.value.items.map { it.preview as ImportPreview.Gpx }
+        assertThat(previews.map { it.hasOsmAndExtensions }).containsExactly(false, true).inOrder()
+    }
+
+    @Test
+    fun gpx_importedPointCountIgnoresDroppedAreas() = runTest {
+        val closed = (listOf(0.0 to 0.0, 0.0 to 0.01, 0.01 to 0.01, 0.01 to 0.0, 0.0 to 0.0))
+            .joinToString("") { (a, b) -> """<trkpt lat="${49.0 + a}" lon="${14.0 + b}"/>""" }
+        val gpx = File(tmp.root, "area.gpx").apply {
+            writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="49.5" lon="14.5"/><trk><trkseg>$closed</trkseg></trk></gpx>""")
+        }
+        suspend fun message(areas: Boolean): String {
+            val handler = GpxImportHandler(backend, ContextImportStrings(context))
+            val staged = stage(gpx, "area.gpx", "application/gpx+xml")
+            handler.preview(staged)
+            return (handler.import(staged, ImportOptions(importMapAreas = areas, allowDuplicateMapLayer = true)) as ImportResult.Success).message
+        }
+        assertThat(message(true)).contains("6")
+        assertThat(message(false)).contains(": 1,")
+    }
+
     /**
      * Regression for the reported large-GPX crash: a multi-megabyte export must inspect, preview
      * and import through the whole hub, and the parsed preview layer must be released when the

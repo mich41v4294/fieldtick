@@ -121,7 +121,7 @@ class SessionsMapperTest {
         assertThat(ev(EventKinds.FIND, """{"name":"Žíla","findId":42}""").findId).isEqualTo(42L)
         assertThat(ev(EventKinds.NOTE, "not json").detail).isNull()
         assertThat(ev(EventKinds.NOTE, "{broken").kind).isEqualTo(TimelineKind.NOTE)
-        assertThat(ev("custom_thing").let { it.kind to it.detail }).isEqualTo(TimelineKind.OTHER to "custom_thing")
+        assertThat(ev("custom_thing").let { it.kind to it.detail }).isEqualTo(TimelineKind.OTHER to null)
         assertThat(ev(EventKinds.BACKGROUND_CAPTURED, """{"microSvH":0.14}""").doseRate).isEqualTo(0.14)
         assertThat(ev(EventKinds.RECOVERED).kind).isEqualTo(TimelineKind.RECOVERED)
         assertThat(ev(EventKinds.RESUMED).kind).isEqualTo(TimelineKind.RESUMED)

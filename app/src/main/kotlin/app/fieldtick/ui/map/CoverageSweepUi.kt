@@ -194,6 +194,8 @@ internal fun CoverageBottomCard(c: CoverageSweepController, modifier: Modifier =
             }
         }
     }
+    // Outside the card: the summary of an ended sweep outlives the card.
+    ui.endSweep?.let { SweepEndDialog(c, it) }
 }
 
 @Composable
@@ -295,6 +297,7 @@ internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Mod
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        PaceHint(s.pace)
         LinearProgressIndicator(progress = { s.overallPercent / 100f }, modifier = Modifier.fillMaxWidth())
         Text(
             stringResource(R.string.ft_cov_sweep_progress, s.overallPercent) + if (s.members > 1) " · " + stringResource(R.string.ft_cov_sweep_group, s.members) else "",
@@ -308,9 +311,58 @@ internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Mod
         // Actions wrap under each other at large font sizes instead of squeezing the labels onto two lines.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
-            OutlinedButton(onClick = c::stopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sweep_stop)) }
+            OutlinedButton(onClick = c::askStopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sweep_stop)) }
         }
     }
+}
+
+/** "Moving too fast" hint: the ground crossed at this pace is not (fully) counted. */
+@Composable
+private fun PaceHint(pace: app.fieldtick.model.coverage.Pace) {
+    when (pace) {
+        app.fieldtick.model.coverage.Pace.TOO_FAST -> StatusLine(stringResource(R.string.ft_cov_pace_too_fast))
+        app.fieldtick.model.coverage.Pace.FAST -> StatusLine(stringResource(R.string.ft_cov_pace_fast))
+        app.fieldtick.model.coverage.Pace.NORMAL -> Unit
+    }
+}
+
+/** "123 min" / "1 h 05 min". */
+@Composable
+internal fun durationText(ms: Long): String {
+    val minutes = (ms / 60_000L).toInt()
+    return if (minutes < 60) stringResource(R.string.ft_cov_minutes, minutes) else stringResource(R.string.ft_cov_hours_minutes, minutes / 60, minutes % 60)
+}
+
+/**
+ * Ending a sweep: first the question with what has been done so far (End sweep / Resume later, the sweep stays saved), then the
+ * summary of the ended sweep (Done / Continue sweep).
+ */
+@Composable
+internal fun SweepEndDialog(c: CoverageSweepController, s: SweepSummary) {
+    val locale = LocalConfiguration.current.locales[0]
+    AlertDialog(
+        onDismissRequest = c::dismissEnd,
+        title = { Text(if (s.ended) stringResource(R.string.ft_cov_sum_title, s.areaName) else stringResource(R.string.ft_cov_end_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!s.ended) Text(stringResource(R.string.ft_cov_end_body), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ft_cov_sum_covered, s.percent), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                Text(stringResource(R.string.ft_cov_sum_lines, s.linesDone, s.linesTotal), style = MaterialTheme.typography.bodyMedium)
+                s.durationMs?.let { Text(stringResource(R.string.ft_cov_sum_time, durationText(it)), style = MaterialTheme.typography.bodyMedium) }
+                Text(stringResource(R.string.ft_cov_sum_finds, s.finds), style = MaterialTheme.typography.bodyMedium)
+                s.peakMicroSvH?.let { Text(stringResource(R.string.ft_cov_sum_peak, String.format(locale, "%.2f", it)), style = MaterialTheme.typography.bodyMedium) }
+            }
+        },
+        confirmButton = {
+            if (s.ended) Button(onClick = c::dismissEnd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sum_done)) }
+            else Button(onClick = c::stopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_end_confirm)) }
+        },
+        dismissButton = {
+            if (s.ended) {
+                if (s.canContinue) OutlinedButton(onClick = c::continueSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sum_continue)) }
+            } else OutlinedButton(onClick = c::dismissEnd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_end_later)) }
+        },
+    )
 }
 
 /** A polygon's centroid-free anchor for "fly to": the first vertex (areas are small). */

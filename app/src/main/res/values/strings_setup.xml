@@ -76,6 +76,7 @@
     <string name="ft_setup_diag_share_capture">Share capture</string>
     <string name="ft_setup_diag_debug_screen">Debug screen</string>
     <string name="ft_setup_diag_sim_stopped">Simulator stopped</string>
+    <string name="ft_setup_diag_spike_started">Simulator spike for 30 seconds</string>
     <string name="ft_setup_diag_link_loss_started">Simulator silent for 20 seconds</string>
     <string name="ft_setup_diag_link_loss_none">Start the simulator first</string>
     <string name="ft_setup_debug_title">Debug</string>

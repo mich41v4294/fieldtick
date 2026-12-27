@@ -1,6 +1,7 @@
 package app.fieldtick.export
 
 import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.coverage.TrackJumps
 
 /** Splitting tracks into segments and colouring them by dose-rate band. */
 object TrackGeometry {
@@ -9,7 +10,8 @@ object TrackGeometry {
 
     /**
      * Splits [points] (assumed time-ordered) into segments wherever consecutive points are more
-     * than [maxGapMs] apart (`<= 0` disables splitting). Points with non-finite coordinates are
+     * than [maxGapMs] apart (`<= 0` disables the time split) or a jump ([TrackJumps]: a large displacement at an implausible
+     * speed) apart. Points with non-finite coordinates are
      * dropped. Empty segments are never returned.
      */
     fun segments(points: List<ExportTrackPoint>, maxGapMs: Long = DEFAULT_MAX_GAP_MS): List<List<ExportTrackPoint>> {
@@ -18,7 +20,9 @@ object TrackGeometry {
         var prev: ExportTrackPoint? = null
         for (p in points) {
             if (!p.lat.isFinite() || !p.lon.isFinite()) continue
-            if (prev != null && maxGapMs > 0 && p.wallMs - prev.wallMs > maxGapMs && cur.isNotEmpty()) {
+            // A teleport (first fix far from the last, resumed elsewhere) is never joined by a straight line.
+            val jump = prev != null && TrackJumps.isJump(prev.lat, prev.lon, p.lat, p.lon, p.wallMs - prev.wallMs)
+            if (prev != null && cur.isNotEmpty() && (jump || (maxGapMs > 0 && p.wallMs - prev.wallMs > maxGapMs))) {
                 out += cur
                 cur = ArrayList()
             }

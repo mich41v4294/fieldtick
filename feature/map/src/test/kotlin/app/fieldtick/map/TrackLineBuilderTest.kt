@@ -130,4 +130,43 @@ class TrackLineBuilderTest {
         b.update(pts, scale)
         assertThat(coords(lines(b.tailGeoJson()).single())).hasSize(9)
     }
+
+    @Test
+    fun `a first fix far from the last one does not draw a straight line across the map`() {
+        // California, then one second later Banska Stiavnica: the jump must break the line.
+        val before = List(30) { MapTrackPoint(37.42 + it * 1e-5, -122.08, 0.12, elapsedMs = it * 1000L, wallMs = it * 1000L) }
+        val after = List(30) { MapTrackPoint(48.45 + it * 1e-5, 18.91, 0.12, elapsedMs = (30 + it) * 1000L, wallMs = (30 + it) * 1000L) }
+        val b = TrackLineBuilder()
+        b.update(before + after, scale)
+        val segs = lines(b.tailGeoJson())
+        assertThat(segs).hasSize(2)
+        for (f in segs) {
+            val c = coords(f)
+            assertThat(c.maxOf { it.first } - c.minOf { it.first }).isLessThan(0.01)
+        }
+    }
+
+    @Test
+    fun `a jump inside the frozen part breaks the frozen line too`() {
+        val b = TrackLineBuilder(tailPoints = 20, chunkPoints = 20)
+        val near = walk(100)
+        val far = walk(100, lat0 = 51.0).map { it.copy(elapsedMs = it.elapsedMs + 100_000L) }
+        b.update(near + far, scale)
+        val frozen = lines(b.frozenGeoJson())
+        assertThat(frozen.size).isAtLeast(2)
+        for (f in frozen) {
+            val c = coords(f)
+            assertThat(c.maxOf { it.first } - c.minOf { it.first }).isLessThan(0.1)
+        }
+    }
+
+    @Test
+    fun `a car speed hop is not a jump but a hundred kilometres in a second is`() {
+        assertThat(app.fieldtick.model.coverage.TrackJumps.isJump(250.0, 10_000)).isFalse() // 25 m/s
+        assertThat(app.fieldtick.model.coverage.TrackJumps.isJump(250.0, 1_000)).isTrue()
+        assertThat(app.fieldtick.model.coverage.TrackJumps.isJump(100_000.0, 1_000)).isTrue()
+        assertThat(app.fieldtick.model.coverage.TrackJumps.isJump(150.0, 1_000)).isFalse()
+        assertThat(app.fieldtick.model.coverage.TrackJumps.isJump(50_000.0, 120_000)).isTrue() // 60 s+ gap, 400 m/s
+        assertThat(app.fieldtick.model.coverage.TrackJumps.isJump(500.0, null)).isTrue()
+    }
 }

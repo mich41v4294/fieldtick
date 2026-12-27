@@ -203,6 +203,9 @@ object SessionsMapper {
         )
     }
 
+    /** The timeline of a session: stored events without the bookkeeping ones. */
+    fun timeline(events: List<SessionEvent>): List<TimelineEvent> = events.map(::event).filter { it.kind != TimelineKind.HIDDEN }
+
     /** Timeline entry for a stored event. Payloads are small JSON objects by convention; unknown shapes are ignored. */
     fun event(e: SessionEvent): TimelineEvent {
         val json = runCatching { if (e.payload.trimStart().startsWith("{")) JSONObject(e.payload) else null }.getOrNull()
@@ -222,8 +225,14 @@ object SessionsMapper {
             EventKinds.NOTE -> TimelineKind.NOTE
             EventKinds.RECOVERED -> TimelineKind.RECOVERED
             EventKinds.RESUMED -> TimelineKind.RESUMED
-            "hotspot" -> TimelineKind.HOTSPOT
+            "hotspot", EventKinds.DRIVE_HOTSPOT -> TimelineKind.HOTSPOT
             "rock" -> TimelineKind.ROCK
+            "device_event" -> TimelineKind.DEVICE_EVENT
+            "alarm_ack" -> TimelineKind.ACK
+            EventKinds.DRIVE -> TimelineKind.DRIVE
+            EventKinds.REVISIT -> TimelineKind.REVISIT
+            EventKinds.IMPORTED -> TimelineKind.IMPORTED
+            "device_dose" -> TimelineKind.HIDDEN
             else -> TimelineKind.OTHER
         }
         val findId = json?.takeIf { it.has("findId") }?.optLong("findId")?.takeIf { it > 0 }
@@ -232,7 +241,8 @@ object SessionsMapper {
             wallMs = e.wallMs,
             kind = kind,
             level = e.level,
-            detail = str("message", "text", "label", "reason", "name", "note") ?: if (kind == TimelineKind.OTHER) e.kind else null,
+            // Raw event keys are never shown: unknown kinds render as the generic "Event".
+            detail = if (kind == TimelineKind.DEVICE_EVENT) str("name") else str("message", "text", "label", "reason", "name", "note") ?: if (kind == TimelineKind.ALARM) str("device") else null,
             doseRate = num("doseRate", "doseRateMicroSvH", "microSvH", "value"),
             findId = findId,
         )

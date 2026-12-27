@@ -150,8 +150,9 @@ class LocationTracker(
         val selector = FixSelector(staleAfterMs = minOf(config.staleAfterMs, 5_000))
         val satellitesUsed = AtomicInteger(-1) // -1 = unknown
 
+        val speeds = SpeedEstimator()
         val listener = LocationListenerCompat { location ->
-            val fix = location.toGeoFix()
+            val fix = synchronized(speeds) { speeds.apply(location.toGeoFix()) }
             val accepted = synchronized(selector) { selector.offer(fix) }
             if (accepted) {
                 _lastFix.value = fix

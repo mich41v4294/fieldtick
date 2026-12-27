@@ -18,6 +18,8 @@
     <string name="diag_developer_summary">Show tools for testing without a detector</string>
     <string name="diag_simulator">Simulated detector</string>
     <string name="diag_simulator_summary">A fake detector with random counts and scripted hotspots. Readings are not real!</string>
+    <string name="diag_sim_spike">Simulate dose spike</string>
+    <string name="diag_sim_spike_summary">The simulator reports a strong dose-rate spike (50 times its field) for 30 seconds. Reaches the warning and danger alarms. Debug builds only.</string>
     <string name="diag_sim_link_loss">Simulate link loss</string>
     <string name="diag_sim_link_loss_summary">The simulator stops sending readings for 20 seconds, then resumes. Tests the no-data warning, the connection-lost alarm and recovery.</string>
     <string name="diag_log_header">Connection log</string>

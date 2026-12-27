@@ -17,7 +17,7 @@ rebuilds everything. Measured on a synthetic 1 000 000-sample database
 (`HeatHistoryRepositoryTest.benchmarkSyntheticSurveys`, `FIELDTICK_HEAT_BENCH_SAMPLES=1000000`).
 
 <!-- BEGIN GENERATED: room-schema -->
-Schema **version 19** (`core/data/schemas/app.fieldtick.data.db.FieldTickDatabase/19.json`), 31 tables. Generated from the exported Room schema; do not edit by hand. Run `./gradlew generateDocs` after a schema change.
+Schema **version 20** (`core/data/schemas/app.fieldtick.data.db.FieldTickDatabase/20.json`), 31 tables. Generated from the exported Room schema; do not edit by hand. Run `./gradlew generateDocs` after a schema change.
 
 ### `check_runs`
 
@@ -208,7 +208,7 @@ Indices: `groupId`
 | `hash` | BLOB | no |  |
 | `compacted` | INTEGER | no |  |
 
-Indices: `groupId, type, hlcMs`; `groupId, scope, memberId, seq`
+Indices: `groupId, scope, memberId, seq`
 
 ### `group_finds`
 
@@ -231,7 +231,7 @@ Indices: `groupId, type, hlcMs`; `groupId, scope, memberId, seq`
 | `deleted` | INTEGER | no |  |
 | `savedFindId` | INTEGER | yes |  |
 
-Indices: `outingId`
+Indices: `findUuid`
 
 ### `group_groups`
 

@@ -58,6 +58,17 @@ internal data class PlanComputation(
     val meanSlopeDeg: Double? = null,
 )
 
+/**
+ * The elevation model is too coarse for contour lines over an area this small: a 30 m cell on a 1 ha dump says nothing about its
+ * flanks. True for a contour plan on a model with cells of 15 m or more over an area under [SMALL_AREA_M2] (about 10 ha), i.e.
+ * under roughly 12 cells across.
+ */
+internal fun coarseForContours(info: TerrainInfo?, mode: SweepMode?, areaM2: Double): Boolean =
+    info != null && mode == SweepMode.FOLLOW_CONTOURS && info.kind != app.fieldtick.model.terrain.TerrainKind.NATIONAL &&
+        info.resolutionM >= 15.0 && areaM2 < SMALL_AREA_M2
+
+internal const val SMALL_AREA_M2 = 100_000.0
+
 /** Why "Get elevation" did not bring the data it was asked for. */
 internal enum class ElevationFailure {
     /** No connection (or the service could not be reached): trying again later may help. */

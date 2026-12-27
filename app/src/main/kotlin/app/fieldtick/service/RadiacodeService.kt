@@ -1,5 +1,6 @@
 package app.fieldtick.service
 
+import app.fieldtick.session.SurveyResumeNotice
 import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
@@ -93,6 +94,8 @@ class RadiacodeService : LifecycleService() {
                     return START_NOT_STICKY
                 }
                 engine.startSurvey(target, userVisible)
+                // A null intent is the system restarting the service after it killed the process: tell the user once.
+                if (intent == null) SurveyResumeNotice.onStickyRestart()
                 return START_STICKY
             }
         }

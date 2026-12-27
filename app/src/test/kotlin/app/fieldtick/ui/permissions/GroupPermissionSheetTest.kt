@@ -8,7 +8,6 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.model.DisplayConfig
@@ -64,10 +63,10 @@ class GroupPermissionSheetTest {
         compose.onNodeWithText("Why FieldTick is asking").assertExists()
         compose.onNodeWithText("Nearby devices").assertExists()
         compose.onNodeWithText("Notifications").assertExists()
-        compose.onNodeWithText("friends\u2019 finds and alarms", substring = true).assertExists()
-        compose.onNodeWithText("Continue").performScrollTo().assertExists()
+        compose.onNodeWithText("alarms and the running survey", substring = true).assertExists()
+        compose.onNodeWithText("Continue").assertExists()
         save("outing_permissions_light")
-        compose.onNodeWithText("Not now").performScrollTo().performClick()
+        compose.onNodeWithText("Not now").performClick()
         compose.waitForIdle()
         assertThat(outcome).isNotNull()
         assertThat(outcome!!.has(JitFeature.NEARBY)).isFalse()

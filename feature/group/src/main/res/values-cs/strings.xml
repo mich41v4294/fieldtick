@@ -109,11 +109,17 @@
     <string name="ft_grp_request_decline">Odmítnout</string>
     <string name="ft_grp_invite_approved">%1$s je nyní ve skupině.</string>
     <string name="ft_grp_invite_declined">Odmítli jste. Pozvánka platí, dokud nevyprší.</string>
-    <string name="ft_grp_invite_expired">Pozvánka vypršela. Otevřete znovu Pozvat a vytvořte novou.</string>
+    <string name="ft_grp_invite_expired">Pozvánka vypršela. Až bude přítel připraven, vytvořte novou.</string>
     <string name="ft_grp_invite_full_msg">Skupina je plná (8 členů).</string>
     <string name="ft_grp_invite_transport_msg">Není dostupný žádný způsob spojení. Zapněte Wi-Fi nebo Bluetooth a povolte zařízení v okolí.</string>
     <string name="ft_grp_invite_voided">Zadaný kód už neplatí. Naskenování QR kódu stále funguje.</string>
     <string name="ft_grp_invite_failed">Pozvánku se nepodařilo zobrazit. Zkuste to znovu.</string>
+    <string name="ft_grp_transport_radio_off">Bluetooth, Wi-Fi nebo poloha je vypnutá, takže telefony v\u00A0okolí nelze najít. Zapněte je v\u00A0rychlém nastavení.</string>
+    <string name="ft_grp_transport_no_network">Telefon není připojen k\u00A0Wi-Fi ani hotspotu, takže přátelé v\u00A0místní síti nejsou dostupní.</string>
+    <string name="ft_grp_transport_isolated">Tato síť Wi-Fi zřejmě telefony od sebe odděluje. Použijte místo ní hotspot některého telefonu.</string>
+    <string name="ft_grp_transport_needs_permission">Nearby nemá povolení hledat zařízení v\u00A0okolí, takže telefony přátel se přes Bluetooth nenajdou.</string>
+    <string name="ft_grp_invite_starting">Připravuje se pozvánka…</string>
+    <string name="ft_grp_invite_new">Nová pozvánka</string>
     <string name="ft_grp_join_title">Připojit se ke skupině</string>
     <string name="ft_grp_scan_action">Naskenovat pozvánku</string>
     <string name="ft_grp_scan_title">Naskenovat pozvánku</string>
@@ -137,6 +143,8 @@
     <string name="ft_grp_join_err_full">Tato skupina je plná (8 členů).</string>
     <string name="ft_grp_join_err_transport">Není dostupný žádný způsob spojení. Zapněte Wi-Fi nebo Bluetooth a povolte zařízení v okolí.</string>
     <string name="ft_grp_join_err_unknown">Připojení se nezdařilo. Zkuste to znovu.</string>
+    <string name="ft_grp_join_err_already_member">Členem této skupiny už jste. Otevřete ji ze seznamu skupin.</string>
+    <string name="ft_grp_join_err_past_group">Tento telefon už v\u00A0této skupině byl. Chcete-li se připojit znovu, nejdřív v\u00A0části Dřívější skupiny smažte data přátel z\u00A0této skupiny (vaše vlastní záznamy a\u00A0nálezy zůstanou).</string>
     <string name="ft_grp_settings_title">Nastavení skupiny</string>
     <string name="ft_grp_settings_you">Vy</string>
     <string name="ft_grp_settings_sharing">Sdílení</string>

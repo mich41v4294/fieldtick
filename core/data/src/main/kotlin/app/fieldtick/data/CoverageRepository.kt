@@ -381,6 +381,11 @@ class CoverageRepository(
 
     suspend fun stopSweep() = withContext(io) { dao.stopAllSweeps() }
 
+    /** What happened since [sinceMs]: finds made and the highest GPS-tagged dose rate (the end-of-sweep summary). */
+    suspend fun sweepHighlights(sinceMs: Long): SweepHighlights = withContext(io) {
+        SweepHighlights(dao.findCountSince(sinceMs), dao.peakDoseSince(sinceMs))
+    }
+
     /** Ids of the sessions that count for a sweep started at [sinceMs] (recorded since, including the running one). */
     suspend fun sessionsSince(sinceMs: Long): Set<Long> = withContext(io) { dao.sessionIdsSince(sinceMs).toHashSet() }
 
@@ -389,7 +394,7 @@ class CoverageRepository(
 
     companion object {
         /** Bump when the marking rules change; the cache is rebuilt on the next [catchUp]. */
-        const val ALGO_VERSION = 1
+        const val ALGO_VERSION = 2
         const val PAGE = 20_000
         const val MAX_CELLS = 60_000
         const val LOOKUP_CELLS = 1_500_000
@@ -423,3 +428,6 @@ class CoverageRepository(
         }
     }
 }
+
+/** Finds made and the highest dose rate (µSv/h) recorded with a position during a sweep. */
+data class SweepHighlights(val finds: Int, val peakMicroSvH: Double?)

@@ -109,11 +109,17 @@
     <string name="ft_grp_request_decline">Decline</string>
     <string name="ft_grp_invite_approved">%1$s joined the group.</string>
     <string name="ft_grp_invite_declined">You declined. The invitation is still valid until it expires.</string>
-    <string name="ft_grp_invite_expired">The invitation expired. Open Invite again for a new one.</string>
+    <string name="ft_grp_invite_expired">The invitation expired. Make a new one when your friend is ready.</string>
     <string name="ft_grp_invite_full_msg">The group is full (8 members).</string>
     <string name="ft_grp_invite_transport_msg">No connection method is available. Turn on Wi-Fi or Bluetooth and allow nearby devices.</string>
     <string name="ft_grp_invite_voided">The typed code no longer works. Scanning the QR code still does.</string>
     <string name="ft_grp_invite_failed">The invitation could not be shown. Try again.</string>
+    <string name="ft_grp_transport_radio_off">Bluetooth, Wi-Fi or location is off, so nearby phones cannot be found. Turn them on in quick settings.</string>
+    <string name="ft_grp_transport_no_network">Not connected to Wi-Fi or a hotspot, so friends on the local network cannot be reached.</string>
+    <string name="ft_grp_transport_isolated">This Wi-Fi network seems to keep phones apart. Use a phone’s hotspot instead.</string>
+    <string name="ft_grp_transport_needs_permission">Nearby is not allowed to find devices around you, so friends’ phones are not found over Bluetooth.</string>
+    <string name="ft_grp_invite_starting">Getting the invitation ready…</string>
+    <string name="ft_grp_invite_new">New invitation</string>
     <string name="ft_grp_join_title">Join a group</string>
     <string name="ft_grp_scan_action">Scan the invitation</string>
     <string name="ft_grp_scan_title">Scan the invitation</string>
@@ -137,6 +143,8 @@
     <string name="ft_grp_join_err_full">That group is full (8 members).</string>
     <string name="ft_grp_join_err_transport">No connection method is available. Turn on Wi-Fi or Bluetooth and allow nearby devices.</string>
     <string name="ft_grp_join_err_unknown">Joining did not work. Try again.</string>
+    <string name="ft_grp_join_err_already_member">You are already a member of this group. Open it from the list of groups.</string>
+    <string name="ft_grp_join_err_past_group">This phone was in that group before. To join it again, delete friends’ data of that group under Past groups first (your own sessions and finds stay).</string>
     <string name="ft_grp_settings_title">Group settings</string>
     <string name="ft_grp_settings_you">You</string>
     <string name="ft_grp_settings_sharing">Sharing</string>

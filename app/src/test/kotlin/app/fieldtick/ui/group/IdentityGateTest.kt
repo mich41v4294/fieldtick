@@ -68,13 +68,19 @@ class IdentityGateTest {
         assertThat(result.get()).isInstanceOf(app.fieldtick.group.Identity::class.java)
     }
 
-    @Test fun aBackgroundWaitIsBounded() {
+    @Test fun aBackgroundWaitIsBoundedAndRunningOutIsNotReadyNotAGoAhead() {
         val gate = IdentityGate(waitMs = 50)
-        val t = Thread { gate.beforeIdentity() }
+        val h = holder()
+        val crypto = createGroupCrypto(ctx, h, gate::beforeIdentity)
+        val result = AtomicReference<Any?>()
+        val t = Thread { result.set(runCatching { crypto.identity() }.fold({ it }, { it })) }
         val t0 = System.nanoTime()
         t.start(); t.join(5_000)
         assertThat(t.isAlive).isFalse()
         assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)).isLessThan(5_000L)
+        // the start-up check never ran: no identity may be loaded or created behind its back
+        assertThat(result.get()).isInstanceOf(GroupNotReadyException::class.java)
+        assertThat(h.loaded).isFalse()
     }
 
     @Test fun aGroupActionOnTheMainThreadDuringStartUpIsATryAgainNotACrash() = kotlinx.coroutines.runBlocking {

@@ -723,6 +723,10 @@ class DeviceSession(
     fun setSimulatorSilent(silent: Boolean): Boolean =
         _state.value.target?.isSimulated == true && simulatorDriver?.setSimulatorSilent(silent) == true
 
+    /** Developer tool: the simulated detector reports [factor] times its count rate for [durationS] seconds (alarm test). */
+    fun injectSimulatorSpike(factor: Double, durationS: Double): Boolean =
+        _state.value.target?.isSimulated == true && simulatorDriver?.injectSimulatorSpike(factor, durationS) == true
+
     private suspend fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): TransportHandle =
         when (target) {
             is Target.Simulator, is Target.DriverSimulator -> {

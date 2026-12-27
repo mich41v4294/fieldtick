@@ -20,7 +20,7 @@
     <string name="ft_dl_cmp_less">Méně než jeden den přírodního pozadí</string>
     <string name="ft_dl_cmp_ref">Reference: %1$s venku, přibližně %2$s za den.</string>
     <string name="ft_dl_cmp_scope">Počítá se jen vnější záření gama, stejně jako u vašeho detektoru. Radon ve vdechovaném vzduchu, potrava a lékařské ozáření v tom nejsou.</string>
-    <string name="ft_dl_cmp_source">Zdroj: Státní úřad pro jadernou bezpečnost (SÚJB, sujb.gov.cz) uvádí pro přírodní pozadí záření gama v Česku 0,05 až 0,3 μSv/h. Reference je zaokrouhlená hodnota v tomto rozmezí, nikoli oficiální průměr. Můžete ji níže změnit.</string>
+    <string name="ft_dl_cmp_source">Zdroj: Státní úřad pro jadernou bezpečnost (SÚJB, sujb.gov.cz) uvádí pro přírodní pozadí záření gama v Česku 0,05 až 0,3 μSv/h. Reference je zaokrouhlená hodnota v tomto rozmezí, nikoli oficiální průměr. Pro srovnání: směrnice Rady 2013/59/Euratom (základní bezpečnostní normy EU) stanoví limit dávky pro obyvatelstvo 1 mSv za rok z řízených činností; přírodní pozadí ani lékařské ozáření se do něj nepočítají. Referenci můžete níže změnit.</string>
     <string name="ft_dl_chart_header">Dávka za měsíc</string>
     <string name="ft_dl_chart_desc">Nejvyšší měsíc: %2$s, %1$s</string>
     <string name="ft_dl_chart_desc_none">Za posledních 12 měsíců žádná dávka</string>
@@ -28,7 +28,7 @@
     <string name="ft_dl_source_device">Počítadlo dávky v detektoru</string>
     <string name="ft_dl_source_integrated">Integrováno z naměřených hodnot</string>
     <string name="ft_dl_source_reset">počítadlo bylo vynulováno</string>
-    <string name="ft_dl_sources">Zdroj dávky: vlastní počítadlo detektoru u %1$d záznamů, integrace z naměřených hodnot u %2$d.</string>
+    <string name="ft_dl_sources">Zdroj dávky: vlastní počítadlo detektoru (záznamů: %1$d), integrace z naměřených hodnot (záznamů: %2$d).</string>
     <string name="ft_dl_excluded">Nezapočítané importované záznamy: %1$d.</string>
     <string name="ft_dl_set_header_counting">Započítávání</string>
     <string name="ft_dl_set_start">Počáteční datum</string>

@@ -228,6 +228,31 @@ object SweepProgress {
      * The next line to walk: the first line of [order] (walking order, e.g. one member's assigned lines) whose
      * coverage is below [doneFraction]. Null when all of them are done.
      */
+    /** A lane the walker reached the far end of counts as done from this coverage, even below [DONE_FRACTION]. */
+    const val PASSED_MIN_FRACTION = 0.4
+
+    /** How close to the end (fraction of the line's length) a fix has to be to count as "at the end". */
+    const val END_ALONG = 0.97
+
+    /**
+     * True when [position] is at the far end of the open [line] (within [toleranceM] of it sideways) and at least
+     * [PASSED_MIN_FRACTION] of it was covered: the lane was walked even if GNSS jitter, a slow footprint or a short
+     * cut left holes in the coverage. Closed rings are never "passed": they are done by their coverage alone.
+     */
+    fun walkedPastEnd(line: SweepLine, fraction: Double, position: GeoPoint, toleranceM: Double): Boolean {
+        if (line.closed || !position.isValid || fraction < PASSED_MIN_FRACTION) return false
+        val fix = Polyline.nearest(position, line.points)
+        return fix.along >= END_ALONG && fix.distanceM <= toleranceM
+    }
+
+    /** [fractions] with every lane in [passed] raised to at least [DONE_FRACTION] (the "is it done" view; not for percentages). */
+    fun withPassed(fractions: DoubleArray, passed: Set<Int>): DoubleArray {
+        if (passed.isEmpty()) return fractions
+        val out = fractions.copyOf()
+        for (i in passed) if (i in out.indices && out[i] < DONE_FRACTION) out[i] = DONE_FRACTION
+        return out
+    }
+
     fun next(fractions: DoubleArray, order: List<Int>, doneFraction: Double = DONE_FRACTION): Int? =
         order.firstOrNull { it in fractions.indices && fractions[it] < doneFraction }
 
@@ -280,9 +305,9 @@ class SweepCueTracker(
     var currentLine: Int? = null
         private set
 
-    fun update(nowMs: Long, position: GeoPoint?, fractions: DoubleArray): List<SweepCue> {
+    fun update(nowMs: Long, position: GeoPoint?, fractions: DoubleArray, passed: Set<Int> = emptySet()): List<SweepCue> {
         val cues = ArrayList<SweepCue>(2)
-        val next = SweepProgress.next(fractions, order)
+        val next = SweepProgress.next(SweepProgress.withPassed(fractions, passed), order)
         currentLine = next
         if (next == null) {
             if (!finished && order.isNotEmpty()) { finished = true; cues += SweepCue.AllDone }

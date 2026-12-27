@@ -18,6 +18,8 @@
     <string name="diag_developer_summary">Zobrazí nástroje pro testování bez detektoru</string>
     <string name="diag_simulator">Simulovaný detektor</string>
     <string name="diag_simulator_summary">Falešný detektor s náhodnými impulzy a skriptovanými anomáliemi. Hodnoty nejsou skutečné!</string>
+    <string name="diag_sim_spike">Simulovat nárůst dávky</string>
+    <string name="diag_sim_spike_summary">Simulátor na 30 sekund hlásí silný nárůst příkonu dávky (padesátinásobek svého pole). Dosáhne alarmů varování a nebezpečí. Jen ladicí sestavení.</string>
     <string name="diag_sim_link_loss">Simulovat ztrátu spojení</string>
     <string name="diag_sim_link_loss_summary">Simulátor na 20 sekund přestane posílat hodnoty a pak se obnoví. Vyzkouší upozornění na chybějící data, alarm ztráty spojení i obnovení.</string>
     <string name="diag_log_header">Log spojení</string>

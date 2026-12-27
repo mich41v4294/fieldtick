@@ -31,6 +31,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Terrain
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -524,7 +527,11 @@ private fun ChartBlock(state: SessionDetailUiState, onSelectionChange: (SessionC
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileBlock(state: SessionDetailUiState, selection: SessionChartSelection?, onSelectionChange: (SessionChartSelection?) -> Unit) {
-    val ui = state.profile ?: return
+    val ui = state.profile
+    if (ui == null) {
+        if (state.hasTrack) ProfileEmptyBlock()
+        return
+    }
     val profile = ui.profile
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
@@ -604,6 +611,22 @@ private fun ProfileBlock(state: SessionDetailUiState, selection: SessionChartSel
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 2.dp),
     )
+}
+
+/** Shown instead of the profile when the track carries no usable altitude: no zeros, no sensor caption. */
+@Composable
+private fun ProfileEmptyBlock() {
+    SectionTitle(stringResource(R.string.st_profile_title))
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Terrain, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column {
+                Text(stringResource(R.string.st_profile_none), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.st_profile_none_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -696,7 +719,12 @@ private fun timelineIcon(k: TimelineKind): ImageVector = when (k) {
     TimelineKind.RECOVERED -> Icons.Rounded.Healing
     TimelineKind.RESUMED -> Icons.Rounded.PlayArrow
     TimelineKind.ROCK -> Icons.Rounded.Diamond
-    TimelineKind.OTHER -> Icons.Rounded.Event
+    TimelineKind.DEVICE_EVENT -> Icons.Rounded.Sensors
+    TimelineKind.ACK -> Icons.Rounded.NotificationsOff
+    TimelineKind.DRIVE -> Icons.Rounded.DirectionsCar
+    TimelineKind.REVISIT -> Icons.Rounded.Place
+    TimelineKind.IMPORTED -> Icons.Rounded.Event
+    TimelineKind.HIDDEN, TimelineKind.OTHER -> Icons.Rounded.Event
 }
 
 @Composable
@@ -713,9 +741,27 @@ private fun timelineLabel(k: TimelineKind): String = stringResource(
         TimelineKind.RECOVERED -> R.string.st_ev_recovered
         TimelineKind.RESUMED -> R.string.st_ev_resumed
         TimelineKind.ROCK -> R.string.st_ev_rock
-        TimelineKind.OTHER -> R.string.st_ev_other
+        TimelineKind.DEVICE_EVENT -> R.string.st_ev_device
+        TimelineKind.ACK -> R.string.st_ev_ack
+        TimelineKind.DRIVE -> R.string.st_ev_drive
+        TimelineKind.REVISIT -> R.string.st_ev_revisit
+        TimelineKind.IMPORTED -> R.string.st_ev_imported
+        TimelineKind.HIDDEN, TimelineKind.OTHER -> R.string.st_ev_other
     },
 )
+
+/** The detail line of a timeline row. Detector event names are localized; raw keys are never shown. */
+@Composable
+private fun timelineDetail(kind: TimelineKind, detail: String): String? {
+    val known = DeviceEventLabels.resFor(detail)
+    return when {
+        known != null -> stringResource(known)
+        kind == TimelineKind.DEVICE_EVENT -> null
+        // An alarm's recorded device name that is not known (or any enum-style key) stays hidden instead of leaking.
+        kind == TimelineKind.ALARM && detail.all { it.isUpperCase() || it.isDigit() || it == '_' } -> null
+        else -> detail
+    }
+}
 
 @Composable
 private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay, onOpenFind: (Long) -> Unit) {
@@ -757,12 +803,7 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
                             Text(timelineLabel(e.kind), style = MaterialTheme.typography.bodyLarge)
                             val detail = listOfNotNull(
                                 e.doseRate?.let { SessionFormat.doseRateWithUnit(it, locale, display.doseUnit) },
-                                e.detail?.takeIf { it.isNotBlank() }?.let { d ->
-                                    // Unknown device events carry their raw id (DOSE_RATE_ALARM1): show it as plain words.
-                                    if (e.kind == TimelineKind.OTHER && d.all { it.isUpperCase() || it.isDigit() || it == '_' }) {
-                                        d.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
-                                    } else d
-                                },
+                                e.detail?.takeIf { it.isNotBlank() }?.let { d -> timelineDetail(e.kind, d) },
                             ).joinToString(" · ")
                             if (detail.isNotEmpty()) {
                                 Text(detail, style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

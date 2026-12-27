@@ -189,6 +189,8 @@ interface DiagnosticsActions {
     fun onDeveloperModeChange(enabled: Boolean) {}
     /** Developer tool: the simulator goes silent for a while to exercise the no-data watchdog. */
     fun onSimulateLinkLoss() {}
+    /** Developer tool (debug builds): the simulator reports a short, strong dose spike to reach the alarm levels. */
+    fun onSimulateDoseSpike() {}
     fun onExperimentalDetectorsChange(enabled: Boolean) {}
     /** Share a bug report ZIP that includes the stored crash reports. */
     fun onShareCrashReports() {}

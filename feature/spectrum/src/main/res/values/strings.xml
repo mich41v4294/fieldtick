@@ -35,6 +35,14 @@
     <string name="sp_plot_cd_hint">, hint %1$s, %2$s</string>
     <string name="sp_legend_subtracted">%1$s − bkg</string>
     <string name="sp_remove_compare">Remove compare overlay</string>
+    <string name="sp_zoom_in">Zoom in</string>
+    <string name="sp_zoom_out">Zoom out</string>
+    <string name="sp_cursor_prev_peak">Previous peak</string>
+    <string name="sp_cursor_next_peak">Next peak</string>
+    <string name="sp_cursor_prev_channel">Previous channel</string>
+    <string name="sp_cursor_next_channel">Next channel</string>
+    <string name="sp_cursor_none">Cursor off: use the arrows to read a value</string>
+    <string name="sp_cursor_readout">%1$s\u00A0keV · channel\u00A0%2$d · %3$s counts</string>
     <string name="sp_reset_zoom">Reset zoom</string>
     <string name="sp_chip_log">Log</string>
     <string name="sp_chip_peaks">Peaks</string>
@@ -56,7 +64,7 @@
     <string name="sp_series_th232">Th-232 series</string>
 
     <!-- Stats and controls -->
-    <string name="sp_stat_time">Time</string>
+    <string name="sp_stat_time">Elapsed</string>
     <string name="sp_stat_live">Live</string>
     <string name="sp_stat_counts">Counts</string>
     <string name="sp_source">Source</string>
@@ -218,6 +226,7 @@
     <string name="ec_source_background">Natural background</string>
     <string name="ec_source_lines">Lines: %1$s&#160;keV</string>
     <string name="ec_source_time">Measure for at least %1$d&#160;min</string>
+    <string name="ec_source_time_hours">Measure for at least %1$d&#160;h</string>
     <string name="ec_source_captured">Measured</string>
     <string name="ec_sources_continue">Start measuring</string>
     <string name="ec_sources_none">Select at least one source.</string>
@@ -279,6 +288,7 @@
     <string name="ec_residuals">Residuals</string>
     <string name="ec_resid_row">Channel %1$s, residual %2$s&#160;keV (%3$s σ)</string>
     <string name="ec_fit_good">No problems found in the fit</string>
+    <string name="ec_warn_offset">The offset at channel 0 (a0) is outside what a detector can have, so counts would appear at negative energies. A peak is probably wrong, or too few peaks were asked to fit a curve. Check the peaks before using it.</string>
     <string name="ec_warn_few_points">The fit passes exactly through the peaks, so it cannot be checked. Add a source or another peak.</string>
     <string name="ec_warn_narrow_range">Outside the energy range of the peaks the calibration is extrapolated and may be off by more than 1&#160;%. Add a source with lower or higher lines.</string>
     <string name="ec_warn_large_residual">A peak is far from the fit (more than 0.5&#160;% of its energy and 4 times its uncertainty). It may belong to another line; switch it off or move it.</string>

@@ -154,7 +154,8 @@ class ComplicationFactory(
         val has = m.hasSessionDose
         val cd = if (has) text(context.getString(R.string.cd_surf_dose, session.toString())) else text(R.string.cd_surf_no_data)
         // Old dose values stay visible (they are history) but always carry their age.
-        val ageTitle = if (has && !m.sessionDoseCurrent) age(R.string.surf_age_short, m) else null
+        // The age takes the title slot, so the unit rides along ("8h μSv"): an old value never shows without its unit.
+        val ageTitle = if (has && !m.sessionDoseCurrent) ageWithUnit(session.unit, m) else null
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(if (has) session.value else DASH), cd)
                 .setTitle(ageTitle ?: text(if (has) session.unit else context.getString(R.string.surf_short_dose)))
@@ -325,11 +326,19 @@ class ComplicationFactory(
     }
 
     /** A text the watch face keeps current: "^1" becomes the time since the frame arrived ("4m"). */
-    private fun age(@StringRes template: Int, m: SurfaceModel): ComplicationText {
+    private fun age(@StringRes template: Int, m: SurfaceModel): ComplicationText = age(context.getString(template), m)
+
+    /** The age with the value's unit behind it, e.g. "8h μSv" (short enough for a title slot). */
+    private fun ageWithUnit(unit: String, m: SurfaceModel): ComplicationText {
+        if (m.receivedWallMs == null) return text(unit)
+        return age(context.getString(R.string.surf_age_short) + " " + unit, m)
+    }
+
+    private fun age(template: String, m: SurfaceModel): ComplicationText {
         val since = m.receivedWallMs ?: return text(DASH)
         return TimeDifferenceComplicationText.Builder(TimeDifferenceStyle.SHORT_SINGLE_UNIT, CountUpTimeReference(Instant.ofEpochMilli(since)))
             .setMinimumTimeUnit(TimeUnit.MINUTES)
-            .setText(context.getString(template))
+            .setText(template)
             .build()
     }
 

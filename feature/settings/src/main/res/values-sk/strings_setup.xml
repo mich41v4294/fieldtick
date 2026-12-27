@@ -25,13 +25,13 @@
     <string name="setup_fix_tts">Nastavenia hlasu</string>
 
     <string name="setup_bluetooth">Zariadenia v okolí (Bluetooth)</string>
-    <string name="setup_bluetooth_desc">Na nájdenie detektora a pripojenie k nemu.</string>
+    <string name="setup_bluetooth_desc">Na nájdenie detektora a pripojenie k nemu. Vstavaný simulátor funguje aj bez neho.</string>
     <string name="setup_notifications">Upozornenia</string>
     <string name="setup_notifications_desc">Pre prebiehajúce meranie a alarmy. Dostanú ich aj hodinky ako záložnú cestu.</string>
     <string name="setup_location">Presná poloha</string>
     <string name="setup_location_desc">Pre trasu GPS a polohu nálezov. Používa sa len počas merania.</string>
     <string name="setup_battery">Neobmedzené využitie batérie</string>
-    <string name="setup_battery_desc">Aby Android neukončil spojenie, keď máte telefón vo vrecku so zhasnutou obrazovkou.</string>
+    <string name="setup_battery_desc">Aby Android neukončil spojenie, keď máte telefón vo vrecku so zhasnutou obrazovkou. Android otvorí zoznam aplikácií: nájdite FieldTick a vyberte neobmedzené používanie.</string>
     <string name="setup_live_updates">Živý údaj v stavovom riadku</string>
     <string name="setup_live_updates_desc">Zobrazuje aktuálny údaj ako čip v hornej časti obrazovky. V nastaveniach upozornení povoľte pre FieldTick „Živé aktualizácie“.</string>
     <string name="setup_watch_full_screen">Alarmy na celú obrazovku na hodinkách</string>

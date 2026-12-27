@@ -80,6 +80,8 @@ object GpxReader {
         val routeCount: Int,
         val trackCount: Int,
         val areaCount: Int,
+        /** Waypoints alone (the [pointCount] also holds every route, track and area point). */
+        val waypointCount: Int = 0,
     ) {
         companion object {
             fun of(layer: CustomMapLayer): Stats = Stats(
@@ -88,6 +90,7 @@ object GpxReader {
                 routeCount = layer.routes.size,
                 trackCount = layer.tracks.size,
                 areaCount = layer.areas.size,
+                waypointCount = layer.waypoints.size,
             )
         }
     }
@@ -285,6 +288,7 @@ object GpxReader {
                             routeCount = routes.size,
                             trackCount = tracks.size,
                             areaCount = areas.size,
+                            waypointCount = waypointCount,
                         )
                         return Result(layer, errors, errorCount, stats)
                     }

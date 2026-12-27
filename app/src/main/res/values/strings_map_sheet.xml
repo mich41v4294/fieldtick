@@ -31,6 +31,12 @@
     <string name="ft_map_section_imported">Imported</string>
     <string name="ft_map_section_community">Community</string>
     <string name="ft_map_section_summary">%1$d of %2$d on</string>
+    <plurals name="ft_map_section_sweep_areas">
+        <item quantity="one">%d area</item>
+        <item quantity="other">%d areas</item>
+    </plurals>
+    <string name="ft_map_section_sweep_running">Sweep running</string>
+    <string name="ft_map_section_sweep_none">None yet</string>
     <string name="ft_map_section_expanded">Expanded</string>
     <string name="ft_map_section_collapsed">Collapsed</string>
     <string name="ft_map_adjust">Adjust</string>

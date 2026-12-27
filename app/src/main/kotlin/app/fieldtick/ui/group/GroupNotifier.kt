@@ -80,7 +80,8 @@ class GroupNotifier(
                 for (s in gs) {
                     val o = s.activeOuting ?: continue
                     val me = s.members.firstOrNull { it.id == s.group.me }?.state
-                    if (o.participating || o.startedBy == s.group.me || s.group.dissolved || (me != null && me != MemberState.ACTIVE)) continue
+                    // my record missing = the roster of a group I left or was removed from could not be read back after a restart
+                    if (o.participating || o.startedBy == s.group.me || s.group.dissolved || s.left || s.leaving || me != MemberState.ACTIVE) continue
                     open += o.id.hex
                     val offered = offers.getStringSet(KEY_OFFERED, emptySet()).orEmpty()
                     if (o.id.hex in offered) continue
@@ -114,9 +115,15 @@ class GroupNotifier(
     private suspend fun onAlarm(a: app.fieldtick.group.GroupAlarm) {
         val cfg = settings.settings.first()
         // Phone notification and watch mirror are two independent choices.
-        if ((!cfg.notifyMemberAlarms && !cfg.mirrorToWatch) || a.level < AlarmLevel.DANGER.ordinal || a.cleared) return
-        val groups = core.groups.value
-        val summary = groups.firstOrNull { g -> g.members.any { it.id == a.member } } ?: return
+        // Only a high (dose) alarm: the wire carries a level number, and anything else (a lost link, an unknown level) is not a
+        // "High alarm near you".
+        if ((!cfg.notifyMemberAlarms && !cfg.mirrorToWatch) || a.level != AlarmLevel.DANGER.ordinal || a.cleared) return
+        // The alarm's own outing decides the group (member ids are per install, so the same friend can be in several groups), and
+        // only an outing I take part in, of a group I am still in, alerts me.
+        val summary = core.groups.value.firstOrNull { it.activeOuting?.id == a.outing } ?: return
+        val active = summary.activeOuting
+        val myState = summary.members.firstOrNull { it.id == summary.group.me }?.state
+        if (active == null || !active.participating || summary.left || summary.leaving || summary.group.dissolved || myState != MemberState.ACTIVE) return
         val name = summary.members.firstOrNull { it.id == a.member }?.name ?: return
         val mine = core.presence.value[summary.group.me]
         val where = if (mine != null && a.latE7 != null && a.lonE7 != null) {

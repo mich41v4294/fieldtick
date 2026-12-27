@@ -146,8 +146,8 @@ class GroupRuntime(
     val transportStatus: Flow<List<TransportStatusUi>> by lazy {
         combine(engine.transports, prefs.prefs.map { it.groupTransportNearby to it.groupTransportLan }.distinctUntilChanged()) { st, (nearbyOn, lanOn) ->
             listOf(
-                TransportStatusUi(TransportKind.NEARBY, problem(st[TransportId.NEARBY], nearbyOn)),
-                TransportStatusUi(TransportKind.LAN, problem(st[TransportId.LAN], lanOn)),
+                TransportStatusUi(TransportKind.NEARBY, transportProblem(st[TransportId.NEARBY], nearbyOn)),
+                TransportStatusUi(TransportKind.LAN, transportProblem(st[TransportId.LAN], lanOn)),
             )
         }
     }
@@ -227,16 +227,31 @@ class GroupRuntime(
     suspend fun deleteGroupData(group: app.fieldtick.group.GroupId) {
         val d = data()
         val s = engine.groups.value.firstOrNull { it.group.id == group }
-        if (s != null) {
-            val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
-            for (o in s.pastOutings + listOfNotNull(s.activeOuting)) {
-                if (o.state == app.fieldtick.group.OutingState.ENDED && d.outingArchives.get(app.fieldtick.model.board.ArchiveKeys.outing(o.id.hex)) != null) continue
-                runCatching { builder.build(s, o, withViewer = false)?.let { d.outingArchives.save(it) } }
-            }
+        val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
+        GroupDataDeletion.run(
+            group = group,
+            outings = s?.let { it.pastOutings + listOfNotNull(it.activeOuting) }.orEmpty(),
+            hasArchive = { o -> d.outingArchives.get(app.fieldtick.model.board.ArchiveKeys.outing(o.id.hex)) != null },
+            build = { o -> s?.let { builder.build(it, o, withViewer = false) } },
+            archivesOfGroup = { key -> d.outingArchives.all().filter { it.groupKey == key } },
+            save = { d.outingArchives.save(it) },
+            deleteEngineData = { engine.deleteGroupData(group) },
+            forgetPrefs = { forgetGroupPrefs(s) },
+        )
+    }
+
+    /** The deleted group's outings and finds in the app's group preferences ("already notified", "already offered"). */
+    private fun forgetGroupPrefs(s: app.fieldtick.group.GroupSummary?) {
+        s ?: return
+        val outings = (s.pastOutings + listOfNotNull(s.activeOuting)).map { it.id.hex }.toSet()
+        runCatching {
+            val notified = context.getSharedPreferences("group_find_notified", Context.MODE_PRIVATE)
+            notified.edit().apply { for (k in notified.all.keys) if (k in outings) remove(k) }.apply()
+            val offers = context.getSharedPreferences("group_outing_offers", Context.MODE_PRIVATE)
+            val e = offers.edit()
+            for (key in listOf("offered", "shown")) offers.getStringSet(key, null)?.let { set -> e.putStringSet(key, set.filterNot { it in outings }.toSet()) }
+            e.apply()
         }
-        engine.deleteGroupData(group)
-        val key = app.fieldtick.model.board.ArchiveKeys.group(group.hex)
-        for (a in d.outingArchives.all().filter { it.groupKey == key }) d.outingArchives.save(GroupDataGuard.dropFriendsPositions(a))
     }
 
     /** The group is still in the database (read directly, so it is known before the engine has loaded). */
@@ -296,17 +311,6 @@ class GroupRuntime(
         }
     }
 
-    private fun problem(s: TransportStatus?, enabled: Boolean): TransportProblem = when {
-        !enabled -> TransportProblem.OFF_IN_SETTINGS
-        s is TransportStatus.PermissionsMissing -> TransportProblem.NEEDS_PERMISSION
-        s is TransportStatus.Unavailable -> when (s.reason) {
-            TransportStatus.Unavailable.Reason.PLAY_SERVICES_MISSING, TransportStatus.Unavailable.Reason.NEARBY_API_UNAVAILABLE,
-            TransportStatus.Unavailable.Reason.NOT_IMPLEMENTED, TransportStatus.Unavailable.Reason.FAILED -> TransportProblem.NOT_AVAILABLE
-            else -> TransportProblem.NONE
-        }
-        else -> TransportProblem.NONE
-    }
-
     private companion object {
         const val TAG = "GroupRuntime"
         const val UNWANTED_GRACE_MS = 3_000L
@@ -314,5 +318,52 @@ class GroupRuntime(
 
         /** App preferences that hold group data (outing, find and plan ids): purged with the group data. */
         val GROUP_PREFS = listOf("group_find_notified", "group_outing_offers", "sweep_proposals", PrefsPastGroupRecords.PREFS)
+    }
+}
+
+/**
+ * What a transport's status means for the user. Every reason the transports report is told: a radio switched off, no network or a
+ * network that keeps phones apart used to show as "no problem", so the screens said "nobody in range" without saying why.
+ */
+internal fun transportProblem(s: TransportStatus?, enabled: Boolean): TransportProblem = when {
+    !enabled -> TransportProblem.OFF_IN_SETTINGS
+    s is TransportStatus.PermissionsMissing -> TransportProblem.NEEDS_PERMISSION
+    s is TransportStatus.Unavailable -> when (s.reason) {
+        TransportStatus.Unavailable.Reason.PLAY_SERVICES_MISSING, TransportStatus.Unavailable.Reason.NEARBY_API_UNAVAILABLE,
+        TransportStatus.Unavailable.Reason.NOT_IMPLEMENTED, TransportStatus.Unavailable.Reason.FAILED -> TransportProblem.NOT_AVAILABLE
+        TransportStatus.Unavailable.Reason.BLUETOOTH_OFF, TransportStatus.Unavailable.Reason.LOCATION_OFF, TransportStatus.Unavailable.Reason.WIFI_OFF -> TransportProblem.RADIO_OFF
+        TransportStatus.Unavailable.Reason.NO_NETWORK -> TransportProblem.NO_NETWORK
+        TransportStatus.Unavailable.Reason.CLIENT_ISOLATION_SUSPECTED -> TransportProblem.ISOLATED
+    }
+    else -> TransportProblem.NONE
+}
+
+/**
+ * The order of "Delete friends' data" (privacy): friends' exact find positions leave the saved results BEFORE the group's data is
+ * deleted, so a crash at any step never leaves positions behind with nothing to retry (the group, and with it the Past groups entry
+ * that would offer Delete again, is gone after the engine delete). Every step before the engine delete is idempotent.
+ */
+internal object GroupDataDeletion {
+    suspend fun run(
+        group: app.fieldtick.group.GroupId,
+        outings: List<app.fieldtick.group.Outing>,
+        hasArchive: suspend (app.fieldtick.group.Outing) -> Boolean,
+        build: suspend (app.fieldtick.group.Outing) -> app.fieldtick.model.board.OutingArchive?,
+        archivesOfGroup: suspend (String) -> List<app.fieldtick.model.board.OutingArchive>,
+        save: suspend (app.fieldtick.model.board.OutingArchive) -> Unit,
+        deleteEngineData: suspend () -> Unit,
+        forgetPrefs: () -> Unit = {},
+    ) {
+        // 1. results of outings without a saved summary (running ones as they are now), already without friends' positions
+        for (o in outings) {
+            if (o.state == app.fieldtick.group.OutingState.ENDED && hasArchive(o)) continue
+            runCatching { build(o)?.let { save(GroupDataGuard.dropFriendsPositions(it)) } }
+        }
+        // 2. every saved summary of the group loses friends' positions
+        val key = app.fieldtick.model.board.ArchiveKeys.group(group.hex)
+        for (a in archivesOfGroup(key)) save(GroupDataGuard.dropFriendsPositions(a))
+        // 3. only now the group's data itself
+        deleteEngineData()
+        forgetPrefs()
     }
 }

@@ -162,7 +162,10 @@ private fun CompactBody(p: WidgetPresentation, t: WidgetTexts) {
 private fun FullBody(p: WidgetPresentation, t: WidgetTexts, wide: Boolean, short: Boolean, startNeedsApp: Boolean) {
     // At 110 dp high (2x2, 3x2) the 48 dp buttons leave about 50 dp for the rest: the level and the status share one
     // line and the value gets what remains, so the hero number is never squeezed out.
-    Column(GlanceModifier.fillMaxSize().padding(vertical = if (short) 2.dp else 8.dp)) {
+    // The launcher rounds the widget's corners: the bottom row keeps clear of that curve by 29 % of its radius
+    // (the distance a point on a circle of that radius sits inside its bounding corner).
+    val inset = WidgetInsets.cornerInset(LocalContext.current)
+    Column(GlanceModifier.fillMaxSize().padding(top = if (short) 4.dp else 8.dp, bottom = if (short) inset else maxOf(8.dp, inset))) {
         // No survey, no level: a green "Normal" beside "Not connected" would say the opposite of the status.
         if (p.freshness != WidgetFreshness.IDLE) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LevelShape(p, 16.dp)
@@ -175,7 +178,7 @@ private fun FullBody(p: WidgetPresentation, t: WidgetTexts, wide: Boolean, short
         }
         Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             if (p.value != null) {
-                ValueText(p, if (short) 28.sp else 34.sp)
+                ValueText(p, if (short) 26.sp else 34.sp)
                 Spacer(GlanceModifier.width(4.dp))
                 Text(p.unit.orEmpty(), style = secondary(if (short) 12.sp else 13.sp), maxLines = 1)
                 p.trend?.takeIf { it != Trend.STEADY }?.let { trend ->
@@ -318,4 +321,24 @@ internal data class WidgetTexts(val level: String, val status: String, val summa
             else -> context.getString(R.string.widget_survey_elapsed_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
         }
     }
+}
+
+/** Padding that follows the launcher's rounded widget corners. */
+internal object WidgetInsets {
+    /** Corner radius assumed when the system does not publish one (before Android 12, or a launcher without it). */
+    val DefaultRadius = 16.dp
+
+    /** The system's app-widget background radius (API 31+), else [DefaultRadius]. */
+    fun cornerRadius(context: android.content.Context): androidx.compose.ui.unit.Dp {
+        val res = context.resources
+        val id = res.getIdentifier("system_app_widget_background_radius", "dimen", "android")
+        if (id == 0) return DefaultRadius
+        return (res.getDimension(id) / res.displayMetrics.density).dp
+    }
+
+    /** `r·(1 − 1/√2)`, kept between 4 and 10 dp so a huge or missing radius never eats the 110 dp height. */
+    fun inset(radius: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+        (radius.value * 0.29f).coerceIn(4f, 10f).dp
+
+    fun cornerInset(context: android.content.Context): androidx.compose.ui.unit.Dp = inset(cornerRadius(context))
 }

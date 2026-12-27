@@ -236,11 +236,12 @@ class CustomLayerLoader(
 
     companion object {
         /**
-         * Most points a layer may hold to be parsed into an in-memory model and drawn as plain GeoJSON (about 50 MB
-         * of GeoJSON text while it is built). A layer above it, or with a file above [BIG_LAYER_BYTES], is drawn
-         * from its on-disk spatial index instead - there is no point limit for those.
+         * Most points a layer may hold to be parsed into an in-memory model and drawn as plain GeoJSON, every vertex at every
+         * zoom. Above it (a 20 000-point track janked every pan frame at over a second) or with a file above [BIG_LAYER_BYTES]
+         * the layer is drawn from its on-disk spatial index instead, which serves a zoom-dependent Douglas-Peucker
+         * simplification and only the vertices of the viewport - there is no point limit for those.
          */
-        const val MAX_DRAWN_POINTS = 60_000
+        const val MAX_DRAWN_POINTS = 5_000
 
         /** Files larger than this (about 6 MiB) go straight to the indexed path without a trial parse. */
         const val BIG_LAYER_BYTES = 6L * 1024 * 1024

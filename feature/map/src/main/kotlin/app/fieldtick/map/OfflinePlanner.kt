@@ -41,8 +41,16 @@ data class OfflineEstimate(
     val perProvider: List<ProviderEstimate>,
     /** Null when the download may start; otherwise the reason (shown to the user). */
     val blocked: OfflineBlock?,
+    /** Non-tile files the vector base map needs (glyph ranges, sprite sheet, TileJSON). MapLibre counts them with the tiles. */
+    val styleResources: Long = 0,
 ) {
     val tiles: Long get() = perProvider.sumOf { it.tiles }
+
+    /**
+     * Files the download will fetch, tiles and style resources together: the same unit as the "N / M" progress of the
+     * running download, so the estimate and the progress agree.
+     */
+    val files: Long get() = tiles + styleResources
     val bytes: Long get() = perProvider.sumOf { it.bytes }
 
     /** Plausible download size range: tile sizes vary a lot with terrain, so a single number would be false precision. */
@@ -86,6 +94,9 @@ object OfflinePlanner {
      */
     const val VECTOR_STYLE_OVERHEAD_BYTES = 6_300_000L
 
+    /** Number of those resources (measured about 300: 296 on a 55-tile area, 351 files in total). */
+    const val VECTOR_STYLE_OVERHEAD_RESOURCES = 300L
+
     /** The estimate is within roughly this factor of the real size (low .. high). */
     const val LOW_FACTOR = 0.7
     const val HIGH_FACTOR = 1.5
@@ -116,7 +127,7 @@ object OfflinePlanner {
         val vectorProvider = if (per.isEmpty()) null else req.baseMap.sources.firstOrNull { it.type == TileSourceType.VECTOR && it.provider in per.keys }?.provider
         if (vectorProvider != null) per.getValue(vectorProvider)[1] += VECTOR_STYLE_OVERHEAD_BYTES
         val list = per.map { (p, a) -> ProviderEstimate(p, a[0], a[1]) }
-        return OfflineEstimate(req, list, blockedReason(req, list))
+        return OfflineEstimate(req, list, blockedReason(req, list), styleResources = if (vectorProvider != null) VECTOR_STYLE_OVERHEAD_RESOURCES else 0L)
     }
 
     private fun blockedReason(req: OfflineRequest, list: List<ProviderEstimate>): OfflineBlock? {

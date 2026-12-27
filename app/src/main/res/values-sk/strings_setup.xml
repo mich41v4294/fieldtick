@@ -68,6 +68,7 @@
     <string name="ft_setup_diag_share_capture">Zdieľať záznam dát</string>
     <string name="ft_setup_diag_debug_screen">Ladiaca obrazovka</string>
     <string name="ft_setup_diag_sim_stopped">Simulátor zastavený</string>
+    <string name="ft_setup_diag_spike_started">Nárast simulátora na 30 sekúnd</string>
     <string name="ft_setup_diag_link_loss_started">Simulátor mlčí 20 sekúnd</string>
     <string name="ft_setup_diag_link_loss_none">Najprv spustite simulátor</string>
     <string name="ft_setup_debug_title">Ladenie</string>
@@ -102,7 +103,7 @@
     <string name="ft_setup_watch_fs_body">V hodinkách otvorte Nastavenia → Aplikácie → FieldTick → Povolenia a povoľte upozornenia na celú obrazovku (pri niektorých hodinkách je to v časti Upozornenia). Potom vyskúšajte testovací alarm v Nastavenia → Alarmy.</string>
 
     <string name="ft_setup_ready_title">Môžete vyraziť</string>
-    <string name="ft_setup_ready_body">Detektor pripojíte na karte Naživo. Nemáte detektor poruke? Vyskúšajte FieldTick najprv so simulovaným RC-110.</string>
+    <string name="ft_setup_ready_body">Detektor pripojíte na karte Naživo. Nemáte detektor po ruke? Vyskúšajte FieldTick najprv so simulovaným RC-110.</string>
     <string name="ft_setup_ready_finish">Začať používať FieldTick</string>
     <string name="ft_setup_ready_simulator">Vyskúšať so simulátorom</string>
     <string name="ft_setup_ready_sim_note">Simulátor ukazuje vymyslené hodnoty. Vypnúť ho môžete v Nastaveniach › Diagnostika.</string>

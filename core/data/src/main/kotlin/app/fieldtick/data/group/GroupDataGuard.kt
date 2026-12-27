@@ -102,29 +102,63 @@ object GroupDataGuard {
         if (!ok) return
         val d = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE, DatabaseErrorHandler { })
         try {
-            val tables = d.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'", null).use { c ->
-                buildSet { while (c.moveToNext()) add(c.getString(0)) }
-            }
+            val sql = FileSql(d)
+            val tables = sql.tables()
             d.beginTransaction()
             try {
                 for (t in GROUP_TABLES + FRIEND_TABLES) if (t in tables) d.execSQL("DELETE FROM $t")
-                // A friend's find the user kept is the user's own data and stays, with its "From …" badge; its origin names the
-                // outing ("group:<outingId>"), which must not leave the device: the archive pseudonym takes its place.
-                for (t in listOf("finds", "sessions")) if (t in tables && hasColumn(d, t, "originTripUuid")) pseudonymiseGroupOrigins(d, t)
-                if ("sessions" in tables && hasColumn(d, "sessions", "groupOutingId")) {
+                if ("sessions" in tables && "groupOutingId" in sql.columns("sessions")) {
                     d.execSQL("UPDATE sessions SET groupOutingId = NULL WHERE groupOutingId IS NOT NULL")
                 }
-                // Saved areas are the user's own data and stay. A sweep that belongs to a group outing does not: the outing is
-                // gone from this database, so the area is kept but nothing keeps "running" for a plan nobody shares any more.
-                if ("survey_areas" in tables) unlinkGroupSweeps({ d.execSQL(it) }) { col -> hasColumn(d, "survey_areas", col) }
-                // Outing results (the leaderboards) are the user's to keep, but friends' finds in them are not theirs: the copy
-                // that leaves the device keeps friends' finds only as counts (section "Data on device and backups").
-                if ("outing_archives" in tables && hasColumn(d, "outing_archives", "json")) scrubArchives(d)
+                scrubUserData(sql, tables)
                 d.setTransactionSuccessful()
             } finally {
                 d.endTransaction()
             }
             d.execSQL("VACUUM")
+        } finally {
+            d.close()
+        }
+    }
+
+    /**
+     * What a purge does to the user's own tables (the database file of a backup or a restore, or the live database a start-up purge
+     * cleans): kept friends' finds keep their "From …" badge but their origin loses the raw outing and owner ids, saved areas stop a
+     * group's sweep, and outing results keep friends' finds only as counts.
+     */
+    private fun scrubUserData(sql: Sql, tables: Set<String>) {
+        // A friend's find the user kept is the user's own data and stays, with its "From …" badge; its origin names the
+        // outing ("group:<outingId>"), which must not leave the device: the archive pseudonym takes its place.
+        for (t in listOf("finds", "sessions")) if (t in tables && "originTripUuid" in sql.columns(t)) pseudonymiseGroupOrigins(sql, t)
+        // Saved areas are the user's own data and stay. A sweep that belongs to a group outing does not: the outing is
+        // gone from this database, so the area is kept but nothing keeps "running" for a plan nobody shares any more.
+        if ("survey_areas" in tables) { val cols = sql.columns("survey_areas"); unlinkGroupSweeps({ sql.exec(it) }) { it in cols } }
+        // Outing results (the leaderboards) are the user's to keep, but friends' finds in them are not theirs: the copy
+        // that leaves the device keeps friends' finds only as counts (section "Data on device and backups").
+        if ("outing_archives" in tables && "json" in sql.columns("outing_archives")) scrubArchives(sql)
+    }
+
+    /**
+     * Fails (IllegalStateException) unless [file] is a SQLite database that holds no group or friend data: no row in a group or
+     * friend table, no session linked to an outing, no kept find's origin that still names its owner, no saved area running a
+     * group sweep. Run on the backup copy after [purgeDatabaseFile], so a purge that did not happen can never be zipped.
+     */
+    fun assertPurged(file: File) {
+        val magic = ByteArray(16)
+        val ok = runCatching { file.inputStream().use { it.read(magic) == 16 } }.getOrDefault(false) &&
+            String(magic, Charsets.ISO_8859_1) == "SQLite format 3\u0000"
+        check(ok) { "not a database" }
+        val d = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY, DatabaseErrorHandler { })
+        try {
+            val sql = FileSql(d)
+            val tables = sql.tables()
+            fun none(what: String, query: String) = check(sql.strings(query).firstOrNull()?.firstOrNull() == "0") { "group data left: $what" }
+            for (t in GROUP_TABLES + FRIEND_TABLES) if (t in tables) none(t, "SELECT COUNT(*) FROM $t")
+            if ("sessions" in tables && "groupOutingId" in sql.columns("sessions")) none("session link", "SELECT COUNT(*) FROM sessions WHERE groupOutingId IS NOT NULL")
+            for (t in listOf("finds", "sessions")) if (t in tables && "originTripUuid" in sql.columns(t)) {
+                none("$t origin", "SELECT COUNT(*) FROM $t WHERE originTripUuid LIKE '$GROUP_ORIGIN%:%'")
+            }
+            if ("survey_areas" in tables && "groupPlanId" in sql.columns("survey_areas")) none("group sweep", "SELECT COUNT(*) FROM survey_areas WHERE groupPlanId IS NOT NULL")
         } finally {
             d.close()
         }
@@ -141,21 +175,29 @@ object GroupDataGuard {
         )
     }
 
-    private fun scrubArchives(d: SQLiteDatabase) {
-        val rows = d.rawQuery("SELECT outingKey, json FROM outing_archives", null).use { c ->
-            buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) }
-        }
-        for ((key, json) in rows) {
+    private fun scrubArchives(sql: Sql) {
+        // Keys and lengths first, the JSON in pieces: an archive can be larger than one cursor window (2 MiB).
+        val rows = sql.strings("SELECT outingKey, length(json) FROM outing_archives").map { it[0].orEmpty() to (it[1]?.toIntOrNull() ?: 0) }
+        for ((key, length) in rows) {
+            val json = StringBuilder(length)
+            var start = 1
+            while (start <= length) {
+                val part = sql.strings("SELECT substr(json, ?, ?) FROM outing_archives WHERE outingKey = ?", arrayOf(start.toString(), JSON_PART_CHARS.toString(), key))
+                    .firstOrNull()?.firstOrNull()
+                if (part.isNullOrEmpty()) break
+                json.append(part); start += part.codePointCount(0, part.length)
+            }
             // An archive that does not parse cannot be scrubbed: it does not go into the copy at all.
-            val scrubbed = runCatching { OutingArchiveJson.encode(scrubForBackup(OutingArchiveJson.decode(json))) }.getOrNull()
-            if (scrubbed == null) d.execSQL("DELETE FROM outing_archives WHERE outingKey = ?", arrayOf<Any?>(key))
-            else d.execSQL("UPDATE outing_archives SET json = ? WHERE outingKey = ?", arrayOf<Any?>(scrubbed, key))
+            val scrubbed = runCatching { OutingArchiveJson.encode(scrubForBackup(OutingArchiveJson.decode(json.toString()))) }.getOrNull()
+            if (scrubbed == null) sql.exec("DELETE FROM outing_archives WHERE outingKey = ?", arrayOf(key))
+            else sql.exec("UPDATE outing_archives SET json = ? WHERE outingKey = ?", arrayOf(scrubbed, key))
         }
     }
 
     /**
      * The backup form of an outing archive: friends' finds stay as entries (the "most finds" board still counts them) but lose
-     * their name, position, dose rate and ratio, and friends' tracks lose their highest dose rate. Display names, colours, distances
+     * their name, position, dose rate, ratio, time (the outing's start instead) and publishable flag, friends lose their consent flag
+     * and friends' tracks lose their highest dose rate. Display names, colours, distances
      * and covered ground stay (the boards need them); the user's own finds stay complete.
      */
     fun scrubForBackup(a: OutingArchive): OutingArchive {
@@ -163,8 +205,10 @@ object GroupDataGuard {
         return a.copy(
             finds = a.finds.mapIndexed { i, f ->
                 if (f.memberKey in mine) f
-                else f.copy(uuid = "${a.outingKey}-$i", latE7 = null, lonE7 = null, name = "", doseNSvH = 0, ratioMilli = null, publishable = false)
+                else f.copy(uuid = "${a.outingKey}-$i", tMs = a.startMs, latE7 = null, lonE7 = null, name = "", doseNSvH = 0, ratioMilli = null, publishable = false)
             },
+            // Friends' consent to public sharing is no use without their finds' details (none of those is publishable here).
+            members = a.members.map { m -> if (m.isMe) m else m.copy(allowsPublicSharing = false) },
             tracks = a.tracks.map { t -> if (t.memberKey in mine) t else t.copy(maxDoseNSvH = null) },
             viewerPrivateFinds = emptyList(),
         )
@@ -176,10 +220,8 @@ object GroupDataGuard {
         return a.copy(finds = a.finds.map { f -> if (f.memberKey in mine) f else f.copy(latE7 = null, lonE7 = null) })
     }
 
-    private fun pseudonymiseGroupOrigins(d: SQLiteDatabase, table: String) {
-        val origins = d.rawQuery("SELECT DISTINCT originTripUuid FROM $table WHERE originTripUuid LIKE 'group:%'", null).use { c ->
-            buildList { while (c.moveToNext()) add(c.getString(0)) }
-        }
+    private fun pseudonymiseGroupOrigins(sql: Sql, table: String) {
+        val origins = sql.strings("SELECT DISTINCT originTripUuid FROM $table WHERE originTripUuid LIKE 'group:%'").mapNotNull { it[0] }
         for (origin in origins) {
             // Always 32 hex characters, so readers that parse the rest as an outing id keep working (they just find no such outing).
             // A restore hashes it again; nothing links it to the archive key.
@@ -187,15 +229,38 @@ object GroupDataGuard {
             // is dropped altogether, the outing id becomes its pseudonym.
             val outing = origin.removePrefix(GROUP_ORIGIN).substringBefore(':').lowercase()
             val replacement = GROUP_ORIGIN + ArchiveKeys.outing(outing)
-            d.execSQL("UPDATE $table SET originTripUuid = ? WHERE originTripUuid = ?", arrayOf<Any?>(replacement, origin))
+            sql.exec("UPDATE $table SET originTripUuid = ? WHERE originTripUuid = ?", arrayOf(replacement, origin))
         }
     }
 
-    private fun hasColumn(d: SQLiteDatabase, table: String, column: String): Boolean =
-        d.rawQuery("PRAGMA table_info($table)", null).use { c ->
-            val i = c.getColumnIndexOrThrow("name")
-            generateSequence { if (c.moveToNext()) c.getString(i) else null }.any { it == column }
-        }
+    /** The few statements a purge needs, on a database file ([FileSql]) or on the live Room database ([LiveSql]). */
+    private interface Sql {
+        fun strings(query: String, args: Array<String> = emptyArray()): List<List<String?>>
+        fun exec(statement: String, args: Array<Any?> = emptyArray())
+        fun columns(table: String): Set<String>
+        fun tables(): Set<String> = strings("SELECT name FROM sqlite_master WHERE type = 'table'").mapNotNull { it[0] }.toSet()
+    }
+
+    private fun rows(c: android.database.Cursor): List<List<String?>> = buildList {
+        while (c.moveToNext()) add(List(c.columnCount) { if (c.isNull(it)) null else c.getString(it) })
+    }
+
+    private fun columnNames(c: android.database.Cursor): Set<String> {
+        val i = c.getColumnIndex("name")
+        return buildSet { while (i >= 0 && c.moveToNext()) add(c.getString(i)) }
+    }
+
+    private class FileSql(private val d: SQLiteDatabase) : Sql {
+        override fun strings(query: String, args: Array<String>) = d.rawQuery(query, args).use(::rows)
+        override fun exec(statement: String, args: Array<Any?>) = if (args.isEmpty()) d.execSQL(statement) else d.execSQL(statement, args)
+        override fun columns(table: String) = d.rawQuery("PRAGMA table_info($table)", null).use(::columnNames)
+    }
+
+    private class LiveSql(private val d: androidx.sqlite.db.SupportSQLiteDatabase) : Sql {
+        override fun strings(query: String, args: Array<String>) = d.query(query, arrayOf<Any?>(*args)).use(::rows)
+        override fun exec(statement: String, args: Array<Any?>) = if (args.isEmpty()) d.execSQL(statement) else d.execSQL(statement, args)
+        override fun columns(table: String) = d.query("PRAGMA table_info($table)").use(::columnNames)
+    }
 
     /**
      * After a restore was applied: purge the restored database file, delete group files and the Keystore identity,
@@ -268,11 +333,16 @@ object GroupDataGuard {
      * stays readable in the file.
      */
     fun purgeLiveDatabase(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-        fun hasColumn(col: String) = db.query("PRAGMA table_info(survey_areas)").use { c ->
-            val i = c.getColumnIndex("name")
-            i >= 0 && generateSequence { if (c.moveToNext()) c.getString(i) else null }.any { it == col }
+        // The same as a restored database gets (a database from another install is what this purge is for): kept finds' origins,
+        // saved areas' group sweeps and the outing results' friends' finds (only counted from now on).
+        val sql = LiveSql(db)
+        db.beginTransaction()
+        try {
+            scrubUserData(sql, sql.tables())
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
-        unlinkGroupSweeps({ db.execSQL(it) }, ::hasColumn)
         runCatching { db.execSQL("VACUUM") }.onFailure { Log.w(TAG, "VACUUM after the group purge failed", it) }
     }
 
@@ -299,4 +369,7 @@ object GroupDataGuard {
 
     private const val TAG = "GroupDataGuard"
     private const val GROUP_ORIGIN = "group:"
+
+    /** Characters per read of an archive's JSON (see [app.fieldtick.data.OutingArchiveRepository]). */
+    private const val JSON_PART_CHARS = 256 * 1024
 }

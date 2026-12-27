@@ -599,6 +599,8 @@ data class DiagnosticsUiState(
     val capturing: Boolean = false,
     val simulatorEnabled: Boolean = false,
     val developerMode: Boolean = false,
+    /** A debug build: the simulator fault tools (link loss, dose spike) are offered only there. */
+    val debugBuild: Boolean = false,
     /** Offer detectors whose support is still experimental (on by default). */
     val experimentalDetectors: Boolean = true,
     val exportingBundle: Boolean = false,

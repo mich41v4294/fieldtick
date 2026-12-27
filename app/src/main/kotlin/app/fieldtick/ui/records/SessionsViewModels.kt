@@ -284,7 +284,7 @@ class SessionDetailViewModel(
         .flatMapLatest { id -> if (id == null) flowOf(null) else groupRecords.outing(id).catch { emit(null) } }
 
     private val detail = combine(sessionFlow, store.settings, findItems, store.observeEvents(sessionId), blurOverride) { s, settings, finds, events, blur ->
-        Detail(s, settings, finds, events.map(SessionsMapper::event), blur, SessionsMapper.transportFromEvents(events))
+        Detail(s, settings, finds, SessionsMapper.timeline(events), blur, SessionsMapper.transportFromEvents(events))
     }
 
     private data class Detail(

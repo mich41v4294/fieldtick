@@ -68,6 +68,7 @@
     <string name="ft_setup_diag_share_capture">Sdílet záznam dat</string>
     <string name="ft_setup_diag_debug_screen">Ladicí obrazovka</string>
     <string name="ft_setup_diag_sim_stopped">Simulátor zastaven</string>
+    <string name="ft_setup_diag_spike_started">Nárůst simulátoru na 30 sekund</string>
     <string name="ft_setup_diag_link_loss_started">Simulátor mlčí 20 sekund</string>
     <string name="ft_setup_diag_link_loss_none">Nejprve spusťte simulátor</string>
     <string name="ft_setup_debug_title">Ladění</string>

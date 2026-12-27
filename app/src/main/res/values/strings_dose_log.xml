@@ -22,7 +22,7 @@
     <string name="ft_dl_cmp_less">Less than one day of natural background</string>
     <string name="ft_dl_cmp_ref">Reference: %1$s outdoors, about %2$s per day.</string>
     <string name="ft_dl_cmp_scope">Counts external gamma radiation only, like your detector. Radon in the air, food and medical exposure are not included.</string>
-    <string name="ft_dl_cmp_source">Source: the Czech State Office for Nuclear Safety (SÚJB, sujb.gov.cz) gives 0.05 to 0.3 μSv/h for natural gamma background in the Czech Republic. The reference is a round figure within that range, not an official average. You can change it below.</string>
+    <string name="ft_dl_cmp_source">Source: natural gamma background outdoors is typically 0.05 to 0.3 μSv/h. The reference is a round figure within that range, not an official average. For scale: the EU basic safety standards directive (Council Directive 2013/59/Euratom) sets the dose limit for members of the public at 1 mSv per year from authorised practices; natural background and medical exposure do not count towards it. You can change the reference below.</string>
     <string name="ft_dl_chart_header">Dose per month</string>
     <string name="ft_dl_chart_desc">Highest month: %2$s, %1$s</string>
     <string name="ft_dl_chart_desc_none">No dose in the last 12 months</string>

@@ -99,6 +99,34 @@
     <string name="st_ev_resumed">Recording resumed</string>
     <string name="st_ev_rock">Rock measured</string>
     <string name="st_ev_other">Event</string>
+    <string name="st_ev_device">Detector event</string>
+    <string name="st_ev_ack">Alarms acknowledged</string>
+    <string name="st_ev_drive">Car survey started</string>
+    <string name="st_ev_revisit">Spot to revisit</string>
+    <string name="st_ev_imported">Session imported</string>
+    <string name="st_dev_dose_rate_alarm1">Detector dose rate alarm, level 1</string>
+    <string name="st_dev_dose_rate_alarm2">Detector dose rate alarm, level 2</string>
+    <string name="st_dev_dose_rate_offscale">Detector dose rate off scale</string>
+    <string name="st_dev_dose_alarm1">Detector dose alarm, level 1</string>
+    <string name="st_dev_dose_alarm2">Detector dose alarm, level 2</string>
+    <string name="st_dev_dose_offscale">Detector dose off scale</string>
+    <string name="st_dev_count_rate_alarm1">Detector count rate alarm, level 1</string>
+    <string name="st_dev_count_rate_alarm2">Detector count rate alarm, level 2</string>
+    <string name="st_dev_count_rate_offscale">Detector count rate off scale</string>
+    <string name="st_dev_temp_low">Detector too cold</string>
+    <string name="st_dev_temp_high">Detector too hot</string>
+    <string name="st_dev_battery_empty">Detector battery empty</string>
+    <string name="st_dev_low_battery_shutdown">Detector shut down on low battery</string>
+    <string name="st_dev_power_on">Detector switched on</string>
+    <string name="st_dev_power_off">Detector switched off</string>
+    <string name="st_dev_settings_changed">Detector settings changed</string>
+    <string name="st_dev_dose_reset">Detector dose reset</string>
+    <string name="st_dev_spectrum_reset">Detector spectrum reset</string>
+    <string name="st_dev_charge_start">Detector charging started</string>
+    <string name="st_dev_charge_stop">Detector charging stopped</string>
+    <string name="st_dev_user_event">Detector user event</string>
+    <string name="st_dev_text_message">Detector message</string>
+    <string name="st_dev_memory_snapshot">Detector memory snapshot</string>
     <string name="st_share_zhava">Share to Žhavá místa</string>
     <string name="st_session_note_hint">What, where, with whom…</string>
 
@@ -339,6 +367,7 @@
     <string name="st_grp_sync_complete">All tracks are complete.</string>
     <string name="st_grp_sync_incomplete">Tracks still incomplete: %1$d.</string>
     <string name="st_grp_sync_hint">The missing parts arrive when you are within range of each other again.</string>
+    <string name="st_grp_sync_unchecked">Tracks are compared with friends’ phones while you are within range of each other.</string>
     <string name="st_grp_finds_title">Finds of the group</string>
     <string name="st_grp_find_unnamed">Find</string>
     <string name="st_grp_keep">Keep</string>
@@ -347,6 +376,8 @@
 
     <!-- Elevation + dose profile -->
     <string name="st_profile_title">Elevation profile</string>
+    <string name="st_profile_none">Elevation not recorded</string>
+    <string name="st_profile_none_hint">This session has no GPS altitude or barometer readings to draw a profile from.</string>
     <string name="st_profile_axis_distance">Distance</string>
     <string name="st_profile_axis_time">Time</string>
     <string name="st_profile_elevation">Elevation</string>

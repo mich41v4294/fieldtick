@@ -69,7 +69,7 @@ is the dedupe key; the preview offers an explicit **import anyway** option for a
 layers are independent of recording sessions and can be shown or hidden from the Map layers sheet.
 
 On the Map tab a visible layer is drawn one of two ways, chosen by size. **Small layers** (file up to
-`CustomLayerLoader.BIG_LAYER_BYTES`, 6 MiB, and at most <!-- BEGIN GENERATED: import-max-drawn-points -->60,000<!-- END GENERATED: import-max-drawn-points --> points, `CustomLayerLoader.MAX_DRAWN_POINTS`) are parsed on a
+`CustomLayerLoader.BIG_LAYER_BYTES`, 6 MiB, and at most <!-- BEGIN GENERATED: import-max-drawn-points -->5,000<!-- END GENERATED: import-max-drawn-points --> points, `CustomLayerLoader.MAX_DRAWN_POINTS`) are parsed on a
 background thread from their file (`GpxReader.readForMap`: geometry, name, description, symbol, type and colour/icon
 extensions only), cached by content hash and turned into GeoJSON with full per-point styling and areas.
 **Big layers** - a million waypoints or a multi-hundred-thousand-point track, 100+ MiB - are never held in memory.

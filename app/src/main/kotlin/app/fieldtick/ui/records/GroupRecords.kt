@@ -97,11 +97,14 @@ object GroupRecordsMapper {
         val groupName = groups.firstOrNull { it.group.id == snap.outing.group }?.group?.name.orEmpty()
         val withData = (snap.tracks.keys + snap.finds.filter { !it.deleted }.map { it.member }).toSet()
         val byId = snap.members.associateBy { it.id }
+        // The sync status is about the outing this phone takes part in now (or the group the Group screen syncs), never about an
+        // ended one; and a friend is known to be incomplete only while linked (a peer that is out of range reports nothing).
+        val live = snap.outing.state == app.fieldtick.group.OutingState.ACTIVE && snap.outing.participating
         val members = snap.members
             .filter { it.id == me || it.id in withData }
             .map { m ->
                 val pts = snap.tracks[m.id].orEmpty()
-                val sync = snap.sync.members.firstOrNull { it.member == m.id }
+                val sync = snap.sync.members.firstOrNull { it.member == m.id }?.takeIf { live && it.linked }
                 GroupMemberRecordUi(
                     key = m.id.hex, name = ExportAttribution.label(m.name), colourArgb = m.colourArgb, isMe = m.id == me,
                     distanceM = distance(pts),
@@ -120,7 +123,9 @@ object GroupRecordsMapper {
                 name = f.name, doseRateMicroSvH = f.peakDoseNSvH / 1000.0, timeMs = f.tMs, lat = f.lat, lon = f.lon, kept = f.savedFindId != null,
             )
         }
-        return GroupOutingRecordUi(snap.outing.id.hex, groupName, snap.outing.name, snap.outing.startMs, snap.outing.endMs, members, finds)
+        // checked = every friend listed was compared with a linked phone just now
+        val checked = live && members.filter { !it.isMe }.all { m -> snap.sync.members.any { it.member.hex == m.key && it.linked } }
+        return GroupOutingRecordUi(snap.outing.id.hex, groupName, snap.outing.name, snap.outing.startMs, snap.outing.endMs, members, finds, syncChecked = checked)
     }
 
     /** Everyone with a track or a find, attributed by display name; ids stay inside the app (they only derive session uuids). */

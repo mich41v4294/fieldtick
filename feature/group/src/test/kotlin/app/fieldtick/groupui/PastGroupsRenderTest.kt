@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.LocalNowWallMs
 import app.fieldtick.groupui.model.InviteUiState
@@ -179,8 +180,7 @@ class PastGroupsRenderTest {
         content {
             InviteScreen(InviteUiState.Waiting("ft-grp1:" + "Ab3-".repeat(40), "ABCD2345", Samples.NOW + 540_000, true, true, typedCodeVoided = true), "Sunday walkers", {}, {}, {})
         }
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("The typed code no longer works. Scanning the QR code still does."))
-        compose.onNodeWithText("The typed code no longer works. Scanning the QR code still does.").assertExists()
+        compose.onNodeWithText("The typed code no longer works. Scanning the QR code still does.").performScrollTo().assertExists()
         compose.onNodeWithText("ABCD-2345", substring = true).assertDoesNotExist()
         save(compose.onRoot(), "invite_typed_code_voided_light")
     }

@@ -172,10 +172,13 @@ class FriendFindNotifier(
 
     /** The group summary ("3 new finds from friends") over the individual notifications; removed when none is left. */
     private fun refreshGroupSummary(mirror: Boolean = false) {
-        val active = nm.activeNotifications.count { it.id == FIND_ID && it.tag != SUMMARY_TAG && it.notification.group == GROUP_KEY }
+        val children = nm.activeNotifications.filter { it.id == FIND_ID && it.tag != SUMMARY_TAG && it.notification.group == GROUP_KEY }
+        val active = children.size
         if (active == 0) { NotificationManagerCompat.from(context).cancel(SUMMARY_TAG, FIND_ID); return }
         if (active < 2) return
-        val title = context.resources.getQuantityString(R.plurals.ft_gnotif_summary_title, active, active)
+        // Count finds, not notifications: the catch-up line stands for [catchUpShown] finds (it said "4 new finds" over 3 own + 5 folded).
+        val finds = children.sumOf { if (it.tag == CATCHUP_TAG) catchUpShown.coerceAtLeast(1) else 1 }
+        val title = context.resources.getQuantityString(R.plurals.ft_gnotif_summary_title, finds, finds)
         val b = base(mirror).setContentTitle(title).setGroup(GROUP_KEY).setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN).setSilent(true)
             .setContentIntent(open(null, navigate = false, code = 3))

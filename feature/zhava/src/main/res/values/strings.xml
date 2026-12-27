@@ -5,7 +5,7 @@
     <string name="zm_layer_desc">Community radiation map (zhavamista.cz), read-only</string>
     <string name="zm_nearby_link">Žhavá místa nearby</string>
     <string name="zm_filter_spectra_note">Spectra have no map layer on Žhavá místa; they appear in search results.</string>
-    <string name="zm_legend_point">Žhavá místa place (diamond)</string>
+    <string name="zm_legend_point">Žhavá místa place (hexagon)</string>
     <string name="zm_intro_title">A clearer window onto Žhavá místa</string>
     <string name="zm_intro_body">This is a read-only viewer of public data from zhavamista.cz, a Czech citizen-science map. Places, routes and photos belong to their authors and the Žhavá místa community (CC BY-NC). FieldTick never re-publishes them; every detail links to the original.</string>
     <string name="zm_intro_rules">Please follow their rules: respect private land, no-entry signs and protected areas, and never enter old mine workings. To add your own finds, use their site or app.</string>

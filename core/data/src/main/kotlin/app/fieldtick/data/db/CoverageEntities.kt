@@ -126,6 +126,14 @@ interface CoverageDao {
     @Query("SELECT MAX(rowId) FROM samples")
     suspend fun maxSampleRowId(): Long?
 
+    /** Finds made since [sinceMs] (the end-of-sweep summary). */
+    @Query("SELECT COUNT(*) FROM finds WHERE wallMs >= :sinceMs")
+    suspend fun findCountSince(sinceMs: Long): Int
+
+    /** Highest dose rate of a GPS-tagged sample since [sinceMs] (µSv/h), null when there is none. */
+    @Query("SELECT MAX(doseRateMicroSvH) FROM samples WHERE wallMs >= :sinceMs AND lat IS NOT NULL AND lon IS NOT NULL")
+    suspend fun peakDoseSince(sinceMs: Long): Double?
+
     /** GPS-tagged samples in `(after, upTo]` in insertion order. Accuracy filtering is the marker's job. */
     @Query(
         """SELECT rowId, sessionId, wallMs, lat, lon, accuracyM FROM samples

@@ -165,6 +165,7 @@ fun GroupDetailRoute(
             onOpenSession = onOpenSession, onSharing = vm::setSharing, onConfirmMember = vm::confirmMember, onObserver = onObserver, onRemoveMember = vm::removeMember,
             onLeaveGroup = vm::leaveGroup, onDissolve = vm::dissolve, onOpenLeaderboard = onOpenLeaderboard,
             onRetry = vm::retry, onDismissFailure = vm::dismissFailure,
+            onAllowNearby = { askNearby {} },
             onOpenProposals = { sweep.openDeclined(); onShowOnMap(null) },
         ),
         messages = vm.messages,
@@ -194,7 +195,7 @@ fun GroupInviteRoute(groupId: String, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val nameFlow = androidx.compose.runtime.remember(g, groupId) { g.groupUi.group(groupId).map { it?.name.orEmpty() } }
     val name by nameFlow.collectAsStateWithLifecycle(initialValue = "")
-    InviteScreen(state, name, onBack, vm::approve, vm::decline)
+    InviteScreen(state, name, onBack, vm::approve, vm::decline, onNewInvite = vm::renew)
 }
 
 @Composable

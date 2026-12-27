@@ -92,6 +92,12 @@ interface GroupStore {
     suspend fun markCompacted(stream: StreamId, below: Long)
     suspend fun compactedBelow(stream: StreamId): Long
 
+    /**
+     * Deletes the compacted (payload-less) rows of [stream] with `seq <= upTo` and returns how many went (retention, section 4.6).
+     * The engine records their seqs first, so they stay in its vector. Live and rejected rows are never touched.
+     */
+    suspend fun dropCompacted(stream: StreamId, upTo: Long): Int = 0
+
     /** Records a validly signed envelope that was refused for good (cap, cutoff, bad time...): counted in `have`, payload not kept. */
     suspend fun putRejected(e: Envelope)
 
@@ -271,6 +277,11 @@ data class GroupSummary(
     val leaving: Boolean = false,
     /** No longer a working group here: the leave or dissolve was handed on (keys dropped), or this phone was removed. */
     val left: Boolean = false,
+    /**
+     * This phone is an active member of a working group right now (round 2): not left, not leaving, not removed, not dissolved, and on
+     * its own roster as ACTIVE. The one flag to decide whether the group is a working group or a past one.
+     */
+    val active: Boolean = false,
 ) {
     val memberCount: Int get() = members.count { it.state == MemberState.ACTIVE }
 }

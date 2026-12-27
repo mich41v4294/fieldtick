@@ -31,6 +31,14 @@
     <string name="ft_map_section_imported">Importované</string>
     <string name="ft_map_section_community">Komunita</string>
     <string name="ft_map_section_summary">Zapnuto %1$d z %2$d</string>
+    <plurals name="ft_map_section_sweep_areas">
+        <item quantity="one">%d plocha</item>
+        <item quantity="few">%d plochy</item>
+        <item quantity="many">%d plochy</item>
+        <item quantity="other">%d ploch</item>
+    </plurals>
+    <string name="ft_map_section_sweep_running">Prohledávání běží</string>
+    <string name="ft_map_section_sweep_none">Zatím žádné</string>
     <string name="ft_map_section_expanded">Rozbaleno</string>
     <string name="ft_map_section_collapsed">Sbaleno</string>
     <string name="ft_map_adjust">Upravit</string>
@@ -44,7 +52,7 @@
     <string name="ft_map_quick_row">Rychlé přepínače vrstev</string>
     <string name="ft_map_chip_finds">Nálezy</string>
     <string name="ft_map_chip_track">Trasa</string>
-    <string name="ft_map_chip_history">Historie měření</string>
+    <string name="ft_map_chip_history">Tepelná historie</string>
     <string name="ft_map_chip_coverage">Pokrytí</string>
     <string name="ft_map_legend">Legenda</string>
     <string name="ft_map_legend_collapse">Sbalit legendu</string>

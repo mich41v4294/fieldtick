@@ -489,6 +489,28 @@ class DatabaseMigrationTest {
         }
     }
 
+    /** v20 indexes `group_finds.findUuid` (the kept-copy lookup of every upsert) in place of the redundant `outingId` index. */
+    @Test fun migrate19To20IndexesGroupFindsByUuid() {
+        helper.createDatabase(DB, 19).use { db ->
+            db.execSQL("INSERT INTO group_finds VALUES ('f1', 'o1', 'm1', 5, 1, 2, 30, 'Rock', 'n', 10, 20, 1500, 2, '[]', 0, 42)")
+            db.execSQL("INSERT INTO group_finds VALUES ('f1', 'o2', 'm1', 5, 1, 2, 30, 'Rock', 'n', 10, 20, 1500, 2, '[]', 0, NULL)")
+        }
+        helper.runMigrationsAndValidate(DB, 20, true, *FieldTickDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT COUNT(*), MAX(savedFindId) FROM group_finds WHERE findUuid = 'f1'").use { c ->
+                assertThat(c.moveToFirst()).isTrue(); assertThat(c.getInt(0)).isEqualTo(2); assertThat(c.getLong(1)).isEqualTo(42L)
+            }
+            val plan = db.query("EXPLAIN QUERY PLAN SELECT savedFindId FROM group_finds WHERE findUuid = 'f1'").use { c ->
+                buildString { while (c.moveToNext()) append(c.getString(c.getColumnIndexOrThrow("detail"))) }
+            }
+            assertThat(plan).contains("index_group_finds_findUuid")
+            db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('group_events', 'group_finds')").use { c ->
+                val names = buildList { while (c.moveToNext()) add(c.getString(0)) }
+                assertThat(names).containsAtLeast("index_group_finds_findUuid", "index_group_events_groupId_scope_memberId_seq")
+                assertThat(names).containsNoneOf("index_group_finds_outingId", "index_group_events_groupId_type_hlcMs")
+            }
+        }
+    }
+
     @Test fun migrate17To18AddsCalibrationProvenanceToSpectra() {
         helper.createDatabase(DB, 17).use { db ->
             db.execSQL(

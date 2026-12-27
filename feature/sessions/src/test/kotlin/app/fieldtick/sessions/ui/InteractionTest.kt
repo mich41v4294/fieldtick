@@ -292,7 +292,7 @@ class InteractionTest {
     @Test fun tripSheetDefaultsAreExactNoPhotosWithSpectra() {
         val got = mutableListOf<TripShareOptions>()
         rule.setContent { ShotFrame { TripShareContent(sessionCount = 1, defaultTitle = "Jáchymov", initialAuthor = "", onConfirm = { got += it }) } }
-        rule.onNodeWithText("Share", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
         assertThat(got).containsExactly(TripShareOptions(title = "Jáchymov", author = "", includePhotos = false, includeSpectra = true, roundMeters = 0, target = ExportTarget.SHARE))
     }
 
@@ -302,7 +302,7 @@ class InteractionTest {
         rule.onNodeWithText("Include photos").performScrollTo().performClick()
         rule.onNodeWithText("Include spectra").performScrollTo().performClick()
         rule.onNodeWithText("About 100\u00A0m").performScrollTo().performClick()
-        rule.onNodeWithText("Save to…").performScrollTo().performClick()
+        rule.onNodeWithText("Save to…").performClick()
         assertThat(got).containsExactly(
             TripShareOptions(title = "Trip 19 Dec", author = "Petr", includePhotos = true, includeSpectra = false, roundMeters = 100, includeAreas = false, target = ExportTarget.SAVE),
         )
@@ -313,11 +313,11 @@ class InteractionTest {
         rule.setContent { ShotFrame { TripShareContent(sessionCount = 1, defaultTitle = "T", initialAuthor = "", onConfirm = { got += it }) } }
         // For friends (exact positions) the areas are included; rounding for wider sharing drops them ...
         rule.onNodeWithText("About 100\u00A0m").performScrollTo().performClick()
-        rule.onNodeWithText("Share", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
         // ... and an explicit choice sticks when the positions change again.
         rule.onNodeWithText("Include saved areas").performScrollTo().performClick()
         rule.onNodeWithText("Exact").performScrollTo().performClick()
-        rule.onNodeWithText("Share", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
         assertThat(got.map { it.includeAreas }).containsExactly(false, true).inOrder()
         assertThat(got.map { it.roundMeters }).containsExactly(100, 0).inOrder()
     }

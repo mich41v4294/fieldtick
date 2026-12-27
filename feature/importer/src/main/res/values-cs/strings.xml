@@ -8,7 +8,7 @@
     <string name="imp_action_cancel">Zrušit</string>
     <string name="imp_action_done">Hotovo</string>
     <string name="imp_action_open">Otevřít</string>
-    <string name="imp_action_review_backup">Otevřít Zálohu</string>
+    <string name="imp_action_review_backup">Zkontrolovat v části Záloha</string>
     <string name="imp_action_open_preview">Otevřít náhled</string>
 
     <string name="imp_state_inspecting">Kontroluji soubory…</string>
@@ -16,6 +16,7 @@
     <string name="imp_state_empty">Žádné soubory k importu.</string>
     <string name="imp_state_summary_done">Hotovo: importováno %1$d</string>
     <string name="imp_state_summary_done_failed">Hotovo: importováno %1$d, chyb %2$d</string>
+    <string name="imp_state_summary_backup_staged">Záloha je připravena. Pro dokončení ji potvrďte a restartujte v části Záloha.</string>
 
     <string name="imp_kind_backup">Záloha FieldTick</string>
     <string name="imp_kind_detector_settings">Nastavení detektoru</string>
@@ -27,7 +28,7 @@
     <string name="imp_kind_detector_config">Konfigurace detektoru</string>
     <string name="imp_kind_unknown">Nepodporovaný soubor</string>
 
-    <string name="imp_backup_counts">%1$d záznamů · %2$d nálezů · %3$d spekter · %4$d fotek</string>
+    <string name="imp_backup_counts">záznamy: %1$d · nálezy: %2$d · spektra: %3$d · fotky: %4$d</string>
     <string name="imp_backup_db_version">Databáze v%1$d</string>
     <string name="imp_backup_safety_note">FieldTick zálohu bezpečně připraví a nikdy ji nepoužije automaticky. Pro obnovu ji potvrďte a restartujte v sekci Záloha.</string>
 
@@ -44,8 +45,11 @@
     <string name="imp_track_duplicate_warning">Již importováno jako záznam #%1$d.</string>
     <string name="imp_track_import_anyway">Přesto importovat jako nový záznam</string>
 
-    <string name="imp_gpx_format">GPX 1.1 · rozšíření OSMAND</string>
-    <string name="imp_gpx_counts">Body: %1$d · Trasy: %2$d · Stopy: %3$d · Oblasti: %4$d</string>
+    <string name="imp_gpx_format">Soubor GPX 1.1</string>
+    <string name="imp_gpx_format_osmand">GPX 1.1 · rozšíření OSMAND</string>
+    <string name="imp_gpx_layer_name">Název vrstvy: %1$s</string>
+    <string name="imp_gpx_points_total">Bodů celkem: %1$d</string>
+    <string name="imp_gpx_counts">Waypointy: %1$d · Trasy: %2$d · Stopy: %3$d · Oblasti: %4$d</string>
     <string name="imp_gpx_segments">Úseky: %1$d</string>
     <string name="imp_gpx_duplicate_warning">Již importováno jako vrstva mapy #%1$d.</string>
     <string name="imp_gpx_import_anyway">Přesto importovat jako novou vrstvu mapy</string>

@@ -55,10 +55,34 @@ internal class Demo {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ctx.startActivity(intent)
         device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 15_000)
+        dismissAnrDialog()
         device.waitForIdle()
     }
 
-    fun find(sel: BySelector, timeoutMs: Long = 8_000): UiObject2? = device.wait(Until.findObject(sel), timeoutMs)
+    /**
+     * Waits for [sel] in slices; between slices a system "isn't responding" dialog (a slow CI emulator makes
+     * System UI or Google apps ANR, and the dialog then hides the app from UiAutomator) is answered with "Wait".
+     */
+    fun find(sel: BySelector, timeoutMs: Long = 8_000): UiObject2? {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (true) {
+            val left = end - SystemClock.uptimeMillis()
+            if (left <= 0) return null
+            device.wait(Until.findObject(sel), minOf(left, 2_000))?.let { return it }
+            dismissAnrDialog()
+        }
+    }
+
+    /** Presses "Wait" on an ANR dialog (resource id android:id/aerr_wait, or the visible "Wait" label). */
+    fun dismissAnrDialog(): Boolean {
+        val wait = device.findObject(By.res("android", "aerr_wait"))
+            ?: device.findObject(By.pkg("android").text(Pattern.compile("(?i)Wait")))
+        if (wait == null) return false
+        Log.w(TAG, "dismissing an ANR dialog")
+        wait.click()
+        device.waitForIdle()
+        return true
+    }
 
     fun text(label: String): BySelector = By.text(label)
 

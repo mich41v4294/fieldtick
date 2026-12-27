@@ -11,6 +11,16 @@ SERIAL="$1"; APK="$2"; TEST_APK="$3"; OUT="$4"
 adb() { command adb -s "$SERIAL" "$@"; }
 mkdir -p "$OUT"
 
+# Let a freshly booted CI emulator settle (the launcher, Play services and System UI ANR while it is still starting).
+adb wait-for-device
+for _ in $(seq 1 90); do
+    [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+    sleep 2
+done
+adb shell settings put global hide_error_dialogs 1   # no "isn't responding" dialog over the app under test
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+sleep 20
+
 adb install -r -t -g "$APK" >/dev/null || exit 2
 adb install -r -t -g "$TEST_APK" >/dev/null || exit 2
 adb shell pm clear app.fieldtick >/dev/null   # fresh first run: the onboarding test needs it
@@ -30,6 +40,7 @@ adb shell am instrument -w -e annotation app.fieldtick.smoke.Smoke \
     app.fieldtick.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/instrument.txt"
 
 adb shell settings put global heads_up_notifications_enabled 1
+adb shell settings put global hide_error_dialogs 0
 adb logcat -d -v time > "$OUT/logcat.txt" || true
 adb pull /data/local/tmp/smoke "$OUT/screenshots" >/dev/null 2>&1 || true
 adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true

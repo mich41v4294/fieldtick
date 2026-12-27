@@ -14,6 +14,10 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
   </picture>
 </p>
 
+## Install
+
+Download the APKs from the [latest release](../../releases/latest). Most phones: `fieldtick-phone-<version>-arm64-v8a.apk`. If it does not install ("app not compatible"; an old 32-bit or x86 device), use `fieldtick-phone-<version>-universal.apk`, which is larger. The watch app is `fieldtick-watch-<version>.apk`. [docs/RELEASING.md](docs/RELEASING.md#which-apk-do-i-download) has the details and the Google Play route.
+
 ## Feedback and bug reports
 
 Found a bug, missing a feature, or own a detector FieldTick does not support yet? **[Open an issue on GitHub](https://github.com/mich41v4294/fieldtick/issues/new/choose)**. It is the best way to get a problem fixed and the easiest for me to keep track of.

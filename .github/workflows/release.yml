@@ -98,7 +98,10 @@ jobs:
             args+=("-Pfieldtick.driveSync=true")
             if [ -n "$FIELDTICK_DRIVE_CLIENT_ID" ]; then args+=("-PfieldtickDriveClientId=$FIELDTICK_DRIVE_CLIENT_ID"); fi
           fi
-          ./gradlew :app:assembleRelease :wear:assembleRelease :wear-watchface:assembleRelease :app:assembleDebug :wear:assembleDebug :wear-watchface:assembleDebug -Pfieldtick.androidAuto=true "${args[@]}" --stacktrace
+          # Release APKs: the phone app is split per processor (arm64-v8a + universal, -Pfieldtick.abiSplits=true), see
+          # docs/RELEASING.md. Debug APKs stay universal, so they are built in a second invocation without the property.
+          ./gradlew :app:assembleRelease :wear:assembleRelease :wear-watchface:assembleRelease -Pfieldtick.androidAuto=true -Pfieldtick.abiSplits=true "${args[@]}" --stacktrace
+          ./gradlew :app:assembleDebug :wear:assembleDebug :wear-watchface:assembleDebug -Pfieldtick.androidAuto=true "${args[@]}" --stacktrace
 
       - name: Generate supported detectors README
         run: ./gradlew generateDocs --stacktrace
@@ -132,14 +135,18 @@ jobs:
           mkdir -p dist
           v="${VERSION//\//-}"
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            cp app/build/outputs/apk/release/app-release.apk "dist/fieldtick-phone-$v.apk"
+            for abi in arm64-v8a universal; do
+              cp "app/build/outputs/apk/release/app-$abi-release.apk" "dist/fieldtick-phone-$v-$abi.apk"
+            done
             cp wear/build/outputs/apk/release/wear-release.apk "dist/fieldtick-watch-$v.apk"
             for face in analog digital; do
               cp wear-watchface/build/outputs/apk/$face/release/wear-watchface-$face-release.apk "dist/fieldtick-watchface-$face-$v.apk"
             done
             suffix=""
           else
-            cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/fieldtick-phone-$v-unsigned.apk"
+            for abi in arm64-v8a universal; do
+              cp "app/build/outputs/apk/release/app-$abi-release-unsigned.apk" "dist/fieldtick-phone-$v-$abi-unsigned.apk"
+            done
             cp wear/build/outputs/apk/release/wear-release-unsigned.apk "dist/fieldtick-watch-$v-unsigned.apk"
             for face in analog digital; do
               cp wear-watchface/build/outputs/apk/$face/release/wear-watchface-$face-release-unsigned.apk "dist/fieldtick-watchface-$face-$v-unsigned.apk"

@@ -41,8 +41,8 @@ Third-party actions are pinned to commit SHAs, with the version in a comment; Re
 1. Merge pull requests into `main` with Conventional Commit titles; release-please keeps the **"chore: release x.y.z"** pull request up to date.
 2. Make sure `main` is green in CI, then review that pull request (version, `CHANGELOG.md`; edit the changelog in the PR if a line needs rewording) and **merge it**. Use *Squash and merge* or a merge commit, not rebase, so the title stays `chore: release x.y.z`.
 3. release-please creates the tag `vX.Y.Z` and the GitHub release (with the changelog as notes) and `release.yml` starts automatically. When it finishes, the release has these files:
-   - `fieldtick-phone-<tag>.apk` and `fieldtick-watch-<tag>.apk`. These are signed with the release key when the signing secrets are set; see below.
-   - Without signing secrets, you get `…-unsigned.apk` release builds and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
+   - `fieldtick-phone-<tag>-arm64-v8a.apk`, `fieldtick-phone-<tag>-universal.apk` and `fieldtick-watch-<tag>.apk` (see [Which APK do I download?](#which-apk-do-i-download)). These are signed with the release key when the signing secrets are set; see below.
+   - Without signing secrets, you get `…-unsigned.apk` release builds (`fieldtick-phone-<tag>-arm64-v8a-unsigned.apk` and so on) and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
    - The watch-face APKs `fieldtick-watchface-analog-<tag>.apk` and `fieldtick-watchface-digital-<tag>.apk` (sideload).
    - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab` and `fieldtick-watchface-digital-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). If R8 minification is ever enabled for the phone or watch app, the `mapping.txt` of each is attached as `fieldtick-<phone|watch>-play-<tag>-mapping.txt`; today it is off for both, so there is none.
    - `fieldtick-screenshots-<tag>.zip`, the README images.
@@ -121,7 +121,18 @@ FIELDTICK_KEYSTORE_FILE=$HOME/keys/release.jks \
 FIELDTICK_KEYSTORE_PASSWORD=… FIELDTICK_KEY_ALIAS=fieldtick FIELDTICK_KEY_PASSWORD=… \
 ./gradlew :app:assembleRelease :wear:assembleRelease
 ```
-The signed APKs are `app/build/outputs/apk/release/app-release.apk` and `wear/build/outputs/apk/release/wear-release.apk`.
+The signed APKs are `app/build/outputs/apk/release/app-release.apk` and `wear/build/outputs/apk/release/wear-release.apk`. Add `-Pfieldtick.abiSplits=true` to get the per-processor phone APKs the release publishes (`app-arm64-v8a-release.apk` and `app-universal-release.apk`).
+
+## Which APK do I download?
+
+The sideload phone app carries native libraries (maps and others) for four processor types, which makes one universal APK about 150 MB. The release therefore publishes two phone APKs, built with `-Pfieldtick.abiSplits=true` (AGP ABI splits, release build only):
+
+| File | For |
+|---|---|
+| `fieldtick-phone-<tag>-arm64-v8a.apk` | Almost every phone made since about 2016. Smaller, so download this one first. |
+| `fieldtick-phone-<tag>-universal.apk` | Old 32-bit (armeabi-v7a) phones, x86 devices and emulators, or when the arm64 APK says it cannot be installed. Larger. |
+
+There is no separate armeabi-v7a APK: such phones are rare, and the universal APK covers them. Both APKs have the same `versionCode` (they never go to Google Play, so there is no per-ABI code scheme), the same signature and the same package name. Debug APKs from unsigned releases stay universal. The Google Play bundles are not split by us, because Play delivers the right ABI to each device by itself, and the split setting never applies when `-Pfieldtick.playBuild=true`. The watch APK is a single file: its native code is only a few megabytes.
 
 ## Google Drive sync build flag
 

@@ -45,6 +45,24 @@ android {
         }
     }
 
+    // Per-processor sideload APKs. `-Pfieldtick.abiSplits=true` (the release workflow sets it for :app:assembleRelease
+    // only) makes AGP emit one APK per listed ABI plus a universal one. They are for the GitHub release, which is not
+    // uploaded to Play, so all share the phone versionCode on purpose. AGP ignores `splits` for bundles (Play splits by
+    // ABI itself), and the Play build never enables them anyway. Debug builds stay universal (the property is off there).
+    // armeabi-v7a gets no APK of its own: the universal APK covers 32-bit and x86 devices, and a v7a-only phone is rare.
+    val abiSplits = rootProject.extra["fieldtickPlayBuild"] == false &&
+        providers.gradleProperty("fieldtick.abiSplits").map { it.toBoolean() }.getOrElse(false)
+    if (abiSplits) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a")
+                isUniversalApk = true
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

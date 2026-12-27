@@ -395,7 +395,7 @@ FieldTick collects no data: no accounts, analytics, ads or crash reporting. Ever
 
 FieldTick is licensed under the [Apache License 2.0](LICENSE).
 
-The RadiaCode protocol implementation builds on [cdump/radiacode](https://github.com/cdump/radiacode) and [303Bryan/ha-radiacode](https://github.com/303Bryan/ha-radiacode), both MIT. [NOTICE](NOTICE) has the attributions for all supported drivers.
+Licences and attributions for all detector implementations and other third-party code are in [NOTICE](NOTICE) and [third_party_licenses/](third_party_licenses/).
 
 Map data and tiles are credited in the app:
 - © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles; place search: Photon/Nominatim (OpenStreetMap) and GeoNames (CC BY 4.0);

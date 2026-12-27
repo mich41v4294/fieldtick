@@ -95,7 +95,7 @@ Add `"required_signatures"` only if you sign commits.
 ### The `store-assets` branch
 
 The *Play listing assets* workflow force-pushes the generated listing images to an orphan branch named `store-assets` (one
-commit, replaced on every run, so it never grows) with `GITHUB_TOKEN`. Do **not** protect that branch, and make sure no
+commit, replaced whenever the images are regenerated: weekly if their inputs changed, at release time and on manual runs, so it never grows) with `GITHUB_TOKEN`. Do **not** protect that branch, and make sure no
 ruleset (a repository or organisation rule that applies to all branches, for example "restrict force pushes" or "require
 pull requests") covers it: a rule that blocks the bot's force-push makes the publish job fail. The branch is not merged
 into anything; the README gallery links to its files. If you want to scope rules by name, apply them to `main` only.

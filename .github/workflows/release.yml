@@ -1,7 +1,7 @@
 name: Release
 
-# Build the phone and watch APKs (signed when the signing secrets exist), attach the release files, and open
-# a pull request when the README changed. Triggers:
+# Build the phone, watch and watch-face APKs plus the Google Play app bundles (.aab), signed when the signing secrets
+# exist, attach the release files, and open a pull request when the README changed. Triggers:
 #  - release-please.yml calls this workflow (workflow_call, input `tag`) right after it creates the release.
 #    A release created with the workflow token starts no other workflows, hence the explicit call;
 #  - a release published by hand on GitHub (release: published);
@@ -35,9 +35,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build APKs and README files
+    name: Build APKs, Play bundles and README files
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
       # Empty for a plain workflow_dispatch (artifacts only); otherwise the release the files are attached to.
@@ -71,7 +71,7 @@ jobs:
             if [ -z "${!name}" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -eq 4 ]; then
-            echo "::notice::No release signing secrets: release APKs stay unsigned; debug-signed APKs are attached as well."
+            echo "::notice::No release signing secrets: release APKs and Play bundles stay unsigned; debug-signed APKs are attached as well."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           elif [ "${#missing[@]}" -ne 0 ]; then
             echo "::error::Incomplete release signing configuration. Set all four signing secrets; missing: ${missing[*]}."
@@ -82,6 +82,7 @@ jobs:
             echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # Sideload APKs: Android Auto is on (also the default; passed explicitly to make the intent visible).
       - name: Build APKs
         env:
           FIELDTICK_KEYSTORE_PASSWORD: ${{ secrets.FIELDTICK_KEYSTORE_PASSWORD }}
@@ -97,13 +98,34 @@ jobs:
             args+=("-Pfieldtick.driveSync=true")
             if [ -n "$FIELDTICK_DRIVE_CLIENT_ID" ]; then args+=("-PfieldtickDriveClientId=$FIELDTICK_DRIVE_CLIENT_ID"); fi
           fi
-          ./gradlew :app:assembleRelease :wear:assembleRelease :wear-watchface:assembleRelease :app:assembleDebug :wear:assembleDebug :wear-watchface:assembleDebug "${args[@]}" --stacktrace
+          ./gradlew :app:assembleRelease :wear:assembleRelease :wear-watchface:assembleRelease :app:assembleDebug :wear:assembleDebug :wear-watchface:assembleDebug -Pfieldtick.androidAuto=true "${args[@]}" --stacktrace
 
       - name: Generate supported detectors README
         run: ./gradlew generateDocs --stacktrace
 
       - name: README screenshots
         run: ./gradlew readmeScreenshots --stacktrace
+
+      # Google Play bundles. Runs after the README steps because they need the default (sideload) configuration.
+      # -Pfieldtick.playBuild=true: Play source set (no phone-to-watch install), Play permission set, Android Auto
+      # off. Set the repository variable FIELDTICK_ANDROID_AUTO=true to include the car app for the Android Auto
+      # review track (see docs/RELEASING.md). Same signing as the APKs; unsigned when there are no secrets.
+      - name: Build Play bundles
+        env:
+          FIELDTICK_KEYSTORE_PASSWORD: ${{ secrets.FIELDTICK_KEYSTORE_PASSWORD }}
+          FIELDTICK_KEY_ALIAS: ${{ secrets.FIELDTICK_KEY_ALIAS }}
+          FIELDTICK_KEY_PASSWORD: ${{ secrets.FIELDTICK_KEY_PASSWORD }}
+          FIELDTICK_DRIVE_SYNC: ${{ vars.FIELDTICK_DRIVE_SYNC }}
+          FIELDTICK_DRIVE_CLIENT_ID: ${{ secrets.FIELDTICK_DRIVE_CLIENT_ID }}
+          FIELDTICK_ANDROID_AUTO: ${{ vars.FIELDTICK_ANDROID_AUTO }}
+        run: |
+          args=(-Pfieldtick.playBuild=true)
+          if [ "$FIELDTICK_ANDROID_AUTO" = "true" ]; then args+=("-Pfieldtick.androidAuto=true"); else args+=("-Pfieldtick.androidAuto=false"); fi
+          if [ "$FIELDTICK_DRIVE_SYNC" = "true" ]; then
+            args+=("-Pfieldtick.driveSync=true")
+            if [ -n "$FIELDTICK_DRIVE_CLIENT_ID" ]; then args+=("-PfieldtickDriveClientId=$FIELDTICK_DRIVE_CLIENT_ID"); fi
+          fi
+          ./gradlew :app:bundleRelease :wear:bundleRelease :wear-watchface:bundleAnalogRelease :wear-watchface:bundleDigitalRelease "${args[@]}" --stacktrace
 
       - name: Collect release files
         run: |
@@ -115,6 +137,7 @@ jobs:
             for face in analog digital; do
               cp wear-watchface/build/outputs/apk/$face/release/wear-watchface-$face-release.apk "dist/fieldtick-watchface-$face-$v.apk"
             done
+            suffix=""
           else
             cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/fieldtick-phone-$v-unsigned.apk"
             cp wear/build/outputs/apk/release/wear-release-unsigned.apk "dist/fieldtick-watch-$v-unsigned.apk"
@@ -123,7 +146,21 @@ jobs:
             done
             cp app/build/outputs/apk/debug/app-debug.apk "dist/fieldtick-phone-$v-debug.apk"
             cp wear/build/outputs/apk/debug/wear-debug.apk "dist/fieldtick-watch-$v-debug.apk"
+            suffix="-unsigned"
           fi
+          # Google Play bundles (unsigned bundles say so in the name, like the APKs). The watch faces are separate
+          # Play apps, one bundle each. R8 is off today, so there is no mapping.txt; if minify is ever enabled the
+          # mapping files are collected here for the Play Console deobfuscation upload.
+          cp app/build/outputs/bundle/release/app-release.aab "dist/fieldtick-phone-play-$v$suffix.aab"
+          cp wear/build/outputs/bundle/release/wear-release.aab "dist/fieldtick-watch-play-$v$suffix.aab"
+          for face in analog digital; do
+            cp "wear-watchface/build/outputs/bundle/${face}Release/wear-watchface-$face-release.aab" "dist/fieldtick-watchface-$face-play-$v$suffix.aab"
+          done
+          for m in app:phone wear:watch; do
+            mod="${m%%:*}"; name="${m##*:}"
+            f="$mod/build/outputs/mapping/release/mapping.txt"
+            if [ -f "$f" ]; then cp "$f" "dist/fieldtick-$name-play-$v-mapping.txt"; echo "Collected $f"; fi
+          done
           # Keep the licence and attribution bundle beside the binaries; sha256sum includes it too.
           (cd "$GITHUB_WORKSPACE" && zip -q -r "dist/fieldtick-licenses-$v.zip" LICENSE NOTICE third_party_licenses)
           (cd docs/screenshots/readme && zip -q -r "$GITHUB_WORKSPACE/dist/fieldtick-screenshots-$v.zip" .)

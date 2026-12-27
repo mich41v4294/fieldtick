@@ -53,6 +53,11 @@ android {
 
     buildTypes {
         release {
+            // No code at all (hasCode=false), but AGP still dexes the generated R classes (and kotlin-stdlib, which it adds
+            // to every module), and bundletool rejects a minSdk 33+ watch face bundle that has dex files ("Watch face with
+            // minSdk >= 33 cannot have dex files"). R8 removes everything unused, so the release bundle has none. Resource
+            // shrinking stays off: the face is `res/raw/watchface.xml`, which no code references.
+            isMinifyEnabled = true
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }

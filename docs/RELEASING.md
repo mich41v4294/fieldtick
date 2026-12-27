@@ -7,7 +7,7 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `main`, every pull request, by hand | Runs the generator tests and `checkDocs` (every generated documentation region), then `./gradlew build`: compiles everything, runs the unit, Robolectric and screenshot tests and lint. It also re-renders and compares the generated README screenshots, and checks that the Google Play configuration (`-Pfieldtick.playBuild=true`, see below) contains no watch-install code. Test and lint reports are uploaded when it fails. On `main` a separate job records the Roborazzi screenshot baseline (artifact `roborazzi-baseline`); on pull requests another compares against it (informational, diffs in the `screenshot-diffs` artifact). |
 | [`update-screenshots.yml`](../.github/workflows/update-screenshots.yml) | the `update-screenshots` label on a pull request (same-repository branches), or by hand | Regenerates the generated docs and the README screenshots and commits them to the pull request branch, starts CI for the new commit and removes the label. See [Contributing](../CONTRIBUTING.md#screenshots). |
 | [`release-please.yml`](../.github/workflows/release-please.yml) | every push to `main`, or by hand | Keeps one open **release pull request** ("chore: release x.y.z") with the next version (`version.txt`) and `CHANGELOG.md`, computed from Conventional Commits. Merging it creates the tag and the GitHub release, then calls `release.yml` to build and attach the files. |
-| [`release.yml`](../.github/workflows/release.yml) | called by `release-please.yml`, a release published by hand, or by hand | Builds the phone, watch and watch-face APKs, regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
+| [`release.yml`](../.github/workflows/release.yml) | called by `release-please.yml`, a release published by hand, or by hand | Builds the phone, watch and watch-face APKs (sideload) and the Google Play app bundles (`.aab`), regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | pull requests, `main`, weekly | CodeQL static analysis of the Kotlin/Java sources (manual build: compiles `:app` and `:wear` only) and of the workflow files. Results: Security > Code scanning. |
 | [`dependency-review.yml`](../.github/workflows/dependency-review.yml) | pull requests | Fails a PR that adds or bumps a dependency with a known high or critical vulnerability. Licences are checked by licensee at build time, not here. |
 | [`fgs-videos.yml`](../.github/workflows/fgs-videos.yml) | by hand, a published release, or the `fgs-videos` label | Play foreground-service declaration videos (see below). |
@@ -43,9 +43,11 @@ Third-party actions are pinned to commit SHAs, with the version in a comment; Re
 3. release-please creates the tag `vX.Y.Z` and the GitHub release (with the changelog as notes) and `release.yml` starts automatically. When it finishes, the release has these files:
    - `fieldtick-phone-<tag>.apk` and `fieldtick-watch-<tag>.apk`. These are signed with the release key when the signing secrets are set; see below.
    - Without signing secrets, you get `…-unsigned.apk` release builds and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
+   - The watch-face APKs `fieldtick-watchface-analog-<tag>.apk` and `fieldtick-watchface-digital-<tag>.apk` (sideload).
+   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab` and `fieldtick-watchface-digital-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). If R8 minification is ever enabled for the phone or watch app, the `mapping.txt` of each is attached as `fieldtick-<phone|watch>-play-<tag>-mapping.txt`; today it is off for both, so there is none.
    - `fieldtick-screenshots-<tag>.zip`, the README images.
    - `fieldtick-licenses-<tag>.zip`, the project `LICENSE`, `NOTICE`, and full third-party licence texts.
-   - `SHA256SUMS.txt`, including checksums for the APKs, screenshots, and licence archive.
+   - `SHA256SUMS.txt`, including checksums for the APKs, bundles, screenshots, and licence archive.
 4. If the README screenshots or generated Supported detectors section differ from `main`, a pull request **"docs: README updates for <tag>"** opens from the branch `automation/readme-screenshots`. Review the changes and merge it. The pull request is created only when those files differ, so an unchanged release does not create one.
 
 First release: the manifest starts at `0.1.0` and history before the first tag is mostly not Conventional Commits. To make the first
@@ -208,8 +210,51 @@ then compiles `src/play` instead of `src/sideload`:
 | `:wear` | `WatchApkReceiver` / `ApkInstallResultReceiver`, the `REQUEST_INSTALL_PACKAGES` permission, the receiver declaration, the install-confirm notification and strings |
 
 CI compiles and tests this configuration and fails if the merged release manifests still contain
-`REQUEST_INSTALL_PACKAGES` / `ApkInstallResultReceiver` or the phone's runtime classpath contains `:core:adb`. The release workflow builds only the sideload configuration; build the Play APKs yourself with the same signing variables as above; do not mix the two
+`REQUEST_INSTALL_PACKAGES` / `ApkInstallResultReceiver` or the phone's runtime classpath contains `:core:adb`. The release workflow builds both: the sideload APKs first, then the Play bundles (`bundleRelease`, see [Uploading to Google Play](#uploading-to-google-play)). Locally, do not mix the two
 configurations in one build directory without running the other configuration's build again afterwards.
+
+### Uploading to Google Play
+
+The release workflow builds the Play bundles with `-Pfieldtick.playBuild=true` (Play source set, no phone-to-watch install, Play permission set) and
+`-Pfieldtick.androidAuto=false` (set the repository variable `FIELDTICK_ANDROID_AUTO=true` to include the car app for the Android Auto review track). They are
+signed with the same key as the APKs. Locally: `./gradlew :app:bundleRelease :wear:bundleRelease -Pfieldtick.playBuild=true`
+(`app/build/outputs/bundle/release/app-release.aab`, `wear/build/outputs/bundle/release/wear-release.aab`; the watch faces:
+`:wear-watchface:bundleAnalogRelease`, `bundleDigitalRelease`).
+
+| File | Goes to | versionCode (0.1.0) |
+|---|---|---|
+| `fieldtick-phone-play-<tag>.aab` | the FieldTick listing (`app.fieldtick`), phone form factor | 10000 |
+| `fieldtick-watch-play-<tag>.aab` | **the same listing**, Wear OS form factor (Play Console > Release > Advanced settings > Form factors) | 10001 |
+| `fieldtick-watchface-analog-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.analog`) | 10002 |
+| `fieldtick-watchface-digital-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.digital`) | 10002 |
+
+The versionCodes are unique within a listing (the last digit is the form factor, see [Versioning](#versioning-and-changelog)); the two watch faces are
+different apps, so they may share a code. Upload the phone and watch bundles to the same release of the same track.
+
+- **Signing and Play App Signing.** Google Play must use **our own key** as the app signing key, so that the Play builds and the GitHub APKs share
+  one signature (and the Wear Data Layer keeps pairing phone and watch). First-time setup, per app: Play Console > Test and release > App integrity (Setup >
+  App signing) > choose **"Use a different key"** > **"Export and upload a key from a Java keystore"**. This runs Google's PEPK tool with the same keystore
+  file (`fieldtick-release.jks`) and the alias `fieldtick`, and uploads an encrypted copy of the key. After that no separate upload key is
+  needed (you may add one later). **A lost key can't be recovered from Google** (Play stores it, but only to sign; it will not give it back), so the
+  two-copies backup of the keystore and its password is essential. The keystore is PKCS12 (the `keytool` default), so the key password is the same as the keystore password:
+  `FIELDTICK_KEY_PASSWORD` gets the same value as `FIELDTICK_KEYSTORE_PASSWORD`. Do the same for each watch face app.
+- **Mapping files.** R8 is off for the phone and watch apps, so no `mapping.txt` exists for them today. (R8 is on for the code-free watch faces only, to strip the generated `R` classes: bundletool refuses a minSdk 33+ watch face bundle with dex files; their mapping is empty and not needed.) Upload it with the bundle (Play Console > the release > the bundle's
+  App bundle explorer > Downloads > Upload deobfuscation file) when minification is enabled; the workflow then attaches it as `…-mapping.txt`. The phone bundle contains prebuilt native libraries from dependencies; Play may note that no native debug symbols were uploaded, which can be ignored.
+- **Testing first.** Upload to **internal testing** first (available within minutes, no review), install through the opt-in link on a phone and a paired
+  watch, then promote to closed testing and later production. Never upload `…-unsigned.aab`: it is a build without signing secrets, for checking only.
+- **Android Auto closed track.** The default Play bundle has no car app. For the Android Auto review, rerun the release workflow with `FIELDTICK_ANDROID_AUTO=true`
+  (or build locally with `-Pfieldtick.androidAuto=true`), upload that bundle to a **closed** track, and read the review email before promoting (blocking on open
+  testing and production, see [Android Auto](#android-auto-car-app)). Do not publish the car-app bundle to production before it passes.
+- **Declarations.** Check the Data safety form, the full-screen intent declaration and the foreground-service declarations below before the first production release.
+
+Play release checklist:
+
+- [ ] The release workflow finished and the release has the four `…-play-<tag>.aab` files (not `-unsigned`) in `SHA256SUMS.txt`.
+- [ ] The phone and watch bundles go to the same listing and release; each watch face to its own app.
+- [ ] Play App Signing uses our own key (first release only), and the keystore has two backups.
+- [ ] Internal testing: install on a phone and a paired watch, check pairing and the Play permission set (no install-on-watch).
+- [ ] Listing texts and images for this release (`play-listing-assets.zip`), Data safety, full-screen intent and foreground-service declarations are current.
+- [ ] Android Auto only on a closed track, see above.
 
 ### Runtime permissions and battery optimisation (Play policy)
 
@@ -472,14 +517,13 @@ pinned URL with a SHA-256 check into `build/store-fonts`, so local and CI output
 The font is a build input only and is not part of any artifact. If the download is blocked, place the file
 `RobotoFlex-3.200.ttf` (SHA-256 `94a7ea95...ffe63`) in `build/store-fonts/` yourself.
 
-CI does this in `.github/workflows/store-assets.yml`: on the `store-assets` label on a pull request, on a published release (the
-zip is attached to the release as `play-listing-assets.zip`) and by hand (workflow_dispatch). Download the `play-listing-assets`
+CI does this in `.github/workflows/store-assets.yml`: weekly (Monday 03:23 UTC, only when the inputs changed since the images on the `store-assets` branch were made), at release time (the
+zip is attached to the release as `play-listing-assets.zip`), on the `store-assets` label on a pull request and by hand (workflow_dispatch). It does not run on every push to `main`. Download the `play-listing-assets`
 artifact; it is the `fastlane/metadata/android` tree.
 
 ### The `store-assets` branch and the README gallery
 
-A push to `main` that touches the app UI, captions, listing texts or driver metadata (paths in the workflow) re-runs the
-workflow, and its `publish` job force-pushes the images as **one orphan commit** to the branch `store-assets` with layout
+The weekly run (Monday 03:23 UTC) compares the inputs (app UI, captions, listing texts, driver metadata; paths in the workflow) with the commit recorded in the file `SOURCE_SHA` on the `store-assets` branch and regenerates only if they changed since; the release-time call and a manual dispatch always regenerate. When it regenerates on `main` or at release time, its `publish` job force-pushes the images as **one orphan commit** to the branch `store-assets` with layout
 `<locale>/featureGraphic.png`, `<locale>/phone/1..8.png`, `<locale>/wear/1..5.png`. The branch never grows and is never merged;
 do not commit to it and do not protect it. Branch protection or rulesets must not block the bot's force-push (see
 [GitHub setup](GITHUB_SETUP.md#the-store-assets-branch)). The README section "Google Play listing" is generated

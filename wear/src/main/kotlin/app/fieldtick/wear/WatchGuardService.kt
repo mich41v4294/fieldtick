@@ -47,6 +47,12 @@ class WatchGuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var ongoing: OngoingActivity? = null
     private var builder: NotificationCompat.Builder? = null
+
+    /**
+     * Guards [builder]: [publishStatus] runs on a Default-dispatcher thread every second while [onStartCommand] (main
+     * thread) rebuilds the same notification for startForeground(). NotificationCompat.Builder is not thread safe.
+     */
+    private val builderLock = Any()
     private val throttle = StatusThrottle(STATUS_MIN_INTERVAL_MS)
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var lastStartId = 0
@@ -99,8 +105,9 @@ class WatchGuardService : Service() {
     private fun enterForeground(): Boolean {
         val b = builder ?: return false
         return try {
+            val notification = synchronized(builderLock) { b.build() }
             ServiceCompat.startForeground(
-                this, WatchNotifications.ID_GUARD, b.build(),
+                this, WatchNotifications.ID_GUARD, notification,
                 if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
             )
             true
@@ -167,19 +174,22 @@ class WatchGuardService : Service() {
     private fun publishStatus(text: String, now: Long) {
         if (!throttle.offer(text, now)) return
         val b = builder ?: return
-        b.setContentText(text)
-        // Re-apply the Ongoing Activity to the updated builder so the notification keeps its
-        // ongoing-activity extras (posting a plain builder would strip them).
-        OngoingActivity.Builder(applicationContext, WatchNotifications.ID_GUARD, b)
-            .setStaticIcon(R.drawable.ic_stat_radiation)
-            .setTouchIntent(WatchNotifications.openAppIntent(this))
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setTitle(getString(R.string.app_name))
-            .setStatus(status(text))
-            .build()
-            .also { ongoing = it }
-            .apply(applicationContext)
-        runCatching { getSystemService(NotificationManager::class.java)?.notify(WatchNotifications.ID_GUARD, b.build()) }
+        val notification = synchronized(builderLock) {
+            b.setContentText(text)
+            // Re-apply the Ongoing Activity to the updated builder so the notification keeps its
+            // ongoing-activity extras (posting a plain builder would strip them).
+            OngoingActivity.Builder(applicationContext, WatchNotifications.ID_GUARD, b)
+                .setStaticIcon(R.drawable.ic_stat_radiation)
+                .setTouchIntent(WatchNotifications.openAppIntent(this))
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setTitle(getString(R.string.app_name))
+                .setStatus(status(text))
+                .build()
+                .also { ongoing = it }
+                .apply(applicationContext)
+            b.build()
+        }
+        runCatching { getSystemService(NotificationManager::class.java)?.notify(WatchNotifications.ID_GUARD, notification) }
             .onFailure { Log.w(TAG, "guard notification update failed", it) }
     }
 

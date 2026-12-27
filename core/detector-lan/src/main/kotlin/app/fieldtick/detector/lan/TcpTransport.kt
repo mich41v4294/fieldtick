@@ -140,7 +140,16 @@ class TcpTransport(
                     return
                 }
                 if (n > 0) {
-                    inbound(InboundPacket(Channel.Stream, buf.copyOf(n)))
+                    try {
+                        inbound(InboundPacket(Channel.Stream, buf.copyOf(n)))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        // A driver parser bug is a link error, not a socket read failure (and not a process crash).
+                        val reason = "inbound handler failed: ${e.message ?: e.javaClass.simpleName}"
+                        reportTerminal(TransportEvent.Disconnected(reason), reason)
+                        return
+                    }
                 }
             }
         } catch (e: CancellationException) {

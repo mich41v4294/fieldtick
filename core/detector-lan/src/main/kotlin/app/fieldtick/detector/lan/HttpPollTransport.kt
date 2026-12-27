@@ -154,8 +154,9 @@ class HttpPollTransport(
                     if (!isActive || closed.get()) break
                     try {
                         val body = fetchOnce()
-                        consecutiveFailures.set(0)
+                        // A throwing driver handler is a link error (counted, then terminal), not a crash of the process.
                         inbound(InboundPacket(Channel.Stream, body))
+                        consecutiveFailures.set(0)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: DetectorLinkLostException) {
@@ -268,6 +269,8 @@ class HttpPollTransport(
         pollJob?.cancel()
         pollJob = null
         setStreaming(false)
+        // Idle keep-alive sockets would otherwise stay open (up to 5 min) across reconnects; small devices have few sockets.
+        runCatching { httpClient.connectionPool.evictAll() }
         reportTerminal(TransportEvent.Disconnected("HTTP poll transport closed"), "HTTP poll transport closed")
     }
 

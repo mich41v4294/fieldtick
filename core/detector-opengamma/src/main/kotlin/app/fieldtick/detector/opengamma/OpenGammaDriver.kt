@@ -5,6 +5,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorDriver
@@ -249,9 +250,8 @@ class OpenGammaConnection(
         val infoLines = queryTextLines(OpenGammaProtocol.CMD_READ_INFO)
         info = OpenGammaProtocol.parseInfo(infoLines)
 
-        val settingsLines = runCatching { queryTextLines(OpenGammaProtocol.CMD_READ_SETTINGS, timeoutMs = 1_500L) }
-            .onFailure { if (it is DetectorLinkLostException) throw it }
-            .getOrDefault(emptyList())
+        val settingsLines = bestEffort { queryTextLines(OpenGammaProtocol.CMD_READ_SETTINGS, timeoutMs = 1_500L) }
+            ?: emptyList()
         settings = OpenGammaProtocol.parseSettings(settingsLines)
 
         // Ensure energy mode and infer channel count from one live spectrum line.
@@ -260,6 +260,8 @@ class OpenGammaConnection(
 
         val initialSpectrum = try {
             requestSpectrumLine()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: DetectorLinkLostException) {
             throw e
         } catch (e: DetectorTimeoutException) {

@@ -52,7 +52,6 @@
     <string name="ft_setup_connect_connected">Connected</string>
     <string name="ft_setup_connect_in_use">In use</string>
     <string name="ft_setup_connect_scanning">Searching for detectors…</string>
-    <string name="ft_setup_connect_found">Nearby detectors</string>
     <string name="ft_setup_connect_none">No detector found. Is it switched on, with Bluetooth enabled, and not connected to another phone?</string>
     <string name="ft_setup_connect_search">Search</string>
     <string name="ft_setup_connect_search_again">Search again</string>

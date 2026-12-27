@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -62,10 +63,12 @@ class SmokeTest {
             d.tapRequired(d.text(d.str("safety_accept")), "I understand")
             d.pause(1_000)
             A11y.check("onboarding-permissions")
-            d.tapRequired(d.text(d.str("setup_finish")), "Start using FieldTick (permissions step)")
+            d.tapRequired(d.text(d.str("jit_explainer_continue")), "Continue (permissions explainer step)")
             d.pause(1_000)
             A11y.check("onboarding-ready")
             d.tapRequired(d.text(d.str("ft_setup_ready_simulator")), "Try with simulator")
+            // Just-in-time explainer sheet ("Why FieldTick is asking") first, then the system dialog.
+            d.tap(d.text(d.str("jit_continue")), 5_000)
             d.allowPermissionDialogs()
         }
         // Survey with the simulator and mock location is running: the Live screen offers to stop it.
@@ -107,16 +110,21 @@ class SmokeTest {
 
     @Test
     fun t05_diagnosticsSimulateLinkLossShowsBannerThenRecovers() {
+        // The link-loss trigger is a debug-only developer tool: a release build does not contain it.
+        assumeTrue(
+            "debug-only developer tool (skipped on release builds)",
+            d.ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
         openSettingsPage("diag_title")
         A11y.check("settings-diagnostics")
         scrollTo(By.text(d.str("diag_developer")))
         if (d.find(By.text(d.str("diag_sim_link_loss")), 1_000) == null) {
             // The link-loss trigger is a developer-mode tool.
-            d.tapRequired(By.text(d.str("diag_developer")), "Developer mode switch")
+            tapRow(By.text(d.str("diag_developer")), "Developer mode switch")
             d.pause(500)
         }
         scrollTo(By.text(d.str("diag_sim_link_loss")))
-        d.tapRequired(By.text(d.str("diag_sim_link_loss")), "Simulate link loss")
+        tapRow(By.text(d.str("diag_sim_link_loss")), "Simulate link loss")
         d.device.pressBack()
         d.device.waitForIdle()
         ensureTab("ft_tab_live")
@@ -163,7 +171,7 @@ class SmokeTest {
         assertNotNull("recorded session in the list", card)
         card!!.click()
         d.device.waitForIdle()
-        assertNotNull("session detail", d.find(By.desc(d.str("st_export")), 10_000))
+        assertNotNull("session detail", d.find(By.desc(d.str("st_export")), 25_000))
         d.pause(1_000)
         A11y.check("records-detail")
         assertFalse("mock GPS walk must give a track length", d.has(By.text("0 m"), 1_000))
@@ -196,14 +204,14 @@ class SmokeTest {
     fun t09_aboutPrivacyPolicyAndLicenceTextsOpen() {
         openSettingsPage("about_title")
         scrollTo(By.text(d.str("about_privacy_title")))
-        d.tapRequired(By.text(d.str("about_privacy_title")), "Privacy policy")
+        tapRow(By.text(d.str("about_privacy_title")), "Privacy policy")
         d.pause(1_000)
         A11y.check("about-privacy")
         assertFalse("bundled privacy text", d.has(By.text(d.str("about_privacy_missing")), 500))
         d.device.pressBack()
         d.device.waitForIdle()
         scrollTo(By.text(d.str("about_texts_title")))
-        d.tapRequired(By.text(d.str("about_texts_title")), "Full licence texts")
+        tapRow(By.text(d.str("about_texts_title")), "Full licence texts")
         d.pause(1_000)
         A11y.check("about-licences")
         assertFalse("bundled licence texts", d.has(By.text(d.str("about_texts_missing")), 500))
@@ -247,7 +255,8 @@ class SmokeTest {
         d.device.findObject(By.pkg(d.ctx.packageName).clickable(true).desc(Pattern.compile("^\\d.*")))?.contentDescription
 
     private fun ensureTab(nameRes: String) {
-        d.tapRequired(By.pkg(d.ctx.packageName).text(d.str(nameRes)), "tab $nameRes")
+        // The bottom bar items carry stable test tags (exposed as resource ids): tab_live, tab_map, tab_records, tab_settings.
+        d.tapRequired(By.res("tab_" + nameRes.removePrefix("ft_tab_")), "tab $nameRes")
         d.device.waitForIdle()
     }
 
@@ -262,7 +271,7 @@ class SmokeTest {
         }
         assertTrue("settings root list", waitForRoot())
         scrollTo(By.text(title))
-        d.tapRequired(By.text(title), "settings row $title")
+        tapRow(By.text(title), "settings row $title")
         // The sub-page has a back arrow (the root list in the tab has none): wait for the transition to finish.
         assertNotNull("settings page '$title' opened", d.find(By.desc(d.str("action_back")), 8_000))
         d.device.waitForIdle()
@@ -273,19 +282,87 @@ class SmokeTest {
     private fun waitForRoot(): Boolean =
         d.device.wait(androidx.test.uiautomator.Until.gone(By.desc(d.str("action_back"))), 5_000) == true
 
-    /** Scrolls the page's list to the top, then down until [sel] is visible (swipes stay away from the status-bar edge). */
-    private fun scrollTo(sel: BySelector) {
-        val w = d.device.displayWidth
+    /**
+     * Taps a list row at the left end of its label: the Diagnostics page has floating buttons at the bottom right, and
+     * a tap in the middle of a long label can land on one of them. Waits for the list to settle first.
+     */
+    private fun tapRow(sel: BySelector, what: String) {
         val h = d.device.displayHeight
-        fun swipe(towardsTop: Boolean) {
-            val (from, to) = if (towardsTop) (h * 0.35).toInt() to (h * 0.75).toInt() else (h * 0.75).toInt() to (h * 0.35).toInt()
-            d.device.swipe(w / 2, from, w / 2, to, 30)
+        repeat(4) {
+            // A tap on a list that is still flinging only stops it: wait until the row stands still.
+            var last: android.graphics.Rect? = null
+            for (i in 0 until 20) {
+                val now = findInContent(sel)?.let { runCatching { it.visibleBounds }.getOrNull() }
+                if (now != null && now == last) break
+                last = now
+                d.pause(250)
+            }
+            val b = findInContent(sel)?.let { runCatching { it.visibleBounds }.getOrNull() }
+            Log.i("FieldTickSmoke", "tapRow $what: bounds=$b")
+            checkNotNull(b) { "step failed: $what" }
+            when {
+                // Clipped under the title (top) or crowded by the bottom bar: a small slow drag brings it to the middle.
+                b.centerY() < h * 0.18 -> dragExactly((h * 0.25).toInt())
+                b.centerY() > h * 0.82 -> dragExactly(-(h * 0.25).toInt())
+                else -> {
+                    d.device.click(b.left + 16, b.centerY())
+                    d.device.waitForIdle()
+                    return
+                }
+            }
+        }
+        error("step failed: $what (row never settled in view)")
+    }
+
+    /** First match above the bottom bar: a row title like "Map" is also the label of a bottom bar tab. */
+    private fun findInContent(sel: BySelector): UiObject2? {
+        val limit = d.device.displayHeight * 0.88
+        return d.device.findObjects(sel).firstOrNull { runCatching { it.visibleBounds.centerY() < limit }.getOrDefault(false) }
+    }
+
+    /**
+     * Drags the list by [dy] pixels (negative = content moves up, towards the end) and lets go without any velocity, so
+     * the list stops where the finger stops: a normal swipe flings the list far past the row, and a lazy list only
+     * composes what is on screen, so a row skipped by a fling is never seen. Injected as raw touch events: down, a
+     * few moves, a short hold, up.
+     */
+    private fun dragExactly(dy: Int) {
+        val ua = d.inst.uiAutomation
+        val x = d.device.displayWidth / 2f
+        val y0 = d.device.displayHeight * 0.5f
+        val t0 = SystemClock.uptimeMillis()
+        fun ev(action: Int, t: Long, y: Float): android.view.MotionEvent =
+            android.view.MotionEvent.obtain(t0, t, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        ua.injectInputEvent(ev(android.view.MotionEvent.ACTION_DOWN, t0, y0), true)
+        val moves = 12
+        for (i in 1..moves) {
+            SystemClock.sleep(25)
+            ua.injectInputEvent(ev(android.view.MotionEvent.ACTION_MOVE, SystemClock.uptimeMillis(), y0 + dy * i / moves), true)
+        }
+        // Hold still long enough for the velocity tracker to see a stationary finger.
+        repeat(4) {
+            SystemClock.sleep(60)
+            ua.injectInputEvent(ev(android.view.MotionEvent.ACTION_MOVE, SystemClock.uptimeMillis(), y0 + dy), true)
+        }
+        ua.injectInputEvent(ev(android.view.MotionEvent.ACTION_UP, SystemClock.uptimeMillis(), y0 + dy), true)
+        d.device.waitForIdle()
+        SystemClock.sleep(150)
+    }
+
+    /** Scrolls the page's list to its top, then towards the end in exact steps of 40 % of the screen until [sel] shows. */
+    private fun scrollTo(sel: BySelector) {
+        val h = d.device.displayHeight
+        // To the top: fast flings (overshooting the top is harmless), enough for the longest page (licences); then let it rest.
+        repeat(10) {
+            d.device.swipe(d.device.displayWidth / 2, (h * 0.3).toInt(), d.device.displayWidth / 2, (h * 0.8).toInt(), 12)
             d.device.waitForIdle()
         }
-        repeat(6) { swipe(towardsTop = true) }
-        repeat(14) {
-            if (d.device.findObject(sel) != null) return
-            swipe(towardsTop = false)
+        SystemClock.sleep(600)
+        var guard = 0
+        while (guard++ < 80) {
+            if (findInContent(sel) != null) return
+            Log.i("FieldTickSmoke", "scrollTo step $guard raw=" + d.device.findObjects(sel).map { runCatching { it.visibleBounds }.getOrNull() })
+            dragExactly(-(h * 0.40).toInt())
         }
     }
 

@@ -54,6 +54,7 @@ class RadiacodeService : LifecycleService() {
     private var notifJob: Job? = null
     private var inForeground = false
     private var locationTypeHeld = false
+    private var microphoneTypeHeld = false
     private val stopGate = StopGate()
     /** Publishes the survey picture for the home-screen widget and Quick Settings tiles (throttled; see WidgetPushPolicy). */
     private val widgetUpdater by lazy { WidgetUpdater(this) }
@@ -130,22 +131,24 @@ class RadiacodeService : LifecycleService() {
 
     /** Enters (or updates) the foreground state with the types this start is allowed to use. */
     private fun goForeground(userVisible: Boolean, isAudio: Boolean): Boolean {
-        val wantLocation = userVisible && hasFineLocation()
-        val wantMicrophone = isAudio && userVisible && hasRecordAudio()
-        // Never start an audio session without foreground user visibility + RECORD_AUDIO (Android 14+ restriction).
-        if (isAudio && !wantMicrophone) {
+        val plan = ForegroundTypePlan.decide(
+            userVisible = userVisible, isAudio = isAudio,
+            fineLocation = hasFineLocation(), recordAudio = hasRecordAudio(),
+            locationHeld = locationTypeHeld, microphoneHeld = microphoneTypeHeld,
+        )
+        if (plan == null) {
             app.graph.session.log("audio FGS requires foreground start and RECORD_AUDIO permission")
             return false
         }
-        // Never drop a location type we already hold just because a later start came from the background.
-        val location = wantLocation || locationTypeHeld
+        val location = plan.location
+        val wantMicrophone = plan.microphone
         val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
             if (wantMicrophone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         val n = buildNotification(app.graph.state.value)
         if (location) {
             try {
                 ServiceCompat.startForeground(this, NOTIF_ID, n, base or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-                onForeground(locationType = true)
+                onForeground(locationType = true, microphoneType = wantMicrophone)
                 return true
             } catch (e: Exception) {
                 app.graph.session.log("location FGS type refused (${e.javaClass.simpleName}); GPS only while visible")
@@ -153,7 +156,7 @@ class RadiacodeService : LifecycleService() {
         }
         return try {
             ServiceCompat.startForeground(this, NOTIF_ID, n, base)
-            onForeground(locationType = false)
+            onForeground(locationType = false, microphoneType = wantMicrophone)
             true
         } catch (e: Exception) {
             // e.g. ForegroundServiceStartNotAllowedException after a background restart, or a revoked
@@ -176,8 +179,9 @@ class RadiacodeService : LifecycleService() {
         }
     }
 
-    private fun onForeground(locationType: Boolean) {
+    private fun onForeground(locationType: Boolean, microphoneType: Boolean) {
         locationTypeHeld = locationType
+        microphoneTypeHeld = microphoneType
         app.graph.engine.setLocationBackgroundCapable(locationType)
         if (inForeground) return
         inForeground = true

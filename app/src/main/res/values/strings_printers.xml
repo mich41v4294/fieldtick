@@ -42,6 +42,4 @@
     <string name="pr_addr_bt">Bluetooth · %1$s</string>
     <string name="pr_supported_title">Supported models</string>
     <string name="pr_supported_body">QL-810W, QL-820NWB, QL-1110NWB, QL-1115NWB (labels on DK rolls), PT-E550W, PT-P750W, PT-P900W, PT-P950NW, PT-P910BT and PT-P710BT (TZe tapes). USB-only models and the Bluetooth-LE-only PT-P300BT are not supported.</string>
-    <string name="pr_back_cd">Back</string>
-    <string name="pr_status_cd">Printer status</string>
 </resources>

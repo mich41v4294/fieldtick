@@ -19,14 +19,11 @@
     <string name="widget_start_survey">Spustiť meranie</string>
     <string name="widget_stop_survey">Ukončiť meranie</string>
     <string name="widget_mark_find">Označiť nález</string>
-    <string name="widget_open_app">Otvoriť FieldTick</string>
     <string name="widget_find_marked">Nález označený</string>
     <string name="widget_find_failed">Nález sa nepodarilo označiť</string>
     <string name="widget_start_failed">Meranie spustite v aplikácii FieldTick</string>
     <string name="tile_survey_label">Meranie</string>
     <string name="tile_survey_idle">Klepnutím spustíte</string>
-    <string name="tile_survey_open_app">Najprv otvorte aplikáciu</string>
-    <string name="tile_survey_unavailable">Nedostupné</string>
     <string name="tile_find_label">Označiť nález</string>
     <string name="tile_find_need_survey">Najprv spustite meranie</string>
     <string name="tile_find_ready">Klepnutím označíte miesto</string>

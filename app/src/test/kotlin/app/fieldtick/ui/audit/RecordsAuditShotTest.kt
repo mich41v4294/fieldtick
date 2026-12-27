@@ -1,5 +1,6 @@
 package app.fieldtick.ui.audit
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -104,11 +105,11 @@ abstract class RecordsAuditBase(private val tag: String, private val dark: Boole
     }
 
     @Test fun doseLog() = shot("dose_log") {
-        DoseLogContent(doseState(false), DoseLogViewModel(DosePort(emptyList()), { zone }, { today }), {}, PaddingValues())
+        DoseLogContent(doseState(false), remember { DoseLogViewModel(DosePort(emptyList()), { zone }, { today }) }, {}, PaddingValues())
     }
 
     @Test fun doseLogEmpty() = shot("dose_log_empty") {
-        DoseLogContent(doseState(true), DoseLogViewModel(DosePort(emptyList()), { zone }, { today }), {}, PaddingValues())
+        DoseLogContent(doseState(true), remember { DoseLogViewModel(DosePort(emptyList()), { zone }, { today }) }, {}, PaddingValues())
     }
 
     private val sources = listOf(
@@ -118,25 +119,25 @@ abstract class RecordsAuditBase(private val tag: String, private val dark: Boole
     private val runs = listOf(run(1, 2, 48.0), run(2, 9, 47.1), run(3, 16, 49.5), run(4, 23, 41.0))
 
     @Test fun checkSourceList() = shot("check_list") {
-        val vm = CheckSourceViewModel(CsPort(sources, runs), MutableStateFlow(LiveFixtures.simulatorSurvey()), MutableStateFlow(UiPrefs()), { }, null)
+        val vm = remember { CheckSourceViewModel(CsPort(sources, runs), MutableStateFlow(LiveFixtures.simulatorSurvey()), MutableStateFlow(UiPrefs()), { }, null) }
         val state by vm.state.collectAsState()
         CheckSourceListScreen(state, vm, {}, {})
     }
 
     @Test fun checkSourceListEmpty() = shot("check_list_empty") {
-        val vm = CheckSourceViewModel(CsPort(emptyList(), emptyList()), MutableStateFlow(LiveFixtures.simulatorSurvey()), MutableStateFlow(UiPrefs()), { }, null)
+        val vm = remember { CheckSourceViewModel(CsPort(emptyList(), emptyList()), MutableStateFlow(LiveFixtures.simulatorSurvey()), MutableStateFlow(UiPrefs()), { }, null) }
         val state by vm.state.collectAsState()
         CheckSourceListScreen(state, vm, {}, {})
     }
 
     @Test fun checkSourceDetail() = shot("check_detail") {
-        val vm = CheckSourceViewModel(CsPort(sources, runs), MutableStateFlow(LiveFixtures.simulatorSurvey()), MutableStateFlow(UiPrefs()), { }, 1L)
+        val vm = remember { CheckSourceViewModel(CsPort(sources, runs), MutableStateFlow(LiveFixtures.simulatorSurvey()), MutableStateFlow(UiPrefs()), { }, 1L) }
         val state by vm.state.collectAsState()
         state.detail?.let { CheckSourceDetailScreen(it, state, vm, {}, {}) }
     }
 
     @Test fun checkRunNoDetector() = shot("check_run_no_detector") {
-        val vm = CheckRunViewModel(CsPort(sources, runs), MutableStateFlow(app.fieldtick.engine.SurveyState()), MutableStateFlow(UiPrefs()), 1L)
+        val vm = remember { CheckRunViewModel(CsPort(sources, runs), MutableStateFlow(app.fieldtick.engine.SurveyState()), MutableStateFlow(UiPrefs()), 1L) }
         CheckRunScreen(CheckRunUiState(loaded = true, source = sources[0]), vm, {}, {})
     }
 }

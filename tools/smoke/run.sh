@@ -23,10 +23,13 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb shell settings put system font_scale 1.0
+# The simulator raises hotspot alarms: a heads-up notification would cover the screen under test and eat swipes.
+adb shell settings put global heads_up_notifications_enabled 0
 
 adb shell am instrument -w -e annotation app.fieldtick.smoke.Smoke \
     app.fieldtick.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/instrument.txt"
 
+adb shell settings put global heads_up_notifications_enabled 1
 adb logcat -d -v time > "$OUT/logcat.txt" || true
 adb pull /data/local/tmp/smoke "$OUT/screenshots" >/dev/null 2>&1 || true
 adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true

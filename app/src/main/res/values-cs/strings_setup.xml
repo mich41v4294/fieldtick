@@ -45,7 +45,6 @@
     <string name="ft_setup_connect_connected">Připojeno</string>
     <string name="ft_setup_connect_in_use">Používá se</string>
     <string name="ft_setup_connect_scanning">Hledám detektory…</string>
-    <string name="ft_setup_connect_found">Detektory v okolí</string>
     <string name="ft_setup_connect_none">Žádný detektor nenalezen. Je zapnutý, má zapnutý Bluetooth a není připojený k jinému telefonu?</string>
     <string name="ft_setup_connect_search">Hledat</string>
     <string name="ft_setup_connect_search_again">Hledat znovu</string>

@@ -300,8 +300,16 @@ private fun MapLibreSurface(
             kotlinx.coroutines.delay(1500)
             val map = holder.map
             val ids = holder.baseLayerIds
-            tilesBlank = map != null && ids.isNotEmpty() && mapView.width > 0 &&
-                runCatching { map.queryRenderedFeatures(RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat()), *ids).isEmpty() }.getOrDefault(false)
+            val drawn = if (map != null && ids.isNotEmpty() && mapView.width > 0) {
+                runCatching { map.queryRenderedFeatures(RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat()), *ids).isNotEmpty() }.getOrNull()
+            } else null
+            tilesBlank = drawn == false
+            // Recovery is decided here too, not only by the style/render events (which may not fire again once the
+            // network is back and the map is idle): style loaded and base tiles drawn = the banner goes away.
+            if (drawn != null && baseMapRecovered(styleLoaded = runCatching { map?.style?.isFullyLoaded == true }.getOrDefault(false), tilesDrawn = drawn)) {
+                styleFailed = false
+                renderedFully = true
+            }
         }
     }
     LaunchedEffect(styleFailed, renderedFully, tilesBlank) {
@@ -559,3 +567,6 @@ internal fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: C
 /** The recorded sample closest to [at] (great-circle distance); null for an empty track. */
 internal fun nearestTrackPoint(track: List<MapTrackPoint>, at: LatLon): MapTrackPoint? =
     track.minByOrNull { GeoMath.distanceMeters(it.lat, it.lon, at.lat, at.lon) }
+
+/** The base map is healthy again: its style finished loading and at least one base-layer feature is drawn in the view. */
+internal fun baseMapRecovered(styleLoaded: Boolean, tilesDrawn: Boolean): Boolean = styleLoaded && tilesDrawn

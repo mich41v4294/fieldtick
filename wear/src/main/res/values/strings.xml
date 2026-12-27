@@ -114,8 +114,6 @@
     <string name="guard_idle">Off (no session)</string>
     <string name="guard_refused">Open FieldTick on the watch to arm the guard</string>
     <string name="guard_stopped">Stopped from the watch</string>
-    <string name="status_fsi_denied">Full-screen alarms blocked. Tap to allow.</string>
-    <string name="status_notifications_denied">Notifications off. Tap to allow.</string>
     <string name="status_alarms">Alarm history</string>
     <string name="status_alarms_empty">No alarms yet</string>
     <string name="status_clear_history">Clear history</string>

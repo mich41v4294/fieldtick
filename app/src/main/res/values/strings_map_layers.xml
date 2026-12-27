@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Map tab layer switches (own overlays + Žhavá místa community layer). -->
 <resources>
-    <string name="ft_map_layers">Map layers</string>
-    <string name="ft_map_layer_track">My track</string>
     <string name="ft_map_layer_heat">Survey heat</string>
     <string name="ft_map_layer_finds">My finds</string>
     <string name="ft_map_layer_on">On</string>
     <string name="ft_map_layer_off">Off</string>
     <string name="ft_map_layer_custom">Custom map layers</string>
     <string name="ft_map_import_gpx">Import GPX…</string>
-    <string name="ft_map_lidar_layer">Terrain &amp; LIDAR</string>
     <string name="ft_map_lidar_description">Airborne laser scanning and national terrain hillshade from ČÚZK DMR 5G (WMS), ÚGKK SR DMR 5.0 (ZBGIS WMS, Freemap XYZ only as a fallback), GUGiK Poland, GeoBasis-DE / BKG, basemap.at, Lechner Hungary and GURS Slovenia (WMS), plus swisstopo, IGN France, IGN-CNIG Spain, Digitaal Vlaanderen, SPW Wallonia and the Environment Agency (England). Cached tiles are used offline where permitted.</string>
     <string name="ft_map_lidar_loading">Loading LIDAR tiles…</string>
     <string name="ft_map_lidar_ready">LIDAR layer ready</string>
@@ -37,11 +34,8 @@
     <string name="ft_map_lidar_attribution_nl">LIDAR terrain © AHN (CC0) / Esri Nederland</string>
     <string name="ft_map_lidar_attribution_it_bz">LIDAR terrain © Autonome Provinz Bozen – Südtirol</string>
     <string name="ft_map_satellite_layer">Satellite imagery</string>
-    <string name="ft_map_satellite_description">National orthophotos for Czechia and Slovakia plus global Sentinel-2 imagery. Online tiles; downloaded areas and cached tiles are used offline.</string>
     <string name="ft_map_terrain_layer">Terrain relief</string>
-    <string name="ft_map_terrain_description">Global elevation hillshade from AWS Terrain Tiles. Online tiles; downloaded areas and cached tiles are used offline.</string>
     <string name="ft_map_tourist_layer">Tourist map</string>
-    <string name="ft_map_tourist_description">OpenTopoMap trails, contours and points of interest. Online and ambient cache only; not included in offline-region downloads.</string>
     <string name="ft_map_layer_loading">Loading %1$s tiles…</string>
     <string name="ft_map_layer_ready">%1$s layer ready</string>
     <string name="ft_map_layer_error">%1$s tiles could not be loaded. Check your connection and try again.</string>
@@ -87,7 +81,6 @@
     <string name="ft_map_history_updating">Updating from your surveys…</string>
     <string name="ft_map_history_empty">No survey readings in view for these filters.</string>
     <string name="ft_map_history_legend_desc">Colour scale, from low to high dose rate: %1$s</string>
-    <string name="ft_map_finds_legend_title">Find markers</string>
     <string name="ft_map_find_unmeasured">Not measured</string>
     <string name="ft_map_find_band_calm">Normal</string>
     <string name="ft_map_find_band_elevated">Elevated</string>

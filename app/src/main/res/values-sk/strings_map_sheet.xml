@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Map tab: Base map and Prospecting layers sheet, quick chips, legend (docs/design/MAP_LAYERS_UX.md). -->
 <resources>
-    <string name="ft_map_base_title">Podkladová mapa</string>
     <string name="ft_map_prospecting_title">Prospekčné vrstvy</string>
     <string name="ft_map_page_base">Podklad</string>
     <string name="ft_map_page_prospecting">Prospekcia</string>

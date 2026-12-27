@@ -27,10 +27,8 @@
     <string name="cd_surf_no_data">FieldTick: žiadne aktuálne meranie</string>
 
     <string name="tile_live">Naživo</string>
-    <string name="tile_lagging">Oneskorenie %1$s</string>
     <string name="tile_no_data_since">Bez dát od %1$s</string>
     <string name="tile_ended_at">Meranie ukončené %1$s</string>
-    <string name="tile_no_session">Nemeria sa</string>
     <string name="tile_start_hint">Spustite meranie vo FieldTicku na telefóne</string>
     <string name="tile_session">Dávka</string>
     <string name="tile_open_app">Otvoriť FieldTick</string>

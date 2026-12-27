@@ -25,7 +25,6 @@
     <string name="ft_alarm_detail_battery">zostáva %1$d\u00A0%%</string>
     <string name="ft_alarm_detail_temperature">%1$.0f\u00A0°C</string>
     <string name="ft_rock_rank">%1$d. z %2$d zmeraných kameňov</string>
-    <string name="ft_live_find_saved">Nález č. %1$d uložený</string>
     <string name="ft_live_find_undone">Nález vrátený späť</string>
     <string name="ft_live_survey_resumed">Meranie bolo obnovené. Android aplikáciu ukončil; trasa, dávka aj nálezy zostali zachované.</string>
     <string name="ft_live_find_not_saved">Nález neuložený: zatiaľ žiadne dáta z detektora</string>

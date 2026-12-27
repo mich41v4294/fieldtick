@@ -176,4 +176,10 @@ class AdbInstallerTest {
             .containsExactly("shell_v2", "cmd", "abb_exec")
         assertThat(client.parseFeatures("device::\u0000".toByteArray())).isEmpty()
     }
+
+    @Test fun aWriteOnAClosedClientFailsWithAnIoExceptionNotANullPointer() {
+        val client = AdbClient("127.0.0.1", 1, keyRing)
+        val e = runCatching { client.sendOkay(1, 2) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(java.io.IOException::class.java)
+    }
 }

@@ -148,9 +148,16 @@ class RadiacodeClient(
         identity = id
         loadConfiguration(fw)
         // Records buffered while we were away carry stale alarms/readings: read and discard them.
-        runCatching { decodeDataBuf(readVirtualString(VS.DATA_BUF, bulk = true)) }
-            .onSuccess { r -> log("discarded backlog: ${r.records.size} record(s), ${r.stopReason}") }
-            .onFailure { log("backlog drain failed: ${it.message}") }
+        try {
+            val r = decodeDataBuf(readVirtualString(VS.DATA_BUF, bulk = true))
+            log("discarded backlog: ${r.records.size} record(s), ${r.stopReason}")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: LinkLostException) {
+            throw e // a dead link must fail the handshake, not report Connected and drop right after
+        } catch (e: Exception) {
+            log("backlog drain failed: ${e.message}")
+        }
         return id
     }
 
@@ -158,6 +165,8 @@ class RadiacodeClient(
         val fromDevice = try {
             DeviceConfig.fromBytes(readVirtualString(VS.CONFIGURATION, bulk = true))
                 .takeIf { it.groups.isNotEmpty() }
+        } catch (e: LinkLostException) {
+            throw e
         } catch (e: ProtocolException) {
             log("configuration read failed: ${e.message}")
             null

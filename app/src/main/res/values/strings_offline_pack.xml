@@ -10,7 +10,6 @@
     <string name="offline_pack_err_network">No connection. Try again when you have signal.</string>
     <string name="offline_pack_err_limit">The map download reached a provider limit. Choose a smaller area or less detail.</string>
 
-    <string name="offline_pack_new">New pack</string>
     <string name="offline_pack_area">Area</string>
     <string name="offline_pack_area_view">Current map view</string>
     <string name="offline_pack_area_saved">Saved area</string>

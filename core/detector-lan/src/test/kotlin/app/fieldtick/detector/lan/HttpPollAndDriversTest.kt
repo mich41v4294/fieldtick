@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -228,6 +229,45 @@ class HttpPollAndDriversTest {
         assertThat(transport.requestCount.get()).isEqualTo(0)
         assertThat(server.requestCount).isEqualTo(0)
         transport.close()
+    }
+
+    @Test
+    fun closeEvictsIdleKeepAliveConnections() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+        val client = OkHttpClient.Builder().build()
+        val transport = HttpPollTransport(
+            url = server.url("/j").toString(),
+            link = LinkProfile.HttpPoll("t", "/j", periodMs = 1_000L),
+            client = client,
+        )
+        transport.fetchOnce()
+        assertThat(client.connectionPool.idleConnectionCount()).isEqualTo(1)
+        transport.close()
+        assertThat(client.connectionPool.connectionCount()).isEqualTo(0)
+    }
+
+    @Test
+    fun aThrowingInboundHandlerEndsTheTransportAsALinkErrorWithoutCrashing() = runBlocking {
+        repeat(5) { server.enqueue(MockResponse().setResponseCode(200).setBody("{}")) }
+        val transport = HttpPollTransport(
+            url = server.url("/j").toString(),
+            link = LinkProfile.HttpPoll("t", "/j", periodMs = 10L),
+            minPollPeriodMs = 10L,
+            maxConsecutiveFailures = 2,
+        )
+        val seen = AtomicReference<TransportEvent?>()
+        transport.setLinkListener { seen.set(it) }
+        transport.setInboundHandler { throw IllegalStateException("parser bug") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            transport.open(scope)
+            withTimeout(10_000) { while (seen.get() == null) kotlinx.coroutines.delay(20) }
+            assertThat(seen.get()).isInstanceOf(TransportEvent.Disconnected::class.java)
+            assertThat((seen.get() as TransportEvent.Disconnected).reason).contains("parser bug")
+        } finally {
+            transport.close()
+            scope.cancel()
+        }
     }
 
     @Test

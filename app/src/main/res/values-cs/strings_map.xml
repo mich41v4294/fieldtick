@@ -15,9 +15,7 @@
     <string name="ft_map_find_placed">Umístěno na mapě</string>
     <string name="ft_map_more">Další možnosti mapy</string>
     <string name="ft_map_data">Mapová data a licence</string>
-    <string name="ft_map_search_hint">Hledat místa a trasy…</string>
     <string name="ft_map_locate_no_permission">Poloha je pro FieldTick vypnutá, mapa proto neukáže, kde jste.</string>
-    <string name="ft_map_locate_allow">Povolit</string>
     <string name="ft_map_locate_waiting">Čekám na GPS. Vyjděte ven nebo chvíli počkejte.</string>
     <string name="ft_map_custom_indexing">Připravuji vrstvu „%1$s“ pro mapu (%2$d&#160;%%)</string>
     <string name="ft_map_custom_point_unnamed">Bezejmenný bod</string>

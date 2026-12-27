@@ -79,6 +79,9 @@ class GroupEngine(
          * less this, whatever it names (group-decisions, 16.5).
          */
         const val NON_ORGANIZER_HISTORY_SLACK_MS = 65L * 60 * 1000
+
+        /** Ranges of unreadable-here control seqs kept per member (a gapless prefix is one range; more only with holes). */
+        const val MAX_UNREADABLE_RANGES = 256
     }
 
     // ---- observable state ----
@@ -198,7 +201,7 @@ class GroupEngine(
             if (it is GroupEvent.KeyGranted) grants += it
             // history bundles are re-read like grants: one that waited for my window must not be lost with the process
             if (it is GroupEvent.HistoryGranted && it.subject == me) rt.pendingHistory += it
-            if (it is GroupEvent.Endorsed) rt.memberGen.merge(it.subject, env.gen) { a, b -> maxOf(a, b) }
+            if (it is GroupEvent.Endorsed && (env.kind == EnvelopeCodec.KIND_EVENT || env.gen <= (rt.keys[g.id.hex]?.lastKey() ?: -1))) rt.memberGen.merge(it.subject, env.gen) { a, b -> maxOf(a, b) }
             // keep presenting my own endorsement at link time: a peer that lost it cannot otherwise learn that I am a member
             if (it is GroupEvent.Endorsed && it.subject == me && it.writer != me) rt.myEndorsement = env.bytes
         }
@@ -267,6 +270,14 @@ class GroupEngine(
         store.loadKv(rt.id, "late")?.let { b -> try { val r = ByteReader(b); repeat(r.varintInt(1_000)) { rt.lateAdmits += MemberId.of(r.raw(16)) } } catch (_: WireException) {} }
         store.loadKv(rt.id, "dirty")?.let { b -> try { val r = ByteReader(b); repeat(r.varintInt(100_000)) { rt.dirtyOutings += OutingId.of(r.raw(16)).hex } } catch (_: WireException) {} }
         store.loadKv(rt.id, "kept")?.let { b -> try { val r = ByteReader(b); repeat(r.varintInt(1_000_000)) { rt.kept[r.str(64 * 4)] = r.svarint() } } catch (_: WireException) {} }
+        store.loadKv(rt.id, "unread")?.let { b -> try {
+            val r = ByteReader(b)
+            repeat(r.varintInt(Limits.MAX_ROSTER * 64)) {
+                val m = MemberId.of(r.raw(16)); var set = RangeSet.EMPTY
+                repeat(r.varintInt(MAX_UNREADABLE_RANGES)) { val f = r.varint(); val t = r.varint(); if (f in 1..t) set = set.add(f, t) }
+                rt.unreadableHere[m] = set
+            }
+        } catch (_: WireException) {} }
     }
 
     private suspend fun saveRekeyed(rt: GroupRuntime) {
@@ -277,6 +288,23 @@ class GroupEngine(
     private suspend fun savePresenceHw(rt: GroupRuntime) {
         val w = ByteWriter().varint(rt.presenceHw.size); for ((m, s) in rt.presenceHw) w.raw(m.bytes()).varint(s)
         store.saveKv(rt.id, "phw", w.toByteArray())
+    }
+
+    /** Records a control row of [m] rejected only because this phone cannot read it (bounded like [notePresent]; persisted in kv "unread"). */
+    private suspend fun noteUnreadable(rt: GroupRuntime, m: MemberId, seq: Long) {
+        val cur = rt.unreadableHere[m] ?: RangeSet.EMPTY
+        if (cur.contains(seq) || cur.ranges.size >= MAX_UNREADABLE_RANGES) return
+        // saved with the rejected row, so a crash right after cannot leave a row rejected but unrecorded (control rows are few)
+        rt.unreadableHere[m] = cur.add(seq); rt.unreadableDirty = true
+        saveUnreadable(rt)
+    }
+
+    private suspend fun saveUnreadable(rt: GroupRuntime) {
+        if (!rt.unreadableDirty) return
+        rt.unreadableDirty = false
+        val w = ByteWriter().varint(rt.unreadableHere.size)
+        for ((m, r) in rt.unreadableHere) { w.raw(m.bytes()).varint(r.ranges.size); for (x in r.ranges) w.varint(x.first).varint(x.last) }
+        store.saveKv(rt.id, "unread", w.toByteArray())
     }
 
     private suspend fun saveLate(rt: GroupRuntime) {
@@ -456,6 +484,9 @@ class GroupEngine(
                 // Signed by its writer and unreadable for good (no older key is ever handed out): recorded like a rejection, so no
                 // peer sends it again on every new link and the sync status does not stay "incomplete" forever.
                 store.putRejected(env); rt.vv.add(stream, h.seq)
+                // group-decisions: in the control log such a row is unreadable *here* only (it is live on the phones that hold its key
+                // and relayed from there), so it still belongs to the causal past this phone declares (authoritySeen)
+                if (isControl) noteUnreadable(rt, h.writer, h.seq)
                 return IngResult(Ing.UNREADABLE, env)
             }
             k
@@ -559,11 +590,11 @@ class GroupEngine(
         rt.lastHeard[env.writer] = now(); rt.lastHeardMono[env.writer] = mono()
         // Only an event that opened under its generation shows the writer holds that key: a `KeyGrant` (kind 1, not encrypted) can name
         // any generation, and a departed member's inflated entry would make the organizer rekey for ever (see departedHoldsControlKey).
-        if (env.scope == rt.id.hex && env.kind == EnvelopeCodec.KIND_EVENT) {
-            rt.memberGen.merge(env.writer, env.gen) { a, b -> maxOf(a, b) }
-            // admitted under this generation: the Welcome handed the subject that key
-            if (ev is GroupEvent.Endorsed) rt.memberGen.merge(ev.subject, env.gen) { a, b -> maxOf(a, b) }
-        }
+        if (env.scope == rt.id.hex && env.kind == EnvelopeCodec.KIND_EVENT) rt.memberGen.merge(env.writer, env.gen) { a, b -> maxOf(a, b) }
+        // admitted under this generation: the Welcome handed the subject that key. A v5 endorsement is plain (its generation is a claim
+        // then): never above the newest generation held here, so a claim cannot make every later rotation look tainted
+        if (env.scope == rt.id.hex && ev is GroupEvent.Endorsed && (env.kind == EnvelopeCodec.KIND_EVENT || env.gen <= (rt.currentGen(rt.id.hex) ?: -1)))
+            rt.memberGen.merge(ev.subject, env.gen) { a, b -> maxOf(a, b) }
         if (outing != null) rt.lastEventMs[outing] = mono()
         indexEvent(rt, ev, outing)
         when (ev) {
@@ -921,7 +952,11 @@ class GroupEngine(
 
     private suspend fun livePrefix(rt: GroupRuntime, m: MemberId): Long {
         val st = StreamId(rt.id.hex, m)
-        val skips = rt.skips[st] ?: RangeSet.EMPTY
+        // `SeqSkip`-declared holes, and rows rejected only because this phone cannot read them (group-decisions): a member admitted after a
+        // control rotation holds the older control events that way, and without them its past stopped before the first one, so nothing it
+        // wrote as an organizer (promoted later) was ever valid on any phone
+        var skips = rt.skips[st] ?: RangeSet.EMPTY
+        rt.unreadableHere[m]?.let { u -> for (x in u.ranges) skips = skips.add(x.first, x.last) }
         var next = 1L
         while (true) {
             while (skips.contains(next)) next++
@@ -1305,6 +1340,8 @@ class GroupEngine(
                 val eligible = rt.roster.isOrganizer(me) || rt.roster.endorsedBy[m.id] == me
                 if (!eligible) continue
                 val wrapped = if (gen == 0) rt.outingStartWraps[scope]?.contains(m.id) == true else keyUpdateHasWrapFor(rt, scope, gen, m.id)
+                // group-decisions (seeds 660, 681): the generation's own update left this member out knowing all I know of it
+                if (!wrapped && gen != 0 && updateExcluded(rt, scope, gen, m.id)) continue
                 // An ended outing: only within the member's history window (16.5; the admission time when none was chosen). It used to be
                 // "admitted before it ended" for everybody, so no grant could ever respect a narrower window chosen by the approver.
                 if (oScope != null && oScope.state != OutingState.ACTIVE && historyFromOf(rt, m.id) > (oScope.endMs ?: Long.MAX_VALUE)) continue
@@ -1364,6 +1401,27 @@ class GroupEngine(
 
 
     private fun keyUpdateHasWrapFor(rt: GroupRuntime, scope: String, gen: Int, m: MemberId): Boolean = rt.updateWraps["$scope:$gen"]?.contains(m) == true
+
+    /**
+     * Safety net against rotation storms (group-decisions, random seeds 660 and 681): the key update that created ([scope], [gen]) holds
+     * [m]'s latest leave in its causal past (`seen`) and every endorsement that could have brought [m] back, yet wraps nothing for [m].
+     * Its writer knew everything this phone knows of [m] and left it out, so a grant from here would only hand a member that organizer
+     * counts as gone the key it rotated to keep from it; that organizer would see the member holding it and rotate again, and again, for
+     * as long as the two phones fold [m] differently. Deterministic (a function of the update and the events), the same on every phone;
+     * it never hands the key to a member the rotation excluded, and a re-admission the writer had not seen still gets its grant.
+     */
+    private fun updateExcluded(rt: GroupRuntime, scope: String, gen: Int, m: MemberId): Boolean {
+        val ku = rt.keyUpdateEvents.firstOrNull { it.scope == scope && it.newGen == gen } ?: return false
+        val seen = ku.seen ?: return false
+        val leave = rt.controlEvents.filterIsInstance<GroupEvent.MemberLeft>().filter { it.writer == m }.maxByOrNull { it.seq } ?: return false
+        // `seen` only (its writer's own stored prefix included): an endorsement is prepared at the approval and stored only when the joiner
+        // acknowledges it, so a lower seq of the writer's own log than the update's is not proof the writer had folded it (seeds 1814, 1945)
+        fun inPast(w: MemberId, seq: Long) = (seen[w] ?: 0L) >= seq
+        if (!inPast(m, leave.seq)) return false
+        return rt.controlEvents.filterIsInstance<GroupEvent.Endorsed>()
+            .filter { it.subject == m && it.writer != m && (it.hlcMs > leave.hlcMs || (it.seen?.get(m) ?: 0L) >= leave.seq) }
+            .all { inPast(it.writer, it.seq) }
+    }
 
     // =====================================================================================================
     // After every top-level change: unpark, grant keys, rekey after departures, write projections, refresh flows

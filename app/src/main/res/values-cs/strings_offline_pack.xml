@@ -9,7 +9,6 @@
     <string name="offline_pack_err_network">Bez připojení. Zkuste to znovu, až budete mít signál.</string>
     <string name="offline_pack_err_limit">Stahování mapy narazilo na limit poskytovatele. Zvolte menší oblast nebo nižší detail.</string>
 
-    <string name="offline_pack_new">Nový balíček</string>
     <string name="offline_pack_area">Oblast</string>
     <string name="offline_pack_area_view">Aktuální výřez mapy</string>
     <string name="offline_pack_area_saved">Uložená oblast</string>

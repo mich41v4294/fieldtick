@@ -4,8 +4,6 @@
     <string name="ft_dev_screen_loading">Loading detector</string>
     <string name="ft_dev_powered_off">Detector turned off — turn it on and tap Connect</string>
     <string name="ft_dev_mtu_too_small">This phone\'s Bluetooth can\'t use the larger packets the %1$s needs (MTU %2$d)</string>
-    <string name="ft_dev_lan_permission_denied">Local network permission is required to connect over LAN/Wi-Fi</string>
-    <string name="ft_dev_permission_denied">Permission is required to connect to this detector</string>
     <string name="ft_dev_screen_on">Detector screen on</string>
     <string name="ft_dev_screen_off">Detector screen off</string>
     <string name="ft_dev_backlight_on">Detector backlight on</string>
@@ -25,9 +23,6 @@
     <string name="ft_dev_restore_managed_note">Set by FieldTick\'s alarm thresholds, not restored</string>
     <string name="ft_dev_register_written">Register written and read back</string>
     <string name="ft_dev_register_not_kept">Register written, but the detector didn\'t keep the value</string>
-    <string name="ft_dev_usb_unlock_required">Unlock phone to reconnect USB</string>
-    <string name="ft_dev_usb_detached">USB detector disconnected — reconnect the cable</string>
-    <string name="ft_dev_usb_permission_denied">USB permission was denied</string>
     <string name="ft_dev_vendor_simulated">FieldTick (simulated RadiaCode)</string>
     <string name="ft_dev_usb_battery_drain_note">USB detectors draw power from the phone and may charge their internal battery from it, causing faster phone battery drain.</string>
 </resources>

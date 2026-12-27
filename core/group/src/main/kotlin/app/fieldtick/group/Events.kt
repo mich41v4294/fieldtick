@@ -55,7 +55,10 @@ object EventType {
      * no phone ever waits for a key to judge who may act (an authority event's past must be readable to be complete). They hold only
      * roster facts every member sees anyway (who, which role, cutoffs).
      */
-    fun isPlain(type: Int, version: Int): Boolean = isKeyMaterial(type) || (version >= 4 && (type == ROLE || type == REVOKE || type == MEMBERSHIP || type == SEQ_SKIP))
+    fun isPlain(type: Int, version: Int): Boolean = isKeyMaterial(type) || (version >= 4 && (type == ROLE || type == REVOKE || type == MEMBERSHIP || type == SEQ_SKIP)) ||
+        // group-decisions (v5): endorsements too, so a member admitted after a rotation reads a re-admission written under an older key
+        // (its roster would otherwise keep the member gone while every other phone has it back)
+        (version >= 5 && type == ENDORSE)
 
     /** Types only an organizer may write (judged against the event's own past, 16.2); a writer that never was one is parked. */
     fun organizerOnly(type: Int): Boolean = type == REVOKE || type == KEY_UPDATE || type == ROLE

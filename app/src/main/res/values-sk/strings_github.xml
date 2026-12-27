@@ -10,5 +10,4 @@
     <string name="ft_gh_close">Zavrieť</string>
     <string name="ft_gh_failed">Hlásenie chyby sa nepodarilo uložiť. Stále ho môžete zdieľať inou aplikáciou.</string>
     <string name="ft_gh_no_browser">Na otvorenie GitHubu sa nenašiel žiadny webový prehliadač.</string>
-    <string name="ft_gh_layer_help">Vrstva mapy sa nenačítava? Nahláste to na GitHube</string>
 </resources>

@@ -121,6 +121,14 @@ class LiveFormatTest {
         assertThat(LiveFormat.distance(9_960.0, L)).isEqualTo("10\u00A0km")
     }
 
+    @Test fun middleEllipsisKeepsHeadAndSerialTail() {
+        val name = "RC-110-000001"
+        assertThat(LiveFormat.middleEllipsis(name) { it.length <= 20 }).isEqualTo(name)
+        assertThat(LiveFormat.middleEllipsis(name) { it.length <= 11 }).isEqualTo("RC-110-…001")
+        assertThat(LiveFormat.middleEllipsis(name) { it.length <= 8 }).isEqualTo("RC-1…001")
+        assertThat(LiveFormat.middleEllipsis(name) { false }).isEqualTo("R…1")
+    }
+
     @Test fun shortDeviceNameKeepsModelAndSerialTail() {
         assertThat(LiveFormat.shortDeviceName("RC-110", "001234")).isEqualTo("RC-110\u00A0…234")
         assertThat(LiveFormat.shortDeviceName("RC-110", "RC-110-009876")).isEqualTo("RC-110\u00A0…876")

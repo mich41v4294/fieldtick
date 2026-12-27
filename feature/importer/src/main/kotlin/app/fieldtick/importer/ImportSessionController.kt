@@ -8,8 +8,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Pure coordinator for staging, sniffing, previewing, updating options, and importing one or more
@@ -24,9 +27,39 @@ class ImportSessionController(
     private val _state = MutableStateFlow(ImportHubUiState())
     val state: StateFlow<ImportHubUiState> = _state.asStateFlow()
 
+    /**
+     * Inspection and import runs are serialised: a second share arriving while a big first file is still being copied
+     * (or imported) waits for it instead of overwriting its queue and deleting staged files under a running handler.
+     */
+    private val runLock = Mutex()
+
+    /** Bumped by [clearAndCleanup]: a running loop that sees a newer epoch stops and does not write state. */
+    @Volatile private var epoch = 0
+
+    /** Staged files whose cleanup was requested while a run was active (deleted when the run ends). */
+    private val deferredCleanup = ConcurrentLinkedQueue<StagedImportFile>()
+
+    private fun cleanupStaged(items: List<ImportQueueItem>) {
+        for (item in items) item.staged?.let { runCatching { ingestion.cleanup(it) } }
+    }
+
+    private suspend fun <T> serialised(block: suspend () -> T): T = runLock.withLock {
+        try {
+            block()
+        } finally {
+            while (true) deferredCleanup.poll()?.let { runCatching { ingestion.cleanup(it) } } ?: break
+        }
+    }
+
     /** Ingests and inspects incoming URIs from an Android Intent. Never fails the whole batch on one bad item. */
     suspend fun inspectUris(resolver: ContentResolver, incoming: List<IncomingImportUri>) {
         if (incoming.isEmpty()) return
+        serialised { inspectUrisLocked(resolver, incoming) }
+    }
+
+    private suspend fun inspectUrisLocked(resolver: ContentResolver, incoming: List<IncomingImportUri>) {
+        val myEpoch = epoch
+        cleanupStaged(_state.value.items) // the previous queue is replaced: drop its staged copies
         // Another app decides how many URIs it sends: take a bounded batch and tell the user about the rest.
         val uris = incoming.take(ImportSizeCaps.MAX_FILES_PER_SHARE)
         val skipped = incoming.size - uris.size
@@ -47,6 +80,10 @@ class ImportSessionController(
                     ingestion.copyFromUri(resolver, inc.uri, inc.declaredMime)
                 }
             }
+            if (epoch != myEpoch) { // cleared while this file was being copied: it is in nobody's queue
+                cleanupStaged(listOf(item))
+                return
+            }
             updated += item
             _state.update { st ->
                 st.copy(
@@ -61,6 +98,11 @@ class ImportSessionController(
     /** Ingests and inspects already-staged files (useful for tests or in-app pickers). */
     suspend fun inspectFiles(stagedList: List<StagedImportFile>) {
         if (stagedList.isEmpty()) return
+        serialised { inspectFilesLocked(stagedList) }
+    }
+
+    private suspend fun inspectFilesLocked(stagedList: List<StagedImportFile>) {
+        val myEpoch = epoch
         val placeholders = stagedList.map {
             ImportQueueItem(id = it.id, displayName = it.displayName, staged = it, status = ImportItemStatus.Inspecting)
         }
@@ -70,6 +112,10 @@ class ImportSessionController(
         for ((idx, staged) in stagedList.withIndex()) {
             val item = withContext(io) {
                 inspectOne(staged.id) { staged }
+            }
+            if (epoch != myEpoch) {
+                cleanupStaged(listOf(item))
+                return
             }
             updated += item
             _state.update { st ->
@@ -173,7 +219,10 @@ class ImportSessionController(
     }
 
     /** Imports every ready, allowed item sequentially with progress and per-item error isolation. */
-    suspend fun importAllReady() {
+    suspend fun importAllReady() = serialised { importAllReadyLocked() }
+
+    private suspend fun importAllReadyLocked() {
+        val myEpoch = epoch
         val snapshot = _state.value.items
         val targets = snapshot.filter { it.canImport }
         if (targets.isEmpty()) return
@@ -182,6 +231,7 @@ class ImportSessionController(
         val handlersById = registry.all().associateBy { it.id }
 
         for ((idx, item) in targets.withIndex()) {
+            if (epoch != myEpoch) return // cleared: stop before touching a file that is about to be deleted
             _state.update { st ->
                 st.items.map {
                     if (it.id != item.id) it else it.copy(
@@ -220,6 +270,7 @@ class ImportSessionController(
                     }
                 }
             }
+            if (epoch != myEpoch) return
             _state.update { st ->
                 st.copy(
                     items = st.items.map { if (it.id == item.id) it.copy(status = resultStatus) else it },
@@ -227,14 +278,18 @@ class ImportSessionController(
                 )
             }
         }
-        _state.update { it.copy(isImporting = false, finished = true, progressFraction = 1f) }
+        if (epoch == myEpoch) _state.update { it.copy(isImporting = false, finished = true, progressFraction = 1f) }
     }
 
     /** Cleans up all staged cache files and resets the queue. */
     fun clearAndCleanup() {
+        epoch++
         val current = _state.value.items
-        for (item in current) {
-            item.staged?.let { runCatching { ingestion.cleanup(it) } }
+        if (runLock.isLocked) {
+            // A handler may be reading these files right now: delete them when the run has stopped.
+            current.forEach { item -> item.staged?.let { deferredCleanup.add(it) } }
+        } else {
+            cleanupStaged(current)
         }
         _state.value = ImportHubUiState()
     }

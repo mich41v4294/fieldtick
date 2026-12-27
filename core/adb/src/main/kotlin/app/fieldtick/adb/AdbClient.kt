@@ -47,8 +47,8 @@ class AdbClient(
 
     private val socketLock = ReentrantLock()
     private val socketChanged = socketLock.newCondition()
-    private var plainSocket: Socket? = null
-    private var tlsSocket: SSLSocket? = null
+    @Volatile private var plainSocket: Socket? = null
+    @Volatile private var tlsSocket: SSLSocket? = null
 
     @Volatile private var useTls = false
     @Volatile private var connected = false
@@ -73,9 +73,13 @@ class AdbClient(
     private val creditGranted = creditLock.newCondition()
     private var writeCredits = 0
 
-    private fun outputStream() = if (useTls) tlsSocket!!.outputStream else plainSocket!!.outputStream
+    // close() nulls the sockets from another thread: read each field once and report a closed link as an IOException
+    // (the reader loop and callers handle those) instead of a NullPointerException.
+    private fun outputStream(): java.io.OutputStream =
+        (if (useTls) tlsSocket else plainSocket)?.outputStream ?: throw IOException("socket closed")
 
-    private fun inputStream() = if (useTls) tlsSocket!!.inputStream else plainSocket!!.inputStream
+    private fun inputStream(): java.io.InputStream =
+        (if (useTls) tlsSocket else plainSocket)?.inputStream ?: throw IOException("socket closed")
 
     /**
      * Connects, runs the handshake and waits for the peer's CNXN. Blocking.
@@ -187,6 +191,9 @@ class AdbClient(
         } catch (e: IOException) {
             // Socket closed or corrupt message — remember why, if it happened before TLS came up.
             if (!connected) handshakeFailure = e
+        } catch (e: RuntimeException) {
+            // A malformed message or a racing close must end the link, not crash the process from this thread.
+            if (!connected) handshakeFailure = IOException("ADB reader failed: ${e.message ?: e.javaClass.simpleName}", e)
         } finally {
             readerAlive = false
             streams.values.forEach { it.onPeerClosed() }

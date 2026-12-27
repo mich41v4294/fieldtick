@@ -94,7 +94,7 @@ internal class Demo {
         tapRes("safety_accept")
         pause(1_500)
         // Permissions step: its "continue" button has the same label as the final step's primary button.
-        tap(text(str("setup_finish")))
+        tap(text(str("jit_explainer_continue")))
         pause(1_000)
         check(has(text(finalButton), 8_000)) { "onboarding last step not reached" }
     }

@@ -98,6 +98,20 @@ class GattTransport(
     override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
     override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
+    /**
+     * Hands a notification to the driver. This runs on a Binder thread, where an exception would crash the process:
+     * a throwing handler (a parser bug) becomes a link error instead, which ends the session cleanly.
+     */
+    internal fun deliverInbound(packet: InboundPacket) {
+        try {
+            inbound(packet)
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) return
+            log("GATT inbound handler failed: ${e.javaClass.simpleName}: ${e.message}")
+            reportDisconnected("inbound handler failed: ${e.message ?: e.javaClass.simpleName}", null)
+        }
+    }
+
     private fun reportDisconnected(reason: String, status: Int?) {
         if (linkReported.compareAndSet(false, true)) runCatching { linkListener(TransportEvent.Disconnected(reason, status)) }
     }
@@ -156,14 +170,14 @@ class GattTransport(
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            if (c.uuid in inboundUuids) inbound(InboundPacket(Channel.Gatt(c.uuid), value.copyOf()))
+            if (c.uuid in inboundUuids) deliverInbound(InboundPacket(Channel.Gatt(c.uuid), value.copyOf()))
         }
 
         @Deprecated("Pre-API 33 callback")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && c.uuid in inboundUuids) {
                 @Suppress("DEPRECATION")
-                inbound(InboundPacket(Channel.Gatt(c.uuid), c.value?.copyOf() ?: return))
+                deliverInbound(InboundPacket(Channel.Gatt(c.uuid), c.value?.copyOf() ?: return))
             }
         }
     }

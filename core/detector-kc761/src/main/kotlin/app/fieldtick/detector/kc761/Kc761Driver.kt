@@ -6,6 +6,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorDriver
@@ -248,10 +249,10 @@ class Kc761Connection(
         val i = Kc761Protocol.parseDeviceInfo(readOne(Kc761Protocol.CMD_GET_DEVICE_INFO, Kc761Protocol.FLAG_DEVICE_INFO))
             ?: throw DetectorProtocolException("KC761: malformed device info")
         info = i
-        calibration = runCatching { readOne(Kc761Protocol.CMD_GET_CAL_DATA, Kc761Protocol.FLAG_CAL) }.getOrNull()?.let(Kc761Protocol::parseCalibration)
+        calibration = bestEffort { readOne(Kc761Protocol.CMD_GET_CAL_DATA, Kc761Protocol.FLAG_CAL) }?.let(Kc761Protocol::parseCalibration)
         // The protocol has no channel-count field: learn it from one spectrum read (non-fatal).
         if (calibration != null) {
-            spectrumChannels = try { readSpectrumCounts().size } catch (e: DetectorLinkLostException) { throw e } catch (e: Exception) { null }
+            spectrumChannels = bestEffort { readSpectrumCounts().size }
                 ?: DEFAULT_CHANNELS
         }
         val identity = DetectorIdentity(
@@ -341,9 +342,9 @@ class Kc761Connection(
         val (poly, err) = Kc761Protocol.gammaPolynomial(cal, counts.size)
         calibrationFitErrorKeV = err
         // Spectrum runtime of the gamma channel since its last clear, from a fresh device-info read.
-        val runtime = runCatching {
+        val runtime = bestEffort {
             Kc761Protocol.parseDeviceInfo(readOne(Kc761Protocol.CMD_GET_DEVICE_INFO, Kc761Protocol.FLAG_DEVICE_INFO))
-        }.getOrNull()?.also { info = it }?.cumulative?.first()?.spectrumRuntimeS ?: 0L
+        }?.also { info = it }?.cumulative?.first()?.spectrumRuntimeS ?: 0L
         return DetectorSpectrum(counts, runtime, poly, accumulated = false)
     }
 

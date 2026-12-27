@@ -339,8 +339,10 @@ private fun ControlsPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boole
                     Text(stringResource(R.string.car_grant_location), style = MaterialTheme.typography.titleMedium)
                 }
             }
+            // A running walk: the same button says plainly what it will do; it still asks first (confirmReplace dialog).
+            val replacesWalk = s.startBlock == CarStartBlock.WALK_RECORDING_RUNNING && canStart
             BigButton(
-                stringResource(R.string.car_start), Icons.Rounded.PlayArrow, actions.onStart, ButtonDefaults.buttonColors(), canStart,
+                stringResource(if (replacesWalk) R.string.car_start_replace_walk else R.string.car_start), Icons.Rounded.PlayArrow, actions.onStart, ButtonDefaults.buttonColors(), canStart,
                 Modifier.heightIn(min = if (wide) 80.dp else 112.dp).testTag(CarTags.START),
             )
             if (s.locked) {

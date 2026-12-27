@@ -23,7 +23,6 @@
     <string name="ft_cov_draw_title">Nakreslite plochu</string>
     <string name="ft_cov_draw_hint_first">Klepnutím na mapu umiestnite prvý roh.</string>
     <string name="ft_cov_draw_hint_more">Rohy: %1$d. Klepnutím pridajte ďalšie, aspoň 3.</string>
-    <string name="ft_cov_draw_ready">Rohy: %1$d · %2$s</string>
     <string name="ft_cov_undo">Späť</string>
     <string name="ft_cov_save">Uložiť plochu</string>
     <string name="ft_cov_default_name">Plocha %1$d</string>
@@ -35,16 +34,13 @@
     <string name="ft_cov_pick_none">Tu nie je plocha žiadnej viditeľnej vrstvy. Zapnite vrstvu alebo klepnite dovnútra polygónu.</string>
     <string name="ft_cov_pick_found">%1$s · %2$s</string>
     <string name="ft_cov_panel_measuring">Meriam pokrytie…</string>
-    <string name="ft_cov_sweep_setup">Prejsť túto plochu</string>
     <string name="ft_cov_spacing">Rozostup línií</string>
     <string name="ft_cov_spacing_hint">Užší než pruh, ktorý detektor pokrýva (dvojnásobok dosahu), aby sa susedné pruhy prekrývali.</string>
     <string name="ft_cov_direction">Smer línií</string>
     <string name="ft_cov_dir_auto">Automaticky</string>
     <string name="ft_cov_dir_manual">Ručne</string>
-    <string name="ft_cov_dir_auto_hint">Pozdĺž dlhšej strany plochy, aby bolo menej obrátok.</string>
     <string name="ft_cov_dir_value">Línie idú pod uhlom %1$d° od severu</string>
     <string name="ft_cov_audio">Hlasové upozornenia</string>
-    <string name="ft_cov_audio_summary">Povie ďalšiu líniu a kedy z nej uhnete.</string>
     <string name="ft_cov_start">Spustiť prehľadávanie</string>
     <string name="ft_cov_close">Zavrieť</string>
     <string name="ft_cov_delete">Zmazať plochu</string>
@@ -98,11 +94,9 @@
     <string name="ft_cov_rename_title">Premenujte plochu</string>
     <string name="ft_cov_swept_never">Zatiaľ neprehľadané</string>
     <string name="ft_cov_swept_ago">Prehľadané %1$s</string>
-    <string name="ft_cov_kind_drawn">Nakreslená</string>
     <string name="ft_cov_kind_walked">Obídená hranica</string>
     <string name="ft_cov_kind_circle">Kruh</string>
     <string name="ft_cov_kind_imported">Importovaná</string>
-    <string name="ft_cov_more">Ďalšie</string>
     <string name="ft_cov_back">Späť</string>
     <string name="ft_cov_edit_title">Upravte plochu</string>
     <string name="ft_cov_edit_title_walked">Upravte obídenú hranicu</string>
@@ -141,7 +135,6 @@
     <string name="ft_cov_circle_no_centre">Najprv zvoľte stred.</string>
     <string name="ft_cov_radius_desc">Polomer</string>
     <string name="ft_cov_plan_sweep">Naplánovať prehľadávanie</string>
-    <string name="ft_cov_last_swept">Naposledy prehľadané %1$s</string>
     <string name="ft_cov_plan_title">Plán prehľadávania: %1$s</string>
     <string name="ft_cov_mode">Štýl línií</string>
     <string name="ft_cov_mode_auto">Automaticky</string>

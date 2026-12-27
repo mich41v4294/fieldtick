@@ -50,7 +50,6 @@
     <string name="dreq_consent_check">Rozumiem a súhlasím</string>
     <string name="dreq_discover_intro">Zapnite detektor a majte ho nablízku. Najprv zatvorte jeho vlastnú aplikáciu: mnoho detektorov prijíma len jedno spojenie.</string>
     <string name="dreq_scanning">Hľadanie zariadení v okolí…</string>
-    <string name="dreq_nothing_found">Zatiaľ nič nenájdené.</string>
     <string name="dreq_rescan">Hľadať znova</string>
     <string name="dreq_hint_consent">Na pokračovanie zaškrtnite súhlas nižšie</string>
     <string name="dreq_hint_transport">Na pokračovanie vyberte, ako sa detektor pripája</string>

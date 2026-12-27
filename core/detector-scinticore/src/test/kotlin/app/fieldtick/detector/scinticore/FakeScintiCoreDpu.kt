@@ -5,6 +5,7 @@ import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlinx.coroutines.delay
 import kotlin.math.exp
 import kotlin.random.Random
 
@@ -84,6 +85,19 @@ class FakeScintiCoreDpu(
     /** Every listed command header is answered with `$ERR` (handshake-degradation tests). */
     val errCommands = mutableSetOf<String>()
 
+    /** The next `$RHB` reply is held back (a slow device) until [releaseHeld] delivers it late (one-shot). */
+    var holdNextRhb = false
+    private var heldRhb: ByteArray? = null
+
+    /** Every `$RHB` reply is delayed by this long. */
+    var rhbDelayMs = 0L
+
+    /** Delivers the held `$RHB` reply now, as a late answer to a request that already timed out. */
+    fun releaseHeld() {
+        heldRhb?.let { send(it) }
+        heldRhb = null
+    }
+
     /** Answer nothing at all (handshake-timeout tests). */
     var silent = false
 
@@ -125,7 +139,7 @@ class FakeScintiCoreDpu(
         }
     }
 
-    private fun handle(frame: ByteArray) {
+    private suspend fun handle(frame: ByteArray) {
         val cmd = String(frame, 1, 3, Charsets.US_ASCII)
         commands += cmd
         if (silent) return
@@ -161,7 +175,16 @@ class FakeScintiCoreDpu(
                 val ch = ((p[0].toInt() and 0xFF) or ((p[1].toInt() and 0xFF) shl 8)).coerceIn(0, 4095)
                 send(resp16(cmd, u32(histogram[ch])))
             }
-            ScintiCoreProtocol.CMD_RHB -> send(rhb(frame[4].toInt() and 0xFF))
+            ScintiCoreProtocol.CMD_RHB -> {
+                val block = frame[4].toInt() and 0xFF
+                if (holdNextRhb) {
+                    holdNextRhb = false
+                    heldRhb = rhb(block)
+                } else {
+                    if (rhbDelayMs > 0) delay(rhbDelayMs)
+                    send(rhb(block))
+                }
+            }
             ScintiCoreProtocol.CMD_SCH -> {
                 histogram.fill(0)
                 send(resp16(cmd))

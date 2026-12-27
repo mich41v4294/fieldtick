@@ -171,6 +171,12 @@ internal class GroupRuntime(var group: Group) {
     /** Own-stream reservation when the first peer report of each stream was checked this run (bounds [GroupEngine.bumpSeqFloor]). */
     val seqBumpBase = HashMap<StreamId, Long>()
     val pendingGrants = ArrayList<GroupEvent.KeyGranted>()
+    /**
+     * Per member, control seqs this phone recorded as unreadable for good *here* (written under a key generation older than any it holds;
+     * group-decisions). They count as held in the causal past it declares ([GroupEngine.authoritySeen]); persisted in kv "unread".
+     */
+    val unreadableHere = HashMap<MemberId, RangeSet>()
+    var unreadableDirty = false
     /** History bundles for me waiting until my own history window is settled (group-decisions, 16.5). */
     val pendingHistory = ArrayList<GroupEvent.HistoryGranted>()
     val grantedKeys = HashSet<String>()

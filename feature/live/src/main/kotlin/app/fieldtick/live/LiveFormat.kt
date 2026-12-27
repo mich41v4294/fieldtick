@@ -62,6 +62,20 @@ object LiveFormat {
         return if (tail.isEmpty()) m else "$m\u00A0…$tail"
     }
 
+    /**
+     * [text] if it [fits]; otherwise the longest "head…tail" (tail up to three characters, e.g. "RC-110-…001") that
+     * fits; if none does, the shortest one ("R…1") so the caller's own ellipsis can still trim it.
+     */
+    fun middleEllipsis(text: String, fits: (String) -> Boolean): String {
+        if (fits(text)) return text
+        for (kept in text.length - 1 downTo 2) {
+            val tail = minOf(3, kept / 2)
+            val candidate = text.take(kept - tail) + "…" + text.takeLast(tail)
+            if (fits(candidate)) return candidate
+        }
+        return text.take(1) + "…" + text.takeLast(1)
+    }
+
     /** Significance: "+4.2σ", "−0.8σ", "+38σ". */
     fun sigma(sigma: Double, locale: Locale = Locale.getDefault()): String {
         if (!sigma.isFinite()) return DASH

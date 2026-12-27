@@ -5,6 +5,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorDriver
@@ -209,7 +210,7 @@ class RadProConnection(
             ?: throw DetectorProtocolException("Rad Pro: unexpected deviceId '$okId'")
         deviceIdInfo = devId
 
-        val sensResp = runCatching { query(RadProProtocol.CMD_TUBE_SENSITIVITY) }.getOrNull()
+        val sensResp = bestEffort { query(RadProProtocol.CMD_TUBE_SENSITIVITY) }
         val parsedSens = (sensResp as? RadProProtocol.Response.Ok)
             ?.let { RadProProtocol.parseNonNegativeDouble(it.value) }
             ?.takeIf { it > 0.0 }
@@ -222,13 +223,13 @@ class RadProConnection(
             env.log("Rad Pro: tubeSensitivity unavailable, using default $sensitivityCpmPerMicroSvH cpm/µSv/h")
         }
 
-        tubeType = (runCatching { query(RadProProtocol.CMD_TUBE_TYPE) }.getOrNull() as? RadProProtocol.Response.Ok)
+        tubeType = (bestEffort { query(RadProProtocol.CMD_TUBE_TYPE) } as? RadProProtocol.Response.Ok)
             ?.value?.takeIf { it.isNotBlank() }
 
-        lastBatteryVoltage = (runCatching { query(RadProProtocol.CMD_BATTERY_VOLTAGE) }.getOrNull() as? RadProProtocol.Response.Ok)
+        lastBatteryVoltage = (bestEffort { query(RadProProtocol.CMD_BATTERY_VOLTAGE) } as? RadProProtocol.Response.Ok)
             ?.let { RadProProtocol.parseNonNegativeDouble(it.value) }
 
-        val initialPulses = (runCatching { query(RadProProtocol.CMD_TUBE_PULSE_COUNT) }.getOrNull() as? RadProProtocol.Response.Ok)
+        val initialPulses = (bestEffort { query(RadProProtocol.CMD_TUBE_PULSE_COUNT) } as? RadProProtocol.Response.Ok)
             ?.let { RadProProtocol.parseU32(it.value) }
         if (initialPulses != null) {
             lastPulseCount = initialPulses
@@ -299,7 +300,7 @@ class RadProConnection(
                         polls++
                         lastRateCpm = rateCpm
 
-                        val pulseResp = runCatching { query(RadProProtocol.CMD_TUBE_PULSE_COUNT) }.getOrNull()
+                        val pulseResp = bestEffort { query(RadProProtocol.CMD_TUBE_PULSE_COUNT) }
                         val currPulse = (pulseResp as? RadProProtocol.Response.Ok)?.let { RadProProtocol.parseU32(it.value) }
                         var intervalCounts: Long? = null
                         var intervalMs: Long? = null
@@ -319,7 +320,7 @@ class RadProConnection(
                         }
 
                         if (++batteryTick % BATTERY_POLL_EVERY == 0) {
-                            lastBatteryVoltage = (runCatching { query(RadProProtocol.CMD_BATTERY_VOLTAGE) }.getOrNull() as? RadProProtocol.Response.Ok)
+                            lastBatteryVoltage = (bestEffort { query(RadProProtocol.CMD_BATTERY_VOLTAGE) } as? RadProProtocol.Response.Ok)
                                 ?.let { RadProProtocol.parseNonNegativeDouble(it.value) }
                         }
 

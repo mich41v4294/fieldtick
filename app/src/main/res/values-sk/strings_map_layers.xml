@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Map tab layer switches (own overlays + Žhavá místa community layer). -->
 <resources>
-    <string name="ft_map_layers">Vrstvy mapy</string>
-    <string name="ft_map_layer_track">Moja trasa</string>
     <string name="ft_map_layer_heat">Tepelná mapa merania</string>
     <string name="ft_map_layer_finds">Moje nálezy</string>
     <string name="ft_map_layer_on">Zapnuté</string>
     <string name="ft_map_layer_off">Vypnuté</string>
     <string name="ft_map_layer_custom">Vlastné vrstvy mapy</string>
     <string name="ft_map_import_gpx">Importovať GPX…</string>
-    <string name="ft_map_lidar_layer">Terén a LIDAR</string>
     <string name="ft_map_lidar_description">Tieňovaný reliéf národných výškových modelov a leteckého laserového skenovania z Česka, Slovenska, Poľska, Nemecka, Rakúska, Maďarska, Slovinska, Švajčiarska, Francúzska, Španielska, Belgicka a Anglicka. ČÚZK DMR 5G (WMS), ÚGKK SR DMR 5.0 (ZBGIS WMS, Freemap XYZ len ako záloha), GUGiK, GeoBasis-DE / BKG, basemap.at, Lechner a GURS (WMS) a tiež swisstopo, IGN Francúzsko, IGN-CNIG Španielsko, Digitaal Vlaanderen, SPW Valónsko a Environment Agency (Anglicko). Dlaždice z vyrovnávacej pamäti sa použijú offline, ak to podmienky dovolujú.</string>
     <string name="ft_map_lidar_loading">Načítavajú sa dlaždice LIDAR…</string>
     <string name="ft_map_lidar_ready">Vrstva LIDAR je pripravená</string>
@@ -37,11 +34,8 @@
     <string name="ft_map_lidar_attribution_nl">LIDAR terén © AHN (CC0) / Esri Nederland</string>
     <string name="ft_map_lidar_attribution_it_bz">LIDAR terén © Autonome Provinz Bozen – Südtirol</string>
     <string name="ft_map_satellite_layer">Satelitné snímky</string>
-    <string name="ft_map_satellite_description">Národné ortofoto pre Česko a Slovensko a celosvetové snímky Sentinel-2. Online dlaždice; stiahnuté oblasti a dlaždice z vyrovnávacej pamäti sa použijú offline.</string>
     <string name="ft_map_terrain_layer">Tieňovaný reliéf</string>
-    <string name="ft_map_terrain_description">Celosvetový tieňovaný reliéf z výškových dát AWS Terrain Tiles. Online dlaždice; stiahnuté oblasti a dlaždice z vyrovnávacej pamäti sa použijú offline.</string>
     <string name="ft_map_tourist_layer">Turistická mapa</string>
-    <string name="ft_map_tourist_description">OpenTopoMap: turistické trasy, vrstevnice a body záujmu. Iba online a vo vyrovnávacej pamäti; nie je súčasťou stiahnutia offline oblastí.</string>
     <string name="ft_map_layer_loading">Načítavajú sa dlaždice: %1$s…</string>
     <string name="ft_map_layer_ready">Vrstva %1$s je pripravená</string>
     <string name="ft_map_layer_error">%1$s: dlaždice sa nepodarilo načítať. Skontrolujte pripojenie a skúste to znova.</string>
@@ -87,7 +81,6 @@
     <string name="ft_map_history_updating">Aktualizujem z vašich meraní…</string>
     <string name="ft_map_history_empty">V zobrazenej oblasti nie sú pre tieto filtre žiadne hodnoty z meraní.</string>
     <string name="ft_map_history_legend_desc">Farebná stupnica od nízkeho po vysoký dávkový príkon: %1$s</string>
-    <string name="ft_map_finds_legend_title">Značky nálezov</string>
     <string name="ft_map_find_unmeasured">Nemerané</string>
     <string name="ft_map_find_band_calm">Normálna</string>
     <string name="ft_map_find_band_elevated">Zvýšená</string>

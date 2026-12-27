@@ -10,5 +10,4 @@
     <string name="ft_gh_close">Zavřít</string>
     <string name="ft_gh_failed">Hlášení chyby se nepodařilo uložit. Stále ho můžete sdílet jinou aplikací.</string>
     <string name="ft_gh_no_browser">Pro otevření GitHubu nebyl nalezen žádný webový prohlížeč.</string>
-    <string name="ft_gh_layer_help">Vrstva mapy se nenačítá? Nahlaste to na GitHubu</string>
 </resources>

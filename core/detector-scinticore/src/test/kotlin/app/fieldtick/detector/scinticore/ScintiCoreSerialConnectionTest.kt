@@ -16,6 +16,7 @@ import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -185,6 +186,23 @@ class ScintiCoreSerialConnectionTest {
         assertThat(r.fake.commands.count { it == "RHB" }).isEqualTo(32)
         // the driver never touches the provisioning-only commands
         assertThat(r.fake.commands).containsNoneOf("SBR", "SED")
+    }
+
+    @Test
+    fun aLateSpectrumBlockIsNotTakenForTheNextReadsBlock() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        r.fake.holdNextRhb = true
+        val e = runCatching { r.connection.execute(DetectorCommand.ReadSpectrum(false)) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(DetectorTimeoutException::class.java)
+        // The device has moved on; the late block (old content) arrives while the next read is under way.
+        r.fake.histogram[1] = 12_345
+        val late = launch { delay(100); r.fake.releaseHeld() }
+        r.fake.rhbDelayMs = 200
+        val s = r.connection.execute(DetectorCommand.ReadSpectrum(false))
+        late.join()
+        assertThat(s.counts[1]).isEqualTo(12_345L)
+        assertThat(s.counts.toList()).isEqualTo(r.fake.histogram.toList())
     }
 
     @Test

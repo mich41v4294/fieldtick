@@ -223,4 +223,36 @@ class TcpTransportTest {
         assertThat(seen.get()).isInstanceOf(TransportEvent.PermissionLost::class.java)
         transport.close()
     }
+
+    @Test
+    fun aThrowingInboundHandlerIsReportedAsALinkError() = runBlocking {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val serverJob = ioScope.launch {
+            server.accept().use { c ->
+                c.getOutputStream().write(byteArrayOf(1, 2, 3))
+                c.getOutputStream().flush()
+                kotlinx.coroutines.delay(5_000)
+            }
+        }
+        val transport = TcpTransport(
+            host = "127.0.0.1",
+            port = server.localPort,
+            link = LinkProfile.Tcp("t", defaultPort = server.localPort),
+        )
+        val seen = AtomicReference<TransportEvent?>()
+        transport.setLinkListener { seen.set(it) }
+        transport.setInboundHandler { throw IllegalStateException("parser bug") }
+        try {
+            transport.open(ioScope)
+            withTimeout(10_000) { while (seen.get() == null) kotlinx.coroutines.delay(20) }
+            val ev = seen.get() as TransportEvent.Disconnected
+            assertThat(ev.reason).contains("inbound handler failed")
+        } finally {
+            transport.close()
+            serverJob.cancel()
+            server.close()
+            ioScope.cancel()
+        }
+    }
 }

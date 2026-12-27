@@ -3,8 +3,6 @@
     <string name="ft_dev_screen_loading">Načítání detektoru</string>
     <string name="ft_dev_powered_off">Detektor je vypnutý — zapněte ho a klepněte na Připojit</string>
     <string name="ft_dev_mtu_too_small">Bluetooth tohoto telefonu neumí větší pakety, které %1$s potřebuje (MTU %2$d)</string>
-    <string name="ft_dev_lan_permission_denied">Pro připojení přes LAN/Wi-Fi je potřeba oprávnění k místní síti</string>
-    <string name="ft_dev_permission_denied">Pro připojení k tomuto detektoru je potřeba oprávnění</string>
     <string name="ft_dev_screen_on">Displej detektoru zapnut</string>
     <string name="ft_dev_screen_off">Displej detektoru vypnut</string>
     <string name="ft_dev_backlight_on">Podsvícení detektoru zapnuto</string>
@@ -24,9 +22,6 @@
     <string name="ft_dev_restore_managed_note">Nastavuje FieldTick podle svých prahů, neobnovuje se</string>
     <string name="ft_dev_register_written">Registr zapsán a ověřen</string>
     <string name="ft_dev_register_not_kept">Registr zapsán, ale detektor hodnotu nepodržel</string>
-    <string name="ft_dev_usb_unlock_required">Odemkněte telefon pro opětovné připojení USB</string>
-    <string name="ft_dev_usb_detached">USB detektor je odpojený — znovu připojte kabel</string>
-    <string name="ft_dev_usb_permission_denied">Oprávnění k USB bylo zamítnuto</string>
     <string name="ft_dev_vendor_simulated">FieldTick (simulovaný RadiaCode)</string>
     <string name="ft_dev_usb_battery_drain_note">USB detektory odebírají energii z telefonu a mohou z něj nabíjet svou baterii, takže se telefon vybíjí rychleji.</string>
 </resources>

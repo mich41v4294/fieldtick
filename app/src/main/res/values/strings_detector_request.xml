@@ -50,7 +50,6 @@
     <string name="dreq_consent_check">I understand and agree</string>
     <string name="dreq_discover_intro">Turn the detector on and keep it close. Close its own app first: many detectors accept only one connection.</string>
     <string name="dreq_scanning">Looking for devices nearby…</string>
-    <string name="dreq_nothing_found">Nothing found yet.</string>
     <string name="dreq_rescan">Search again</string>
     <string name="dreq_hint_consent">Tick the consent box below to continue</string>
     <string name="dreq_hint_transport">Choose how the detector connects to continue</string>

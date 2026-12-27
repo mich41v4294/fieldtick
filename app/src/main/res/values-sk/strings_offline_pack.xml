@@ -9,7 +9,6 @@
     <string name="offline_pack_err_network">Bez pripojenia. Skúste to znova, keď budete mať signál.</string>
     <string name="offline_pack_err_limit">Sťahovanie mapy narazilo na limit poskytovateľa. Zvoľte menšiu oblasť alebo nižší detail.</string>
 
-    <string name="offline_pack_new">Nový balík</string>
     <string name="offline_pack_area">Oblasť</string>
     <string name="offline_pack_area_view">Aktuálny výrez mapy</string>
     <string name="offline_pack_area_saved">Uložená oblasť</string>

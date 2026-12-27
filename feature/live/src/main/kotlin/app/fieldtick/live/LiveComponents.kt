@@ -200,7 +200,6 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit) {
 @Composable
 private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
     val fullName = link.deviceName ?: stringResource(R.string.live_status_connected)
-    val shortName = link.deviceShortName?.takeIf { link.state == LinkState.CONNECTED && it != fullName }
     val (icon, label, tone) = when (link.state) {
         LinkState.CONNECTED -> Triple(Icons.Rounded.Sensors, fullName, AlarmLevel.NONE)
         LinkState.SCANNING -> Triple(Icons.AutoMirrored.Rounded.BluetoothSearching, stringResource(R.string.live_link_scanning), null)
@@ -242,30 +241,18 @@ private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(icon, null, Modifier.size(18.dp))
-            if (shortName != null) {
-                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                    val modelOnly = shortName.substringBefore('\u00A0').trim().takeIf { it.isNotEmpty() && it != shortName }
-                    val chosen = when {
-                        !constraints.hasBoundedWidth -> label
-                        measurer.measure(label, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth -> label
-                        measurer.measure(shortName, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth -> shortName
-                        modelOnly != null -> modelOnly
-                        else -> shortName
-                    }
-                    Text(
-                        chosen,
-                        style = textStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            // One line always: when the name does not fit it loses its middle ("RC-110-…001"), never wraps. The full
+            // name stays in the content description above.
+            BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                val chosen = if (!constraints.hasBoundedWidth) label else LiveFormat.middleEllipsis(label) { candidate ->
+                    measurer.measure(candidate, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
                 }
-            } else {
                 Text(
-                    label,
+                    chosen,
                     style = textStyle,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
             link.transport?.takeIf { link.state != LinkState.DISCONNECTED }?.let { t ->

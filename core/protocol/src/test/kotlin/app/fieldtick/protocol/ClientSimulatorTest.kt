@@ -23,6 +23,40 @@ class ClientSimulatorTest {
         assertThat(client.config!!.specFormatVersion).isEqualTo(1)
     }
 
+    /** Drops the link right before the [dropAtWrite]-th request (1-based), like a Bluetooth disconnect mid-handshake. */
+    private class DroppingTransport(
+        private val inner: SimulatedRadiacode,
+        private val dropAtWrite: Int,
+    ) : RadiacodeTransport {
+        lateinit var client: RadiacodeClient
+        private var writes = 0
+        override suspend fun write(chunk: ByteArray) {
+            if (++writes == dropAtWrite) {
+                client.abort("link lost")
+                return
+            }
+            inner.write(chunk)
+        }
+        override fun setNotificationHandler(handler: (ByteArray) -> Unit) = inner.setNotificationHandler(handler)
+    }
+
+    @Test
+    fun aLinkLostDuringTheBacklogDrainFailsTheHandshake() = runTest {
+        // writes: exchange, time, vsfr, version, serial, configuration, backlog (7th)
+        val t = DroppingTransport(sim(), dropAtWrite = 7)
+        t.client = RadiacodeClient(t)
+        val failure = runCatching { t.client.handshake() }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(LinkLostException::class.java)
+    }
+
+    @Test
+    fun aLinkLostDuringTheConfigurationReadFailsTheHandshake() = runTest {
+        val t = DroppingTransport(sim(), dropAtWrite = 6)
+        t.client = RadiacodeClient(t)
+        val failure = runCatching { t.client.handshake() }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(LinkLostException::class.java)
+    }
+
     @Test
     fun dataBufDeliversRealTimeRecordsMatchingTheField() = runTest {
         val client = RadiacodeClient(sim(cps = 200.0))

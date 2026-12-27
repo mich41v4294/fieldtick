@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Car survey mode (docs/design/CAR_MODE.md): the phone's driving screen, its suggestion and the drive export. -->
-    <string name="car_title">Režim auta</string>
     <string name="car_start">Spustiť jazdu</string>
+    <string name="car_start_replace_walk">Ukončiť prechádzku a spustiť jazdu</string>
     <string name="car_stop">Ukončiť jazdu</string>
     <string name="car_mark_spot">Označiť miesto</string>
     <string name="car_close">Zavrieť režim auta</string>

@@ -99,8 +99,6 @@
     <string name="guard_idle">Vypnuté (žiadne meranie)</string>
     <string name="guard_refused">Otvorte FieldTick na hodinkách a stráženie sa zapne</string>
     <string name="guard_stopped">Vypnuté z hodiniek</string>
-    <string name="status_fsi_denied">Alarmy na celú obrazovku sú blokované. Ťuknutím povolíte.</string>
-    <string name="status_notifications_denied">Upozornenia vypnuté. Ťuknutím povolíte.</string>
     <string name="status_alarms">História alarmov</string>
     <string name="status_alarms_empty">Zatiaľ žiadne alarmy</string>
     <string name="status_clear_history">Vymazať históriu</string>

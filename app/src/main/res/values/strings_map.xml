@@ -15,9 +15,7 @@
     <string name="ft_map_find_placed">Placed on map</string>
     <string name="ft_map_more">More map options</string>
     <string name="ft_map_data">Map data &amp; licences</string>
-    <string name="ft_map_search_hint">Search places &amp; routes…</string>
     <string name="ft_map_locate_no_permission">Location is off for FieldTick, so the map cannot show where you are.</string>
-    <string name="ft_map_locate_allow">Allow</string>
     <string name="ft_map_locate_waiting">Waiting for a GPS fix. Go outside or give it a minute.</string>
     <string name="ft_map_custom_indexing">Preparing “%1$s” for the map (%2$d%%)</string>
     <string name="ft_map_custom_point_unnamed">Unnamed point</string>

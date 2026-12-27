@@ -23,7 +23,6 @@
     <string name="ft_cov_draw_title">Draw the area</string>
     <string name="ft_cov_draw_hint_first">Tap the map to place the first corner.</string>
     <string name="ft_cov_draw_hint_more">Corners: %1$d. Tap to add more, at least 3.</string>
-    <string name="ft_cov_draw_ready">Corners: %1$d · %2$s</string>
     <string name="ft_cov_undo">Undo</string>
     <string name="ft_cov_save">Save area</string>
     <string name="ft_cov_default_name">Area %1$d</string>
@@ -35,16 +34,13 @@
     <string name="ft_cov_pick_none">No area of a visible layer here. Switch the layer on or tap inside a polygon.</string>
     <string name="ft_cov_pick_found">%1$s · %2$s</string>
     <string name="ft_cov_panel_measuring">Measuring coverage…</string>
-    <string name="ft_cov_sweep_setup">Sweep this area</string>
     <string name="ft_cov_spacing">Line spacing</string>
     <string name="ft_cov_spacing_hint">Narrower than the strip the detector covers (twice its reach), so neighbouring strips overlap.</string>
     <string name="ft_cov_direction">Direction of the lines</string>
     <string name="ft_cov_dir_auto">Automatic</string>
     <string name="ft_cov_dir_manual">Manual</string>
-    <string name="ft_cov_dir_auto_hint">Along the long side of the area, so there are fewer turns.</string>
     <string name="ft_cov_dir_value">Lines run %1$d° from north</string>
     <string name="ft_cov_audio">Voice cues</string>
-    <string name="ft_cov_audio_summary">Says the next line and when you drift off it.</string>
     <string name="ft_cov_start">Start sweep</string>
     <string name="ft_cov_close">Close</string>
     <string name="ft_cov_delete">Delete area</string>
@@ -98,11 +94,9 @@
     <string name="ft_cov_rename_title">Rename the area</string>
     <string name="ft_cov_swept_never">Not swept yet</string>
     <string name="ft_cov_swept_ago">Swept %1$s</string>
-    <string name="ft_cov_kind_drawn">Drawn</string>
     <string name="ft_cov_kind_walked">Walked boundary</string>
     <string name="ft_cov_kind_circle">Circle</string>
     <string name="ft_cov_kind_imported">Imported</string>
-    <string name="ft_cov_more">More</string>
     <string name="ft_cov_back">Back</string>
     <string name="ft_cov_edit_title">Edit the area</string>
     <string name="ft_cov_edit_title_walked">Adjust the walked boundary</string>
@@ -141,7 +135,6 @@
     <string name="ft_cov_circle_no_centre">Choose a centre first.</string>
     <string name="ft_cov_radius_desc">Radius</string>
     <string name="ft_cov_plan_sweep">Plan a sweep</string>
-    <string name="ft_cov_last_swept">Last swept %1$s</string>
     <string name="ft_cov_plan_title">Plan the sweep: %1$s</string>
     <string name="ft_cov_mode">Line style</string>
     <string name="ft_cov_mode_auto">Automatic</string>

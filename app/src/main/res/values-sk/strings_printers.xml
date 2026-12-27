@@ -42,6 +42,4 @@
     <string name="pr_addr_bt">Cez Bluetooth · %1$s</string>
     <string name="pr_supported_title">Podporované modely</string>
     <string name="pr_supported_body">QL-810W, QL-820NWB, QL-1110NWB, QL-1115NWB (štítky na rolkách DK), PT-E550W, PT-P750W, PT-P900W, PT-P950NW, PT-P910BT a PT-P710BT (pásky TZe). Modely len s USB a PT-P300BT, ktorý používa iba Bluetooth LE, nie sú podporované.</string>
-    <string name="pr_back_cd">Späť</string>
-    <string name="pr_status_cd">Stav tlačiarne</string>
 </resources>

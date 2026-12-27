@@ -99,7 +99,10 @@ object RosterFold {
             .filter { MemberId.of(java.security.MessageDigest.getInstance("SHA-256").digest(it.signPub + it.agreePub).copyOf(16)) == it.subject }
             .sortedWith(compareBy({ it.hlcMs }, { it.writer.hex }, { it.seq }))
         val candidates = endorsements.toMutableList()
-        for (m in seed) if (m.state == MemberState.LEFT) leftHlc[m.id] = maxOf(leftHlc[m.id] ?: Long.MIN_VALUE, seedLeftHlc)
+        // A seed member marked LEFT whose own `MemberLeft` is not here: its leave stands until an endorsement above my own admission (the
+        // seed is all I know). group-decisions: once its leave is here (plain from v4), it is judged by that leave like on every other phone;
+        // the seed bar used to stay, so a re-admission my inviter had not heard of never counted here (random seeds 660, 681).
+        for (m in seed) if (m.state == MemberState.LEFT && m.id !in leftSeq) leftHlc[m.id] = maxOf(leftHlc[m.id] ?: Long.MIN_VALUE, seedLeftHlc)
         val left = HashSet(leftHlc.keys)
         fun writerAllowed(e: GroupEvent.Endorsed): Boolean {
             if (e.writer !in valid) return false
@@ -139,8 +142,13 @@ object RosterFold {
             // still-standing leave. Removal (Revoke) is final: nothing re-admits a revoked member.
             for (m in left.toList()) {
                 val since = leftHlc.getValue(m)
+                // group-decisions: an endorsement whose own causal past (v5 `seen`) holds the member's latest leave re-admits it whatever the
+                // clocks say (the seed's knowledge stands in for a leave not here yet); the hlc rule stays for older endorsements and for an
+                // inviter that had not heard of the leave
+                val leaveAt = leftSeq[m] ?: seedSeen[m] ?: Long.MAX_VALUE
                 val back = endorsements.any { e ->
-                    e.subject == m && e.writer != m && e.hlcMs > since && writerAllowed(e) && e.writer !in cutoffs
+                    e.subject == m && e.writer != m && writerAllowed(e) && e.writer !in cutoffs &&
+                        (e.hlcMs > since || (e.seen?.get(m) ?: 0L) >= leaveAt)
                 }
                 if (back) { left -= m; changed = true }
             }

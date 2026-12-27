@@ -177,12 +177,29 @@ class ScintiCoreSerialConnection(
         onTimeout(ms) { null }
     }
 
+    /** A reply was waited out: it may still arrive and (a `$RHB` block has no index) be read as the next read's answer. */
+    @Volatile private var replyOutstanding = false
+
+    /** Discards a late reply: waits until the replies have been quiet for a moment (bounded). Caller holds [commandLock]. */
+    private suspend fun quiesce() {
+        val until = env.clock.elapsedMs() + QUIET_MAX_MS
+        while (env.clock.elapsedMs() < until) {
+            try {
+                replies.receiveWithin(QUIET_MS) ?: break
+            } catch (e: ClosedReceiveChannelException) {
+                break
+            }
+        }
+        replyOutstanding = false
+    }
+
     /** Sends one request and waits for the reply with the same header. Caller holds [commandLock]. */
     private suspend fun requestLocked(
         cmd: String,
         payload: ByteArray = ByteArray(0),
         timeoutMs: Long = ScintiCoreCommon.REPLY_TIMEOUT_MS,
     ): ScintiCoreProtocol.Response {
+        if (replyOutstanding) quiesce()
         while (replies.tryReceive().isSuccess) Unit // drop stale replies
         transport.write(ScintiCoreProtocol.encodeRequest(cmd, payload), LinkChannel.Stream)
         val r = withTimeoutOrNull(timeoutMs) {
@@ -195,7 +212,10 @@ class ScintiCoreSerialConnection(
                 }
             } while (resp.command != cmd && resp.command != ScintiCoreProtocol.CMD_ERR)
             resp
-        } ?: throw DetectorTimeoutException("ScintiCore DPU: no reply to \$$cmd within ${timeoutMs} ms")
+        } ?: run {
+            replyOutstanding = true
+            throw DetectorTimeoutException("ScintiCore DPU: no reply to \$$cmd within ${timeoutMs} ms")
+        }
         if (r.command == ScintiCoreProtocol.CMD_ERR) {
             throw DetectorProtocolException("ScintiCore DPU: \$ERR — \$$cmd is not supported by this firmware")
         }
@@ -731,6 +751,12 @@ class ScintiCoreSerialConnection(
 
         /** `$SEM`/`$REM` carry keV/channel × 1000. */
         const val MULTIPLIER_RESOLUTION = 0.001
+
+        /** After a timed-out request: quiet time that ends the wait for its late reply … */
+        const val QUIET_MS = 300L
+
+        /** … and the longest that wait may take. */
+        const val QUIET_MAX_MS = 1_500L
     }
 
 }

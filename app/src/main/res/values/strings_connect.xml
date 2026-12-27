@@ -55,7 +55,6 @@
     <string name="ft_connect_net_manual_header">Manual address</string>
     <string name="ft_connect_net_host">IP address or hostname</string>
     <string name="ft_connect_net_port">Port</string>
-    <string name="ft_connect_net_protocol">Protocol</string>
     <string name="ft_connect_net_invalid">Enter a valid host and port (1–65535).</string>
     <string name="ft_connect_net_connect">Connect</string>
 
@@ -67,7 +66,6 @@
     <string name="ft_connect_audio_external">External input</string>
     <string name="ft_connect_audio_builtin">Built-in microphone</string>
     <string name="ft_connect_audio_configure">Configure audio input</string>
-    <string name="ft_connect_audio_start">Start counting</string>
     <string name="ft_connect_audio_config_summary">Saved setup: %1$s · %2$s</string>
     <string name="ft_connect_audio_fgs_note">Audio counting starts only from the foreground and stops automatically if Microphone permission is revoked.</string>
 

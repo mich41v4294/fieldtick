@@ -20,15 +20,12 @@
     <string name="widget_start_survey">Start survey</string>
     <string name="widget_stop_survey">Stop survey</string>
     <string name="widget_mark_find">Mark find</string>
-    <string name="widget_open_app">Open FieldTick</string>
     <string name="widget_find_marked">Find marked</string>
     <string name="widget_find_failed">Could not mark the find</string>
     <string name="widget_start_failed">Open FieldTick to start the survey</string>
     <string name="widget_summary" translatable="false">%1$s, %2$s, %3$s</string>
     <string name="tile_survey_label">Survey</string>
     <string name="tile_survey_idle">Tap to start</string>
-    <string name="tile_survey_open_app">Open the app first</string>
-    <string name="tile_survey_unavailable">Unavailable</string>
     <string name="tile_find_label">Mark find</string>
     <string name="tile_find_need_survey">Start a survey first</string>
     <string name="tile_find_ready">Tap to mark here</string>

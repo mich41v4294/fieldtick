@@ -53,7 +53,6 @@
     <string name="ft_connect_net_manual_header">Ručná adresa</string>
     <string name="ft_connect_net_host">IP adresa alebo názov hostiteľa</string>
     <string name="ft_connect_net_port">Port</string>
-    <string name="ft_connect_net_protocol">Protokol</string>
     <string name="ft_connect_net_invalid">Zadajte platného hostiteľa a port (1–65535).</string>
     <string name="ft_connect_net_connect">Pripojiť</string>
 
@@ -65,7 +64,6 @@
     <string name="ft_connect_audio_external">Externý vstup</string>
     <string name="ft_connect_audio_builtin">Vstavaný mikrofón</string>
     <string name="ft_connect_audio_configure">Nastaviť zvukový vstup</string>
-    <string name="ft_connect_audio_start">Spustiť počítanie</string>
     <string name="ft_connect_audio_config_summary">Uložené nastavenie: %1$s · %2$s</string>
     <string name="ft_connect_audio_fgs_note">Počítanie zo zvuku sa spúšťa iba v popredí a automaticky sa zastaví pri odobratí povolenia na mikrofón.</string>
 

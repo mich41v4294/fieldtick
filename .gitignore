@@ -18,3 +18,9 @@ CZ_dulni_dila_foto.gpx
 
 # Play listing images are generated in CI (store-assets workflow); the texts under fastlane/ are tracked.
 fastlane/metadata/android/*/images/
+
+# Roborazzi goldens are recorded in CI only (CONTRIBUTING.md "Screenshots")
+/app/screenshots/
+/feature/*/screenshots/
+/core/*/screenshots/
+/wear/screenshots/

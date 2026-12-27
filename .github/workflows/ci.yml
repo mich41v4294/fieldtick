@@ -159,10 +159,13 @@ jobs:
             apps)    dirs="app wear wear-watchface" ;;
           esac
           tasks=""
+          # Android modules run testDebugUnitTest, plain JVM/Kotlin modules run test.
+          task_for() { if grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; then echo testDebugUnitTest; else echo test; fi; }
           for d in $dirs; do
-            if [ -d "$d/src/test" ]; then tasks="$tasks :$d:testDebugUnitTest"; continue; fi
+            if [ -d "$d/src/test" ]; then tasks="$tasks :$d:$(task_for "$d")"; continue; fi
             for m in "$d"/*/; do
-              [ -d "${m}src/test" ] && tasks="$tasks :$d:$(basename "$m"):testDebugUnitTest"
+              m="${m%/}"
+              [ -d "$m/src/test" ] && tasks="$tasks :$d:$(basename "$m"):$(task_for "$m")"
             done
           done
           echo "Tasks:$tasks"
